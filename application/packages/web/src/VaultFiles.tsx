@@ -49,21 +49,19 @@ function fromDoc(doc: PMNode): VaultFile[] {
 const sameFiles = (a: VaultFile[], b: VaultFile[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The Files section of a login, card or SSH key (#563). It is the note
- * editor's own file chip in an editor whose document holds only chips, so
- * open, save, rename, play, remove, the damaged and the not-uploaded states
- * are the ones a note has. The files live in the item's body (`vaultFiles`)
- * and every change is saved at once, the way a file in a note is. Attaching
- * is Pro, like Bitwarden; a file already attached stays usable on every plan.
- * Spec: docs/internal/issues/0563.md
+ * The Files section of a login, card or SSH key: the note editor's own file
+ * chip in an editor holding only chips. The files live in the item's body
+ * (`vaultFiles`) and every change saves at once. Attaching is Pro.
  */
-export default function VaultFiles({ note, body, variant = 'detail', readOnly, isPro, onOpenUpgrade, onSave }: {
+export default function VaultFiles({ note, body, variant = 'detail', readOnly, canRename = false, isPro, onOpenUpgrade, onSave }: {
   note: LocalNote;
   /** Override body when hosted inside an edit form's buffered draft; defaults to `note.body`. */
   body?: string;
   /** `'detail'` uses the view pane's DetailGroup heading; `'form'` matches edit-form FieldLabel spacing. */
   variant?: 'detail' | 'form';
   readOnly: boolean;
+  /** Allow inline rename of attached chips while readOnly hides attach/delete. */
+  canRename?: boolean;
   isPro: boolean | null;
   onOpenUpgrade: (trigger: UpgradeTrigger) => void;
   onSave: (body: string) => Promise<boolean>;
@@ -83,7 +81,10 @@ export default function VaultFiles({ note, body, variant = 'detail', readOnly, i
   const attachRef = useRef<(list: File[], view?: EditorView) => void>(() => {});
 
   const editor = useEditor({
-    extensions: [FilesDoc, Text, EncryptedAttachment],
+    // Base CSS comes from editor-unlayered.css: one injected copy
+    // would bring the whole-note restyle rules back for every editor.
+    injectCSS: false,
+    extensions: [FilesDoc, Text, EncryptedAttachment.configure({ allowRename: canRename })],
     content: toDoc(files),
     editable: !readOnly,
     editorProps: {
@@ -108,7 +109,12 @@ export default function VaultFiles({ note, body, variant = 'detail', readOnly, i
     if (!sameFiles(fromDoc(editor.state.doc), files)) editor.commands.setContent(toDoc(files), { emitUpdate: false });
   }, [editor, files]);
 
-  useEffect(() => { editor?.setEditable(!readOnly); }, [editor, readOnly]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const ext = editor.extensionManager.extensions.find((e) => e.name === 'attachment');
+    if (ext) ext.options.allowRename = canRename;
+    editor.setEditable(!readOnly);
+  }, [editor, readOnly, canRename]);
 
   const attach = gate((list: File[], view: EditorView | undefined = editor?.view) => {
     if (!view || readOnly) return;

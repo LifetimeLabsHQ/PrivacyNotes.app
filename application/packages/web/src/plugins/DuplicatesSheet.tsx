@@ -19,14 +19,9 @@ import {
 import { findBookmarkDuplicates, type DuplicatePair } from './smartSuggest';
 
 /**
- * Find duplicate notes and bookmarks: exact-URL bookmark pairs (instant, no
- * model needed, #998) plus pairs of notes that say almost the same thing, best
- * first. Journal entries do not take part (D21). "Not duplicates" uses the
- * "Not related" store of Suggested connections, so the pair also leaves the
- * suggestions; dismissed or trashed items filter out live without re-scanning
- * (#1181). All matching pairs are counted and shown in chunks of 50 with a
- * "Show more" button so large vaults stay responsive on mobile (#1179).
- * Spec: docs/internal/plans/plugins.md (section 6.1)
+ * Find duplicate notes and bookmarks: exact-URL bookmark pairs, plus notes that say
+ * almost the same thing. Journal entries do not take part. "Not duplicates" uses the
+ * "Not related" store of Suggested connections. Chunks of 50 keep large vaults responsive.
  */
 export function DuplicatesSheet({
   notes,

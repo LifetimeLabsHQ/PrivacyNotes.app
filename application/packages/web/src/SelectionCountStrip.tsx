@@ -1,19 +1,7 @@
 /**
- * The "N of M selected" strip that sits under a list's search row while
- * multi-select is active. ONE component, because Notes, Bookmarks and Files
- * share the same selection strip and clear affordance - the same drift trap
- * `ListFilterChips` exists to close.
- *
- * It carries TWO ways out, not one. The trailing link only offers "Select all"
- * until everything is selected, so a partial selection had no visible way back
- * to nothing: people selected all 15 items first, purely to make "Deselect all"
- * appear, and then pressed it. The X beside the count is that action in every
- * state. It calls `deselectAll`, so it empties the selection and STAYS in
- * selection mode - the same thing the link does, and the reason both exist:
- * clearing a mis-click should not also throw you out of the mode you are in.
- * The toolbar's own X is the one that leaves.
- *
- * Spec: docs/internal/design/ui-patterns.md section 79 (selection count strip)
+ * The "N of M selected" strip under a list's search row during multi-select.
+ * The X beside the count calls `deselectAll`: it empties the selection and
+ * STAYS in selection mode; the toolbar's own X is the one that leaves.
  */
 
 import { useTranslation } from 'react-i18next';

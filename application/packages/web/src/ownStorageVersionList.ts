@@ -1,10 +1,7 @@
 /**
- * Step 3 per-device current version lists (`i/<nonce>`, docs/contrib/own-storage.md 8.9).
- *
- * Imported by lazy/DEV-gated cleanup and loaded dynamically from sync/settings;
- * never in the release bundle (decision 8). `ownStorageVersionListState.ts`
- * holds the pure `db.kv` state transitions statically behind literal
- * `import.meta.env.DEV` so release builds emit zero bytes and zero chunks.
+ * Step 3 per-device current version lists.
+ * The pure `db.kv` state is in
+ * ownStorageVersionListState.ts.
  */
 import {
   base64ToBytes,

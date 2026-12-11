@@ -18,6 +18,8 @@ data class TotpParams(
  */
 object TotpGenerator {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    /** A `%` that does not start an escape: the web's URL parser keeps it as text. */
+    private val STRAY_PERCENT = Regex("%(?![0-9A-Fa-f]{2})")
 
     fun decodeBase32(raw: String): ByteArray? {
         val cleaned = raw.uppercase().replace(Regex("[\\s-]"), "").trimEnd('=')
@@ -39,12 +41,29 @@ object TotpGenerator {
         return if (outPos == out.size) out else out.copyOf(outPos)
     }
 
+    /** Upper-case RFC 4648 Base32 without padding, the form CXF 1.0 carries. */
+    fun encodeBase32(bytes: ByteArray): String {
+        val sb = StringBuilder((bytes.size * 8 + 4) / 5)
+        var buffer = 0
+        var bits = 0
+        for (b in bytes) {
+            buffer = (buffer shl 8) or (b.toInt() and 0xFF)
+            bits += 8
+            while (bits >= 5) {
+                bits -= 5
+                sb.append(ALPHABET[(buffer ushr bits) and 0x1F])
+            }
+        }
+        if (bits > 0) sb.append(ALPHABET[(buffer shl (5 - bits)) and 0x1F])
+        return sb.toString()
+    }
+
     fun parse(raw: String): TotpParams? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
 
         if (trimmed.lowercase().startsWith("otpauth://")) {
-            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+            val uri = otpauthUri(trimmed) ?: return null
             if (uri.scheme?.lowercase() != "otpauth" || uri.host?.lowercase() != "totp") return null
             val params = parseQuery(uri.rawQuery ?: "")
             val secret = decodeBase32(params["secret"] ?: return null) ?: return null
@@ -62,15 +81,21 @@ object TotpGenerator {
         return TotpParams(secret = secret, digits = 6, period = 30, algorithm = "SHA1")
     }
 
-    private fun parseQuery(rawQuery: String): Map<String, String> {
+    /** An `otpauth://` URI as `java.net.URI` reads it, a stray `%` kept as
+     *  text the way the web's URL parser keeps it; null when it does not parse. */
+    internal fun otpauthUri(raw: String): URI? = runCatching { URI(raw.replace(STRAY_PERCENT, "%25")) }.getOrNull()
+
+    /** The query's parameters, keys in lower case. A stray `%` stays as text,
+     *  as the web's `URLSearchParams` reads it, so decoding never throws and one
+     *  odd character never costs the key. */
+    internal fun parseQuery(rawQuery: String): Map<String, String> {
         val map = mutableMapOf<String, String>()
         if (rawQuery.isEmpty()) return map
+        fun decode(part: String) = runCatching { URLDecoder.decode(part.replace(STRAY_PERCENT, "%25"), "UTF-8") }.getOrDefault(part)
         for (pair in rawQuery.split('&')) {
             val idx = pair.indexOf('=')
             if (idx <= 0) continue
-            val k = URLDecoder.decode(pair.substring(0, idx), "UTF-8").lowercase()
-            val v = URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
-            map[k] = v
+            map[decode(pair.substring(0, idx)).lowercase()] = decode(pair.substring(idx + 1))
         }
         return map
     }

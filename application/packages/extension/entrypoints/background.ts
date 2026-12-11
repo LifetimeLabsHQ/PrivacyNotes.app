@@ -7,7 +7,6 @@
  * keyboard, by injecting the capture script into that one tab (the popup
  * reads the page in front when it opens on the Clip tab, `ClipView.tsx`), and
  * writes into a page only when the person fills a login (`src/fillRun.ts`).
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.3, 3.4 and 5)
  */
 import { browser, type Browser } from 'wxt/browser';
 import { clipNoteBody } from '@notes/clipper';
@@ -29,7 +28,7 @@ import { clearConnectDraft } from '../src/draft';
 import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, SESSION_KEY, shortcutUrl, unlock } from '../src/logins';
 import { readLastFill } from '../src/lastFill';
 import { keyLogins, loginsOf, matchLogins, searchEntries } from '../src/match';
-import { clearAutoFillTab, fillLoginShortcut, maybeAutofillOnPageLoad, onFillProbe, onIdentityFillProbe, registerInlineFillHook, runFill } from '../src/fillRun';
+import { clearAutoFillTab, fillLoginShortcut, maybeAutofillOnPageLoad, onFillProbe, onIdentityFillProbe, registerInlineFillHook, registerShortcutPopupOpener, runFill } from '../src/fillRun';
 import {
   clearInlineTab,
   configureInlineBg,
@@ -58,8 +57,8 @@ import { clearSiteCounts, onMarkEnd, showLocked, showSiteCount } from '../src/ba
 import { activeTab } from '../src/tabs';
 import { passkeysReleased } from '../src/passkeyRelease';
 import { closeStorageToPageScripts } from '../src/storageAccess';
-import { clearSiteHoldsForOrigin, dropTabRequests, markWindowFallback, onPasskeyAbort, onPasskeyRequest, onPromptGone, onUvpaQuery, passkeyScriptsWanted, PASSKEY_COUNT_KEY, PROMPT_PORT, readRequest, restorePopup, savePasskeyFor, syncPasskeyScripts, type DoorDeps, type StoredRequest } from '../src/passkeyDoor';
-import { fromOwnPage, PASSKEY_EXCLUDES, PASSKEY_MATCHES, REQUEST_MAX_MS, type PasskeyAbortMessage, type PasskeyRequestMessage } from '../src/passkeyWire';
+import { clearSiteHoldsForOrigin, dropTabRequests, dropTabRequestsForOriginChange, injectPasskeyScriptsIntoOpenTabs, markWindowFallback, onPasskeyAbort, onPasskeyRequest, onPasskeyUnload, onPromptGone, onUvpaQuery, passkeyScriptsWanted, PASSKEY_COUNT_KEY, PROMPT_PORT, readRequest, restorePopup, savePasskeyFor, syncPasskeyScripts, type DoorDeps, type StoredRequest } from '../src/passkeyDoor';
+import { fromOwnPage, PASSKEY_EXCLUDES, PASSKEY_MATCHES, REQUEST_MAX_MS, type PasskeyAbortMessage, type PasskeyRequestMessage, type PasskeyUnloadMessage } from '../src/passkeyWire';
 
 const MENU_ROOT = 'pn';
 const COPY_MENU = 'login-copy';
@@ -157,6 +156,7 @@ async function buildMenus(): Promise<void> {
     void showLocked(true);
     void clearSiteCounts();
     fillMenuLocked = true;
+    menuItem(`${FILL_MENU}:unlock`, t('vault.unlockToCopy'), ALL_CONTEXTS, FILL_MENU);
     return menuItem(`${COPY_MENU}:unlock`, t('vault.unlockToCopy'), ALL_CONTEXTS, COPY_MENU);
   }
   void showLocked(false);
@@ -205,16 +205,34 @@ function refreshMenus(): void {
   });
 }
 
+/** Resolve a login by menu item id or active-tab top match when the MV3
+ *  service worker woke cold and in-memory menu maps were cleared. */
+async function resolveMenuLogin(itemId: string | null, tab?: Browser.tabs.Tab): Promise<LoginCopyEntry | null> {
+  if (!(await isUnlocked())) return null;
+  const found = await allEntries();
+  if (!found) return null;
+  const logins = loginsOf(found.entries);
+  if (itemId) return logins.find((l) => l.item === itemId) ?? null;
+  const url = tab?.url ?? (await activeTab())?.url;
+  if (!url) return null;
+  return keyLogins(logins, url, await readLastFill())[0] ?? null;
+}
+
 /** A click on a Copy login row: the value, cleared after 30 seconds. */
-async function copyFromMenu(menuId: string): Promise<boolean> {
+async function copyFromMenu(menuId: string, tab?: Browser.tabs.Tab): Promise<boolean> {
   if (!menuId.startsWith(`${COPY_MENU}:`)) return false;
   if (menuId === `${COPY_MENU}:unlock`) {
-    openPopupOn('search', '');
+    openPopupOn('search', tab?.url ?? '');
     return true;
   }
   const at = menuId.lastIndexOf(':');
+  const parent = menuId.slice(0, at);
   const field = menuId.slice(at + 1);
-  const login = copyMenuLogins.get(menuId.slice(0, at));
+  let login = copyMenuLogins.get(parent) ?? null;
+  if (!login) {
+    const itemId = parent.startsWith(`${COPY_MENU}:`) ? parent.slice(COPY_MENU.length + 1) : null;
+    login = await resolveMenuLogin(itemId, tab);
+  }
   if (!login || !(await isUnlocked())) {
     await flashBadge('problem');
     return true;
@@ -231,8 +249,13 @@ async function copyFromMenu(menuId: string): Promise<boolean> {
  *  The badge says how it went: the tick, or the mark for a problem. */
 async function fillFromMenu(menuId: string, tab?: Browser.tabs.Tab): Promise<void> {
   // Before any await: the click is what lets the window open.
-  if (fillMenuLocked) return openPopupOn('search', '');
-  const login = fillMenuLogins.get(menuId);
+  if (menuId === `${FILL_MENU}:unlock` || fillMenuLocked) return openPopupOn('search', tab?.url ?? '');
+  let login = fillMenuLogins.get(menuId) ?? null;
+  if (!login) {
+    if (!(await isUnlocked())) return openPopupOn('search', tab?.url ?? '');
+    const itemId = menuId.startsWith(`${FILL_MENU}:`) ? menuId.slice(FILL_MENU.length + 1) : null;
+    login = await resolveMenuLogin(itemId, tab);
+  }
   if (!login || tab?.id == null) return flashBadge('problem');
   const outcome = await runFill(login.item, tab.id);
   if (outcome !== 'filled' && outcome !== 'waiting' && outcome !== 'usernameOnly') await flashBadge('problem');
@@ -314,14 +337,19 @@ function waitForPromptPort(id: string, ms: number): Promise<boolean> {
 function openPasskeyPrompt(req: StoredRequest, tab: Browser.tabs.Tab): void {
   void (async () => {
     let mounted = false;
-    try {
-      await browser.action.setPopup({ tabId: req.tabId, popup: `popup.html?passkey=${req.id}` });
-      await browser.action.openPopup({ windowId: tab.windowId });
-      mounted = await waitForPromptPort(req.id, PROMPT_OPEN_WAIT_MS);
-    } catch {
-      mounted = false;
+    // Firefox rejects `action.openPopup()` without an extension-origin user
+    // gesture, so open the standalone popup window directly (no 1.2 s stall or
+    // toolbar popup mutation race).
+    if (!import.meta.env.FIREFOX) {
+      try {
+        await browser.action.setPopup({ tabId: req.tabId, popup: `popup.html?passkey=${req.id}` });
+        await browser.action.openPopup({ windowId: tab.windowId });
+        mounted = await waitForPromptPort(req.id, PROMPT_OPEN_WAIT_MS);
+      } catch {
+        mounted = false;
+      }
+      if (mounted || connectedPrompts.has(req.id)) return;
     }
-    if (mounted || connectedPrompts.has(req.id)) return;
     // Mark fallback before opening the standalone window so a late toolbar
     // popup closing when focus shifts never cancels the fallback or triggers
     // a 60s site cooldown.
@@ -335,7 +363,7 @@ function openPasskeyPrompt(req: StoredRequest, tab: Browser.tabs.Tab): void {
       windowFallbackPrompts.delete(req.id);
       return;
     }
-    await restorePopup(req.tabId);
+    if (!import.meta.env.FIREFOX) await restorePopup(req.tabId);
     try {
       await openPopupWindow(`&passkey=${req.id}`);
       mounted = await waitForPromptPort(req.id, WINDOW_OPEN_WAIT_MS);
@@ -356,16 +384,27 @@ function openPasskeyPrompt(req: StoredRequest, tab: Browser.tabs.Tab): void {
 const FOCUS_PULL_MIN_MS = 5 * 60_000;
 const APP_LEAVE_PULL_MIN_MS = 10_000;
 const PREV_FOCUS_WINDOW_KEY = 'pn.prevFocusWindowId';
+const WAS_ON_APP_TAB_KEY = 'pn.wasOnAppTab';
 let lastBgPullAttempt = 0;
-let lastActiveUrl = '';
+let wasOnAppTab = false;
 let prevWindowId: number = browser.windows.WINDOW_ID_NONE;
 let prevWindowHydrated = false;
-void browser.storage.session?.get(PREV_FOCUS_WINDOW_KEY).then((got) => {
+const focusStateReady = browser.storage.session?.get([PREV_FOCUS_WINDOW_KEY, WAS_ON_APP_TAB_KEY]).then((got) => {
   if (!prevWindowHydrated && typeof got?.[PREV_FOCUS_WINDOW_KEY] === 'number') {
     prevWindowId = got[PREV_FOCUS_WINDOW_KEY] as number;
   }
+  if (!wasOnAppTab && got?.[WAS_ON_APP_TAB_KEY] === true) {
+    wasOnAppTab = true;
+  }
   prevWindowHydrated = true;
-}).catch(() => { prevWindowHydrated = true; });
+}).catch(() => { prevWindowHydrated = true; }) ?? Promise.resolve();
+
+function rememberAppTabState(url: string): void {
+  const onApp = isAppTabUrl(url);
+  if (onApp === wasOnAppTab) return;
+  wasOnAppTab = onApp;
+  void browser.storage.session?.set({ [WAS_ON_APP_TAB_KEY]: onApp }).catch(() => undefined);
+}
 
 function isAppTabUrl(url: string): boolean {
   if (!url) return false;
@@ -497,8 +536,7 @@ async function copyMarkdown(page: CapturedPage | null): Promise<void> {
   else await flashBadge('problem');
 }
 
-/** New note from selection: the selected text as a quote, the page under it.
- *  Spec: docs/internal/specs/quick-note-694.md (section 4.1) */
+/** New note from selection: the selected text as a quote, the page under it. */
 function quoteOf(text: string, url: string): string {
   const quote = text.trim().split(/\r?\n/).map((line) => (line.trim() ? `> ${line}` : '>')).join('\n');
   return /^https?:\/\//i.test(url) ? `${quote}\n\n${url}\n` : `${quote}\n`;
@@ -512,8 +550,8 @@ async function onMenu(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs
   if (id === 'tab-save-all' || id === 'page-save-tabs') return openPopupOn('saveTabs', tab?.url ?? '');
   if (id === 'tab-save-selected') return openPopupOn('saveTabs', tab?.url ?? '', 'selected');
   if (id === FILL_MENU || id.startsWith(`${FILL_MENU}:`)) return fillFromMenu(id, tab);
-  if (id === COPY_MENU) return copyLoginShortcut();
-  if (await copyFromMenu(id)) return;
+  if (id === COPY_MENU) return copyLoginShortcut((url) => openPopupOn('search', url));
+  if (await copyFromMenu(id, tab)) return;
   await startI18n();
   const tabId = tab?.id;
   switch (id) {
@@ -661,15 +699,22 @@ export default defineBackground(() => {
     openPopupOn: (route) => openPopupOn(route.view, route.url, route.query, route.itemId),
   });
   registerInlineFillHook((tabId) => suppressInlineForTab(tabId));
-  // Track whether inline scripts were previously off so switching them on
-  // injects right into the currently active tab without a reload.
+  registerShortcutPopupOpener((url) => openPopupOn('search', url));
+  // Track whether passkey / inline scripts were previously off so switching
+  // them on injects right into already-open tabs without a reload.
+  let passkeysWasWanted: boolean | null = null;
   let inlineWasWanted: boolean | null = null;
   // The passkey & inline scripts exist on pages only while wanted. A change
   // of the setting or of the connection applies at once.
   const syncScripts = (injectOpenTabs = false) =>
     void Promise.all([readConnection(), readPrefs()])
       .then(async ([connection, prefs]) => {
-        await syncPasskeyScripts(passkeyScriptsWanted(passkeysReleased(), connection, prefs), PASSKEY_MATCHES, PASSKEY_EXCLUDES);
+        const wantPasskeys = passkeyScriptsWanted(passkeysReleased(), connection, prefs);
+        await syncPasskeyScripts(wantPasskeys, PASSKEY_MATCHES, PASSKEY_EXCLUDES);
+        if (wantPasskeys && (passkeysWasWanted === false || injectOpenTabs)) {
+          await injectPasskeyScriptsIntoOpenTabs();
+        }
+        passkeysWasWanted = wantPasskeys;
         const wantInline = inlineScriptsWanted(connection, prefs);
         await syncInlineScripts(wantInline);
         if (!wantInline && inlineWasWanted === true) {
@@ -684,13 +729,34 @@ export default defineBackground(() => {
       })
       .catch(() => undefined);
   syncScripts();
+  // Firefox MV3 treats broad host_permissions as optional until the user
+  // grants them: re-sync and inject into already-open tabs as soon as granted.
+  browser.permissions?.onAdded?.addListener(() => {
+    syncScripts(true);
+    refreshMenus();
+  });
   // The chosen lock time drives the idle detection (the browser's default
   // is one minute); a change of the choice applies at once.
   void applyLockTime();
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && 'prefs' in changes) void applyLockTime();
-    if (area === 'local' && ('prefs' in changes || 'connection' in changes)) syncScripts(true);
+    if (area === 'local' && ('prefs' in changes || 'connection' in changes)) {
+      const prev = (changes.prefs?.oldValue as Record<string, unknown> | undefined) ?? {};
+      const next = (changes.prefs?.newValue as Record<string, unknown> | undefined) ?? {};
+      const scriptPrefChanged =
+        'connection' in changes ||
+        prev.offerPasskeys !== next.offerPasskeys ||
+        prev.inlineMenu !== next.inlineMenu ||
+        prev.askToSaveLogins !== next.askToSaveLogins ||
+        prev.askToUpdatePasswords !== next.askToUpdatePasswords;
+      if (scriptPrefChanged) syncScripts(true);
+    }
     if (area === 'session' && SESSION_KEY in changes) {
+      // Run post-unlock delta pull in the background so closing a toolbar popup
+      // or Firefox's 700 ms auto-closing biometric window never aborts the sync.
+      if (!changes[SESSION_KEY]?.oldValue && changes[SESSION_KEY]?.newValue) {
+        void pull().catch(() => undefined);
+      }
       void onInlineSessionChanged();
       void onNotifySessionChanged();
     }
@@ -698,12 +764,7 @@ export default defineBackground(() => {
     if ((area === 'session' && SESSION_KEY in changes) || (area === 'local' && (ROWS_KEY in changes || PENDING_KEY in changes || 'connection' in changes))) refreshMenus();
   });
   browser.runtime.onInstalled.addListener(() => {
-    syncScripts();
-    void Promise.all([readConnection(), readPrefs()])
-      .then(([connection, prefs]) => {
-        if (inlineScriptsWanted(connection, prefs)) return injectInlineIntoActiveTab(true);
-      })
-      .catch(() => undefined);
+    syncScripts(true);
     refreshMenus();
   });
   onMarkEnd(refreshMenus);
@@ -717,32 +778,34 @@ export default defineBackground(() => {
   // a login or folder); normal browsing makes zero background requests.
   browser.tabs.onActivated.addListener(() => {
     refreshMenus();
-    const leftApp = isAppTabUrl(lastActiveUrl);
-    void activeTab().then((tab) => {
+    void focusStateReady.then(async () => {
+      const leftApp = wasOnAppTab;
+      const tab = await activeTab();
       const nextUrl = tab?.url ?? '';
-      lastActiveUrl = nextUrl;
+      rememberAppTabState(nextUrl);
       if (leftApp && !isAppTabUrl(nextUrl)) pullIfStale(APP_LEAVE_PULL_MIN_MS);
     });
   });
   browser.tabs.onUpdated.addListener((id, change, tab) => {
     if (change.url && tab.active) {
-      lastActiveUrl = change.url;
+      rememberAppTabState(change.url);
       refreshMenus();
     }
     if (change.status === 'loading') {
       clearAutoFillTab(id);
+      clearInlineTab(id);
     }
     if (change.status === 'loading' && change.url) {
-      clearInlineTab(id);
       clearNotifyTab(id);
     }
     if (change.status === 'complete' && tab.active && tab.url) {
       void maybeAutofillOnPageLoad(id, tab.url);
     }
     void onNotifyTabUpdated(id, change, tab.url);
-    // A page that went away takes its passkey request with it. Firefox names
-    // no document, so a new load of the tab stands in (Chrome: the door).
-    if (import.meta.env.FIREFOX && change.status === 'loading' && passkeysReleased()) void dropTabRequests(id);
+    // A page that navigated to another origin takes its passkey request with
+    // it. Same-origin document unload is handled by the relay's `pagehide`
+    // message so Firefox's noisy `status=loading` updates never kill live prompts.
+    if (import.meta.env.FIREFOX && change.url && passkeysReleased()) void dropTabRequestsForOriginChange(id, change.url);
   });
   browser.tabs.onRemoved.addListener((id) => {
     clearAutoFillTab(id);
@@ -781,14 +844,16 @@ export default defineBackground(() => {
     });
   });
   browser.windows.onFocusChanged.addListener((id) => {
-    const wasNone = prevWindowId === browser.windows.WINDOW_ID_NONE;
-    prevWindowId = id;
-    prevWindowHydrated = true;
-    void browser.storage.session?.set({ [PREV_FOCUS_WINDOW_KEY]: id }).catch(() => {});
-    if (id !== browser.windows.WINDOW_ID_NONE) {
-      refreshMenus();
-      if (wasNone) pullIfStale(FOCUS_PULL_MIN_MS);
-    }
+    void focusStateReady.then(() => {
+      const wasNone = prevWindowId === browser.windows.WINDOW_ID_NONE;
+      prevWindowId = id;
+      prevWindowHydrated = true;
+      void browser.storage.session?.set({ [PREV_FOCUS_WINDOW_KEY]: id }).catch(() => {});
+      if (id !== browser.windows.WINDOW_ID_NONE) {
+        refreshMenus();
+        if (wasNone) pullIfStale(FOCUS_PULL_MIN_MS);
+      }
+    });
   });
   browser.contextMenus.onClicked.addListener((info, tab) => void onMenu(info, tab));
   browser.runtime.onMessage.addListener((msg: BackgroundMessage & { target?: string }, sender, sendResponse) => {
@@ -817,6 +882,7 @@ export default defineBackground(() => {
       return true;
     }
     if (passkeysReleased() && (msg as { type?: string } | null)?.type === 'passkey-abort') return void onPasskeyAbort((msg as unknown as PasskeyAbortMessage).id, sender);
+    if (passkeysReleased() && (msg as { type?: string } | null)?.type === 'passkey-unload') return void onPasskeyUnload((msg as unknown as PasskeyUnloadMessage).id, sender);
     if (passkeysReleased() && (msg as { type?: string } | null)?.type === 'passkey-uvpa') {
       void onUvpaQuery(sender, doorDeps).then(sendResponse, () => sendResponse({ available: false }));
       return true;

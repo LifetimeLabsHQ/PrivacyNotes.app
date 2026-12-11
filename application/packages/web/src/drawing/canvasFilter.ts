@@ -16,7 +16,6 @@
  * temporary canvas during `drawImage`, keeping Excalidraw's `files` data URLs
  * untouched for clipboard copy and exports.
  *
- * Spec: docs/internal/specs/drawing.md (section 0)
  */
 
 export type ColorFilterOp =

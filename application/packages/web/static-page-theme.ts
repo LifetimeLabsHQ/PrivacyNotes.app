@@ -1,14 +1,9 @@
 // Shared light/dark theming for the static pre-rendered pages (/help,
 // /changelog, and any future static page). Reuse all three exports in
 // every new static page so theming behaves identically everywhere.
-//
-// Behavior: pages follow the system color scheme by default. The toggle
-// button stores an explicit override in localStorage under the SAME key
-// the app uses ('privacynotes.theme', see src/theme.ts), so a choice
-// made on /help carries into the app and vice versa.
-//
-// The deployed CSP blocks inline scripts but allows script-src 'self',
-// so the logic lives in /public/theme-toggle.js, referenced from <head>.
+// Pages follow the system scheme unless the toggle stores an override in
+// localStorage under the app's own key ('privacynotes.theme', src/theme.ts).
+// The CSP blocks inline scripts, so the logic lives in /public/theme-toggle.js.
 
 /** Script tag for <head>. Loads synchronously (tiny) to avoid a theme flash. */
 export const THEME_SCRIPT_TAG = '<script src="/theme-toggle.js"></script>';
@@ -17,9 +12,7 @@ export const THEME_SCRIPT_TAG = '<script src="/theme-toggle.js"></script>';
  * The light ground of every marketing page: the homepage's washi cream
  * (`--wl-*` in src/LandingPage.tsx), mapped onto the static pages' neutral
  * tokens. Pages put it first in their light vars and add only their own
- * semantic colours after it. --faint is a warm grey at the old cool grey's
- * contrast; --imp-bg is the homepage's blue tint. --footer is the footer
- * slab, the homepage's `--wl-footer`.
+ * semantic colors after it. --footer is the footer slab (`--wl-footer`).
  */
 export const WASHI_LIGHT =
   '--bg:#F7F1E1;--card:#FCF8EC;--fg:#1C1917;--muted:#6A6152;--faint:#857C68;--line:#E0D7BD;--chip:#E6DCBF;--rail:#ECE3C9;--imp-bg:#E8EAF2;--footer:#161210';

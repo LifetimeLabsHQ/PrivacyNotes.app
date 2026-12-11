@@ -100,7 +100,6 @@ export function isEmptyParagraph(node: ProseMirrorNode): boolean {
  * so a run of them copies as exactly as many empty lines, and next to a
  * heading or a list it is the blank line that block needs, never a second
  * one. Any other pair keeps one blank line.
- * Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
  */
 function blockJoin(prev: ProseMirrorNode, cur: ProseMirrorNode, lineBreak: string): string {
   if (isEmptyParagraph(prev) || isEmptyParagraph(cur)) return '\n';
@@ -187,7 +186,6 @@ function everyItemIsOneLine(list: ProseMirrorNode): boolean {
  * numbers, because they carry the order. Blank lines follow the Markdown
  * copy (`blockJoin`): one line per paragraph, one empty line per empty
  * paragraph, and a blank line around the other blocks.
- * Spec: docs/internal/specs/paste-pictures.md (section 3.6)
  */
 function plainTextForClipboard(content: Fragment): string {
   const line = singleTextblock(content);

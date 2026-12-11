@@ -4,14 +4,9 @@ import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
 
 /**
  * What the four item forms share: the field box, the label over it, the
- * headline over a section, and the buttons that stand beside a field.
- *
- * The contact, login, card and SSH forms each carried their own copy of the
- * same two class strings, and the labels drifted from the panes those forms
- * save into: a contact read as one design in view mode and another in edit
- * mode. A form is the same pane with the values typeable, so it takes its
- * headline and its label anatomy from the same place the pane does.
- * Spec: docs/internal/design/ui-patterns.md (the item forms wear the detail pane's anatomy)
+ * headline over a section, and the buttons beside a field. A form is the pane
+ * with typeable values, so it takes its anatomy from the same place the pane does.
+ * The item forms wear the detail pane's anatomy.
  */
 
 export const FIELD_CLASS =
@@ -35,8 +30,7 @@ export const NO_TEXT_ASSIST = {
 
 /**
  * The headline over a section, the same one the panes draw: an accent bar,
- * the title, a rule to the end. It replaced an uppercase eyebrow in the
- * contact form, which was the one place in either pane that still used one.
+ * the title, a rule to the end.
  */
 export function GroupHeading({ children }: { children: ReactNode }) {
   return (
@@ -50,11 +44,11 @@ export function GroupHeading({ children }: { children: ReactNode }) {
 
 /**
  * The label over a field: the accent glyph and the text, the same pair the
- * pane puts at the start of the row this field saves into. The glyph is
- * what carries the field's identity at a glance, and it is accent because
- * every glyph beside a label in this app is.
+ * pane puts at the start of the row this field saves into. The glyph carries the
+ * field's identity at a glance, in accent like every label glyph in the app.
+ * `end` sits at the row's far end (a password's strength word).
  */
-export function FieldLabel({ icon, children, htmlFor }: { icon?: ReactNode; children: ReactNode; htmlFor?: string }) {
+export function FieldLabel({ icon, children, htmlFor, end }: { icon?: ReactNode; children: ReactNode; htmlFor?: string; end?: ReactNode }) {
   return (
     <label
       htmlFor={htmlFor}
@@ -63,6 +57,7 @@ export function FieldLabel({ icon, children, htmlFor }: { icon?: ReactNode; chil
     >
       {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
       {children}
+      {end && <span className="ms-auto">{end}</span>}
     </label>
   );
 }

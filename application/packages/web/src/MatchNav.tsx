@@ -79,10 +79,9 @@ export function MatchNav({ count, noHits, canStep, onStep }: Props) {
 
 /**
  * The button that grows the find bar into the replace bar and shrinks it
- * back, in the find row of every bar. The parent carries the search term
- * across and gates the replace half on Pro and on an editable note, so a
- * read-only note never renders this. `pro` puts the rocket on the glyph for
- * a free account, keyed off `!isPro` like every Pro mark.
+ * back. The parent carries the search term across and gates the replace half
+ * on Pro and on an editable note, so a read-only note never renders this.
+ * `pro` puts the rocket on the glyph for a free account.
  */
 export function ReplaceToggle({ open, pro, onClick }: { open: boolean; pro: boolean; onClick: () => void }) {
   const { t } = useTranslation('editor');

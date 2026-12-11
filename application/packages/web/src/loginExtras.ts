@@ -1,18 +1,7 @@
 /**
- * A login's custom fields and additional websites.
- *
- * They live in the note's encrypted `trackers` map under `login`, not in the
- * body: every installed client rewrites a login body from five named keys and
- * would drop any other key on its next save, while it carries the `trackers`
- * map through unchanged. The first website stays `body.url`, which every
- * client already reads.
- *
- * Only a field whose type is in `PUBLIC_FIELD_TYPES` is public (searchable,
- * shown unmasked). Every other type, including one a newer client may add, is
- * treated as hidden. Contacts keep the same field shape in their sections
- * (`contactBody.ts`), with two more public types.
- *
- * Spec: docs/internal/issues/archive/0289.md
+ * A login's custom fields and extra websites live in the note's encrypted
+ * `trackers` map under `login`, not the body: every installed client rewrites
+ * a login body from five named keys, dropping any other, but carries `trackers`.
  */
 
 import { isRecord } from './isRecord';
@@ -25,6 +14,7 @@ export interface LoginField {
 }
 
 export interface LoginExtras {
+  /** Websites after the first, which stays `body.url` for every client. */
   extraUrls: string[];
   fields: LoginField[];
 }
@@ -74,9 +64,10 @@ export function hasLoginExtras(e: LoginExtras): boolean {
   return e.extraUrls.length > 0 || e.fields.length > 0;
 }
 
-/** The field types a value is shown unmasked and indexed for. Vault forms write
- *  `text`, `date`, `hidden`, and (on logins) `question`; contacts also write
- *  `number` and `yesno`. */
+/** The field types a value is shown unmasked and indexed for. Every other type,
+ *  including one a newer client may add, is hidden. Vault forms write `text`,
+ *  `date`, `hidden`, and (on logins) `question`; contacts (`contactBody.ts`)
+ *  also write `number` and `yesno`. */
 const PUBLIC_FIELD_TYPES = new Set(['text', 'number', 'yesno', 'date']);
 
 /** Whether a field's value may be shown unmasked and indexed. */
@@ -156,7 +147,7 @@ function withVaultFieldExtras(
   key: 'card' | 'ssh' | 'identity' | 'wifi' | 'persona',
   extras: VaultFieldExtras,
 ): Record<string, unknown> {
-  const next = { ...(trackers ?? {}) };
+  const next = { ...trackers };
   const prev = next[key];
   if (extras.fields.length === 0) {
     delete next[key];
@@ -253,8 +244,7 @@ export function mergeWifiExtras(local: unknown, remote: unknown): unknown {
   return mergeVaultFieldExtras(local, remote);
 }
 
-/** A persona's custom fields, its security questions among them.
- *  Spec: docs/contrib/personas.md (section 4.2) */
+/** A persona's custom fields, its security questions among them. */
 export function personaExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
   return parseVaultFieldExtras(trackers?.persona);
 }

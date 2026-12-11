@@ -19,6 +19,7 @@
     "tags_other": "{{count}}件のノートのタグを保持しました。",
     "droppedAlign": "エディタで配置を変えられないブロックは、配置を外し、文字はそのまま残しました。",
     "lostPasskeys_other": "ログイン情報とともに保存されていたパスキー{{count}}件を除外しました。以前のアプリに残しておくか、それらのサイトで新しいパスキーを追加してください。",
+    "passkeysOverLimit_other": "1回の読み込みでチェックできる10,000件を超えたパスキー{{count}}件を除外しました。残りは2つ目のファイルから読み込んでください。",
     "foldersFromNotebooks_other": "ノートブックから{{count}}個のフォルダを作り直しました（{{filed}}）。",
     "parsingJson": "JSONを解析中…",
     "buildingNotes": "ノートを作成中…",
@@ -205,6 +206,16 @@
     "droppedFolders_other": "{{count}}個のフォルダを作成できませんでした。そのノートはすぐ上のフォルダに入れました。",
     "unsupportedFiles_other": "リンクされた{{count}}個のファイルは、.txtファイルなど、Markdownの読み込みでは引き継げない種類です。ファイル名は残ります。SiYuan .sy.zipの書き出しなら、それらも一緒に読み込まれます。",
     "tooDeep": "一部のブロックは入れ子が深すぎて読み取れなかったため、含めませんでした。"
+  },
+  "cxf": {
+    "notCxf": "このファイルは Credential Exchange ファイルではありません。パスワードマネージャーで、Credential Exchange (CXF) 形式の .json ファイルを書き出してください。",
+    "tooLarge": "このファイルは、Credential Exchange の読み込みで扱える上限の16 MBを超えています。",
+    "truncatedItems_other": "1回の読み込みで扱える10,000件を超えた{{count}}件の項目を除外しました。",
+    "truncatedCollections_other": "{{count}}個のコレクションは32階層より深く入れ子になっているため、フォルダになりませんでした。",
+    "skippedDuplicatePasskeys_other": "ファイル内に2回含まれていたパスキー{{count}}件を除外しました。最初のコピーは読み込まれています。",
+    "skippedUncertifiedApps_other": "署名証明書が指定されていない Android アプリのリンク{{count}}件を除外しました。そのアプリと偽物を見分けられないためです。",
+    "skippedSshKeys_other": "秘密鍵がこのアプリで読めない形式の SSH鍵{{count}}件を除外しました。",
+    "unknownTypes_other": "このアプリが知らない種類の項目{{count}}件をスキップしました。"
   },
   "bitwarden": {
     "convertingItems": "アイテムを変換中…",

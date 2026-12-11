@@ -1,9 +1,8 @@
 /**
- * A blob that arrived but does not open: the wrong key, damaged bytes or a
- * bad auth tag. Both stores throw it in place of the cipher's own error, so a
- * reader can tell it from a blob that is absent or a request that failed:
- * those can succeed on their own later, this one only after a person retries.
- * Nothing is deleted for it. Bug triage report 30.
+ * A blob that arrived but does not open (wrong key, damaged bytes, bad auth
+ * tag). Both stores throw it instead of the cipher's error, so a reader can tell
+ * it from an absent blob or failed request, which can succeed later; this only
+ * after a person retries. Nothing is deleted for it.
  */
 export class BlobDamagedError extends Error {
   constructor(uuid: string) {

@@ -5,7 +5,6 @@
 // web/src/i18n.ts) into both Info.plist files. Runs
 // automatically before every Tauri dev/build (wired into
 // beforeDevCommand/beforeBuildCommand in tauri.conf.json).
-// Spec: docs/internal/commit-workflow.md (version single source)
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -69,7 +68,6 @@ if (lockNext !== lock) {
 // Tauri writes it at `android init` and does not reliably refresh it afterwards, so without
 // this an AAB ships new code under the previous stamp, which Play rejects as a duplicate
 // versionCode. Skipped when the Android project has never been generated on this machine.
-// Spec: docs/internal/android-setup.md (Android version stamp)
 const androidPropsPath = resolve(
   root,
   'packages/desktop/src-tauri/gen/android/app/tauri.properties',
@@ -96,7 +94,6 @@ if (existsSync(androidPropsPath)) {
 
 // The iOS share extension: App Store Connect refuses an upload whose extension
 // version differs from the app's, and Tauri stamps only the app's own plist.
-// Spec: docs/internal/specs/share-into-app.md
 const sharePlistPath = resolve(root, 'packages/desktop/src-tauri/ios-share/Info.plist');
 const sharePlist = readFileSync(sharePlistPath, 'utf8');
 const sharePlistNext = sharePlist.replace(
@@ -132,7 +129,6 @@ if (existsSync(autofillPlistPath)) {
 // writes back into it; a freshly re-initialized one without the key is left alone,
 // because the next iOS build merges the key in. Apple knows Traditional Chinese by
 // its script tag.
-// Spec: docs/contrib/i18n-spec.md section 10d (wiring checklist)
 const i18nPath = resolve(root, 'packages/web/src/i18n.ts');
 const declared = readFileSync(i18nPath, 'utf8').match(/SUPPORTED_LOCALES = \[([\s\S]*?)\] as const;/);
 if (!declared) {
@@ -169,7 +165,6 @@ for (const [plistRel, required] of [
 // the base messages gets no folder, and iOS falls back to English for any newer
 // key a locale does not carry yet. Apple knows Traditional Chinese by its
 // script tag, as above.
-// Spec: docs/internal/specs/share-into-app.md
 for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const dirPath = resolve(root, 'packages/web/src/locales', lang);
   const shellPath = resolve(dirPath, 'shell.json');
@@ -222,7 +217,6 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
 // and Android plugins/phone-autofill/android/src/main/res/values*/strings.xml.
 // Merges unique keys from locales/<lang>/autofill.json with borrowed shared keys
 // from common/security/extension/notes so no English string is duplicated.
-// Spec: docs/internal/plans/mobile-password-manager.md (section 4.2 & 6)
 const xmlEscape = (s) =>
   s
     .replace(/\\/g, '\\\\')
@@ -328,7 +322,6 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
 // Android Health Connect rationale activity strings (`src/enabled/res/values*/strings.xml`),
 // generated from `trackers.json` + borrowed `landing.json` / `common.json` keys so
 // `/translate` reaches the Play-required rationale screen automatically.
-// Spec: docs/internal/plans/health-sync.md (section 5.4)
 const xmlTextEscape = (s) => xmlEscape(s).replace(/\n/g, '\\n');
 for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const dirPath = resolve(root, 'packages/web/src/locales', lang);

@@ -24,13 +24,9 @@ export function nativeTimeCommit(raw: string, clearable: boolean): string | null
 }
 
 /**
- * A time field. A phone or tablet gets the device's own time picker, which
- * reads and writes the stored `HH:MM` and shows the device's 12 or 24 hour
- * clock. A pointer device gets a text field paired with a 30-minute slot
- * dropdown: you can click a slot or type directly ("15:00", "3pm", "1430").
- * Both commit on pick, on Enter, on the picker's change (not on iOS, whose
- * wheel changes before its Done tick), or when the field loses focus.
- * Spec: docs/internal/issues/0550.md (Spec)
+ * A time field: the device's own picker on a phone or tablet (stored `HH:MM`),
+ * a text field with a 30-minute slot dropdown on a pointer device. Both commit
+ * on pick, Enter, the picker's change (not on iOS: its wheel fires early), or blur.
  */
 export function TimeInput({ value, onCommit, onDraft, label, className, day, clearable = false, durationFrom, autoOpen = false }: {
   value: string | undefined;
@@ -38,7 +34,7 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
   /** The time as typed, before it commits: `HH:MM`, or `null` while the
    *  field holds no time it can read and once the draft ends. A button that
    *  depends on the time reads it, so it does not wait for the blur that the
-   *  click on it causes (#833). */
+   *  click on it causes. */
   onDraft?: (time: string | null) => void;
   label: string;
   className: string;
@@ -76,7 +72,7 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
   // onChange follows every wheel step on iOS, which is too early to save.
   // This listener runs before React's, so it reads the value off the field.
   // On iOS the change fires when the wheel settles, before the picker's Done
-  // tick, so a repeating event asked its question mid-pick (#696): there the
+  // tick, so a repeating event asked its question mid-pick: there the
   // time saves on blur, which Done and a tap outside both cause.
   useEffect(() => {
     const el = ref.current;

@@ -1,51 +1,4 @@
 /**
- * Phrase at rest - the stored recovery phrase is an AES-GCM envelope
- * wherever the platform allows (see the failure policy below).
- *
- * In the apps the wrap key comes from the device key first (`pnwrap2:`):
- * a key the OS keeps outside the app's storage (Secure Enclave, Android
- * Keystore, DPAPI, the Linux Secret Service) seals a random secret, the envelope carries only the
- * sealed handle, and HKDF over the secret gives the AES key. A copy of the
- * app's data folder then holds only ciphertext, and on Apple devices and
- * Android so does a backup restored on another device (Windows and Linux
- * keys follow the login account). Where the shell has no such store (a Linux desktop
- * without an unlocked keyring, a Mac without a Secure Enclave, the web) the
- * key below is used, as before.
- * Spec: docs/internal/plans/device-bound-phrase-key.md
- *
- * A phrase readable from storage is the whole account: whoever holds
- * the storage file holds the vault. So the stored value is an AES-GCM
- * envelope under a non-extractable WebCrypto AES-256 key that lives in
- * IndexedDB (db.kv). IndexedDB persists the CryptoKey OBJECT via
- * structured clone; the raw key bytes never exist in script-readable
- * form, so a copied localStorage file alone, or a script-level dump,
- * does not open the envelope (while this device's lock is on, or while it
- * keeps no phrase at rest, it keeps the account's PIN or passcode wrap, so
- * such a copy is bound by that secret's strength). "Non-extractable" is a script-API property,
- * not hardware: the browser writes the key's bytes into its own IndexedDB
- * files, so a copy of the whole profile or app data folder opens the
- * envelope with a parser of those files. An attacker who can RUN CODE in
- * this origin on this machine can use the key directly. Both boundaries
- * are documented in THREAT_MODEL.md ("Local storage at rest"); the app
- * lock removes this envelope.
- *
- * The envelope reuses the phrase's own storage key. Every presence
- * check (hasStoredPhrase, the app-lock gate, sign-out removal, the
- * demo credential sweep) keys on presence, not shape, so they all keep
- * working unchanged.
- *
- * Failure policy, in one line: the phrase is never written as plain
- * text. If the browser key fails (no working IndexedDB or WebCrypto),
- * persist tries once more after a reopen, then writes nothing: the
- * session lives in this tab's memory, a banner says that closing the
- * tab signs out, and the next start asks for the phrase. A plain value
- * an older version wrote stays where it is (removing the only copy
- * could strand a person who never wrote the words down); the PIN tab
- * warns while it holds. A lost wrap key (envelope present, key gone)
- * demotes to the sign-in screen, where re-entering the phrase repairs
- * everything.
- * Spec: docs/internal/plans/phrase-lock-hardening.md (section 1)
- *
  * Spec: THREAT_MODEL.md (phrase wrapped at rest under a
  * non-extractable device key)
  */
@@ -154,7 +107,6 @@ async function markDeviceKeyMissing(missing: boolean): Promise<void> {
  * True where the OS keeps no device key for this app: the web, and a shell
  * that answered at the last write that it has none. A shell that never
  * wrote, or whose create failed, reads as one with a key.
- * Spec: docs/internal/plans/pin-wrap-hardening.md (section 5, C1)
  */
 export async function noDeviceKeyHere(): Promise<boolean> {
   return !inNativeShell() || (await deviceKeyKnownMissing());
@@ -277,13 +229,10 @@ async function unwrapDeviceEnvelope(value: string, interactive: boolean): Promis
 }
 
 /**
- * Once the phrase is at rest under the device key, the browser key in
- * IndexedDB only opens what an older envelope left behind: a storage engine
- * keeps an overwritten value in its files until it compacts them. So it goes,
- * unless a phrase-change handover or the other storage slot still holds an
- * envelope under it. A later fall back to the browser key makes a new one.
- * The start wipe of an untrusted device's leftover (untrustedLeftover.ts)
- * drops it the same way: no tab holds a sign-in then.
+ * Deletes the browser key once the phrase is under the device key: a storage
+ * engine keeps an overwritten value in its files until it compacts, so the key
+ * must not outlive its envelopes. Kept while a phrase-change handover or any
+ * storage slot still holds one; untrustedLeftover.ts drops it the same way.
  */
 export async function dropBrowserKeyIfUnused(): Promise<void> {
   if (hasPendingPhraseChange()) return;
@@ -300,24 +249,18 @@ export async function dropBrowserKeyIfUnused(): Promise<void> {
 }
 
 /**
- * The boot's move of a `pnwrap1:` envelope under the device key. Unlike a
- * sign-in's write it seals under the device key only, does nothing where
- * there is none, and writes only over the exact value the boot read and
- * never while the app lock is armed, so it cannot put back a phrase the lock
- * or anything else removed meanwhile. The one write is persistStoredPhrase's.
- * Answers whether the move landed.
- * Spec: docs/internal/plans/device-bound-phrase-key.md (section 4)
+ * The boot's move of a `pnwrap1:` envelope under the device key: it seals under
+ * that key only, and writes only over the exact value the boot read, never
+ * while the app lock is armed, so it cannot put back a removed phrase.
  */
 export function rewrapUnderDeviceKey(phrase: string, from: string): Promise<boolean> {
   return persistStoredPhrase(phrase, { deviceOnly: true, onlyOver: from });
 }
 
 /**
- * True when this device keeps its recovery phrase as plain text: a value
- * written by a version from before the wrap, or by one whose wrap fell
- * back to the plain write, that no later wrap has replaced. The PIN tab
- * warns while it holds. With the app lock on nothing is stored in this
- * slot, so it is false.
+ * True when this device keeps its recovery phrase as plain text, a value that
+ * no wrap has replaced. The PIN tab warns while it holds. With the app lock on
+ * nothing is stored in this slot, so it is false.
  */
 export function storedPhraseUnwrapped(): boolean {
   try {
@@ -333,12 +276,10 @@ function isCryptoKey(v: unknown): v is CryptoKey {
 }
 
 /**
- * Read the device wrap key, creating it on first use. The create is
- * atomic across tabs: the CryptoKey is generated OUTSIDE the Dexie
- * transaction (an awaited non-IDB call inside one auto-commits the
- * transaction), then a rw transaction re-checks and only the first
- * writer's key survives. Two tabs racing here converge on one key, so
- * an envelope written by either tab opens in both.
+ * Read the device wrap key, creating it on first use. The key is generated
+ * outside the Dexie transaction (an awaited non-IDB call inside one
+ * auto-commits it); a rw transaction then re-checks, so two tabs racing here
+ * converge on the first writer's key and each envelope opens in both.
  */
 async function getOrCreateWrapKey(): Promise<CryptoKey> {
   const existing = await db.kv.get(WRAP_KEY_KV);
@@ -369,23 +310,10 @@ export function hasLockWrap(): boolean {
 }
 
 /**
- * True when the app lock is the only door: the setting is on AND a PIN
- * or biometric wrap exists to open it.
- *
- * Arming the lock strips the device-key phrase envelope on purpose, so a
- * sign-in that writes the phrase back re-creates the door the lock
- * removed - permanently, and silently. The test therefore belongs to the
- * write rather than to one sign-in path: both the phrase sign-in and the
- * custodial OAuth sign-in reach persistStoredPhrase with a lock possibly
- * armed, and only the first one used to ask.
- *
- * It is deliberately NOT inside persistStoredPhrase. Two callers write
- * the phrase back precisely BECAUSE they are removing a lock factor -
- * pinRecovery.ts when clearing a PIN leaves no other door, and
- * BiometricTab.tsx when removing a fingerprint leaves no PIN wrap - and
- * both run while the settings flag is still on. A guard inside the write
- * would strand those devices with no phrase and no door, which is the
- * defect v0.507.16 closed.
+ * True when the app lock is the only door: setting on AND a PIN or biometric
+ * wrap exists. Sign-ins check it, as arming strips the phrase envelope. Not
+ * inside persistStoredPhrase: pinRecovery.ts and BiometricTab.tsx write the
+ * phrase back while removing a lock factor, so a guard there strands them.
  */
 export function appLockArmed(): boolean {
   if (!hasLockWrap()) return false;
@@ -428,14 +356,9 @@ function memoryOnlyLive(): boolean {
 }
 
 /**
- * True when this tab holds the session's phrase in memory only: the last
- * write could not wrap it and stored nothing, nothing else is in the slot,
- * and no PIN, passcode or fingerprint wrap holds it instead. A reload or a
- * closed tab then signs out, which the banner says (`PhraseNotSavedBanner`).
- * With such a wrap on the device the next start shows the lock screen
- * instead, whatever the lock switch says (App.tsx, the boot's lock rule),
- * so there is nothing to warn about.
- * Spec: docs/internal/plans/phrase-lock-hardening.md (section 1.2 C)
+ * True when this tab holds the session's phrase in memory only: the last write
+ * stored nothing and no lock wrap holds it, so a reload signs out (the banner
+ * says so). With a wrap the next start shows the lock screen instead (App.tsx).
  */
 export function phraseHeldInMemoryOnly(): boolean {
   if (!memoryOnlyLive()) return false;
@@ -456,8 +379,8 @@ export function onPhraseMemoryOnlyChange(fn: () => void): () => void {
 /**
  * The phrase under the browser key, with one more try after a reopen of the
  * database: iOS WebKit severs the IndexedDB connection of a backgrounded
- * standalone app, and only a reopen brings it back (the precedent of
- * `unwrapStoredEnvelope`, issue #112). Throws when both tries fail.
+ * standalone app, and only a reopen brings it back (as in
+ * `unwrapStoredEnvelope`). Throws when both tries fail.
  */
 async function sealUnderBrowserKeyWithRetry(phrase: string): Promise<string> {
   try {
@@ -477,32 +400,10 @@ function refuseStaleWrite(): false {
 }
 
 /**
- * Persist the session phrase into trust-aware storage as a wrapped
- * envelope. Replaces every former plaintext write site, including the
- * boot-time migration of an existing plaintext value (same slot, so
- * the overwrite IS the migration; a per-store setItem either lands or
- * leaves the old value intact - there is no torn state).
- *
- * The wrap is proven before it is trusted: the key is re-read from
- * IndexedDB after any create (a key that cannot be read back cannot
- * open the envelope on the next boot) and the ciphertext is decrypted
- * and compared before the write. A browser key that fails twice writes
- * nothing and answers false, with a breadcrumb: the session goes on
- * from memory (`phraseHeldInMemoryOnly`), and the next start asks for
- * the phrase. Never a plain write (issue #844). A value already in the
- * slot is left as it is.
- *
- * A phrase that is not the live sign-in's is refused, before the wrap
- * and again before the write, and so is a write that a sign-out overtook,
- * even when the same phrase has signed in again meanwhile (liveSignIn.ts
- * says why).
- *
- * Answers whether the phrase is at rest afterwards, read back the way
- * the next start reads it. trustAwareStorage swallows a refused write
- * (quota, storage switched off), so a caller about to remove this
- * device's last lock door, or to commit the flag that stops the lock
- * screen, acts on this answer and never on the call having returned.
- * Pinned by tests/phraseAtRest.test.ts.
+ * Persists the session phrase as a wrapped envelope, never plain: a key that
+ * fails twice writes nothing and answers false. A stale or sign-out-overtaken
+ * write is refused (liveSignIn.ts). Answers whether the phrase is at rest,
+ * read back as the next start does: trustAwareStorage swallows refused writes.
  */
 export async function persistStoredPhrase(
   phrase: string,
@@ -514,7 +415,7 @@ export async function persistStoredPhrase(
   try {
     value = (await sealUnderDeviceKey(phrase)) ?? (opts.deviceOnly ? null : await sealUnderBrowserKeyWithRetry(phrase));
   } catch (err) {
-    // No key to wrap under: store nothing, never the plain phrase (#844).
+    // No key to wrap under: store nothing, never the plain phrase.
     // Breadcrumbed so a device that cannot wrap is visible in the auth log,
     // once per memory-only spell (see the retry above).
     if (!memoryOnlyLive()) {
@@ -560,10 +461,8 @@ export async function persistStoredPhrase(
 
 /**
  * The phrase sealed under this device's wrap key, as an envelope
- * `unwrapStoredEnvelope` opens, or null when the device cannot wrap. Never
- * the plaintext: the phrase change keeps its new phrase in a handover record
- * with this, and a record must never hold a phrase in the clear.
- * Spec: docs/internal/plans/phrase-change.md (6.6)
+ * `unwrapStoredEnvelope` opens, or null when the device cannot wrap. Never the
+ * plaintext: a handover record must never hold a phrase in the clear.
  */
 export async function sealPhraseForDevice(phrase: string): Promise<string | null> {
   try {
@@ -574,13 +473,10 @@ export async function sealPhraseForDevice(phrase: string): Promise<string | null
 }
 
 /**
- * The phrase under the browser key in IndexedDB, proven before it is
- * trusted: the key is re-read through the committed transaction (encrypt
- * with the key as IndexedDB will serve it at the next boot, not with the
- * in-memory candidate that may have lost the create race), and the
- * ciphertext is decrypted and compared, because a wrap that cannot decrypt
- * would brick the stored session where plaintext would have worked. Throws
- * on any failure.
+ * The phrase under the browser key, proven before it is trusted: the key is
+ * re-read through the committed transaction (not the in-memory candidate, which
+ * may have lost the create race) and the ciphertext decrypted and compared, as
+ * a wrap that cannot decrypt would brick the stored session. Throws on failure.
  */
 async function sealUnderBrowserKey(phrase: string): Promise<string> {
   await getOrCreateWrapKey();
@@ -594,13 +490,10 @@ async function sealUnderBrowserKey(phrase: string): Promise<string> {
 }
 
 /**
- * Open a stored envelope back into the phrase. Returns null when the
- * envelope is malformed or the wrap key is gone (cleared IndexedDB
- * beside a surviving localStorage) - the caller treats null as "no
- * restorable session" and demotes to sign-in, which re-entry of the
- * phrase repairs. One reopen-and-retry absorbs iOS WebKit severing
- * the IndexedDB connection in a backgrounded standalone app (the
- * reopenDb precedent, issue #112).
+ * Opens a stored envelope back into the phrase. Null when it is malformed or
+ * the wrap key is gone (cleared IndexedDB beside a surviving localStorage): the
+ * caller demotes to sign-in. One reopen-and-retry absorbs iOS WebKit severing
+ * the IndexedDB connection of a backgrounded standalone app.
  */
 export async function unwrapStoredEnvelope(
   value: string,
@@ -645,21 +538,9 @@ export async function unwrapStoredEnvelope(
 }
 
 /**
- * The phrase this install is holding, when it is holding a usable one.
- *
- * An install can sit on the sign-in screen with a phrase still on disk: a
- * boot that cannot finish its handshake demotes there on purpose, because an
- * unreachable server or a storage hiccup is not a verdict, and re-entering the
- * phrase repairs everything. A deliberate sign-out is NOT one of those cases:
- * it removes the phrase before that screen appears, and persistStoredPhrase
- * refuses every later write from the session it ended.
- *
- * In that state the app asks for something it is already holding. This reader
- * is what lets the sign-in screen offer to carry on instead. It answers null
- * for anything it cannot use: nothing stored, an envelope that will not open,
- * or a value that is not a phrase. The app lock needs no special case here,
- * because arming it removes this copy and the lock screen owns the unlock.
- * Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.8)
+ * The phrase this install still holds, when usable: a boot that cannot finish
+ * its handshake demotes to sign-in with it on disk, so the screen can offer to
+ * carry on. Null if none, unopenable or not a phrase; sign-out removes it first.
  */
 export async function readResumablePhrase(): Promise<string | null> {
   let stored: string | null = null;

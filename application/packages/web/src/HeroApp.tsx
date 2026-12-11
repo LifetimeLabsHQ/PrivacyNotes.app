@@ -537,12 +537,9 @@ function MoodWeek() {
 }
 
 /**
- * The hero's small copy of the app. The sidebar names every pillar and each
- * one opens its own live panel: tick a task, reveal a password, pick a mood,
- * step through the week. Until the visitor picks a pillar, the window follows
- * the heading's rotating noun (`word`, a `HERO_WORDS` key), so "Your SSH
- * keys." opens the vault on the SSH key row; after a pick it stays put.
- * Spec: docs/internal/design/patterns/145-150.md section 150
+ * The hero's small copy of the app. Until the visitor picks a pillar, the
+ * window follows the heading's rotating noun (`word`, a `HERO_WORDS` key), so
+ * "Your SSH keys." opens the vault on the SSH key row; after a pick it stays put.
  */
 export function HeroApp({ word }: { word: string }) {
   const { t } = useTranslation('landing');

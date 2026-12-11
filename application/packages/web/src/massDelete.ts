@@ -1,37 +1,12 @@
 /**
- * The mass delete guard, its state and its count.
- *
- * A tombstone needs a live session and no key, so a stolen session can mark
- * every row deleted, and each device deleted its own copy on its next pull.
- * The pull now asks here first. Only tombstones that would remove a note this
- * device still shows count: a note in the Trash or deleted here already goes
- * as before, and an unsynced edit is kept as a new note anyway (sync.ts,
- * applyTombstones). The normal permanent delete, which empties the Trash,
- * never reaches the count on a device that saw the notes go to the Trash.
- * The Trash flag is inside the encrypted payload, so a session without the
- * key cannot set it, but it can copy an older payload that carries it onto
- * other rows: the pull then moves those notes to the Trash, and their later
- * delete is not counted. The pull keeps the text it replaced instead
- * (replacedCopies.ts).
- *
- * Past the limit the notes stay, and the hold names them until the person
- * answers (keepHeldNotes or deleteHeldNotes in sync.ts, MassDeleteModal).
- * The count spans a day, not a pass, so a delete spread over many passes
- * cannot slip under it. Ids and counts only, per account.
- *
- * Since migration 0130 a delete carries a seal made with the key
- * (tombstoneSeal.ts). A valid seal never reaches the count. Only a delete
- * with no seal does: one from an app before 0130, or from a session without
- * the key. A bad seal is never asked about: the pull puts the notes back on
- * every device, and the refused count below tells the person once
- * (RefusedDeleteModal).
- * Spec: docs/contrib/sync-protocol.md (section 3, the mass delete guard)
+ * The mass delete guard. A stolen session can tombstone every row, so the pull
+ * asks here first; past the limit the notes stay held until the person answers.
+ * The count spans a day and takes only unsealed deletes (tombstoneSeal.ts).
  */
 import { createListeners } from './listeners';
 // A refused write leaves the hold in memory for this run (`current` below).
 import { readJson, writeJson } from './localStore';
 
-// Spec: docs/contrib/sync-protocol.md (section 3, the mass delete guard)
 const MASS_DELETE_LIMIT = 10;
 const MASS_DELETE_WINDOW_MS = 24 * 60 * 60 * 1000;
 

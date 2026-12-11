@@ -1,19 +1,8 @@
-//! The AppImage draws every color emoji with its own bitmap font (#863).
-//!
-//! The AppImage bundles a WebKitGTK built on Ubuntu 22.04, against the
-//! FreeType 2.11 headers, but it loads the host's FreeType. FreeType 2.13
-//! changed the layout of its COLRv1 structs (`FT_ColorStop::stop_offset`
-//! grew from 2 to 8 bytes, `FT_ColorStopIterator` gained a field), so on a
-//! host with 2.13 or newer, Skia's COLRv1 code in that WebKit gets more bytes
-//! back than it made room for. Gradients come out wrong (Ubuntu 24.04), or the
-//! overwritten stop index trips `Assertion '__n < this->size()' failed` in
-//! `colrv1_configure_skpaint` and kills the web process (Fedora 43 and newer,
-//! whose Noto Color Emoji is COLRv1 only). CBDT bitmap glyphs never touch
-//! those structs. So the release repack puts the CBDT Noto Color Emoji in the
-//! AppImage, and this module points fontconfig at a config that adds it and
-//! hides every other color font, for every page, canvas and GTK widget.
-//! The .deb uses the host's own WebKitGTK and needs none of this.
-//! Spec: docs/contrib/gotchas.md (Color emoji crash the Linux AppImage)
+//! The AppImage draws every color emoji with its own bitmap font. It bundles a
+//! WebKitGTK built against FreeType 2.11 but loads the host's FreeType; 2.13
+//! changed the COLRv1 struct layout, so Skia's COLRv1 code misrenders or kills
+//! the web process. CBDT bitmap glyphs never touch those structs, so fontconfig
+//! adds the bundled CBDT Noto Color Emoji and hides every other color font.
 
 use std::path::{Path, PathBuf};
 

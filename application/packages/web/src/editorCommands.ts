@@ -5,15 +5,8 @@ import { formatInstant } from './intlFormat';
 import { shouldFocusEditorOnAction } from './softKeyboard';
 
 /**
- * The editor's own commands, for command mode and the keys: find, replace,
- * the outline, the connections, the Markdown view and the date inserts live inside the open
- * note's components, so the open note registers them here while it is on
- * screen, and the command list in the search field runs them. A command whose
- * entry is absent is not offered; the date inserts are absent while the note
- * cannot be edited.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (decision D5, command mode),
- * docs/internal/specs/dates.md (section 3.6)
+ * Editor commands for command mode and the keys, registered by the open note
+ * while on screen. An absent entry is not offered (date inserts when read-only).
  */
 export const EDITOR_COMMAND_IDS = [
   'find', 'findReplace', 'outline', 'connections', 'markdownView', 'insertDate', 'insertDateTime',
@@ -104,11 +97,11 @@ export function insertPlainText(editor: Editor, text: string): void {
 }
 
 /**
- * The date, or the date and time, in this device's date settings, at the caret
+ * The date, the date and time, or the time, in this device's date settings, at the caret
  * as plain text. A text node, not a string: the editor reads a string as
  * Markdown, and "6. Okt. 2026" is a numbered list there.
  */
-export function insertDateText(editor: Editor, style: 'date' | 'dateTime'): void {
+export function insertDateText(editor: Editor, style: 'date' | 'dateTime' | 'time'): void {
   const chain = editor.chain();
   (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
     .insertContent({ type: 'text', text: formatInstant(new Date(), style) })

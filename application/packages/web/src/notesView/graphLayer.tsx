@@ -249,7 +249,7 @@ export function renderGraphModal(args: {
         if (!opts?.keepOpen) setShowGraph(null);
         // A target behind a shut section or a locked untitled bookmark
         // lands in missing links; open its gate instead of creating a
-        // second item of that title. Spec: docs/internal/specs/section-lock.md (section 5)
+        // second item of that title.
         const matches = resolveNoteLinkMatches(liveNotes, named, noteLinkName);
         if (matches.length === 1) {
           revealNote(matches[0]!);

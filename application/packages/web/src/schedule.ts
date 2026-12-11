@@ -1,16 +1,9 @@
 import type { NoteType } from '@notes/shared';
 
 /**
- * The schedule of a dated item: its day, an end day, a time, an end time, a
- * repeat and alerts, all kept as keys in `trackers` so they sync and merge per
- * key like every tracker value. Pure: no Date in the local zone, no i18n, so
- * the rules are testable as a table of dates.
- *
- * Who may hold what: every dated type a day, a time and alerts; a note, a task
- * list and an event an end day and a repeat; a journal entry neither, because
- * a journal entry belongs to one diary day. The index honors what it finds on
- * any type except those two rules.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 4)
+ * The schedule of a dated item (day, end day, time, end time, repeat, alerts), kept as keys in `trackers`
+ * so they sync and merge per key. Pure: no local-zone Date, no i18n. Every dated type holds a day, time and
+ * alerts; note, task list and event also an end day and repeat; a journal entry neither (one diary day).
  */
 
 export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
@@ -56,11 +49,9 @@ export type Schedule = {
 export const SCHEDULE_KEYS = ['journalDate', 'dateEnd', 'time', 'timeEnd', 'repeat', 'alerts', 'detachedFrom'] as const;
 
 /**
- * The tracker key that names the event an item was imported from (`{ uid }`
- * or `{ uid, rid }`). An import skips a series whose UID the vault holds, and
- * the .ics writer reuses it as the UID, so a copy of an item must never carry
- * it: the copy is another event.
- * Spec: docs/internal/specs/google-calendar-import.md (section 4.10)
+ * The tracker key naming the event an item was imported from (`{ uid }` or `{ uid, rid }`). An import
+ * skips a series whose UID the vault holds and the .ics writer reuses it as the UID, so a copy of an
+ * item must never carry it: the copy is another event.
  */
 export const SOURCE_IDENTITY_KEY = 'ics';
 
@@ -68,7 +59,6 @@ export const SOURCE_IDENTITY_KEY = 'ics';
  * The tracker key a clipped web page carries: the address of the bookmark it
  * was saved from, as `normalizeUrl` wrote it. The bookmark finds its note by
  * this key, because a bookmark's own body drops any field it does not know.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.4)
  */
 export const CLIP_SOURCE_KEY = 'clipSource';
 
@@ -181,13 +171,10 @@ export function isValidSchedule(trackers: Record<string, unknown> | undefined): 
 }
 
 /**
- * The tracker values with every schedule key that does not hold dropped: an
- * end day on or before the day, an end time with no start or equal to it, a
- * time that is not one, alerts past five or of no known shape, and a repeat on
- * a type that cannot repeat (a journal entry or a form item). Runs where a
- * merged or edited item is written back, so a schedule that no longer holds
- * never persists. Keys it does not own pass through. A journal entry keeps an
- * end day it carries, unread, so a convert back restores it.
+ * The tracker values with every schedule key that does not hold dropped (an end day on or before the
+ * day, an end time with no start or equal to it, a bad time, alerts past five or of no known shape, a
+ * repeat on a type that cannot repeat). Runs where an item is written back, so a broken schedule never
+ * persists. Other keys pass through; a journal entry keeps an end day it carries, unread, so a convert back restores it.
  */
 export function normalizeSchedule(trackers: Record<string, unknown> | undefined, type: NoteType | undefined): Record<string, unknown> | undefined {
   if (!trackers) return trackers;
@@ -236,7 +223,7 @@ export function scheduleOf(trackers: Record<string, unknown> | undefined, type: 
  * Whether an item goes into the .ics export: an event, a note or a task list
  * with a schedule, not deleted and not in the trash. A journal entry is a
  * diary with exports of its own, and a calendar file is made to be uploaded
- * elsewhere. Spec: docs/internal/specs/google-calendar-import.md (section 5.1)
+ * elsewhere.
  */
 export function goesToCalendarFile(n: { type?: NoteType; trackers?: Record<string, unknown>; deleted?: number; trashed?: number }): boolean {
   if (n.deleted === 1 || n.trashed === 1) return false;
@@ -260,7 +247,7 @@ export function withSchedule(
   type: NoteType | undefined,
   patch: Partial<{ day: string; end: string | undefined; time: string | undefined; timeEnd: string | undefined; repeat: Repeat | undefined; alerts: Alert[] | undefined }>,
 ): Record<string, unknown> {
-  const t: Record<string, unknown> = { ...(trackers ?? {}) };
+  const t: Record<string, unknown> = { ...trackers };
   const set = (key: string, v: unknown) => {
     if (v === undefined) delete t[key];
     else t[key] = v;
@@ -371,11 +358,9 @@ function periodsBetween(start: string, day: string, every: RepeatUnit): number {
 }
 
 /**
- * How many occurrences start in the periods before period `k` (k > 0), the
- * start day included, counted rather than walked: every period after the
- * first holds the same number, except a monthly series on the 29th to 31st
- * and a yearly one on 29 February, whose periods are checked one by one with
- * no day built.
+ * How many occurrences start in the periods before period `k` (k > 0), the start day included, counted
+ * rather than walked: every period after the first holds the same number, except a monthly series on the
+ * 29th to 31st and a yearly one on 29 February, whose periods are checked one by one with no day built.
  */
 function occurrencesBeforePeriod(start: string, r: Repeat, k: number): number {
   const first = 1 + periodDays(start, r, 0).filter((d) => d > start).length;
@@ -398,14 +383,10 @@ function occurrencesBeforePeriod(start: string, r: Repeat, k: number): number {
 }
 
 /**
- * The days an item's occurrences start on, inside `from`..`to` (both
- * included), in order. Without a repeat that is its one day when it falls
- * inside. The first occurrence is always the start day, even when a weekly
- * repeat names other weekdays; `count` counts occurrences from it, skipped
- * days included, as RFC 5545 does; `until` is the last day one may start on;
- * a month without the day is skipped. A window far from the start jumps to
- * the period before it, and a counted series adds the occurrences it jumped
- * over, so the work is the window's, not the series' age.
+ * The days an item's occurrences start on, inside `from`..`to` (both included), in order. The first
+ * occurrence is always the start day, even when a weekly repeat names other weekdays; `count` counts from
+ * it, skipped days included, as RFC 5545 does; `until` is the last day one may start on; a month without
+ * the day is skipped. A far window jumps to the period before it and a counted series adds what it jumped over.
  */
 export function occurrencesOf(start: string, repeat: Repeat | undefined, from: string, to: string): string[] {
   if (to < from) return [];
@@ -599,7 +580,7 @@ export function applyScheduleEdit(
   anchor: string,
   edit: ScheduleEdit,
 ): Record<string, unknown> {
-  const t: Record<string, unknown> = { ...(trackers ?? {}) };
+  const t: Record<string, unknown> = { ...trackers };
   const day = typeof t.journalDate === 'string' && isDay(t.journalDate) ? t.journalDate : anchor;
   const oldLen = typeof t.dateEnd === 'string' && isDay(t.dateEnd) ? dayNumber(t.dateEnd) - dayNumber(day) : 0;
   const shift = edit.shiftDays ?? 0;

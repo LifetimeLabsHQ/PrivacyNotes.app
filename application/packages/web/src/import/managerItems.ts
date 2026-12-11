@@ -4,58 +4,58 @@ import { serializeCardBody } from '../CardForm';
 import { serializeIdentityBody } from '../identityBody';
 import { serializeSshKeyBody } from '../sshKeyBody';
 import { normalizeWifiSecurity, serializeWifiBody } from '../wifiBody';
-import { newLoginField, withIdentityExtras, withLoginExtras, withWifiExtras } from '../loginExtras';
+import { newLoginField, withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras, withWifiExtras } from '../loginExtras';
 import { normalizeTag } from '../notesRepo';
 import i18n from '../i18n';
+import type { SitePasskey } from '@notes/shared';
 import type { BwIdentity } from './bitwarden';
 import type { ImportedNote, ImporterId, ParsedImport } from './types';
 
 /**
- * The vault items of a password manager import, built the same way for every
- * manager (LastPass, NordPass, Proton Pass, 1Password, Enpass, Dashlane,
- * mSecure): each parser reads its own file and hands the fields here, and the
- * log lines come out the same as Bitwarden's. A login keeps its password and
- * 2FA key byte for byte; a note's CRLF becomes LF; an identity becomes a
- * structured identity vault item with extra fields kept as custom fields; an
- * SSH key becomes an SSH key item, its private key in the field the SSH key
- * form keeps hidden.
- * Spec: docs/internal/plans/password-manager-importers.md (section 2)
+ * The vault items of a password manager import, built the same for every
+ * manager (log lines match Bitwarden's). A login keeps its password and 2FA
+ * key byte for byte; a note's CRLF becomes LF; extra identity fields stay custom.
  */
 
-export type ItemCommon = { title: string; tags?: string[]; notes?: string; created?: string | null; changed?: string | null; starred?: boolean; archived?: boolean };
+export type ItemCommon = { title: string; tags?: string[]; notes?: string; created?: string | null; changed?: string | null; starred?: boolean; archived?: boolean; folderPath?: string[] };
 export type Field = { label: string; value: string; hidden: boolean };
 
 const t = (key: string, count: number) => i18n.t(`importLog:${key}`, { count });
 
 export class ManagerItems {
   readonly notes: ImportedNote[] = [];
-  private readonly n = { logins: 0, cards: 0, secureNotes: 0, identities: 0, wifis: 0, totp: 0, fields: 0, extraUrls: 0, starred: 0, archived: 0, noPassword: 0, dated: 0, named: 0, sshKeys: 0, lostPasskeys: 0 };
+  private readonly n = { logins: 0, cards: 0, secureNotes: 0, identities: 0, wifis: 0, totp: 0, fields: 0, extraUrls: 0, starred: 0, archived: 0, noPassword: 0, dated: 0, named: 0, sshKeys: 0, passkeys: 0, lostPasskeys: 0 };
   readonly warnings: string[] = [];
   readonly transforms: string[] = [];
 
-  login(it: ItemCommon & { url: string; extraUrls?: string[]; username: string; password: string; totp?: string; fields?: Field[] }): void {
+  /** `passkeys` are the ones that passed the file's checks (`passkeyImport.ts`);
+   *  a login that signs in with one is not a login without a password. */
+  login(it: ItemCommon & { url: string; extraUrls?: string[]; username: string; password: string; totp?: string; fields?: Field[]; passkeys?: SitePasskey[] }): void {
     this.n.logins++;
     if (it.totp) this.n.totp++;
-    if (!it.password) this.n.noPassword++;
+    const passkeys = it.passkeys ?? [];
+    this.n.passkeys += passkeys.length;
+    if (!it.password && passkeys.length === 0) this.n.noPassword++;
     const extraUrls = (it.extraUrls ?? []).filter((u) => u && u !== it.url);
     this.n.extraUrls += extraUrls.length;
     const fields = (it.fields ?? []).map((f) => newLoginField(f.hidden ? 'hidden' : 'text', f.label, f.value));
     this.n.fields += fields.length;
     let title = it.title.trim();
     if (!title) {
-      title = domainFromUrlString(it.url) || it.username;
+      title = domainFromUrlString(it.url) || passkeys[0]?.rpId || it.username || passkeys[0]?.userName || '';
       if (title) this.n.named++;
     }
     const trackers = withLoginExtras(undefined, { extraUrls, fields });
-    this.push({ ...it, title }, 'login', serializeLoginBody({ url: it.url, username: it.username, password: it.password, totp: it.totp ?? '', notes: lf(it.notes) }), trackers);
+    this.push({ ...it, title }, 'login', serializeLoginBody({ url: it.url, username: it.username, password: it.password, totp: it.totp ?? '', notes: lf(it.notes), ...(passkeys.length > 0 ? { passkeys } : {}) }), trackers);
   }
 
   /** `expMonth` may come as written ("3", " 03"); a missing date stays empty,
    *  never "00". */
-  card(it: ItemCommon & { holder: string; number: string; expMonth: string; expYear: string; cvv: string; zip?: string }): void {
+  card(it: ItemCommon & { holder: string; number: string; expMonth: string; expYear: string; cvv: string; zip?: string; fields?: Field[] }): void {
     this.n.cards++;
     const month = it.expMonth.trim();
-    this.push(it, 'card', serializeCardBody({ cardholderName: it.holder, cardNumber: it.number, expMonth: month && month.padStart(2, '0'), expYear: it.expYear, cvv: it.cvv, billingZip: it.zip ?? '', notes: lf(it.notes) }));
+    const trackers = withCardExtras(undefined, { fields: this.customFields(it.fields) });
+    this.push(it, 'card', serializeCardBody({ cardholderName: it.holder, cardNumber: it.number, expMonth: month && month.padStart(2, '0'), expYear: it.expYear, cvv: it.cvv, billingZip: it.zip ?? '', notes: lf(it.notes) }), trackers);
   }
 
   note(it: ItemCommon & { extra?: Field[] }): void {
@@ -100,10 +100,12 @@ export class ManagerItems {
     );
   }
 
-  /** `label` is what Bitwarden's import puts there too: the fingerprint. */
-  sshKey(it: ItemCommon & { privateKey: string; publicKey: string; label?: string; extra?: Field[] }): void {
+  /** `label` is what Bitwarden's import puts there too: the fingerprint.
+   *  `extra` goes under the notes as lines; `fields` stay custom fields. */
+  sshKey(it: ItemCommon & { privateKey: string; publicKey: string; label?: string; host?: string; passphrase?: string; extra?: Field[]; fields?: Field[] }): void {
     this.n.sshKeys++;
-    this.push(it, 'ssh-key', serializeSshKeyBody({ label: it.label ?? '', privateKey: it.privateKey, publicKey: it.publicKey, passphrase: '', notes: withFields(lf(it.notes), it.extra) }));
+    const trackers = withSshExtras(undefined, { fields: this.customFields(it.fields) });
+    this.push(it, 'ssh-key', serializeSshKeyBody({ label: it.label ?? '', host: it.host ?? '', privateKey: it.privateKey, publicKey: it.publicKey, passphrase: it.passphrase ?? '', notes: withFields(lf(it.notes), it.extra) }), trackers);
   }
 
   wifi(it: ItemCommon & { ssid: string; password: string; security?: unknown; hidden?: boolean; fields?: Field[] }): void {
@@ -132,9 +134,18 @@ export class ManagerItems {
     this.n.lostPasskeys += count;
   }
 
-  /** The finished import, or the source's "nothing here" message. */
+  /** A card's or SSH key's custom fields, counted with the other kinds'. */
+  private customFields(list: Field[] | undefined) {
+    const fields = (list ?? []).map((f) => newLoginField(f.hidden ? 'hidden' : 'text', f.label, f.value));
+    this.n.fields += fields.length;
+    return fields;
+  }
+
+  /** The finished import, or the source's "nothing here" message. A file
+   *  that held only passkeys which could not come in says that instead, so
+   *  the check step never offers an import of nothing. */
   result(source: ImporterId, empty: string): ParsedImport {
-    if (this.notes.length === 0) throw new Error(empty);
+    if (this.notes.length === 0) throw new Error(this.n.lostPasskeys > 0 ? t('shared.lostPasskeys', this.n.lostPasskeys) : empty);
     const n = this.n;
     const line = (count: number, key: string) => {
       if (count > 0) this.transforms.push(t(key, count));
@@ -146,6 +157,7 @@ export class ManagerItems {
     line(n.identities, 'bitwarden.importedIdentities');
     line(n.wifis, 'bitwarden.importedWifis');
     line(n.totp, 'shared.keptTotp');
+    line(n.passkeys, 'bitwarden.keptPasskeys');
     line(n.fields, 'bitwarden.keptLoginFields');
     line(n.extraUrls, 'bitwarden.keptExtraUrls');
     const tagged = this.notes.filter((x) => x.tags.length > 0).length;
@@ -178,6 +190,7 @@ export class ManagerItems {
       updatedAt: it.changed ?? it.created ?? now,
       ...(it.starred ? { starred: true } : {}),
       ...(it.archived ? { archived: true } : {}),
+      ...(it.folderPath && it.folderPath.length > 0 ? { folderPath: it.folderPath } : {}),
       type,
     });
   }

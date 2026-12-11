@@ -1,11 +1,9 @@
 import { createContext, useSyncExternalStore } from 'react';
 
 /**
- * The tracker in focus in Journals: the list shows only the entries that
- * hold it, and Statistics opens on its page. One tracker at a time, kept on this
- * device until the person clears it, never synced. A yes or no tracker and a
- * tag set take an answer (Yes by default); a tag set may name one tag.
- * Spec: docs/internal/specs/tracker-focus-771.md (D1 to D5)
+ * The tracker in focus in Journals: the list shows only the entries that hold it, and Statistics opens on its
+ * page. One tracker at a time, kept on this device until the person clears it, never synced. A yes or no
+ * tracker and a tag set take an answer (Yes by default); a tag set may name one tag.
  */
 export type FocusAnswer = 'yes' | 'no' | 'any';
 export interface TrackerFocus {

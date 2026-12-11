@@ -4,7 +4,6 @@
  * GeoNames (cities5000 and the US postal codes; CC BY 4.0, adapted, credited on
  * the licences page), keeping the ZIPs the Census Bureau tabulates (public
  * domain). 5114 towns. Generated: do not edit by hand.
- * Spec: docs/contrib/personas.md (sections 5.2, 5.4)
  */
 
 /** One line per town: name, two-letter state, then its ZIP codes, a run of

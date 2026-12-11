@@ -1,14 +1,7 @@
 /**
- * When the recovery phrase of a custodial account went to another sign-in:
- * the server answers the first release of each other session newer than what
- * this device already showed (`custodial_release_notices`, migration 0174),
- * oldest first, and its own clock. The mark of what was shown is per account
- * and per device and always a time of the server, never of this device: a
- * device with no mark starts it at the server's time, so it does not show the
- * account's past sign-ins as news, and an empty answer moves it up to a minute
- * before the server's time, so this device's own earlier sign-ins are behind
- * it while a release still being written is not.
- * Spec: docs/internal/plans/custodial-release-hardening.md (section 13.1)
+ * Notices of a custodial phrase release (`custodial_release_notices`) newer than
+ * a per-device mark of server time. An empty answer moves it to a minute before
+ * the server's time, so a release still being written is not skipped.
  */
 import { bytesToHex, signCustodialDecideChallenge, type SupabaseClient } from '@notes/shared';
 import { jwtPayloadSessionId } from './authStorage';
@@ -86,7 +79,6 @@ export type ReleaseRequest = { id: string; at: string; until: string | null };
  * The account's new sign-ins that ask for the phrase and wait for an answer
  * (`custodial_release_pending`, migration 0175), oldest first; null when the
  * server gave no answer. Never throws.
- * Spec: docs/internal/plans/custodial-release-hardening.md (section 13.2)
  */
 export async function pendingReleaseRequests(supabase: SupabaseClient): Promise<ReleaseRequest[] | null> {
   try {

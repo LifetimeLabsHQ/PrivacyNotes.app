@@ -1,32 +1,7 @@
 /**
- * Direction for every block whose own text sets its reading direction:
- * paragraphs, headings, callout titles, lists (the bullet, the number), tasks
- * (the checkbox), quotes (the bar), callouts (the icon and the fold caret) and
- * the footnotes (their numbers).
- *
- * `unicode-bidi: plaintext` (index.css) turns a paragraph's rendered text the
- * way its letters read, but it does not change the element's CSS `direction`,
- * which stays on the app language:
- * - Block chrome beside the text (bullets, numbers, checkboxes, quote bar,
- *   callout icon) followed the app language instead of the text (GitHub #725).
- * - WebKit (Linux WebKitGTK, Safari, macOS and iOS apps) moves the caret and
- *   inserts characters by the block's CSS `direction`, not by `plaintext`
- *   (WebKit bug 71189, GitHub #1121), so typing Arabic in an English app or
- *   English in an Arabic app ran arrow keys and new letters backwards.
- *
- * This plugin gives each directed block a `dir` decoration from its own first
- * letter (textDirection.ts). Decorations only: nothing is stored, and the
- * markdown does not change. A block with no letter yet (an empty paragraph or
- * new list) gets no `dir` and inherits its container or the app language until
- * the first letter is typed. An ordered list in Arabic script that writes
- * Persian also counts in Persian digits (`listNumerals`, `data-numerals` in
- * index.css).
- *
- * An edit recomputes only the blocks it touched: a full pass over a note of
- * 2,000 short lists took 10 ms, on every key. A full pass runs only when the
- * note starts or stops writing Persian, which changes the digits of lists the
- * edit did not touch.
- * Spec: docs/internal/design/patterns/061-070.md (section 67)
+ * A `dir` decoration on each block from its own first letter (textDirection.ts).
+ * `unicode-bidi: plaintext` leaves CSS `direction` on the app language, so block
+ * chrome and WebKit's caret and typing (bug 71189) follow that, not the text.
  */
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
@@ -35,11 +10,10 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { firstLetter, letterDirection, listNumerals, writesPersian } from './textDirection';
 
 // Textblocks (paragraph, heading, calloutTitle) get `dir` so WebKit's caret
-// follows the line's own direction (GitHub #1121). Container blocks get `dir`
-// so their chrome sits on the reading side (GitHub #725). A task item turns on
-// its own as well: it is a row with no list gutter, so an English task in a
-// Persian checklist keeps its checkbox beside its text. A bullet or number
-// keeps the list's side, which its gutter is on.
+// follows the line's own direction. Container blocks get `dir` so their chrome
+// sits on the reading side. A task item turns on its own as well: it is a row
+// with no list gutter, so an English task in a Persian checklist keeps its
+// checkbox beside its text. A bullet or number keeps the list's side.
 const DIRECTED = new Set([
   'paragraph',
   'heading',
@@ -88,8 +62,9 @@ type DirectionState = { decorations: DecorationSet; persian: boolean | null };
 
 type DirSpec = { dir: string; numerals?: string };
 
-/** Compute the direction attributes for a single DIRECTED node, or null when
- *  it has no letter yet. */
+/** The direction attributes for one DIRECTED node, or null when it has no
+ *  letter yet (it then inherits its container or the app language). An ordered
+ *  list in Arabic script that writes Persian counts in Persian digits. */
 function nodeDirectionAttrs(node: PMNode, isPersian: () => boolean): Record<string, string> | null {
   const letter = firstLetterIn(node);
   if (!letter) return null;
@@ -126,7 +101,7 @@ function build(doc: PMNode): DirectionState {
 }
 
 /** The ranges an edit touched in `tr.doc`, widened by 1 on each side so joins
- *  and splits include the neighbouring boundary node. */
+ *  and splits include the neighboring boundary node. */
 export function touchedRanges(tr: Transaction): [number, number][] {
   const max = tr.doc.content.size;
   const out: [number, number][] = [];
@@ -221,6 +196,9 @@ export function touchesTopBlock(tr: Transaction, pred: (node: PMNode) => boolean
   return false;
 }
 
+// An edit recomputes only the blocks it touched: a full pass over 2,000 short
+// lists took 10 ms, on every key. A full pass runs only when the note starts or
+// stops writing Persian, which changes the digits of lists the edit did not touch.
 function update(tr: Transaction, state: DirectionState): DirectionState {
   if (!tr.docChanged) return state;
   if (state.persian !== null && notePersian(tr.doc) !== state.persian) return build(tr.doc);
@@ -238,8 +216,8 @@ function update(tr: Transaction, state: DirectionState): DirectionState {
     if (!attrs) {
       // Mid-composition commits briefly clear preedit text before inserting
       // the committed character (`deleteCompositionText` -> `insertFromComposition`).
-      // Keep the existing `dir` during that transient empty step so WebKit
-      // does not tear down and rebuild bidi layout mid-commit (#1102).
+      // Keep the existing `dir` through that empty step so WebKit does not
+      // tear down and rebuild bidi layout mid-commit.
       if (existing.length && !tr.getMeta('composition')) decorations = decorations.remove(existing);
       continue;
     }

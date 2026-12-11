@@ -1,28 +1,13 @@
 /**
- * Place search for a note's place: type "Kyoto" or "Mount Fuji", pick it, and
- * the place is set.
- *
- * The places come from one list per language on our map host, built by the
- * map upload job: GeoNames towns of 5,000 people or more, and Wikidata places
- * with a page in 30 or more Wikipedias (mountains, lakes, islands, parks,
- * buildings, regions). The app downloads its
- * language's list whole and searches it on the device, so the host learns only
- * which language's list was read, never what anyone typed. The download starts
- * when the place window opens for editing, so the list is usually there before
- * the first letter; the browser keeps it, because a list never changes under
- * its name. The demo reads it too (the map host is its second exception).
- *
- * Rows are sorted by rank (population, or Wikipedia editions for a Wikidata
- * place), so the first matches are the largest towns and the best-known
- * places: "Paris" finds Paris, France before Paris, Texas.
- * Spec: docs/internal/specs/note-location.md (section 3b)
+ * One list per language from the map host (GeoNames towns of 5,000 or more,
+ * Wikidata places in 30+ Wikipedias), searched on the device so the host never
+ * learns what was typed. Rows sort by rank: "Paris" finds France before Texas.
  */
 import { MAP_ORIGIN } from './hosts';
 import { LOCALE_TO_SLUG } from './localeRoutes';
 import { foldForMatch } from './textMatch';
 
-/** The upload of the place lists the app reads; a new upload is a new folder.
- *  Spec: docs/internal/specs/note-location.md (section 3b) */
+/** The upload of the place lists the app reads; a new upload is a new folder. */
 const PLACES_BUILD = '202611101705';
 
 export interface PlaceHit {
@@ -529,7 +514,7 @@ function cityKeyCandidates(rawCity: string): string[] {
     push(beforeComma);
     push(stripPostalCodes(beforeComma));
   }
-  for (const base of [...out]) {
+  for (const base of out.slice()) {
     if (/\bst\.\s+/i.test(base)) push(base.replace(/\bst\.\s+/gi, 'st '));
     if (/\bst\s+/i.test(base)) push(base.replace(/\bst\s+/gi, 'st. '));
     if (/\bst\.?\s+/i.test(base)) {
@@ -749,7 +734,6 @@ export function searchPlaces(rows: PlaceList, query: string, limit = 6): PlaceHi
 /**
  * Match a structured or street-blob postal address offline against `rows`,
  * disambiguating towns by ISO country code, country name, or state/region.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
  */
 export function matchPlaceAddress(rows: PlaceList, address: PlaceAddressInput): PlaceHit | null {
   if (rows.length === 0) return null;

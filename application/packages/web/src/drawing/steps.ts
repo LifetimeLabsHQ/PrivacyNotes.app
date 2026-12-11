@@ -1,14 +1,7 @@
 /**
- * The Steps tool (issue #690): each click on the canvas drops a numbered
- * circle, 1, 2, 3, for a how-to over a screenshot. A marker is an ordinary
- * Excalidraw ellipse with its number as bound text, so it exports, imports
- * and opens in other tools like any shape. `customData.pnStep` holds the
- * number, so the next click counts on from the highest marker left, and
- * the markers left close up to 1, 2, 3 when one goes (`renumberSteps`).
- *
- * Imported by DrawingCanvas.tsx only (the lazy chunk); it imports nothing
- * of Excalidraw, so a test reads it without the canvas.
- * Spec: docs/internal/specs/drawing.md (section 0)
+ * The Steps tool: each click drops a numbered circle, an ordinary Excalidraw
+ * ellipse with the number as bound text (`customData.pnStep`); `renumberSteps`
+ * closes gaps. Imports nothing of Excalidraw, so tests need no canvas.
  */
 
 /** The custom tool's name, as Excalidraw's `activeTool.customType`. */

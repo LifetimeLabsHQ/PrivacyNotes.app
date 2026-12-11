@@ -1,15 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The last CLEAN "Verify sync" result on this device: when it ran and
- * how many items matched. Feeds the one-line "Verified 2 h ago - 562
- * items match" in the sync panel, so the green word above it is at most
- * one glance away from the last time it was actually tested.
- *
- * Only clean results are recorded (in_sync, no blobs still queued): the
- * line is a claim of full agreement, and a diverged or busy check must
- * not refresh it. Cleared with the rest of local state on sign-out via
- * the shared localStorage wipe.
+ * The last CLEAN "Verify sync" result on this device (time and item count), for
+ * the sync panel's "Verified 2 h ago" line. Only clean results are recorded
+ * (in_sync, no blobs queued): the line claims full agreement, so a diverged or
+ * busy check must not refresh it. Cleared with local state on sign-out.
  */
 
 export type VerifyStamp = { at: number; items: number };

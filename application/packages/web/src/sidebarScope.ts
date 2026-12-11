@@ -5,14 +5,9 @@ import { compareTagNames } from './tagOrder';
 import type { View } from './views';
 
 /**
- * The sidebar's tag and folder counts speak for the open section.
- *
- * A pillar shows only the tags its own items carry, so login tags stay out of
- * Notes. Folders keep the whole tree and only their counts follow the section,
- * because the tree needs its parents and every folder is a drop target. All,
- * Pinned, Archive and Trash keep the global rail; Markdown has its own.
- * Tag pickers never read this: a note tag can still go on a login.
- * Spec: docs/internal/issues/archive/0335.md (decisions)
+ * Sidebar tag and folder counts follow the open section: a pillar shows only
+ * its own items' tags; folders keep the whole tree (drop targets), only
+ * counts follow. Tag pickers never read this. All/Pinned/Archive/Trash: global.
  */
 
 /** The items a pillar is made of, before the tag and folder filters. `null`
@@ -45,11 +40,22 @@ export type TagSortField = 'name' | 'modified' | 'entries';
 export type TagSortDir = 'asc' | 'desc';
 export interface TagCounts { tags: [string, number][]; untagged: number }
 
+/** Whether a note belongs under Untagged: it carries no tag-bar tag and no
+ *  typed `#tag` the sidebar lists, so a note shows under its tag rows or under
+ *  Untagged, never both. A typed tag with no sidebar row leaves the note
+ *  Untagged, and a locked note's body stays unread. The one rule for the
+ *  rail's count (`countTags`) and the list filter (`useListScope`). */
+export function isUntagged(note: LocalNote, listedTags: ReadonlySet<string>, isLocked = false): boolean {
+  if (note.tags.length > 0) return false;
+  if (listedTags.size === 0) return true;
+  return !effectiveNoteTags(note, isLocked).some((t) => listedTags.has(t));
+}
+
 /** Tag counts in the user's sort order, plus the Untagged bucket.
  *  Lists only explicit note-level `note.tags` so inline-only `#tags` in note
  *  bodies never populate the sidebar, while counting every unlocked note that
  *  carries a listed tag (header or inline) so counts match the filtered list.
- *  `untagged` counts notes with no note-level tags. */
+ *  `untagged` counts the notes `isUntagged` puts there. */
 export function countTags(
   notes: LocalNote[],
   field: TagSortField,
@@ -57,10 +63,12 @@ export function countTags(
   isLocked?: (note: LocalNote) => boolean,
 ): TagCounts {
   const manualTags = new Set<string>();
+  for (const n of notes) {
+    for (const t of n.tags) manualTags.add(t);
+  }
   let untagged = 0;
   for (const n of notes) {
-    if (n.tags.length === 0) untagged++;
-    for (const t of n.tags) manualTags.add(t);
+    if (isUntagged(n, manualTags, isLocked ? isLocked(n) : false)) untagged++;
   }
   if (manualTags.size === 0) return { tags: [], untagged };
 

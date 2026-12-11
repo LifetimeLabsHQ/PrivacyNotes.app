@@ -51,7 +51,6 @@
  * history function answers a probe as missing) gets the notes only, and the
  * account waits an hour before the next try. Once a recount finds nothing
  * left the pass records that for the account and epoch and asks no more.
- * Spec: docs/internal/plans/phrase-change.md (6.4)
  */
 import { NOTE_BIND_REQUIRED_FROM, base64ToBytes, bindStamp, bytesToBase64, checkNoteBind, decryptBlob, decryptJson, encryptBlob, encryptJson, type SupabaseClient } from '@notes/shared';
 import { db } from './db';
@@ -267,7 +266,7 @@ const utf8Out = new TextEncoder();
  * changed with no binding is refused (`NOTE_BIND_REQUIRED_FROM`). The stamp is
  * the row's own `updated_at`, which the write keeps (the update is guarded on
  * it). A payload that has one, or a row already past the switch, is left as
- * it is. Spec: docs/internal/plans/payload-row-binding.md (section 3, item 5)
+ * it is.
  */
 /** A legacy note the binding would take over the ceiling, past the switch. */
 class TooLargeToBind extends Error {}

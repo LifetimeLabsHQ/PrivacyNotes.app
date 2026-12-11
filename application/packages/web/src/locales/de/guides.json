@@ -33,7 +33,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit. Eine Karte wird zu einer Karte, eine sichere Notiz oder eine Identität zu einer Notiz. Tags bleiben Tags, auch verschachtelte, Favoriten kommen angepinnt an, und archivierte Einträge landen im Archiv. Angehängte Dateien bleiben zurück: Speichere sie aus 1Password und hänge sie hier an.",
+            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit. Eine Karte wird zu einer Karte, eine Identität zu einer Identität und ein WLAN-Router zu einem WLAN-Netzwerk. Eine sichere Notiz oder jeder andere Eintrag, etwa ein Reisepass, wird zu einer Notiz. Tags bleiben Tags, auch verschachtelte, Favoriten kommen angepinnt an, und archivierte Einträge landen im Archiv. Angehängte Dateien bleiben zurück: Speichere sie aus 1Password und hänge sie hier an.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Deinen Bitwarden-Tresor exportieren",
       "metaTitle": "Den Bitwarden-Tresor exportieren - PrivacyNotes",
-      "lead": "Bitwarden exportiert deinen kompletten Tresor als eine unverschlüsselte .json-Datei oder als .zip mit deinen Anhängen, und PrivacyNotes sortiert jeden Eintrag dorthin, wo er hingehört: Logins, Karten, SSH-Schlüssel und sichere Notizen.",
+      "lead": "Bitwarden exportiert deinen kompletten Tresor als eine unverschlüsselte .json-Datei oder als .zip mit deinen Anhängen, und PrivacyNotes sortiert jeden Eintrag dorthin, wo er hingehört: Logins, Karten, Identitäten, SSH-Schlüssel und sichere Notizen.",
       "sections": [
         {
           "h": "Deinen Tresor aus Bitwarden exportieren",
@@ -330,8 +330,8 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Logins werden zu [Tresor-Login-Einträgen](/de/help/vault) (mit ihren Website-Icons), Karten zu Karten-Einträgen, SSH-Schlüssel zu SSH-Schlüssel-Einträgen, und sichere Notizen plus Identitäten kommen als lesbare Notizen an. Bitwarden-Ordner werden zu Tags, Favoriten kommen mit Stern an. Authenticator-Schlüssel (TOTP) kommen ebenfalls mit, [deine 2FA-Codes funktionieren also weiter](/de/help/vault-totp), und auch die Passkeys, die du in Bitwarden gespeichert hast. Aus einer .zip landet jeder Anhang bei seinem Eintrag.",
-            "Die Export-Datei enthält deine Passwörter im Klartext. Importiere sie, prüfe, ob alles angekommen ist, und lösche die Datei dann endgültig. In PrivacyNotes ist wieder alles verschlüsselt, auf deinem Gerät und auf dem Weg zum Server."
+            "Logins werden zu [Tresor-Login-Einträgen](/de/help/vault) (mit ihren Website-Icons), Karten zu Karten-Einträgen, Identitäten zu Identitäts-Einträgen, SSH-Schlüssel zu SSH-Schlüssel-Einträgen, und sichere Notizen kommen als lesbare Notizen an. Bitwarden-Ordner werden zu Tags, Favoriten kommen mit Stern an. Authenticator-Schlüssel (TOTP) kommen ebenfalls mit, [deine 2FA-Codes funktionieren also weiter](/de/help/vault-totp), und auch die Passkeys, die du in Bitwarden gespeichert hast. Aus einer .zip landet jeder Anhang bei seinem Eintrag.",
+            "Die Export-Datei enthält deine Passwörter im Klartext. Importiere sie, prüfe, ob alles angekommen ist, und lösche die Datei dann endgültig. In PrivacyNotes sind deine Logins auf deinem Gerät verschlüsselt."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit. Eine Karte wird zu einer Karte, eine sichere Notiz oder eine Identität zu einer Notiz. Ordner werden zu Tags, auch verschachtelte, Favoriten kommen angepinnt an, und archivierte Einträge landen im Archiv. Einträge im Enpass-Papierkorb und angehängte Dateien bleiben zurück.",
+            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit. Eine Karte wird zu einer Karte, eine Identität zu einer Identität, und eine sichere Notiz oder jeder andere Eintrag wird zu einer Notiz. Ordner werden zu Tags, auch verschachtelte, Favoriten kommen angepinnt an, und archivierte Einträge landen im Archiv. Einträge im Enpass-Papierkorb und angehängte Dateien bleiben zurück.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Lösch die Export-Datei, wenn du fertig bist: Sie enthält deine Passwörter im Klartext",
           "p": [
-            "In der exportierten .csv ist nichts verschlüsselt, ob sie nun in einer .zip ankommt oder nicht. Wer sie öffnet, liest jedes Passwort, das du gespeichert hast. Behalte sie also auf deinem eigenen Rechner, importiere sie, prüf, ob alles angekommen ist, und lösch danach die Datei und leere den Papierkorb. In PrivacyNotes ist alles wieder verschlüsselt, auf deinem Gerät und auf dem Weg zum Server."
+            "In der exportierten .csv ist nichts verschlüsselt, ob sie nun in einer .zip ankommt oder nicht. Wer sie öffnet, liest jedes Passwort, das du gespeichert hast. Behalte sie also auf deinem eigenen Rechner, importiere sie, prüf, ob alles angekommen ist, und lösch danach die Datei und leere den Papierkorb. In PrivacyNotes sind deine Logins auf deinem Gerät verschlüsselt."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Deinen LastPass-Tresor exportieren",
       "metaTitle": "Deinen LastPass-Tresor exportieren - PrivacyNotes",
-      "lead": "LastPass exportiert deinen Tresor als eine .csv-Datei, und PrivacyNotes macht aus den Passwörtern Logins und aus den sicheren Notizen Notizen oder Karten.",
+      "lead": "LastPass exportiert deinen Tresor als eine .csv-Datei, und PrivacyNotes macht aus den Passwörtern Logins und aus den sicheren Notizen Notizen, Karten oder WLAN-Netzwerke.",
       "sections": [
         {
           "h": "Aus LastPass exportieren",
@@ -1202,7 +1202,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Passwort wird zu einem [Tresor-Login](/de/help/vault) samt 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp). Eine sichere Notiz wird zu einer Notiz, eine Notiz mit einer Zahlungskarte zu einer Karte. Ordner werden zu Tags, auch verschachtelte, und Favoriten kommen angepinnt an. Die Datei enthält keine Datumsangaben, deshalb bekommt jeder Eintrag den Tag, an dem du importierst.",
+            "Jedes Passwort wird zu einem [Tresor-Login](/de/help/vault) samt 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp). Eine sichere Notiz wird zu einer Notiz, eine Notiz mit einer Zahlungskarte zu einer Karte und eine Notiz mit einem WLAN-Passwort zu einem WLAN-Netzwerk. Ordner werden zu Tags, auch verschachtelte, und Favoriten kommen angepinnt an. Die Datei enthält keine Datumsangaben, deshalb bekommt jeder Eintrag den Tag, an dem du importierst.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Deinen mSecure-Tresor exportieren",
       "metaTitle": "Deinen mSecure-Tresor exportieren - PrivacyNotes",
-      "lead": "mSecure exportiert deine Einträge aus seiner Desktop-App als eine .csv-Datei, und PrivacyNotes macht daraus Tresor-Logins, Karten und Notizen, eigene Felder eingeschlossen.",
+      "lead": "mSecure exportiert deine Einträge aus seiner Desktop-App als eine .csv-Datei, und PrivacyNotes macht daraus Tresor-Logins, Karten, Identitäten, WLAN-Netzwerke und Notizen, eigene Felder eingeschlossen.",
       "sections": [
         {
           "h": "Aus mSecure exportieren",
@@ -1227,7 +1227,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit ihren Namen mit. Ein geheimes Feld, etwa eine PIN oder ein Wiederherstellungscode, bleibt verborgen. Eine Karte wird zu einer Karte. Eine sichere Notiz wird zu einer Notiz, und andere Eintragsarten, etwa eine Identität oder ein Bankkonto, werden zu Notizen, die ihre Felder auflisten, mit der Eintragsart als Tag. Deine Tags bleiben Tags. Die Datei enthält keine Datumsangaben und keine Favoriten, jeder Eintrag bekommt also das Datum deines Imports.",
+            "Jeder Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp), und seine weiteren Websites und eigenen Felder kommen mit ihren Namen mit. Ein geheimes Feld, etwa eine PIN oder ein Wiederherstellungscode, bleibt verborgen. Eine Karte wird zu einer Karte, eine Identität zu einer Identität, und ein WLAN- oder Router-Eintrag zu einem WLAN-Netzwerk. Eine sichere Notiz wird zu einer Notiz, und andere Eintragsarten, etwa ein Bankkonto, werden zu Notizen, die ihre Felder auflisten, mit der Eintragsart als Tag. Deine Tags bleiben Tags. Die Datei enthält keine Datumsangaben und keine Favoriten, jeder Eintrag bekommt also das Datum des Imports.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Passwort wird zu einem [Tresor-Login](/de/help/vault) mit seinen weiteren Websites und eigenen Feldern, ein verborgenes Feld bleibt verborgen. Notizen kommen als Notizen an, Karten als Karten und persönliche Angaben als Notiz mit jeder Angabe in einer eigenen Zeile. Der Ordner jedes Eintrags wird zu einem Tag. Die Datei nennt nur den Ordner, in dem ein Eintrag liegt, nicht die Ordner darüber.",
+            "Jedes Passwort wird zu einem [Tresor-Login](/de/help/vault) mit seinen weiteren Websites und eigenen Feldern, ein verborgenes Feld bleibt verborgen. Notizen kommen als Notizen an, Karten als Karten und persönliche Angaben als Identität. Der Ordner jedes Eintrags wird zu einem Tag. Die Datei nennt nur den Ordner, in dem ein Eintrag liegt, nicht die Ordner darüber.",
             "Im kostenlosen Tarif speichert NordPass keine 2FA-Schlüssel, die Datei enthält also keine. Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Wähle ZIP, nicht PGP-verschlüsselt",
           "p": [
-            "Die PGP-verschlüsselte Datei ist mit deiner Passphrase verschlüsselt, PrivacyNotes kann sie also nicht lesen, und der Import sagt das. Die .csv funktioniert auch, hat aber keine eigenen Felder."
+            "Die PGP-verschlüsselte Datei ist mit deiner Passphrase gesperrt, PrivacyNotes kann sie also nicht lesen, und der Import sagt das. Die .csv funktioniert auch, hat aber keine eigenen Felder und keine Passkeys."
           ]
         },
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinen weiteren Websites, eigenen Feldern und Datumsangaben. Sein 2FA-Schlüssel kommt mit, [deine Codes funktionieren also weiter](/de/help/vault-totp). Hat ein Eintrag sowohl eine E-Mail-Adresse als auch einen Benutzernamen, füllt der Benutzername das Login, und die E-Mail-Adresse wird zu einem Feld. Notizen kommen als Notizen an, Karten als Karten und Identitäten als Notizen mit jeder Angabe in einer eigenen Zeile. Jeder Hide-my-email-Alias wird zu einer Notiz mit seiner Adresse, so behältst du die Liste, welche Adresse du welcher Website gegeben hast; Proton leitet die Mails an den Alias weiter, solange dein Proton-Konto besteht. Bei mehr als einem Tresor wird jeder Tresor zu einem Tag. Einträge im Papierkorb bleiben zurück.",
+            "Jeder Login wird zu einem [Tresor-Login](/de/help/vault) mit seinen weiteren Websites, eigenen Feldern und Datumsangaben. Sein 2FA-Schlüssel kommt mit, [deine Codes funktionieren also weiter](/de/help/vault-totp), und auch die Passkeys, die du in Proton Pass gespeichert hast. Hat ein Eintrag sowohl eine E-Mail-Adresse als auch einen Benutzernamen, füllt der Benutzername den Login, und die E-Mail-Adresse wird zu einem Feld. Notizen kommen als Notizen an, Karten als Karten, Identitäten als Identitäten, SSH-Schlüssel als SSH-Schlüssel und WLAN-Netzwerke als WLAN-Netzwerke. Jeder Hide-my-email-Alias wird zu einer Notiz mit seiner Adresse, so behältst du die Liste, welche Adresse du welcher Website gegeben hast; Proton leitet die Mails weiter, solange dein Proton-Konto besteht. Bei mehr als einem Tresor wird jeder Tresor zu einem Tag. Einträge im Papierkorb bleiben zurück.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Wo die Dinge landen",
           "p": [
-            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp). Eine sichere Notiz wird zu einer Notiz und eine Zahlungskarte zu einer Karte. IDs und persönliche Angaben werden zu Notizen mit ihren Details. Kategorien werden zu Tags, auch verschachtelte. Dashlane speichert pro Login nur eine Website, eine zweite steht also nicht in der Datei.",
+            "Jedes Login wird zu einem [Tresor-Login](/de/help/vault) mit seinem 2FA-Schlüssel, [deine Codes funktionieren also weiter](/de/help/vault-totp). Eine sichere Notiz wird zu einer Notiz und eine Zahlungskarte zu einer Karte. Ein Name in deinen persönlichen Angaben wird zu einer Identität, und IDs und andere persönliche Angaben, etwa eine Adresse, werden zu Notizen mit ihren Details. Kategorien werden zu Tags, auch verschachtelte. Dashlane speichert pro Login nur eine Website, eine zweite steht also nicht in der Datei.",
             "Der Export enthält deine Passwörter im Klartext. Importiere ihn, prüfe, ob alles angekommen ist, und lösche die Datei dann."
           ]
         }

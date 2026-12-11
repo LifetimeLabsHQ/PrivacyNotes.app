@@ -159,7 +159,6 @@ pub fn in_fs_scope(app: &tauri::AppHandle, path: &Path) -> bool {
 /// lock. Emitting straight away would drop it on the floor and the user would
 /// be left staring at a login screen wondering why their file did not open, so
 /// the path waits here until the frontend says it is listening.
-/// Spec: docs/internal/specs/markdown-folder.md (section 11)
 static INBOX: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Extensions the bundle registers. Kept in step with `fileAssociations` in
@@ -365,7 +364,6 @@ pub fn notify<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 /// life of the run and buys nothing. A path that cannot be granted is still
 /// returned: the read then fails with the frontend's own error state rather
 /// than being dropped here.
-/// Spec: docs/internal/specs/markdown-folder.md (section 11)
 pub fn take(mut grant: impl FnMut(&str)) -> Vec<String> {
     let paths = std::mem::take(&mut *INBOX.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
     if let Some(path) = paths.last() {
@@ -787,7 +785,6 @@ mod inbox_tests {
     /// (`bundle.fileAssociations`): one the bundle registers and the queue
     /// does not claim is a double-click that opens the app and does nothing.
     /// The page's own list is held to the bundle by
-    /// `tests/desktopCapabilities.test.ts`.
     #[test]
     fn the_extensions_the_queue_claims_are_the_ones_the_bundle_registers() {
         let mut bundle: Vec<String> = conf()["bundle"]["fileAssociations"]

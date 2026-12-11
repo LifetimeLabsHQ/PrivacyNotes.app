@@ -31,25 +31,9 @@ import {
 import type { CheckInSettings } from './userSettings';
 
 /**
- * The daily check-in card at the top of Journals, and of All while Journals
- * is shown there (GitHub #439). Every tap moves the check-in forward; no tap
- * only reveals the next step:
- *
- *  - At rest the mood scale is there (`MoodScale`: 1 to 10 in the band
- *    colors), so one tap logs the mood.
- *  - That tap folds the scale into one line (the number on its chip, the
- *    band's word, Change to reopen the tiles) and opens the guided pass: the
- *    first tracker without a value opens its picker, a picker that commits
- *    opens the next one, and Next or Finish move on from the ones that take
- *    several values. The pass is always on; there is no switch for it.
- *  - Finish or Done fold the card to one line with what was
- *    logged and a short pop; a tap on that line opens the pass again.
- *
- * Every write goes through the editor's tracker handler (`onSave`), so the
- * entry, its history and its sync behave as if the entry's own pills were
- * used. An entry behind its PIN or set read-only is never read or written
- * here: the card shows a lock, and a tap opens the entry and its gate.
- * Spec: docs/internal/issues/0439.md (Spec), docs/internal/design/ui-patterns.md section 141
+ * The daily check-in card atop Journals. Writes go through the editor's tracker
+ * handler (`onSave`), so history and sync match the entry's own pills. An entry
+ * behind its PIN or set read-only is never read or written here.
  */
 type Props = {
   grid: boolean;
@@ -68,7 +52,7 @@ type Props = {
   notes: readonly LocalNote[];
   /** The entry of the day the card shows, from where `onSave` looks it up:
    *  with Journals shut that is the whole store, so another day's hidden
-   *  entry draws as its lock and no tap writes over it (beta #198). */
+   *  entry draws as its lock and no tap writes over it. */
   entryOn?: (day: string) => LocalNote | undefined;
   /** Whether the PIN guards an entry right now. */
   isGated: (n: LocalNote) => boolean;
@@ -162,7 +146,6 @@ export function CheckInCard(p: Props) {
     const close = window.setTimeout(() => { setCheering(false); fold(); }, OPEN_MS);
     const end = window.setTimeout(() => { setCelebration(0); setCounted(false); }, CELEBRATE_MS);
     return () => { window.clearTimeout(up); window.clearTimeout(close); window.clearTimeout(end); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the timers belong to one celebration
   }, [celebration]);
 
   // A new day starts on today, at rest.
@@ -187,9 +170,8 @@ export function CheckInCard(p: Props) {
     setCalOpen(false);
   }
 
-  // Only Done and Finish fold the card. A tap outside or an Escape folded it
-  // too, and a click elsewhere on the page or an Escape meant for a dialog
-  // over it ended the pass the person was in the middle of.
+  // Only Done and Finish fold the card: a click elsewhere on the page or an
+  // Escape meant for a dialog over it would end the pass mid-way.
 
   // A hide waits out its Undo and lands on unmount at the latest, on this
   // device's switch (checkInCardSwitch.ts).
@@ -207,10 +189,8 @@ export function CheckInCard(p: Props) {
       setNotice(null);
     }, 6000);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the timer belongs to the notice
   }, [notice]);
   useEffect(() => () => landHide(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount only
     []);
 
   const journalDays = useMemo(() => {

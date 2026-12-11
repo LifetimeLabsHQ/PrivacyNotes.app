@@ -1,11 +1,8 @@
 /**
- * Step 3's object and folder keys under an account's folder
- * (docs/contrib/own-storage.md, 8.3), as the native command builds them
- * (`packages/desktop/src-tauri/src/own_storage/names.rs`): `n/` and `h/` split
- * by the id's first two characters, `s/` and `i/` flat, the nonce in lowercase
- * hex. Both read the same vectors in their tests
- * (`packages/desktop/src-tauri/tests/fixtures/own_storage_names.json`), so the
- * web dev build's signed transport names every object the way the apps do.
+ * Step 3's object and folder keys under an account's folder,
+ * as the native command builds them (src-tauri/src/own_storage/names.rs): `n/` and `h/` split by
+ * the id's first two characters, `s/` and `i/` flat, nonce in lowercase hex. Both read the vectors
+ * in src-tauri/tests/fixtures/own_storage_names.json, so the web dev build names objects like the apps.
  */
 import { UUID_SHAPE } from '@notes/shared';
 import type { StorageFolder, StorageObject } from './ownStorageNative';

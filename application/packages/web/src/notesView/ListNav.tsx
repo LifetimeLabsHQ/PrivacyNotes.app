@@ -12,29 +12,9 @@ import { CommandPaletteContext } from '../commandPalette';
 import { isViewShown, type View } from '../views';
 
 /**
- * The left-hand cluster of a list pane's h-14 title row: drawer button, view
- * icon, view title, and a pillar switcher hanging off the title.
- *
- * This replaces the separate mobile wordmark bar that used to sit above the
- * title row. Two rows both said "Notes" - one as a pillar pill, one as the
- * list title - and cost 56px of a phone screen for the duplication. Folding
- * the drawer button and the pillar switcher into the title the list already
- * renders buys that row back with nothing lost: the wordmark is the one thing
- * dropped, and you do not need telling which app you are inside. GitHub #186
- * follow-up.
- *
- * IMPORTANT - the safe-area inset. The retired bar owned
- * `pt-[max(0.5rem,var(--pn-safe-top))]`; the app root carries it now
- * (NotesView), because the topmost element on a phone is no longer a single
- * fixed bar - it is whichever of the banners, the list pane, or the editor
- * happens to render first. Keep it on the root, not here.
- * Spec: docs/internal/design/ui-patterns.md section 51.
- *
- * The switcher is live at every width. Below lg it is the only pillar control,
- * because the rail sits behind the drawer. At lg and above it stands beside the
- * rail rather than replacing it: the same gesture works whatever the window
- * size, and the rail's Content section can be collapsed so tags and folders own
- * that space. GitHub #325.
+ * Left cluster of a list pane's title row: drawer button, view icon, title,
+ * and a pillar switcher (live at every width). The safe-area inset stays on
+ * the app root (NotesView), not here: the topmost phone element varies.
  */
 export function ListNav({
   view,
@@ -47,8 +27,7 @@ export function ListNav({
   view: View;
   onSelectView: (next: View) => void;
   /** Views switched off in the sidebar options menu. This dropdown honours the
-   *  same setting the rail does, so one hidden view is hidden in both.
-   *  Spec: docs/internal/specs/sidebar-views.md */
+   *  same setting the rail does, so one hidden view is hidden in both. */
   hiddenViews?: View[] | undefined;
   onOpenDrawer: () => void;
   /** The list's own view icon - each pillar keeps the glyph it already used. */
@@ -102,8 +81,7 @@ export function ListNav({
       )}
       {/* The quick switcher below lg, where the sidebar and its "Jump to" row
           sit behind the drawer. At the cluster's end, so it lands beside the
-          pane's own button on the right.
-          Spec: docs/internal/specs/keyboard-shortcuts.md (decision D15) */}
+          pane's own button on the right. */}
       {palette && !menuInBar && (
         <button
           type="button"

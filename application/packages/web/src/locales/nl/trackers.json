@@ -7,7 +7,7 @@
     "mindfulness": "Mindfulness",
     "sleep": "Slaap",
     "sleepScore": "Slaapscore",
-    "heartRate": "Hartslag",
+    "heartRate": "Hartslag in rust",
     "hrv": "HRV",
     "bloodPressure": "Bloeddruk",
     "bloodOxygen": "Zuurstofsaturatie",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Gemiddelde hartslag"
+    "prompt": "Dagelijkse hartslag in rust"
   },
   "hrv": {
     "prompt": "Hartslagvariabiliteit"
@@ -329,6 +329,7 @@
       "number": "Getal",
       "pair": "Twee getallen",
       "counter": "Teller",
+      "duration": "Duur",
       "yesno": "Ja / Nee"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "Medicatiekaart",
     "medicationCardHelp": "\"Heb je je medicijnen ingenomen?\" op dit apparaat, alleen op een dag dat er een medicijn aan de beurt is.",
     "customHelp": "Trackers die je zelf een naam geeft: een schaal, een getal of ja of nee. Maximaal {{max}}.",
-    "customHelpPair": "Trackers die je zelf een naam geeft: een schaal, een getal, twee getallen, een teller of ja of nee. Maximaal {{max}}.",
+    "customHelpPair": "Trackers die je zelf een naam geeft: een schaal, een getal, twee getallen, een teller, een duur of ja of nee. Maximaal {{max}}.",
     "yourCustomTrackers": "Je eigen trackers",
     "categoryMoodMind": "Stemming & geest",
     "categoryBodyHealth": "Lichaam & gezondheid",

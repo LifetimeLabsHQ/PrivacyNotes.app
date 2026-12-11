@@ -27,13 +27,13 @@
         {
           "h": "1PUX of CSV",
           "p": [
-            "Kies 1PUX. De CSV-export bevat alleen logins: geen kaarten, notities of identiteiten, en geen aangepaste velden."
+            "Kies 1PUX. De CSV-export bevat alleen logins: geen kaarten, notities of identiteiten, en geen eigen velden."
           ]
         },
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en de extra websites en aangepaste velden komen mee. Een kaart wordt een kaart, en een beveiligde notitie of een identiteit wordt een notitie. Tags blijven tags, geneste ook, favorieten komen vastgezet binnen en gearchiveerde items gaan naar het Archief. Bijgevoegde bestanden blijven achter: bewaar ze vanuit 1Password en voeg ze hier als bijlage toe.",
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en de extra websites en eigen velden komen mee. Een kaart wordt een kaart, een identiteit wordt een identiteit en een draadloze router wordt een wifinetwerk. Een beveiligde notitie of elk ander item, zoals een paspoort, wordt een notitie. Tags blijven tags, geneste ook, favorieten komen vastgezet binnen en gearchiveerde items gaan naar het Archief. Bijgevoegde bestanden blijven achter: bewaar ze vanuit 1Password en voeg ze hier als bijlage toe.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Je Bitwarden-kluis exporteren",
       "metaTitle": "Een Bitwarden-kluis exporteren - PrivacyNotes",
-      "lead": "Bitwarden exporteert je hele kluis als één onversleuteld .json-bestand, of als een .zip met je bijlagen, en PrivacyNotes zet elk item op zijn plek: logins, kaarten, SSH-sleutels en beveiligde notities.",
+      "lead": "Bitwarden exporteert je hele kluis als één onversleuteld .json-bestand, of als een .zip met je bijlagen, en PrivacyNotes zet elk item op zijn plek: logins, kaarten, identiteiten, SSH-sleutels en beveiligde notities.",
       "sections": [
         {
           "h": "Je kluis exporteren uit Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Logins worden [login-items in de Kluis](/nl/help/vault) (met de icoontjes van hun site), kaarten worden kaartitems, SSH-sleutels worden SSH-sleutelitems, en beveiligde notities plus identiteiten komen binnen als leesbare notities. Bitwarden-mappen worden tags, en favorieten komen met een ster binnen. Authenticator-sleutels (TOTP) komen ook mee, dus [je 2FA-codes blijven werken](/nl/help/vault-totp), en de passkeys die je in Bitwarden hebt bewaard ook. Uit een .zip komt elke bijlage bij zijn item terecht.",
-            "Het exportbestand bevat je wachtwoorden in leesbare tekst, dus importeer het, controleer of alles goed is aangekomen en verwijder het bestand daarna netjes. Binnen PrivacyNotes is alles weer versleuteld, op je apparaat en onderweg naar de server."
+            "Logins worden [login-items in de Kluis](/nl/help/vault) (met de icoontjes van hun site), kaarten worden kaartitems, identiteiten worden identiteitsitems, SSH-sleutels worden SSH-sleutelitems, en beveiligde notities komen binnen als leesbare notities. Bitwarden-mappen worden tags, en favorieten komen met een ster binnen. Authenticator-sleutels (TOTP) komen ook mee, dus [je 2FA-codes blijven werken](/nl/help/vault-totp), en de passkeys die je in Bitwarden hebt bewaard ook. Uit een .zip komt elke bijlage bij zijn item terecht.",
+            "Het exportbestand bevat je wachtwoorden in leesbare tekst, dus importeer het, controleer of alles goed is aangekomen en verwijder het bestand daarna netjes. Binnen PrivacyNotes zijn je logins versleuteld op je apparaat."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en de extra websites en aangepaste velden komen mee. Een kaart wordt een kaart, en een beveiligde notitie of een identiteit wordt een notitie. Mappen worden tags, geneste ook, favorieten komen vastgezet binnen en gearchiveerde items gaan naar het Archief. Items in de prullenbak van Enpass en bijgevoegde bestanden blijven achter.",
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en de extra websites en eigen velden komen mee. Een kaart wordt een kaart, een identiteit wordt een identiteit, en een beveiligde notitie of elk ander item wordt een notitie. Mappen worden tags, geneste ook, favorieten komen vastgezet binnen en gearchiveerde items gaan naar het Archief. Items in de prullenbak van Enpass en bijgevoegde bestanden blijven achter.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Verwijder het exportbestand als je klaar bent: het zijn je wachtwoorden in platte tekst",
           "p": [
-            "In de geëxporteerde .csv is niets versleuteld, of hij nu in een .zip aankomt of niet. Wie hem opent leest elk wachtwoord dat je hebt bewaard, dus houd hem op je eigen machine, importeer hem, controleer of alles is aangekomen en gooi het bestand daarna weg en leeg de prullenbak. Binnen PrivacyNotes is alles weer versleuteld, op je apparaat en onderweg naar de server."
+            "In de geëxporteerde .csv is niets versleuteld, of hij nu in een .zip aankomt of niet. Wie hem opent leest elk wachtwoord dat je hebt bewaard, dus houd hem op je eigen machine, importeer hem, controleer of alles is aangekomen en gooi het bestand daarna weg en leeg de prullenbak. Binnen PrivacyNotes zijn je logins versleuteld op je apparaat."
           ]
         }
       ]
@@ -1173,13 +1173,13 @@
         {
           "h": "XML of CSV",
           "p": [
-            "Kies de XML. De CSV bevat de titel, gebruikersnaam, wachtwoord, website, notities, 2FA-sleutel, datums en groep, maar geen tags, geen aangepaste velden, geen tweede website, geen vervaldatum en geen bijgevoegde bestanden. Je .kdbx-bestand zelf is vergrendeld, dus PrivacyNotes kan het niet lezen."
+            "Kies de XML. De CSV bevat de titel, gebruikersnaam, wachtwoord, website, notities, 2FA-sleutel, datums en groep, maar geen tags, geen eigen velden, geen tweede website, geen vervaldatum en geen bijgevoegde bestanden. Je .kdbx-bestand zelf is vergrendeld, dus PrivacyNotes kan het niet lezen."
           ]
         },
         {
           "h": "Waar alles belandt",
           "p": [
-            "Een item met een gebruikersnaam, wachtwoord, website of 2FA-sleutel wordt een [login in de Kluis](/nl/help/vault), en elk ander item een beveiligde notitie. Aangepaste velden komen mee als velden, een beschermd veld blijft verborgen, en de 2FA-sleutel komt ook mee, dus [je codes blijven werken](/nl/help/vault-totp). Bijgevoegde bestanden komen ook mee, in het onderdeel Bestanden van de login of aan het eind van de notitie. Groepen en tags worden tags. Items in de Recycle Bin en oudere versies van een item blijven achter.",
+            "Een item met een gebruikersnaam, wachtwoord, website of 2FA-sleutel wordt een [login in de Kluis](/nl/help/vault), en elk ander item een beveiligde notitie. Eigen velden komen mee als velden, een beschermd veld blijft verborgen, en de 2FA-sleutel komt ook mee, dus [je codes blijven werken](/nl/help/vault-totp). Bijgevoegde bestanden komen ook mee, in het onderdeel Bestanden van de login of aan het eind van de notitie. Groepen en tags worden tags. Items in de Recycle Bin en oudere versies van een item blijven achter.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Je LastPass-kluis exporteren",
       "metaTitle": "Een LastPass-kluis exporteren - PrivacyNotes",
-      "lead": "LastPass exporteert je kluis als één .csv-bestand, en PrivacyNotes maakt van de wachtwoorden logins en zet de beveiligde notities om in notities of kaarten.",
+      "lead": "LastPass exporteert je kluis als één .csv-bestand, en PrivacyNotes maakt van de wachtwoorden logins en van de beveiligde notities notities, kaarten of wifinetwerken.",
       "sections": [
         {
           "h": "Exporteren uit LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elk wachtwoord wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp). Een beveiligde notitie wordt een notitie en een notitie met een betaalkaart wordt een kaart. Mappen worden tags, geneste ook, en favorieten komen vastgezet binnen. Het bestand bevat geen datums, dus elk item krijgt de dag waarop je importeert.",
+            "Elk wachtwoord wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp). Een beveiligde notitie wordt een notitie, een notitie met een betaalkaart een kaart en een notitie met een wifiwachtwoord een wifinetwerk. Mappen worden tags, geneste ook, en favorieten komen vastgezet binnen. Het bestand bevat geen datums, dus elk item krijgt de dag waarop je importeert.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Je mSecure-kluis exporteren",
       "metaTitle": "Een mSecure-kluis exporteren - PrivacyNotes",
-      "lead": "mSecure exporteert je records vanuit de desktop-app als één .csv-bestand, en PrivacyNotes maakt er logins, kaarten en notities in de Kluis van, eigen velden inbegrepen.",
+      "lead": "mSecure exporteert je records vanuit de desktop-app als één .csv-bestand, en PrivacyNotes maakt er logins, kaarten, identiteiten, wifinetwerken en notities in de Kluis van, eigen velden inbegrepen.",
       "sections": [
         {
           "h": "Exporteren uit mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en zijn extra websites en eigen velden komen mee met hun namen. Een geheim veld, zoals een PIN of een herstelcode, blijft verborgen. Een kaart wordt een kaart. Een beveiligde notitie wordt een notitie, en andere soorten records, zoals een identiteit of een bankrekening, worden notities met hun velden, getagd met het soort record. Je tags blijven tags. Het bestand bevat geen datums of favorieten, dus elk item krijgt de dag waarop je importeert.",
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en zijn extra websites en eigen velden komen mee met hun namen. Een geheim veld, zoals een PIN of een herstelcode, blijft verborgen. Een kaart wordt een kaart, een identiteit wordt een identiteit en een wifi- of routerrecord wordt een wifinetwerk. Een beveiligde notitie wordt een notitie, en andere soorten records, zoals een bankrekening, worden notities die hun velden opsommen, getagd met het soort record. Je tags blijven tags. Het bestand bevat geen datums of favorieten, dus elk item krijgt de dag waarop je importeert.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elk wachtwoord wordt een [login in de Kluis](/nl/help/vault) met zijn extra websites en aangepaste velden, een verborgen veld blijft verborgen. Notities komen binnen als notities, kaarten als kaarten en persoonlijke gegevens als een notitie met elk detail op een eigen regel. De map van elk item wordt een tag. Het bestand noemt alleen de map waarin een item staat, niet de mappen erboven.",
+            "Elk wachtwoord wordt een [login in de Kluis](/nl/help/vault) met zijn extra websites en eigen velden, een verborgen veld blijft verborgen. Notities komen binnen als notities, kaarten als kaarten en persoonlijke gegevens als een identiteit. De map van elk item wordt een tag. Het bestand noemt alleen de map waarin een item staat, niet de mappen erboven.",
             "In het gratis plan van NordPass worden geen 2FA-sleutels bewaard, dus het bestand bevat er geen. De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Kies ZIP, niet PGP-versleuteld",
           "p": [
-            "Het PGP-versleutelde bestand is vergrendeld met je wachtzin, dus PrivacyNotes kan het niet lezen, en de import zegt dat. De .csv werkt ook, maar bevat geen aangepaste velden."
+            "Het PGP-versleutelde bestand is vergrendeld met je wachtwoordzin, dus PrivacyNotes kan het niet lezen, en de import zegt dat. De .csv werkt ook, maar bevat geen eigen velden en geen passkeys."
           ]
         },
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn extra websites, aangepaste velden en datums. De 2FA-sleutel komt mee, dus [je codes blijven werken](/nl/help/vault-totp). Als een item zowel een e-mailadres als een gebruikersnaam heeft, vult de gebruikersnaam de login en wordt het e-mailadres een veld. Notities komen binnen als notities, kaarten als kaarten en identiteiten als notities met elk detail op een eigen regel. Elke hide-my-email-alias wordt een notitie met zijn adres, zodat je de lijst houdt van welk adres je aan welke site hebt gegeven; Proton blijft de mail doorsturen zolang je Proton-account actief is. Bij meer dan één kluis wordt elke kluis een tag. Items in de prullenbak blijven achter.",
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn extra websites, eigen velden en datums. De 2FA-sleutel komt mee, dus [je codes blijven werken](/nl/help/vault-totp), en de passkeys die je in Proton Pass hebt bewaard ook. Als een item zowel een e-mailadres als een gebruikersnaam heeft, vult de gebruikersnaam de login en wordt het e-mailadres een veld. Notities komen binnen als notities, kaarten als kaarten, identiteiten als identiteiten, SSH-sleutels als SSH-sleutels en wifinetwerken als wifinetwerken. Elke hide-my-email-alias wordt een notitie met zijn adres, zodat je de lijst houdt van welk adres je aan welke site hebt gegeven; Proton blijft de mail doorsturen zolang je Proton-account actief is. Bij meer dan één kluis wordt elke kluis een tag. Items in de prullenbak blijven achter.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Waar alles belandt",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp). Een beveiligde notitie wordt een notitie en een betaalkaart een kaart. ID's en persoonlijke gegevens worden notities met hun details. Categorieën worden tags, geneste ook. Dashlane bewaart één website per login, dus een tweede website zit niet in het bestand.",
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp). Een beveiligde notitie wordt een notitie en een betaalkaart een kaart. Een naam in je persoonlijke gegevens wordt een identiteit, en id's en andere persoonlijke gegevens, zoals een adres, worden notities met hun details. Categorieën worden tags, geneste ook. Dashlane bewaart één website per login, dus een tweede website zit niet in het bestand.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
           ]
         }

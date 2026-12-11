@@ -1,10 +1,7 @@
 /**
- * Save open tabs sheet (#998): reads every clippable web tab in the current
- * window (using existing http/https host access, no extra `tabs` permission),
- * collapses duplicate open tabs in the same window, marks already-bookmarked
- * URLs with a soft "Saved" pill (never drops them), shows Folder & tags up
- * front (including Pro-gated new folder creation and browser tab group
- * subfolder filing), pre-fills today's ISO date tag, and optionally closes
+ * Save open tabs sheet: reads every clippable web tab in the current window
+ * (existing http/https host access, no extra `tabs` permission), collapses
+ * duplicates, marks already-bookmarked URLs with a "Saved" pill, and closes
  * non-pinned saved tabs only after the sealed `tabs` batch is safely stored.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';

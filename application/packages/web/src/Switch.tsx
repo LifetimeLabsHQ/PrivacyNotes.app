@@ -4,16 +4,8 @@ import { TOUCH_ROW } from './touchTarget';
 
 /**
  * The one boolean switch. `label` is required because it is the control's
- * name: a screen reader announces the control, not the text drawn beside
- * it, so a switch whose words sit in a sibling reads "switch, on" and says
- * nothing about what it turns on (WCAG 2.2, 4.1.2).
- *
- * The whole row is the `<label>`, so a click anywhere on it flips the
- * switch. `aria-labelledby` names the control with the label alone, which
- * keeps a description out of the name; the description is read after it.
- * The row is always one line with the switch at its end: a switch belongs
- * beside its label, at every width.
- * Spec: docs/internal/design/ui-patterns.md section 36
+ * name: a screen reader reads the control, not the text beside it (WCAG 2.2,
+ * 4.1.2). `aria-labelledby` names it by the label alone, not the description.
  */
 export function Switch({
   label,

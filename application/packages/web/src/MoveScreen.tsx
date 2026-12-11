@@ -17,36 +17,9 @@ const PhraseTab = lazy(() =>
 );
 
 /**
- * Full-page apex retirement screen (web apex, signed-in, non-demo).
- *
- * The apex stopped booting the notes app (domain-split retirement): a
- * straggler whose session still lives on privacynotes.app lands here
- * instead of NotesView, with exactly one job - send the person to
- * use.privacynotes.app, where they sign in with the recovery phrase or
- * the QR scanner. Its button syncs first, the same gate as the
- * MoveBanner: a full sync, then a dirty-row count, and only a clean state
- * leaves, so nothing written on this device stays behind. It is a button
- * rather than a link so that no way of opening it skips the sync. Nothing
- * on the apex is wiped, ever.
- *
- * The escape hatch: a sync error or conflict cannot be fixed on this
- * screen, so those states offer one legacy boot of the notes app
- * (onOpenNotes; App.tsx then renders NotesView for this session). Its
- * own sync pass re-raises any conflict into the ConflictModal, the
- * MoveBanner it still carries offers the move again, and the
- * retirement metric (NotesView-chunk fetches on the apex) stays honest
- * because only stuck sessions ever take this path.
- *
- * Signing in there takes the recovery phrase, so the screen offers it
- * through Settings > Security > Your phrase itself (PhraseTab): the same
- * PIN entry when a PIN is set and due, the same reveal gate, and the same
- * copy, download and QR controls. The QR names the app host.
- *
- * App lock needs no special handling here: the LockScreen and the
- * normal auth restore run before App.tsx picks this screen, so the
- * session the sync needs always exists by now.
- *
- * Spec: docs/internal/domain-split.md (retirement phase)
+ * Apex retirement screen (signed-in, non-demo). Its move is a button, not a link,
+ * so no way of opening it skips the sync gate. Only stuck sessions take the
+ * legacy boot (onOpenNotes), so NotesView-chunk fetches on the apex stay honest.
  */
 
 type MoveState = 'idle' | 'syncing' | 'error' | 'conflict';

@@ -97,7 +97,7 @@ function parseFrontmatter(md: string): { meta: Record<string, unknown>; body: st
 }
 
 /** The trackers a note restores with, the place from its own `location` line
- *  put back into them. Spec: docs/internal/specs/note-location.md (section 6) */
+ *  put back into them. */
 function withPlace(
   trackers: Record<string, unknown> | undefined,
   place: NoteLocation | undefined,

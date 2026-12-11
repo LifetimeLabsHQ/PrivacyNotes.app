@@ -16,11 +16,9 @@ const SHEET_FLICK_MIN_PX = 24;
 const SHEET_DRAG_START_PX = 8;
 
 /**
- * Full-width bottom sheet used on narrow phone screens (< 640px) by Popover,
- * OptionsMenu, ContextMenu, ViewMenu, NewButton, Connections, Outline, and the
- * Design quick panel. Keeps desktop and tablet anchored popovers unchanged
- * while giving phones a safe-area-padded, keyboard-aware sheet that supports
- * swipe-down-to-dismiss and never clips or runs off-edge.
+ * Full-width bottom sheet for narrow phone screens (< 640px): safe-area
+ * padded, keyboard-aware, swipe down to dismiss. Desktop and tablet keep
+ * their anchored popovers.
  */
 export function PhoneSheet({
   onClose,
@@ -238,7 +236,7 @@ export function Popover({
   ignoreRefs?: readonly RefObject<HTMLElement | null>[];
   /** Optional ref to the rendered popover panel element. */
   panelRef?: RefObject<HTMLDivElement | null>;
-  /** Match the trigger element's rendered width on desktop (e.g. dropdown pickers). */
+  /** At least the trigger element's width on desktop, growing to fit its labels (dropdown pickers). */
   matchAnchorWidth?: boolean;
   /** The panel's width. */
   className?: string;
@@ -305,7 +303,8 @@ export function Popover({
         top: pos?.top ?? -9999,
         left: pos?.left ?? -9999,
         maxHeight: pos?.maxHeight,
-        ...(anchorWidth ? { width: Math.max(anchorWidth, 168) } : {}),
+        // At least the trigger's width; wider when a label needs it (a narrow list pane), never past 20rem or the window.
+        ...(anchorWidth ? { minWidth: Math.max(anchorWidth, 168), width: 'max-content', maxWidth: 'min(20rem, calc(100vw - 16px))' } : {}),
       }}
     >
       {title && (
@@ -320,14 +319,26 @@ export function Popover({
   );
 }
 
+const KBD_INLINE = 'inline-flex min-w-[1.25rem] items-center justify-center rounded border border-divider bg-surface-1 px-1 font-sans text-meta leading-5 text-pn-muted';
+const KBD_KEYCAP = 'inline-flex min-w-6 h-6 shrink-0 items-center justify-center rounded-md border border-b-2 border-divider bg-surface-1 px-1.5 font-sans text-compact font-medium leading-none text-pn';
+
 /**
  * @catalog Kbd
- * use: a key in running text or a list ("Press Esc", the shortcut beside a command): 11px, a framed key.
+ * use: a key in running text or a list ("Press Esc", the shortcut beside a command): 11px, a framed key. `variant="keycap"` draws the taller raised key cap used in the quick switcher.
  * never: a <kbd> with its own border or font; a key cap inside a tooltip (HoverLabel `keys` draws those).
  */
-export function Kbd({ children }: { children: ReactNode }) {
+export function Kbd({
+  variant = 'inline',
+  className = '',
+  children,
+  ...rest
+}: ComponentProps<'kbd'> & {
+  variant?: 'inline' | 'keycap';
+  children: ReactNode;
+}) {
+  const base = variant === 'keycap' ? KBD_KEYCAP : KBD_INLINE;
   return (
-    <kbd className="inline-flex min-w-[1.25rem] items-center justify-center rounded border border-divider bg-surface-1 px-1 font-sans text-meta leading-5 text-pn-muted">
+    <kbd {...rest} className={className ? `${base} ${className}` : base}>
       {children}
     </kbd>
   );

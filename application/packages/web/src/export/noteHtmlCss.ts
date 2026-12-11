@@ -21,8 +21,7 @@ export function noteDocumentCss({ bodyFontCss, pageBg, isTinted, customFontOverr
     color-scheme: light only;
     /* The editor's own stacks and light-theme tokens, so an exported or
        printed note reads as the note that was written. The body font follows
-       the reader's Note font choice (sans, serif, mono, or custom device font).
-       Spec: docs/internal/design-decisions.md (export typography) */
+       the reader's Note font choice (sans, serif, mono, or custom device font). */
     --pn-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --pn-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --pn-body-font: ${bodyFontCss};
@@ -105,8 +104,7 @@ export function noteDocumentCss({ bodyFontCss, pageBg, isTinted, customFontOverr
     color: inherit;
   }
   /* The editor's heading ladder, same six ratios against body copy so both
-     screen (15.5px) and print (11pt) keep the exact hierarchy.
-     Spec: docs/internal/design-decisions.md (editor heading scale) */
+     screen (15.5px) and print (11pt) keep the exact hierarchy. */
   .content h1 { font-size: 1.452em; line-height: 1.24; letter-spacing: -0.024em; margin: 1.65em 0 0.45em; }
   .content h2 { font-size: 1.258em; line-height: 1.28; letter-spacing: -0.018em; margin: 1.5em 0 0.38em; }
   .content h3 { font-size: 1.129em; line-height: 1.34; letter-spacing: -0.012em; margin: 1.3em 0 0.3em; }
@@ -146,8 +144,7 @@ ${customFontOverrides}  .content {
   }
   /* The reader's own paragraph gap, so an exported or printed note lays out
      the way it looked on screen. A fixed 1em here reopened every break a
-     compact editor closes.
-     Spec: docs/internal/design-decisions.md (editor paragraph rhythm) */
+     compact editor closes. */
   .content p {
     margin: ${paragraphGapCss()} 0;
   }

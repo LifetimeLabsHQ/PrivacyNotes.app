@@ -9,8 +9,6 @@
  * theme: a purchase should read as a welcome, and the dark neutral of the
  * app shell read as a warning. The values are the washi light set, which is
  * why these parts carry their own colors instead of the app's theme tokens.
- * Spec: docs/internal/design-decisions.md (washi landing palette),
- * docs/internal/plans/crypto-payments.md (sections 3d and 11b)
  */
 import { Children, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';

@@ -53,7 +53,6 @@ public struct PasswordRulesSpec: Equatable, Sendable {
 /// Unbiased CSPRNG password generator supporting Apple's `password-rules`
 /// syntax (`minlength`, `maxlength`, `max-consecutive`, `required`, `allowed`)
 /// up to 256 characters. Zero network calls.
-/// Spec: docs/internal/specs/save-login-parity.md (section 2)
 public enum FillPasswordGenerator {
   private static let upperAll = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
   private static let lowerAll = Array("abcdefghijklmnopqrstuvwxyz")

@@ -15,22 +15,10 @@ import { formulaSuggestion } from './FormulaSuggestion';
 import { isFormulaText } from './tableFormula';
 
 /**
- * A cell holding nothing but a formula, as one unmarked run of text.
- *
- * Such a cell is written to the file VERBATIM rather than through the inline
- * serializer, because the escaper cannot know it is looking at a formula and
- * escapes the `*` of `=B2*C2` so it cannot be read as emphasis. That escape
- * is correct markdown and round-trips cleanly, but "Show markdown" is a raw
- * view, and `=B2\*C2` reads as broken to the person who wrote `=B2*C2`.
- *
- * Writing it raw is safe only inside a formula's own alphabet: letters,
- * digits, spaces and `. , : ( ) + - * / =`, the characters the formula
- * tokenizer reads. None of them starts a block inside a pipe cell, and `|`
- * cannot appear, so `escapeCellPipes` has nothing to do afterwards either.
- * One more condition: at most one `*`. Two can pair as emphasis
- * (`=A2*B2*2` read back as `=A2`, an italic `B2`, `2`), so such a cell, and a
- * cell starting with `=` that holds any other character, goes through the
- * escaping serializer like any text.
+ * A cell holding only a formula, as one unmarked text run, is written verbatim:
+ * the inline escaper turns `=B2*C2` into `=B2\*C2`, which reads as broken in
+ * "Show markdown". Safe only in the formula alphabet and with at most one `*`
+ * (two can pair as emphasis: `=A2*B2*2`); anything else takes the escaping path.
  */
 const FORMULA_ALPHABET = /^[A-Za-z0-9\s.,:()+\-*/=]*$/;
 
@@ -45,30 +33,15 @@ function plainFormulaCell(cell: any): string | null {
 
 /**
  * Added to the table's options so Editor.tsx can hand over the Pro state.
- *
- * It gates the insert MENU and nothing else. Formulas are computed for every
- * account, because the formula lives in the person's own file and the export
- * renderer has no account to ask. See the note on `tableFormulaPlugin`.
+ * It gates the insert MENU only: formulas compute for every account, because
+ * the export renderer has no account to ask. See `tableFormulaPlugin`.
  */
 type TableFormulaOptions = { formulasUnlocked: () => boolean };
 
 /**
- * Override the table markdown serializer so the contents of a table cell
- * survive the markdown round-trip.
- *
- * tiptap-markdown's default table serializer renders each cell with
- * `state.renderInline(cell.firstChild)` but guards it behind
- * `cell.firstChild.textContent.trim()`. An image is an atom block node
- * with no textContent, so an image-only cell serializes as blank - the
- * `pn:img/<uuid>` reference is dropped at save time and the image never
- * appears in HTML / PDF / print export (or after reopening the note).
- *
- * Fix: detect an image cell and emit its `![alt](src){width=N}` markdown
- * directly, and ask `cellHasContent` rather than `textContent` for every
- * other cell. Everything else (text cells, the pipe-vs-HTML structural
- * decision) matches tiptap-markdown's default behavior exactly, so
- * unaffected tables serialize identically to before.
- *
+ * tiptap-markdown's table serializer skips a cell whose `textContent` is empty,
+ * so an image-only cell (an atom) is dropped at save. Images are emitted as
+ * `![alt](src){width=N}`; other cells ask `cellHasContent`.
  * Spec: GitHub #105 (image added to table not visible in print/pdf/html export)
  */
 function cellHasSpan(cell: any): boolean {
@@ -88,14 +61,10 @@ function cellsOf(row: any): any[] {
 }
 
 /**
- * Whether a cell holds anything worth writing.
- *
- * `textContent` alone is the wrong question, and it is what tiptap-markdown
- * asks. An inline ATOM carries its content in attributes and reports an empty
- * string, so a cell holding nothing but a note-link or an inline formula
- * measured as empty and was written out as blank: the column emptied itself
- * the first time the note round-tripped through markdown. Same defect as the
- * image case above, one node type further in.
+ * Whether a cell holds anything worth writing. `textContent` alone is the
+ * wrong question: an inline ATOM (a note-link, an inline formula) carries its
+ * content in attributes and reports an empty string, so the cell is written
+ * out blank.
  */
 function cellHasContent(cell: any): boolean {
   if (cell.textContent.trim()) return true;
@@ -109,14 +78,10 @@ function cellHasContent(cell: any): boolean {
 }
 
 /**
- * Escape every `|` the cell just wrote, from `from` to the end of the output.
- *
- * An unescaped pipe ENDS the cell, so anything carrying one split the row
- * into an extra column on the way back in: a note-link with a display label
- * (`[[target|label]]`) and a plain text pipe alike. Nothing upstream can do
- * this - prosemirror-markdown's `esc()` does not know it is inside a table,
- * and the node's own serializer does not know either. markdown-it un-escapes
- * `\|` inside a cell before any inline rule runs, so the round trip is stable.
+ * Escape every `|` the cell wrote since `from`. An unescaped pipe ENDS the
+ * cell and adds a column (a note-link label `[[target|label]]`, plain text).
+ * Nothing upstream escapes it; markdown-it un-escapes `\|` before any inline
+ * rule runs, so the round trip is stable.
  */
 function escapeCellPipes(state: any, from: number): void {
   const written: string = state.out.slice(from);
@@ -138,7 +103,7 @@ function escapeCellPipes(state: any, from: number): void {
   }
   // That trim moves a delimiter until markdown-it's emphasis check says it
   // may open there, and an escaped spoiler "\|\|" after a letter never may:
-  // "abc||Nantes||" lost its marks and saved as "abcNantes\" (GitHub #601).
+  // "abc||Nantes||" would lose its marks and save as "abcNantes\".
   // A spoiler takes no emphasis rule and prosemirror-markdown has already
   // moved its edge spaces out, so a finished one in this cell is not trimmed.
   if (Array.isArray(state.inlines)) {
@@ -149,11 +114,10 @@ function escapeCellPipes(state: any, from: number): void {
 }
 
 /**
- * A pipe row holds one line of inline content per cell. A cell of more than
- * one block, or of one block that is not a paragraph or an image (a list, a
- * heading, a code block, a quote), cannot be written there: it broke the row
- * and spilled out under the table on reload. Nor can a paragraph aligned on
- * its own, since a pipe table aligns whole columns only.
+ * A pipe row holds one line of inline content per cell. A cell of several
+ * blocks, or one block that is not a paragraph or image, breaks the row and
+ * spills out under the table on reload; so does a paragraph aligned on its
+ * own, since a pipe table aligns whole columns only.
  */
 const PIPE_CELL_BLOCKS = new Set(['paragraph', 'image']);
 
@@ -244,17 +208,10 @@ function serializeTableToMarkdown(this: any, state: any, node: any, _parent: any
 }
 
 /**
- * Table with our serializer declared in addStorage, replacing the pre-TipTap-3
- * onCreate monkey-patch that died silently when v3 made extension.storage a
- * per-access rebuild (see ParagraphWithMarkdown's HISTORY note; this one was
- * caught the same day when tables started saving as raw HTML instead of pipe
- * tables). tiptap-markdown's getMarkdownSpec merges this over its default
- * table spec, whose `parse` is empty; ours reads the column widths.
- *
- * Column widths: `colwidth` holds a relative weight, so the node view and
- * `renderHTML` are replaced (TipTap's read it as pixels), and a plugin drags
- * a border. `resizable` stays false, which keeps prosemirror-tables' own
- * pixel resizer out. Spec: docs/internal/specs/table-column-widths.md
+ * Our serializer is merged over tiptap-markdown's table spec (empty `parse`;
+ * ours reads the widths). `colwidth` is a relative weight, so the view and
+ * `renderHTML` are replaced; `resizable` stays false to keep prosemirror-tables' own
+ * pixel resizer out.
  */
 export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions>({
   addOptions() {
@@ -285,9 +242,9 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
   addGlobalAttributes() {
     return [
       {
-        // A cell's color (#616), a palette name. Drawn inline so a copied
+        // A cell's color, a palette name. Drawn inline so a copied
         // table keeps it in another app; data-fill is what parsing reads
-        // back. Spec: docs/internal/specs/table-cell-colors.md
+        // back.
         types: ['tableCell', 'tableHeader'],
         attributes: {
           fill: {
@@ -306,15 +263,23 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
     return renderTableHTML(node, { ...this.options.HTMLAttributes, ...HTMLAttributes });
   },
   addProseMirrorPlugins() {
+    type Serializer = { serialize(n: unknown): string; nodes: unknown; marks: unknown };
+    let cellSerializer: Serializer | null = null;
     return [
       ...(this.parent?.() ?? []),
       columnResizePlugin(),
       tableFormulaPlugin(),
       // The cell's own markdown, read when a sort needs it: the serializer
-      // is set up after the plugins are.
+      // is set up after the plugins are. tiptap-markdown rebuilds its node
+      // and mark rules from every extension on each `serialize`, and a sort
+      // reads every cell, so this copy reads the rules once per editor: a
+      // 1,000-row table spent about a second rebuilding them as it opened
       tableSortPlugin((node) => {
-        const storage = (this.editor.storage as unknown as Record<string, unknown>)['markdown'] as { serializer?: { serialize(n: unknown): string } } | undefined;
-        return storage?.serializer ? storage.serializer.serialize(node) : null;
+        const storage = (this.editor.storage as unknown as Record<string, unknown>)['markdown'] as { serializer?: Serializer } | undefined;
+        const serializer = storage?.serializer;
+        if (!serializer) return null;
+        cellSerializer ??= Object.create(serializer, { nodes: { value: serializer.nodes }, marks: { value: serializer.marks } }) as Serializer;
+        return cellSerializer.serialize(node);
       }),
       formulaSuggestion(this.editor, this.options.formulasUnlocked),
     ];
@@ -332,23 +297,9 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
 });
 
 /**
- * Move the selection to the next/previous table cell on Tab/Shift+Tab.
- *
- * Replaces prosemirror-tables' `goToNextCell`, which is broken for cells
- * whose only content is an atom block (an image or attachment). Its landing
- * step uses `TextSelection.between`, which does a text-ONLY search for a
- * caret position; an image-only cell has none, so the search snaps back to
- * the previous text cell and the caret never advances. The command still
- * reports success, so Tab silently appears dead.
- *
- * Here we compute the adjacent cell ourselves (the same map-walk
- * prosemirror-tables uses internally) and land with `Selection.near`, which
- * resolves to a NodeSelection on the atom when the cell holds no text. This
- * makes Tab step onto, and off of, image cells like any other cell.
- *
- * Returns false when there is no adjacent cell (first/last cell of the
- * table), leaving the selection untouched.
- *
+ * Tab / Shift+Tab to the adjacent cell. Replaces `goToNextCell`, whose text-only
+ * `TextSelection.between` snaps back from an image-only cell, so Tab looks dead;
+ * `Selection.near` lands on the atom. False at the first/last cell.
  * Spec: GitHub #145 (Tab does not move to next cell when a cell holds an image)
  */
 function findAdjacentCellPos($cell: any, dir: number): number | null {
@@ -406,10 +357,8 @@ export function stepTableCell(editor: TipTapEditor, dir: number): void {
 
 /**
  * Color the selected cells, or the caret's cell, with a palette name; null
- * clears (#616). Not TipTap's `setCellAttribute`: prosemirror-tables gives up
- * when the first cell already has the value, and in a cell selection it
- * changed one cell only. One transaction, so one undo step.
- * Spec: docs/internal/specs/table-cell-colors.md
+ * clears. Not TipTap's `setCellAttribute`: it gives up when the first cell
+ * already has the value and colors one cell of a cell selection. One undo step.
  */
 export function setCellFill(editor: TipTapEditor, name: string | null): void {
   const { state } = editor;

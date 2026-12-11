@@ -4,20 +4,10 @@ import { createListeners } from './listeners';
 import { readFlag } from './localStore';
 
 /**
- * User-controlled sync pause, per device.
- *
- * Same enforcement seam as the release floor (versionFloor.ts): every
- * server write asks `isServerWriteBlocked()` before touching the network,
- * so a paused device keeps working locally and stops talking to the
- * server. Unlike the floor, this is a deliberate user choice, stored
- * device-local (a "do not talk to the server" flag cannot itself travel
- * through the server) and it NEVER clears itself - a silent auto-resume
- * would break the promise the switch makes. The SyncStatus pill carries
- * the paused state for the whole pause.
- *
- * The heartbeat is deliberately NOT gated, same as the floor: it carries
- * no note data and it is the only channel through which a revoked device
- * learns it was revoked.
+ * Sync pause on the release floor's seam (versionFloor.ts): every server write asks
+ * `isServerWriteBlocked()`. Device-local (a flag about the server cannot travel through
+ * it) and NEVER clears itself: a silent auto-resume would break the switch's promise.
+ * The heartbeat is NOT gated: it carries no note data and tells a revoked device it was revoked.
  */
 
 const STORAGE_KEY = 'privacynotes.syncPaused';
@@ -28,7 +18,7 @@ const { subscribe, notify } = createListeners();
 
 // A pause set in another tab reaches this one: the storage event fires in
 // every other tab of this origin, so the device stops talking to the server
-// in all of them, as the switch promises (GitHub #655). A null key is a
+// in all of them, as the switch promises. A null key is a
 // cleared storage.
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
@@ -57,12 +47,9 @@ export function setSyncPaused(next: boolean): void {
 }
 
 /**
- * The dead man's switch hold: set when the server says this account was
- * wiped after this device last looked, and cleared only by the person's
- * answer in the dialog (dms.ts). In memory on purpose: an app closed
- * mid-dialog asks again at the next start, and no sign-in or account switch
- * may lift it the way they lift suspendSync().
- * Spec: docs/internal/specs/dead-mans-switch.md (section 6)
+ * The dead man's switch hold: set when the server says this account was wiped
+ * after this device last looked, cleared only by the dialog answer (dms.ts). In memory
+ * on purpose: an app closed mid-dialog asks again, and no sign-in or account switch may lift it like suspendSync().
  */
 let dmsHeld = false;
 

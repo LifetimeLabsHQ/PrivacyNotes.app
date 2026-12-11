@@ -3,7 +3,7 @@ id: 9110
 title: De verhuizing
 ---
 
-![Een stille straat bij nacht. Eén winkelpui brandt, met een papieren lampion bij de deur.](/onboarding/moving-in.webp)
+![Een stille straat bij nacht. Eén winkelpui brandt, met een papieren lampion bij de deur.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Je kunt vier soorten dingen meenemen: notities, dagboeknotities, bladwijzers en wachtwoorden.
 

@@ -1,15 +1,8 @@
 /**
- * Seasonal free themes (Christmas Light, Christmas Dark, New Year's Eve),
- * their recurring yearly quick-menu promotion window, and the device-local
- * switch for their ambient canvas effects (falling snow, midnight fireworks).
- *
- * Promotion windows use the device's local month and day so they repeat every
- * year without any server call or release:
- * - Dec 1 through Dec 29: Christmas (Light or Dark for the painted mode)
- * - Dec 30 through Jan 1: New Year's Eve (Dark)
- * - Jan 2 through Nov 30: hidden from the quick-menu promo slot; all three
- *   themes stay permanently in All themes and keep their ambient effect switch
- *   whenever active.
+ * Seasonal free themes (Christmas Light, Christmas Dark, New Year's Eve), their yearly quick-menu promotion
+ * window, and the device-local switch for their ambient canvas effects (falling snow, midnight fireworks).
+ * Windows use the device's local month and day, so they repeat with no server call or release: Dec 1-29
+ * Christmas, Dec 30-Jan 1 New Year's Eve, else hidden from the promo slot. All three stay in All themes.
  */
 import { useSyncExternalStore } from 'react';
 import type { Theme, ThemeChoice } from './theme';

@@ -64,7 +64,6 @@ export function moveView(rows: readonly View[], key: View, to: number): View[] {
  *
  * The `t` is bound to the SHELL namespace by the caller. Adding a pillar means
  * one entry here and nowhere else.
- * Spec: docs/internal/specs/start-view.md (one row list, one label namespace)
  */
 export function viewRows(t: TFunction): ViewRow[] {
   return orderViews(defaultViewRows(t), viewOrder);
@@ -100,7 +99,6 @@ function defaultViewRows(t: TFunction): ViewRow[] {
  *
  * All is absent because it cannot be hidden from itself: it is the home view
  * and the collapsed rail's logo goes there.
- * Spec: docs/internal/specs/sidebar-views.md
  */
 export function sidebarViewRows(t: TFunction): ViewRow[] {
   return viewRows(t).filter((r) => r.key !== 'home');
@@ -118,8 +116,7 @@ export function allViewRows(t: TFunction): ViewRow[] {
 }
 
 /** The item-type views (every pillar in `VIEW_NOTE_TYPES`), in sidebar order.
- *  Archive is excluded because it is a state rather than a type.
- *  Spec: docs/internal/specs/dashboard.md (section 5, the Item list widget) */
+ *  Archive is excluded because it is a state rather than a type. */
 export function itemTypeViewRows(t: TFunction): ViewRow[] {
   return allViewRows(t).filter((r) => Object.prototype.hasOwnProperty.call(VIEW_NOTE_TYPES, r.key));
 }
@@ -158,7 +155,6 @@ export function switcherViewRows(t: TFunction): ViewRow[] {
  * Markdown is never a start view: its folder handle is session-only by design,
  * so the app would open on a pillar that can only explain itself. A view the
  * user has hidden is not offered either.
- * Spec: docs/internal/specs/start-view.md (a hidden start view falls back to All)
  */
 export function startViewRows(t: TFunction, hidden: View[] | undefined): ViewRow[] {
   return viewRows(t).filter((r) => r.key !== 'markdown' && r.key !== 'archive' && !hidden?.includes(r.key));
@@ -182,7 +178,6 @@ export function resolveStartView(stored: View, hidden: View[] | undefined): View
  * The view a cold start reopens when "Reopen where I left off" is on (#828):
  * the one left at quit, when a start could open it (the rows above), else
  * null, and the start view applies.
- * Spec: docs/internal/specs/keep-my-place.md (section 3)
  */
 export function reopenView(saved: string, hidden: View[] | undefined): View | null {
   const keyOnly = ((key: string) => key) as unknown as TFunction;

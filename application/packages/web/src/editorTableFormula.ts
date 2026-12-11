@@ -7,26 +7,12 @@ import { TableMap } from '@tiptap/pm/tables';
 import { activeLocale } from './i18n';
 import { blockContains, touchesTopBlock } from './editorDirection';
 import { evaluateTable, formatFormulaValue, isFormulaText } from './tableFormula';
+import { tableCells } from './tableCells';
 
 /**
- * Draw the result of a table formula over the formula itself.
- *
- * Nothing here touches the document. The cell's text stays `=SUM(B2:B7)` from
- * the moment it is typed to the moment it is saved; a decoration hides that
- * text and a widget paints the number in its place. That is what makes the
- * feature free of a migration, free of a schema change, and impossible to
- * lose: there is no second copy of the formula to fall out of step, and a
- * reader whose app has never heard of this sees the formula rather than a
- * stale number.
- *
- * Click-to-edit needs no machinery at all, which is the point of keeping the
- * formula in plain text. A cell the selection is inside is simply not
- * decorated, so the caret lands on the source the user typed and the number
- * comes back when the caret leaves. The inline-math node has the opposite
- * problem (backlog #136: its source re-renders only on a remount) precisely
- * because it swaps a node for text and needs an input rule to swap it back.
- *
- * Spec: docs/internal/specs/table-formulas.md
+ * Draw a table formula's result over the formula. The cell text stays `=SUM(B2:B7)`
+ * in the document; a decoration hides it and a widget paints the number, so there
+ * is no migration. A cell the selection is inside is left undecorated.
  */
 
 type FormulaEntry = { relFrom: number; relTo: number; source: string; shown: string };
@@ -47,13 +33,9 @@ type Target = { relFrom: number; relTo: number; row: number; col: number; text: 
 const hasTable = (node: ProseMirrorNode) => blockContains(node, (n) => n.type.name === 'table');
 
 /**
- * The text range of a cell, when the cell is simple enough to paint over.
- *
- * Only a cell holding exactly one paragraph of exactly one text node
- * qualifies. A cell carrying a mark, an image, a note-link or a second
- * paragraph is left alone: the position arithmetic below assumes the plain
- * shape, and a formula is plain text by definition, so nothing a user would
- * want computed is excluded by the rule.
+ * The text range of a cell simple enough to paint over: exactly one paragraph of
+ * one unmarked text node. Anything else is left alone, because the position
+ * arithmetic below assumes the plain shape and a formula is plain text anyway.
  */
 function plainTextRange(cell: ProseMirrorNode, cellRelPos: number): { relFrom: number; relTo: number; text: string } | null {
   if (cell.childCount !== 1) return null;
@@ -71,6 +53,7 @@ function plainTextRange(cell: ProseMirrorNode, cellRelPos: number): { relFrom: n
 /** Every formula cell of one table, with the grid it must be evaluated against. */
 function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Target[] } {
   const map = TableMap.get(table);
+  const byPos = tableCells(table);
   const grid: string[][] = [];
   const targets: Target[] = [];
   // A merged cell appears at every coordinate it covers, so the same text is
@@ -82,7 +65,7 @@ function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Targ
     const cells: string[] = [];
     for (let col = 0; col < map.width; col++) {
       const cellPos = map.map[row * map.width + col];
-      const cell = cellPos === undefined ? null : table.nodeAt(cellPos);
+      const cell = cellPos === undefined ? null : byPos.get(cellPos);
       if (cellPos === undefined || !cell) {
         cells.push('');
         continue;
@@ -128,15 +111,9 @@ function entriesOf(table: ProseMirrorNode, locale: string): FormulaEntry[] {
 }
 
 /**
- * The span that carries the number.
- *
- * It has to handle its own mousedown. The span is `contenteditable=false`, so
- * a click landing ON it never reaches the text underneath and ProseMirror
- * leaves the selection where it was: the cell looked inert, and the formula
- * appeared only when the click happened to land PAST the number, in the
- * cell's empty space, where the caret could reach the hidden text by itself.
- * So the widget puts the caret at the end of the formula, which is both what
- * a click on a total should do and where a person wants to start editing.
+ * The span that carries the number. It handles its own mousedown: the span is
+ * `contenteditable=false`, so a click ON it never reaches the text underneath and
+ * the selection stays put. The caret goes to the end of the formula instead.
  */
 function valueWidget(view: EditorView, getPos: () => number | undefined, shown: string, source: string): HTMLElement {
   const span = document.createElement('span');
@@ -234,14 +211,10 @@ function applyState(tr: Transaction, prev: FormulaState, newState: EditorState):
 }
 
 /**
- * The plugin.
- *
- * It asks nothing about Pro, and that is deliberate: the result of a formula
- * is drawn for every account. The formula is plain text in the person's own
- * file, so a gate here would mean a free account's note showed `=SUM(B2:B4)`
- * in the app and `1,575` in its own PDF, because the export renderer has no
- * account to ask. What Pro buys is the menu that writes the formula for you
- * (FormulaSuggestion.tsx and the table toolbar button), not the arithmetic.
+ * The plugin. It asks nothing about Pro, deliberately: the export renderer has
+ * no account to ask, so a gate would show `=SUM(B2:B4)` in the app and `1,575`
+ * in the PDF. Pro buys the menu that writes the formula (FormulaSuggestion.tsx,
+ * the table toolbar), not the arithmetic.
  */
 export function tableFormulaPlugin(): Plugin<FormulaState> {
   return new Plugin<FormulaState>({
@@ -252,16 +225,10 @@ export function tableFormulaPlugin(): Plugin<FormulaState> {
     },
     props: {
       /**
-       * `undefined` rather than an empty set when there is nothing to draw,
-       * which is most documents: a note with no table has no formulas.
-       *
-       * It is not only tidier. ProseMirror keeps every source that returns a
-       * set and, past one source, merges them with an `instanceof` check. A
-       * test runner that loads prosemirror-view twice (an ESM copy for our
-       * modules, a CJS copy inside the view) fails that check for EVERY
-       * source and merges them into undefined, so one extra source turned 81
-       * unrelated editor tests red. Returning nothing keeps this plugin out
-       * of the merge entirely unless it has something to say.
+       * `undefined` rather than an empty set when there is nothing to draw. With two
+       * copies of prosemirror-view loaded (ESM and CJS, as in tests), merging more
+       * than one decoration source fails its `instanceof` check for every source;
+       * returning nothing keeps this plugin out of the merge.
        */
       decorations(state) {
         const set = formulaKey.getState(state)?.decorations;

@@ -3,9 +3,7 @@ import { moodColor } from './moodColors';
 /**
  * How a logged mood shows outside the scale: its number on a chip in the
  * color of its band (`moodColor`), the same five colors the month grid
- * paints. The anchors (1, 3, 5, 7, 10) name the bands with a word; a 6 reads
- * "okay" and an 8 reads "good", the lower anchor on a tie.
- * Spec: docs/internal/issues/0439.md (Spec), docs/internal/design/ui-patterns.md section 141
+ * paints. The anchors (1, 3, 5, 7, 10) name the bands with a word.
  */
 export const MOOD_ANCHOR_VALUES = [1, 3, 5, 7, 10] as const;
 

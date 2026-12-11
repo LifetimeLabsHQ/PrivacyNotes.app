@@ -11,7 +11,6 @@
  * subdivision flag tags, so even on Windows the font only downloads when a
  * flag actually appears on screen, and every other character keeps its own
  * font.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3.8)
  */
 import flagFontUrl from './TwemojiCountryFlags.woff2?url';
 

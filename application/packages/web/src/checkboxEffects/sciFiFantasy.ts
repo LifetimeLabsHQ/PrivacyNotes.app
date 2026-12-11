@@ -12,7 +12,7 @@ import {
 } from './engine';
 
 export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, rect, opts, rowWidth, light, accent } = ctx;
+  const { x, y, opts, rowWidth, light } = ctx;
 
   // Star Wars (Jedi / Darth Vader): detailed ridged chrome/black hilt igniting a blazing plasma lightsaber with emitter flare!
   if (id === 'lightsaber') {

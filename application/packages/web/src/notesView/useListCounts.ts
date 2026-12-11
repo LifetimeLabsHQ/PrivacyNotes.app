@@ -66,7 +66,7 @@ export function useListCounts(args: {
   // Per-note editor mode override, session-scoped and never synced. The
   // "Show markdown" link flips only the selected note; userSettings.editorMode
   // stays the default every note opens in. Cleared on reload by design.
-  // Spec: docs/internal/specs/editor-mode-toggle.md (persisting this override is deferred, would need a new note field)
+  // Persisting this override is deferred, would need a new note field.
   const [editorModeOverrides, setEditorModeOverrides] = useState<Record<string, 'formatted' | 'markdown'>>({});
   return {
     starredCount, plainNotesCount, allTasks, openTaskCount, taskDraft, setTaskDraft, editorRevision, setEditorRevision,
@@ -88,7 +88,7 @@ export function useTypeCounts(args: {
   const { listedNotes, activeNotes } = noteLists;
   // Journal count - derived before tagCounts so the sidebar badge stays live.
   // Check-ins without text count only while the list shows them, so the badge
-  // and the list agree. Spec: docs/internal/issues/0439.md (Spec)
+  // and the list agree.
   const showTextless = userSettings.checkIn.showTextless;
   const journalCount = useMemo(
     () => listedNotes.filter((n) => n.type === 'journal' && !isHealthOnlyJournal(n) && (showTextless || !isCheckIn(n))).length,

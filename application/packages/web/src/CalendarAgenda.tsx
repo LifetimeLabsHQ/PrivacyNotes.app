@@ -1,39 +1,36 @@
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLineDown, ArrowLineUp, Eye, Funnel, Gift, GridNine, ListDashes, Plus } from './icons';
+import { ArrowLineDown, ArrowLineUp, GridNine, ListDashes, Plus } from './icons';
 import { MonthGrid, addDays, dayAtNoon, dayKindColor, monthCells, useWeekStart } from './MonthGrid';
 import { CalendarItemRow, useEntryLook } from './JournalCalendar';
 import { formatInstant, relativeDayName, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
 import { textTermsMatcher } from './textMatch';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
-import type { DayEntry, DayIndex, DayKind } from './notesViewUtils';
+import { taskOfEntry, writeCalDrag } from './calendarDrag';
+import { useLongPressContextMenu, type ContextMenuAnchorEvent } from './ContextMenu';
+import type { DayEntry, DayIndex } from './notesViewUtils';
 import { dayNumber } from './schedule';
 import { ReminderPermissionHint } from './notesView/useReminders';
 import { useProgressiveReveal } from './useProgressiveReveal';
 import { routeItemClick } from './itemList';
 import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTrackers';
-import { CALENDAR_KINDS, filterDayIndex, setHiddenKinds, useHiddenKinds } from './calendarLegend';
+import { filterDayIndex, useHiddenKinds } from './calendarLegend';
+import { CalendarKindsMenu } from './CalendarKindsMenu';
 import { dayChips, entryKey, lanesUsed, weekBars } from './calendarLayout';
 import { feedIdOf } from './calendarFeeds';
 import { feedLookKey, lookOf } from './itemStyles';
 import { LooksContext, useItemLookResolver } from './looks/LookGlyph';
-import { typeGlyph } from './NoteRow';
-import { HoverLabel } from './HoverLabel';
-import { Switch } from './Switch';
-import { Button, EmptyState, Popover, SETTINGS_TRACK, settingsSegClass } from './ui';
+import { Button, EmptyState, SETTINGS_TRACK, settingsSegClass } from './ui';
+import { SearchCountStrip } from './ListFilterChips';
 import { PhoneSheet } from './ui/misc';
+import { TOUCH_ROW } from './touchTarget';
+import { swallowNextTouchClick } from './usePopoverPosition';
 
 /**
- * The Calendar pillar's list pane: the agenda. The coming days with their
- * items, all-day first and then by time, under a sticky header per day. It
- * starts a week back and reaches two months ahead, and grows both ways as it
- * scrolls (or via Show earlier at the top), respecting the shared calendar
- * kind filters. Days with nothing fold into one thin line. A Today pill
- * floats in while today is out of view. On a phone a week strip with dots
- * heads it, pulled down to a month by its grab bar or its title, and a tap on
- * a day scrolls the agenda there.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 3)
+ * The Calendar pillar's agenda. It starts a week back, reaches two months
+ * ahead, and grows both ways as it scrolls. On a phone a week strip heads it,
+ * pulled down to a month by its grab bar or its title.
  */
 
 const BACK_DAYS = 7;
@@ -64,7 +61,7 @@ function writePhoneCalView(next: PhoneCalView): void {
   } catch { /* ignore storage restrictions */ }
 }
 
-/** Compact colored title pill for a day cell in the portrait phone Month grid (#1129). */
+/** Compact colored title pill for a day cell in the portrait phone Month grid. */
 function PhoneMonthChip({ entry, onTapDay }: { entry: DayEntry; onTapDay: () => void }) {
   const { t } = useTranslation('common');
   const { icon: ink } = useEntryLook(entry);
@@ -77,14 +74,15 @@ function PhoneMonthChip({ entry, onTapDay }: { entry: DayEntry; onTapDay: () => 
         onTapDay();
       }}
       style={ink}
-      className={`shrink-0 w-full h-4 px-1 rounded-[3px] text-meta leading-4 font-medium text-start truncate border-s-2 border-current bg-current/15 ${entry.repeating ? 'pn-repeat' : ''} ${dayKindColor(entry.kind)}`}
+      className={`shrink-0 w-full h-4 px-1 flex items-center rounded-[3px] text-meta leading-4 font-medium text-start overflow-hidden border-s-2 border-current bg-current/15 ${entry.repeating ? 'pn-repeat' : ''} ${dayKindColor(entry.kind)}`}
     >
-      <span className="text-pn">{title}</span>
+      {/* Each title keeps its own direction, so a Persian or Hebrew title is cut at its end (#1226). */}
+      <span data-slot="title" dir="auto" className="min-w-0 truncate text-pn">{title}</span>
     </button>
   );
 }
 
-/** Multi-day span bars spanning across a week row in the portrait phone Month grid (#1129). */
+/** Multi-day span bars spanning across a week row in the portrait phone Month grid. */
 function PhoneMonthBars({
   days,
   index,
@@ -171,14 +169,14 @@ function PhoneMonthBarItem({
         }}
         className={`w-full h-full flex items-center px-1 text-meta leading-4 font-medium bg-current/20 border-s-2 border-current text-start truncate ${entry.repeating ? 'pn-repeat' : ''} ${contStart ? 'rounded-s-none border-s-0' : 'rounded-s-[3px]'} ${contEnd ? 'rounded-e-none' : 'rounded-e-[3px]'}`}
       >
-        <span className="min-w-0 truncate text-pn">{title}</span>
+        <span data-slot="title" dir="auto" className="min-w-0 truncate text-pn">{title}</span>
       </button>
     </div>
   );
 }
 
 /**
- * Next past window size when loading earlier days (#1122). Expands by at
+ * Next past window size when loading earlier days. Expands by at
  * least `step` days; when that slice holds no matching items (e.g. filtered to
  * Birthdays only), scans earlier up to `max` so one action lands on the next
  * earlier item instead of stepping through empty months.
@@ -201,90 +199,33 @@ export function nextPastRange(
   return max;
 }
 
-/**
- * Compact kind filter menu for the phone week strip, where the desktop
- * CalendarPane legend is hidden (#1122). Reads and writes the same device
- * list (`calendarLegend.ts`) so desktop and phone stay in lockstep.
- */
-function CalendarKindsMenu({ hiddenKinds }: { hiddenKinds: ReadonlySet<DayKind> }) {
-  const { t } = useTranslation('shell');
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement | null>(null);
-  const label = t('calendar.legendLabel');
-  const active = hiddenKinds.size > 0;
-  const shownCount = CALENDAR_KINDS.length - hiddenKinds.size;
-  return (
-    <>
-      <HoverLabel label={label} position="below">
-        <button
-          ref={anchor}
-          type="button"
-          aria-label={label}
-          aria-expanded={open}
-          data-agenda-kinds=""
-          onClick={() => setOpen((v) => !v)}
-          className={`inline-flex items-center gap-1 min-h-6 text-small transition ${active ? 'text-accent' : 'text-pn-muted hover:text-pn'}`}
-        >
-          <Funnel aria-hidden="true" weight={active ? 'fill' : undefined} />
-          {active && <span className="text-meta font-semibold tabular-nums">{shownCount}</span>}
-        </button>
-      </HoverLabel>
-      <Popover open={open} anchorRef={anchor} onClose={() => setOpen(false)} title={label} align="end">
-        <div className="space-y-0.5">
-          {CALENDAR_KINDS.map((kind) => {
-            const off = hiddenKinds.has(kind);
-            const { Icon } = typeGlyph(kind);
-            const Glyph = kind === 'contact' ? Gift : Icon;
-            return (
-              <Switch
-                key={kind}
-                label={
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Glyph aria-hidden="true" className={`shrink-0 ${dayKindColor(kind)}`} />
-                    <span className="truncate">{t(`calendar.kinds.${kind}`)}</span>
-                  </span>
-                }
-                checked={!off}
-                onChange={(on) => setHiddenKinds(on ? [...hiddenKinds].filter((k) => k !== kind) : [...hiddenKinds, kind])}
-                className="gap-2 py-1"
-                labelClassName="text-small text-pn min-w-0"
-              />
-            );
-          })}
-        </div>
-        {active && (
-          <div className="mt-2 pt-2 border-t border-divider">
-            <Button variant="secondary" icon={<Eye aria-hidden="true" />} onClick={() => setHiddenKinds([])} className="w-full">
-              {t('calendar.feedsAllOn')}
-            </Button>
-          </div>
-        )}
-      </Popover>
-    </>
-  );
-}
-
 type Props = {
   index: DayIndex;
   /** The trackers shown on the days: their values in each day's header, and
    *  the Trackers switches beside the phone's strip, where the large month
-   *  and its legend never show. Spec: docs/internal/specs/tracker-focus-771.md (section 6) */
+   *  and its legend never show. */
   trackers?: CalendarTrackers | null;
   onOpen: (id: string, occurrence?: string) => void;
-  /** Opens the new-event sheet for a specific day (portrait Month grid day drawer, #1129). */
+  /** Opens the new-event sheet for a specific day (portrait Month grid day drawer). */
   onAdd?: (day: string) => void;
   search: string;
+  /** The view and space the agenda draws (`placeScope`); a new one lands on
+   *  Today, as a new search does, so a switch of space never keeps an offset
+   *  the other space's list clamped. */
+  place?: string | null;
   /** The week strip above the agenda, on a phone. */
   strip: boolean;
   /** The strip's week numbers (the synced `calendar.weekNumbers`). */
   weekNumbers?: boolean;
-  /** Bumped by the Calendar header's Today button or shortcut to scroll back to today (#867). */
+  /** Bumped by the Calendar header's Today button or shortcut to scroll back to today. */
   todaySignal?: number;
   /** What a row drags: its id and its note-link, for a drop on a day of a
    *  calendar, a folder or an editor. */
   dragPayload?: (id: string) => ItemDragPayload;
-  /** A row's right-click menu: the item menu, at the occurrence. */
-  onItemMenu?: (e: React.MouseEvent, entry: DayEntry) => void;
+  /** A row's right-click menu: the item menu, at the occurrence. A dated
+   *  checkbox's row also opens it on a long press: on a phone it is the only
+   *  way to move one. */
+  onItemMenu?: (e: ContextMenuAnchorEvent, entry: DayEntry) => void;
   /** The list's multi-select (`useMultiSelect`). Only an event takes part: a
    *  dated note or task list belongs to its own list, and the calendar never
    *  trashes a document. A repeating event is one item, so a pick of one
@@ -321,16 +262,19 @@ function dayHeader(day: string, today: string): { word: string | null; date: str
   return { word: null, date };
 }
 
-export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, weekNumbers, todaySignal = 0, dragPayload, onItemMenu, selection, trackers = null }: Props) {
+export default function CalendarAgenda({ index, onOpen, onAdd, search, place = null, strip, weekNumbers, todaySignal = 0, dragPayload, onItemMenu, selection, trackers = null }: Props) {
   const { t } = useTranslation('shell');
   const today = toLocalIso(new Date());
   const weekStart = useWeekStart();
   const hiddenKinds = useHiddenKinds();
   const shown = useMemo(() => filterDayIndex(index, hiddenKinds), [index, hiddenKinds]);
   const lookFor = useItemLookResolver();
+  // A dated checkbox takes no part in the selection, so its long press is
+  // free for its menu (iOS fires no `contextmenu` on touch).
+  const taskMenuProps = useLongPressContextMenu<DayEntry>((e, entry) => onItemMenu?.(e, entry));
   const { styles: lookStyles } = useContext(LooksContext);
   // Resolve each entry's own color (event/note color, tag/folder tint, or feed color)
-  // so mini-calendar dots reflect what matters instead of identical teal dots (#1129).
+  // so mini-calendar dots reflect what matters instead of identical teal dots.
   const markedForStrip = useMemo(() => ({
     has: (day: string) => shown.has(day),
     entriesOf: (day: string) => shown.entriesOf(day).map((e) => {
@@ -370,7 +314,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
   const lastScrollTop = useRef(0);
   // Remember the agenda's scroll offset across `display: none` hide/show on
   // phones (WebKit drops scrollTop to 0 when the list pane hides while viewing
-  // an item, #1148).
+  // an item).
   const savedScrollRef = useRef<{ scrollTop: number; wasHidden: boolean }>({ scrollTop: 0, wasHidden: false });
   // Only allow upward-scroll auto-load after a real user scroll gesture, so
   // focus restoration or layout shifts when closing a modal never pull months
@@ -381,7 +325,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
   const showPhoneMonth = strip && phoneView === 'month' && !query;
 
   // Measure the portrait full-month grid's cell height so each day cell renders
-  // whole colored title pills + "+N more" without clipping mid-chip (#1129).
+  // whole colored title pills + "+N more" without clipping mid-chip.
   useLayoutEffect(() => {
     if (!showPhoneMonth) return;
     const host = monthWrapRef.current;
@@ -441,7 +385,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
 
   const lastDay = days[days.length - 1];
   const totalRows = lastDay ? lastDay.offset + lastDay.entries.length + 1 : 0;
-
+  const searchResultCount = query ? days.reduce((sum, d) => sum + d.entries.length, 0) : 0;
   useLayoutEffect(() => {
     reveal.reset();
     pending.current = query ? null : today;
@@ -449,11 +393,11 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
     if (scroller.current) scroller.current.scrollTop = 0;
     lastScrollTop.current = 0;
     if (!query) reveal.ensure(days.find((d) => d.day === today)?.offset ?? 0);
-    // A changed index keeps the reading position and revealed rows.
+    // A changed index keeps the reading position and revealed rows; a new space (`place`) starts at Today.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, today]);
+  }, [query, today, place]);
 
-  // Hold the reader's place when earlier days prepend above the viewport (#1122).
+  // Hold the reader's place when earlier days prepend above the viewport.
   // Clicking "Show earlier" scrolls up into the newly loaded slice so the result
   // is immediately visible; upward-scroll auto-load anchors to the same day
   // element so progressive reveal or spacer changes never jump into the past.
@@ -490,8 +434,8 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
   }, [days, reveal.visible, reveal.ensure, today]);
 
   // The space under the last day: enough for today's header to reach the top
-  // when few days follow it (GitHub #822). Also restores scrollTop after the
-  // list pane comes back from `display: none` in WebKit/iOS (#1148).
+  // when few days follow it. Also restores scrollTop after the
+  // list pane comes back from `display: none` in WebKit/iOS.
   useLayoutEffect(() => {
     const root = scroller.current;
     const spacer = tail.current;
@@ -634,14 +578,14 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
     }
   }
 
-  /** Return both the mini-calendar and the agenda list to today (#997). */
+  /** Return both the mini-calendar and the agenda list to today. */
   function returnToToday() {
     setStripFocus(today);
     setStripDay(today);
     if (days.some((d) => d.day === today)) goTo(today);
   }
 
-  // Scroll today to the top when the Calendar pane's Today button or shortcut fires (#867).
+  // Scroll today to the top when the Calendar pane's Today button or shortcut fires.
   const lastTodaySignal = useRef(todaySignal);
   useEffect(() => {
     if (todaySignal === lastTodaySignal.current) return;
@@ -658,7 +602,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
     const el = e.currentTarget;
     const recentUserGesture = Date.now() - userGestureAt.current < 1000;
     // WebKit resets scrollTop to 0 when the list pane hides (`display: none`) and
-    // can fire a synthetic scroll(0) on return before ResizeObserver runs (#1148).
+    // can fire a synthetic scroll(0) on return before ResizeObserver runs.
     if (savedScrollRef.current.wasHidden && el.clientHeight > 0 && el.scrollTop === 0 && savedScrollRef.current.scrollTop > 0 && !recentUserGesture) {
       el.scrollTop = savedScrollRef.current.scrollTop;
       lastScrollTop.current = el.scrollTop;
@@ -676,22 +620,31 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
     if (!query && reveal.visible >= totalRows && el.scrollTop + el.clientHeight > el.scrollHeight - 400) setAhead((n) => Math.min(n + AHEAD_DAYS, MAX_RANGE_DAYS));
   }
 
-  /** The grab bar: a drag down past `PULL_PX` opens the month, up folds it. */
+  /** The grab bar: a drag down past `PULL_PX` opens the month, up folds it,
+   *  and anything shorter is a tap that toggles. The fold moves the agenda
+   *  under the finger before the browser sends its click, so that click is
+   *  swallowed and never opens the row now under it. */
   function onGrab(e: React.PointerEvent) {
     const y0 = e.clientY;
     const target = e.currentTarget as HTMLElement;
     target.setPointerCapture(e.pointerId);
-    const up = (ev: PointerEvent) => {
+    const done = () => {
       target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', done);
+    };
+    const up = (ev: PointerEvent) => {
+      done();
       const dy = ev.clientY - y0;
       if (dy > PULL_PX) setWeeks(6);
       else if (dy < -PULL_PX) setWeeks(1);
-      else if (Math.abs(dy) < 4) setWeeks((w) => (w === 6 ? 1 : 6));
+      else setWeeks((w) => (w === 6 ? 1 : 6));
+      swallowNextTouchClick();
     };
     target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', done);
   }
 
-  /** Compact Agenda / Month switch for portrait phones (#1129). */
+  /** Compact Agenda / Month switch for portrait phones. */
   const phoneViewSwitch = strip ? (
     <div
       role="group"
@@ -821,7 +774,8 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
                       setPickedDay(null);
                       onOpen(e.id, e.occurrence ?? e.span?.start);
                     }}
-                    onMenu={entry.taskLine === undefined ? onItemMenu : undefined}
+                    onMenu={onItemMenu}
+                    dragProps={taskOfEntry(entry) && onItemMenu ? taskMenuProps(entry) : undefined}
                   />
                 ))}
               </div>
@@ -834,6 +788,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
 
   return (
     <div className="relative flex-1 min-h-0 flex flex-col">
+      <SearchCountStrip search={search} count={searchResultCount} />
       {strip && (
         <div className="shrink-0 px-4 pt-2 bg-surface-2 border-b border-divider">
           <MonthGrid
@@ -851,8 +806,9 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
           />
           <div
             role="presentation"
+            data-grab-bar=""
             onPointerDown={onGrab}
-            className="flex justify-center py-2 touch-none cursor-grab"
+            className={`flex items-center justify-center py-2 touch-none cursor-grab ${TOUCH_ROW}`}
           >
             <span className="w-9 h-1 rounded-full bg-pn/20" />
           </div>
@@ -933,9 +889,19 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, we
                           mixed={mixed}
                           size="agenda"
                           onOpen={openRow}
-                          onMenu={entry.taskLine === undefined ? onItemMenu : undefined}
-                          dragProps={{
-                            ...(entry.kind === 'contact' || entry.kind === 'vault' || entry.feed || entry.taskLine !== undefined || !dragPayload ? {} : {
+                          onMenu={onItemMenu}
+                          dragProps={taskOfEntry(entry) ? {
+                            // A dated checkbox drags its own line onto a day
+                            // of the calendar beside the agenda, never into a
+                            // folder or a note (calendarDrag.ts).
+                            draggable: true,
+                            onDragStart: (e: React.DragEvent<HTMLButtonElement>) => {
+                              writeCalDrag(e.dataTransfer, { id: entry.id, grab: day, task: taskOfEntry(entry) });
+                              setItemDragImage(e.dataTransfer, e.currentTarget, 1);
+                            },
+                            ...(onItemMenu ? taskMenuProps(entry) : {}),
+                          } : {
+                            ...(entry.kind === 'contact' || entry.kind === 'vault' || entry.feed || !dragPayload ? {} : {
                               draggable: true,
                               onDragStart: (e: React.DragEvent<HTMLButtonElement>) => {
                                 const p = dragPayload(entry.id);

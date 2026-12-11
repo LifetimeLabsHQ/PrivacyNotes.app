@@ -4,12 +4,9 @@ import { CARD_MENU_EVENT, cardPlace, moveCard, type CardMenuDetail } from './kan
 import { loadLocalSettings } from './userSettings';
 
 /**
- * The grip of a Kanban card. A drag moves the card to another place in its
- * column or into another column of the same board; a tap (no movement) opens
- * the board's Move to menu, which is the path on a phone, where a long press
- * selects text, and from the keyboard. One transaction on release, so undo
- * takes the move back.
- * Spec: docs/internal/issues/0270.md (Spec, move a card)
+ * The grip of a Kanban card. A drag moves the card within its column or into
+ * another column of the board; a tap opens the board's Move to menu, the path
+ * on a phone (a long press selects text) and the keyboard. One undo step.
  */
 
 /** The board and column of a top-level card, or null for any other task. */

@@ -9,22 +9,8 @@ import { Button } from './ui';
 import { PRIMARY_BTN_SKIN } from './settingsUI';
 
 /**
- * Full-screen error state for a failed OAuth hydration
- * (`auth.status === 'oauth_hydrate_failed'`).
- *
- * Deliberately loud: swallowing a hydrate failure would fall through to
- * the custody-choice / phrase-entry screens, offering an existing user a
- * fresh account, which orphans their data.
- * This screen makes the failure visible and recoverable: retry against
- * the current session, or give up and return to the sign-in options.
- * Nothing is wiped either way. When the server refused the phrase to this
- * session for good (`reason`), a retry cannot pass: the screen says why and
- * offers only the way back to the sign-in options, where a new sign-in can.
- * While another device of the account has to allow the sign-in, the screen
- * says so, can ask again, and offers the wait for a person who does not have
- * that device; a denied sign-in offers only the way back.
- * Spec: docs/internal/domain-split.md (pre-cutover gate),
- * docs/internal/plans/custodial-release-hardening.md (section 3.3)
+ * Full-screen error for a failed OAuth hydration. Deliberately loud: a swallowed
+ * failure would offer an existing user a fresh account, orphaning their data.
  */
 export function OAuthRetryScreen({ trust }: { trust: boolean }) {
   const { t } = useTranslation('auth');

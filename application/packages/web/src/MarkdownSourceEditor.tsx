@@ -20,15 +20,17 @@ import { Check, Copy } from './icons';
 import { useLineNumbersPref } from './editorPrefs';
 import { useIsPhoneLayout } from './useIsMobile';
 import { lineGutter } from './lineNumbers';
+import { countMarkdownSelection, sameSelectionCounts, type SelectionCounts } from './wordCountUtils';
 
 type Props = {
   /** Initial markdown content. Only read on mount - use a `key` prop to force reload. */
   value: string;
   /** Called with the latest markdown on every keystroke. */
   onChange: (markdown: string) => void;
+  /** Called with selected text counts while text is selected, or null when cleared. */
+  onSelectionChange?: (selection: SelectionCounts | null) => void;
   readOnly?: boolean;
-  /** Spell check is off for this note. It only takes the device switch away.
-   *  Spec: docs/internal/specs/note-spell-check.md */
+  /** Spell check is off for this note. It only takes the device switch away. */
   noSpellcheck?: boolean;
   /** Turns on find (free) and replace (Pro) for this view, with the keys and
    *  the command entries the rich editor has. */
@@ -45,14 +47,12 @@ type Props = {
   };
   /** The formatted preview beside the text, given the text as typed and,
    *  unless read only, `edit`, which replaces the text with an edit made in
-   *  the preview. The bar spans both columns.
-   *  Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2) */
+   *  the preview. The bar spans both columns. */
   preview?: (text: string, caretLine: number | null, edit: ((markdown: string) => void) | undefined) => ReactNode;
   /** Focuses the text, so Tab from the tag field lands in the body here too. */
   ref?: Ref<MarkdownSourceHandle>;
   /** The other side of two items side by side: it takes no keys and
-   *  registers no commands, so they reach the focused side only.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
+   *  registers no commands, so they reach the focused side only. */
   idle?: boolean;
 };
 
@@ -82,9 +82,8 @@ export type MarkdownSourceHandle = {
  * Uncontrolled (defaultValue + key), mirroring Editor, so typing never
  * round-trips through parent state.
  *
- * Spec: docs/internal/specs/editor-mode-toggle.md (no custom Tab-key handling in v1, deliberately)
  */
-export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpellcheck = false, search, toolbar, preview, ref: handleRef, idle = false }: Props) {
+export function MarkdownSourceEditor({ value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, search, toolbar, preview, ref: handleRef, idle = false }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(handleRef, () => ({
     focus: () => {
@@ -150,6 +149,69 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     };
   }, [numbered, preview]);
 
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  onSelectionChangeRef.current = onSelectionChange;
+  const clearSelectionRef = useRef<(() => void) | null>(null);
+  const hasSelectionCb = !!onSelectionChange;
+  useEffect(() => {
+    if (!hasSelectionCb) return;
+    const el = ref.current;
+    if (!el) return;
+    let lastSent: SelectionCounts | null = null;
+    let lastStart = -1;
+    let lastEnd = -1;
+    let lastValue = '';
+    let rafId = 0;
+    const clear = () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      lastStart = -1;
+      lastEnd = -1;
+      lastValue = '';
+      if (lastSent !== null) {
+        lastSent = null;
+        onSelectionChangeRef.current?.(null);
+      }
+    };
+    clearSelectionRef.current = clear;
+    const flush = () => {
+      rafId = 0;
+      const cb = onSelectionChangeRef.current;
+      if (!cb) return;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      if (start >= end) { clear(); return; }
+      const val = el.value;
+      if (start === lastStart && end === lastEnd && val === lastValue) return;
+      lastStart = start;
+      lastEnd = end;
+      lastValue = val;
+      const next = countMarkdownSelection(val.slice(start, end));
+      if (!sameSelectionCounts(lastSent, next)) {
+        lastSent = next;
+        cb(next);
+      }
+    };
+    const schedule = () => {
+      if (document.activeElement !== el && lastSent === null) return;
+      if ((el.selectionStart ?? 0) >= (el.selectionEnd ?? 0)) { clear(); return; }
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+    document.addEventListener('selectionchange', schedule);
+    el.addEventListener('select', schedule);
+    el.addEventListener('input', schedule);
+    return () => {
+      clearSelectionRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('selectionchange', schedule);
+      el.removeEventListener('select', schedule);
+      el.removeEventListener('input', schedule);
+      if (lastSent !== null) {
+        lastSent = null;
+        onSelectionChangeRef.current?.(null);
+      }
+    };
+  }, [hasSelectionCb]);
+
   function change(markdown: string) {
     onChange(markdown);
     setText(markdown);
@@ -162,6 +224,7 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     const el = ref.current;
     if (!el || el.value === markdown) return;
     el.value = markdown;
+    clearSelectionRef.current?.();
     change(markdown);
   }
 
@@ -192,10 +255,10 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     change(el.value);
   }
 
-  /** The date, or the date and time, at the caret, through the same change as
+  /** The date, the date and time, or the time at the caret, through the same change as
    *  typing. insertText keeps the field's own undo, which the tag row's undo
    *  drives; setRangeText is the way where the browser has no insertText. */
-  function insertDate(style: 'date' | 'dateTime') {
+  function insertDate(style: 'date' | 'dateTime' | 'time') {
     insertRawText(formatInstant(new Date(), style));
   }
 
@@ -256,7 +319,6 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
 
   // Replace is the Pro half of search, gated here for the key and the "..."
   // row alike, as useEditorPanels gates the rich editor's.
-  // Spec: docs/internal/pro-features.md (Find and replace)
   const toggleReplace = () => {
     if (!search || readOnly) return;
     if (barRef.current === 'replace') return closeBar();

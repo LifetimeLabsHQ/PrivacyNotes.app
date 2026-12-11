@@ -10,7 +10,6 @@ import {
   type CanvasNodeKind,
 } from './GraphCanvas';
 
-// Spec: docs/internal/specs/graph-view.md (section 4.5)
 
 interface LocalGraphNode {
   id: string;

@@ -5,9 +5,7 @@ import type { NotesIndexOps } from './searchIndexSync';
 /**
  * The small part of link suggestions that the boot path carries: which notes
  * take part, the "Not related" pair key, where a cursor link goes, and the
- * index ops that load `relatedNotes.ts` (the ranking and its index) the first
- * time a note opens. Everything else stays off the boot path.
- * Spec: docs/internal/specs/related-notes.md
+ * index ops that load `relatedNotes.ts` the first time a note opens.
  */
 
 type RelatedModule = {

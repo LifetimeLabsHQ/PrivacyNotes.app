@@ -41,13 +41,9 @@ import kotlin.math.round
 import kotlin.reflect.KClass
 
 /**
- * Isolated Health Connect SDK bridge (API 28+ only).
- *
- * Kept in a separate `@RequiresApi(28)` class so API 24-27 devices never load
- * Health Connect classes and `:app:lintVitalRelease` passes with zero NewApi
- * warnings. Strictly read-only: never writes to Health Connect and never logs
- * health values.
- * Spec: docs/internal/plans/health-sync.md (section 5.4)
+ * Isolated Health Connect SDK bridge (API 28+ only), in its own `@RequiresApi(28)`
+ * class so API 24-27 devices never load Health Connect classes (NewApi lint).
+ * Strictly read-only: never writes to Health Connect, never logs health values.
  */
 @RequiresApi(Build.VERSION_CODES.P)
 @OptIn(ExperimentalMindfulnessSessionApi::class)

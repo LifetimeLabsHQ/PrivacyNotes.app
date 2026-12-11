@@ -1,15 +1,8 @@
 /**
- * Inline Markdown syntax for the moment a checkbox was ticked off.
- *
- * Stored directly on a checked task line as `:done[YYYY-MM-DD HH:MM]`, sibling
- * of `:remind[...]` (`taskReminderSyntax.ts`) and `:p[1..3]`
- * (`taskPrioritySyntax.ts`). Ticking a task writes it, unticking removes it,
- * so a repeating task's completed copies form a dated history. The time is
- * optional on read (`:done[2026-11-28]` is valid) for hand-typed lines.
- * Both parts are the device's local floating date and time, like reminders.
- *
- * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers
- * (`tasks.ts`, `notesViewUtils.ts`, `markdownRender.ts`) stay light.
+ * Inline syntax `:done[YYYY-MM-DD HH:MM]` for when a checkbox was ticked: written
+ * on tick, removed on untick. The time is optional on read for hand-typed lines.
+ * Local floating date and time, like reminders.
+ * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers stay light.
  */
 
 import { isValidIsoDay } from './taskReminderSyntax';
@@ -42,7 +35,7 @@ export function formatTaskDoneSpec(d: TaskDone): string {
   return d.time ? `${d.day} ${d.time}` : d.day;
 }
 
-/** Canonical Markdown token, e.g. `:done[2026-11-28 14:05]`. */
+/** Canonical Markdown token, e.g. `:done[YYYY-MM-DD HH:MM]`. */
 export function taskDoneMarkdown(d: TaskDone): string {
   return `:done[${formatTaskDoneSpec(d)}]`;
 }

@@ -5,18 +5,9 @@ import { readJson, writeJson } from './localStore';
 import { dayNumber, lastOccurrence, nextOccurrence, occurrencesOf, shiftDay, type Alert, type Schedule } from './schedule';
 
 /**
- * Calendar reminders. Each device plans the alerts of the items it holds and
- * fires them itself: a phone hands the soonest 64 to the OS through the Tauri
- * notification plugin, so they ring while the app is closed; a desktop app
- * and a browser keep a timer while they run. The server never sees a title, a
- * time or a day, and no push exists.
- *
- * Two calls reach the OS, both in notesView/useReminders.tsx: the device run
- * cancels what left the plan and schedules the new one, and while alerts are
- * locked (no Pro, a refund) the plan is empty, so the same call cancels
- * everything; `cancelDeviceReminders` takes every alert off when the account
- * leaves the device. Nothing else schedules or cancels.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 7, section 8)
+ * Calendar reminders, planned per device: a phone hands the soonest 64 to the
+ * OS so they ring while the app is closed; others keep a timer. Only
+ * notesView/useReminders.tsx schedules or cancels (`cancelDeviceReminders`).
  */
 
 /** The iOS limit of pending local notifications; the plan never holds more. */
@@ -41,10 +32,10 @@ export type ReminderItem = {
    *  schedule, which carries only the alerts. */
   birthday?: { month: number; day: number };
   /** A vault item expiration reminder: stays generic by default unless the
-   *  user opts out of privacy-respecting Vault reminders (GitHub #1009). */
+   *  user opts out of privacy-respecting Vault reminders. */
   vaultExpiry?: boolean;
   /** A task list note's own schedule reminder, governed by the Tasks chip in
-   *  Settings > Calendar > Show titles in reminders (#1088). */
+   *  Settings > Calendar > Show titles in reminders. */
   taskList?: boolean;
 };
 
@@ -277,8 +268,8 @@ export function markSeen(itemId: string) {
 
 /** Drop the bell of every item that can no longer ring here: deleted,
  *  trashed or archived (on this device or another), or its alert removed.
- *  Nobody can open such an item from the bell, so before this it held the
- *  bell until the next day (GitHub #722). `ids` are the items that can ring. */
+ *  Nobody can open such an item from the bell. `ids` are the items that can
+ *  ring. */
 export function keepUnseen(ids: ReadonlySet<string>) {
   const v = readUnseen();
   const kept = v.ids.filter((id) => ids.has(id));

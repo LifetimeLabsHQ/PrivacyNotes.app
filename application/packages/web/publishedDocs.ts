@@ -22,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 // documents link each other by public-repository path ("[VERIFY.md](VERIFY.md)"),
 // which resolves under /docs/ to a file that is not there.
 //
-// Spec: docs/contrib/help-center.md (section 12, published documents)
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -88,9 +87,12 @@ export function docSourceUrl(doc: PublishedDoc): string {
   return `${REPO_URL}/blob/main/${doc.published}`;
 }
 
-/** Absolute path to one document in this repository. */
+/** Absolute path to one document: at its source path in the working
+ *  repository, and in a clone of the public one a level up under its
+ *  published name, where the mirror puts it. */
 function docPath(doc: PublishedDoc): string {
-  return path.resolve(REPO_ROOT, doc.source);
+  const here = path.resolve(REPO_ROOT, doc.source);
+  return fs.existsSync(here) ? here : path.resolve(REPO_ROOT, '..', doc.published);
 }
 
 const bySlug = new Map(PUBLISHED_DOCS.map((d) => [d.slug, d]));

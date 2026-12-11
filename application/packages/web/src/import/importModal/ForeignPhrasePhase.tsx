@@ -6,11 +6,10 @@ import { Key, LockOpen, Scan, Upload } from '../../icons';
 import { Button, ButtonRow, Callout, ModalFooter, PhraseInput, Spinner } from '../../ui';
 
 /**
- * Inline phrase prompt shown when an encrypted backup (.pnbackup or .pnbackupz)
- * fails decryption under the active vault's key (D1, GitHub #862). Lets the
- * user type, upload a QR image, or scan a QR code for the backup's own
- * recovery phrase without switching accounts. Phrase state stays local to this
- * component so it is dropped as soon as unlock completes or cancels.
+ * Inline phrase prompt for an encrypted backup (.pnbackup or .pnbackupz) that
+ * fails decryption under the active vault's key: type, upload a QR image or
+ * scan one for the backup's own recovery phrase. Phrase state stays local so
+ * it is dropped as soon as unlock completes or cancels.
  */
 export function ForeignPhrasePhase({
   onBack,

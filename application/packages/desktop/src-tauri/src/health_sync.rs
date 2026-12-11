@@ -1,14 +1,8 @@
-//! Phone Health Sync command surface, argument validators, and sample sanitizer.
-//!
-//! All four `health_sync_*` commands exist on mobile targets only, enforce
-//! `main_only(&window)` as a second layer beneath `capabilities/app-commands.json`,
-//! validate calendar date ranges (max 62 days per call) and metric allowlists,
-//! and sanitize every numeric field coming back from the native plugin.
-//!
-//! When built without the launch flag (`PN_ENABLE_HEALTH_SYNC=1` on Android, or
-//! `--features health-sync` + `PN_ENABLE_HEALTH_SYNC=1` on iOS), the commands
-//! fail closed (`disabled`) without touching HealthKit or Health Connect.
-//! Spec: docs/internal/plans/health-sync.md (sections 5.1, 5.2)
+//! Phone Health Sync commands: they exist on mobile only, enforce `main_only`
+//! beneath `capabilities/app-commands.json`, check date ranges (max 62 days)
+//! and metric allowlists, and sanitize numeric fields from the plugin. Without
+//! `PN_ENABLE_HEALTH_SYNC=1` (iOS also `--features health-sync`) they fail
+//! closed (`disabled`) and never touch HealthKit or Health Connect.
 
 #![cfg_attr(
     not(any(

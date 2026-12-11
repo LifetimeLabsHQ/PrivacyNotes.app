@@ -1,16 +1,21 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { Suspense, type Dispatch, type SetStateAction } from 'react';
 import { TagInput } from '../../TagInput';
-import { BookmarkItem } from '../../BookmarkItem';
-import { ContactItem } from '../../ContactItem';
 import { DefaultNotesModeContext, NoteLinkOpenContext } from '../../detailPane';
-import { VaultItem } from '../../VaultItem';
+import { LeakCheckAsk, leakCheckAskValue } from '../../PasswordHealth';
 import { NotesDockContext } from '../../NotesField';
 import { NoteStateRow } from '../../readOnlyNotice';
+import { lazyPart } from '../../chunkLoad';
 import { loginPersonaId } from '../../loginBody';
 import { PERSONAS_OFFERED } from '../../personaLaunch';
 import type { NoteEditorPaneProps } from './types';
 import type { useBodyFocus } from './useBodyFocus';
 import type { usePaneActions } from './usePaneActions';
+
+// Structured item forms load on demand so opening a Markdown note does not
+// pull every vault/contact/bookmark form onto the boot path.
+const BookmarkItem = lazyPart(() => import('../../BookmarkItem').then((m) => m.BookmarkItem));
+const ContactItem = lazyPart(() => import('../../ContactItem').then((m) => m.ContactItem));
+const VaultItem = lazyPart(() => import('../../VaultItem').then((m) => m.VaultItem));
 
 function structuredLeading(
   selected: NoteEditorPaneProps['selected'],
@@ -36,7 +41,7 @@ function structuredLeading(
 export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], 'keyboardUp'>
   & Pick<NoteEditorPaneProps,
     'selectedEditorMode' | 'onOpenNoteLink' | 'view' | 'selected' | 'tagCounts' | 'handleSelectTag' | 'folderChipFor' |
-    'suggestChipsFor' | 'onOpenGraph' | 'auth' | 'bookmarkKeys' | 'bookmarkClip' | 'setShowUpgrade' | 'userSettings'
+    'suggestChipsFor' | 'onOpenGraph' | 'auth' | 'bookmarkKeys' | 'bookmarkClip' | 'setShowUpgrade' | 'userSettings' | 'mutateSettings'
   >
   & Pick<ReturnType<typeof useBodyFocus>, 'structuredColRef' | 'focusFirstField'>
   & Pick<NoteEditorPaneProps['zen'], 'zenMode'>
@@ -47,6 +52,7 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
     notesDock: HTMLDivElement | null;
     setContactDraftName: Dispatch<SetStateAction<string>>;
     setPersonaDraftName: Dispatch<SetStateAction<string>>;
+    setVaultViewingId: Dispatch<SetStateAction<string | null>>;
     setNotesDock: Dispatch<SetStateAction<HTMLDivElement | null>>;
     personaChipSlot: HTMLSpanElement | null;
     setPersonaChipSlot: Dispatch<SetStateAction<HTMLSpanElement | null>>;
@@ -54,9 +60,9 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
   const {
     keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef, tagCounts,
     handleTagsChange, handleSelectTag, focusFirstField, folderChipFor, suggestChipsFor, states, stateActions, setContactDraftName,
-    setPersonaDraftName,
+    setPersonaDraftName, setVaultViewingId,
     handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys, bookmarkClip, handleVaultSave,
-    setShowUpgrade, userSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
+    setShowUpgrade, userSettings, mutateSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
   } = args;
   return (
     <NotesDockContext.Provider value={keyboardUp ? notesDock : null}>
@@ -81,6 +87,7 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
       {/* The same hints the markdown editor shows - vault items and
           bookmarks were silently uneditable without the read-only one. */}
       <NoteStateRow states={states} place="block" {...stateActions} />
+      <Suspense fallback={null}>
       {selected.type === 'contact' ? (
         <ContactItem
           key={selected.id}
@@ -107,6 +114,9 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
       // Keyed by id alone, like ContactItem: a pull that bumped the
       // revision remounted the form and dropped an open draft unsaved.
       // An idle form takes the new row through its own effect.
+      // A login's leak check is Pro and asks first while the setting is on;
+      // the window's "Don't ask again" turns it off on every device.
+      <LeakCheckAsk.Provider value={leakCheckAskValue(auth.isPro, userSettings, mutateSettings, setShowUpgrade)}>
       <VaultItem
         key={selected.id}
         note={selected}
@@ -118,9 +128,12 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
         onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
         defaultVaultAlert={userSettings.calendar.alertVaultExpiry}
         onDraftName={setPersonaDraftName}
+        onViewingChange={setVaultViewingId}
         personaChipSlot={selected.type === 'login' ? personaChipSlot : null}
       />
+      </LeakCheckAsk.Provider>
       )}
+      </Suspense>
     </div>
     </div>
     {/* The Notes box's bar while someone types in it on a touch screen,

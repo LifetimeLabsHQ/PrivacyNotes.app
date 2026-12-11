@@ -1,18 +1,13 @@
 /**
- * Settings > Trackers: the one place the trackers are set up. Four tabs:
- * the trackers and the Habits questions with the custom trackers, the
- * person's factor list, the medication list, and the check-in card with its
- * reminder. Every door to the setup opens this pane (the gear of a journal
- * entry's pill row, its "+ Custom" button, the check-in card's gear, the
- * Habits panel's "Change these questions"); there is no second dialog.
- * Changes apply as they are made, like every other settings pane.
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * Settings > Trackers: the one place the trackers are set up, in four tabs.
+ * Every door to the setup opens this pane; there is no second dialog.
+ * Changes apply as they are made.
  */
 
 import { TRACKER_ICONS } from './trackers/icons';
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BellSimple, Check, Coffee, TextT, Eye, Heartbeat, ListChecks, Palette, Pause, Play, Shapes, Smiley, type Icon, Clock, ClockCounterClockwise, Gauge, Hash, Percent, Star, ToggleLeft, PencilSimple, Pill, Plus, PuzzlePiece, SlidersHorizontal, SquareSplitHorizontal, HandTap } from './icons';
+import { BellSimple, Check, Coffee, TextT, Eye, Heartbeat, ListChecks, Palette, Pause, Play, Shapes, Smiley, type Icon, Clock, ClockCounterClockwise, Gauge, Hash, Percent, Star, ToggleLeft, PencilSimple, Pill, Plus, PuzzlePiece, SlidersHorizontal, SquareSplitHorizontal, HandTap, Timer } from './icons';
 import { CounterInput, CustomTrackerInput, PairInput } from './trackers/CustomPill';
 import { GUARDED_TYPES_OFFERED, typeOffered } from './trackerLaunch';
 import { TEXT_COLORS } from './editorColors';
@@ -22,12 +17,11 @@ import { ColorSwatch } from './ColorSwatch';
 import { setItemLook } from './itemStyles';
 import { loadLocalSettings } from './userSettings';
 import { proUnlocked } from './demo';
-import { HoverLabel } from './HoverLabel';
 import { isImeComposing } from './imeComposing';
 import { toLocalIso } from './notesViewUtils';
 import { formatDay } from './intlFormat';
 import { Switch } from './Switch';
-import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_BTN, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_SELECT, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton, ToggleChip } from './settingsUI';
+import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton, ToggleChip } from './settingsUI';
 import { Badge, Button, Callout, DeleteButton, EditRow, FeedbackButton, GlyphTile, IconButton, IconUpgrade, ItemSwitcher, ProTip, SubViewHeader, TextField, type SwitcherItem } from './ui';
 import { TimeInput } from './CalendarSettings';
 import { setCheckInCardShown, setMedicationCardShown, useMedicationCardShown } from './checkInCardSwitch';
@@ -56,8 +50,6 @@ import {
   PAIR_LABEL_MAX,
   PAIR_UNIT_MAX,
   FACTOR_NAME_MAX,
-  HABIT_IDS,
-  WATCH_HABITS,
   TRACKER_COLORS,
   activeCustomTrackers,
   activeFactors,
@@ -78,13 +70,12 @@ type Tab = 'general' | 'factors' | 'medications' | 'custom';
 
 /** The most custom trackers one account can have. They cost nothing to
  *  keep; the cap keeps the check-in pass, the pill row and the statistics
- *  page a usable size. Spec: docs/internal/mood-wellness-tracker.md section 16.4 */
+ *  page a usable size. */
 const CUSTOM_MAX = 20;
 
-/** The glyph of each custom tracker type in the setup's type chips: a gauge
- *  and stars for the two scales, a percent for the score, a hash for the
- *  number, a split square for two numbers, a tapping hand for the counter,
- *  a switch for yes or no. */
+/** The glyph of each custom tracker type in the setup's type chips: a gauge and stars for the two scales, a
+ *  percent for the score, a hash for the number, a split square for two numbers, a tapping hand for the
+ *  counter, a stopwatch for the duration, a switch for yes or no. */
 const TYPE_GLYPHS: Record<CustomTrackerType, Icon> = {
   scale10: Gauge,
   scale5: Star,
@@ -92,6 +83,7 @@ const TYPE_GLYPHS: Record<CustomTrackerType, Icon> = {
   number: Hash,
   pair: SquareSplitHorizontal,
   counter: HandTap,
+  duration: Timer,
   yesno: ToggleLeft,
 };
 
@@ -130,7 +122,6 @@ const CATEGORIES: { titleKey: string; icon: Icon; trackers: TrackerMeta[] }[] = 
  *  on a wide screen. */
 const HABIT_QUESTION_FIELD = 'w-full col-span-full @2xl:col-span-1';
 const HABIT_ACTIONS = 'col-span-full justify-self-end @2xl:col-span-1';
-const QUIET_BTN = 'inline-flex items-center justify-center w-7 h-7 rounded-md text-pn-muted hover:bg-pn/5 hover:text-pn transition';
 
 export interface TrackerSettingsPaneProps {
   settings: TrackerSettings;
@@ -343,7 +334,6 @@ function TrackersSection({ settings, onChange, door, customHabits, onCustomHabit
  * The person's own habit questions, below the built-in chips: one row each
  * with rename and remove, the Factors tab's rows, and a form that adds one
  * as a habit to build or to watch, switched on at once.
- * Spec: docs/internal/issues/0439.md (Spec)
  */
 function OwnHabits({ list, locked, showPro, onOpenUpgrade, onChange, onAdded }: {
   list: CustomHabitDef[];
@@ -716,7 +706,6 @@ function MedicationsTab({
   const unlocked = proUnlocked(isPro);
   const pro = { unlocked, showPro: !isPro, onUpgrade: onOpenUpgrade };
   const live = activeMedications(medications);
-  // Spec: docs/internal/mood-wellness-tracker.md section 6.7
   const [formKey, setFormKey] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const ringing = useMedicationReminders();
@@ -756,7 +745,7 @@ function MedicationsTab({
     <TrackerListTab
       setting="trackers.medications"
       // The medication card's switch, this device's (checkInCardSwitch.ts):
-      // the way back after its "Hide this card". GitHub #649
+      // the way back after its "Hide this card".
       lead={live.length > 0 && (
         <>
           {!medicationOn && (
@@ -975,7 +964,7 @@ function CheckInSection() {
     <div className="divide-y divide-divider pt-1">
       {/* The daily reminder: this device only, one time per day, off by
           default, free. A phone asks its permission from the switch, the
-          moment the reason is plain. Spec: docs/internal/issues/0439.md (Reminder plan) */}
+          moment the reason is plain. */}
       {/* One item of the divided list: the switch and, while it is on, its
           time, so no hairline cuts the reminder from its own time. */}
       <div>
@@ -1106,7 +1095,6 @@ function AddCustomView({
 
   // Create and Save stay on: a press without a name says so under the
   // field and puts the cursor there, where a dimmed button said nothing.
-  // Spec: docs/internal/design/ui-patterns.md section 197
   const [nameMissing, setNameMissing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const nameErrorId = useId();

@@ -20,22 +20,6 @@
  * importer gains a format, update the guide in the same commit.
  */
 
-type GuideSection = {
-  /** Optional section heading. */
-  h?: string;
-  /** Plain paragraphs. Markdown [text](url) links only, like the FAQ. */
-  p?: string[];
-  /** Ordered steps, rendered as a numbered list. */
-  steps?: string[];
-  /**
-   * Optional screenshot, rendered above the section's heading so a
-   * section carrying only an img sits between the lead and the first
-   * heading. `src` is a site-absolute path under /help/img/ and stays
-   * identical across locales; only `alt` is translated.
-   */
-  img?: { src: string; alt: string; width: number; height: number };
-};
-
 /**
  * Bare app name + icon file under public/help/icons/ for each guide, in
  * sidebar render order (alphabetical by app name, A to Z). Brand names,

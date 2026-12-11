@@ -63,15 +63,10 @@ const MIN_TABLE_VISIBLE = 40;
 const CELL_CLEARANCE = 8;
 
 /**
- * Compute where the table bar sits:
- * - Docked (`absolute`, `pinned: false`) flush under the table when the table's
- *   bottom fits above the visible viewport's bottom pin line.
- * - Pinned (`fixed`, `pinned: true`) at the bottom of the visible editor while
- *   scrolling through a tall table whose bottom is off-screen, avoiding 1-frame
- *   compositor scroll jitter.
- * - Riding out (`absolute`, `pinned: true`) once only the top row of the table
- *   remains near the bottom of the viewport, sliding off-screen smoothly with
- *   the table inside the scroller's clip.
+ * Docked (`absolute`) under the table when its bottom fits above the pin line;
+ * pinned (`fixed`) at the bottom of the editor while scrolling a tall table,
+ * which avoids compositor scroll jitter; riding out (`absolute`, pinned) once
+ * only the top row remains, so it slides off with the table.
  */
 export function computeTableBarPlacement(args: {
   tableRect: RectBox & { height: number };
@@ -204,20 +199,17 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
   const toolbarRef = useRef<HTMLDivElement>(null);
   const equalRef = useRef<HTMLSpanElement>(null);
   const proGate = useProGate(formulasUnlocked, onUpgrade);
-  // The cell color panel (#616). It closes with the bar, so a caret that
+  // The cell color panel. It closes with the bar, so a caret that
   // leaves the table by keyboard does not leave it floating.
   const fill = useToolbarPopover('wrap', { preferAbove: toolbarRef.current?.dataset.pinned === 'true' });
   const closeFill = useRef(fill.setOpen);
   closeFill.current = fill.setOpen;
 
   /**
-   * The button types `=` into the cell and lets the suggestion plugin take
-   * over, so the toolbar and the keyboard open the SAME menu with the same
-   * ranked list and the same range guessing. Building a second popover here
-   * would have been a second set of behaviour to keep in step.
-   *
-   * It empties the cell first: a formula has to be the whole cell, and the
-   * menu only opens at the cell's start.
+   * Types `=` into the cell and lets the suggestion plugin take over, so the
+   * toolbar and the keyboard open the same menu. The cell is replaced, not
+   * appended to: a formula has to be the whole cell, and the menu only opens
+   * at the cell's start.
    */
   const insertFormula = proGate(() => {
     const here = caretCell(editor.state);
@@ -229,24 +221,10 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
   });
 
   /**
-   * Visibility and position both come from the editor, never from a React
-   * render.
-   *
-   * A transaction does not re-render this tree: TipTap 3 leaves
-   * `shouldRerenderOnTransaction` off, and the Editor component it lives in is
-   * not memoized, so a render happens when some unrelated state happens to
-   * change. Reading the caret at render time therefore answered whatever was
-   * true at that unrelated moment - the bar stayed after the caret left the
-   * table, refused to appear after it entered, and kept its old spot over the
-   * new last row after Add row below. Subscribing to `transaction` covers every
-   * caret move and every edit; the observer covers geometry that shifts with no
-   * transaction at all, such as a window resize or an image above the table
-   * finishing its load.
-   *
-   * The bar is hidden with `display: none` and measured against its own parent
-   * rather than `offsetParent`, which is null while an element is hidden. That
-   * makes the Editor root's `relative` a requirement of this component: keep
-   * the bar a direct child of it.
+   * Visibility and position come from the editor, never a React render, which a
+   * transaction does not trigger (TipTap 3 leaves `shouldRerenderOnTransaction`
+   * off). `transaction` covers caret moves and edits; the observer covers
+   * geometry shifts with none (a resize, an image above the table loading).
    */
   useEffect(() => {
     const toolbar = toolbarRef.current;
@@ -275,6 +253,8 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
       try { tableDOM = editor.view.nodeDOM(tablePos); } catch { return hide(); }
       if (!(tableDOM instanceof HTMLElement)) return hide();
 
+      // The bar is measured against its parent, not `offsetParent` (null while
+      // hidden): keep it a direct child of the Editor root, which is `relative`.
       const wrapper = toolbar.parentElement;
       if (!wrapper) return hide();
       const wrapperRect = wrapper.getBoundingClientRect();

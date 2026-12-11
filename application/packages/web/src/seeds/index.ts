@@ -41,7 +41,7 @@
  * per field, so a half-finished language never seeds an empty note.
  *
  * Seed prose is translated once per locale on a manual trigger
- * (`docs/contrib/i18n-spec.md` section 3), and every supported locale ships
+ * , and every supported locale ships
  * a full seed directory today.
  */
 

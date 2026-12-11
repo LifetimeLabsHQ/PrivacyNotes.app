@@ -16,6 +16,8 @@ import type { UserSettings } from '../userSettings';
 import { isChunkLoadError, prefetchChunk } from '../chunkLoad';
 import { proUnlocked } from '../demo';
 import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
+// Set before the lazy drawing export chunk loads.
+import '../drawing/assetPath';
 import { pictureDataUrl } from '../drawing/pictures';
 import { parseScene, toExcalidrawFile } from '../drawing/scene';
 import type { DrawingExportFormat, DrawingExportOptions } from '../drawing/exportDrawing';
@@ -34,7 +36,7 @@ export interface ExportProgress {
   /** Where a native save put the file, for Show in folder. */
   savedPath?: string;
   /** The steps of a running bulk export. The one it is on goes to the
-   *  window alone (`setExportStep`), never through this state (#683). */
+   *  window alone (`setExportStep`), never through this state. */
   steps?: readonly ExportStepName[];
   /** A full backup of everything just finished. The window offers the
    *  automatic one under it. */
@@ -78,16 +80,11 @@ export function useExports({
       window.removeEventListener('online', prefetch);
     };
   }, []);
-  // Export wrappers - identical to the raw functions in ./export but
-  // they also fire an anonymous admin_events row (`export` + format)
-  // so we can see which export paths users actually use. No content,
-  // no pubkey, just the format key.
-  //
-  // Every one of them routes through runExport, which owns the failure UI.
-  // Writing the file can throw: the native Save As path reports failures
-  // rather than swallowing them (issue #193), and without a shared catch an
-  // Android export that saved 0 bytes looks exactly like one that worked,
-  // with the user finding out at restore time.
+  // Export wrappers - identical to the raw functions in ./export but they
+  // also fire an anonymous admin_events row (`export` + format, no content or
+  // pubkey) so we can see which export paths users use.
+  // Every one routes through runExport, which owns the failure UI: without a
+  // shared catch, an Android export that saved 0 bytes looks like one that worked.
   const runExport = async (format: ExportSource | null, run: () => Promise<void>) => {
     try {
       await run();
@@ -158,7 +155,6 @@ export function useExports({
       );
     });
   // A drawing leaves as a .excalidraw file, PNG, or SVG, with its pictures.
-  // Spec: docs/internal/specs/drawing.md (section 7, Export)
   const exportDrawing = (n: LocalNote, format: DrawingExportFormat, options?: DrawingExportOptions) =>
     runExport('drawing', async () => {
       const scene = parseScene(n.body);
@@ -229,7 +225,7 @@ export function useExports({
     setExportProgress(null);
   };
   // A picked set passes `privacynotes-selection`, so its file never reads
-  // as a full backup (#682).
+  // as a full backup.
   const exportAllMarkdownZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('md-zip', (ex) => ex.FULL_BACKUP_STEPS, async (signal, onProgress) =>
       (await loadExport()).exportAllMarkdownZip(ns, imageStoreRef.current, attachmentStoreRef.current, onProgress, userSettings.folders, carriedSettings(userSettings), signal, fileStem), !fileStem);
@@ -242,7 +238,7 @@ export function useExports({
   /** Decrypt a picked .pnbackupz into the plain full-backup zip. The
    *  modal then runs it through the NORMAL zip restore flow - preview,
    *  quota preflight and blob restore all reuse. Errors arrive already
-   *  translated, the decryptBackup precedent (issue #193). */
+   *  translated, the decryptBackup precedent. */
   const decryptFullBackup = async (file: File, foreignPhrase?: string): Promise<File> => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const ex = await loadExport();
@@ -264,6 +260,18 @@ export function useExports({
       (await loadExport()).exportEncryptedBackup(ns, auth.encryptionKey, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots));
   const exportVault = (ns: LocalNote[]) =>
     runExport('vault', async () => (await loadExport()).exportVaultBitwarden(ns, userSettings.folders));
+  const exportVaultCxf = (ns: LocalNote[]) =>
+    runExport('vault', async () => {
+      // An SSH key the format cannot carry as a key is in the file as text; the window says how many.
+      const { demotedSshKeys } = await (await loadExport()).exportVaultCxf(ns, userSettings.folders);
+      if (demotedSshKeys > 0) setExportProgress({ status: t('importExport:export.cxfDemotedSshKeys', { count: demotedSshKeys }), done: true });
+    });
+  // iOS 26: the same document, handed to another app through the system sheet.
+  const exportVaultCxp = (ns: LocalNote[]) =>
+    runExport('vault', async () => {
+      const { demotedSshKeys } = await (await import('../credentialExchange')).exportVaultCxp(ns, userSettings.folders);
+      if (demotedSshKeys > 0) setExportProgress({ status: t('importExport:export.cxfDemotedSshKeys', { count: demotedSshKeys }), done: true });
+    });
   const exportBookmarks = (ns: LocalNote[]) =>
     runExport('bookmarks', async () => {
       // Addresses other than http and https stay out of the file; the window says how many.
@@ -437,6 +445,8 @@ export function useExports({
     exportAllJson,
     exportEncryptedBackup,
     exportVault,
+    exportVaultCxf,
+    exportVaultCxp,
     exportBookmarks,
     exportContacts,
     exportCalendar,

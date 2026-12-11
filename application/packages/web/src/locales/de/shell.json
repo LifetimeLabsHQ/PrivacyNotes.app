@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Import",
     "downloads": "Downloads",
-    "rate": "Bewerten",
     "markdown": "Markdown",
     "markdownTip": "Unverschlüsselt",
     "bookmarks": "Lesezeichen",
@@ -327,6 +326,8 @@
     "aboveList": "Über der Liste",
     "chipIcon": "Symbol",
     "chipLongPreview": "Lange Vorschau",
+    "chipCover": "Titelbild",
+    "chipLargeCover": "Großes Titelbild",
     "chipSize": "Dateigröße",
     "chipTags": "Ordner & Tags",
     "chipStatus": "Statussymbole",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON raus",
     "chipMcp": "MCP für KI-Apps",
     "factAddTitle": "Nur hinzufügen",
-    "factAddSub": "Der Befehl kann deine Notizen weder öffnen noch ändern noch löschen",
+    "factCloudAddTitle": "Cloud-Eingang: nur hinzufügen",
+    "factAddSub": "Zum Lesen oder Bearbeiten muss unten der lokale Zugriff an sein",
     "factEncTitle": "Verschlüsselt auf deinem Computer",
     "factEncSub": "Wie jede Notiz in deinem Tresor",
     "tagline": "Von deinem Terminal auf jedes Gerät",
@@ -1253,7 +1255,12 @@
     "stepSave": "Deine erste Notiz speichern",
     "mcpTitle": "Aus einer KI-App nutzen",
     "mcpGuide": "Anleitung zur MCP-Einrichtung",
-    "mcpHint": "Füge das zu den MCP-Servern einer KI-App hinzu. Sie kann dann aus jedem Chat Notizen speichern, über dieselbe Verbindung.",
+    "mcpHint": "Füge das zu den MCP-Servern einer KI-App hinzu, damit sie Notizen speichern kann, oder sie lesen und verwalten, wenn der lokale Zugriff an ist.",
+    "aiSetupTitle": "Weißt du nicht, wo du anfangen sollst? Lass deine KI das einrichten.",
+    "aiSetupSub": "Kopiere diesen Prompt und füge ihn in deine KI-App oder deinen Coding-Agenten ein. Er liest unsere Doku und führt dich durch jeden Schritt - oder richtet alles für dich ein.",
+    "aiSetupCopy": "Einrichtungs-Prompt kopieren",
+    "aiSetupPreview": "Prompt-Vorschau",
+    "aiSetupPrivacy": "Ohne Konto-ID, Ordnernamen oder persönliche Pfade",
     "statusConnected_other": "{{count}} Computer verbunden",
     "statusNone": "Noch nicht verbunden",
     "whereHeading": "Wohin Notizen kommen",
@@ -1509,6 +1516,10 @@
       },
       "storage": {
         "help": "Dein verschlüsselter Speicherring, mit Neuzählung"
+      },
+      "vaultScore": {
+        "name": "Tresor-Score",
+        "help": "Wie stark deine gespeicherten Passwörter sind, von 100"
       }
     },
     "empty": {
@@ -1530,6 +1541,12 @@
       "birthdays": "Keine Geburtstage in den nächsten 30 Tagen",
       "tracker": "Noch nichts erfasst",
       "milestone": "Alle Meilensteine erreicht"
+    },
+    "vaultScore": {
+      "empty": "Noch keine Passwörter gespeichert",
+      "leaked": "Geleakt",
+      "reused": "Mehrfach verwendet",
+      "aria": "Tresor-Score {{score}} von 100. Tresor öffnen"
     },
     "headerTasks_one": "{{formatted}} offene Aufgabe",
     "headerEvents_one": "{{formatted}} Termin heute"

@@ -3,7 +3,7 @@ id: 1e1c
 title: Bienvenue dans PrivacyNotes
 ---
 
-![Des montgolfières au-dessus d'une large vallée dans la lumière du matin.](/onboarding/welcome.webp)
+![Des montgolfières au-dessus d'une large vallée dans la lumière du matin.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Voici ton espace privé</span></h1>
 

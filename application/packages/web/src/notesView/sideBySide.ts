@@ -6,7 +6,6 @@ import type { SidePair } from './useOpenTabs';
  * Two items side by side ("Open side by side"): which side is focused, and
  * an editor count per side that a focus swap leaves alone. The room it needs
  * is Split view's (`fitsSourcePreview` in sourcePreviewButtons.tsx).
- * Spec: docs/internal/specs/side-by-side-notes.md
  */
 
 export type Side = 'left' | 'right';
@@ -84,7 +83,6 @@ export function sideSlotIds(
  * skips the item currently held by the other side (one item is never on both
  * sides). Ending the pair clears only the inactive side's stack; folding for
  * a narrow window keeps `hasPair` true so both histories survive.
- * Spec: docs/internal/specs/side-by-side-notes.md
  */
 export function useSideHistory(opts: {
   selectedId: string | null;

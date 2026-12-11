@@ -19,7 +19,6 @@ import { MEANING_FLAG, pluginFlagOn, pluginState, setPlanPro, setPluginState, us
  *
  * Released (owner, 2026-11-14): the model is on our plugin host and the FAQ
  * answer "no-ai" describes it. The switch stays, so one line hides it again.
- * Spec: docs/internal/specs/related-notes.md (part 2)
  */
 
 const ON_DEVICE_AI_RELEASED = true;
@@ -32,7 +31,6 @@ export function onDeviceAiShown(): boolean {
  * The one switch for everything Settings > Plugins shows a user: the rail
  * item, the Editor link row, the door text, the in-note chips and menu items,
  * the scan action and the settings search entries. A DEV build shows them.
- * Spec: docs/internal/plans/plugins.md (D19)
  */
 const PLUGINS_RELEASED = true;
 
@@ -45,7 +43,6 @@ export function pluginsShown(): boolean {
  * language it reads works (plan sections 4b and 4c), as the files we host. Each name carries the start of its SHA-256, so a new model is a new
  * name and the browser never mixes two; the whole hash is checked before the
  * model loads. `tools/embed-model/convert.mjs` prints these lines.
- * Spec: docs/internal/specs/related-notes.md (section 4d)
  */
 export const MEANING_FILES = [
   { name: 'bekko256-vocab-3646307292d4.txt', bytes: 1_814_140, sha256: '3646307292d41b3bc33500b26a0110601d2887da9579375c22d2c3254460f61d' },
@@ -144,7 +141,6 @@ function loadMeaning(): Promise<MeaningModule> {
  * Smart connections builds its index at boot; the other plugins load on first
  * use. Never in the demo: it shares this origin's flags with a signed-in tab,
  * and it cannot download plugins.
- * Spec: docs/internal/plans/plugins.md (section 3, Boot)
  */
 export function restorePlugins(isPro: boolean | undefined): void {
   setPlanPro(isPro === true);

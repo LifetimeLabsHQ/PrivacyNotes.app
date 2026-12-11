@@ -27,7 +27,7 @@ import { phraseSignsFor } from './identity';
 import { clearManualLock, lockCurtainIsStale, lockReloadKeptReminders, manualLockArmed, startReLockWatch } from './appReLock';
 import { lockReloadHeld, lockReloadsPage, reloadForLock } from './lockReload';
 import { exitWritesRun, flushEditorsForExit, tabEditWaits } from './flushStash';
-import { syncPassRunning } from './sync';
+import { keepSentForReload, syncPassRunning } from './sync';
 import { startAppIcon } from './appIcon';
 import { startTrayMode } from './trayMode';
 import { ninjaKeySupported, startNinjaShortcut } from './ninjaShortcut';
@@ -53,18 +53,16 @@ import { applyMarketingSeo } from './seo';
 import i18n from './i18n';
 import { stopAllJobs } from './plugins/jobs';
 import { closePluginSheet } from './plugins/pluginDoors';
+import { createBootRoute, prefetchChunk } from './chunkLoad';
 
 /** Native (Tauri) apps never show the marketing page; see LandingPage. */
 const IS_DESKTOP = detectPlatform() !== 'web';
 
-// Apex retirement (domain-split, executed 2026-08-25): the web apex no
-// longer boots the notes app. A signed-in straggler gets the MoveScreen
-// (one job: send the person to sign in at use.privacynotes.app) instead of
-// NotesView; the only way back into NotesView on the apex is the
-// MoveScreen's stuck-state escape hatch, so the retirement metric
-// (NotesView-chunk fetches on the apex) counts only sessions that
-// genuinely cannot move yet. Demo (?demo=1) keeps its own behavior.
-// Spec: docs/internal/domain-split.md (retirement phase)
+// On the web apex a signed-in straggler gets the MoveScreen instead of
+// NotesView; the only way back into NotesView there is the MoveScreen's
+// stuck-state escape hatch, so the retirement metric (NotesView-chunk
+// fetches on the apex) counts only sessions that cannot move yet.
+// Demo (?demo=1) keeps its own behavior.
 const APEX_APP_RETIRED =
   isApexHost() && !isDemoMode() && detectPlatform() === 'web';
 
@@ -80,16 +78,17 @@ const OAUTH_CALLBACK_AT_BOOT =
 
 // Code-split the two big halves of the app: visitors never parse the
 // notes app (TipTap, sync, modals) and returning users never parse the
-// marketing page + onboarding flow. Each lazy chunk is fetched on demand
-// and served immutable from the browser cache on repeat visits, so the
-// extra request is only paid cold. vite:preloadError in main.tsx covers
-// the stale-chunk-after-deploy case.
-const Onboarding = lazy(() =>
-  import('./Onboarding').then((m) => ({ default: m.Onboarding })),
+// marketing page + onboarding flow. Uses createBootRoute instead of React.lazy
+// so React 19's 300ms Suspense fallback throttle never stalls a fast local or
+// preloaded chunk. vite:preloadError in main.tsx covers stale chunks.
+const OnboardingRoute = createBootRoute<{ onAuthedEnterApp?: () => void }>(() =>
+  import('./Onboarding').then((m) => m.Onboarding),
 );
-const NotesView = lazy(() =>
-  import('./NotesView').then((m) => ({ default: m.NotesView })),
+const NotesViewRoute = createBootRoute(() =>
+  import('./NotesView').then((m) => m.NotesView),
 );
+const Onboarding = OnboardingRoute.View;
+const NotesView = NotesViewRoute.View;
 // Lazy despite being a small component: it pulls PhraseView -> qrcode.react
 // and billing.ts -> paddle.ts into whatever chunk holds it, and the free-tier
 // device cap is a state almost no session ever reaches. Rendered inside the
@@ -111,23 +110,23 @@ const MoveScreen = lazy(() =>
 // dedups this against the lazy() load above. On the retired apex a
 // session leads to the MoveScreen, never NotesView - preloading the
 // NotesView chunk there would also poison the retirement metric.
-if (hasStoredPhrase()) {
-  if (APEX_APP_RETIRED) {
+if (hasStoredPhrase() || isDemoMode()) {
+  if (APEX_APP_RETIRED && !isDemoMode()) {
     void import('./MoveScreen');
   } else {
-    void import('./NotesView');
+    void NotesViewRoute.preload();
   }
   // Preload Onboarding when a duress PIN is active so an offline/airplane-mode
   // duress wipe on web lands cleanly on the signed-out screen instead of a
   // missing chunk or browser offline error page.
-  if (hasDuressPin()) void import('./Onboarding').catch(() => {});
+  if (hasStoredPhrase() && hasDuressPin()) prefetchChunk(() => import('./Onboarding'));
 } else {
-  void import('./Onboarding');
+  void OnboardingRoute.preload();
 }
 
 // Loaded only when a shortcut waits for sign-in in a computer browser.
-// Spec: docs/internal/specs/note-shortcuts.md (6.2)
 const ShortcutSignInCard = lazy(() => import('./ShortcutOffer').then((m) => ({ default: m.ShortcutSignInCard })));
+const CxpSignInNotice = lazy(() => import('./CxpSignInNotice').then((m) => ({ default: m.CxpSignInNotice })));
 
 export default function App() {
   const { auth, supabase, forceSignOut, clearAuthMemoryForDuress, signInWithPhrase, unlockLocally, finishPhraseChangeWithPin } = useAuth();
@@ -208,13 +207,9 @@ export default function App() {
     };
   }, [auth.status, marketingSlug]);
 
-  // External links are dead in the native (Tauri) webview: an
-  // <a target="_blank"> click is silently swallowed by WKWebView (no new
-  // window, no navigation), and a same-tab href would replace the app
-  // itself. So on native builds we intercept clicks on external links in the
-  // capture phase and route them through openExternal. Web is untouched - the
-  // listener is never installed.
-  // Spec: docs/internal/macos-ios-setup.md (native flows use the same opener plugin)
+  // External links are dead in the native (Tauri) webview: WKWebView swallows
+  // an <a target="_blank"> click, and a same-tab href would replace the app.
+  // So native builds intercept them in the capture phase for openExternal.
   useEffect(() => {
     if (!IS_DESKTOP) return;
     const onClick = (e: MouseEvent) => {
@@ -233,47 +228,26 @@ export default function App() {
   // consistently across iOS app, iOS Safari, Android app, and Android Chrome.
   useEffect(() => installSoftKeyboardDismiss(), []);
 
-  // Show the loading screen only when there's a stored phrase (a session
-  // to restore). The trust flag survives sign-out, so gating on
-  // isTrustedDevice() would show a loading screen to signed-out users on
-  // a previously-trusted device while Supabase initializes. A stored
-  // phrase is the honest signal: no phrase = nothing to restore = skip
-  // straight to onboarding/landing page.
-  //
-  // No artificial minimum display time: the local-first fast boot in
-  // auth.tsx flips to 'authenticated' as soon as keys are derived and
-  // local notes are confirmed, so the goal is to get OFF this screen as
-  // fast as possible. The typewriter screen still covers the slow path
-  // (first sync on a fresh device).
+  // Show the loading screen only when there's a stored phrase (a session to
+  // restore). The trust flag survives sign-out, so gating on isTrustedDevice()
+  // would show it to signed-out users on a previously-trusted device. No
+  // artificial minimum display time: the goal is to get off this screen fast.
   const hasSession = hasStoredPhrase();
-  // Native apps hold the loading screen through the whole auth-resolve
-  // window (even with no stored phrase) so an incoming OAuth session
-  // restore doesn't flash the onboarding auth card first. Web keeps the
-  // old behaviour: show onboarding immediately when there's nothing to
-  // restore.
-  //
-  // Exception on web: an OAuth redirect return (`?code=` in the query)
-  // also holds the loading screen. Without it, the landing page renders
-  // for the several seconds hydrateFromOAuthSession spends on its edge
-  // function round-trips - which reads as a silently failed sign-in, and
-  // invites the user into a manual phrase entry that races the pending
-  // hydration (its branch-b signOut then tears down the in-flight
-  // handshake - the "Session is missing the account link" error). If the
-  // code exchange fails, `exchangeAndHydrate` in authOAuth.ts moves the
-  // state past 'loading' (the failed sign-in screen, or the sign-in
-  // options for a cancelled step) and dismisses this screen.
+  // Native apps hold it through the whole auth-resolve window so an incoming
+  // OAuth session restore doesn't flash the onboarding auth card. On web an
+  // OAuth redirect return (`?code=`) holds it too: otherwise the landing page
+  // shows while hydrateFromOAuthSession runs, reads as a failed sign-in, and
+  // invites a manual phrase entry that races the pending hydration. A failed
+  // code exchange moves past 'loading' (`exchangeAndHydrate` in authOAuth.ts).
   const showLoading =
     auth.status === 'loading' &&
     (hasSession || IS_DESKTOP || OAUTH_CALLBACK_AT_BOOT);
 
   // ── Lock screen state ─────────────────────────────────────────
-  // The lock screen gates the entire app when a wrapped phrase blob
-  // exists (biometric or PIN) and either appLockEnabled is true or no
-  // phrase is at rest. The phrase is only in memory after a successful
-  // unlock - and stays there while the lock is armed: the post-unlock
-  // sign-in deliberately skips the storage persist then (see
-  // signInWithPhrase), so the unlock can never quietly write the
-  // phrase back to disk.
+  // The lock screen gates the entire app when a wrapped phrase blob exists
+  // (biometric or PIN) and either appLockEnabled is true or no phrase is at
+  // rest. While the lock is armed the post-unlock sign-in skips the storage
+  // persist (signInWithPhrase), so the unlock never writes the phrase to disk.
   const [locked, setLocked] = useState<boolean>(() => {
     const hasWrapped = hasBiometricCredential() || hasPinWrappedPhrase();
     // Locked with the Lock app button and not unlocked since: a reload keeps
@@ -281,21 +255,11 @@ export default function App() {
     // alone is checked against its hash once the session is up).
     if (manualLockArmed() && (hasWrapped || hasPin())) return true;
     if (!hasWrapped) return false;
-    // Wrapped-only state: enabling app lock strips the stored
-    // phrase, so after a reload the ONLY path back into the session
-    // runs through an unlock - the phrase exists nowhere else. That
-    // holds whatever the flag says. A version before #662 synced the
-    // flag, and switching the lock off on another device wrote the
-    // phrase back there, not here; unlocked, this device would boot to the sign-in screen with
-    // a wrap on disk that nothing opens. Locked, the unlock's sign-in
-    // finds the lock no longer armed and writes the phrase back, so the
-    // next start is a normal one. The re-lock window must not excuse
-    // the prompt either: with locked=false and no stored phrase, boot
-    // found nothing to restore and landed a fully healthy account on
-    // the signed-out landing page with no way back in (session audit
-    // 2026-08-25). The flag and the window apply while a stored phrase
-    // exists, where skipping the prompt is recoverable.
-    // Pinned by tests/sync/scenarios-app-lock-remote-off.test.ts.
+    // Wrapped-only state: enabling app lock strips the stored phrase, so after
+    // a reload the only path back runs through an unlock, whatever the flag or
+    // the re-lock window say. Unlocked, boot finds nothing to restore and lands
+    // a healthy account on the signed-out page with no way back in. The flag
+    // and the window apply only while a stored phrase exists.
     if (!hasStoredPhrase()) return true;
     const settings = loadLocalSettings();
     if (!settings.appLockEnabled) return false;
@@ -304,20 +268,18 @@ export default function App() {
 
   // Push the device-local capture block (and phone app-switcher cover) at boot
   // so native state matches this device's stored switch, off included.
-  // Spec: docs/internal/specs/app-switcher-privacy-screen.md
   useEffect(() => {
     applyPrivacyScreen();
   }, []);
 
   // In the apps a PIN wrap written before the device-key seal moves under it
   // once (pinWrapSeal.ts); every later write seals on its own.
-  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-1)
   useEffect(() => {
     void sealLocalPinWrap();
   }, []);
 
   // Keep running in the tray: push the stored switch to the desktop shell.
-  // Ninja from any app: push the key, and answer the box (#694). A start at
+  // Ninja from any app: push the key, and answer the box. A start at
   // sign-in shows as Start minimized says (Settings > System).
   useEffect(() => {
     startAppIcon();
@@ -329,20 +291,10 @@ export default function App() {
     }
   }, []);
 
-  // Re-lock after the idle window the user picked. Armed only while the app is
-  // open and signed in: locking a lock screen is a no-op, and locking a
-  // half-booted session would fight the boot check above. The watch itself
-  // decides whether this device has a door back in.
-  // Spec: docs/contrib/biometric-unlock.md (section 3.3 re-lock)
-  //
-  // With the app lock armed and no phrase at rest, the lock reloads the page
-  // (lockReload.ts, lockReloadsPage): the open editors write their last typing
-  // first, while they are still mounted (their unmount flush writes no flush
-  // stash), and a plain screen covers the wait for the save and the sync pass.
-  // A job that holds the reload (an import) keeps the lock screen up until it
-  // ends. Leaving the lock meanwhile cancels the reload (lockReloadSeq,
-  // lockedNow).
-  // Spec: docs/internal/plans/phrase-lock-hardening.md (section 3.2)
+  // Re-lock after the idle window the user picked, only while signed in:
+  // locking a half-booted session would fight the boot check above.
+  // With the app lock armed and no phrase at rest the lock reloads the page
+  // (lockReload.ts) after the editors write their last typing while mounted.
   const [lockReloading, setLockReloading] = useState(false);
   const lockReloadSeq = useRef(0);
   // Read during the wait: the unlock's render clears it before the effect
@@ -351,7 +303,7 @@ export default function App() {
   lockedNow.current = locked;
   useEffect(() => {
     if (locked || auth.status !== 'authenticated') return;
-    return startReLockWatch(() => {
+    return startReLockWatch((away) => {
       if (!lockReloadsPage()) {
         setLocked(true);
         return;
@@ -365,11 +317,14 @@ export default function App() {
       void reloadForLock({
         saveWaits: () => tabEditWaits() || exitWritesRun(),
         syncRuns: syncPassRunning,
+        away,
         cancelled,
         onQuiet: () => setLockReloading(true),
         keep: async () => {
           await releaseDownloadedUpdate();
           await import('./notesView/useReminders').then((m) => m.keepLockedPlan());
+          // Last, so a push sent during the steps above is kept too.
+          keepSentForReload();
         },
         reload: () => window.location.reload(),
       }).then((reloaded) => {
@@ -388,7 +343,6 @@ export default function App() {
 
   // A plugin's work and its results end when the app locks, and the request
   // of an open sheet goes with them, so no sheet opens again after the unlock.
-  // Spec: docs/internal/plans/plugins.md (section 3.1)
   useEffect(() => {
     if (locked) {
       stopAllJobs();
@@ -397,7 +351,7 @@ export default function App() {
   }, [locked]);
 
   // The lock screen replaces the notes view and its reminder timer: ring the
-  // view's last plan from here while the lock is up (GitHub #667). A dynamic
+  // view's last plan from here while the lock is up. A dynamic
   // import keeps it off the boot path; a plan exists only after the notes
   // view ran, and that view loaded the module already.
   // After a lock's reload the page holds no session and no notes view; the
@@ -411,13 +365,9 @@ export default function App() {
   }, [locked, auth.status]);
 
   // A locked app shuts the PIN gate behind it, so the person who unlocks the
-  // app next meets the gate again at the first protected note.
-  // Any way out of the lock ends a lock the button armed, and only a tab that
-  // was locked has a way out. The mark is one key for the whole browser: a tab
-  // that starts unlocked (on a device that is not trusted, a new tab holds no
-  // session and no PIN, so it shows the sign-in screen) must leave it for the
-  // tab that is locked, or a reload of that tab opens with no PIN.
-  // Test: tests/lockAppSecondTab.test.ts
+  // app next meets the gate again at the first protected note. The manual-lock
+  // mark is one key for the whole browser: only a tab that was locked clears
+  // it, or a reload of the locked tab opens with no PIN.
   const lockedBefore = useRef(locked);
   useEffect(() => {
     const leftTheLock = lockedBefore.current && !locked;
@@ -440,7 +390,7 @@ export default function App() {
   // A device its owner removed wipes while it is locked, when it is online:
   // the notes view and its heartbeat do not run behind the lock, so the lock
   // screen asks once when it comes up and again when the device comes online
-  // or back to the screen (beta.privacynotes.app #214 item 10). The check
+  // or back to the screen. The check
   // reads and writes nothing, so it is no activity for the dead man's switch.
   useEffect(() => {
     if (!locked) return;
@@ -475,13 +425,10 @@ export default function App() {
         setLocked(false);
         return;
       }
-      // A sign-out in another tab removes these same wrapped blobs AND
-      // clears the settings blob, so both unlock branches below would
-      // otherwise fire on a signal that has nothing to do with this user
-      // turning app lock off - dropping a locked, unattended tab straight
-      // into the notes. A stored phrase means this browser is still
-      // signed in, which is the only state where a blob change is a real
-      // app-lock config change.
+      // A sign-out in another tab removes these same wrapped blobs and clears
+      // the settings blob, so both unlock branches below would drop a locked,
+      // unattended tab into the notes. Only while a stored phrase says this
+      // browser is signed in is a blob change a real app-lock config change.
       if (!hasStoredPhrase()) return;
       // A lock the Lock app button armed is not the app lock setting: a
       // change to the wraps does not lift it. Only an unlock does.
@@ -497,31 +444,18 @@ export default function App() {
   }, []);
 
   // The post-unlock sign-in state, rendered by LockScreen. The lock holds
-  // until the sign-in resolves, with a status line and a retry: dropping
-  // it on a fire-and-forget signInWithPhrase lets a transient failure
-  // (offline, rate limit, slow link) silently land a user who had just
-  // proven their PIN on the signed-out landing page (session audit
-  // 2026-08-25). The unwrapped phrase is held in a ref for the retry
-  // only; it is cleared the moment the sign-in succeeds.
+  // until the sign-in resolves, with a retry: a fire-and-forget sign-in lets a
+  // transient failure land a user who just proved their PIN on the signed-out
+  // page. The phrase sits in a ref for the retry only, cleared on success.
   const [unlockSignIn, setUnlockSignIn] = useState<'idle' | 'busy' | 'error'>('idle');
   const unlockPhraseRef = useRef<string | null>(null);
   // Held beside the phrase so the retry button keeps the intent.
   const unlockRecoverRef = useRef(false);
 
   /**
-   * Take the PIN off, from the lock screen's "Forgot your PIN?" door.
-   *
-   * Runs only after the unlock proves the phrase, so a phrase that passes
-   * its checksum but belongs elsewhere cannot cost this device the PIN it
-   * still remembers. NotesView is unmounted while the lock is up and reads
-   * this cache in its own initializer, so writing it here is what carries
-   * the removal to the other devices on the next sync.
-   *
-   * clearPin answers null, having removed nothing, when the PIN wrap is the
-   * last door and the phrase did not read back at rest. The PIN then stays
-   * and the unlock goes ahead: the phrase has already proved itself, and
-   * the next lock screen offers the same door.
-   * Spec: docs/internal/specs/pin-recovery.md
+   * The "Forgot your PIN?" door, run only after the unlock proves the phrase
+   * belongs here. NotesView is unmounted while the lock is up, so writing the
+   * cache here is what carries the removal to the other devices.
    */
   async function applyPinRecovery(phrase: string) {
     const cleared = await clearPin(loadLocalSettings(), phrase);
@@ -530,30 +464,23 @@ export default function App() {
   }
 
   /**
-   * Carry a re-wrapped legacy PIN blob to the account, the same way as the
-   * recovery above: the lock screen holds no settings, NotesView is
-   * unmounted while the lock is up, and this cache is what the next pass
-   * pushes. Every device replaces a wrap that differs from the account's,
-   * so an upgrade the account never learned of would be undone on the next
-   * pass and redone on the next unlock.
+   * Carry a re-wrapped legacy PIN blob to the account, as the recovery above
+   * does. Every device replaces a wrap that differs from the account's, so an
+   * upgrade the account never learned of would be undone on the next pass.
    */
   function applyPinWrapUpgrade(blob: PinWrapBlob, replaced: ReplacedPinWrap) {
     // Held, not written: the first settings pass after the unlock that reads
     // the account's row saves it, and only over the wrap that opened
     // (saveHeldPinRehash in pinRecovery.ts). Written here, before any pull,
-    // it went out as a change made on this device, and a cache with no merge
-    // base pushed it over a newer secret.
-    // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
+    // it goes out as a change made on this device, and a cache with no merge
+    // base pushes it over a newer secret.
     holdPinWrapUpgrade({ blob, replaced });
   }
 
   async function runUnlockSignIn(phrase: string) {
     setUnlockSignIn('busy');
-    // No Turnstile widget here, so no captchaToken: if the link-pubkey
-    // gate demands one on this rare path (session lost while the
-    // phrase sat wrapped, web origin only), fall through to
-    // onboarding, which has the widget. Deliberate - not worth a
-    // challenge on every lock-screen unlock.
+    // No Turnstile widget here, so no captchaToken: if the link-pubkey gate
+    // demands one on this rare path, fall through to onboarding, which has it.
     // An unlock is no sign-in made by hand: a device the owner removed is
     // signed out, not brought back (register-device `reactivate`).
     const result = await signInWithPhrase(phrase, isTrustedDevice(), false, undefined, false);
@@ -582,33 +509,17 @@ export default function App() {
   }
 
   /**
-   * Every door on the lock screen lands here. The fingerprint and the PIN
-   * unwrap a blob this device holds, so their phrase is this account's by
-   * construction. The third door is typed, and a BIP-39 checksum says only
-   * that the words are well formed, never whose they are.
-   *
-   * Answers false when the phrase does not belong to the session behind the
-   * lock, so the screen can say so rather than appear to hang.
+   * Every door on the lock screen lands here. A typed phrase's BIP-39 checksum
+   * says only that the words are well formed, never whose they are. Answers
+   * false when the phrase does not belong to the session behind the lock.
    */
   async function handleLockScreenUnlock(phrase: string, recover = false): Promise<boolean> {
-    // The lock screen is not a sign-in screen. It is up because this device
-    // armed an app lock, so the phrase typed into it has to be the phrase of
-    // the account behind that lock, and the refusal comes before anything
-    // here has a side effect, markAppUnlocked included.
-    //
-    // Two questions, because the two branches below know the account in two
-    // different ways. A re-lock leaves the session, the phrase and the seal
-    // key live behind the curtain, so there the phrase itself is the
-    // comparison. A cold start has no session, so the owner marker is - and
-    // that half is load-bearing: `tryFastBoot` refuses a foreign phrase but
-    // the branch below then falls through to a full sign-in, which signs the
-    // holder into their own account and takes the local vault with it on the
-    // owner-mismatch wipe. Signing in as somebody else stays available from
-    // the signed-out screen, where it is the deliberate act it looks like.
-    // Over the screen of a replaced phrase, the new phrase belongs here too,
-    // and only the server can say so: this device has no record of it yet.
-    // A cold start asks the server too, once the offline test says no: an
-    // adopted device whose record went missing still takes its current phrase.
+    // The lock screen is not a sign-in screen: the phrase must be the one of
+    // the account behind the lock, refused before any side effect. A re-lock
+    // compares the live phrase; a cold start checks the owner marker, which is
+    // load-bearing: the full sign-in below would sign a foreign holder into
+    // their own account and the owner-mismatch wipe would take the local vault.
+    // A replaced phrase, or a cold start the local check refuses, asks the server.
     const localOnly = (await hasLocalOnlyVault()) || (await hasUnsyncedLocalVault());
     const onlineCheck = !localOnly;
     const belongsHere =
@@ -632,15 +543,10 @@ export default function App() {
       setLocked(false);
       return true;
     }
-    // Local-first, for the same reason the boot path is. Enabling app
-    // lock strips the stored phrase, so a cold start has no session and
-    // this unlock is the sign-in - which made a reachable server the
-    // price of opening notes that are already on this disk, under the
-    // very phrase the PIN or biometric just unwrapped. Render them, then
-    // establish the session behind the app. A device whose access was
-    // revoked is still caught by the heartbeat on the first sync; it
-    // sees its own local data a moment sooner, which is the trade
-    // `tryFastBoot` already makes on every normal boot.
+    // Local-first, as on boot: app lock strips the stored phrase, so a cold
+    // start has no session; render the notes already on this disk, then
+    // establish the session. A revoked device is still caught by the heartbeat
+    // on the first sync, the trade `tryFastBoot` makes on every normal boot.
     if (await unlockLocally(phrase)) {
       // Before the sign-in, not after: it reads app lock's armed state to
       // decide whether to write the phrase back at rest, and after a
@@ -674,18 +580,17 @@ export default function App() {
       return false;
     }
     // Nothing local to render (a wiped or brand-new device), so the
-    // network sign-in is the only door, exactly as before.
+    // network sign-in is the only door.
     unlockPhraseRef.current = phrase;
     void runUnlockSignIn(phrase);
     return true;
   }
 
-  // Consume any `#phrase=…` fragment once on mount: it no longer signs in.
+  // Consume any `#phrase=…` fragment once on mount: it does not sign in.
   // dropPhraseFragment clears it from the address bar and answers true when
   // it held a valid phrase (an old sign-in QR read by a camera app); the
   // sign-in screen then says what the browser history kept. Elsewhere (signed
   // in, locked) it is dropped silently.
-  // Spec: docs/internal/plans/qr-signin-content.md (3.3)
   const [qrLinkOpened, setQrLinkOpened] = useState(() => dropPhraseFragment());
   // A signed-in or locked device drops it silently: the notice must not
   // wait for a later sign-out in this tab.
@@ -694,7 +599,7 @@ export default function App() {
   }, [qrLinkOpened, auth.status]);
 
   // A shortcut that waits for sign-in offers the desktop app first, in a
-  // computer browser. Spec: docs/internal/specs/note-shortcuts.md (6.2)
+  // computer browser.
   // Read on every render, so a target the notes view already opened never
   // shows on a later sign-in screen.
   const [shortcutCardOpen, setShortcutCardOpen] = useState(isComputerBrowser);
@@ -707,14 +612,21 @@ export default function App() {
   // next visit lands on the MoveScreen again.
   const [legacyNotesOpen, setLegacyNotesOpen] = useState(false);
 
-  // Lock screen - shown over everything when app lock is active.
-  // Must come before the loading check so a locked app stays locked
-  // even during auth restoration. Exception: explicit locale slugs
-  // (/en, /de, ...) are the public marketing site - they render no
-  // notes, so the lock must not gate them (it would fire a biometric
-  // prompt on a plain website visit). Entering the app from a slug
-  // page clears the slug, and the locked branch then takes over
-  // before any notes render.
+  // Fallback while a boot route or lazy chunk loads. The typewriter
+  // LoadingScreen suits a returning user waiting on NotesView but would flash
+  // on the marketing homepage before the hero paints, so it is gated like
+  // showLoading and the signed-out marketing path gets a plain splash.
+  const suspenseFallback =
+    !marketingSlug && (hasSession || IS_DESKTOP || OAUTH_CALLBACK_AT_BOOT) ? (
+      <LoadingScreen />
+    ) : (
+      <div className="min-h-dvh bg-surface-0" />
+    );
+
+  // The lock check comes before the loading check so a locked app stays
+  // locked during auth restoration. Locale slugs (/en, /de, ...) render no
+  // notes, so the lock must not gate them (it would fire a biometric prompt on
+  // a plain website visit); entering the app clears the slug first.
   let screen: ReactNode;
   if (marketingSlug) {
     // Locale slug: the public marketing site, browsable in every language by
@@ -724,6 +636,7 @@ export default function App() {
     // the app via onAuthedEnterApp.
     screen = (
       <Onboarding
+        fallback={suspenseFallback}
         onAuthedEnterApp={() => {
           window.history.replaceState(null, '', '/');
           setMarketingSlug(null);
@@ -754,8 +667,8 @@ export default function App() {
       />
     );
   } else if (auth.status === 'oauth_hydrate_failed') {
-    // OAuth hydration failed - loud, retryable error instead of the old
-    // silent fall-through to custody choice (data-orphaning footgun).
+    // OAuth hydration failed: a loud, retryable error, never a silent
+    // fall-through to custody choice (data-orphaning footgun).
     screen = <OAuthRetryScreen trust={auth.trust} />;
   } else if (showLoading || (isDemoMode() && auth.status === 'loading')) {
     // Demo seeds + key derivation happen async on mount; hold the loading
@@ -768,13 +681,20 @@ export default function App() {
     // showing a loading animation.
     screen = (
       <>
-        <Onboarding />
+        <Onboarding fallback={suspenseFallback} />
         {shortcutCard && !qrLinkOpened && (
           <Suspense fallback={null}>
             <ShortcutSignInCard target={shortcutCard} onSignIn={() => setShortcutCardOpen(false)} />
           </Suspense>
         )}
         {qrLinkOpened && <QrLinkNotice onClose={() => setQrLinkOpened(false)} />}
+        {/* iOS 26: a Credential Exchange import another app handed over
+            waits for the sign-in (signed out, not locked, no locale slug). */}
+        {detectPlatform() === 'ios' && !isDemoMode() && (
+          <Suspense fallback={null}>
+            <CxpSignInNotice />
+          </Suspense>
+        )}
       </>
     );
   } else if (auth.status === 'device_limit_reached') {
@@ -790,24 +710,8 @@ export default function App() {
     // not the notes app. See the constant above for the full story.
     screen = <MoveScreen onOpenNotes={() => setLegacyNotesOpen(true)} />;
   } else {
-    screen = <NotesView />;
+    screen = <NotesView fallback={suspenseFallback} />;
   }
-
-  // Suspense fallback while a lazy chunk (Onboarding / NotesView) loads.
-  // The typewriter LoadingScreen is right for a RETURNING user waiting on
-  // the NotesView chunk ("your notes are coming back"), but wrong for a
-  // first-time visitor waiting on the Onboarding chunk: it flashed the
-  // typewriter on the marketing homepage for the chunk-fetch window
-  // (~250 ms on fast links, seconds on slow ones) before the hero
-  // painted. Gate it on the same condition as showLoading - a session to
-  // restore, native, or an OAuth return - and give the signed-out
-  // marketing path a plain surface splash instead.
-  const suspenseFallback =
-    !marketingSlug && (hasSession || IS_DESKTOP || OAUTH_CALLBACK_AT_BOOT) ? (
-      <LoadingScreen />
-    ) : (
-      <div className="min-h-dvh bg-surface-0" />
-    );
 
   return (
     <>

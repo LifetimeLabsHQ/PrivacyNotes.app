@@ -16,30 +16,10 @@ import { openZip } from './zipOpen';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:dayOne.${key}`, options);
 
 /**
- * Day One importer.
- *
- * Reads Day One's JSON export (.zip with `<Journal>.json` plus `photos/`,
- * `videos/`, `audios/`, `pdfs/` folders, or a single bare `.json` file).
- * Multi-journal archives (Mac/iOS "Export All Journals", holding multiple
- * `.json` files) rebuild one folder per journal; a single-journal export
- * stays flat.
- *
- * Format facts come from real exports made in the importer lab (Day One Web
- * 2026.22.2 at dayone.me; `skills/importer-lab/apps/day-one.md`):
- *
- *   creationDate + timeZone -> local calendar day (`trackers.journalDate`)
- *   leading `# Heading`     -> entry title (else `untitledEntryTitle`)
- *   text (Markdown)         -> body; unwraps `[t](<url>)`, unescapes Day One's
- *                              backslash-escaped bare URLs (`\_` -> `_`),
- *                              converts `<details>` to fold callouts
- *   dayone-moment://<id>    -> embedded photo/video/audio/PDF matched by
- *                              `identifier` to `<folder>/<md5>.<type>` in zip
- *   dayone://view?entryId=  -> note-link `[[Title|label]]` across entries
- *   starred / isPinned      -> `starred: true`
- *   tags                    -> normalized note tags
- *   location                -> `trackers.location` with place label
- *   weather, userActivity,
- *   music                   -> compact info line at the top of the body
+ * Day One importer: the JSON export (a zip with `<Journal>.json` plus `photos/`, `videos/`,
+ * `audios/`, `pdfs/`, or one bare `.json`). Day One backslash-escapes bare URLs (`\_`), which the
+ * body unescapes. `dayone-moment://<id>` embeds match a media `identifier` to
+ * `<folder>/<md5>.<type>` in the zip; `dayone://view?entryId=` links become note-links.
  */
 
 type Json = Record<string, unknown>;

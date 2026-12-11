@@ -664,6 +664,8 @@
     "appLockOff": "Zámek aplikace je vypnutý - zapni ho na <tab>kartě Zámek</tab>, aby se při otevření zobrazovala zamykací obrazovka.",
     "biometricWarningTitle": "Pro skutečnou nouzovou ochranu vypni biometrické odemknutí",
     "biometricWarningTitlePasscode": "Pro skutečnou ochranu nouzovým přístupovým kódem vypni biometrické odemknutí",
+    "biometricEnableTitle": "Biometrické odemknutí obejde tvůj nouzový PIN",
+    "biometricEnableTitlePasscode": "Biometrické odemknutí obejde tvůj nouzový přístupový kód",
     "biometricWarning": "Se zapnutým biometrickým odemknutím může někdo namířit zařízení na tvůj obličej nebo přiložit tvůj prst a odemknout PrivacyNotes, aniž by se kdy dostalo na nouzový PIN.",
     "biometricWarningPasscode": "Se zapnutým biometrickým odemknutím může někdo namířit zařízení na tvůj obličej nebo přiložit tvůj prst a odemknout PrivacyNotes, aniž by se kdy dostalo na nouzový přístupový kód.",
     "disableBiometrics": "Vypnout biometriku",

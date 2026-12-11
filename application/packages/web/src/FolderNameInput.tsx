@@ -5,18 +5,10 @@ import { isImeComposing } from './imeComposing';
 import { useEscapeToClose } from './useEscapeToClose';
 
 /**
- * The inline "name this folder" field, used wherever a folder is created or
- * renamed: the sidebar tree, the Move dialog's rows, and that dialog's
- * footer.
- *
- * It carries VISIBLE save and cancel buttons. Enter and Escape still work
- * and are what a desktop user reaches for, but they were the only way to
- * finish, and a phone keyboard's return key is not an obvious "save" - the
- * field looked like it had no way out (reported 2026-08-27).
- *
- * Both buttons cancel the pointer's default before it lands, so the field
- * never blurs first. Without that the blur commit fires ahead of the click
- * and Cancel saves the thing it was asked to throw away.
+ * The inline "name this folder" field. VISIBLE save and cancel buttons: a
+ * phone keyboard's return key is not an obvious "save". Both cancel the
+ * pointer's default so the field never blurs first; without that the blur
+ * commit fires ahead of the click and Cancel saves what it should discard.
  */
 export function FolderNameInput({
   value,

@@ -11,7 +11,6 @@
 //! outside and the key again give the focus back to the app that was in
 //! front; a row that runs brings
 //! the main window forward instead (`ninja_dismiss`).
-//! Spec: docs/internal/plans/ninja-anywhere-694.md
 
 use std::str::FromStr;
 use std::sync::Mutex;
@@ -20,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, 
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const LABEL: &str = "ninja";
-/// The box's size in logical pixels. Spec: docs/internal/plans/ninja-anywhere-694.md (section 3)
+/// The box's size in logical pixels.
 const WIDTH: f64 = 640.0;
 const HEIGHT: f64 = 420.0;
 
@@ -157,7 +156,7 @@ fn show<R: Runtime>(window: &WebviewWindow<R>) {
         let time = gtk_window
             .window()
             .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())
-            .map(|x| gdkx11::functions::x11_get_server_time(&x))
+            .map(|x| gdkx11::x11_get_server_time(&x))
             .unwrap_or(0);
         gtk_window.present_with_time(time);
     });
@@ -240,7 +239,6 @@ fn dismiss<R: Runtime>(app: &AppHandle<R>, reveal: bool) {
 /// a paste typed there never fires a key a script set (Ctrl+V, say), and the
 /// box closes and stays shut, since it hands its text to the main window.
 /// The focus stays where it is. `resume` takes the key again.
-/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
 pub fn suspend<R: Runtime>(app: &AppHandle<R>) {
     // Copied out: the plugin's call waits for the main thread, where
     // `set_ninja_shortcut` takes the same lock.
@@ -341,6 +339,7 @@ mod panel {
         static CLASS: OnceLock<Option<&'static AnyClass>> = OnceLock::new();
         *CLASS.get_or_init(|| {
             let mut builder = ClassBuilder::new(c"PNNinjaPanel", AnyClass::get(c"NSPanel")?)?;
+            // SAFETY: builder is a new NSPanel subclass and both extern "C" callbacks match canBecomeKeyWindow/canBecomeMainWindow.
             unsafe {
                 builder.add_method(sel!(canBecomeKeyWindow), yes as extern "C" fn(_, _) -> _);
                 builder.add_method(sel!(canBecomeMainWindow), no as extern "C" fn(_, _) -> _);
@@ -352,6 +351,7 @@ mod panel {
     pub fn convert<R: Runtime>(window: &WebviewWindow<R>) {
         let Ok(ns) = window.ns_window() else { return };
         let ns = ns as usize;
+        // SAFETY: Runs on the main thread; ns is the window's live NSWindow pointer and class_getInstanceSize guards object_setClass.
         let _ = window.run_on_main_thread(move || unsafe {
             let obj = ns as *mut AnyObject;
             let Some(panel) = class() else {
@@ -391,6 +391,7 @@ mod panel {
     pub fn show<R: Runtime>(window: &WebviewWindow<R>) {
         let Ok(ns) = window.ns_window() else { return };
         let ns = ns as usize;
+        // SAFETY: Runs on the main thread; ns is the window's live NSWindow/NSPanel pointer.
         let _ = window.run_on_main_thread(move || unsafe {
             let obj = ns as *mut AnyObject;
             let _: () = msg_send![obj, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
@@ -416,22 +417,30 @@ mod front {
 
     fn workspace() -> Option<Retained<AnyObject>> {
         let class = AnyClass::get(c"NSWorkspace")?;
+        // SAFETY: NSWorkspace.sharedWorkspace is a public thread-safe AppKit class method.
         unsafe { msg_send![class, sharedWorkspace] }
     }
 
     pub fn remember() {
         let pid = workspace().and_then(|ws| {
+            // SAFETY: ws is a live NSWorkspace and frontmostApplication returns a nullable NSRunningApplication.
             let app: Option<Retained<AnyObject>> = unsafe { msg_send![&*ws, frontmostApplication] };
+            // SAFETY: a is a live NSRunningApplication and processIdentifier returns an i32 pid.
             app.map(|a| unsafe { msg_send![&*a, processIdentifier] })
         });
-        *PID.lock().unwrap() = pid.filter(|p: &i32| *p as u32 != std::process::id());
+        *PID.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            pid.filter(|p: &i32| *p as u32 != std::process::id());
     }
 
     pub fn restore() {
-        let Some(pid) = PID.lock().unwrap().take() else { return };
+        let Some(pid) = PID.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() else {
+            return;
+        };
         let Some(class) = AnyClass::get(c"NSRunningApplication") else { return };
+        // SAFETY: NSRunningApplication class method accepts an i32 pid and returns a nullable instance.
         let app: Option<Retained<AnyObject>> = unsafe { msg_send![class, runningApplicationWithProcessIdentifier: pid] };
         if let Some(app) = app {
+            // SAFETY: app is a live NSRunningApplication and activateWithOptions: takes a usize bitmask.
             let _: bool = unsafe { msg_send![&*app, activateWithOptions: 0usize] };
         }
     }
@@ -447,12 +456,15 @@ mod front {
     static WINDOW: Mutex<Option<usize>> = Mutex::new(None);
 
     pub fn remember() {
+        // SAFETY: GetForegroundWindow takes no pointers and returns a valid HWND or null.
         let hwnd = unsafe { GetForegroundWindow() };
-        *WINDOW.lock().unwrap() = (!hwnd.0.is_null()).then_some(hwnd.0 as usize);
+        *WINDOW.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            (!hwnd.0.is_null()).then_some(hwnd.0 as usize);
     }
 
     pub fn restore() {
-        if let Some(hwnd) = WINDOW.lock().unwrap().take() {
+        if let Some(hwnd) = WINDOW.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
+            // SAFETY: hwnd is a previously observed non-null HWND; SetForegroundWindow ignores stale handles.
             let _ = unsafe { SetForegroundWindow(HWND(hwnd as *mut _)) };
         }
     }

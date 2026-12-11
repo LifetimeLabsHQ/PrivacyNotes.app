@@ -7,7 +7,6 @@
  * link, or a link that names this note, opens this note. It never moves the
  * app to another view. A link to a missing or doubled title does nothing
  * here: the open note is where those questions are asked.
- * Spec: docs/internal/specs/dashboard.md (section 5, the note widget)
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor as TipTapEditor } from '@tiptap/react';

@@ -1,20 +1,13 @@
 /**
- * A persona's picture, drawn from its style and number (`persona/avatars.ts`
- * for procedural styles, or lazy shipped theme SVG marks via
- * `persona/themeAvatars.ts` for `icons`) as React SVG elements: no innerHTML,
- * and a name's initials are text content. Each picture has its own clip id,
- * and its gradients ids made from it (or `useId` inside theme marks), so many
- * can share a page. An edge in the theme's divider color keeps a picture apart
- * from a page of its own color; details too small to see at the size drawn are
- * left out (visibleAt). The one new leaf part the persona kind adds:
- * packages/web/src/ui has no part that draws generated pictures.
- * Spec: docs/contrib/personas.md (sections 7.3, 7.4)
+ * A persona's picture as React SVG (no innerHTML; initials are text content),
+ * with unique clip and gradient ids so many share a page. A divider-color edge
+ * separates it from a same-color page; visibleAt drops details too small to see.
  */
 import { createElement, memo, useEffect, useId, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AvatarStyle } from './personaBody';
 import { drawAvatar, mergePixelCells, visibleAt } from './persona/avatars';
-import { personaThemeIconId } from './persona/themeAvatars';
+import { resolvePersonaThemeIconId } from './persona/themeAvatars';
 import { ThemeTileRenderContext, type ThemeTileRenderMode } from './themeIconTile';
 import { getCachedThemeLogo, loadThemeLogo, type LazyThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
@@ -24,9 +17,11 @@ const reactAttr = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => 
 const EMBEDDED_TILE: ThemeTileRenderMode = { fullBleed: true, box: 48 };
 const CLIP_RADIUS = 11;
 
-export const PersonaAvatar = memo(function PersonaAvatar({ style, n, name, size, className = '', decorative = false }: {
+export const PersonaAvatar = memo(function PersonaAvatar({ style, n, icon, name, size, className = '', decorative = false }: {
   style: AvatarStyle;
   n: number;
+  /** Pinned shipped theme ID for `icons` avatars so adding new themes never shifts saved pictures. */
+  icon?: string;
   name: string;
   size: number;
   className?: string;
@@ -35,7 +30,7 @@ export const PersonaAvatar = memo(function PersonaAvatar({ style, n, name, size,
   decorative?: boolean;
 }) {
   const { t } = useTranslation('common');
-  const iconId = style === 'icons' ? personaThemeIconId(n) : null;
+  const iconId = style === 'icons' ? resolvePersonaThemeIconId(n, icon) : null;
   const [loadedIcon, setLoadedIcon] = useState<{ id: LazyThemeLogoId; Comp: ComponentType<ThemeLogoProps> } | null>(() => {
     if (!iconId) return null;
     const cached = getCachedThemeLogo(iconId);

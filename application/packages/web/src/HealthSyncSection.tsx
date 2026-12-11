@@ -1,14 +1,7 @@
 /**
- * Settings > Trackers > Health sync section (phone apps only).
- *
- * The one canonical setup surface reached from all three doors:
- *   1. Contextual offer inside a supported tracker pill
- *   2. Apple Health / Health Connect live-import card in Settings > Transfer > Import
- *   3. Settings > Trackers > General
- *
- * Follows `docs/contrib/design/RULES.md` (all controls from `./ui` and
- * `./settingsUI`, type-scale roles only).
- * Spec: docs/internal/plans/health-sync.md (section 6)
+ * Settings > Trackers > Health sync section (phone apps only): the one
+ * canonical setup surface, reached from a tracker pill's offer, the Apple
+ * Health / Health Connect import card, and Settings > Trackers > General.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

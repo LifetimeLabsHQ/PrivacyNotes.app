@@ -3,107 +3,43 @@
 // The functions are the provider's own. AuthProvider (auth.tsx) calls buildHandshake on every
 // render and hands in its refs, setters and the one auth client, so each function closes over
 // that render. No state, no hook and no client is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
-import {
-  phraseToSeed,
-  deriveSigningKey,
-  deriveEncryptionKey,
-  deriveLocalDataKey,
-  deriveFpPepper,
-  deriveAuthPassword,
-  authEmailForPubkey,
-  bytesToHex,
-  signLinkChallenge,
-  type SupabaseClient,
-} from '@notes/shared';
-import { registerLocalDataKey } from './localKey';
+import { phraseToSeed, type SupabaseClient } from '@notes/shared';
 import { stopBridge } from './bridge/bridgeNative';
-import {
-  bindSessionEpoch,
-  BindRefusedError,
-  clearIdentityBinding,
-  forgetResolveAnswers,
-  identityForSignIn,
-  PhraseReplacedError,
-  resolveSigningKey,
-  writeIdentityBinding,
-  type SignInIdentity,
-} from './identity';
-import { holdPhraseReplacedReports, reportPhraseReplaced } from './phraseReplaced';
+import { writeIdentityBinding } from './identity';
 import { clearMassDeleteState } from './massDelete';
 import { clearLocalDatabase } from './notesRepo';
 import i18n from './i18n';
-import { suspendSync, resumeSync, isRateLimitError, CaptchaRequiredError, RateLimitedError } from './sync';
+import { suspendSync, resumeSync } from './sync';
 import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './userSettings';
 import { ensureLevel2, isMfaRefusal, MfaRequiredError, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
-import { seedOnboardingNotes } from './welcomeNote';
 import { trustAwareStorage } from './trustStorage';
-import {
-  adoptSessionSeal,
-  holdSessionSeal,
-  openSessionWith,
-  sealedName,
-  sealKeyCopy,
-  sessionSealKeyFor,
-} from './sessionSeal';
+import { adoptSessionSeal, holdSessionSeal, openSessionWith, sealedName, sealKeyCopy, sessionSealKeyFor } from './sessionSeal';
 import { waitForLocalDataLock } from './localDataLock';
-import {
-  fetchChallengeStamp,
-  getDeviceId,
-  invokeFnWithRetry,
-  registerDevice,
-  readFnErrorBody,
-  isStaleTokenLinkError,
-  isAuthUnreachableLinkError,
-  isAuthRateLimitedLinkError,
-  isMissingBearerLinkError,
-  type FnError,
-  type RegisterResult,
-} from './devices';
-import { clearStoredSource, detectChannel, getStoredSource } from './campaignSource';
+import { getDeviceId, prefetchRegisterStamp, registerDevice, type RegisterResult } from './devices';
 import { clearPanelCache } from './accountPanelCache';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
-import { removeMatchingCopies, storedAccessToken } from './credentialCopies';
+import { removeMatchingCopies } from './credentialCopies';
 import { clearPhoneShareInbox, flushPendingShareInbox, signOutFinishSettled } from './signOutFinish';
 import { adoptLiveSignIn, signOutMarkLeft, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { clearPinCache } from './pin';
 import {
-  PHRASE_STORAGE_KEY,
-  PUBKEY_OWNER_KEY,
-  clearAccountScopedUiState,
-  clearPriorAccountChoices,
-  hasLocalAccountState,
-  readCachedAccountFlags,
-  writeCachedAccountFlags,
-  clearCachedAccountFlags,
-  hasRecentRegistration,
-  markRegistered,
-  clearRegistrationMarker,
-  jwtPayloadPubkey,
-  jwtPayloadSessionId,
-  sessionBelongsElsewhere,
-  jwtPayloadAal,
-  readOwnerMirror,
-  writeOwnerMirror,
-  wasReplacedAccount,
-  clearReplacedAccount,
+  PHRASE_STORAGE_KEY, PUBKEY_OWNER_KEY, clearAccountScopedUiState, clearPriorAccountChoices, hasLocalAccountState,
+  readCachedAccountFlags, writeCachedAccountFlags, clearCachedAccountFlags, hasRecentRegistration, markRegistered,
+  clearRegistrationMarker, jwtPayloadPubkey, readOwnerMirror, writeOwnerMirror, clearReplacedAccount,
 } from './authStorage';
 import { dropProThemes, resetAppearance } from './theme';
 import { logAuthEvent } from './authDiag';
-import { checkEarlySupporter } from './authProStatus';
+import { checkEarlySupporter, markFreshProVerdict } from './authProStatus';
 import { setSyncPaused } from './syncPause';
-import { restoredSignInEnds } from './authOwnStorage';
 import { commitLocalOnlyGraduation, isLocalOnly } from './localOnly';
-import {
-  LOCAL_DATA_LOCK_WAIT_MS,
-  takeCachedKeyRing,
-  takeKeyRing,
-  cancelPhoneReminders,
-  dropMeaningIndex,
-} from './authLoaders';
+import { LOCAL_DATA_LOCK_WAIT_MS, cancelPhoneReminders, dropMeaningIndex, seedOnboardingNotes } from './authLoaders';
 import type { AuthMethod, AuthState } from './auth';
+import type { HandshakeLocalOnlyOpts, HandshakeOAuthSession, HandshakeSessionState } from './authHandshake/types';
+import { bindHandshakeKeyEpoch, resolveHandshakeIdentity } from './authHandshake/identityAndEpoch';
+import { establishHandshakeSession } from './authHandshake/session';
+import { linkHandshakePubkey } from './authHandshake/linkPubkey';
 
 /** `authenticateWithPhrase`, the one door to `_authenticateWithPhrase`, for this render of the provider. */
 export function buildHandshake(deps: {
@@ -151,7 +87,7 @@ export function buildHandshake(deps: {
      * the cached flag, then from the JWT claim via reconcileCustody.
      */
     custodial?: boolean,
-    oauthSession?: { accessToken: string; authUid: string },
+    oauthSession?: HandshakeOAuthSession,
     freshVault = false,
     captchaToken?: string,
     /** The stamp the caller took before its own first await. A caller with
@@ -163,7 +99,7 @@ export function buildHandshake(deps: {
      *  owner removed come back (register-device `reactivate`). */
     byHand?: boolean,
     /** Internal graduation options for moving a local-only vault online. */
-    localOnlyOpts?: { skipPasswordRemint?: boolean; commitGraduation?: { enableSync: boolean } },
+    localOnlyOpts?: HandshakeLocalOnlyOpts,
   ) {
     // Returns false when the StrictMode/concurrency mutex swallowed the
     // call, so a caller that goes on to persist something derived from
@@ -200,7 +136,7 @@ export function buildHandshake(deps: {
     method: AuthMethod,
     /** Tri-state; see the wrapper above. */
     custodial?: boolean,
-    oauthSession?: { accessToken: string; authUid: string },
+    oauthSession?: HandshakeOAuthSession,
     /**
      * True only when the phrase was generated seconds ago in this
      * onboarding flow (create-vault or OAuth custody choice). A fresh
@@ -221,7 +157,7 @@ export function buildHandshake(deps: {
     /** See the wrapper above. */
     byHand?: boolean,
     /** See the wrapper above. */
-    localOnlyOpts?: { skipPasswordRemint?: boolean; commitGraduation?: { enableSync: boolean } },
+    localOnlyOpts?: HandshakeLocalOnlyOpts,
   ) {
     // A previous sign-out (or stale-tab bailout) may have suspended
     // sync; a new authentication always re-enables it, so a failed
@@ -243,7 +179,7 @@ export function buildHandshake(deps: {
         adoptSessionSeal(phrase);
         // A sign-in that goes live ends a change this tab held open: its
         // wizard may be gone (an idle re-lock), and the record stays for the
-        // next start. Spec: docs/internal/plans/phrase-change.md (6.6)
+        // next start.
         releaseChangeHold();
         return;
       }
@@ -255,75 +191,10 @@ export function buildHandshake(deps: {
       throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
     };
     const seed = phraseToSeed(phrase);
-    const { privateKey: signingPrivateKey, publicKey } = await deriveSigningKey(seed);
-    const encryptionKey = deriveEncryptionKey(seed);
-    // Spec: docs/internal/specs/device-fingerprint-hash.md (derived client-side from the seed, never sent to the server)
-    const fpPepper = deriveFpPepper(seed);
-    const signingPubkey = bytesToHex(publicKey);
-    // The account this phrase signs in as. For every account that never
-    // changed its phrase it is the phrase's own key, and a returning device,
-    // a new vault and a provider session carrying that key settle it with no
-    // request. Otherwise the device's record or the server answers, and a
-    // replaced phrase throws here, before anything is minted or wiped.
-    // `pubkey` is the account id from here on: the owner marker, the session
-    // claim, the device id and every cache are keyed on it.
-    // Spec: docs/internal/plans/phrase-change.md (4.3, 4.6)
-    // The marker, then its IndexedDB mirror, as the wipe below reads them: a
-    // phrase whose key is the account the data here belongs to asks nothing,
-    // so no server answer can make a device take its own data for another
-    // account's.
-    let ownerHint: string | null = null;
-    try { ownerHint = localStorage.getItem(PUBKEY_OWNER_KEY); } catch { /* unread: the mirror answers */ }
-    if (ownerHint === null) ownerHint = await readOwnerMirror();
-    const sessionClaim = oauthSession ? jwtPayloadPubkey(oauthSession.accessToken) : null;
-    const identity: SignInIdentity = await identityForSignIn({
-      supabase,
-      seed,
-      signingPubkey,
-      signingPrivateKey,
-      owner: sessionClaim === signingPubkey ? signingPubkey : ownerHint,
-      freshVault,
-    });
-    // A changed account's new session is refused by the key-epoch gate until
-    // bind-session below proves the current key, and the refusal reads as a
-    // replaced phrase. A vault already open (the background check after a fast
-    // boot, a remint retry) keeps syncing meanwhile, so the refusals of the
-    // session this pass mints are its own: reports are held from the first mint
-    // attempt until the bind lands, or the pass ends (the wrapper releases). A
-    // phrase really replaced is refused again at the next sync pass, which
-    // reports it, or meets this pass's resolve or a refused bind, which say so.
-    // Spec: docs/internal/plans/phrase-change.md (section 7)
-    const holdOwnRefusals = () => {
-      if (identity.epoch >= 2 && !ownRefusalHold.current) ownRefusalHold.current = holdPhraseReplacedReports();
-    };
-    // A local vault restored from the person's own storage for an account that
-    // changed its phrase (authOwnStorage.ts): only our server can say that this
-    // phrase signs for it. With no such answer the phrase would read as its
-    // own account here, and the sign-in would take the restored notes for
-    // another account's and wipe them. It ends instead, before anything is
-    // minted or wiped, and the local vault stays as it is. When our server
-    // clearly knows no account for the phrase, the sign-in says that the
-    // account is gone and the restored notes stay; nothing is created.
-    if (identity.source === 'own') {
-      const ends = await restoredSignInEnds(supabase, seed, signingPubkey, signingPrivateKey);
-      if (ends) throw new Error(i18n.t(ends === 'gone' ? 'auth:signIn.accountGone' : 'auth:signIn.failedUnexpectedly'));
-    }
-    const pubkey = identity.accountId;
-    authenticatingRef.current = { stamp: since, pubkey };
-    // The local-data key is registered before anything here reads or writes
-    // local data, not at setAuth: the fresh-vault seed writes notes before
-    // the auth state exists, and those writes must already be sealable.
-    // Spec: docs/internal/specs/local-at-rest.md (section 3.1)
-    // A changed account's key comes with its key ring, in one step, so no
-    // reader meets the new key without the ring (keyRingStore.ts): the ring
-    // this device keeps opens now, else the server's once the session is
-    // bound below. Until then the key this device held stays, so a sign-in
-    // that fails on the way leaves every local row readable, and exportable,
-    // under it. Spec: docs/internal/plans/phrase-change.md (6.1, 6.6)
-    const localKey = deriveLocalDataKey(seed);
-    let ringTaken = identity.epoch === 1;
-    if (ringTaken) registerLocalDataKey(localKey);
-    else ringTaken = await takeCachedKeyRing({ account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, localKey });
+    const {
+      signingPrivateKey, encryptionKey, fpPepper, signingPubkey, ownerHint,
+      identity, holdOwnRefusals, pubkey, localKey, ringTaken,
+    } = await resolveHandshakeIdentity({ supabase, seed, oauthSession, freshVault, since, authenticatingRef, ownRefusalHold });
 
     // Pubkey-owner check: if a different user's data is sitting in
     // IndexedDB, wipe it before we touch sync. Catches phrase swap
@@ -403,13 +274,8 @@ export function buildHandshake(deps: {
       // but leaving it would keep a signed-out account's numbers on
       // disk for no reason. See accountPanelCache.ts.
       clearPanelCache();
-      // Account-scoped secret material must not survive the switch:
-      // the PIN hash/salt cache (the legacy-PIN migration used to
-      // adopt it into the NEW account's synced settings - a
-      // cross-account PIN leak), plus the biometric- and PIN-wrapped
-      // phrase blobs (they hold the PRIOR user's master phrase,
-      // recoverable offline; sign-out already wipes them, so the
-      // no-sign-out account switch must too).
+      // Invariant: the prior account's PIN cache and its biometric and PIN wraps, which hold its
+      // master phrase, go with the switch.
       clearPinCache();
       removeBiometricCredential('account-switch');
       removePinWrappedPhrase();
@@ -425,7 +291,6 @@ export function buildHandshake(deps: {
       resetAppearance();
       // Automatic backups go with them: one account never writes into
       // another account's folder. Loaded on demand, off the boot path.
-      // Spec: docs/internal/plans/auto-backup.md (section 9, Whose backups)
       // The Markdown folder too: the restore runs for whoever is signed in,
       // and would lead the arriving account to the prior one's files
       // (beta.privacynotes.app #214 item 2). The prior account's own storage
@@ -517,18 +382,20 @@ export function buildHandshake(deps: {
     // mint may be dropped for a clean retry, a cached session that was
     // healthy before this pass must never die to a transient handshake
     // failure.
-    let mintedThisPass = false;
-    let authUid: string | undefined;
-    let accessToken: string | undefined;
-    // The auth user behind that session as last read. It says whether the
-    // link below can attach the phrase credential, which decides how the
-    // session continues after the link.
-    let linkedUser: { email?: string | null; is_anonymous?: boolean } | undefined;
-    // Every session this pass creates: a mint, or the password grant after
-    // the link. Recorded at creation, never re-read, because a session read
-    // back later can be one another tab signed in meanwhile.
-    let createdSession: string | null = null;
-    let createdToken: string | null = null;
+    const sessionState: HandshakeSessionState = {
+      mintedThisPass: false,
+      authUid: undefined,
+      accessToken: undefined,
+      // The auth user behind that session as last read. It says whether the
+      // link below can attach the phrase credential, which decides how the
+      // session continues after the link.
+      linkedUser: undefined,
+      // Every session this pass creates: a mint, or the password grant after
+      // the link. Recorded at creation, never re-read, because a session read
+      // back later can be one another tab signed in meanwhile.
+      createdSession: null,
+      createdToken: null,
+    };
     // A session this pass created can land after a sign-out swept the auth
     // keys, and it would stay on disk with this account's claim: it opens
     // no note, but it can still delete or overwrite the account's rows. It
@@ -537,6 +404,7 @@ export function buildHandshake(deps: {
     // while it is still the stored one. One this pass merely read was the
     // sign-out's to end.
     const revokeCreatedSession = async () => {
+      const { createdSession, createdToken } = sessionState;
       if (!createdSession || !createdToken) return;
       await supabase.auth.admin.signOut(createdToken, 'local').catch(() => {});
       await removeMatchingCopies(AUTH_STORAGE_KEY, (value) => {
@@ -567,314 +435,10 @@ export function buildHandshake(deps: {
       await revokeCreatedSession();
     };
 
-    // A refresh that failed on the network answers no session, and auth-js
-    // keeps the stored one for its next try. When that stored session passed
-    // a two-factor code for this vault, a mint would put an unverified one in
-    // its place and ask for the code again. A network failure is no verdict
-    // on it, so the pass fails as any offline pass does: this answers the
-    // error to throw, or null when a mint may go ahead. A stored session of
-    // another vault, or one that never passed a code, does not stop a mint.
-    // tests/authHandlers.test.ts (a verified two-factor session survives the handshake)
-    const verifiedSessionKept = (readError: { name?: string; message?: string } | null): Error | null => {
-      if (readError?.name !== 'AuthRetryableFetchError') return null;
-      const stored = trustAwareStorage.getItem(AUTH_STORAGE_KEY);
-      const storedToken = stored ? storedAccessToken(stored) : null;
-      if (!storedToken || jwtPayloadAal(storedToken) !== 'aal2' || jwtPayloadPubkey(storedToken) !== pubkey) return null;
-      logAuthEvent('auth:verified-session-kept');
-      return new Error(`Sign-in failed: ${readError.message}`);
-    };
-
-    // A token the server refuses can still belong to a live session: auth-js
-    // judges expiry by the device clock, so on a device whose clock runs
-    // behind it never refreshes and getUser() sends a token the server
-    // already refuses (403 bad_jwt). One forced refresh, which ignores the
-    // clock, keeps the session, its two-factor level and its server row.
-    // 'kept': the session is this vault's and is now the one to link.
-    // 'refused': the server said no to the refresh too, a verdict.
-    // 'unsettled': no verdict (network, 429, a refresh auth-js discarded, or
-    // storage now holding another session, perhaps another tab's sign-in):
-    // nothing is adopted and nothing is signed out.
-    // tests/authHandlers.test.ts (refreshes a token the server refuses)
-    const refreshRefusedToken = async (
-      status: number,
-      cachedUserId: string,
-      cachedToken: string,
-    ): Promise<'kept' | 'refused' | 'unsettled'> => {
-      // A refusal concerns the token it was about. When storage holds
-      // another one by then (another tab signed in meanwhile), the sign-out
-      // that follows a refusal would revoke that healthy session instead.
-      const refusedFor = (token: string): 'refused' | 'unsettled' => {
-        const stored = trustAwareStorage.getItem(AUTH_STORAGE_KEY);
-        const storedToken = stored ? storedAccessToken(stored) : null;
-        return storedToken && storedToken !== token ? 'unsettled' : 'refused';
-      };
-      try {
-        const refreshed = await supabase.auth.refreshSession();
-        if (refreshed.error) {
-          const refreshStatus = (refreshed.error as { status?: number }).status;
-          const refused =
-            refreshed.error.name === 'AuthSessionMissingError' ||
-            (refreshed.error.name === 'AuthApiError' &&
-              (refreshStatus === 400 || refreshStatus === 401 || refreshStatus === 403));
-          return refused ? refusedFor(cachedToken) : 'unsettled';
-        }
-        const session = refreshed.data?.session;
-        if (!session?.access_token || session.user?.id !== cachedUserId || sessionBelongsElsewhere(session, pubkey)) {
-          return 'unsettled';
-        }
-        const { data: again, error: againError } = await supabase.auth.getUser();
-        const againStatus = (againError as { status?: number } | null)?.status;
-        if (againError?.name === 'AuthApiError' && (againStatus === 401 || againStatus === 403)) {
-          return refusedFor(session.access_token);
-        }
-        logAuthEvent('auth:getUser-refused-refreshed', { status, recheck: againError?.name ?? 'ok' });
-        // A recheck that never reached the server is no verdict on the
-        // session the refresh just returned, as the unreachable branch below.
-        authUid = session.user.id;
-        accessToken = session.access_token;
-        linkedUser = !againError && again.user?.id === session.user.id ? again.user : session.user;
-        return 'kept';
-      } catch {
-        return 'unsettled';
-      }
-    };
-
-    if (oauthSession) {
-      // Trust the caller - session was already validated by getUser()
-      // in hydrateFromOAuthSession or completeCustodyChoice.
-      authUid = oauthSession.authUid;
-      accessToken = oauthSession.accessToken;
-    } else {
-      const cached = await supabase.auth.getSession();
-      if (cached.data.session && sessionBelongsElsewhere(cached.data.session, pubkey)) {
-        // Another account's login, typically a provider login whose
-        // two-factor prompt was dismissed. Linking through it would bind
-        // this vault to that account, so it ends and a session is minted
-        // from the phrase below. The OAuth method gets the same check: its
-        // flag is set only after its own link, so its own session carries
-        // the claim, and without one the boot stops at "session lost".
-        logAuthEvent('auth:foreign-session-dropped');
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-      } else if (cached.data.session) {
-        // Validate the cached session is still live server-side (user may
-        // have been deleted via dashboard purge, etc).
-        const { data: userCheck, error: userCheckError } =
-          await supabase.auth.getUser();
-        const checkStatus = (userCheckError as { status?: number } | null)
-          ?.status;
-        if (!userCheckError && userCheck.user?.id) {
-          authUid = userCheck.user.id;
-          accessToken = cached.data.session.access_token;
-          linkedUser = userCheck.user;
-        } else if (userCheckError?.name === 'AuthSessionMissingError') {
-          // The session vanished between getSession and getUser (a
-          // concurrent sign-out or wipe won the race - seen when HMR
-          // revalidations overlap). Nothing left to revoke; fall
-          // through to the no-session handling below.
-          logAuthEvent('auth:getUser-session-missing');
-        } else if (
-          userCheckError?.name === 'AuthApiError' &&
-          (checkStatus === 401 || checkStatus === 403)
-        ) {
-          const outcome = await refreshRefusedToken(
-            checkStatus,
-            cached.data.session.user.id,
-            cached.data.session.access_token,
-          );
-          if (outcome === 'unsettled') {
-            // No verdict either way: fail this attempt as an offline pass
-            // does, keep whatever storage holds, and let the next one ask.
-            logAuthEvent('auth:getUser-refused-unsettled', { status: checkStatus });
-            throw new Error('Sign-in failed: the session could not be checked.');
-          }
-          if (outcome === 'refused') {
-            // The ONLY branch that may destroy a session: an explicit
-            // server "no" (user purged via dashboard, session revoked,
-            // banned). Allowlisted on purpose - the wipe used to be the
-            // catch-all else, and a review confirmed
-            // that a 429 (AuthApiError, not retryable in auth-js 2.112)
-            // and an unparseable proxy page (AuthUnknownError) landed
-            // here and destroyed healthy sessions.
-            logAuthEvent('auth:getUser-failed', {
-              name: userCheckError.name,
-              status: checkStatus,
-              code: (userCheckError as { code?: string } | null)?.code,
-              message: userCheckError.message,
-            });
-            await supabase.auth.signOut({ scope: 'local' });
-          }
-        } else {
-          // Everything else - network failure, 5xx, 429 rate limit,
-          // unparseable response - is not a verdict on the session,
-          // the same discipline sync's claim gate documents. Proceed
-          // on the cached session: every later call has its own
-          // failure handling, and a genuinely dead session escalates
-          // through the claim gate instead. The catch-all used to be
-          // the wipe, which destroyed a healthy session on a transient
-          // NetworkError - breadcrumb-proven on 2026-08-25.
-          logAuthEvent('auth:getUser-unreachable', {
-            name: userCheckError?.name,
-            status: checkStatus,
-            message: userCheckError?.message,
-          });
-          authUid = cached.data.session.user.id;
-          accessToken = cached.data.session.access_token;
-          linkedUser = cached.data.session.user;
-        }
-      } else {
-        logAuthEvent('auth:no-cached-session', {
-          name: cached.error?.name,
-          message: cached.error?.message,
-        });
-        const kept = verifiedSessionKept(cached.error);
-        if (kept) throw kept;
-      }
-    }
-
-    // Mint a provably-fresh session from the phrase. Returning users take
-    // the password grant against the credential link-pubkey attached on a
-    // previous handshake (one request, no new auth user, and the roomy
-    // password-grant cap instead of the tight per-IP anonymous one);
-    // genuinely new accounts, accounts predating the credential, and the
-    // provider-toggle-off window fall through to an anonymous mint. Throws
-    // on a definitive refusal (captcha, rate limit, or an unexpected GoTrue
-    // error) rather than returning a session; callers set mintedThisPass on
-    // the result. Reused by the stale-token retry in the link step below.
-    // Spec: docs/internal/design-decisions.md (phrase-derived auth credential)
-    const remintSession = async (): Promise<{ authUid: string; accessToken: string; user: typeof linkedUser }> => {
-      holdOwnRefusals();
-      if (!freshVault && !localOnlyOpts?.skipPasswordRemint) {
-        // Skipped when the caller KNOWS the vault is brand new: the
-        // credential cannot exist yet, so the grant would be a guaranteed
-        // 400.
-        const { data: pwData, error: pwError } =
-          await supabase.auth.signInWithPassword({
-            email: authEmailForPubkey(pubkey),
-            password: deriveAuthPassword(seed),
-            ...(captchaToken ? { options: { captchaToken } } : {}),
-          });
-        if (!pwError && pwData.session?.user?.id && pwData.session.access_token) {
-          return {
-            authUid: pwData.session.user.id,
-            accessToken: pwData.session.access_token,
-            user: pwData.session.user,
-          };
-        }
-        const pwCode = (pwError as { code?: string } | null)?.code ?? '';
-        // Same taxonomy as the anonymous path below, same reasons.
-        if (pwCode === 'captcha_failed' || /captcha/i.test(pwError?.message ?? '')) {
-          throw new CaptchaRequiredError();
-        }
-        if (isRateLimitError(pwError)) {
-          throw new RateLimitedError(
-            `Sign-in failed: ${pwError?.message ?? 'rate limit reached'}`,
-          );
-        }
-        // Fall through to the anonymous mint ONLY when the server said the
-        // credential does not work here: not attached yet
-        // (invalid_credentials) or the provider toggle is off
-        // (email_provider_disabled). Every other failure - network down,
-        // banned user, GoTrue surprise - throws, because an anonymous retry
-        // would either fail identically (offline) or paper over a state that
-        // should surface (a banned user must not quietly re-enter through a
-        // fresh anonymous identity).
-        if (pwCode !== 'invalid_credentials' && pwCode !== 'email_provider_disabled') {
-          throw new Error(
-            `Sign-in failed: ${pwError?.message ?? 'no session returned'}`,
-          );
-        }
-        // The credential is refused. A phrase its account replaced, or the
-        // phrase of an account deleted after a change, never gets an account
-        // of its own, so the server is asked before an anonymous user exists
-        // (once: the answer is remembered for a minute).
-        // Spec: docs/internal/plans/phrase-change.md (4.3)
-        // No answer (a blip, a 503) is today's path: the anonymous mint, and
-        // link-pubkey refuses a replaced key there. Failing here instead would
-        // cost a legacy account with no stored credential its re-mint and
-        // buy no security.
-        if (pwCode === 'invalid_credentials' && identity.source === 'own') {
-          const answer = await resolveSigningKey(supabase, signingPubkey, signingPrivateKey);
-          if (answer?.status === 'retired' || answer?.status === 'deleted') throw new PhraseReplacedError(answer.status);
-          if (answer?.status === 'current') throw new Error('Sign-in failed: the account of this phrase is not the one this device holds.');
-        }
-        // The record of a phrase this device adopted outlives a later change
-        // made elsewhere: the account changed its phrase again, and the
-        // server says so the same way.
-        // A retired phrase keeps its record: it still signed for this account,
-        // and the screen of a replaced phrase finds the account's notes by it.
-        // A deleted account takes it.
-        if (pwCode === 'invalid_credentials' && identity.source === 'record') {
-          const answer = await resolveSigningKey(supabase, signingPubkey, signingPrivateKey);
-          if (answer?.status === 'retired' || answer?.status === 'deleted') {
-            if (answer.status === 'deleted') await clearIdentityBinding();
-            throw new PhraseReplacedError(answer.status);
-          }
-        }
-      }
-
-      const { data: signInData, error: signInError } =
-        await supabase.auth.signInAnonymously(
-          captchaToken ? { options: { captchaToken } } : undefined,
-        );
-      if (
-        signInError ||
-        !signInData.session?.user?.id ||
-        !signInData.session.access_token
-      ) {
-        // A CAPTCHA rejection is a definitive server response (never a
-        // network failure): with Attack Protection enforced, a tokenless
-        // re-mint is refused and only an interactive, widget-bearing
-        // sign-in can recover. Throw the sync layer's SessionExpiredError
-        // so callers can tell "needs re-auth" from "offline" (#118).
-        const code = (signInError as { code?: string } | null)?.code ?? '';
-        if (code === 'captcha_failed' || /captcha/i.test(signInError?.message ?? '')) {
-          // CaptchaRequiredError extends SessionExpiredError, so the
-          // background-revalidation branch keeps treating this as "needs
-          // re-auth" exactly as before. The sign-in screen narrows to the
-          // subtype to mount the Turnstile widget instead of a dead end.
-          // (GoTrue only answers this when the dashboard CAPTCHA toggle is
-          // misclicked on - the real gate lives in link-pubkey below.)
-          throw new CaptchaRequiredError();
-        }
-        // A quota refusal is a definitive "not now", never a definitive
-        // "no" - RateLimitedError's doc in sync.ts carries the taxonomy.
-        // Its own class so the background caller can back off and retry
-        // instead of demoting the session to the re-auth prompt.
-        if (isRateLimitError(signInError)) {
-          throw new RateLimitedError(
-            `Sign-in failed: ${signInError?.message ?? 'rate limit reached'}`,
-          );
-        }
-        throw new Error(
-          `Sign-in failed: ${signInError?.message ?? 'no session returned'}`,
-        );
-      }
-      return {
-        authUid: signInData.session.user.id,
-        accessToken: signInData.session.access_token,
-        user: signInData.session.user,
-      };
-    };
-
-    if (!authUid || !accessToken) {
-      // OAuth must never fall through to anonymous sign-in. If we got
-      // here with method === 'oauth', the OAuth session was lost -
-      // creating an anonymous user would bind the pubkey to the wrong
-      // uid and silently break custodial phrase storage (#131).
-      if (method === 'oauth') {
-        logAuthEvent('auth:oauth-session-lost');
-        throw new Error(
-          'OAuth session lost before pubkey link. Please sign in again.',
-        );
-      }
-      const minted = await remintSession();
-      authUid = minted.authUid;
-      accessToken = minted.accessToken;
-      linkedUser = minted.user;
-      mintedThisPass = true;
-      createdSession = mfaSessionIdentity({ access_token: minted.accessToken, user: { id: minted.authUid } });
-      createdToken = minted.accessToken;
-    }
+    const { verifiedSessionKept, remintSession } = await establishHandshakeSession({
+      supabase, AUTH_STORAGE_KEY, pubkey, seed, signingPubkey, signingPrivateKey, identity,
+      method, oauthSession, freshVault, captchaToken, localOnlyOpts, holdOwnRefusals, sessionState,
+    });
 
     const deviceId = getDeviceId(pubkey);
 
@@ -904,296 +468,36 @@ export function buildHandshake(deps: {
       // same session). It goes by its own token,
       // never as whatever session is stored now, which on a trusted device
       // can be one another tab signed in meanwhile.
-      if (!oauthSession && method !== 'oauth' && mintedThisPass) {
+      if (!oauthSession && method !== 'oauth' && sessionState.mintedThisPass) {
         await revokeCreatedSession();
         sessionRef.current = null;
       }
       throw err;
     };
 
-    // Fast path: skip link-pubkey + refreshSession for returning users
-    // whose JWT already carries the correct pubkey claim. link-pubkey is
-    // idempotent (re-writes the same value) and refreshSession would
-    // return a JWT with the same claim - both are redundant here.
-    // Security: getUser() already validated the session server-side,
-    // register-device still runs its own ed25519 challenge, and RLS
-    // policies see the existing JWT claim. No auth boundary is weakened.
-    //
-    // The fast path only applies while the registration marker is
-    // fresh: without a marker (first sign-in, a cleared marker after a
-    // failed handshake, or an RLS rejection observed by sync) the full
-    // link runs even if the JWT claim looks right, so a claim/link
-    // divergence server-side gets repaired instead of trusted.
-    const jwtPubkey = jwtPayloadPubkey(accessToken);
-    const needsLink = jwtPubkey !== pubkey || !hasRecentRegistration(pubkey, deviceId);
+    await linkHandshakePubkey({
+      supabase, pubkey, deviceId, seed, signingPrivateKey, method, oauthSession, freshVault,
+      captchaToken, sessionState, holdOwnRefusals, verifiedSessionKept, remintSession, failHandshake,
+    });
 
-    if (needsLink) {
-      // Sign `link:<uid>` with ed25519 private key. The edge function verifies
-      // the signature, then writes pubkey into app_metadata (the only claim
-      // RLS trusts - user_metadata is user-writable).
-      //
-      // Two attempts on purpose, covering the two ways this call fails
-      // with a healthy-looking client (auth-session-audit section 8):
-      //
-      // 1. STALE TOKEN. When getUser was unreachable above we adopted the
-      //    cached session's access token WITHOUT a server check (a
-      //    transient error is not a verdict).
-      //    That token can be dead server-side - its session revoked by a
-      //    rotation-reuse, a sign-out in another tab, or an admin - while
-      //    still unexpired locally, so getSession hands it over and only
-      //    link-pubkey's own getUser catches it, returning 401 "invalid or
-      //    expired JWT". The same answer comes for a token the session has
-      //    already moved past: getUser above refreshes an expired token
-      //    after the read this pass captured, and a token can expire during
-      //    the retries. So the session is read again first. A newer token
-      //    of this vault is the device's own session, possibly one that
-      //    passed a two-factor code, and the link retries ONCE with it.
-      //    Only a token that comes back unchanged, or no session, is the
-      //    dead one: then mint a provably-fresh session from the phrase
-      //    and retry the link ONCE. Phrase-only: OAuth never reaches the
-      //    cached-adopt branch and must never be re-minted anonymously.
-      //
-      // 2. FRESH TOKEN, TRANSIENT SERVER REFUSAL. A token minted THIS
-      //    pass cannot be stale, so a 401 on it is the auth backend
-      //    misfiring (a platform-side JWT rejection, seen in
-      //    production), and a 503
-      //    `auth_unreachable` is the function saying it could not reach
-      //    auth at all. Re-minting cannot help and burns the tight
-      //    anonymous cap; retry the SAME token once after a short pause.
-      //
-      // One extra attempt total, then the failure is real and surfaces.
-      let linkError: FnError | null = null;
-      let linkBody: unknown = null;
-      // The credential the link attaches, which the stamped text also signs.
-      const linkCredential = method === 'oauth' ? null : deriveAuthPassword(seed);
-      for (let attempt = 0; attempt < 2; attempt++) {
-        // The server's stamp for this token, which the signature ends in and
-        // the function takes for two minutes. Asked again on every
-        // attempt, with the token that attempt links with. The stamp call
-        // verifies the token as the link does, so its refusal (a dead token, a
-        // rate limit, a removed header) goes through the same handling below.
-        // Spec: docs/internal/plans/challenge-expiry.md (section 3.3)
-        // A null stamp is a function before the stamp, which takes the old
-        // `link:<uid>`: the app signs that, so a deploy after the app breaks
-        // no sign-in.
-        let stamp: string | null = null;
-        let stampFailure: { fnError?: FnError; fnBody?: unknown; message?: string } | null = null;
-        try {
-          stamp = await fetchChallengeStamp(supabase, 'link-pubkey', accessToken, true);
-        } catch (err) {
-          stampFailure = err as { fnError?: FnError; fnBody?: unknown; message?: string };
-        }
-        const signature = stampFailure ? null
-          : await signLinkChallenge(signingPrivateKey, authUid, stamp === null ? undefined : { stamp, authPassword: linkCredential });
+    // Throttled: when this (pubkey, deviceId) registered successfully in
+    // the last 24 h AND cached account flags exist, skip the edge
+    // function entirely and reuse the cached Pro flags. See
+    // DEVICE_REGISTERED_KEY above for why this is safe.
+    const throttledFlags = hasRecentRegistration(pubkey, deviceId)
+      ? readCachedAccountFlags(pubkey)
+      : null;
 
-        // Pass Authorization header explicitly to avoid auth-state race.
-        // Phrase sessions ride the credential along with the link, so the
-        // server can attach it to this auth user and every FUTURE re-mint
-        // becomes a password grant instead of a fresh anonymous user. The
-        // server only acts on it for anonymous, email-less users, so an
-        // already-credentialed user re-linking is a no-op and OAuth
-        // sessions (which never send it) are untouchable either way.
-        // Spec: docs/internal/design-decisions.md (phrase-derived auth credential)
-        const linkResult = !signature ? {
-          data: null,
-          error: stampFailure?.fnError ?? new Error(stampFailure?.message ?? 'link-pubkey failed: stamp_unavailable'),
-        } : await invokeFnWithRetry(supabase, 'link-pubkey', {
-          body: {
-            pubkey,
-            signature: bytesToHex(signature),
-            ...(stamp === null ? {} : { stamp }),
-            ...(linkCredential === null ? {} : { authPassword: linkCredential }),
-            ...(captchaToken ? { captchaToken } : {}),
-            // Attribution, ONLY on a brand-new vault. link-pubkey runs on
-            // every sign-in (the returning-device self-heal, the 24h
-            // marker refresh), so sending these unconditionally would tag
-            // months-old accounts as fresh arrivals and corrupt every
-            // cohort number. freshVault is true only when the phrase was
-            // generated seconds ago in this onboarding flow.
-            // Spec: docs/internal/plans/partner-attribution.md (section 6e)
-            ...(freshVault
-              ? { channel: detectChannel(), ...(getStoredSource() ? { source: getStoredSource() } : {}) }
-              : {}),
-          },
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        linkError = (linkResult.error as FnError | null) ?? null;
-        if (!linkError) break;
-        // A refused stamp call's body was read once already.
-        linkBody = stampFailure ? (stampFailure.fnBody ?? null) : await readFnErrorBody(linkError);
-        if (attempt > 0) break;
-        // The stamp aged past its two minutes on a slow link: nothing was
-        // written, and the next attempt asks for a new one.
-        if ((linkBody as { error?: unknown } | null)?.error === 'stamp_invalid') continue;
-        const staleVerdict = isStaleTokenLinkError(linkError, linkBody);
-        if (staleVerdict && !mintedThisPass && method !== 'oauth') {
-          // Failure shape 1. A session that moved on since the capture is
-          // retried as it is; a refresh that failed on the network keeps a
-          // verified session of this vault (verifiedSessionKept).
-          // tests/authHandlers.test.ts (a verified two-factor session survives the handshake)
-          const current = await supabase.auth.getSession();
-          const now = current.data.session;
-          if (now && now.access_token !== accessToken && !sessionBelongsElsewhere(now, pubkey)) {
-            logAuthEvent('auth:link-stale-token-moved-on');
-            authUid = now.user.id;
-            accessToken = now.access_token;
-            linkedUser = now.user;
-            continue;
-          }
-          const kept = verifiedSessionKept(current.error);
-          if (kept) return failHandshake(kept);
-          // The cached token is dead server-side. Re-mint from the phrase
-          // and retry with a token we KNOW is live; register below then
-          // rides the same fresh session.
-          logAuthEvent('auth:link-stale-token-remint');
-          const minted = await remintSession();
-          authUid = minted.authUid;
-          accessToken = minted.accessToken;
-          linkedUser = minted.user;
-          mintedThisPass = true;
-          createdSession = mfaSessionIdentity({ access_token: minted.accessToken, user: { id: minted.authUid } });
-          createdToken = minted.accessToken;
-          continue;
-        }
-        // A rate limit is the one refusal that must NOT be retried: the
-        // backend reached us and asked for less traffic, so another attempt
-        // a second later spends more of the same allowance and delays the
-        // moment it clears.
-        if (isAuthRateLimitedLinkError(linkError, linkBody)) break;
-        if (staleVerdict || isAuthUnreachableLinkError(linkError, linkBody)) {
-          // Failure shape 2: the token cannot be stale (fresh mint or
-          // OAuth), so the refusal is the auth backend misfiring. Same
-          // token, one more try.
-          logAuthEvent('auth:link-transient-retry', {
-            status: linkError.context?.status,
-          });
-          await new Promise((resolve) => setTimeout(resolve, 1200));
-          continue;
-        }
-        break;
-      }
-      if (linkError) {
-        // The web-only Turnstile gate refused: no token, or a spent or
-        // invalid one. Deliberately NOT failHandshake - the session stays
-        // cached, so the retry that carries a fresh token resumes at the
-        // cached-session path above and re-invokes only this link instead
-        // of minting a second anonymous user against the per-IP cap.
-        // Spec: docs/internal/design-decisions.md (Turnstile is web-only, enforced at link-pubkey)
-        const fnCode = (linkBody as { error?: string } | null)?.error;
-        if (fnCode === 'captcha_required' || fnCode === 'captcha_failed') {
-          throw new CaptchaRequiredError();
-        }
-        // Admin flipped the abuse-watchdog kill switch: new phrase
-        // links are refused server-side. Readable copy instead of the
-        // raw function error - onboarding shows this string as-is.
-        if (fnCode === 'signups_paused') {
-          return failHandshake(new Error(i18n.t('auth:signIn.signupsPaused')));
-        }
-        // The server refuses phrases that are printed in public. A current
-        // client stops these before the network; this reaches a person when
-        // the server list is newer than the client's.
-        if (fnCode === 'phrase_refused') {
-          return failHandshake(new Error(i18n.t('auth:signIn.publicPhrase')));
-        }
-        // A provider login with no note but a live device (beta #181 item 2):
-        // the app offered a new phrase, and the server keeps the key the
-        // device holds. The raw function error told the person nothing.
-        if (fnCode === 'account_key_in_use') {
-          return failHandshake(new Error(i18n.t('auth:signIn.accountKeyInUse')));
-        }
-        // Same treatment as the pause above: the raw function error says
-        // nothing a person can act on, and waiting is the whole answer.
-        if (fnCode === 'auth_rate_limited') {
-          logAuthEvent('auth:link-rate-limited');
-          return failHandshake(new Error(i18n.t('auth:signIn.rateLimited')));
-        }
-        // The link call carried no Authorization header, which this client
-        // cannot do: it sets one explicitly, from a token already proven
-        // non-empty. Something on the device or the network removed it, and
-        // a content filter with HTTPS filtering is the known cause.
-        //
-        // Neither failHandshake nor a retry fits. The session is healthy, so
-        // dropping it only spends another anonymous mint against the per-IP
-        // cap, and enough attempts turn the real cause into a rate-limit
-        // message that points somewhere else. The registration marker still
-        // has to go: leaving a fresh one lets the next attempt take the fast
-        // path and skip the very link that is failing, which reads as a
-        // signed-in app that never syncs.
-        // Spec: docs/internal/design-decisions.md (a filter that removes the Authorization header)
-        if (isMissingBearerLinkError(linkError, linkBody)) {
-          logAuthEvent('auth:link-bearer-stripped');
-          clearRegistrationMarker();
-          throw new Error(i18n.t('auth:signIn.authHeaderStripped'));
-        }
-        if (isMfaRefusal(linkBody)) {
-          clearRegistrationMarker();
-          throw new MfaRequiredError();
-        }
-        const detail = linkBody ? `${linkError.message} - ${JSON.stringify(linkBody)}` : linkError.message;
-        return failHandshake(new Error(`link-pubkey failed: ${detail}`));
-      }
-
-      // The two words reached the server (or this was not a signup).
-      // Either way this tab is done carrying them, and the promise is
-      // that nothing durable is left on the app host.
-      if (freshVault) clearStoredSource();
-
-      // Pick up the new claim. The linked auth user decides how:
-      // - No credential yet (anonymous, no email, or unknown): the link
-      //   can attach one, which SETS A PASSWORD on this auth user, and
-      //   GoTrue revokes the user's refresh tokens on any password change
-      //   - the anonymous session this handshake is holding dies with it.
-      //   refreshSession() then comes back "Refresh Token Not Found"
-      //   (broke every first-attach boot in live testing), so mint the
-      //   post-link session with the credential itself. When the attach
-      //   did NOT take (old function still deployed, provider toggle off,
-      //   or the email already lives on another auth user), the grant
-      //   fails or signs in to the auth user that holds the credential; a
-      //   failed grant leaves the refreshSession() fallback, and this
-      //   session's refresh token was never revoked.
-      // - Credential already held: the link sets no password, so this
-      //   session goes on. A grant would replace it with a new session at
-      //   the first assurance level and ask a two-factor user for a code
-      //   on every daily link. It is kept as it is when its token already
-      //   carries this vault's claim, and refreshed when it does not.
-      // - OAuth: no credential, no password change, plain refresh.
-      // Spec: docs/internal/design-decisions.md (phrase-derived auth credential)
-      // tests/authHandlers.test.ts (a verified two-factor session survives the handshake)
-      const holdsCredential = Boolean(linkedUser?.email) || linkedUser?.is_anonymous === false;
-      let sessionEstablished = false;
-      if (method !== 'oauth' && !oauthSession) {
-        if (!holdsCredential) {
-          holdOwnRefusals();
-          const { data: postLink, error: postLinkErr } =
-            await supabase.auth.signInWithPassword({
-              email: authEmailForPubkey(pubkey),
-              password: deriveAuthPassword(seed),
-            });
-          if (!postLinkErr && postLink.session?.access_token) {
-            accessToken = postLink.session.access_token;
-            authUid = postLink.session.user.id;
-            sessionEstablished = true;
-            createdSession = mfaSessionIdentity(postLink.session);
-            createdToken = postLink.session.access_token;
-          }
-        } else if (jwtPayloadPubkey(accessToken) === pubkey) {
-          sessionEstablished = true;
-        }
-      }
-      if (!sessionEstablished) {
-        const { error: refreshError } = await supabase.auth.refreshSession();
-        if (refreshError) return failHandshake(new Error(`Session refresh failed: ${refreshError.message}`));
-
-        // The refreshed session has a new access token - use that for the
-        // device-registration call (and stash it for any future retry).
-        const { data: refreshed } = await supabase.auth.getSession();
-        accessToken = refreshed.session?.access_token ?? accessToken;
-      }
-    }
+    // Overlap the stateless register-device stamp request with MFA and
+    // key-epoch checks. If MFA upgrades the token, registerDevice ignores
+    // this stamp and asks for a fresh one under the upgraded token.
+    const prefetchedStamp = !throttledFlags && sessionState.accessToken
+      ? prefetchRegisterStamp(supabase, sessionState.accessToken)
+      : null;
 
     // Verify once the session is final: a password grant above creates an
     // AAL1 token. Never route a pending/dismissed challenge through the
-    // cleanup in failHandshake. tests/mfaIntegration.test.ts.
+    // cleanup in failHandshake.
     try {
       await ensureLevel2(supabase, { allowLocalUse: vaultOpenRef.current, background: vaultOpenRef.current });
     } catch (err) {
@@ -1206,81 +510,18 @@ export function buildHandshake(deps: {
     if (!verifiedSession || jwtPayloadPubkey(verifiedSession.access_token) !== pubkey) {
       throw new MfaCancelledError();
     }
-    accessToken = verifiedSession.access_token;
-    authUid = verifiedSession.user.id;
+    const accessToken = verifiedSession.access_token;
+    const authUid = verifiedSession.user.id;
     sessionRef.current = { accessToken, authUid };
 
-    // A changed account writes only from a session that proved its current
-    // signing key (the key-epoch write gate); a refresh keeps the binding.
-    // Every account that never changed its phrase has nothing to bind and
-    // makes no request for it. Spec: docs/internal/plans/phrase-change.md (4.4)
-    if (identity.epoch >= 2) {
-      const sessionId = jwtPayloadSessionId(accessToken);
-      try {
-        if (!sessionId) throw new Error('bind-session failed: the session carries no id');
-        await bindSessionEpoch(supabase, { accessToken, authUid, sessionId, accountId: pubkey }, signingPrivateKey, identity.epoch);
-        ownRefusalHold.current?.();
-        ownRefusalHold.current = null;
-      } catch (err) {
-        // A record the server no longer stands behind goes, and so does any
-        // remembered answer, so the next sign-in asks again instead of trusting either.
-        if (err instanceof BindRefusedError) {
-          forgetResolveAnswers();
-          if (identity.source === 'record') await clearIdentityBinding();
-          // The account moved past this phrase while the pass ran. The hold
-          // above dropped the refusals that would have told an open vault, and
-          // the session goes with the failed pass, so tell it here (a vault
-          // not open yet ignores the report).
-          if (err.code === 'phrase_replaced' || err.code === 'epoch_mismatch') {
-            ownRefusalHold.current?.();
-            ownRefusalHold.current = null;
-            reportPhraseReplaced('sign-in');
-          }
-        }
-        return failHandshake(err as Error);
-      }
-    }
-    // The ring the server gives a bound session, when this device keeps none.
-    // A ring that does not open fails the handshake with nothing swapped.
-    if (!ringTaken) {
-      try {
-        await takeKeyRing({ supabase, account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, localKey });
-      } catch (err) {
-        return failHandshake(err as Error);
-      }
-    }
-    // This device held the account's data under a phrase the account
-    // replaced, met the change, and now proved the new one (section 7). Its
-    // biometric record and its PIN wrap hold the replaced phrase, and opening
-    // either would only sign that phrase in again, so both go, as in
-    // adoptWithProvider. The account's PIN wrap arrives with the settings
-    // row at the first pass (syncPinWrap).
-    // Spec: docs/internal/plans/phrase-change.md (6.5, section 7)
-    // Only on a device that met the change for this account: a lost record
-    // alone also gives a server identity, and its biometric record can wrap
-    // the current phrase. Any sign-in of the account that gets this far
-    // proved its current phrase, so the mark goes with it either way.
-    if (wasReplacedAccount(pubkey)) {
-      if (identity.source === 'server' && !wipePrior && ownerHint === pubkey) {
-        logAuthEvent('auth:phrase-adopted', { epoch: identity.epoch });
-        removeBiometricCredential('phrase-adopted');
-        removePinWrappedPhrase();
-      }
-      clearReplacedAccount();
-    }
+    await bindHandshakeKeyEpoch({
+      supabase, accessToken, authUid, pubkey, signingPrivateKey, encryptionKey, localKey,
+      identity, ringTaken, wipePrior, ownerHint, ownRefusalHold, failHandshake,
+    });
 
     // Register this device. For free-tier users past the 2-device limit
     // this comes back with the current device list so we can park in
     // the `device_limit_reached` state and let the user choose.
-    //
-    // Throttled: when this (pubkey, deviceId) registered successfully in
-    // the last 24 h AND cached account flags exist, skip the edge
-    // function entirely and reuse the cached Pro flags. See
-    // DEVICE_REGISTERED_KEY above for why this is safe.
-    const throttledFlags = hasRecentRegistration(pubkey, deviceId)
-      ? readCachedAccountFlags(pubkey)
-      : null;
-
     let isPro: boolean;
     let earlySup: boolean;
 
@@ -1298,6 +539,7 @@ export function buildHandshake(deps: {
           signingPrivateKey,
           fpPepper,
           reactivate: byHand === true,
+          prefetchedStamp,
         });
       } catch (err) {
         if (isMfaRefusal(err) || (err as Error).message === 'register-device failed: mfa_required') throw new MfaRequiredError();
@@ -1313,7 +555,7 @@ export function buildHandshake(deps: {
         // from here happens only in doRetryRegistrationFromLimit.
         pendingSwitchWipe.current = wipePrior ? { pubkey, priorOwner, wipe: wipePriorLocalData } : null;
         pendingGraduation.current = localOnlyOpts?.commitGraduation
-          ? { pubkey, enableSync: localOnlyOpts.commitGraduation.enableSync, createdToken }
+          ? { pubkey, enableSync: localOnlyOpts.commitGraduation.enableSync, createdToken: sessionState.createdToken }
           : null;
         setAuth({
           status: 'device_limit_reached',
@@ -1360,6 +602,7 @@ export function buildHandshake(deps: {
         revokedAtRegister.current = pubkey;
       } else {
         markRegistered(pubkey, deviceId);
+        markFreshProVerdict(pubkey);
         isPro = registerResult.isPro;
         // A fresh server answer, never the cached flags: a refunded account
         // loses the Pro theme it had picked.
@@ -1378,7 +621,7 @@ export function buildHandshake(deps: {
     // The device keeps what the server said about this phrase, sealed under
     // the phrase's own local key, so its next boot knows the account without
     // asking. bind-session above verified this phrase's signature under the
-    // account's current key. Spec: docs/internal/plans/phrase-change.md (4.6)
+    // account's current key.
     if (identity.source === 'server') await writeIdentityBinding(seed, identity);
 
     // Fresh vault: seed the onboarding notes NOW, before setAuth, so
@@ -1415,7 +658,7 @@ export function buildHandshake(deps: {
     // Atomically clear localOnly (and neverSynced + syncPaused when turning
     // sync on) before publishing the registered AuthState, while still inside
     // withBackendNetworkAllowed so React effects firing on the state change
-    // see the settled flags. Spec: docs/internal/specs/local-only-862.md (7)
+    // see the settled flags.
     pendingGraduation.current = null;
     if (localOnlyOpts?.commitGraduation) {
       await commitLocalOnlyGraduation(localOnlyOpts.commitGraduation.enableSync);

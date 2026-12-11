@@ -1,29 +1,8 @@
 /**
- * "Restore from my storage" on the start screen (docs/contrib/own-storage.md,
- * 8.2 S6): a person brings an account's notes, settings and files back from
- * their own storage, with the recovery phrase and nothing from our server.
- *
- * The steps: the phrase; the storage's kind and fields, checked as the setup
- * checks them (ownStorageForm.ts); the secret, in the apps typed into the
- * app's own window and never into this page, in the web dev build (S3 only)
- * typed here and held for this restore alone; the search for the account's
- * folder and the vault's build (ownStorageRestore.ts), with their progress;
- * the end, with the counts and, after a phrase change, what the restore
- * could not include. A long restore in the apps is asked once, near the end
- * of its two hours and in the app's own window, whether to go on; the
- * progress line says so while that window is open, and a restore the app
- * ended then says that, in words of its own. The restore opens the vault itself as soon as
- * it is built, on this device only, through the local vault's own call
- * (#862): the phrase is kept as for every local vault, so an app closed on
- * the end screen comes back to an open vault. "Continue" then shows the app.
- * No sync runs until the person signs in.
- *
- * The entry shows only on a device that holds no account's data
- * (`restoreEntryHere`); where this app cannot ask for the secret (iPhone,
- * the app from Google Play) it says which apps can restore. Leaving the
- * screen, a cancel and every end of a restore end the app's session.
- *
- * Loaded on demand by the start screen, which does not wait for the server switch (ownStorageRelease.ts).
+ * "Restore from my storage" on the start screen
+ * : the account comes back from the person's own storage with the
+ * phrase alone. The secret goes in the app's own window, never this page
+ * (the web dev build alone takes it here); every way out ends that session.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,11 +39,10 @@ const R = 'ownStorage:restore';
 const NO_FIELDS: Fields = { kind: 's3', endpoint: '', bucket: '', region: '', keyId: '', address: '', user: '', secret: '' };
 
 /**
- * Whether the start screen offers the restore: `offer` on a device that
- * holds no account's data, `apps` where this app cannot ask for a storage's
- * secret, null otherwise. It first ends a restore session the app may still
- * hold (a page loaded since holds no token of it), and takes away what a
- * restore that never ended left on the device.
+ * Whether the start screen offers the restore: `offer` on a device with no
+ * account's data, `apps` where this app cannot ask for the secret, else null.
+ * First ends a restore session the app may still hold (a reloaded page has no
+ * token of it) and removes what an unfinished restore left on the device.
  */
 export async function restoreEntryHere(): Promise<'offer' | 'apps' | null> {
   if (isDemoMode()) return null;
@@ -265,7 +243,7 @@ export function RestoreFromStorage({ onBack }: { onBack: () => void }) {
   }
 
   /**
-   * Open the vault the restore built, and answer the way into the app. The local vault's own call (#862), told which
+   * Open the vault the restore built, and answer the way into the app. The local vault's own call, told which
    * account's folder was restored: it finds the device marked as that account's, so it wipes nothing, keeps the
    * phrase for the next start as for every local vault, and seeds no welcome note. Only then is the restore's mark
    * taken away; a vault that did not open keeps it, so the app's next start takes the restore away and offers it again.

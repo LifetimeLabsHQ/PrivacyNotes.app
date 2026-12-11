@@ -46,6 +46,10 @@
     <string name="pn_af_config_title">Preenchimento automático do PrivacyNotes</string>
     <string name="pn_af_config_body">Gerencie o Preenchimento automático no celular, a biometria e as sugestões no teclado em PrivacyNotes &gt; Configurações &gt; Preenchimento automático no celular.</string>
     <string name="pn_af_biometric_prompt_reason">Desbloqueie o PrivacyNotes para preencher suas credenciais</string>
+    <string name="pn_af_cxp_export_account_sub">Logins e passkeys salvos</string>
+    <string name="pn_af_cxp_export_title">Exportar para {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Desbloqueie o PrivacyNotes para enviar seus logins e passkeys salvos para {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Desbloquear e exportar</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Cancelar</string>
     <string name="pn_af_done">Concluído</string>

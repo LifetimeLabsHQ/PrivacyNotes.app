@@ -1,0 +1,565 @@
+/* Heading and list folds (editorFolds.ts). The chevrons sit in a layer in
+   the editor's gutter, outside the text: in the line they took width at its
+   end, and the editor clips what it draws before its own edge (it scrolls
+   wide content sideways). A folded section is display:none; the document
+   keeps it. */
+@layer editor {
+  .pn-fold-gutter {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    z-index: 1;
+  }
+  .pn-fold-toggle {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: rgb(var(--pn-text-muted));
+    cursor: pointer;
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .pn-fold-toggle[data-hover],
+  .pn-fold-toggle[data-folded] {
+    opacity: 1;
+  }
+  /* Hover only where there is hover: a tap leaves it stuck on a phone.
+     z-index lifts the hovered button above sibling fold chevrons inside the
+     gutter so a downward tip never paints under the next heading's chevron. */
+  @media (hover: hover) {
+    .pn-fold-toggle:hover {
+      z-index: 1;
+      color: rgb(var(--pn-text));
+      background: rgb(var(--pn-text-muted) / 0.12);
+    }
+  }
+  .pn-fold-toggle svg {
+    width: var(--pn-fold-icon, 12px);
+    height: var(--pn-fold-icon, 12px);
+    transition: transform 0.12s ease;
+  }
+  .pn-fold-toggle[data-folded] svg {
+    transform: rotate(-90deg);
+  }
+  .pn-fold-toggle[data-folded][data-rtl] svg {
+    transform: rotate(90deg);
+  }
+  @media (hover: none) {
+    .pn-fold-toggle {
+      opacity: 0.55;
+    }
+    /* The chevron's room at the line's end, so it never sits on text. */
+    .ProseMirror .pn-fold-line {
+      padding-inline-end: 32px;
+    }
+  }
+  .ProseMirror .pn-fold-hidden {
+    display: none !important;
+  }
+}
+
+/* The Notes of a vault item, shown formatted (DetailNotes in detailPane.tsx).
+   The editor's heading ladder above sizes a heading for the top of a page;
+   here it is a label inside one item, so the levels stay under the hero's
+   title (text-heading) and close to the body copy (text-body). Same layer and
+   a more specific selector, because a Tailwind utility cannot beat this
+   layer. */
+@layer editor {
+  .prose.pn-detail-notes {
+    & :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
+      font-size: var(--fs-body);
+      line-height: 1.4;
+      margin-top: 1em;
+      margin-bottom: 0.25em;
+    }
+    & :where(h1):not(:where([class~='not-prose'] *)) {
+      font-size: var(--fs-title);
+    }
+    & :where(h2):not(:where([class~='not-prose'] *)) {
+      font-size: var(--fs-row);
+    }
+    /* A blank line typed in the box is the only paragraph break the notes
+       have, so it always shows as a gap, also on the default line spacing,
+       whose paragraph gap is 0 because the editor shows an empty line as
+       its own paragraph (#765). The same gap before a list item the user
+       typed apart: padding, because each item carries an inline margin
+       from the renderer. Each further blank line adds one line, as the
+       empty lines between paragraphs do (keepBlankLines, #775). */
+    & :where(p, pn-p):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.75em;
+      margin-bottom: 0.75em;
+    }
+    & :where(ol, ul) > li[data-gap] {
+      padding-top: calc(0.75em + min(var(--pn-gap, 0), 1) * 0.75em + var(--pn-gap, 0) * 1lh);
+    }
+  }
+}
+
+@layer editor {
+  .tableWrapper {
+    /* ---------------------------------------------------------------
+     * Table styling - clean, minimal, Apple Notes inspired.
+     * TipTap emits <table class="pn-table"> with <tr>, <td>, <th>.
+     * --------------------------------------------------------------- */
+    /* Wrapper emitted by TipTap's Table extension - make tables
+       horizontally scrollable on narrow viewports instead of
+       overflowing the editor. Fix: GitHub #100 */
+    .ProseMirror & {
+      overflow-x: auto;
+      margin: 1em 0;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+}
+
+@layer editor {
+  /* A column drag in progress (ColumnsBlock.tsx): the resize cursor
+     everywhere, and no text selection, while the pointer is anywhere on the
+     page. Table column drags use .pn-col-resize-backdrop instead to avoid
+     recalculating inherited cursor across thousands of table cells (#806). */
+  html.pn-col-resizing,
+  html.pn-col-resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+  /* Table column border hover/drag indicator (tableColumnResize.ts): one fixed
+     line on document.body instead of per-cell widget decorations or a cursor
+     class on .ProseMirror (#806). */
+  .pn-col-resize-handle {
+    position: fixed;
+    width: 3px;
+    background: rgb(var(--pn-accent));
+    pointer-events: none;
+    z-index: 5;
+  }
+  .pn-col-resize-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    cursor: col-resize;
+    user-select: none;
+  }
+  /* The symmetry guide during a column drag (tableColumnResize.ts): dashed
+     where the border would mirror its partner, solid on both borders once
+     it does. Placed in viewport px, which is physical in either direction. */
+  .pn-col-guide {
+    position: fixed;
+    width: 0;
+    margin-left: -1px; /* rtl-ok: centres a line placed by a physical left */
+    border-left: 2px dashed rgb(var(--pn-accent) / 0.45); /* rtl-ok: a vertical line, same both ways */
+    pointer-events: none;
+    z-index: 5;
+  }
+  .pn-col-guide-partner {
+    border-left-color: transparent; /* rtl-ok: see above */
+  }
+  .pn-col-guide.is-matched {
+    border-left-style: solid; /* rtl-ok: see above */
+    border-left-color: rgb(var(--pn-accent)); /* rtl-ok: see above */
+  }
+  /* The keys a column drag reads, under the pointer while it lasts. */
+  .pn-col-drag-hint {
+    position: fixed;
+    z-index: 60;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: var(--fs-small);
+    white-space: nowrap;
+    pointer-events: none;
+    background: rgb(var(--pn-text));
+    color: rgb(var(--pn-surface-2));
+  }
+}
+
+@layer editor {
+  .pn-search-hit {
+    /* Find-in-note highlights (editorSearch.ts inline decorations). Yellow for
+       every match, a stronger amber with dark ink for the active one so it
+       stands out while stepping through results. box-decoration-break keeps the
+       fill whole when a match wraps across lines. */
+    .ProseMirror & {
+      background: rgb(250 204 21 / 0.45);
+      border-radius: 2px;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+    :root.dark .ProseMirror & {
+      background: rgb(250 204 21 / 0.32);
+    }
+  }
+}
+
+/* Spoiler text (editorSpoiler.ts): blurred until the caret touches it, a
+   click in a read-only note shows it, or the find bar's current match sits
+   inside it. Rendered notes (burn shares) show it on focus. Print shows it. */
+@layer editor {
+  /* Hidden: a sharp box with a fine hatch, and the text blurred inside it.
+     Shown: the box fades to a faint tint, so the reader still sees which
+     words are the spoiler while editing them. */
+  .pn-spoiler {
+    padding: 0 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    background-color: rgb(var(--pn-text) / 0.1);
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(var(--pn-text) / 0.07) 0 3px,
+      transparent 3px 7px
+    );
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+
+    &:hover {
+      background-color: rgb(var(--pn-text) / 0.15);
+    }
+
+    & .pn-spoiler-text {
+      filter: blur(4px);
+      opacity: 0.6;
+      transition: filter 120ms ease, opacity 120ms ease;
+    }
+
+    &:has(.pn-spoiler-on),
+    &:has(.pn-search-hit-current),
+    &:focus {
+      outline: none;
+      background-color: rgb(var(--pn-text) / 0.05);
+      background-image: none;
+
+      & .pn-spoiler-text {
+        filter: none;
+        opacity: 1;
+      }
+    }
+
+    @media print {
+      background: none;
+
+      & .pn-spoiler-text {
+        filter: none;
+        opacity: 1;
+      }
+    }
+  }
+
+  /* Inline #tag pill inside the editor and rendered exports (editorInlineTags.ts).
+     Default uses theme accent tokens (same palette family as TagInput chips); a
+     tag with a look color overrides via data-pn-tag-color using --pn-label-*-*.
+     Hover tooltip is rendered by LinkAddressPill via placeFixedTip so it never
+     clips at the editor margin or sticky bars. */
+  .pn-inline-tag {
+    padding: 0.04em 0.36em;
+    border-radius: 9999px;
+    background: rgb(var(--pn-accent) / 0.12);
+    color: rgb(var(--pn-accent-strong));
+    font-weight: 500;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+
+    &[data-pn-tip] {
+      cursor: pointer;
+    }
+
+    &:hover {
+      background: rgb(var(--pn-accent) / 0.22);
+    }
+
+    &[data-pn-tag-color='gray'] { background: var(--pn-label-gray-tint); color: var(--pn-label-gray-ink); }
+    &[data-pn-tag-color='red'] { background: var(--pn-label-red-tint); color: var(--pn-label-red-ink); }
+    &[data-pn-tag-color='orange'] { background: var(--pn-label-orange-tint); color: var(--pn-label-orange-ink); }
+    &[data-pn-tag-color='yellow'] { background: var(--pn-label-yellow-tint); color: var(--pn-label-yellow-ink); }
+    &[data-pn-tag-color='lime'] { background: var(--pn-label-lime-tint); color: var(--pn-label-lime-ink); }
+    &[data-pn-tag-color='green'] { background: var(--pn-label-green-tint); color: var(--pn-label-green-ink); }
+    &[data-pn-tag-color='teal'] { background: var(--pn-label-teal-tint); color: var(--pn-label-teal-ink); }
+    &[data-pn-tag-color='blue'] { background: var(--pn-label-blue-tint); color: var(--pn-label-blue-ink); }
+    &[data-pn-tag-color='indigo'] { background: var(--pn-label-indigo-tint); color: var(--pn-label-indigo-ink); }
+    &[data-pn-tag-color='purple'] { background: var(--pn-label-purple-tint); color: var(--pn-label-purple-ink); }
+    &[data-pn-tag-color='grape'] { background: var(--pn-label-grape-tint); color: var(--pn-label-grape-ink); }
+    &[data-pn-tag-color='pink'] { background: var(--pn-label-pink-tint); color: var(--pn-label-pink-ink); }
+  }
+
+  /* The code block's copy icon after a copy (editorExtensions.ts): a green
+     check that pops once, and its tip held open to say "Copied". */
+  .pn-copied {
+    color: rgb(74 222 128) !important; /* theme-ok: the green of a done check, on the dark code toolbar */
+    animation: pn-copied-pop 260ms ease-out;
+  }
+  /* A done check that pops once in place of an icon (the theme builder's
+     Save). */
+  .pn-pop {
+    animation: pn-copied-pop 260ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pn-pop {
+      animation: none;
+    }
+  }
+  /* The popover's four-in-a-row theme cards sit in a scrolling box, which
+     clips a centered tip under the first and the last column: those two
+     align the tip with the card's outer edge instead. */
+  .pn-theme-grid > :nth-child(4n + 1) .pn-tip,
+  [dir='rtl'] .pn-theme-grid > :nth-child(4n) .pn-tip {
+    left: 0;
+    right: auto;
+    translate: none;
+  }
+  .pn-theme-grid > :nth-child(4n) .pn-tip,
+  [dir='rtl'] .pn-theme-grid > :nth-child(4n + 1) .pn-tip {
+    left: auto;
+    right: 0;
+    translate: none;
+  }
+  /* The Appearance gallery's empty note, shown while the search leaves a
+     section without a card. `:empty`, never a `:has()` that any child
+     satisfies: WebKit answers one by restyling the whole page on every
+     element added or removed anywhere, which froze the Linux app for seconds
+     on a note with a large table (#806). React writes no text between the
+     cards, so the grid is empty exactly when it has no card. */
+  .pn-theme-gallery-empty {
+    display: none;
+  }
+  .pn-theme-gallery:empty {
+    display: none;
+  }
+  .pn-theme-gallery:empty + .pn-theme-gallery-empty {
+    display: block;
+  }
+  /* A tag or folder chip on a list row: a solid tint mixed from the list
+     background, not a see-through one. On a selected row a see-through tint
+     stacked on the row's own and took the chip text under 4.5:1 in several
+     themes; a solid one reads the same on every row (5:1 or better). */
+  .pn-chip {
+    background: color-mix(in srgb, rgb(var(--pn-accent)) 10%, rgb(var(--pn-surface-1)));
+  }
+  .pn-chip-pick:hover {
+    background: color-mix(in srgb, rgb(var(--pn-accent)) 20%, rgb(var(--pn-surface-1)));
+  }
+  .pn-tip-shown > .pn-tip {
+    opacity: 1;
+  }
+  @keyframes pn-copied-pop {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pn-copied {
+      animation: none;
+    }
+  }
+
+  /* "Copied" after a copy of inline code (editorCodeCopy.ts), above the
+     pointer. */
+  .pn-copy-bubble {
+    position: fixed;
+    z-index: 60;
+    transform: translate(-50%, calc(-100% - 8px));
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: var(--fs-small);
+    pointer-events: none;
+    background: rgb(var(--pn-text));
+    color: rgb(var(--pn-surface-2));
+  }
+}
+
+@layer editor {
+  .pn-search-hit-current {
+    .ProseMirror & {
+      background: rgb(245 158 11 / 0.9);
+      color: #1a1207;
+    }
+    :root.dark .ProseMirror & {
+      background: rgb(245 158 11 / 0.95);
+      color: #1a1207;
+    }
+  }
+}
+
+@layer editor {
+  .react-renderer {
+    /* Attachment chips matched by filename (node decorations) get a ring
+       instead of the inline text fill - a solid yellow wash over the whole
+       chip would drown its own styling. Dark selectors repeated so these
+       outrank the :root.dark background rules above. */
+    .ProseMirror &.pn-search-hit {
+      background: transparent;
+      box-shadow: 0 0 0 2px rgb(250 204 21 / 0.45);
+      border-radius: 8px;
+    }
+  
+    :root.dark .ProseMirror &.pn-search-hit {
+      background: transparent;
+      box-shadow: 0 0 0 2px rgb(250 204 21 / 0.45);
+      border-radius: 8px;
+    }
+    .ProseMirror &.pn-search-hit-current {
+      background: transparent;
+      box-shadow: 0 0 0 3px rgb(245 158 11 / 0.9);
+      color: inherit;
+    }
+  
+    :root.dark .ProseMirror &.pn-search-hit-current {
+      background: transparent;
+      box-shadow: 0 0 0 3px rgb(245 158 11 / 0.9);
+      color: inherit;
+    }
+  }
+}
+
+@layer editor {
+  /* ---------------------------------------------------------------
+   * Footnotes (footnotes.ts). The shown numbers come from decoration
+   * attributes, never from the stored label.
+   * --------------------------------------------------------------- */
+  .ProseMirror sup.pn-fn-ref {
+    cursor: pointer;
+    color: rgb(var(--pn-accent));
+    font-size: 0.75em;
+    font-weight: 600;
+    line-height: 0;
+    padding: 0 0.15em;
+    border-radius: 3px;
+    user-select: none;
+  }
+  .ProseMirror sup.pn-fn-ref::after {
+    content: attr(data-fn-number);
+  }
+  .ProseMirror sup.pn-fn-ref[data-fn-missing] {
+    color: rgb(var(--pn-text-muted));
+    text-decoration: underline dashed;
+  }
+  .ProseMirror sup.pn-fn-ref[data-fn-missing]::after {
+    content: '?';
+  }
+  .ProseMirror sup.pn-fn-ref.ProseMirror-selectednode,
+  .ProseMirror sup.pn-fn-ref:focus-visible {
+    outline: 2px solid rgb(var(--pn-accent));
+    outline-offset: 1px;
+  }
+  @media (pointer: coarse) {
+    /* A 24px tap target without moving the line: padding on an inline box
+       does not change the line height. */
+    .ProseMirror sup.pn-fn-ref {
+      padding: 0.6em 0.8em;
+      margin: -0.6em -0.6em;
+    }
+  }
+  .ProseMirror section.pn-footnotes {
+    margin-top: 2em;
+    padding-top: 0.75em;
+    border-top: 1px solid rgb(var(--pn-divider));
+    font-size: calc(var(--pn-editor-body) * 0.875);
+    line-height: 1.55;
+    color: rgb(var(--pn-text-soft));
+  }
+  .ProseMirror section.pn-footnotes :is(p, pn-p) {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  /* Two columns: the number, then the definition's blocks. Both share the
+     quiet footnote scale so the number sits baseline-aligned with the text. */
+  .ProseMirror .pn-footnote {
+    display: grid;
+    grid-template-columns: 1.5em minmax(0, 1fr);
+    column-gap: 0.5em;
+    align-items: baseline;
+    margin: 0.3em 0;
+  }
+  .ProseMirror .pn-footnote > * {
+    grid-column: 2;
+    margin-top: 0.2em;
+    margin-bottom: 0.2em;
+  }
+  .ProseMirror .pn-footnote::before {
+    content: attr(data-fn-number) '.';
+    grid-column: 1;
+    grid-row: 1;
+    text-align: end;
+    font-size: inherit;
+    color: rgb(var(--pn-text-muted));
+    font-variant-numeric: tabular-nums;
+  }
+  .ProseMirror .pn-footnote[data-fn-unused] {
+    color: rgb(var(--pn-text-muted));
+  }
+  .ProseMirror .pn-footnote[data-fn-unused]::before {
+    content: '\2013';
+  }
+  .ProseMirror .pn-footnote[data-fn-unused]::after {
+    content: attr(data-fn-unused-label);
+    grid-column: 2;
+    display: block;
+    font-size: 0.8em;
+    font-style: italic;
+  }
+  .ProseMirror :is(p, pn-p).pn-fn-empty::before {
+    content: attr(data-placeholder);
+    float: inline-start;
+    height: 0;
+    color: rgb(var(--pn-text-muted));
+    pointer-events: none;
+  }
+  .ProseMirror .pn-fn-back,
+  .ProseMirror .pn-fn-remove {
+    margin-inline-start: 0.35em;
+    padding: 0 0.25em;
+    border: 0;
+    background: none;
+    font: inherit;
+    line-height: 1;
+    color: rgb(var(--pn-accent));
+    cursor: pointer;
+  }
+  .ProseMirror .pn-fn-remove {
+    color: rgb(var(--pn-text-muted));
+  }
+  .pn-fn-card {
+    position: fixed;
+    z-index: 70;
+    max-width: min(22rem, calc(100vw - 16px));
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgb(var(--pn-divider));
+    border-radius: 8px;
+    background: rgb(var(--pn-surface-1));
+    color: rgb(var(--pn-text));
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+    font-size: var(--fs-compact);
+    line-height: 1.45;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    pointer-events: none;
+  }
+}
+
+@layer editor {
+  /* "Go to day" in the quick switcher: the day's cells pulse once, with the
+     jump-to-file flash (useCalendarPillar.ts, markDay). */
+  .pn-day-flash {
+    animation: pn-file-flash 1.6s ease-out;
+  }
+  .pn-file-flash {
+    /* Jump-to-file flash (EditorHandle.scrollToFile): pulses the attachment
+       chip / image after opening its parent note from the Files pillar so
+       the eye lands on the right row in long file lists. */
+    .ProseMirror & {
+      animation: pn-file-flash 1.6s ease-out;
+      border-radius: 8px;
+    }
+  }
+}

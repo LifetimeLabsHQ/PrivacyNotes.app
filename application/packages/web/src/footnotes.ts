@@ -1,18 +1,7 @@
 /**
- * Markdown footnotes: `[^label]` in the text, `[^label]: text` at the end.
- *
- * Three nodes. A marker is an inline atom that stores its label; the shown
- * number is computed from marker order and never written back, so a label a
- * person typed (`[^source]`) stays exactly as it was. The definitions live in
- * one `footnotes` section that the document schema keeps last and single.
- *
- * The parse borrows markdown-it-footnote's block and inline rules, which win
- * over markdown-it's own link reference definitions: without them a one-word
- * definition such as `[^1]: Source.` read as a link target and was lost on the
- * next save. Its tail rule and its HTML are replaced, because the tail drops
- * every definition no marker uses, and a dropped definition is a dropped node.
- *
- * Spec: docs/internal/specs/footnotes.md
+ * Markdown footnotes: `[^label]` in text, `[^label]: text` at the end. The parse
+ * borrows markdown-it-footnote's rules, which beat link reference definitions
+ * (else `[^1]: Source.` is lost), and replaces its tail, which drops unused ones.
  */
 import i18n from './i18n';
 import footnotePlugin from 'markdown-it-footnote';
@@ -30,110 +19,10 @@ import {
   type Transaction,
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { DEF, REF, SECTION, SECTION_ATTRS, definitionsOf, footnotesTouched, indexFootnotes, sectionOf } from './footnoteIndex';
 
-/* ------------------------------------------------------------------ */
-/* Reading the document                                               */
-/* ------------------------------------------------------------------ */
+export { indexFootnotes } from './footnoteIndex';
 
-const REF = 'footnoteReference';
-const SECTION = 'footnotes';
-
-/**
- * The section's one attribute, required on purpose. After the first block the
- * document's content rule lists `footnotes` as its first allowed type, so
- * ProseMirror's `defaultType` (what a command reaches for as "the normal block
- * here") was the section: TipTap's `clearNodes`, run by every list toggle over
- * a whole-note selection, threw "Invalid content for node type footnotes".
- * `defaultType` and the content fitter skip a type with a required attribute.
- */
-const SECTION_ATTRS = { kind: 'footnotes' };
-const DEF = 'footnote';
-
-/** The section, when the note has one, with its position. */
-function sectionOf(doc: ProseMirrorNode): { node: ProseMirrorNode; pos: number } | null {
-  const last = doc.lastChild;
-  if (!last || last.type.name !== SECTION) return null;
-  return { node: last, pos: doc.content.size - last.nodeSize };
-}
-
-interface DefEntry {
-  node: ProseMirrorNode;
-  pos: number;
-}
-
-/** Every definition in section order. The first one with a label binds. */
-function definitionsOf(doc: ProseMirrorNode): DefEntry[] {
-  const section = sectionOf(doc);
-  if (!section) return [];
-  const out: DefEntry[] = [];
-  section.node.forEach((child, offset) => {
-    out.push({ node: child, pos: section.pos + 1 + offset });
-  });
-  return out;
-}
-
-interface RefEntry {
-  label: string;
-  pos: number;
-}
-
-function refsIn(node: ProseMirrorNode, base: number, out: RefEntry[]): void {
-  node.descendants((child, pos) => {
-    if (child.type.name === REF) out.push({ label: child.attrs['label'] as string, pos: base + pos });
-    return !child.isLeaf;
-  });
-}
-
-export interface FootnoteIndex {
-  /** Shown number of each label that a marker uses. */
-  numbers: Map<string, number>;
-  /** First definition of each label. */
-  defs: Map<string, DefEntry>;
-  /** Every marker, body first, then those inside definitions. */
-  refs: RefEntry[];
-  /** First marker of each label. */
-  firstRef: Map<string, number>;
-}
-
-/**
- * Numbers the markers of the body in order, then the markers inside the
- * definitions in the order those definitions are reached. Each label is
- * visited once, so two definitions that point at each other end the walk.
- */
-export function indexFootnotes(doc: ProseMirrorNode): FootnoteIndex {
-  const defs = new Map<string, DefEntry>();
-  for (const d of definitionsOf(doc)) {
-    const label = d.node.attrs['label'] as string;
-    if (!defs.has(label)) defs.set(label, d);
-  }
-  const section = sectionOf(doc);
-  const body: RefEntry[] = [];
-  doc.forEach((child, offset) => {
-    if (child !== section?.node) refsIn(child, offset + 1, body);
-  });
-  const numbers = new Map<string, number>();
-  const firstRef = new Map<string, number>();
-  const refs: RefEntry[] = [...body];
-  const order: string[] = [];
-  const take = (r: RefEntry) => {
-    if (!firstRef.has(r.label)) firstRef.set(r.label, r.pos);
-    if (defs.has(r.label) && !numbers.has(r.label)) {
-      numbers.set(r.label, numbers.size + 1);
-      order.push(r.label);
-    }
-  };
-  body.forEach(take);
-  for (let i = 0; i < order.length; i++) {
-    const d = defs.get(order[i]!)!;
-    const inner: RefEntry[] = [];
-    refsIn(d.node, d.pos + 1, inner);
-    inner.forEach((r) => {
-      refs.push(r);
-      take(r);
-    });
-  }
-  return { numbers, defs, refs, firstRef };
-}
 
 /** One more than the largest number label, skipping any label in use. */
 function nextFreeLabel(doc: ProseMirrorNode, taken: Iterable<string> = []): string {
@@ -193,7 +82,6 @@ function isEmptyDefinition(def: ProseMirrorNode): boolean {
  * A definition that holds only note-links, as "Link as a footnote" makes it
  * (a link suggestion in the Connections panel). Without its marker it says
  * nothing, so it goes with the marker like an empty one: no typed text is lost.
- * Spec: docs/internal/specs/related-notes.md
  */
 function isLinkOnlyDefinition(def: ProseMirrorNode): boolean {
   if (def.childCount !== 1 || def.firstChild!.type.name !== 'paragraph') return false;
@@ -245,11 +133,10 @@ interface FootnoteMarkdownIt {
 }
 
 /**
- * The replacement tail. Pulls every definition out of the token stream in
- * file order, binds the first of each label, and emits one section: the used
- * definitions in marker order (inline `^[...]` notes among them), then the
- * unused ones in file order. A later definition that repeats a label gets a
- * free label of its own, so its text is never lost.
+ * The replacement tail: pulls every definition out of the token stream in file
+ * order, binds the first of each label, and emits one section, used definitions
+ * in marker order (inline `^[...]` notes among them), then the rest in file
+ * order. A later definition repeating a label gets a free one: no text is lost.
  */
 function footnoteTail(state: MdCoreState): void {
   const env = state.env.footnotes;
@@ -449,13 +336,10 @@ function rewritePastedFootnotes(html: string): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * A copy carries the definition of every marker it holds, and the definitions
- * those point at in turn, as the `carry` attribute: the definition's HTML. A
- * footnote moved between notes keeps its text that way and never binds to the
- * target note's own footnote of the same label. The attribute is a string on
- * purpose: ProseMirror compares attributes deeply, and a node there would walk
- * the schema's cycles. It is never stored: `repairFootnotes` takes it off in
- * the same change, so the live view never draws it.
+ * A copy carries every marker's definition, and those they point at, as the
+ * `carry` attribute (HTML), so a footnote moved between notes never binds to the
+ * target's footnote of the same label. A string, not a node: ProseMirror compares
+ * attributes deeply and would walk the schema's cycles. `repairFootnotes` strips it.
  */
 function carryDefinitions(slice: Slice, doc: ProseMirrorNode): Slice {
   const defs = new Map([...indexFootnotes(doc).defs].map(([label, d]) => [label, d.node]));
@@ -580,12 +464,10 @@ function sameContent(stored: ProseMirrorNode, carried: ProseMirrorNode): boolean
 }
 
 /**
- * Adopts the definitions that pasted markers carry, repairs a label used by
- * two definitions, and drops the empty definition of a deleted marker. A
- * carried definition can hold markers that carry their own, so adoption runs
- * until no marker carries anything: ProseMirror never shows a plugin its own
- * appended transaction, so a second round would not come by itself. Each
- * repair runs once, so a later change finds nothing to do.
+ * Adopts the definitions pasted markers carry, looping until none carries
+ * anything: a carried definition can hold markers that carry their own, and
+ * ProseMirror never shows a plugin its own appended transaction. Also repairs a
+ * label used by two definitions and drops the empty definition of a deleted marker.
  */
 function repairFootnotes(state: EditorState, trs: readonly Transaction[], old: EditorState): Transaction | null {
   const { schema } = state;
@@ -642,7 +524,7 @@ function repairFootnotes(state: EditorState, trs: readonly Transaction[], old: E
 /**
  * A marker that an edit deleted takes its definition along while that
  * definition is still empty, or holds only note-links: there is no text to
- * lose, and an empty unused definition shows no remove button (#595). A definition the edit itself
+ * lose, and an empty unused definition shows no remove button. A definition the edit itself
  * replaced, as when another note loads, is left alone.
  */
 function dropEmptyOrphans(tr: Transaction, trs: readonly Transaction[], old: EditorState): void {
@@ -1199,8 +1081,10 @@ export const Footnotes = Extension.create({
         key: decoKey,
         state: {
           init: (_c, state) => decorate(state.doc, editor.isEditable),
-          apply: (tr, old, _o, state) =>
-            tr.docChanged || tr.getMeta('footnoteEditable') ? decorate(state.doc, editor.isEditable) : old,
+          apply: (tr, old, _o, state) => {
+            if (tr.getMeta('footnoteEditable') || (tr.docChanged && footnotesTouched(tr))) return decorate(state.doc, editor.isEditable);
+            return tr.docChanged ? old.map(tr.mapping, tr.doc) : old;
+          },
         },
         view(view) {
           const card = new HoverCard(view);
@@ -1253,7 +1137,7 @@ export const Footnotes = Extension.create({
           transformPastedHTML: (html) => normalizePastedFootnotes(html),
         },
         appendTransaction(trs, old, state) {
-          if (!editor.isEditable || !trs.some((t) => t.docChanged)) return null;
+          if (!editor.isEditable || !trs.some((t) => t.docChanged && footnotesTouched(t))) return null;
           return repairFootnotes(state, trs, old);
         },
       }),

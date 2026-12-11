@@ -1,17 +1,7 @@
 /**
- * A `<details><summary>` block becomes a Fold callout on import:
- *
- *   <details open>            > [!fold]+ Title
- *   <summary>Title</summary>  > body
- *   body
- *   </details>
- *
- * GitLab, the Notion API and many READMEs write a fold this way, and the
- * editor has no node for raw `<details>`, so without this pass the block
- * loses its fold. Closed unless the tag carries `open`. The innermost block
- * converts first, so a nested fold ends up as a nested callout. Fenced code
- * is left alone: a README that shows the HTML in a code block keeps it.
- * Spec: docs/contrib/callouts.md (importers)
+ * A `<details><summary>` block becomes a Fold callout (`> [!fold]+ Title`, closed unless the tag
+ * carries `open`). The editor has no node for raw `<details>`, so without this pass the block loses
+ * its fold. The innermost block converts first, so a nested fold ends up as a nested callout.
  */
 
 const FENCE = /^\s{0,3}(```|~~~)/;
@@ -20,10 +10,8 @@ const FENCE = /^\s{0,3}(```|~~~)/;
 const DETAILS =
   /^[ \t]*<details(\s+open(?:=(?:"[^"]*"|'[^']*'|[^\s>]*))?)?\s*>[ \t]*\n?[ \t]*<summary>((?:(?!<\/?summary>|<details[\s>])[\s\S])*?)<\/summary>((?:(?!<details[\s>])[\s\S])*?)^[ \t]*<\/details>[ \t]*$/im;
 
-/** Past these the text keeps its raw `<details>`: the fold is lost, never the
- *  text. Each pass rescans the whole text and every level prefixes the inner
- *  lines again, so 3000 nested blocks (134 KB) took 38 s on the UI thread and
- *  grew the note to 8.8 MB (external report, 2026-10-24, bug report 32). */
+/** Past these the text keeps its raw `<details>`: the fold is lost, never the text. Each pass rescans the whole
+ *  text and every level prefixes the inner lines again, so thousands of nested blocks would stall the UI thread and balloon the note. */
 const MAX_DEPTH = 16;
 const MAX_BLOCKS = 200;
 

@@ -10,15 +10,10 @@ import { alertsSummary, describeRepeat, formatDuration } from './scheduleText';
 import { typeGlyph } from './NoteRow';
 
 /**
- * The schedule of an event, drawn above its body: a date tile, inline Start
- * and End time pickers with an All day toggle (and a direct Add time trigger
- * while all day), plus chips for repeat, alerts and multi-day end. The date
- * tile and chips open the Date & reminders view of the "..." menu on the row
- * they name, while time and All day edits apply straight from the card.
- *
- * On a phone the card folds to one line once the event has text, or while the
- * keyboard is up, so the body keeps the screen; the line opens it again. A
- * wider pane always shows the whole card.
+ * The schedule of an event, drawn above its body. The date tile and chips open
+ * the Date & reminders view of the "..." menu on the row they name; time and
+ * All day edits apply from the card. On a phone it folds to one line once the
+ * event has text or the keyboard is up, so the body keeps the screen.
  */
 
 export type ScheduleRow = 'main' | 'ends' | 'repeat' | 'alerts';

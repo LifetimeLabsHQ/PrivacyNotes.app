@@ -10,19 +10,9 @@ import { SIDEBAR_ACTIVE, SIDEBAR_ICON_PX } from './sidebarUI';
 import { DRAG_SOURCE, DROP_INSIDE, DragGrip, DragPreview, DropLine, TOUCH_HOLD_MS, usePointerReorder } from './ui';
 
 /**
- * The folder tree itself - carets, guide lines, indent, the tinted expanded
- * branch, and the drag that reorders and re-files folders. Rendered by BOTH
- * the sidebar (`FolderTree`) and the Move dialog (`FolderPicker`), which is
- * the point: the two drew their own trees and drifted, so the dialog had no
- * carets, no guide lines and no memory of what the sidebar had open.
- *
- * What stays with the caller: what a click does (filter a list, or pick a
- * destination), the search box, the Pro gate, the counts, the row menu, the
- * Unfiled row and the inline create input. Those genuinely differ. Folding
- * them in here would mean a prop per difference, which is harder to
- * maintain, not easier.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 86)
+ * The folder tree itself, rendered by BOTH the sidebar (`FolderTree`) and
+ * the Move dialog (`FolderPicker`) so the two cannot drift. What a click does,
+ * the counts and the row menu stay with each caller: those genuinely differ.
  */
 
 /**
@@ -133,12 +123,10 @@ export function FolderTreeView({
   );
 
   /**
-   * Which row the pointer is over, and what dropping there would mean.
-   *
-   * A row is three bands: the top and bottom quarters put the folder BEFORE
-   * or AFTER that row among its siblings, and the middle half puts it INSIDE
-   * that row as a child. One gesture then covers both reordering and
-   * re-filing, and neither needs a second drop target somewhere else.
+   * Which row the pointer is over, and what dropping there would mean. The
+   * top and bottom quarters of a row put the folder BEFORE or AFTER it among
+   * its siblings, and the middle half puts it INSIDE as a child, so one
+   * gesture covers both reordering and re-filing.
    */
   const resolveTarget = useCallback(
     (id: string, y: number): DropTarget | null => {
@@ -207,8 +195,7 @@ export function FolderTreeView({
       // all - and that empty space is the ONLY way to reach the top level
       // when the tree holds a single expanded root. Every downward slot below
       // it belongs to its own children, so without this a subfolder could
-      // only be lifted out by dragging it ABOVE its parent, and dragging it
-      // to the end of the list did nothing (reported 2026-08-27).
+      // only be lifted out by dragging it ABOVE its parent.
       if (!hit) {
         const roots = renderedChildren(null).map((f) => f.id);
         if (lastEl && y > lastEl.bottom) {

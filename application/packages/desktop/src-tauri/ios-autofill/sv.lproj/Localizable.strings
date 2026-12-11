@@ -42,6 +42,10 @@
 "configTitle" = "PrivacyNotes Autofyll";
 "configBody" = "Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes > Inställningar > Autofyll på telefonen.";
 "biometricPromptReason" = "Lås upp PrivacyNotes för att fylla i dina inloggningsuppgifter";
+"cxpExportAccountSub" = "Sparade inloggningar och passkeys";
+"cxpExportTitle" = "Exportera till {{app}}?";
+"cxpExportBody" = "Lås upp PrivacyNotes för att skicka dina sparade inloggningar och passkeys till {{app}} ({{packageName}}).";
+"cxpExportAction" = "Lås upp och exportera";
 "wrongPasscodeRemaining_one" = "Fel lösenkod - {{count}} försök kvar";
 "wrongPinRemaining_one" = "Fel PIN - {{count}} försök kvar";
 "title" = "PrivacyNotes";

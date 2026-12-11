@@ -2,7 +2,6 @@
  * Release switch for Phone Autofill & Passkeys (iOS AutoFill Credential
  * Provider + Android AutofillService & Credential Manager).
  * Enabled by default across iOS and Android builds.
- * Spec: docs/internal/plans/mobile-password-manager.md (decision D12)
  */
 
 const PHONE_AUTOFILL_RELEASED = true;

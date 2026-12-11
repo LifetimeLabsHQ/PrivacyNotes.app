@@ -31,11 +31,8 @@ export type ToolbarPress = (act: () => void) => object;
 
 /**
  * The '+' menu trigger of an arranged toolbar: lazy-loads `ToolbarInsertPanel`
- * on first open so the search filter, recent chips, and phone modal sheet stay
- * off the boot path. One menu for the formatted toolbar (`EditorToolbar.tsx`)
- * and the Markdown view's (`MarkdownSourceBar.tsx`).
- * An empty menu has no button: everything is on the bar or hidden.
- * Spec: docs/internal/specs/format-bar.md
+ * on first open to keep it off the boot path. Shared by `EditorToolbar.tsx`
+ * and `MarkdownSourceBar.tsx`. An empty menu has no button.
  */
 export function ToolbarInsertMenu({ items, anchorRef, press, tabIndex, tipSide }: {
   items: readonly InsertMenuItem[];

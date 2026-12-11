@@ -24,7 +24,7 @@ const LocalGraphCardLazy = lazy(() => import('./graph/LocalGraphCard').then((m) 
 /** What the panel lists for the open item (ConnectionsPill works it out). */
 export type ConnectionLists = {
   from: LocalNote[];
-  /** The open item is a file: `from` lists the notes that use it, titled "Used in" (#852). */
+  /** The open item is a file: `from` lists the notes that use it, titled "Used in". */
   usedIn: boolean;
   to: LocalNote[];
   /** Ids in `to` whose link was added from Suggested connections. */
@@ -48,12 +48,6 @@ export type RelatedWhy = { kind: 'words' | 'link' | 'tag' | 'meaning' | 'mention
 
 const WHY_ICON = { words: TextAa, link: LinkSimple, tag: Hash, meaning: Sparkle, mention: At } as const;
 
-/**
- * One item in the panel, drawn the way the list draws it: its own icon when
- * it has one, else its type's, and its color at the strength the reader
- * chose (a tinted row, or a colored icon). The tint is a background image,
- * so the hover color still shows under it.
- */
 /** How a link suggestion becomes a link (NoteEditorPane). */
 export type LinkActions = {
   /** Whether the reader placed a cursor in this note since it opened. */
@@ -66,13 +60,9 @@ export type LinkActions = {
 export type MeaningDoor = { pro: boolean; onOpen: () => void };
 
 /**
- * "Smart connections: find notes with the same meaning, with offline AI": the
- * one door to Smart connections outside Settings. It opens the Settings row.
- * "Not now" hides it in every note until the app starts again; "Don't show
- * again" hides it on this device for good, with an Undo bar that says where
- * the feature stays. It shows only while the model is off, and never in the
- * demo, which cannot download the model. The shape is ui-patterns.md section 184.
- * Spec: docs/internal/specs/related-notes.md (section 5, "Where it lives")
+ * The one door to Smart connections outside Settings (ui-patterns.md section
+ * 184). "Not now" hides it until the app starts again, "Don't show again" on
+ * this device for good. Never in the demo, which cannot download the model.
  */
 function MeaningDoorLine({ door }: { door: MeaningDoor }) {
   const { t } = useTranslation('notes');
@@ -117,11 +107,9 @@ function MeaningDoorLine({ door }: { door: MeaningDoor }) {
 const UNDO_MS = 6000;
 
 /**
- * "Hidden (n)" at the foot of Suggested connections: the notes of this note
- * marked "Not related", folded until opened, each with Restore. Restore
- * suggests the pair again on every device (dismissedSuggestions.ts).
- * The shape is ui-patterns.md section 186.
- * Spec: docs/internal/specs/related-notes.md (section 9, "Not related")
+ * "Hidden (n)" at the foot of Suggested connections: the notes marked "Not
+ * related", each with Restore, which suggests the pair again on every device
+ * (dismissedSuggestions.ts). The shape is ui-patterns.md section 186.
  */
 function NotRelatedLine({ notes, title, onRestore }: { notes: LocalNote[]; title: (n: LocalNote) => string; onRestore: (n: LocalNote) => void }) {
   const { t } = useTranslation('notes');
@@ -155,6 +143,10 @@ function NotRelatedLine({ notes, title, onRestore }: { notes: LocalNote[]; title
 /** The actions of a link suggestion row. Absent on the other groups. */
 type SuggestionActions = { link?: LinkActions; onDismiss: () => void };
 
+/**
+ * One item in the panel, drawn the way the list draws it. The tint is a
+ * background image, so the hover color still shows under it.
+ */
 function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note: LocalNote; title: string; why?: RelatedWhy; suggested?: boolean; actions?: SuggestionActions; onOpen: () => void }) {
   const { t } = useTranslation('notes');
   const { iconPaths: paths, row, icon } = useItemLook(note.id, note.tags, note.folderId);
@@ -246,7 +238,6 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
 /**
  * The open Connections panel. A file of its own, loaded the first time a
  * reader opens it: the closed pill is on every note, the panel is not.
- * Spec: docs/internal/issues/0351.md (Spec)
  */
 export function ConnectionsPanel({
   lists,
@@ -259,7 +250,6 @@ export function ConnectionsPanel({
   pinned,
   pinnedTitle,
   onTogglePin,
-  isPro,
   onOpenFullGraph,
   onHideSuggestions,
   linkActions,

@@ -14,12 +14,10 @@
  *                connection, whose rows are refused.
  *   c:inbox      the account takes no unsigned inbox row any more. Written
  *                once, never cleared.
- *                Spec: docs/internal/plans/inbox-signed-hybrid.md (section 5.2)
  * An entry is never edited in place: a new P has a new tag and a new entry,
  * and Kext never changes for an extension. This module
  * only merges and clears entries, so the settings code loads no crypto at
  * boot; opening and writing them is extensionKeyring.ts.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.1)
  */
 import {
   mergeRegisterMaps,
@@ -58,7 +56,7 @@ export function withoutEntries(keys: ExtensionKeys, names: readonly string[]): E
 
 /** Whether the logins key of this tag was retired: its entry is a tombstone
  *  (`withoutEntries`), so no app will hold it again. A tag with no entry is
- *  one not seen yet. Spec: docs/contrib/passkeys.md (section 16, finding 1) */
+ *  one not seen yet. */
 export function isRetiredLoginsKey(keys: ExtensionKeys, tag: string): boolean {
   const entry = keys[`p:${tag}`];
   return !!entry && entry.v === null;

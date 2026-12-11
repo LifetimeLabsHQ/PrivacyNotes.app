@@ -1,9 +1,8 @@
 /**
  * A plain-text attachment (`.txt`, logs, JSON, CSV, Markdown, config or code)
  * drawn as React text: in the shared viewer (with in-file search and copy),
- * and as the card preview of a Files note that holds one. Decoded on the
- * device from decrypted bytes, never parsed as HTML, so nothing executes and
- * nothing reaches the network (#1119).
+ * and as the card preview of a Files note. Decoded on the device from
+ * decrypted bytes, never parsed as HTML: nothing executes, nothing hits the network.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

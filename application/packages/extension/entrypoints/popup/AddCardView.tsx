@@ -1,17 +1,15 @@
 /**
- * Add or edit a payment card in the browser extension popup: matches the app's
- * CardForm (auto-derived name on blur, grouped & masked card number with live
- * network detection, MM/YY expiry, masked CVV, billing ZIP, custom fields,
- * notes, folder & tags, Pin toggle, and Require PIN to view).
- *
- * Add mode seals a `card` inbox row; Edit mode sends only changed fields in a
- * proven `cardedit` row (never touching app-only notes or existing custom fields).
+ * Add or edit a payment card in the extension popup, matching the app's
+ * CardForm. Add mode seals a `card` inbox row; Edit mode sends only changed
+ * fields in a proven `cardedit` row (never touching app-only notes or existing
+ * custom fields).
  */
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { INBOX_CARD_LIMITS, type CardCopyEntry } from '@notes/shared/extension';
-import { cardExpiryYear, deriveCardTitle, detectCardNetwork, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork } from '@web/cardBody';
+import { cardExpiryYear, cvvDigitsForNetwork, deriveCardTitle, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork } from '@web/cardBody';
+import { CardNetworkLabel } from '@web/CardNetworkLabel';
 import { Calendar, CreditCard, Lock, MapPin, NotePencil, Tag, User } from '@web/icons';
 import { Select } from '@web/ui/fields';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
@@ -115,7 +113,6 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
   }, [expYear]);
 
   const digits = cardNumber.replace(/\D/g, '');
-  const network = detectCardNetwork(digits);
   const tooShort = digits.length > 0 && digits.length < 13;
 
   const changed: CardEditSet = {};
@@ -243,7 +240,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
         </div>
         {digits && (
           <div className="mt-1 space-y-0.5">
-            <div className="text-meta text-pn-muted">{network || t('common:cardForm.unknownNetwork')}</div>
+            <CardNetworkLabel number={digits} unknown={t('common:cardForm.unknownNetwork')} className="text-meta text-pn-muted" />
             {tooShort && (
               <div className="text-meta text-warning">
                 {t('common:cardForm.numberTooShort', { count: digits.length, expected: expectedDigitsForNetwork(digits) })}
@@ -276,7 +273,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
               id="pn-card-cvv"
               type={showCvv ? 'text' : 'password'}
               value={cvv}
-              onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, cvvDigitsForNetwork(digits)))}
               placeholder={t('common:cardForm.cvvPlaceholder')}
               autoComplete="off"
               {...NO_TEXT_ASSIST}

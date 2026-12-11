@@ -654,6 +654,8 @@
     "appLockOff": "Bloqueja l'aplicació està desactivat - activa'l a la <tab>pestanya Bloqueig</tab> perquè aparegui la pantalla de bloqueig en obrir-la.",
     "biometricWarningTitle": "Desactiva el desbloqueig biomètric per a una protecció de coacció real",
     "biometricWarningTitlePasscode": "Desactiva el desbloqueig biomètric per a una protecció de codi d'accés de coacció real",
+    "biometricEnableTitle": "El desbloqueig biomètric salta el teu PIN de coacció",
+    "biometricEnableTitlePasscode": "El desbloqueig biomètric salta el teu codi d'accés de coacció",
     "biometricWarning": "Amb el desbloqueig biomètric activat, algú pot enfocar el dispositiu a la teva cara o prémer el teu dit per desbloquejar PrivacyNotes sense arribar mai al teu PIN de coacció.",
     "biometricWarningPasscode": "Amb el desbloqueig biomètric activat, algú pot enfocar el dispositiu a la teva cara o prémer el teu dit per desbloquejar PrivacyNotes sense arribar mai al teu codi d'accés de coacció.",
     "disableBiometrics": "Desactiva la biometria",

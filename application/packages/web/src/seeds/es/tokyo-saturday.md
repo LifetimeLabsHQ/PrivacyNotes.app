@@ -3,9 +3,9 @@ id: 7f22
 title: "Sábado: monte Fuji"
 ---
 
-Fuera del hotel a las cinco. Dos horas de tren y la ciudad simplemente desapareció.
+![El monte Fuji con nieve en la cima, enmarcado por flores de cerezo.](/onboarding/fuji.webp){width=100 cover=50}
 
-![El monte Fuji con nieve en la cima, enmarcado por flores de cerezo.](/onboarding/fuji.webp)
+Fuera del hotel a las cinco. Dos horas de tren y la ciudad simplemente desapareció.
 
 ```map
 35.3606, 138.7274

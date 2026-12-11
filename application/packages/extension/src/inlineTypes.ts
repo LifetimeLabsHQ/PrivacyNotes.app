@@ -1,13 +1,7 @@
 /**
  * Wire protocol and pure display helpers for the isolated inline autofill menu.
- * Shared across the background worker, the content script, the extension-origin
- * bridge (`inline-shell`), and the two sandboxed UI iframes (`inline-button`
- * and `inline-list`).
- *
- * Security invariant: no existing vault password or TOTP seed ever appears in
- * these payloads. Only display metadata, short-lived 6-digit codes, or a fresh
- * newly-generated candidate password cross into the sandboxed frames.
- * Spec: docs/internal/specs/inline-autofill-menu.md (sections 2 and 7)
+ * Security invariant: no existing vault password or TOTP seed appears in these
+ * payloads, only display metadata, short-lived codes, or a fresh candidate password.
  */
 
 export type InlineFieldRole = 'login' | 'totp' | 'newPassword';
@@ -304,6 +298,7 @@ export type InlineHostCommand =
   | { type: 'inline:redirectFocus'; direction: 'next' | 'prev' }
   | { type: 'inline:verifyObscured' }
   | { type: 'inline:requestRefresh' }
+  | { type: 'inline:subframeState'; showButton: boolean; listOpen: boolean }
   | { type: 'inline:subframeNonce'; nonce: string };
 
 export type NotifyFormKind = 'login' | 'signup' | 'change';

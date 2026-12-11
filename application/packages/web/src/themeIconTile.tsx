@@ -41,12 +41,10 @@ export interface ThemeTileProps {
 }
 
 /**
- * Shared full-bleed rounded squircle tile (`rx=22`, matching `NoteBoyMark`) for
- * every bespoke theme mark. Keeps sidebar logos, Settings > System > App icon,
- * native desktop icons, and `/themes` consistent as sculpted app icons.
- *
- * Pure React SVG (no DOM or storage imports) so `themes-page.ts` SSR can render
- * every icon in Node via `renderToStaticMarkup`.
+ * Full-bleed rounded squircle tile (`rx=22`, matching `NoteBoyMark`) for every
+ * bespoke theme mark, so sidebar logos, the App icon, native desktop icons and
+ * `/themes` match. Pure React SVG (no DOM or storage imports) so `themes-page.ts`
+ * SSR can render every icon in Node via `renderToStaticMarkup`.
  */
 export function ThemeTile({
   className = 'w-full h-full',

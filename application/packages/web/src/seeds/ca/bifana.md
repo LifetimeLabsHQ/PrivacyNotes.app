@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Una bifana és un entrepà portuguès de porc. Porc a talls fins, cuit a foc lent amb all, vi i cervesa, i després posat dins de pa que xucla la salsa. Aquesta és la recepta del mateix fundador de PrivacyNotes i el seu menjar preferit, per fi escrita perquè no es perdi.
+![Una bifana en un panet cruixent, amb la salsa vessant al plat.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Una bifana en un panet cruixent, amb la salsa vessant al plat.](/onboarding/bifana.webp)
+Una bifana és un entrepà portuguès de porc. Porc a talls fins, cuit a foc lent amb all, vi i cervesa, i després posat dins de pa que xucla la salsa. Aquesta és la recepta del mateix fundador de PrivacyNotes i el seu menjar preferit, per fi escrita perquè no es perdi.
 
 <p style="text-align: center"><strong>Una olla. Mitja hora aproximadament. Per a quatre persones amb gana.</strong></p>
 

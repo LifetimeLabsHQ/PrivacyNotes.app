@@ -19,7 +19,7 @@ import { hasTaskPriorityInItem } from './editorTaskPriority';
 import { stampTaskItemDone } from './editorTaskDone';
 import { taskDoneNow } from './taskDoneSyntax';
 import { COMPLETED_FOLD_META, isCompletedFoldCallout } from './calloutKeywords';
-import { triggerCheckboxEffectAt } from './checkboxConfetti';
+import { hasRunningCheckboxEffects, triggerCheckboxEffectAt, whenCheckboxEffectsIdle } from './checkboxConfetti';
 
 /**
  * Markdown autoformatting for task lists. StarterKit ships input rules for
@@ -319,12 +319,148 @@ function slideIn(dom: Node | null, rectBefore: { left: number; top: number }): A
 }
 
 /**
+ * Tracks task items checked in place whose move to the bottom / Completed fold
+ * is waiting for their completion animation to finish (GitHub #1211). Positions
+ * are mapped through every transaction so edits above them stay accurate and
+ * unchecking or deleting a pending task cancels its move automatically.
+ */
+const DEFERRED_TASK_MOVE_KEY = new PluginKey<number[]>('deferredTaskMove');
+
+type DeferredMoveController = {
+  timer: number | null;
+  unsubIdle: (() => void) | null;
+  flush: (() => void) | null;
+};
+
+const deferredMoveControllers = new WeakMap<TipTapEditor, DeferredMoveController>();
+
+function clearDeferredMoveSchedule(editor: TipTapEditor) {
+  const ctrl = deferredMoveControllers.get(editor);
+  if (!ctrl) return;
+  if (ctrl.timer !== null) {
+    clearTimeout(ctrl.timer);
+    ctrl.timer = null;
+  }
+  if (ctrl.unsubIdle) {
+    ctrl.unsubIdle();
+    ctrl.unsubIdle = null;
+  }
+}
+
+/**
+ * Returns true when checking the task at `pos` will relocate it (either to the
+ * open/done boundary in Move to bottom mode, or into a Completed fold in
+ * Grouped mode). Used to avoid scheduling a deferred flush for a no-op move.
+ */
+function willTaskMoveOnCheck(doc: ProseMirrorNode, pos: number, group: boolean): boolean {
+  if (pos < 0 || pos >= doc.content.size) return false;
+  const $pos = doc.resolve(pos);
+  const list = $pos.parent;
+  const listDepth = $pos.depth;
+  if (list.type.name !== 'taskList' || listDepth < 1) return false;
+  const listParent = $pos.node(listDepth - 1);
+  const staysInOwnList =
+    !group ||
+    listParent.type.name === 'taskItem' ||
+    listParent.type.name === 'listItem' ||
+    listParent.type.name === 'tableCell' ||
+    listParent.type.name === 'tableHeader' ||
+    (listParent.type.name === 'callout' && listParent.attrs.type === 'column') ||
+    isCompletedFold(listParent);
+
+  if (staysInOwnList) {
+    const self = $pos.index();
+    for (let i = self + 1; i < list.childCount; i++) {
+      if (!list.child(i).attrs.checked) return true;
+    }
+    return false;
+  }
+
+  // Top-level task in Grouped mode always moves into an existing or new Completed fold.
+  return true;
+}
+
+function scheduleDeferredMove(
+  editor: TipTapEditor,
+  sinkChecked: () => boolean,
+  groupChecked: () => boolean,
+  waitForEffects: boolean,
+) {
+  let ctrl = deferredMoveControllers.get(editor);
+  if (!ctrl) {
+    ctrl = { timer: null, unsubIdle: null, flush: null };
+    deferredMoveControllers.set(editor, ctrl);
+  }
+  clearDeferredMoveSchedule(editor);
+
+  const flush = () => {
+    clearDeferredMoveSchedule(editor);
+    if (editor.isDestroyed || !editor.isEditable) return;
+    const pending = DEFERRED_TASK_MOVE_KEY.getState(editor.state);
+    if (!pending || pending.length === 0) return;
+    const sink = sinkChecked();
+    const group = sink && groupChecked();
+    const tr = editor.state.tr.setMeta(DEFERRED_TASK_MOVE_KEY, { clear: true });
+    const slides: Array<{ pos: number; rectBefore: { left: number; top: number } }> = [];
+    if (sink) {
+      let remaining = [...pending];
+      while (remaining.length > 0) {
+        const pos = remaining.shift()!;
+        const n = tr.doc.nodeAt(pos);
+        if (!n || n.type.name !== 'taskItem' || !n.attrs.checked) continue;
+        let rectBefore: { left: number; top: number } | null = null;
+        try {
+          const domBefore = editor.view.nodeDOM(pos);
+          if (domBefore instanceof HTMLElement) {
+            const r = domBefore.getBoundingClientRect();
+            if (r.height > 0 || r.width > 0) rectBefore = { left: r.left, top: r.top };
+          }
+        } catch {
+          // Ignore stale DOM lookups
+        }
+        const stepBefore = tr.steps.length;
+        const result = moveTaskOnToggle(tr, pos, true, group);
+        if (tr.steps.length > stepBefore) {
+          const map = tr.mapping.slice(stepBefore);
+          for (const s of slides) s.pos = map.map(s.pos, 1);
+          if (result.movedTo !== null && rectBefore) {
+            slides.push({ pos: result.movedTo, rectBefore });
+          }
+          if (remaining.length > 0) {
+            remaining = remaining.flatMap((p) => {
+              const r = map.mapResult(p, 1);
+              return r.deleted ? [] : [r.pos];
+            });
+          }
+        }
+      }
+    }
+    editor.view.dispatch(tr);
+    for (const { pos, rectBefore } of slides) {
+      try {
+        const movedDom = editor.view.nodeDOM(pos);
+        slideIn(movedDom, rectBefore);
+      } catch {
+        // Ignore if destination is inside a collapsed or unmounted node view
+      }
+    }
+  };
+  ctrl.flush = flush;
+
+  if (waitForEffects && hasRunningCheckboxEffects()) {
+    ctrl.unsubIdle = whenCheckboxEffectsIdle(flush);
+  } else {
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    ctrl.timer = window.setTimeout(flush, reduced ? 300 : 850);
+  }
+}
+
+/**
  * Plays the tick's draw on the task that moved. ProseMirror keeps the
  * clicked item's DOM where it was and hands it to the task that slides into
  * that place, so the CSS draw runs there, on a task that was already ticked,
  * and the moved task arrives drawn. Finish the stray draw and run the same
  * one, the `.pn-task-checkbox:checked` transition, on the moved task.
- * Spec: docs/internal/design-decisions.md (Checkbox feedback)
  */
 function drawMovedTick(clicked: HTMLInputElement, moved: Node | null) {
   if (!(moved instanceof HTMLElement)) return;
@@ -890,6 +1026,50 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
           },
         },
       }),
+      new Plugin<number[]>({
+        key: DEFERRED_TASK_MOVE_KEY,
+        state: {
+          init: () => [],
+          apply: (tr, pending) => {
+            const meta = tr.getMeta(DEFERRED_TASK_MOVE_KEY) as { add?: number; clear?: boolean } | undefined;
+            if (meta?.clear) return [];
+            if (!tr.docChanged && meta?.add === undefined) return pending;
+            const next: number[] = [];
+            for (const pos of pending) {
+              const res = tr.mapping.mapResult(pos, 1);
+              if (res.deleted) continue;
+              const n = tr.doc.nodeAt(res.pos);
+              if (n?.type.name === name && n.attrs.checked && !next.includes(res.pos)) {
+                next.push(res.pos);
+              }
+            }
+            if (typeof meta?.add === 'number') {
+              const n = tr.doc.nodeAt(meta.add);
+              if (n?.type.name === name && n.attrs.checked && !next.includes(meta.add)) {
+                next.push(meta.add);
+              }
+            }
+            return next;
+          },
+        },
+        view: () => {
+          const onPageHide = () => {
+            deferredMoveControllers.get(this.editor as TipTapEditor)?.flush?.();
+          };
+          const onVisibility = () => {
+            if (document.visibilityState === 'hidden') onPageHide();
+          };
+          if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide);
+          if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+          return {
+            destroy: () => {
+              if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide);
+              if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+              clearDeferredMoveSchedule(this.editor as TipTapEditor);
+            },
+          };
+        },
+      }),
       new Plugin({
         key: new PluginKey('taskTextDrag'),
         props: {
@@ -1026,7 +1206,30 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         const { checked } = event.target as HTMLInputElement;
         if (editor.isEditable && typeof getPos === 'function') {
           const rectBefore = listItem.getBoundingClientRect();
+          const prePos = getPos();
+          const sinkNow = this.options.sinkChecked();
+          const groupNow = sinkNow && this.options.groupChecked();
+          // Unchecking a task that was still waiting in place for its completion
+          // animation should simply cancel the pending move and leave it where it is.
+          const wasPendingMove =
+            !checked &&
+            typeof prePos === 'number' &&
+            (DEFERRED_TASK_MOVE_KEY.getState(editor.state)?.includes(prePos) ?? false);
+          // Always let the completion animation finish in place before moving the
+          // task to the bottom or Completed fold (GitHub #1211), regardless of
+          // list length or viewport height. Headless/jsdom runs without layout
+          // rects keep immediate moves.
+          const edRect = (editor.view.dom as HTMLElement).getBoundingClientRect();
+          const hasLayout = edRect.height > 0 || edRect.width > 0;
+          const deferMove =
+            checked &&
+            sinkNow &&
+            hasLayout &&
+            !kanbanCardOf(listItem) &&
+            typeof prePos === 'number' &&
+            willTaskMoveOnCheck(editor.state.doc, prePos, groupNow);
           let move: TaskToggleMove = NO_MOVE;
+          let deferredPos: number | null = null;
           const chain = editor.chain();
           // Skip the focus on touch devices so toggling a checkbox doesn't
           // pop the soft keyboard (#153). The setNodeMarkup command below
@@ -1047,12 +1250,14 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
                 const donePos = completeRepeatingTaskItem(tr, position, toLocalIso(new Date()), stamp ? taskDoneNow() : null);
                 if (donePos !== null) {
                   const kanbanMoved = syncKanbanCardOnToggle(tr, donePos, true);
-                  move =
-                    kanbanMoved !== null
-                      ? { movedTo: kanbanMoved, foldedAt: null }
-                      : sink
-                        ? moveTaskOnToggle(tr, donePos, true, group)
-                        : NO_MOVE;
+                  if (kanbanMoved !== null) {
+                    move = { movedTo: kanbanMoved, foldedAt: null };
+                  } else if (sink && deferMove) {
+                    deferredPos = donePos;
+                    tr.setMeta(DEFERRED_TASK_MOVE_KEY, { add: donePos });
+                  } else if (sink) {
+                    move = moveTaskOnToggle(tr, donePos, true, group);
+                  }
                   return true;
                 }
               }
@@ -1065,26 +1270,42 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
               // Ticking writes when it was done (when enabled); unticking always clears it.
               stampTaskItemDone(tr, position, checked && stamp ? taskDoneNow() : null);
               const kanbanMoved = wasPlaceholder ? null : syncKanbanCardOnToggle(tr, position, checked);
-              move =
-                kanbanMoved !== null
-                  ? { movedTo: kanbanMoved, foldedAt: null }
-                  : sink
-                    ? moveTaskOnToggle(tr, position, checked, group)
-                    : NO_MOVE;
+              if (kanbanMoved !== null) {
+                move = { movedTo: kanbanMoved, foldedAt: null };
+              } else if (wasPendingMove) {
+                // Keep the unchecked task right where it sat; DEFERRED_TASK_MOVE_KEY drops it automatically.
+                move = NO_MOVE;
+              } else if (sink && deferMove && !wasPlaceholder) {
+                deferredPos = position;
+                tr.setMeta(DEFERRED_TASK_MOVE_KEY, { add: position });
+              } else if (sink) {
+                move = moveTaskOnToggle(tr, position, checked, group);
+              }
               return true;
             })
             .run();
-          if (move.movedTo !== null) {
-            const movedPos = move.movedTo;
-            const safeNodeDom = (pos: number): HTMLElement | null => {
-              if (editor.isDestroyed) return null;
-              try {
-                const el = editor.view.nodeDOM(pos);
-                return el instanceof HTMLElement ? el : null;
-              } catch {
-                return null;
-              }
+          const safeNodeDom = (pos: number): HTMLElement | null => {
+            if (editor.isDestroyed) return null;
+            try {
+              const el = editor.view.nodeDOM(pos);
+              return el instanceof HTMLElement ? el : null;
+            } catch {
+              return null;
+            }
+          };
+          if (deferredPos !== null) {
+            const targetPos = deferredPos;
+            const resolveDeferredRow = () => (targetPos === prePos && listItem.isConnected ? listItem : safeNodeDom(targetPos));
+            const resolveDeferredBox = () => {
+              if (targetPos === prePos && checkbox.isConnected) return checkbox;
+              const el = resolveDeferredRow();
+              if (!el) return null;
+              return el.querySelector<HTMLElement>(':scope > label > .pn-task-checkbox') ?? el;
             };
+            const effectStarted = triggerCheckboxEffectAt(resolveDeferredBox, { rowEl: resolveDeferredRow });
+            scheduleDeferredMove(editor as TipTapEditor, this.options.sinkChecked, this.options.groupChecked, effectStarted);
+          } else if (move.movedTo !== null) {
+            const movedPos = move.movedTo;
             const moved = safeNodeDom(movedPos);
             const slideAnim = slideIn(moved, rectBefore);
             if (checked) {

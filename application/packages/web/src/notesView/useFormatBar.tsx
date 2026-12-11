@@ -96,19 +96,9 @@ function useArrangement({ register, model, formatBar, mutateSettings, locked, on
 const DRAWING_BOARD = { model: DRAWING_BAR, look: DRAWING_BAR_LOOK, hiddenNote: 'notes:drawing.bar.hiddenNote' };
 
 /**
- * The format bar wiring NotesView owns: what every toolbar under it draws,
- * the door from the toolbar's gear, and the props of the board in
- * Settings > Format bar. Every move is applied to the arrangement in the
- * settings cache at the moment of the write, never to the one the board last
- * drew, so two quick moves cannot undo each other.
- *
- * Arranging is Pro. A free account still uses the whole board, on a draft:
- * the editor's bar keeps the saved layout, leaving the tab drops the draft,
- * and "Keep this layout" hands it to the upgrade window. When the account
- * turns Pro the draft is saved, so the arrangement is not lost.
- * The drawing canvas's toolbar is a second bar on the same rules, in its
- * own register (`drawing`), arranged on the tab's Drawing side.
- * Spec: docs/internal/specs/format-bar.md
+ * The format bar wiring NotesView owns: toolbar contents, the gear's door and
+ * the Settings > Format bar board props. Moves apply to the settings cache at
+ * write time, not to what the board last drew, so two quick moves cannot undo each other.
  */
 export function useFormatBar({
   formatBar,

@@ -1,12 +1,12 @@
 import { reusableCheckInForDay } from '../checkIn';
-import { journalTitle, toLocalIso, journalDatePatch, schedulePatch } from '../notesViewUtils';
+import { toLocalIso, journalDatePatch, schedulePatch } from '../notesViewUtils';
 import { activeLocale } from '../languages';
 import { createNote, updateNote, updateNoteFrom } from '../notesRepo';
 import { noteSpace } from '../spaces';
 import { type TaskPriority, withPriority } from '../taskPrioritySyntax';
 import { isFeedItemId } from '../calendarFeeds';
 import type { CalendarCreateDraft } from '../CalendarEventModal';
-import { newItemBody, makeNewItem } from '../newItem';
+import { newDateTitle, newItemBody, newJournalTitle, makeNewItem } from '../newItem';
 import { withSchedule } from '../schedule';
 import { askForRemindersOnce } from './useReminders';
 import type { RefObject } from 'react';
@@ -69,14 +69,7 @@ export function useCalendarItems(args: {
       setDrawerOpen(false);
       return;
     }
-    const title = journalTitle(
-      date,
-      userSettings.journalTitleFormat,
-      userSettings.journalTitleSuffix,
-      activeLocale(),
-      userSettings.journalTitlePattern,
-    );
-    const note = await createNote(title, '', undefined, undefined, 'journal', targetFolderId);
+    const note = await createNote(newJournalTitle(date, userSettings), '', undefined, undefined, 'journal', targetFolderId);
     const todayLocal = toLocalIso(new Date());
     // Birth timestamp again, same reason as handleNew: the stamp is ours,
     // not the user's, so it must not read as an edit. Leaving it to bump
@@ -231,7 +224,6 @@ export function useCalendarItems(args: {
       return;
     }
     // Home opens it beside its widgets, and closing it comes back to Home.
-    // Spec: docs/internal/specs/dashboard.md (section 2)
     if (view === 'dashboard') {
       void handleSelectNote(id);
       return;
@@ -242,13 +234,13 @@ export function useCalendarItems(args: {
 
   /** A note or a task list for a day, from an empty calendar day. It takes
    *  the birth stamp, as a dated journal entry does, so the date is not an
-   *  edit. Spec: docs/internal/specs/note-date.md (section 4) */
+   *  edit. */
   async function createDatedItem(type: 'note' | 'task', day: string) {
     // The open folder and tag, as the New button gives them: a note born
     // outside the filtered list would leave it, and the list would select
     // another note in its place.
     const note = await makeNewItem(
-      { title: '', body: newItemBody(type, userSettings.editorMode), tags: inheritedTags(), starred: false, type, folderId: inheritedFolderId() },
+      { title: newDateTitle(type, new Date(), userSettings), body: newItemBody(type, userSettings.editorMode), tags: inheritedTags(), starred: false, type, folderId: inheritedFolderId() },
       { patch: { trackers: { journalDate: day } }, mark: 'draft' },
     );
     await refresh();

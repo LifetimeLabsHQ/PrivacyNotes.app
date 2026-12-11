@@ -3,15 +3,15 @@ import type { CustomSnapshot } from './theme';
 import type { ThemeLogoProps } from './themeLogos';
 
 /**
- * Lazy-loaded lookup table and per-category chunk loader for built-in bespoke
- * sidebar theme marks (`communityThemes.ts`, `teamThemes.ts`).
- *
- * Lives off the boot path: Default, Cream, Slate, Sage, Soft, Navy, OLED, and
- * Note Boy never load this module. Activating any other shipped theme loads
- * this tiny router plus only the single ~7 kB chunk holding its artwork.
- * Spec: docs/contrib/community-themes.md (section 3, The sidebar icon)
+ * Lazy lookup table and chunk loader for bespoke sidebar theme marks. Off the
+ * boot path: Default, Cream, Slate, Sage, Soft, Navy, OLED and Note Boy never
+ * load it; any other theme loads it plus one ~7 kB chunk with its artwork.
  */
 const CORE_THEME_LOGOS = {
+  thegentlemen: 'The Gentlemen',
+  breakingbad0: 'Breaking Bad',
+  bettercallno: 'Better Call Notes',
+  hhm000000000: 'HHM',
   darthvader00: 'Darth Vader',
   deathstar000: 'Death Star',
   jedi00000000: 'Jedi',
@@ -27,6 +27,10 @@ const CORE_THEME_LOGOS = {
 } as const;
 
 const POP_THEME_LOGOS = {
+  feelgoodinc0: 'Feel Good Inc.',
+  hallownest00: 'Hallownest',
+  gotham000000: 'Gotham',
+  dune00000000: 'Dune',
   dracula00000: 'Dracula',
   deloreandmc1: 'DeLorean DMC-12',
   hoth00000000: 'Hoth',
@@ -44,6 +48,10 @@ const POP_THEME_LOGOS = {
 } as const;
 
 const CRAFT_THEME_LOGOS = {
+  bauhaus19190: 'Bauhaus 1919',
+  terracotta00: 'Terracotta',
+  darkside0000: 'Dark Side',
+  backrooms000: 'Backrooms',
   jackolantern: 'Jack-o-Lantern',
   candycane000: 'Candy Cane',
   marmaladesan: 'Marmalade Sandwich',
@@ -89,6 +97,21 @@ export type StudioThemeLogoId = keyof typeof STUDIO_THEME_LOGOS;
 export type LazyThemeLogoId = CoreThemeLogoId | PopThemeLogoId | CraftThemeLogoId | StudioThemeLogoId;
 export type BuiltinThemeLogoId = 'noteboy00000' | LazyThemeLogoId;
 export type ThemeLogoChunk = 'core' | 'pop' | 'craft' | 'studio';
+
+/** Every shipped lazy theme SVG mark ID across Core, Pop, Craft, and Studio. */
+export const LAZY_THEME_LOGO_IDS: readonly LazyThemeLogoId[] = [
+  ...(Object.keys(CORE_THEME_LOGOS) as CoreThemeLogoId[]),
+  ...(Object.keys(POP_THEME_LOGOS) as PopThemeLogoId[]),
+  ...(Object.keys(CRAFT_THEME_LOGOS) as CraftThemeLogoId[]),
+  ...(Object.keys(STUDIO_THEME_LOGOS) as StudioThemeLogoId[]),
+];
+
+const LAZY_THEME_LOGO_SET = new Set<string>(LAZY_THEME_LOGO_IDS);
+
+/** True when `id` is a shipped lazy theme SVG mark ID. */
+export function isLazyThemeLogoId(id: string): id is LazyThemeLogoId {
+  return LAZY_THEME_LOGO_SET.has(id);
+}
 
 const BUILTIN_THEME_LOGO_NAMES: Record<BuiltinThemeLogoId, string> = {
   noteboy00000: 'Note Boy',

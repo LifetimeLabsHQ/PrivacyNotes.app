@@ -1,0 +1,283 @@
+/* Side-by-side columns (ColumnsBlock.tsx, ColumnsControls.tsx, #647).
+   Borderless by default; optional divider, boxes, or frame borders carry
+   `data-border-style` and `--pn-col-*` tokens. Dashed guides and drag
+   handles show only while the caret sits inside the block. On narrow screens
+   they stack cleanly into one column. */
+@layer editor {
+  .pn-columns {
+    .ProseMirror & {
+      position: relative;
+      margin: 0.75em 0;
+      container: pn-columns / inline-size;
+    }
+    .ProseMirror & > .pn-columns-content > div {
+      display: grid;
+      grid-template-columns: var(--pn-cols-template, repeat(2, minmax(0, 1fr)));
+      gap: var(--pn-cols-gap, 1.25rem);
+      align-items: start;
+    }
+    .ProseMirror &[data-border-style] > .pn-columns-content > div {
+      align-items: stretch;
+    }
+    .ProseMirror &[data-border-style='divider'] .pn-columns-col {
+      position: relative;
+    }
+    .ProseMirror &[data-border-style='divider'] .pn-columns-col + .pn-columns-col::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      inset-inline-start: calc(-0.625rem - var(--pn-col-bw, 1px) / 2);
+      border-inline-start: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+      pointer-events: none;
+    }
+    .ProseMirror &[data-border-style='boxes'] .pn-columns-col {
+      padding: 10px 12px;
+      border-radius: 7px;
+      border: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+      background: var(--pn-col-bg, transparent);
+    }
+    .ProseMirror &[data-border-style='frame'] > .pn-columns-content > div {
+      border: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--pn-col-bg, transparent);
+    }
+    .ProseMirror &[data-border-style='frame'] .pn-columns-col {
+      padding: 10px 12px;
+      border-radius: 0;
+    }
+    .ProseMirror &[data-border-style='frame'] .pn-columns-col + .pn-columns-col {
+      border-inline-start: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+    }
+    /* Keep chosen divider/frame lines unobscured behind the drag pill until hovered. */
+    .ProseMirror &[data-border-style='divider'] .pn-columns-handle::before,
+    .ProseMirror &[data-border-style='frame'] .pn-columns-handle::before {
+      background: transparent;
+    }
+    @container pn-columns (max-width: 30rem) {
+      .ProseMirror & > .pn-columns-content > div {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .ProseMirror & .pn-columns-handle {
+        display: none;
+      }
+      .ProseMirror &[data-border-style='divider'] .pn-columns-col + .pn-columns-col::before {
+        top: calc(-0.625rem - var(--pn-col-bw, 1px) / 2);
+        bottom: auto;
+        inset-inline: 2px;
+        border-inline-start: 0;
+        border-top: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+      }
+      .ProseMirror &[data-border-style='frame'] .pn-columns-col + .pn-columns-col {
+        border-inline-start: 0;
+        border-top: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+      }
+    }
+  }
+  .pn-columns-col {
+    .ProseMirror & {
+      min-width: 0;
+      padding: 4px 8px;
+      border-radius: 5px;
+    }
+    .ProseMirror & > :first-child {
+      margin-top: 0;
+    }
+    .ProseMirror & > :last-child {
+      margin-bottom: 0;
+    }
+    .ProseMirror .pn-columns-active:not([data-border-style='boxes']):not([data-border-style='frame']) & {
+      /* Inset outline so it is never clipped by .ProseMirror's overflow-x: auto. */
+      outline: 1px dashed rgb(var(--pn-text) / 0.22);
+      outline-offset: -1px;
+    }
+    .ProseMirror .pn-columns-active &.pn-columns-col-active {
+      outline: 1.5px solid rgb(var(--pn-accent) / 0.65);
+      outline-offset: -1.5px;
+    }
+    .ProseMirror .pn-columns-active[data-border-style='boxes'] &.pn-columns-col-active,
+    .ProseMirror .pn-columns-active[data-border-style='frame'] &.pn-columns-col-active {
+      outline-offset: -3px;
+    }
+    /* Hide Chrome's phantom caret in sibling columns while a node (e.g. an image)
+       in the active column holds a NodeSelection (#1257). */
+    .ProseMirror-hideselection &:not(.pn-columns-col-active) {
+      caret-color: transparent;
+    }
+  }
+  .pn-columns-handle {
+    .ProseMirror & {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      transform: translateX(-50%);
+      cursor: col-resize;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      touch-action: none;
+    }
+    .ProseMirror &:dir(rtl) {
+      transform: translateX(50%);
+    }
+    .ProseMirror .pn-columns-active & {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .ProseMirror &::before {
+      content: '';
+      width: 2px;
+      height: 100%;
+      border-radius: 2px;
+      background: rgb(var(--pn-divider));
+      transition: background 0.12s ease;
+    }
+    .ProseMirror &::after {
+      content: '';
+      position: absolute;
+      width: 8px;
+      height: 20px;
+      border-radius: 4px;
+      background: rgb(var(--pn-surface-1));
+      border: 1.5px solid rgb(var(--pn-accent) / 0.7);
+    }
+    .ProseMirror &:hover::before,
+    .ProseMirror &.pn-columns-dragging::before {
+      background: rgb(var(--pn-accent));
+    }
+    .ProseMirror &:hover::after,
+    .ProseMirror &.pn-columns-dragging::after {
+      border-color: rgb(var(--pn-accent));
+    }
+  }
+  .pn-columns-drag-pill {
+    position: absolute;
+    top: -26px;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgb(var(--pn-surface-1));
+    color: rgb(var(--pn-text));
+    border: 1px solid rgb(var(--pn-divider));
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 15;
+  }
+  .pn-columns-drag-pill:dir(rtl) {
+    transform: translateX(50%);
+  }
+  .pn-columns-toolbar {
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.14);
+    flex-wrap: wrap;
+    max-width: calc(100% - 16px);
+  }
+  .pn-columns-grip {
+    cursor: grab;
+    & svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+    }
+  }
+  .pn-columns-preset-btn {
+    width: auto;
+    padding-inline: 7px;
+    gap: 5px;
+    font-size: var(--fs-meta);
+    font-weight: 500;
+  }
+  .pn-columns-preset-active {
+    background: rgb(var(--pn-accent) / 0.14);
+    color: rgb(var(--pn-accent));
+  }
+  .pn-columns-border-btn {
+    position: relative;
+  }
+  .pn-columns-border-dot {
+    position: absolute;
+    inset-inline-end: 3px;
+    bottom: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    border: 1px solid rgb(var(--pn-surface-1));
+    pointer-events: none;
+  }
+  .pn-columns-glyph {
+    display: inline-grid;
+    gap: 1.5px;
+    width: 17px;
+    height: 11px;
+    & i {
+      display: block;
+      border-radius: 1.5px;
+      background: currentColor;
+      opacity: 0.8;
+    }
+  }
+  .pn-columns-toolbar .pn-table-toolbar-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    &:hover {
+      background: transparent;
+      color: rgb(var(--pn-text-muted));
+    }
+  }
+  /* Burn viewer & non-editor HTML render of columns */
+  .pn-columns-col > :first-child {
+    margin-top: 0;
+  }
+  .pn-columns-col > :last-child {
+    margin-bottom: 0;
+  }
+  .pn-columns[data-border-style='divider'] > .pn-columns-col {
+    position: relative;
+  }
+  .pn-columns[data-border-style='divider'] > .pn-columns-col + .pn-columns-col::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    inset-inline-start: calc(-0.625rem - var(--pn-col-bw, 1px) / 2);
+    border-inline-start: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+  }
+  .pn-columns[data-border-style='boxes'] > .pn-columns-col {
+    padding: 0.65rem 0.85rem;
+    border-radius: 7px;
+    border: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+    background: var(--pn-col-bg, transparent);
+  }
+  .pn-columns[data-border-style='frame'] > .pn-columns-col {
+    padding: 0.65rem 0.85rem;
+  }
+  .pn-columns[data-border-style='frame'] > .pn-columns-col + .pn-columns-col {
+    border-inline-start: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+  }
+  @media (max-width: 560px) {
+    .pn-columns {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .pn-columns[data-border-style='divider'] > .pn-columns-col + .pn-columns-col::before {
+      top: calc(-0.625rem - var(--pn-col-bw, 1px) / 2);
+      bottom: auto;
+      inset-inline: 2px;
+      border-inline-start: 0;
+      border-top: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+    }
+    .pn-columns[data-border-style='frame'] > .pn-columns-col + .pn-columns-col {
+      border-inline-start: 0;
+      border-top: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgb(var(--pn-text) / 0.24));
+    }
+  }
+}

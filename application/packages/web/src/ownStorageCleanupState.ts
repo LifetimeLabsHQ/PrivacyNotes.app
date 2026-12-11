@@ -1,10 +1,8 @@
 /**
- * Pure Dexie `db.kv` state for Step 3 7-day copy retire (`OUR_NOTES_COPIES_KEY`)
- * and T5 orphan sweep first-sight timestamps (`STORAGE_SWEEP_SEEN_KEY`).
- *
- * Imports ONLY `./db` with zero top-level side effects. Statically imported
- * behind literal `import.meta.env.DEV` so release builds tree-shake every byte
- * (decision 8) and simulated devices keep per-device Dexie isolation.
+ * Pure Dexie `db.kv` state for the 7-day copy retire (`OUR_NOTES_COPIES_KEY`) and T5
+ * sweep first-sight times (`STORAGE_SWEEP_SEEN_KEY`). Imports ONLY `./db`, no top-level
+ * side effects; statically imported behind literal `import.meta.env.DEV` so release
+ * builds tree-shake every byte (decision 8) and simulated devices keep per-device Dexie isolation.
  */
 import { db } from './db';
 
@@ -42,10 +40,9 @@ export async function dropNotesCopyWeek(): Promise<void> {
 
 /**
  * Merge first-sight timestamps (in `serverNow`) for orphan candidate names in
- * folders whose listing succeeded. Callers pass ONLY non-live orphan candidate
- * names (`!liveRefs.has(name)`) so the stored JSON stays small. Names under
- * folders outside `succeededFolders` keep their earlier timestamps so a failed
- * shard listing never resets T5 clocks.
+ * folders whose listing succeeded. Callers pass ONLY non-live orphan names
+ * (`!liveRefs.has(name)`) so the stored JSON stays small. Other folders keep
+ * their earlier timestamps so a failed shard listing never resets T5 clocks.
  */
 export async function mergeSweepFirstSeen(
   pubkey: string,

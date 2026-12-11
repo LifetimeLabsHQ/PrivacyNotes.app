@@ -15,8 +15,8 @@ import { DEMO_SCREENSHOTS } from './src/demoScreenshots.ts';
 // The downloadable files live in public/marketing/brand/ ON PURPOSE: the
 // app build's pn-strip-marketing-assets plugin deletes dist/marketing/
 // from native binaries, so the assets ride that gate automatically and
-// never ship in a DMG/APK. Spec: docs/contrib/bundle-size.md (static site out
-// of the app payload). This page plugin itself sits in the isAppBuild
+// never ship in a DMG/APK.
+// This page plugin itself sits in the isAppBuild
 // exclusion list in vite.config.ts like the other static pages.
 //
 // The page ships zero inline scripts (CSP allows style-src 'unsafe-inline'
@@ -29,7 +29,7 @@ import { DEMO_SCREENSHOTS } from './src/demoScreenshots.ts';
 // Fold Blue #4F6BD5, on light and on dark backgrounds, and "Notes" is always
 // ink, #0A0A0A on light, #FFFFFF on dark. The icon never changes between the
 // light and dark lockups; only the ink half adapts. Two-tone lives only in
-// the logo, never in running text. Spec: docs/internal/design-decisions.md (brand kit)
+// the logo, never in running text.
 
 const M = '/marketing';
 const B = `${M}/brand`;
@@ -67,7 +67,6 @@ const LOCKUPS: Card[] = [
 // the check badge and the two blues carry the recognition. The file stays
 // SQUARE with the fold in its top-right corner, because the circular mask cuts
 // that corner into a folded circle, which is why one file serves both shapes.
-// Spec: docs/internal/design-decisions.md (social avatar)
 const ICONS: Card[] = [
   { file: 'privacynotes-icon-color', title: 'Icon, light and dark', tile: 'light', kind: 'icon', png: '1024 x 1024' },
   {
@@ -190,7 +189,7 @@ ${rows}
 /**
  * The product name with its required two-tone split, for use in the page's
  * own prose. A brand page that spells its own name in flat text is arguing
- * against itself. Spec: docs/internal/design-decisions.md (brand spelling).
+ * against itself.
  *
  * Deliberately NOT applied to three kinds of text: the copy-ready
  * description blocks (they are verbatim strings, and coloring half a string
@@ -212,7 +211,6 @@ const FACTS: Array<[string, string]> = [
   // A platform list is a dated claim, and this row, the homepage downloads
   // availability line, the /help platforms answer and the JSON-LD in
   // marketing-shell.ts all carry their own copy of it. Change them together;
-  // docs/internal/mobile-release-status.md keeps the list.
   ['Platforms', 'Web, macOS, Windows, Linux, iOS, Android'],
   ['Stack', 'React + TypeScript, local-first storage'],
   ['Source', 'Open source: <a href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app" target="_blank" rel="noopener noreferrer">github.com/LifetimeLabsHQ/PrivacyNotes.app</a>'],

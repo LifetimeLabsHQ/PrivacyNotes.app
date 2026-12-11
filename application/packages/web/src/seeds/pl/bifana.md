@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana to portugalska kanapka z wieprzowiną. Cienko krojona wieprzowina, duszona w czosnku, winie i piwie, a potem włożona w pieczywo, które wchłania sos. To własny przepis założyciela PrivacyNotes i jego ulubione jedzenie, wreszcie spisane, żeby nie przepadło.
+![Bifana w chrupiącej bułce, z sosem spływającym na talerz.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Bifana w chrupiącej bułce, z sosem spływającym na talerz.](/onboarding/bifana.webp)
+Bifana to portugalska kanapka z wieprzowiną. Cienko krojona wieprzowina, duszona w czosnku, winie i piwie, a potem włożona w pieczywo, które wchłania sos. To własny przepis założyciela PrivacyNotes i jego ulubione jedzenie, wreszcie spisane, żeby nie przepadło.
 
 <p style="text-align: center"><strong>Jeden garnek. Jakieś pół godziny. Wystarczy dla czterech głodnych osób.</strong></p>
 

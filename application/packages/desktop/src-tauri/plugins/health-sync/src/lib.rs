@@ -3,7 +3,6 @@
 //! Declares zero webview commands (`build.rs` passes `&[]`): only `src/health_sync.rs`
 //! calls these methods from Rust after checking `main_only(&window)` and validating
 //! arguments and outputs. Rejections are mapped onto a fixed set of error codes.
-//! Spec: docs/internal/plans/health-sync.md (sections 5.1, 5.2)
 
 use serde::{Deserialize, Serialize};
 use tauri::{

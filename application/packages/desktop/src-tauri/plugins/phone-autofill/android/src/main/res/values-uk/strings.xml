@@ -46,6 +46,10 @@
     <string name="pn_af_config_title">Автозаповнення PrivacyNotes</string>
     <string name="pn_af_config_body">Керуйте автозаповненням на телефоні, біометрією та підказками над клавіатурою в PrivacyNotes &gt; Налаштування &gt; Автозаповнення на телефоні.</string>
     <string name="pn_af_biometric_prompt_reason">Розблокуйте PrivacyNotes, щоб заповнити облікові дані</string>
+    <string name="pn_af_cxp_export_account_sub">Збережені логіни та ключі доступу</string>
+    <string name="pn_af_cxp_export_title">Експортувати в {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Розблокуйте PrivacyNotes, щоб надіслати збережені логіни та ключі доступу в {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Розблокувати й експортувати</string>
     <string name="pn_af_wrong_passcode_remaining_few">Неправильний код доступу - залишилося {{count}} спроби</string>
     <string name="pn_af_wrong_pin_remaining_few">Неправильний PIN - залишилося {{count}} спроби</string>
     <string name="pn_af_title">PrivacyNotes</string>

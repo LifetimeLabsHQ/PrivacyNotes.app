@@ -33,7 +33,7 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también. Una tarjeta se convierte en una tarjeta, y una nota segura o una identidad en una nota. Las etiquetas siguen siendo etiquetas, también las anidadas, los favoritos llegan fijados y los elementos archivados van al archivo. Los archivos adjuntos se quedan fuera: guárdalos desde 1Password y adjúntalos aquí.",
+            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también. Una tarjeta se convierte en una tarjeta, una identidad en una identidad y un router inalámbrico en una red Wi-Fi. Una nota segura, o cualquier otro elemento como un pasaporte, se convierte en una nota. Las etiquetas siguen siendo etiquetas, también las anidadas, los favoritos llegan fijados y los elementos archivados van al archivo. Los archivos adjuntos se quedan fuera: guárdalos desde 1Password y adjúntalos aquí.",
             "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Exporta tu bóveda de Bitwarden",
       "metaTitle": "Exportar una bóveda de Bitwarden - PrivacyNotes",
-      "lead": "Bitwarden exporta tu bóveda entera en un solo archivo .json sin cifrar, o en un .zip con tus adjuntos, y PrivacyNotes archiva cada elemento en su sitio: inicios de sesión, tarjetas, claves SSH y notas seguras.",
+      "lead": "Bitwarden exporta tu bóveda entera en un solo archivo .json sin cifrar, o en un .zip con tus adjuntos, y PrivacyNotes archiva cada elemento en su sitio: inicios de sesión, tarjetas, identidades, claves SSH y notas seguras.",
       "sections": [
         {
           "h": "Exporta tu bóveda desde Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Los inicios de sesión se vuelven [entradas de inicio de sesión de la Bóveda](/es/help/vault) (con el icono de su sitio), las tarjetas entradas de tarjeta, las claves SSH entradas de clave SSH, y las notas seguras más las identidades llegan como notas legibles. Las carpetas de Bitwarden se vuelven etiquetas, y los favoritos llegan con estrella. Las claves de autenticación (TOTP) también vienen, así que [tus códigos 2FA siguen funcionando](/es/help/vault-totp), y también las passkeys que guardaste en Bitwarden. Desde un .zip, cada adjunto llega a su elemento.",
-            "El archivo exportado contiene tus contraseñas en claro, así que impórtalo, verifica que llegó todo y luego borra el archivo a conciencia. Dentro de PrivacyNotes todo vuelve a estar cifrado, en tu dispositivo y de camino al servidor."
+            "Los inicios de sesión se convierten en [entradas de inicio de sesión de la Bóveda](/es/help/vault) (con el icono de su sitio), las tarjetas en entradas de tarjeta, las identidades en entradas de identidad, las claves SSH en entradas de clave SSH, y las notas seguras llegan como notas legibles. Las carpetas de Bitwarden se convierten en etiquetas, y los favoritos llegan con estrella. Las claves de autenticación (TOTP) también vienen, así que [tus códigos 2FA siguen funcionando](/es/help/vault-totp), y también las passkeys que guardaste en Bitwarden. Desde un .zip, cada adjunto llega a su elemento.",
+            "El archivo exportado contiene tus contraseñas en claro, así que impórtalo, verifica que llegó todo y luego borra el archivo a conciencia. Dentro de PrivacyNotes, tus inicios de sesión están cifrados en tu dispositivo."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también. Una tarjeta se convierte en una tarjeta, y una nota segura o una identidad en una nota. Las carpetas se convierten en etiquetas, también las anidadas, los favoritos llegan fijados y los elementos archivados van al archivo. Los elementos de la papelera de Enpass y los archivos adjuntos se quedan fuera.",
+            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también. Una tarjeta se convierte en una tarjeta, una identidad en una identidad, y una nota segura o cualquier otro elemento en una nota. Las carpetas se convierten en etiquetas, también las anidadas, los favoritos llegan fijados y los elementos archivados van al archivo. Los elementos de la papelera de Enpass y los archivos adjuntos se quedan fuera.",
             "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Borra el archivo exportado cuando termines: son tus contraseñas en texto plano",
           "p": [
-            "En el .csv exportado no hay nada cifrado, llegue dentro de un .zip o no. Quien lo abra lee todas las contraseñas que has guardado, así que guárdalo en tu propio equipo, impórtalo, comprueba que ha llegado todo y luego borra el archivo y vacía la papelera. Dentro de PrivacyNotes vuelve a estar cifrado, en tu dispositivo y de camino al servidor."
+            "En el .csv exportado no hay nada cifrado, llegue dentro de un .zip o no. Quien lo abra lee todas las contraseñas que has guardado, así que guárdalo en tu propio equipo, impórtalo, comprueba que ha llegado todo y luego borra el archivo y vacía la papelera. Dentro de PrivacyNotes, tus inicios de sesión están cifrados en tu dispositivo."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Exporta tu bóveda de LastPass",
       "metaTitle": "Cómo exportar tu bóveda de LastPass - PrivacyNotes",
-      "lead": "LastPass exporta tu bóveda como un único archivo .csv, y PrivacyNotes convierte sus contraseñas en inicios de sesión y sus notas seguras en notas o tarjetas.",
+      "lead": "LastPass exporta tu bóveda como un único archivo .csv, y PrivacyNotes convierte sus contraseñas en inicios de sesión y sus notas seguras en notas, tarjetas o redes Wi-Fi.",
       "sections": [
         {
           "h": "Exporta desde LastPass",
@@ -1202,8 +1202,8 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada contraseña se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp). Una nota segura se convierte en una nota, y una nota de tarjeta de pago en una tarjeta. Las carpetas se convierten en etiquetas, también las anidadas, y los favoritos llegan fijados. El archivo no tiene fechas, así que cada elemento toma el día en que lo importas.",
-            "La exportación contiene tus contraseñas en texto plano. Impórtalas, comprueba que llegó todo y luego borra el archivo."
+            "Cada contraseña se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp). Una nota segura se convierte en una nota, una nota de tarjeta de pago en una tarjeta y una nota de contraseña de Wi-Fi en una red Wi-Fi. Las carpetas se convierten en etiquetas, también las anidadas, y los favoritos llegan fijados. El archivo no tiene fechas, así que cada elemento toma el día en que lo importas.",
+            "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
       ]
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Exporta tu bóveda de mSecure",
       "metaTitle": "Cómo exportar tu bóveda de mSecure - PrivacyNotes",
-      "lead": "mSecure exporta tus registros como un único archivo .csv desde su app de escritorio, y PrivacyNotes los convierte en inicios de sesión, tarjetas y notas de la Bóveda, campos personalizados incluidos.",
+      "lead": "mSecure exporta tus registros como un único archivo .csv desde su app de escritorio, y PrivacyNotes los convierte en inicios de sesión de la Bóveda, tarjetas, identidades, redes Wi-Fi y notas, campos personalizados incluidos.",
       "sections": [
         {
           "h": "Exporta desde mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también, con sus nombres. Un campo secreto, como un PIN o un código de recuperación, sigue oculto. Una tarjeta se convierte en una tarjeta. Una nota segura se convierte en una nota, y los demás tipos de registro, como una identidad o una cuenta bancaria, se convierten en notas que enumeran sus campos, etiquetadas con el tipo de registro. Tus etiquetas siguen siendo etiquetas. El archivo no tiene fechas ni favoritos, así que cada elemento toma el día en que lo importas.",
+            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp), y sus sitios web adicionales y campos personalizados llegan también, con sus nombres. Un campo secreto, como un PIN o un código de recuperación, sigue oculto. Una tarjeta se convierte en una tarjeta, una identidad en una identidad y un registro de Wi-Fi o de router en una red Wi-Fi. Una nota segura se convierte en una nota, y los demás tipos de registro, como una cuenta bancaria, se convierten en notas que enumeran sus campos, etiquetadas con el tipo de registro. Tus etiquetas siguen siendo etiquetas. El archivo no tiene fechas ni favoritos, así que cada elemento toma el día en que lo importas.",
             "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
@@ -1250,8 +1250,8 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada contraseña se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con sus sitios web adicionales y sus campos personalizados, un campo oculto sigue oculto. Las notas llegan como notas, las tarjetas como tarjetas y la información personal como una nota con cada dato en su propia línea. La carpeta de cada elemento se convierte en una etiqueta. El archivo solo nombra la carpeta en la que está un elemento, no las carpetas que hay por encima.",
-            "En el plan gratuito NordPass no guarda claves 2FA, así que el archivo no tiene ninguna. La exportación contiene tus contraseñas en texto plano. Impórtalas, comprueba que llegó todo y luego borra el archivo."
+            "Cada contraseña se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con sus sitios web adicionales y sus campos personalizados, y un campo oculto sigue oculto. Las notas llegan como notas, las tarjetas como tarjetas y la información personal como una identidad. La carpeta de cada elemento se convierte en una etiqueta. El archivo solo nombra la carpeta en la que está un elemento, no las carpetas que hay por encima.",
+            "En el plan gratuito NordPass no guarda claves 2FA, así que el archivo no tiene ninguna. La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
       ]
@@ -1273,14 +1273,14 @@
         {
           "h": "Elige ZIP, no el cifrado con PGP",
           "p": [
-            "El archivo cifrado con PGP está bloqueado con tu frase de contraseña, así que PrivacyNotes no puede leerlo, y la importación te lo dice. El .csv también sirve, pero no tiene campos personalizados."
+            "El archivo cifrado con PGP está bloqueado con tu frase de contraseña, así que PrivacyNotes no puede leerlo, y la importación te lo dice. El .csv también sirve, pero no tiene campos personalizados ni passkeys."
           ]
         },
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con sus sitios web adicionales, campos personalizados y fechas. Su clave 2FA también llega, así que [tus códigos siguen funcionando](/es/help/vault-totp). Cuando un elemento tiene correo y usuario, el usuario pasa al inicio de sesión y el correo se convierte en un campo. Las notas llegan como notas, las tarjetas como tarjetas y las identidades como notas con cada dato en su propia línea. Cada alias de hide-my-email se convierte en una nota con su dirección, así conservas la lista de qué dirección diste a cada sitio; Proton sigue reenviando su correo mientras tu cuenta de Proton esté abierta. Con más de una bóveda, cada bóveda se convierte en una etiqueta. Los elementos de la papelera se quedan fuera.",
-            "La exportación contiene tus contraseñas en texto plano. Impórtalas, comprueba que llegó todo y luego borra el archivo."
+            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con sus sitios web adicionales, campos personalizados y fechas. Su clave 2FA también llega, así que [tus códigos siguen funcionando](/es/help/vault-totp), y también las passkeys que guardaste en Proton Pass. Cuando un elemento tiene correo y usuario, el usuario pasa al inicio de sesión y el correo se convierte en un campo. Las notas llegan como notas, las tarjetas como tarjetas, las identidades como identidades, las claves SSH como claves SSH y las redes Wi-Fi como redes Wi-Fi. Cada alias de hide-my-email se convierte en una nota con su dirección, así conservas la lista de qué dirección diste a cada sitio; Proton sigue reenviando su correo mientras tu cuenta de Proton esté abierta. Con más de una bóveda, cada bóveda se convierte en una etiqueta. Los elementos de la papelera se quedan fuera.",
+            "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }
       ]
@@ -1338,7 +1338,7 @@
         {
           "h": "Dónde aterriza cada cosa",
           "p": [
-            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp). Una nota segura se convierte en una nota y una tarjeta de pago en una tarjeta. Los documentos de identidad y la información personal se convierten en notas con sus datos. Las categorías se convierten en etiquetas, también las anidadas. Dashlane guarda un solo sitio web por inicio de sesión, así que un segundo sitio web no está en el archivo.",
+            "Cada inicio de sesión se convierte en un [inicio de sesión de la Bóveda](/es/help/vault) con su clave 2FA, así que [tus códigos siguen funcionando](/es/help/vault-totp). Una nota segura se convierte en una nota y una tarjeta de pago en una tarjeta. Un nombre de tu información personal se convierte en una identidad, y los documentos de identidad y otra información personal, como una dirección, se convierten en notas con sus datos. Las categorías se convierten en etiquetas, también las anidadas. Dashlane guarda un solo sitio web por inicio de sesión, así que un segundo sitio web no está en el archivo.",
             "La exportación contiene tus contraseñas en texto plano. Impórtala, comprueba que llegó todo y luego borra el archivo."
           ]
         }

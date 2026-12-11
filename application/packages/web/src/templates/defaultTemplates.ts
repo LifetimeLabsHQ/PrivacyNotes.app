@@ -1,11 +1,7 @@
 /**
- * Per-type default templates: one stamped register per target type
- * (`note`, `task`, `journal`, `event`) kept in synced `UserSettings.defaultTemplates`.
- *
- * Storing the default in a synced `RegisterMap` rather than a boolean on each
- * template note prevents concurrent edits on two devices from producing two
- * simultaneous defaults for the same type.
- * Spec: docs/internal/specs/templates.md (section 2.3)
+ * Per-type default templates: one stamped register per target type, in synced
+ * `UserSettings.defaultTemplates`. A register map, not a flag on each template
+ * note, so two devices cannot end up with two defaults for one type.
  */
 import {
   mergeRegisterMaps,

@@ -1,9 +1,6 @@
 /**
- * Central pricing constants.
- * Update HERE when prices change - all UI references import from this file.
- *
- * Server-side mirrors (require manual migration / edge-function redeploy):
- *   - quota_limits_for_pubkey(): 50 MB / 10k items free, 1 GB / 100k items Pro (schema.sql, migrations 0182, 0204)
+ * Central pricing constants; UI imports them from here. Server mirrors (manual migration or redeploy):
+ *   - quota_limits_for_pubkey(): 50 MB / 10k items free, 1 GB / 100k items Pro (schema.sql)
  *   - admin_dashboard_overview(): early_supporters < threshold, remaining = limit - count
  *   - paddle-webhook/index.ts: ?? PRO_PRICE_CENTS fallback
  */
@@ -13,8 +10,7 @@ export const EARLY_PRICE = 48;
 export const EARLY_SUPPORTER_LIMIT = 480;
 export const STORAGE_ADDON_PRICE = 18;     // starting yearly add-on price (+10 GB)
 
-/** End of Early Adopter pricing (2027-01-01 00:00:00 UTC). Pro moves from $48 to $89. */
-// Spec: docs/internal/plans/storage-pricing.md (2026-11-27)
+/** End of Early Adopter pricing (UTC midnight, 1 January 2027). Pro moves from $48 to $89. */
 export const EARLY_PRICE_ENDS_AT = Date.UTC(2027, 0, 1, 0, 0, 0);
 
 /** Whole days left before Early Adopter pricing ends, or null once passed. */
@@ -25,9 +21,8 @@ export function earlyPriceDaysLeft(nowMs = Date.now()): number | null {
 }
 
 /** Accounts granted Pro strictly before this UTC instant bought under the 500 MB base and received the free upgrade to 1 GB. */
-// Spec: docs/internal/plans/storage-pricing.md (2026-11-27)
 export const PRO_1GB_UPGRADE_CUTOFF = Date.UTC(2026, 11, 2, 0, 0, 0);
-/** Auto-hide the one-time 500 MB -> 1 GB upgrade banner after 3 months (2027-03-01 00:00:00 UTC). */
+/** Auto-hide the one-time 500 MB -> 1 GB upgrade banner after 3 months. */
 export const PRO_1GB_BANNER_ENDS_AT = Date.UTC(2027, 2, 1, 0, 0, 0);
 
 /** True when an existing Pro account (granted before the 1 GB rollout) should see the free-upgrade banner. */
@@ -39,20 +34,17 @@ export function isPro1GbUpgradeBannerActive(proCreatedAt: string | null | undefi
 }
 
 /** Decimal SI storage bases (1 GB = 1,000,000,000 bytes). */
-// Spec: docs/internal/pro-features.md (Free: 50 MB, Pro: 1 GB combined)
 export const FREE_BASE_STORAGE_BYTES = 50_000_000;
 export const PRO_BASE_STORAGE_GB = 1;
 export const PRO_BASE_STORAGE_BYTES = PRO_BASE_STORAGE_GB * 1_000_000_000;
 
 /** Live synced item count ceilings per tier (Trash included). */
-// Spec: docs/internal/pro-features.md (Free: 10,000 items; Pro: 100,000 items)
 export const FREE_MAX_NOTES = 10_000;
 export const PRO_MAX_NOTES = 100_000;
 
 /**
  * Storage add-on packages. Pro-only, recurring yearly, additive to the
  * 1 GB Pro base. Bigger packages carry a built-in volume discount.
- * Spec: docs/internal/plans/storage-pricing.md (2026-12-01)
  */
 export type StoragePackage = { gb: number; pricePerYear: number };
 export const STORAGE_PACKAGES: StoragePackage[] = [
@@ -64,20 +56,13 @@ export const STORAGE_PACKAGES: StoragePackage[] = [
 /**
  * The years the homepage price calculator sets the yearly fees of other apps
  * against the one-time Pro price.
- * Spec: docs/internal/design/patterns/151-160.md section 154
  */
 export const COMPARE_YEARS = 5;
 
 /**
- * The apps the homepage price calculator offers, by the pillar or feature
- * of ours each one stands in for: popular apps sold as a subscription only
- * (no one-time purchases, nothing under about $25 a year). `perYear` is the
- * USD price for one person on annual billing; `on` ticks it at the start, one
- * typical app per group at most (the calculator allows one per group). Read from each app's pricing page (or a
- * dated snapshot of it) on STACK_CHECKED; where sources disagree, the lower
- * regular price, never a first-year promo. Prices move, so re-check them
- * before a release that shows this list. Brand names, not translated.
- * Spec: docs/internal/design/patterns/151-160.md section 154
+ * Subscription-only apps the homepage calculator offers, per group. `perYear` is
+ * USD for one person billed annually; `on` ticks it at start (one per group).
+ * Price: the vendor page on STACK_CHECKED; the lower regular price if sources differ.
  */
 export const STACK_CHECKED = '2026-12-01';
 export type StackApp = { name: string; perYear: number; on: boolean };
@@ -124,5 +109,4 @@ export const STACK_GROUPS: readonly { key: string; apps: readonly StackApp[] }[]
 ];
 
 /** Pro full price in cents - used to detect early supporters (amount_cents < this). */
-// Spec: docs/internal/design-decisions.md (Pro full price = $89 = 8900 cents)
 export const PRO_PRICE_CENTS = PRO_PRICE * 100;

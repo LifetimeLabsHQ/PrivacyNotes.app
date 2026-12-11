@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { customHabitsNow, habitLabel } from './habitList';
 import i18n from './i18n';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS } from './schedule';
@@ -38,24 +39,26 @@ export function waterText(glasses: number, unit: WaterUnit = 'glasses'): string 
     : `${shown} ${i18n.t(`trackers:units.water.${unit}`)}`;
 }
 
-/** Sleep, stored in decimal hours, the way a clock reads it: "7h 37m",
- *  "8h". A night is hours and minutes, never a fraction (GitHub #792). */
-export function sleepHoursText(hours: number): string {
-  const { h, m } = splitSleepHours(hours);
-  return m === 0
-    ? `${h}${i18n.t('trackers:units.hoursSuffix')}`
-    : i18n.t('trackers:units.hoursMinutes', { h, m });
+/** A length of time stored in decimal hours (a night of sleep, a Duration
+ *  tracker), the way a clock reads it: "7h 37m", "8h", "25m". Hours and
+ *  minutes, never a fraction. `t` is the language of
+ *  the page that shows it; the app's own by default. */
+export function hoursText(hours: number, t: TFunction = i18n.t): string {
+  const { h, m } = splitHours(hours);
+  if (m === 0) return `${h}${t('trackers:units.hoursSuffix')}`;
+  if (h === 0) return `${m}${t('trackers:units.minutesSuffix')}`;
+  return t('trackers:units.hoursMinutes', { h, m });
 }
 
 /** Decimal hours as whole hours and minutes: 7.6167 is 7 and 37. */
-export function splitSleepHours(hours: number): { h: number; m: number } {
+export function splitHours(hours: number): { h: number; m: number } {
   const total = Math.round(Math.max(0, hours) * 60);
   return { h: Math.floor(total / 60), m: total % 60 };
 }
 
 /** Hours and minutes as the stored decimal hours, to the minute: 7 and 37
  *  is 7.6167, which reads back as 7 and 37. */
-export function joinSleepHours(h: number, m: number): number {
+export function joinHours(h: number, m: number): number {
   return Math.round(((h * 60 + m) / 60) * 10000) / 10000;
 }
 
@@ -74,25 +77,10 @@ export function bloodGlucoseText(mgdL: number, unit: BloodGlucoseUnit = 'mgdL'):
 }
 
 /**
- * Journal tracker values as readable label/value pairs, for the export
- * formats a person READS rather than re-imports (HTML, print).
- *
- * Two rules that differ from `TrackerPills.tsx`, and both are deliberate:
- *
- *  1. **Every value that was recorded is listed, not just the pills that
- *     happen to be switched on.** The pill row is a view preference; an
- *     export is the data. Filtering an export through `activeBuiltins`
- *     would silently drop numbers the user had logged, which is the same
- *     class of bug as omitting trackers altogether.
- *  2. Nothing here is interactive, so no colours, icons or ordering by
- *     pill layout. Order is fixed and reads like a day: how it felt, how
- *     it slept, what the body did, then the counts.
- *
- * The machine-readable copy lives in the markdown front-matter instead
- * (`noteMarkdown.ts`), which is what an import reads back. This is the
- * human half of the same data, so the two must not be confused: changing
- * a label here cannot break a round trip, and changing the front-matter
- * grammar cannot change what a printed page says.
+ * Journal tracker values as readable label/value pairs, for the export formats a person READS rather than
+ * re-imports (HTML, print). Every recorded value is listed, not just the pills switched on: the pill row is
+ * a view preference, an export is the data. The machine-readable copy is the markdown front-matter
+ * (`noteMarkdown.ts`), so a label here cannot break a round trip. Order is fixed and reads like a day.
  */
 
 export interface TrackerRow {
@@ -120,10 +108,7 @@ function isSleep(v: unknown): v is SleepValue {
 }
 
 /**
- * Build the rows. Returns an empty array when the entry has nothing
- * recorded, so callers can skip the whole section rather than print a
- * heading over nothing.
- *
+ * Build the rows. Returns an empty array when the entry has nothing recorded, so callers can skip the section.
  * `weight` is stored in kilograms, `water` in glasses and `caffeine` in cups,
  * so a caller that reads a person's own units passes them here. A unit left
  * out prints the stored number as it is.
@@ -177,7 +162,7 @@ export function trackerRows(
 
   if (isSleep(d.sleep)) {
     const quality = d.sleep.quality ? t(`sleep.quality.${d.sleep.quality}`) : null;
-    const hours = d.sleep.hours != null ? sleepHoursText(d.sleep.hours) : null;
+    const hours = d.sleep.hours != null ? hoursText(d.sleep.hours) : null;
     add('sleep', quality && hours ? `${quality} (${hours})` : (quality ?? hours));
   }
 
@@ -215,6 +200,7 @@ export function trackerRows(
     let value: string;
     if (typeof v === 'boolean') value = v ? t('custom.yes') : t('custom.no');
     else if (typeof v === 'number' && (tpl?.type === 'pair' || entry.value2 !== undefined)) value = pairText(v, entry.value2, tpl?.unit);
+    else if (typeof v === 'number' && tpl?.type === 'duration') value = hoursText(v);
     else if (tpl?.type === 'scale10') value = `${v}/10`;
     else if (tpl?.type === 'scale5') value = `${v}/5`;
     else value = String(v);

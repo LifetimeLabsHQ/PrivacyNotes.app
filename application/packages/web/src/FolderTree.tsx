@@ -30,11 +30,8 @@ import {
 } from './icons';
 
 /**
- * Nested folder tree for the sidebar's Folders browse mode (Pro).
- *
- * The tree itself - carets, guide lines, indent, the tinted expanded
- * branch, drag to reorder - lives in `FolderTreeView`, which the Move
- * dialog renders too. This file owns what only the sidebar has: the
+ * The sidebar's Folders tree (Pro). Carets, indent and drag live in
+ * `FolderTreeView`, which the Move dialog renders too. This file owns the
  * direct-member count, the "..." row menu, the inline create and rename
  * inputs, the Pro lock, the Unfiled row and the New folder button.
  */
@@ -89,13 +86,11 @@ export interface FolderTreeProps {
   /** A dragged list item files into a folder, or out of one on Unfiled.
    *  The rail's list runs the drop and names the row the pointer is over. */
   itemDrop?: FolderTreeViewProps['itemDrop'];
-  /** The root folder menu's move-to-space item for a folder, while spaces are on.
-   *  Spec: docs/internal/specs/spaces.md */
+  /** The root folder menu's move-to-space item for a folder, while spaces are on. */
   spaceMove?: (id: string) => { label: React.ReactNode; icon: React.ReactNode; run: () => void } | undefined;
   emptyText?: string;
   /** Home's "Show on Home" row: whether a widget shows the folder, and the
-   *  toggle. Absent while the layout cannot be written.
-   *  Spec: docs/internal/specs/dashboard.md (section 6) */
+   *  toggle. Absent while the layout cannot be written. */
   home?: { has: (id: string) => boolean; toggle: (id: string) => void };
   /** Sibling sort (persisted per-device in NotesView, like tag sort). */
   sortField: FolderSortField;
@@ -356,8 +351,7 @@ export function FolderTree({
            places you go, this is a thing you make, and the old plain row
            read as one more folder. Same FolderPlus mark as the folder
            picker's own "New folder" button, kept quiet until hover so the
-           rail stays calm.
-           Spec: docs/internal/design/ui-patterns.md (section 76) */
+           rail stays calm. */
         <DashedAddButton
           tabIndex={mobileTabIndex}
           icon={<FolderPlus className="shrink-0 text-pn-muted" aria-hidden="true" />}

@@ -5,7 +5,6 @@
  * image enhancement"), then snaps to A4 or Letter when it is close. The
  * page is never longer than `maxPx`: the caller passes IMAGE_FIT_PX, the
  * size of a stored picture, so this file stays free of app imports.
- * Spec: docs/internal/specs/plugins-scan.md (section 2)
  */
 import type { Point, Quad, Rgba } from './pageCorners';
 

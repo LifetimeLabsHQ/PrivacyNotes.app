@@ -20,7 +20,6 @@
 //! default at install time or at launch, unlike the `privacynotes://` scheme
 //! registration in lib.rs: a scheme nobody else wants is not a hijack, and a
 //! Markdown association taken from Obsidian or VS Code very much is.
-//! Spec: docs/internal/specs/markdown-folder.md (section 11)
 
 /// What the frontend needs to render the control. Four fields rather than a
 /// boolean because "we are not the default" splits into cases that want
@@ -114,7 +113,6 @@ pub fn claim(app: &tauri::AppHandle) -> Result<(), String> {
 /// offered: `text/plain` is the type of every README, log and config file, and
 /// the plain-text claim on macOS takes extensionless text files too, which the
 /// UI says in so many words.
-// Spec: docs/internal/specs/default-app-settings.md (section 6)
 pub fn text_status(app: &tauri::AppHandle) -> Option<AssocStatus> {
     #[cfg(target_os = "macos")]
     return Some(apple::status(app, apple::PLAIN_TEXT_UTI));
@@ -252,7 +250,6 @@ mod apple {
     /// handler of this role, and Get Info > Change All writes it. A claim of
     /// the Editor role alone leaves the double-click with whichever app holds
     /// All, while Finder's "Open With" menu labels us "(default)".
-    // Spec: docs/internal/specs/default-app-settings.md (section 5.1)
     const LS_ROLES_ALL: u32 = 0xFFFF_FFFF;
     /// `kLSRolesEditor` (0x4). Read only, to find a Mac where an Editor-role
     /// claim already names us: there a claim of All is skipped without a
@@ -273,7 +270,6 @@ mod apple {
     /// UTIs on most systems, so they stay openable through
     /// `CFBundleTypeExtensions` but cannot have a default set - which is why the
     /// UI says "Markdown files" and never enumerates four extensions.
-    // Spec: docs/internal/specs/markdown-folder.md (section 11)
     pub const MARKDOWN_UTI: &str = "net.daringfireball.markdown";
     /// The type of `.txt`, and of every text file with no extension of its
     /// own (README, LICENSE), which is why the Text row says so.
@@ -326,7 +322,9 @@ mod apple {
     /// the UI falls back to "another app", so being wrong here costs a word.
     fn display_name(bundle_id: &NSString) -> Option<String> {
         let class = AnyClass::get(c"NSWorkspace")?;
+        // SAFETY: NSWorkspace.sharedWorkspace is a public AppKit class method documented as thread-safe.
         let workspace: Retained<AnyObject> = unsafe { msg_send![class, sharedWorkspace] };
+        // SAFETY: workspace is a live NSWorkspace and bundle_id is a valid NSString; return is nullable.
         let url: Option<Retained<AnyObject>> =
             unsafe { msg_send![&*workspace, URLForApplicationWithBundleIdentifier: bundle_id] };
         // Both returns are typed Option because both are declared nullable in the
@@ -334,6 +332,7 @@ mod apple {
         // never IS null for a file URL LaunchServices just handed us. Typing a
         // nullable return as a bare `Retained` is how a cosmetic lookup turns into
         // a crash on the one machine where the assumption does not hold.
+        // SAFETY: url is a live NSURL and lastPathComponent returns a nullable NSString.
         let last: Option<Retained<NSString>> = unsafe { msg_send![&*url?, lastPathComponent] };
         let name = last?.to_string();
         Some(name.strip_suffix(".app").unwrap_or(&name).to_owned())
@@ -396,7 +395,6 @@ mod linux {
     /// still emitted by older desktops. Both are claimed, and `text/plain` very
     /// deliberately is NOT - taking the default for all plain text would make
     /// us the editor for every README, log and config file on the machine.
-    // Spec: docs/internal/specs/markdown-folder.md (section 11)
     const MARKDOWN_MIMES: [&str; 2] = ["text/markdown", "text/x-markdown"];
 
     /// `~/.local/share/applications`, where a per-user handler belongs.
@@ -527,7 +525,6 @@ mod linux {
     /// `NoDisplay` is deliberately absent, unlike the deep-link plugin's
     /// scheme-handler file: this entry is a real Markdown editor the user chose,
     /// and it has to appear in a file manager's "Open with" list.
-    // Spec: docs/internal/specs/markdown-folder.md (section 11)
     fn write_handler_desktop_file(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
         use tauri::Manager;
         let dir = user_applications_dir(app)
@@ -589,7 +586,6 @@ mod windows_assoc {
     /// without that key Windows silently falls back to the top of the list.
     /// `registeredAppUser` and not `registeredAppMachine` because the installer
     /// runs in `currentUser` mode.
-    // Spec: docs/internal/windows-release.md (default Markdown app)
     const DEFAULT_APPS_URI: PCWSTR = w!("ms-settings:defaultapps?registeredAppUser=PrivacyNotes");
 
     /// One `AssocQueryStringW` call. Called twice: once for the executable path
@@ -614,6 +610,7 @@ mod windows_assoc {
         // required character count (including the terminator) into `pcchOut` and
         // returns a non-success HRESULT to say so. The return value is therefore
         // deliberately ignored and only the length is trusted.
+        // SAFETY: ext and VERB are static NUL-terminated wide strings; a null output buffer queries the required char count into len.
         unsafe {
             let _ = AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, kind, ext, VERB, None, &mut len);
         }
@@ -624,6 +621,7 @@ mod windows_assoc {
         // `is_err()` rather than `.ok()?`: this returns a bare HRESULT, not a
         // windows_core::Result, so `?` here would be trying to lift a Result into
         // this function's Option.
+        // SAFETY: buf has len u16 elements allocated from the sizing call above and receives the NUL-terminated result.
         let hr = unsafe {
             AssocQueryStringW(
                 ASSOCF_INIT_IGNOREUNKNOWN,

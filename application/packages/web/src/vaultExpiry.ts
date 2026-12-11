@@ -1,16 +1,8 @@
 /**
- * Vault item expiration dates and reminder alerts.
- *
- * Cards derive their expiration day from the existing `expMonth`/`expYear`
- * fields in the card body (last calendar day of that month). Logins and SSH
- * keys store an optional ISO day (`YYYY-MM-DD`) in `trackers.vaultExpiry`,
- * and any vault item may override or mute its reminder alerts in
- * `trackers.vaultExpiryAlerts` (absent = inherit Settings › Calendar default;
- * empty array `[]` = explicitly muted for this item).
- *
- * Pure leaf module: no React, DOM, or i18n so `notesViewUtils.ts`,
- * `useReminders.tsx`, `NoteRow.tsx`, `VaultItem.tsx`, and importers can share
- * one source of truth.
+ * Vault expiration dates and reminder alerts. Cards derive their day from
+ * `expMonth`/`expYear` (month's last day); logins and SSH keys store an optional
+ * ISO day in `trackers.vaultExpiry`. `trackers.vaultExpiryAlerts` overrides the
+ * Settings › Calendar default (absent = inherit, `[]` = muted). Leaf: no React/DOM/i18n.
  */
 
 import { cardExpiryYear, parseCardBody } from './cardBody';
@@ -133,13 +125,9 @@ export function effectiveVaultAlerts(
 
 /**
  * Return a copy of `trackers` with `vaultExpiry` and/or `vaultExpiryAlerts`
- * updated, preserving every other tracker key untouched.
- *
- * - `day: null` clears `vaultExpiry` (and clears any per-item alert override
- *   unless `alerts` is explicitly supplied).
- * - `alerts: undefined` leaves `vaultExpiryAlerts` as-is.
- * - `alerts: null` removes the override so the item inherits Settings default.
- * - `alerts: []` stores an explicit mute.
+ * updated, every other key untouched. `day: null` clears `vaultExpiry` (and any
+ * alert override unless `alerts` is supplied). `alerts`: undefined leaves it,
+ * null removes the override (inherit the default), `[]` stores an explicit mute.
  */
 export function withVaultExpiry(
   trackers: Record<string, unknown> | undefined,
@@ -148,7 +136,7 @@ export function withVaultExpiry(
     alerts?: VaultDayAlert[] | null;
   },
 ): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...(trackers ?? {}) };
+  const next: Record<string, unknown> = { ...trackers };
   if ('day' in patch) {
     if (patch.day && isValidExpiryDay(patch.day)) {
       next[VAULT_EXPIRY_KEY] = patch.day;

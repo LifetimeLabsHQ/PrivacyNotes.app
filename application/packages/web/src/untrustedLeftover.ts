@@ -1,22 +1,7 @@
 /**
- * The local database a device that is not trusted leaves behind (GitHub
- * #795, point 6).
- *
- * A tab whose person did not tick "Trust this device" keeps its secrets in
- * memory (trustStorage.ts), so a reload or a closed tab signs it out, and the
- * sealed database stays on the disk with no way back to it but the phrase.
- * The next start of the app in that browser profile, with no session and no
- * sign-in anywhere, removes it as a forced sign-out does: the same finish as a
- * sign-out that did not end (signOutFinish.ts), so rows the server has not
- * confirmed, and notes with typing in the flush stash, stay as ciphertext for
- * the same phrase's next sign-in.
- *
- * A Web Lock keeps it from running under a sign-in. Every tab with a live or
- * starting sign-in holds it in shared mode for the page's life
- * (localDataLock.ts); the wipe asks for it exclusively and only if it is
- * free, and a sign-in that starts during a wipe waits for it to end.
- * Without the Web Locks API nothing is wiped.
- * Spec: docs/internal/plans/untrusted-device-memory.md (section 2.2)
+ * The local database an untrusted device leaves behind (secrets in memory, see
+ * trustStorage.ts). The next start with no session removes it as a forced
+ * sign-out does, unless a sign-in holds the Web Lock (localDataLock.ts).
  */
 import { isDemoMode } from './demo';
 import { LOCAL_DATA_LOCK, localDataLocks, markLeftoverWiped } from './localDataLock';

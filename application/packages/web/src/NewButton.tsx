@@ -45,8 +45,7 @@ type NewMenuGroup = 'notes' | 'tasks' | 'web' | 'canvas' | 'vault' | 'plan';
 
 /** The full New menu: its groups, their headings and the column each stands
  *  in. The same panel opens from the New button, the phone bar's long press
- *  and the right-click menu's New row.
- *  Spec: docs/internal/design/ui-patterns.md section 225 */
+ *  and the right-click menu's New row. */
 const NEW_MENU_COLUMNS: readonly (readonly { group: NewMenuGroup; label: string }[])[] = [
   [
     { group: 'notes', label: 'shell:tagsRail.notes' },
@@ -61,22 +60,9 @@ const NEW_MENU_COLUMNS: readonly (readonly { group: NewMenuGroup; label: string 
 ];
 
 /**
- * Where a list's New button lives. On a phone it leaves the list header for
- * the end of the bottom bar, where a thumb reaches it; `slot` is the bar's
- * empty box for it, and null while the bar holds no New (an item is open, the
- * keyboard is up). From lg up it moves into the sidebar instead (`side`),
- * beside Ninja: `wide` in the open sidebar, `rail` on the collapsed one, and
- * `slot` is the sidebar's box. In between (a tablet in portrait, zen) the
- * button stays in the list header. Moved or not, it is the same button, so
- * it does in each section what that section's list gave it to do.
- *
- * `inPlace` draws the button where it is written, in the `side` look: the
- * sidebar's own stand-in for a view whose list sends no New over.
- *
- * `allOptions` is the full type picker (same array the All view uses). While
- * `docked`, a touch long-press on ANY list's bottom "+" button opens it so a
- * person can add another type without switching pillars first (GitHub #956).
- * Spec: docs/internal/design/ui-patterns.md section 137
+ * Where a list's New button lives: the bottom bar on a phone (`slot`, null while
+ * the bar holds no New), the sidebar from lg up (`side`: `wide` open, `rail`
+ * collapsed), else the list header. While `docked`, a long-press on any "+" opens `allOptions`.
  */
 export const NewButtonDock = createContext<{
   docked: boolean;
@@ -129,12 +115,9 @@ function NewMenuRow({ option: { label, icon, onSelect, keys, pro }, onClose }: {
 }
 
 /**
- * The rows of a New menu. A menu of one section is a plain list, with its
- * `sectionBefore` headings. The menu of every type names a group on its
- * options and is drawn in two columns under the rows that have none, so the
- * whole of it is on screen at once and nothing costs a second step. A
- * column that finds no room beside the other drops under it.
- * Spec: docs/internal/design/ui-patterns.md section 225
+ * The rows of a New menu: a plain list with its `sectionBefore` headings, or for
+ * the all-types menu, grouped options in two columns under the group-less rows
+ * (all on screen at once; a column with no room beside the other drops under it).
  */
 function NewMenuRows({ options, onClose }: { options: NewMenuOption[]; onClose: () => void }) {
   const { t } = useTranslation('notes');
@@ -208,11 +191,9 @@ function NewMenuRows({ options, onClose }: { options: NewMenuOption[]; onClose: 
 }
 
 /**
- * The full New menu at a point of the window, for the right-click menu's New
- * row. With `beside` (the row's box) it opens next to the row, on the side
- * with room, as a menu's further menu does; without it (the keyboard) at the
- * point. Escape, a press outside or a pick closes it.
- * Spec: docs/internal/design/ui-patterns.md section 225
+ * The full New menu at a point of the window, for the right-click menu's New row.
+ * With `beside` (the row's box) it opens next to it, on the side with room;
+ * without it (the keyboard) at the point. Escape, a press outside or a pick closes it.
  */
 export function FloatingNewMenu({ at, beside, options, onClose }: { at: { x: number; y: number }; beside?: DOMRect; options: NewMenuOption[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -285,6 +266,17 @@ function NewMenuList({
   onClose: () => void;
 }) {
   const isPhone = useIsSmallScreen();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [shift, setShift] = useState(0);
+  // Hung from the button's end, a menu wider than the room before the button
+  // ran off the window and the shell cut it (a narrow window, a list pane at
+  // the start edge). Measured before paint, then moved back inside the window.
+  useLayoutEffect(() => {
+    const box = ref.current?.getBoundingClientRect();
+    if (!box) return;
+    const room = window.innerWidth - 8;
+    setShift(box.left < 8 ? 8 - box.left : box.right > room ? room - box.right : 0);
+  }, [isPhone, options.length]);
   if (isPhone) {
     return (
       <PhoneSheet onClose={onClose} layer="z-[1000]" role="menu" bodyClassName="py-1">
@@ -305,10 +297,11 @@ function NewMenuList({
       since each locale shipped. `w-max` opts out of the containing-block cap;
       `max-w` keeps a pathological string from running off a narrow viewport;
       `whitespace-nowrap` on the rows stops a two-word label breaking anyway.
-      Spec: docs/internal/design/ui-patterns.md section 45.
     */
     <div
+      ref={ref}
       role="menu"
+      style={shift ? { translate: `${shift}px 0` } : undefined}
       className={`absolute ${side ? 'start-0' : 'end-0'} ${docked ? 'bottom-full mb-2' : 'top-full mt-1'} max-h-[calc(100dvh-5rem)] overflow-y-auto z-50 w-max max-w-[calc(100vw-1.5rem)] bg-surface-2 border border-divider rounded-lg shadow-lg py-1`}
     >
       <NewMenuRows options={options} onClose={onClose} />
@@ -597,9 +590,7 @@ export function NewDropdown({ options, label }: { options: NewMenuOption[]; labe
   }, [open]);
 
   return (
-    // Spec: docs/internal/design/ui-patterns.md section 45 (z-index tier system - the
-    // NewButton wrapper must not create a z-20 stacking context, or it traps the
-    // MobileHeader's z-50 pillar dropdown beneath it in the Vault view).
+    // Z-index tier system - the NewButton wrapper must not create a z-20 stacking context, or it traps the MobileHeader's z-50 pillar dropdown beneath it in the Vault view.
     <NewButton
       wrapRef={ref}
       onClick={() => setOpen(!open)}
@@ -669,9 +660,11 @@ export function NewSplitButton({
     <div ref={ref} className={isWide ? 'relative flex flex-1 min-w-0' : 'relative shrink-0'}>
       <div
         className={
+          // TOUCH_ROW here too: the halves grow to 44px on a touch screen, and
+          // a box that stayed 32px cut them off with the content 6px low (#1272).
           isWide
-            ? 'flex h-8 w-full min-w-0 items-stretch overflow-hidden rounded-md bg-accent-fill text-body font-semibold text-white'
-            : 'inline-flex h-9 items-stretch overflow-hidden rounded-lg bg-accent-fill text-white'
+            ? `flex h-8 w-full min-w-0 items-stretch overflow-hidden rounded-md bg-accent-fill text-body font-semibold text-white ${TOUCH_ROW}`
+            : `inline-flex h-9 items-stretch overflow-hidden rounded-lg bg-accent-fill text-white ${TOUCH_ROW}`
         }
       >
         <HoverLabel

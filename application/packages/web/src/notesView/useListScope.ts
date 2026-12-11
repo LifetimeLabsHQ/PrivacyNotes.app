@@ -3,6 +3,7 @@ import { VIEW_NOTE_TYPES } from '../views';
 import { folderScope } from '../folders';
 import type { LocalNote } from '../db';
 import { noteHasTag } from '../inlineTags';
+import { isUntagged } from '../sidebarScope';
 import { isHealthOnlyJournal, isCheckIn, journalDateOf } from '../notesViewUtils';
 import { type JournalTrackerData, hasLoggedTrackers } from '../trackerTypes';
 import type { UserSettings } from '../userSettings';
@@ -19,23 +20,23 @@ export function useListScope(args: {
   listedNotes: LocalNote[];
   showTextless: boolean;
   isNoteLocked: (n: LocalNote) => boolean;
+  /** The tags the sidebar rail lists (`useTagRail`), for the Untagged filter. */
+  railTagSet: ReadonlySet<string>;
 }) {
-  const { shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked } = args;
+  const { shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet } = args;
   const { selectedFolder, selectedTag, view, trackerFocus, deferredSearch } = shell;
   // Note types the user switched off in the All options menu (the funnel in
   // the sidebar's All row). Empty for everyone who never opened that menu, so
   // the filter below costs one `.size` check in the common case.
-  // Spec: docs/internal/specs/sidebar-views.md (All row funnel: which note types the All list holds)
+  // All row funnel: which note types the All list holds.
   const hiddenTypesInAll = useMemo(
     () => new Set(userSettings.hiddenInAll.flatMap((v) => VIEW_NOTE_TYPES[v] ?? [])),
     [userSettings.hiddenInAll],
   );
 
   /**
-   * The tag + folder scope as one predicate.
-   *
-   * Shared by the notes list and by the id set that scopes the Tasks and
-   * Files feeds, so the two can never disagree about what a filter means.
+   * The tag + folder scope as one predicate, shared by the notes list and the
+   * id set that scopes the Tasks and Files feeds, so they never disagree.
    * A folder holds its direct members, or its whole branch while the
    * Subfolders switch is on.
    */
@@ -48,12 +49,13 @@ export function useListScope(args: {
   const inScope = useCallback((n: LocalNote) => {
     const locked = graphIsNoteLocked(n);
     if (selectedTag === '__untagged__') {
-      if (n.tags.length > 0) return false;
+      // The same rule as the rail's Untagged count.
+      if (!isUntagged(n, railTagSet, locked)) return false;
     } else if (selectedTag && !noteHasTag(n, selectedTag, locked)) {
       return false;
     }
     return inFolder ? inFolder(n.folderId) : true;
-  }, [selectedTag, inFolder, graphIsNoteLocked, gatedIdsKey]);
+  }, [selectedTag, inFolder, graphIsNoteLocked, gatedIdsKey, railTagSet]);
 
   /**
    * Passive Health Sync shells (phone health values only, no text or manual
@@ -68,14 +70,13 @@ export function useListScope(args: {
    * Manual check-ins of the open list: journal entries with manual tracker
    * values and no text. Journals and All hide them unless "Show check-ins" is
    * on; a search shows them. Passive Health Sync shells stay excluded above.
-   * Spec: docs/internal/issues/0439.md (Spec)
    */
   const checkInIds = useMemo(() => {
     if (view !== 'journal' && view !== 'home') return new Set<string>();
     return new Set(listedNotes.filter((n) => isCheckIn(n) && !healthOnlyIds.has(n.id)).map((n) => n.id));
   }, [view, listedNotes, healthOnlyIds]);
   // A tracker in focus shows its check-ins (including passive health days): a
-  // day with only a value is the point of the filter. Spec: docs/internal/specs/tracker-focus-771.md (D4)
+  // day with only a value is the point of the filter.
   const focusShowsCheckIns = view === 'journal' && trackerFocus !== null;
   const hideCheckIns = !focusShowsCheckIns && !showTextless && !deferredSearch.trim() && checkInIds.size > 0;
   /** The mood each journal day shows in the Journals calendar's mood look:

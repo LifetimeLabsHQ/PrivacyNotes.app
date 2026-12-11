@@ -1,17 +1,7 @@
 /**
- * Folder and tag looks: an icon and a color per folder or per tag, kept in the
- * encrypted settings blob as `itemStyles`.
- *
- * Every value is a register, `{ v, at }`, and each register merges on its
- * own; registers.ts holds the rules.
- *
- * The map sits BESIDE the folder tree, never inside it: an older client
- * rebuilds each folder from the fields it knows and would strip a look on
- * every push, while it passes an unknown top-level key through untouched.
- * The validator keeps key kinds and register names it does not know for the
- * same reason, so a later version's additions survive this one.
- *
- * Spec: docs/internal/specs/folder-tag-icons.md (section 5)
+ * Folder and tag looks, kept in the settings blob as `itemStyles` registers
+ * `{ v, at }` (registers.ts). The map sits BESIDE the folder tree: an older
+ * client rebuilds folders (stripping a look) but passes unknown keys through.
  */
 import { subtreeIds, type FolderDef, type FolderTombstone } from './folders';
 import {
@@ -27,7 +17,7 @@ import { sortTags } from './tagOrder';
 type ItemStyle = RegisterMap;
 export type ItemStyles = Record<string, ItemStyle>;
 /** `notes` is the switch "Show on notes" of a folder or a tag: `NOTES_ON`
- *  while on, a reset while off. Spec: docs/internal/specs/folder-tag-icons.md (section 4.11) */
+ *  while on, a reset while off. */
 export type LookAttr = 'icon' | 'color' | 'notes';
 /** Every register an entry can hold. `space` sits on a root folder or a
  *  subscribed calendar (`spaces.ts`); `paused` sits on a subscribed calendar
@@ -63,12 +53,10 @@ export const LOOK_COLORS = [
 export type LookColor = (typeof LOOK_COLORS)[number];
 
 /**
- * Pre-composited light-mode note background hex for each LookColor: the exact
- * `--pn-label-<color>-tint` (18% alpha) composited over `#ffffff`. Used by
- * standalone HTML exports, PDF/print stylesheets, and native print margin fills
- * so layered print surfaces (`@page`, `html`, `body`, `.pn-print-sheet`) never
- * double-blend a translucent wash.
- * Pinned against `packages/web/src/index.css` in `tests/labelContrast.test.ts`.
+ * Pre-composited light-mode note background hex per LookColor: the exact
+ * `--pn-label-<color>-tint` (18% alpha) over `#ffffff`. Used by exports, print
+ * stylesheets and print margin fills so layered surfaces never double-blend a
+ * translucent wash. Pinned against index.css in a test.
  */
 export const NOTE_LIGHT_BG: Readonly<Record<LookColor, string>> = {
   gray: '#e9ebec',
@@ -103,7 +91,7 @@ export function noteLookKey(id: string): string {
   return `n:${id}`;
 }
 
-/** A subscribed calendar's own registers (its space, #772). A key kind older
+/** A subscribed calendar's own registers (its space). A key kind older
  *  builds do not know, which their validator and merge pass through. */
 export function feedLookKey(feedId: string): string {
   return `c:${feedId}`;
@@ -307,9 +295,8 @@ export function folderColor(folderId: string | null | undefined, styles: ItemSty
 /**
  * Sets `color` on every folder below `folderId`, each as a pick of its own: a
  * copy can change or go on its own, and a subfolder made later starts plain.
- * With `onlyFrom`, only the subfolders that show that color change, which are
- * the copies, and never a color a subfolder chose for itself. The folder
- * itself and every other branch stay as they are.
+ * With `onlyFrom`, only the subfolders that show that color change (the
+ * copies), never a color a subfolder chose for itself.
  */
 export function setSubfolderColors(
   styles: ItemStyles,
@@ -361,14 +348,9 @@ export interface ColorFilter {
 }
 
 /**
- * The one color a note takes, read by every surface that draws it. While the
- * list is filtered by a colored tag or folder, that filter's color: the list
- * is that tag's or folder's view, so every note in it wears its color. With
- * both filters colored, the tag wins, by the same rule as without a filter.
- * Otherwise the first colored tag in the order its tag chips show, else its
- * folder's own color. A tag comes first because it is a choice about this
- * note; a folder is the default for everything in it.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.4)
+ * The one color a note takes, read by every surface. A colored filter wins
+ * (the tag's before the folder's), as the list is that view; else the first
+ * colored tag in chip order, then the folder's: a tag is a choice for this note.
  */
 export function resolveItemColor(
   tags: readonly string[],
@@ -411,10 +393,9 @@ export function resolveItemColorSource(
 
 /**
  * The color a note shows. Its own color wins over everything, a filter
- * included, because it is the one choice made about this note alone, and it
- * shows while the note-background switch is off, because someone picked it
- * for this note. Without one, the tag or folder color, and only while the
- * switch is on.
+ * included, and shows while the note-background switch is off, because it is
+ * the one choice made about this note alone. Without one, the tag or folder
+ * color, and only while the switch is on.
  */
 export function resolveNoteColor(
   noteId: string,
@@ -472,11 +453,8 @@ export interface NoteLook {
 
 /**
  * `resolveNoteColor`, with the strength to draw it at. A tag or folder color
- * takes the chosen style. A note's own color is always a background, at every
- * choice: it is one deliberate pick for one note, made so that note stands
- * out, while Accent and Off exist to quiet the colors a folder or tag spreads
- * over many notes at once.
- * Spec: docs/internal/specs/note-color-style.md (decision N2)
+ * takes the chosen style; a note's own color is always a background: one
+ * deliberate pick, where Accent and Off quiet colors spread over many notes.
  */
 export function resolveNoteLook(
   noteId: string,
@@ -496,7 +474,7 @@ export function resolveNoteLook(
 /**
  * Background color a note shows in the editor (ignoring temporary list
  * filters), or null when the note sits on plain paper. Shared by HTML export,
- * PDF/print, and burn shares so every output matches the open note 1:1 (#1020).
+ * PDF/print, and burn shares so every output matches the open note 1:1.
  */
 export function resolveNoteBackgroundColor(
   note: { id: string; tags: readonly string[]; folderId?: string | null },
@@ -515,16 +493,9 @@ function iconOnNotes(styles: ItemStyles, key: string): string | null {
 }
 
 /**
- * The icon an item shows. Its own icon wins. Else the icon of its first tag
- * with the "apply to all items" switch on, in the order its tag chips show
- * (a tag is a choice about this item, as in `resolveItemColor`), then of the
- * nearest folder with the switch on, from its own folder up through its
- * parents. Else null: the type icon. Every item type takes it, as an own icon
- * replaces every type icon; the type's box color still tells the type.
- * `folderChain` is the item's folder followed by its ancestors, nearest first.
- * `isLiveIcon` skips references to deleted custom icons so inheritance still
- * applies instead of falling back to the type icon.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.11)
+ * The icon an item shows: its own, else the first tag's (chip order), else
+ * the nearest folder's in `folderChain`, each with the "apply to all items"
+ * switch on; else null. `isLiveIcon` skips deleted icons so inheritance goes on.
  */
 export function resolveNoteIcon(
   noteId: string,

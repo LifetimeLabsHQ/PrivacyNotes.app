@@ -39,7 +39,7 @@ export function useSectionLock(args: {
   // ── Section lock ────────────────────────────────────────────────
   // A whole section behind the PIN gate. The list filter is at the top of
   // this component; here are the row states, the row menu and the gate's
-  // flows. Spec: docs/internal/specs/section-lock.md
+  // flows.
   /** The section whose protection is coming off: its pane shows the gate in
    *  its remove form until the PIN passes or the person backs out. */
   const [sectionRemove, setSectionRemove] = useState<View | null>(null);

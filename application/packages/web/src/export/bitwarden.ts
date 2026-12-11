@@ -50,8 +50,7 @@ export const BW_OWN_FIELDS = {
 
 /** A persona's values Bitwarden's identity has no slot for, as custom fields
  *  under plain names a person reads in the next password manager. The file's
- *  field names are data in English, like BW_OWN_FIELDS.
- *  Spec: docs/contrib/personas.md (section 9.3) */
+ *  field names are data in English, like BW_OWN_FIELDS. */
 export const BW_PERSONA_FIELDS = {
   displayName: 'Display name',
   gender: 'Gender',
@@ -109,7 +108,6 @@ export interface BwExportFido2 {
  * is 0: the extension does not count signatures. `prfSecret` is a field of
  * our own beside the key, which the file already holds in the clear; the
  * Bitwarden importer reads both back (code review 3, finding 11).
- * Spec: docs/contrib/passkeys.md (P26, section 5.1 Exports; section 16, finding 11)
  */
 export function bitwardenFido2Credentials(passkeys: readonly SitePasskey[]): BwExportFido2[] {
   return passkeys.map((p) => ({

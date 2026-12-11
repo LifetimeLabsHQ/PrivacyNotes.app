@@ -92,7 +92,7 @@
     "event": "Evento"
   },
   "vaultFilter": {
-    "label": "Filtrar la bóveda por tipo",
+    "label": "Filtrar la Bóveda por tipo",
     "all": "Todos",
     "logins": "Accesos",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Personajes",
     "identities": "Identidades",
     "keys": "Claves",
-    "wifi": "Redes Wi-Fi"
+    "wifi": "Redes Wi-Fi",
+    "weak": "Contraseñas débiles",
+    "leaked": "Contraseñas filtradas",
+    "reused": "Contraseñas reutilizadas"
   },
   "journal": {
     "newEntry": "Nueva entrada del diario"
@@ -124,7 +127,9 @@
     "placeholderVault": "Buscar en la bóveda…",
     "placeholderNotes": "Buscar notas…",
     "placeholderEvents": "Buscar eventos…",
-    "placeholderDrawings": "Buscar lienzos…"
+    "placeholderDrawings": "Buscar lienzos…",
+    "resultCount_other": "{{formatted}} resultados",
+    "resultCount_one": "{{formatted}} resultado"
   },
   "selection": {
     "countOf": "{{selected}} de {{total}} seleccionados",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Velocidad media",
     "statMax": "Máx. {{value}}",
     "statAscentDescent": "Ascenso / Descenso",
+    "statHeartRate": "Frecuencia cardíaca",
     "statPower": "Potencia",
     "statPowerCadence": "Potencia · Cadencia",
     "statCadence": "Cadencia",

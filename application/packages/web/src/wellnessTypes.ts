@@ -1,12 +1,9 @@
 import type { JournalTrackerData } from './trackerTypes';
 
 /**
- * The contract between the wellness statistics modules: the registry that
- * describes every tracker, the series on a calendar axis, the comparison of
- * one tracker against an outcome, and the chart geometry. Each module owns
- * its functions; the shapes they exchange live here so none of them imports
- * another for a type.
- * Spec: docs/internal/specs/wellness-statistics.md (sections 4 to 7)
+ * The contract between the wellness statistics modules (tracker registry,
+ * series, comparison, chart geometry): the shapes they exchange live here so
+ * none of them imports another for a type.
  */
 
 export type TrackerKind = 'scale' | 'measure' | 'yesno' | 'ordinal' | 'set' | 'medication';
@@ -35,6 +32,9 @@ export interface TrackerDescriptor {
   min?: number;
   max?: number;
   unit?: TrackerUnit;
+  /** Decimal hours read as a clock length, "7h 37m", never "7.6 h": the
+   *  Sleep pill's night and a Duration tracker. `unit` stays 'h'. */
+  clock?: boolean;
   /** An ordinal's level ids low to high, or a set's tag keys. */
   levels?: readonly string[];
   /** A set whose tags are the person's own: the name of each tag key. */

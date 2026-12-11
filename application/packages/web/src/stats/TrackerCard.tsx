@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { DaySeries, TrackerDescriptor } from '../wellnessTypes';
 import { aggregate } from '../trackerSeries';
-import { formatNumber, formatPlain, formatValue, levelLabel, moodColor, trackerName } from './wellnessModel';
+import { formatNumber, formatPlain, formatValue, levelLabel, moodColor } from './wellnessModel';
 
 /** The chart form a tracker's kind takes on a card and in Explore. */
 export function chartSpecFor(d: TrackerDescriptor, series: DaySeries, weekly: boolean) {

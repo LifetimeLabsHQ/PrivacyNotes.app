@@ -1,19 +1,9 @@
-/**
- * Checks a minisign signature: Ed25519 over the BLAKE2b-512 hash of the file,
- * which is what the `minisign` command writes (algorithm `ED`).
- *
- * Its own entry, `@notes/shared/minisign`, so the app loads it only when it
- * has a signature to check (the update policy files).
- *
- * A .minisig file is four lines: an untrusted comment, the signature line,
- * a trusted comment and a second signature over the first one plus that
- * comment. Only the signature line is read here: nothing uses the trusted
- * comment, so its signature is not checked.
- *
- * Spec: docs/internal/android-update-check.md (The policy signature)
- */
+/** Checks a minisign signature: Ed25519 over the BLAKE2b-512 hash of the file
+ *  (algorithm `ED`). Its own entry, `@notes/shared/minisign`, so the app loads
+ *  it only for the update policy files. Only the signature line of a .minisig
+ *  is read: nothing uses the trusted comment, so its signature is not checked. */
 
-// `.js` on the subpath, none on the entry. Spec: docs/internal/dependency-migration.md
+// `.js` on the subpath, none on the entry.
 import { blake2b } from '@noble/hashes/blake2.js';
 import * as ed from '@noble/ed25519';
 import { base64ToBytes } from './crypto.js';

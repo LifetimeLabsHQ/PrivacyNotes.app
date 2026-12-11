@@ -48,6 +48,9 @@
     "biweekly": "dvojtýždenne",
     "quarterly": "štvrťročne, kvartálne",
     "halfPast": "pol hodiny po",
+    "priorityHigh": "vysoká priorita, vysokou prioritou, vysokú prioritu",
+    "priorityMedium": "stredná priorita, strednou prioritou, strednú prioritu",
+    "priorityLow": "nízka priorita, nízkou prioritou, nízku prioritu",
     "numbers": "jeden, dva, tri, štyri, päť, šesť, sedem, osem, deväť, desať, jedenásť, dvanásť",
     "a": "jednu, jedno, jedna"
   }

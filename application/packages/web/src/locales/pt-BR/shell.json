@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Importar",
     "downloads": "Downloads",
-    "rate": "Avaliar",
     "markdown": "Markdown",
     "markdownTip": "Não criptografado",
     "bookmarks": "Marcadores",
@@ -327,6 +326,8 @@
     "aboveList": "Acima da lista",
     "chipIcon": "Ícone",
     "chipLongPreview": "Prévia longa",
+    "chipCover": "Capa",
+    "chipLargeCover": "Capa grande",
     "chipSize": "Tamanho do arquivo",
     "chipTags": "Pasta e etiquetas",
     "chipStatus": "Ícones de status",
@@ -1243,7 +1244,8 @@
     "chipJson": "Saída em JSON",
     "chipMcp": "MCP para apps de IA",
     "factAddTitle": "Só adiciona",
-    "factAddSub": "O comando não pode abrir, alterar nem excluir suas notas",
+    "factCloudAddTitle": "A caixa de entrada na nuvem só adiciona",
+    "factAddSub": "Para ler ou editar, ative o acesso local abaixo",
     "factEncTitle": "Criptografado no seu computador",
     "factEncSub": "Como todas as notas do seu cofre",
     "tagline": "Do seu terminal para todos os dispositivos",
@@ -1253,7 +1255,12 @@
     "stepSave": "Salve sua primeira nota",
     "mcpTitle": "Use a partir de um app de IA",
     "mcpGuide": "Guia de configuração do MCP",
-    "mcpHint": "Adicione isto aos servidores MCP de um app de IA. Ele poderá então salvar notas de qualquer chat, pela mesma conexão.",
+    "mcpHint": "Adicione isto aos servidores MCP de um app de IA para que ele possa salvar notas, ou lê-las e gerenciá-las quando o acesso local estiver ativado.",
+    "aiSetupTitle": "Não sabe por onde começar? Deixe sua IA configurar isto.",
+    "aiSetupSub": "Copie este prompt e cole no seu app de IA ou agente de programação. Ele lê nossa documentação e guia você por cada passo - ou configura tudo para você.",
+    "aiSetupCopy": "Copiar prompt de configuração",
+    "aiSetupPreview": "Ver prompt",
+    "aiSetupPrivacy": "Sem ID da conta, nomes de pastas nem caminhos pessoais",
     "statusConnected_one": "{{count}} computador conectado",
     "statusConnected_other": "{{count}} computadores conectados",
     "statusNone": "Ainda não conectado",
@@ -1511,6 +1518,10 @@
       },
       "storage": {
         "help": "Seu anel de armazenamento criptografado, com recontagem"
+      },
+      "vaultScore": {
+        "name": "Pontuação do Cofre",
+        "help": "A força das suas senhas salvas, de 0 a 100"
       }
     },
     "empty": {
@@ -1532,6 +1543,12 @@
       "birthdays": "Nenhum aniversário nos próximos 30 dias",
       "tracker": "Nada registrado ainda",
       "milestone": "Todos os marcos alcançados"
+    },
+    "vaultScore": {
+      "empty": "Nenhuma senha salva ainda",
+      "leaked": "Vazadas",
+      "reused": "Reutilizadas",
+      "aria": "Pontuação do Cofre {{score}} de 100. Abrir o Cofre"
     }
   }
 }

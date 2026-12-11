@@ -3,7 +3,7 @@ id: 9110
 title: Przeprowadzka
 ---
 
-![Cicha ulica nocą. Jedna oświetlona witryna, przy drzwiach papierowy lampion.](/onboarding/moving-in.webp)
+![Cicha ulica nocą. Jedna oświetlona witryna, przy drzwiach papierowy lampion.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Możesz przenieść cztery rodzaje rzeczy: notatki, wpisy dziennika, zakładki i hasła.
 

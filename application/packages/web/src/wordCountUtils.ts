@@ -1,14 +1,8 @@
 /**
- * Shared word-counting utility. Both the per-note WordCount component
- * and the aggregate stats (footer chip, StatsModal) use this so the
- * numbers always agree.
- *
- * Strips markdown syntax so only visible prose is counted. Covers
- * every format the TipTap toolbar can produce.
- *
- * Not `stripToPlainText` (notesViewUtils.ts): a preview masks a spoiler and
- * names a file in the UI language, but a count must hold every word the
- * writer typed and stay the same in every language.
+ * Shared word count for one note and the aggregate stats. Not
+ * `stripToPlainText` (notesViewUtils.ts): a preview masks a spoiler and names
+ * a file in the UI language, but a count must hold every word typed and stay
+ * the same in every language.
  */
 
 import { hasCJK, segmentWords } from './cjkSegment';
@@ -26,14 +20,10 @@ export function stripMarkdown(md: string): string {
     .split('\n')
     .filter((line) => !isDelimiterRow(line) && !isTableMarker(line))
     .join('\n')
-    // Strip raw HTML the editor emits into the markdown body before counting:
-    // the table fallback serializer writes full <table>...</table> HTML, and
-    // colored text serializes as <span style="color:...">. Without this every
-    // tag token ("<td", 'colspan="1"', ...) counts as a word - an empty 3x100
-    // table read as ~1000 words and bloated the all-notes stats scan.
-    // HTML tags (table fallback, color spans, <br>). With no `>` after a `<`,
-    // no later tag can close either, so the rest is kept in one step instead
-    // of being read again from every `<` (external report, 2026-10-24).
+    // Raw HTML the editor emits (table fallback, color spans, <br>): left in,
+    // every tag token counts as a word. With no `>` after a `<`, no later tag
+    // can close either, so the rest is kept in one step instead of being read
+    // again from every `<`.
     .replace(/<\/?[a-zA-Z][^>]*(>)?/g, (run, close?: string) => (close ? ' ' : run))
     .replace(/&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);/g, ' ') // HTML entities incl. &nbsp; (empty-paragraph marker)
     .replace(/^#{1,6}\s+/gm, '')           // heading markers
@@ -63,16 +53,111 @@ export function stripMarkdown(md: string): string {
     .replace(/[*_~`]+/g, '');               // bold / italic / strikethrough / inline code
 }
 
-/** Count visible prose words in a markdown string. Japanese and Chinese do not
- *  put spaces between words, so a whitespace split counts a whole page as one
- *  word (which also starved the writing milestones); segment CJK text into word
- *  units instead. Latin text keeps the exact whitespace split. Mixed text counts
- *  both. Spec: docs/internal/specs/i18n-cjk-plan.md (CJK tokenization). */
-export function countWords(md: string): number {
-  const text = stripMarkdown(md).trim();
+export type SelectionCounts = {
+  words: number;
+  chars: number;
+  lines: number;
+};
+
+/** True when two SelectionCounts snapshots represent the same counts (or both null). */
+export function sameSelectionCounts(a: SelectionCounts | null, b: SelectionCounts | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.words === b.words && a.chars === b.chars && a.lines === b.lines;
+}
+
+/** Count words in already-plain visible text (no markdown stripping). Japanese,
+ *  Chinese, and Thai do not put spaces between words, so a whitespace split
+ *  counts a whole page as one word (which also starved the writing milestones);
+ *  segment CJK/Thai text into word units instead. Latin text keeps the exact
+ *  whitespace split. Mixed text counts both. */
+export function countPlainWords(plain: string): number {
+  const text = plain.trim();
   if (!text) return 0;
   if (!hasCJK(text)) return text.split(/\s+/).filter(Boolean).length;
   return segmentWords(text).length;
+}
+
+/** Count visible characters (spaces included, whitespace runs collapsed) in plain text. */
+export function countPlainChars(plain: string): number {
+  return plain.trim().replace(/\s+/g, ' ').length;
+}
+
+/** Count non-empty lines in already-plain visible text. */
+export function countPlainLines(plain: string): number {
+  let n = 0;
+  for (const line of plain.split('\n')) {
+    if (line.trim()) n += 1;
+  }
+  return n;
+}
+
+type ProseSelectionLeaf = {
+  type: { name: string };
+  attrs: Record<string, unknown>;
+};
+
+type ProseSelectionState = {
+  selection: {
+    empty: boolean;
+    ranges: readonly { $from: { pos: number }; $to: { pos: number } }[];
+  };
+  doc: {
+    textBetween: (
+      from: number,
+      to: number,
+      blockSeparator?: string,
+      leafText?: string | ((leafNode: ProseSelectionLeaf) => string),
+    ) => string;
+  };
+};
+
+/** Extract and count visible prose in a ProseMirror/TipTap editor selection.
+ *  Uses `selection.ranges` so multi-cell table selections count only selected
+ *  cells, and expands inline atoms (note-links, math) to their visible text. */
+export function countProseSelection(state: ProseSelectionState): SelectionCounts | null {
+  const { ranges, empty } = state.selection;
+  if (empty) return null;
+  const text = ranges
+    .map((r) => state.doc.textBetween(r.$from.pos, r.$to.pos, '\n', (leaf) => {
+      if (leaf.type.name === 'hardBreak') return '\n';
+      if (leaf.type.name === 'footnoteReference') return '';
+      const attrs = leaf.attrs as { label?: string | null; target?: string; latex?: string };
+      return attrs.label || attrs.target || attrs.latex || ' ';
+    }))
+    .join('\n');
+  return countPlainSelection(text);
+}
+
+/** Count words, characters, and lines in plain selected text (e.g. from TipTap
+ *  `doc.textBetween`). Returns null when empty or whitespace-only. */
+export function countPlainSelection(plain: string): SelectionCounts | null {
+  const chars = countPlainChars(plain);
+  if (chars === 0) return null;
+  return {
+    words: countPlainWords(plain),
+    chars,
+    lines: countPlainLines(plain),
+  };
+}
+
+/** Count words, characters, and lines in selected raw Markdown (e.g. from the
+ *  Markdown source textarea). Returns null when empty, whitespace-only, or
+ *  syntax-only (strips to no visible prose). */
+export function countMarkdownSelection(md: string): SelectionCounts | null {
+  const stripped = stripMarkdown(md);
+  const chars = countPlainChars(stripped);
+  if (chars === 0) return null;
+  return {
+    words: countPlainWords(stripped),
+    chars,
+    lines: Math.max(1, countLines(md)),
+  };
+}
+
+/** Count visible prose words in a markdown string. */
+export function countWords(md: string): number {
+  return countPlainWords(stripMarkdown(md));
 }
 
 /** Count visible prose characters (spaces included) in a markdown string.
@@ -80,7 +165,7 @@ export function countWords(md: string): number {
  *  agree, and collapses whitespace runs so stripped-out syntax (table pipes,
  *  HTML tags) can't inflate the count. */
 export function countChars(md: string): number {
-  return stripMarkdown(md).trim().replace(/\s+/g, ' ').length;
+  return countPlainChars(stripMarkdown(md));
 }
 
 /** Lines of text the note shows: each paragraph, heading, list item, table

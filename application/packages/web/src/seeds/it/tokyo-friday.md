@@ -3,9 +3,9 @@ id: 7f21
 title: "Venerdì: atterrato"
 ---
 
-Atterrato a mezzogiorno con tre ore di sonno.
+![Un vicolo stretto di Tokyo di notte, con lanterne di carta rosse appese.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Un vicolo stretto di Tokyo di notte, con lanterne di carta rosse appese.](/onboarding/tokyo-night.webp)
+Atterrato a mezzogiorno con tre ore di sonno.
 
 Il treno verso la città è stata la prima sorpresa. Nessuno parlava. È arrivato al secondo esatto. Sul binario c'era una macchinetta che vendeva caffè caldo in lattina.
 

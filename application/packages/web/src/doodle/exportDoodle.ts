@@ -1,9 +1,7 @@
 /**
  * Standalone Doodle export (`.json`, `.svg`, `.png`), lazy-loaded from `useExports`.
- * Produces strict XML SVGs with zero `&nbsp;` or external asset links, and crisp
- * PNGs sized with `computeImageExportDpr` so Chromium and WebKit match 1:1.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3.1 / 5.2)
+ * Strict XML SVGs with no `&nbsp;` or external asset links; PNGs sized with
+ * `computeImageExportDpr` so Chromium and WebKit match 1:1.
  */
 import { rasterizeSvgToPngBlob } from '../canvas/exportCanvas';
 import { escapeXml } from '../canvas/svg';

@@ -1,18 +1,8 @@
 /**
- * The S3 module's transport where there is no native command: the web dev
- * build, where the secret is a field held in memory only
- * (docs/contrib/own-storage.md, 4.4), and the module's own tests. It signs
- * with the TypeScript signer of D6 (`@notes/shared/sigv4`), loaded by a
- * dynamic import so none of it reaches the boot path, and builds each
- * request as the native command does (PR 4, rule 7, and step 3's kinds,
- * 8.10): only the account's folder, the fixed headers, `delimiter=/` on every
- * list but an emptying's, a step 3 object only ever created, no redirect, no
- * cookie. It hands back only the headers rule 8 keeps, and an S3 refusal's
- * code without its body (rule 9).
- *
- * A restore (S6) reads through `signedRestoreTransport`: the storage's top
- * level with no account prefix, one account's lists and its objects, each a
- * GET, for the one page that typed the secret.
+ * The S3 module's transport where there is no native command: the web dev build (secret in
+ * memory only, own-storage.md 4.4) and the module's tests. Signs with `@notes/shared/sigv4`,
+ * imported dynamically to stay off the boot path; builds requests as the native command does
+ * (rule 7, 8.10) and returns only the headers rule 8 keeps and an S3 error's code (rule 9).
  */
 import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
 import type { RestoreOp, StorageAnswer, StorageObject, StorageOp } from './ownStorageNative';
@@ -208,11 +198,9 @@ const ACCOUNT = HEX32_KEY;
 const TOKEN = /^[\x21-\x7e]{1,1024}$/;
 
 /**
- * The object key and the query of one read of a restore (own-storage.md, S6
- * and 8.10), as the app's command builds it (`request::build_restore`): the
- * top level with no prefix and the delimiter, one account's `i/`, or one
- * object of an account by a name of 8.3. Every read is a GET. Anything else
- * is refused with the command's code, whatever the caller hands in.
+ * The object key and query of one read of a restore (own-storage.md, S6 and 8.10), as the
+ * app's command builds it (`request::build_restore`): the top level, one account's `i/`, or
+ * one object by a name of 8.3. Every read is a GET; anything else is refused with the command's code.
  */
 function restoreRequestOf(op: RestoreOp): { key: string; query: string } {
   const accountOf = (account: unknown): string => {
@@ -252,11 +240,9 @@ function restoreRequestOf(op: RestoreOp): { key: string; query: string } {
 }
 
 /**
- * The restore's reads in the web dev build (S3 only): signed on this page
- * with the secret typed on it, which this transport holds for one restore
- * and nobody keeps. The top level is handed on as the command hands it on:
- * the names that can be an account's folder and the next page, nothing else
- * of the listing.
+ * The restore's reads in the web dev build (S3 only), signed on this page with the secret
+ * typed on it, held for one restore. The top level is handed on as the command hands it on:
+ * only the names that can be an account's folder, and the next page.
  */
 export function signedRestoreTransport(target: SignedTarget, secret: string, opts: SignedOpts = {}): { send(op: RestoreOp): Promise<StorageAnswer> } {
   return {

@@ -2,18 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { ActiveSeasonalEffectKey } from './theme';
 
 /**
- * Full-viewport ambient canvas overlay for the seasonal free themes:
- * - Christmas Light / Dark (`snow:light` / `snow:dark`): 3-layer parallax
- *   snowfall with pre-rendered dendritic crystal sprites, soft bokeh discs,
- *   organic layered-sine wind gusts, and light/dark contrast adaptation so
- *   flakes remain clearly visible on snow-white paper without obscuring text.
- * - New Year's Eve (`fireworks:dark`): calm midnight celebration with gentle
- *   rising champagne-gold sparkles and occasional silky firework blooms near
- *   the upper sky.
- *
- * Lazy-loaded from NotesView only when a seasonal theme is active and the
- * device-local effect switch is on. Respects `prefers-reduced-motion: reduce`
- * and pauses animation frames whenever the document is hidden.
+ * Full-viewport ambient canvas overlay for the seasonal free themes: snowfall
+ * (`snow:light` / `snow:dark`) and fireworks (`fireworks:dark`). Respects
+ * `prefers-reduced-motion: reduce` and pauses animation frames whenever the
+ * document is hidden.
  */
 
 interface SnowFlake {

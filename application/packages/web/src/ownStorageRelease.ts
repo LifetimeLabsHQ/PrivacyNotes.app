@@ -1,17 +1,7 @@
 /**
- * Release A server switch for Own Storage (`0197_own_storage_launch_switch.sql`).
- *
- * All native and web own-storage code ships in Release A so every platform can
- * take part in an account's own storage once enabled, while the way to start a
- * new setup stays hidden until `public.blob_rollout.own_storage_open` is flipped
- * to true on the server (no second App Store / Play review needed).
- *
- * - Developer builds (`import.meta.env.DEV`) start open so local dev works.
- * - Production builds start closed (`false`) and flip open reactively when
- *   `refreshOwnStorageOpen(supabase)` reads `true` from `rpc('own_storage_open')`.
- * - Demo mode and unsynced local vaults never call the server and keep their
- *   default value.
- * Spec: docs/contrib/own-storage.md (section 9, Release A server switch)
+ * Own Storage's switch (`0197_own_storage_launch_switch.sql`): a new setup
+ * stays hidden until `public.blob_rollout.own_storage_open` is true. Dev builds
+ * start open, production closed; demo and local-only vaults never ask.
  */
 import { useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@notes/shared';

@@ -2,8 +2,7 @@
 // (nothing is wiped) and leaving it with the new phrase or a provider sign-in.
 // The functions are the provider's own. AuthProvider (auth.tsx) calls the two builders on every
 // render, so each function closes over that render. No state and no hook is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
 import {
   phraseToSeed,
@@ -68,7 +67,6 @@ export function buildReplacedState(deps: {
   // Sync, the heartbeat and the settings pass report it (phraseReplaced.ts),
   // and so does `resolve` at sign-in (PhraseReplacedError). The vault gives
   // way to the screen that asks for the new phrase; nothing is wiped.
-  // Spec: docs/internal/plans/phrase-change.md (2.4, section 7)
   type ReplacedState = Extract<AuthState, { status: 'phrase_replaced' }>;
 
   /** The state of an open vault whose phrase was replaced: its own keys
@@ -78,11 +76,10 @@ export function buildReplacedState(deps: {
   }
 
   /**
-   * The state for a replaced phrase met at sign-in, from this device's own
-   * data: whose notes are here, and the phrase's sync key and local key for
-   * their export. The notes are this phrase's only when the owner marker (or
-   * its mirror) names the account the phrase signed for. Registers nothing:
-   * the caller does, once it knows no sign-out began meanwhile.
+   * A replaced phrase met at sign-in, from this device's own data. The notes
+   * are this phrase's only when the owner marker (or its mirror) names the
+   * phrase's account. Registers nothing: the caller does, once it knows no
+   * sign-out began meanwhile.
    */
   async function replacedStateFor(phrase: string, method: AuthMethod): Promise<{ state: ReplacedState; localKey: Uint8Array | null; epoch: number }> {
     const none = { state: { status: 'phrase_replaced', method, phrase, pubkey: null, encryptionKey: null, isCustodial: false } as ReplacedState, localKey: null, epoch: 1 };
@@ -134,11 +131,9 @@ export function buildReplacedState(deps: {
   }
 
   /**
-   * A replaced phrase met by a sign-in that `since` stamped. A tab already on
-   * the screen for this device's notes keeps that state (a failed adoption
-   * says so on the screen instead), and a sign-out during the derivation
-   * keeps the signed-out screen with no key registered. Answers whether the
-   * state was entered or kept.
+   * A tab already on the screen for this device's notes keeps that state, and
+   * a sign-out during the derivation keeps the signed-out screen with no key
+   * registered. Answers whether the state was entered or kept.
    */
   async function enterPhraseReplacedFor(phrase: string, method: AuthMethod, since: SignInStamp): Promise<boolean> {
     const held = authStateRef.current;
@@ -165,16 +160,11 @@ export function buildReplacedState(deps: {
     if (open.status === 'authenticated' && open.phrase === phrase) enterPhraseReplaced(replacedStateOf(open), source);
   }
 
-  /**
-   * A report that the account replaced this phrase (phraseReplaced.ts). Each
-   * one is a server answer (a refused write, the heartbeat, resolve) except
-   * the settings pass's, which only read a row's `key_epoch` above this
-   * device's. That column is a label the client writes, and a session without
-   * the phrase could raise it on a server before migration 0127, which would
-   * end every device's sign-in at its next pass. So that report ends the
-   * sign-in only once resolve says the server retired this phrase; meanwhile
-   * the pass keeps stopping before any write (userSettings.ts rowEpochUnknown).
-   */
+  /** Every report but the settings pass's is a server answer (a refused write,
+   * the heartbeat, resolve). That one rests on `key_epoch`, a client-written
+   * label a session without the phrase could raise (before migration 0127) to
+   * end every sign-in, so it counts only once resolve says the phrase is retired;
+   * meanwhile the pass stops before any write (userSettings.ts rowEpochUnknown). */
   function onReplacedReport(source: PhraseReplacedSource): void {
     const open = authStateRef.current;
     if (open.status !== 'authenticated') return;
@@ -210,7 +200,6 @@ export function buildPhraseAdoption(deps: {
    * Older tabs of this browser still hold the replaced phrase: the sign-out
    * notice ends them, and the sign-in that follows takes its stamp after the
    * notice, because the notice moves this tab's own stamp too (liveSignIn.ts).
-   * Spec: docs/internal/plans/phrase-change.md (6.6)
    */
   function endOlderTabs(): void {
     endLiveSignIn();

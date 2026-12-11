@@ -15,17 +15,9 @@ function resolveSection(initialTab?: string): Section {
 }
 
 /**
- * Settings > Storage: plan and add-ons on Storage, the unified local vault
- * breakdown on Usage (same screen for Free, Pro, local-only and own-storage),
- * and image compression settings on Images. `storage` also gets the way to the
- * fourth tab, "Your own storage", for the row under its usage. That tab shows
- * only behind the flag of decision 8 (ownStorageRelease.ts;
- * docs/contrib/own-storage.md, O7), or for an account that already has a
- * record (ownRecordHere, ownStorageRelease.ts): a release that carries the
- * code with the setting hidden (the one the floor is raised to) still lets
- * this device take part in a storage another device set up, enter its
- * secret and see its state.
- * Spec: docs/internal/specs/image-quality-handoff.md (section 9)
+ * Settings > Storage, Usage and Images. The fourth tab, "Your own storage", shows
+ * only behind the ownStorageRelease.ts flag or when
+ * ownRecordHere is set, so this device can join a storage set up elsewhere.
  */
 export function StoragePane({
   initialTab,

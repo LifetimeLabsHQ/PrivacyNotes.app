@@ -13,18 +13,16 @@ import type { JournalTrackerData } from './trackerTypes';
 import { formatDay, formatInstant, toLocalIso, useDateFormatKey } from './intlFormat';
 import { noteLinkTarget } from './noteLinks';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
-import { Favicon } from './VaultItem';
-import { parseLoginBody } from './LoginForm';
-import { loginHasPasskey } from './loginBody';
+import { Favicon } from './vaultItem/Favicon';
+import { loginHasPasskey, parseLoginBody } from './loginBody';
 import { vaultExpiryDay, vaultExpiryStatus, type VaultExpiryStatus } from './vaultExpiry';
 import { hasVaultFiles, vaultFiles } from './vaultBody';
 import { VaultExpiryBadge } from './VaultExpiryBadge';
-import { OverflowTip } from './OverflowTip';
 import { domainFromUrlString } from './favicon';
 import { parseLinkBody, linkDomain } from './linkBody';
 import { contactHue, contactInitials, parseContactBody } from './contactBody';
 import { loadEncryptedImageUrl } from './EncryptedImage';
-import { Archive, Book, CalendarDots, CheckSquare, ClipboardText, File, Fingerprint, Flag, IdentificationCard, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, Terminal, User, WifiHigh, Scribble, Shapes, NEW_GLYPHS, type Icon, UserCircleDashed } from './icons';
+import { Book, CalendarDots, CheckSquare, ClipboardText, File, Flag, IdentificationCard, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, Terminal, User, WifiHigh, Scribble, Shapes, NEW_GLYPHS, type Icon, UserCircleDashed } from './icons';
 import { CANVAS_KIND_META, canvasItemKindOf, canvasSubtitle } from './canvas/meta';
 import { priorityOfTrackers, taskPriorityLabel, taskPriorityToneClass, type TaskPriority } from './taskPrioritySyntax';
 import { useFolderName } from './folderNames';
@@ -38,6 +36,7 @@ import type { PillTone } from './trackerTone';
 import { isSameOriginPath } from './sameOriginPath';
 import { attachmentLinks } from './fileNames';
 import { scheduleOf } from './schedule';
+import { coverOfBody } from './noteCover';
 import { useIsTouchDevice } from './useIsMobile';
 import { SwipeRowActionsContext } from './swipeRow';
 
@@ -78,7 +77,7 @@ export interface NoteRowProps {
    *  goes. An icon set on the note stays. Spec: issue #618. */
   hideTypeIcon?: boolean;
   /** The row sits under the Pinned header or in the Pinned view, where a pin
-   *  on it only repeats the list. Spec: docs/internal/design/ui-patterns.md section 224 */
+   *  on it only repeats the list. */
   underPinned?: boolean;
   /** Use sortField-aware date label. Default false (always "Modified"). */
   sortAwareDate?: boolean;
@@ -155,7 +154,7 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   const displayTitle = useMemo(() => deriveDisplayTitle(n, locked), [n, locked, locale]);
   const excerpt = useMemo(() => deriveExcerpt(n, listPrefs.longPreview), [n, listPrefs.longPreview, locale]);
   // A check-in (values, no text) shows its mood face and what was logged,
-  // never behind the PIN. Spec: docs/internal/issues/0439.md (Spec)
+  // never behind the PIN.
   const units = useContext(CheckInUnitsContext);
   const checkIn = useMemo(() => {
     if (locked || trashTint || !isCheckIn(n)) return null;
@@ -173,13 +172,19 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     pictures: locked || n.type === 'file' || hasVaultFiles(n.type) ? 0 : pictureCount(n.body),
     reminders: scheduleOf(n.trackers, n.type)?.alerts?.length ?? 0,
   } : undefined), [n, locked, listPrefs.showStatus]);
+  // The note's cover: read from the body, so none behind the PIN, and none in
+  // the trash, which keeps its own look.
+  const cover = useMemo(() => {
+    if (!listPrefs.showCover || locked || trashTint) return null;
+    const c = coverOfBody(n.body);
+    return c ? { ...c, large: listPrefs.largeCover } : null;
+  }, [n, locked, trashTint, listPrefs.showCover, listPrefs.largeCover]);
   /** Favicon for the mini glyph - bookmarks and logins only, never in trash
    *  (the boxed chip drops the favicon there too, for the amber icon), and
    *  never behind the PIN, where the address is the content the gate keeps. */
   const faviconDomain = useMemo(() => (trashTint || locked ? '' : noteFaviconDomain(n)), [n, trashTint, locked]);
   /** A login that holds a site passkey wears a small mark with the chips;
-   *  never behind the PIN, which keeps the body to itself.
-   *  Spec: docs/contrib/passkeys.md (section 5.2) */
+   *  never behind the PIN, which keeps the body to itself. */
   const hasPasskey = useMemo(() => !locked && loginHasPasskey(n), [n, locked]);
   /** Expired or expiring-soon vault item chip; never shown behind a closed PIN or in trash. */
   const expiryStatus = useMemo(() => {
@@ -194,21 +199,22 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   const created = sortAwareDate && listPrefs.sortField === 'created';
   const entryDay = entryDays && created && n.type === 'journal';
   // A note or a task list attached to a day names that day in place of the stamp.
-  // Spec: docs/internal/specs/note-date.md
   const noteSchedule = n.type === 'note' || n.type === 'task' ? scheduleOf(n.trackers, n.type) : null;
   const noteDay = noteSchedule?.day ?? null;
-  const dateLabel = noteDay ? t('noteRow.date') : entryDay ? t('shell:noteOptionsMenu.entryDate') : created ? t('noteRow.created') : t('noteRow.modified');
+  const showDay = listPrefs.showDate && !!(noteDay || entryDay);
+  const dateLabel = showDay && noteDay ? t('noteRow.date') : showDay && entryDay ? t('shell:noteOptionsMenu.entryDate') : created ? t('noteRow.created') : t('noteRow.modified');
   // A new date setting or language formats the date again without a remount.
   const dateFormatKey = useDateFormatKey();
   const dates = useMemo(() => {
-    if (noteDay || entryDay) {
+    if (showDay) {
       const start = formatDay(noteDay ?? entryDayOf(n), 'tile');
       const day = noteSchedule?.end ? `${start} - ${formatDay(noteSchedule.end, 'tile')}` : start;
       return { row: day, tile: day };
     }
     const at = created ? n.createdAt : editedAtOf(n);
-    return { row: formatInstant(at, 'row'), tile: formatInstant(at, 'tile') };
-  }, [n, created, dateFormatKey, entryDay, noteDay, noteSchedule?.end]);
+    const tileStyle = listPrefs.showDate && listPrefs.showTime ? 'tileTime' : listPrefs.showDate ? 'tile' : 'time';
+    return { row: formatInstant(at, 'row'), tile: formatInstant(at, tileStyle) };
+  }, [n, created, dateFormatKey, showDay, noteDay, noteSchedule?.end, listPrefs.showDate, listPrefs.showTime]);
 
   const folderName = useFolderName(n.folderId);
   const priority = !locked ? priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) : null;
@@ -218,6 +224,7 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   if (n.pinProtected === 1) flags.push('pinProtected');
   if (n.locked === 1) flags.push('readOnly');
   if (showArchived && n.archived === 1) flags.push('archived');
+  if (hasPasskey) flags.push('passkey');
 
   const canvasKind = !locked ? canvasItemKindOf(n) : null;
   const canvasLine = canvasKind ? canvasSubtitle(n, t) : '';
@@ -246,15 +253,16 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     preview: listPrefs.showPreview && !locked
       ? { text: checkIn?.text || canvasLine || excerpt || emptyExcerptLabel(n), long: listPrefs.longPreview, dir: 'auto' }
       : null,
-    date: listPrefs.showDate ? { label: dateLabel, ...dates } : null,
+    date: listPrefs.showDate || listPrefs.showTime ? { label: dateLabel, ...dates, long: !showDay && listPrefs.showDate && listPrefs.showTime } : null,
     size: sizeText,
     flags: shownFlags(flags, listPrefs.showStatus),
     counts,
     // Null when the row draws no chip at all, so the row knows its last line.
-    chips: (listPrefs.showTags && (n.tags.length > 0 || folderName !== null)) || hasPasskey || !!linkedPersona || expiryStatus !== null || priority !== null
-      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} passkey={hasPasskey} persona={linkedPersona} expiry={expiryStatus} priority={priority} />
+    chips: (listPrefs.showTags && (n.tags.length > 0 || folderName !== null)) || !!linkedPersona || expiryStatus !== null || priority !== null
+      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} persona={linkedPersona} expiry={expiryStatus} priority={priority} />
       : null,
     look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null,
+    cover,
   };
 }
 
@@ -420,7 +428,6 @@ const FAVICON_TILE = 'bg-[#f0efec] border border-black/[0.06] dark:border-white/
  * rendering read as a dot in a frame. Fallback, also while a site's icon is
  * missing: Globe for bookmarks, Lock for logins, on the accent tint; amber in
  * trash.
- * Spec: docs/internal/specs/bookmarks-pillar.md (row chip)
  */
 export function SiteChip({ domain, tall, trashTint, fallback }: {
   domain: string;
@@ -475,7 +482,6 @@ const CONTACT_HUE_CLASSES = [
  * the square icon chips every other row wears is the convention every address
  * book shares, and it is what lets the eye pick people out of the All list.
  * The circle is CSS over the stored image, which is never cropped in storage.
- * Spec: docs/internal/specs/contacts-pillar.md (section 4, the one new primitive)
  */
 export function ContactChip({ name, initials: given, photo, size, trashTint = false, tile = false }: {
   /** The display name; it picks the hue. */
@@ -533,8 +539,7 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
  * here, and accent means tag. Neither is a raw Tailwind neutral any more -
  * the tags used neutral-200, a COOL grey, so on the warm-cream and slate
  * themes they sat on a warm or blue surface at almost the same lightness and
- * read as disabled chrome. Spec: docs/internal/design/ui-patterns.md (section 82, the
- * same pair in the editor tag row)
+ * read as disabled chrome. The same pair in the editor tag row.
  *
  * The folder chip is omitted entirely for an unfiled item rather than drawn
  * empty, which also means a free account (no folders) sees the row exactly
@@ -555,13 +560,57 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
 /** The tag chips a row shows before the "+N more" chip. */
 const TAG_CHIP_CAP = 4;
 
-/** One observer for every row's chip line: a row reads its own line again when
- *  the line's box changes. */
-const clipReaders = new WeakMap<Element, () => void>();
+/** One observer for every row's chip line: batches DOM reads across every
+ *  changed or newly mounted row before queuing state updates so a list mount
+ *  does not trigger one forced layout per row. */
+type ClipEntry = { el: HTMLElement; set: (n: number) => void };
+const clipEntries = new WeakMap<Element, ClipEntry>();
 const clipWatch = typeof ResizeObserver === 'undefined'
   ? null
   : new ResizeObserver((entries) => {
-      for (const e of entries) clipReaders.get(e.target)?.();
+      const updates: Array<() => void> = [];
+      let sharedGap: number | null = null;
+      for (const e of entries) {
+        const item = clipEntries.get(e.target);
+        if (!item) continue;
+        const { el, set } = item;
+        const kids = el.children;
+        if (kids.length === 0) {
+          updates.push(() => set(0));
+          continue;
+        }
+        // Every row uses the same `gap-1` class, so one computed-style read
+        // serves the entire observer batch.
+        if (sharedGap === null) sharedGap = parseFloat(getComputedStyle(el).columnGap) || 0;
+        const gap = sharedGap;
+        // Measure against the outer row width (`host`), which never shifts when
+        // the "+N" chip toggles, so the observer cannot oscillate.
+        const hostW = e.contentRect.width || (e.target as HTMLElement).clientWidth;
+        const widths: number[] = [];
+        let total = 0;
+        for (let i = 0; i < kids.length; i++) {
+          const w = (kids[i] as HTMLElement).scrollWidth;
+          widths.push(w);
+          total += w + (i > 0 ? gap : 0);
+        }
+        if (total <= hostW) {
+          updates.push(() => set(0));
+          continue;
+        }
+        // Reserve space for the "+N more" chip (~64px + gap) when calculating how many chips wrap.
+        const avail = Math.max(0, hostW - 68);
+        let used = 0;
+        let shown = 0;
+        for (let i = 0; i < widths.length; i++) {
+          const w = widths[i]! + (i > 0 ? gap : 0);
+          if (i > 0 && used + w > avail) break;
+          used += w;
+          shown++;
+        }
+        const next = Math.max(1, kids.length - shown);
+        updates.push(() => set(next));
+      }
+      for (const apply of updates) apply();
     });
 
 /** How many chips of a one-line chip row wrapped out of sight; `key` names
@@ -575,52 +624,24 @@ function useClippedChips(ref: React.RefObject<HTMLElement | null>, on: boolean, 
       setClipped(0);
       return;
     }
-    const measure = () => {
-      const kids = Array.from(el.children) as HTMLElement[];
-      if (kids.length === 0) {
-        setClipped(0);
-        return;
-      }
-      // Measure against the outer row width (`host`), which never shifts when
-      // the "+N" chip toggles, so the observer cannot oscillate.
-      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-      const widths = kids.map((kid) => kid.scrollWidth);
-      const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1);
-      const hostW = host.clientWidth;
-      if (total <= hostW) {
-        setClipped(0);
-        return;
-      }
-      // Reserve space for the "+N more" chip (~64px + gap) when calculating how many chips wrap.
-      const avail = Math.max(0, hostW - 68);
-      let used = 0;
-      let shown = 0;
-      for (let i = 0; i < widths.length; i++) {
-        const w = widths[i]! + (i > 0 ? gap : 0);
-        if (i > 0 && used + w > avail) break;
-        used += w;
-        shown++;
-      }
-      setClipped(Math.max(1, kids.length - shown));
-    };
-    clipReaders.set(host, measure);
+    clipEntries.set(host, { el, set: setClipped });
+    // ResizeObserver delivers an initial notification before first paint for
+    // every newly observed target (and after unobserve+observe on `key` change),
+    // keeping mount reads batched instead of forcing synchronous layout per row.
     clipWatch.observe(host);
-    measure();
     return () => {
       clipWatch.unobserve(host);
-      clipReaders.delete(host);
+      clipEntries.delete(host);
     };
   }, [ref, on, key]);
   return clipped;
 }
 
-export function TagChips({ tags, folderId, passkey = false, priority = null, expiry = null, persona = null }: {
+export function TagChips({ tags, folderId, priority = null, expiry = null, persona = null }: {
   tags: string[];
   folderId?: string | null;
   /** A login's persona, by name: the chip that shows which logins share a person. */
   persona?: PersonaChip | null;
-  /** The login holds a site passkey: its mark leads the row. */
-  passkey?: boolean;
   /** Whole-item priority (`trackers.priority`), shown before folder/tags. */
   priority?: TaskPriority | null;
   /** Vault expiration status (expired or expiring soon). */
@@ -637,7 +658,7 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
   const lineRef = useRef<HTMLDivElement | null>(null);
   const clipped = useClippedChips(lineRef, oneLine, `${visible.join('\n')}\n${folderName ?? ''}\n${persona?.title ?? ''}`);
   const hidden = Math.max(0, visible.length - TAG_CHIP_CAP) + clipped;
-  if (visible.length === 0 && !folderName && !passkey && !persona && priority === null && expiry === null) return null;
+  if (visible.length === 0 && !folderName && !persona && priority === null && expiry === null) return null;
   const onPick = (run: (f: NonNullable<typeof filter>) => void) =>
     filter
       ? (e: React.MouseEvent) => {
@@ -664,21 +685,12 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
           <span>{taskPriorityLabel(priority)}</span>
         </span>
       )}
-      {passkey && (
-        // The list row crops what spills out of it, so a CSS tip is cut; this tip is fixed.
-        <OverflowTip always text={t('vaultPasskey.hasPasskey')}>
-          <span data-slot="passkey" role="img" aria-label={t('vaultPasskey.hasPasskey')} className="inline-flex items-center text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong">
-            <Fingerprint size={14} aria-hidden="true" />
-          </span>
-        </OverflowTip>
-      )}
       {persona && (
-        // Spec: docs/contrib/personas.md (section 6.1)
         <span data-slot="persona" className="inline-flex items-center gap-1 text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong">
           {/* Its picture, as the login's pill shows it; behind the PIN a lock (spec 6.5). */}
           {persona.gated
             ? <Lock size={14} aria-hidden="true" className="shrink-0" />
-            : <Suspense fallback={<UserCircleDashed size={14} aria-hidden="true" />}><PersonaAvatar style={persona.style} n={persona.n} name={persona.name || persona.title} size={14} decorative /></Suspense>}
+            : <Suspense fallback={<UserCircleDashed size={14} aria-hidden="true" />}><PersonaAvatar style={persona.style} n={persona.n} icon={persona.icon} name={persona.name || persona.title} size={14} decorative /></Suspense>}
           <span className="truncate max-w-[10rem]">{persona.title}</span>
         </span>
       )}
@@ -777,7 +789,7 @@ function CardFavGlyph({ type, domain }: { type: LocalNote['type']; domain: strin
   const { Icon, color } = typeGlyph(type);
   return (
     <>
-      <span className="pn-card-glyph pn-card-glyph-fav shrink-0" style={missing ? { display: 'none' } : undefined} aria-hidden="true">
+      <span className="pn-card-glyph pn-card-glyph-fav shrink-0 inline-flex" style={missing ? { display: 'none' } : undefined} aria-hidden="true">
         <Favicon domain={domain} size={MINI_FAVICON_PX} onMissing={onMissing} />
       </span>
       {missing && <Icon size={16} className={`pn-card-glyph shrink-0 ${color}`} aria-hidden="true" />}
@@ -797,7 +809,7 @@ function contactPhoto(note: LocalNote, hidden: boolean): ReactNode {
 /** A persona's picture, as a contact's photo: its drawing code loads lazily (the dashed person of its type glyph
  *  shows meanwhile). Behind the PIN or in Trash nothing, so the type glyph shows: a gated item keeps its body to
  *  itself; so does a new persona before its first save (stored with no name and the Initials style, it would draw
- *  "?"). A saved persona in a style that needs no name keeps its picture. Spec: docs/contrib/personas.md (7.3, 6.5) */
+ *  "?"). A saved persona in a style that needs no name keeps its picture. */
 function personaPicture(note: LocalNote, hidden: boolean): ReactNode {
   if (hidden || note.type !== 'persona') return null;
   const p = parsePersonaBody(note.body);
@@ -806,7 +818,7 @@ function personaPicture(note: LocalNote, hidden: boolean): ReactNode {
   return (
     <span className="pn-card-glyph shrink-0 inline-flex">
       <Suspense fallback={<CardGlyph type="persona" />}>
-        <PersonaAvatar style={p.avatar.style} n={p.avatar.n} name={name} size={16} decorative />
+        <PersonaAvatar style={p.avatar.style} n={p.avatar.n} icon={p.avatar.icon} name={name} size={16} decorative />
       </Suspense>
     </span>
   );
@@ -836,9 +848,8 @@ export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; colo
     Icon = CreditCard;
     color = 'text-warning';
   } else if (type === 'ssh-key') {
-    // Mono icon (no box in the mini layout) - dark in light mode, white in dark.
     Icon = Terminal;
-    color = 'text-pn';
+    color = 'text-accent';
   } else if (type === 'identity') {
     Icon = IdentificationCard;
     color = 'text-accent';

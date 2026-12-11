@@ -16,7 +16,7 @@ import type { LocalNote } from './db';
 import { createNote, updateNote } from './notesRepo';
 import { proUnlocked } from './demo';
 import { activeLocale } from './i18n';
-import { journalTitle, TASK_LIST_EMPTY_BODY } from './notesViewUtils';
+import { dateTimeTitle, journalTitle, TASK_LIST_EMPTY_BODY } from './notesViewUtils';
 import type { Alert } from './schedule';
 import type { UserSettings } from './userSettings';
 
@@ -27,14 +27,22 @@ export function newItemBody(type: NoteType, editorMode: UserSettings['editorMode
   return type === 'task' && editorMode === 'formatted' ? TASK_LIST_EMPTY_BODY : '';
 }
 
+type TitleSettings = Pick<UserSettings, 'journalTitleFormat' | 'journalTitleSuffix' | 'journalTitlePattern' | 'dateTitleTypes'>;
+
 /** The title a new journal entry for `day` gets: the account's title shape,
- *  in the app's language. */
-export function newJournalTitle(
-  day: Date,
-  s: Pick<UserSettings, 'journalTitleFormat' | 'journalTitleSuffix' | 'journalTitlePattern'>,
-  locale: string = activeLocale(),
-): string {
+ *  in the app's language, or none while Date titles leaves journal entries
+ *  out, so the entry is titled like a note. */
+export function newJournalTitle(day: Date, s: TitleSettings, locale: string = activeLocale()): string {
+  if (!s.dateTitleTypes.includes('journal')) return '';
   return journalTitle(day, s.journalTitleFormat, s.journalTitleSuffix, locale, s.journalTitlePattern);
+}
+
+/** The title a new item of another type gets at `at`: the date and time
+ *  while Date titles names its type, else none, and the item keeps the
+ *  title it had before (#1262). New items of other types can take a date title. */
+export function newDateTitle(type: NoteType, at: Date, s: TitleSettings, locale: string = activeLocale()): string {
+  if (type === 'journal' || !(s.dateTitleTypes as readonly string[]).includes(type)) return '';
+  return dateTimeTitle(at, s.journalTitleFormat, s.journalTitleSuffix, locale, s.journalTitlePattern);
 }
 
 /** The tags a new item carries: each list in order, each tag once. */

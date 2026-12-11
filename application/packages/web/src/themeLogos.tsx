@@ -1036,11 +1036,255 @@ function AmberCrtMark({ className = 'w-full h-full' }: ThemeLogoProps) {
 }
 
 /**
+ * The Gentlemen (`thegentlemen`, sidebar `#2E0E17`):
+ * Savile Row British Racing Green shield crest over Chesterfield oxblood leather,
+ * topped with a gilded brass three-point crown and crossed tweed-gold monogram.
+ */
+function TheGentlemenMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const shield = `pn-tg-s-${uid}`;
+  const brass = `pn-tg-b-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#4A1725" mid="#2E0E17" bottom="#17060B" dir="v" glow="#F0BC4E" glowOpacity={0.28} glowY="46%" rim="#F0BC4E" rimOpacity={0.58} bevel={0.22} shade={0.34} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={shield} x1="20%" y1="10%" x2="80%" y2="90%">
+            <stop offset="0%" stopColor="#1B4634" />
+            <stop offset="55%" stopColor="#0E261C" />
+            <stop offset="100%" stopColor="#081610" />
+          </linearGradient>
+          <linearGradient id={brass} x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stopColor="#FFE49E" />
+            <stop offset="48%" stopColor="#F0BC4E" />
+            <stop offset="100%" stopColor="#A6761F" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Subtle Savile Row diagonal pinstripe behind the crest */}
+      <g stroke="#F0BC4E" strokeOpacity="0.14" strokeWidth="1.6">
+        <line x1="-10" y1="28" x2="28" y2="-10" />
+        <line x1="-10" y1="62" x2="62" y2="-10" />
+        <line x1="-10" y1="96" x2="96" y2="-10" />
+        <line x1="16" y1="104" x2="106" y2="14" />
+        <line x1="50" y1="104" x2="106" y2="48" />
+      </g>
+      {/* Gilded Savile Row crown perched atop the heraldic shield */}
+      <path
+        d="M32 25 L27 14 L39 19 L50 10 L61 19 L73 14 L68 25 Z"
+        fill={`url(#${brass})`}
+        stroke="#2E0E17"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="50" cy="10" r="2.2" fill="#FFF3C4" />
+      <circle cx="27" cy="14" r="1.8" fill="#FFE49E" />
+      <circle cx="73" cy="14" r="1.8" fill="#FFE49E" />
+      {/* British Racing Green heraldic shield framed in brushed brass */}
+      <path
+        d="M20 28 H80 V53 C80 73 66 85 50 91 C34 85 20 73 20 53 Z"
+        fill={`url(#${shield})`}
+        stroke={`url(#${brass})`}
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+      {/* Diagonal oxblood sash across the racing green shield */}
+      <path d="M23 44 L77 65 V74 L23 53 Z" fill="#6E1826" opacity="0.72" />
+      {/* Crisp brass monogram 'G' with gentleman bow-tie flourish */}
+      <path
+        d="M61 46 C58 41 54 39 48 39 C39 39 34 45 34 55 C34 65 40 71 49 71 C57 71 62 66 63 59 H50 V53 H69 V58 C69 70 61 78 49 78 C35 78 27 69 27 55 C27 41 36 32 49 32 C57 32 63 36 66 42 Z"
+        fill={`url(#${brass})`}
+        stroke="#081610"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      {/* Small specular brass rivet dots */}
+      <circle cx="28" cy="36" r="1.8" fill="#FFE49E" opacity="0.85" />
+      <circle cx="72" cy="36" r="1.8" fill="#FFE49E" opacity="0.85" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Breaking Bad (`breakingbad0`, sidebar `#09140E`):
+ * Periodic-table green chemical glass tile paired with faceted glowing Blue Sky
+ * crystal shards and a crisp atomic number stamp.
+ */
+function BreakingBadMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const tile = `pn-bb-t-${uid}`;
+  const crystal = `pn-bb-c-${uid}`;
+  const shard = `pn-bb-s-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#183828" mid="#0E2318" bottom="#07120C" dir="d" glow="#38C9FF" glowOpacity={0.34} glowY="58%" rim="#38C9FF" rimOpacity={0.54} bevel={0.22} shade={0.34} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={tile} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#266341" />
+            <stop offset="55%" stopColor="#143D27" />
+            <stop offset="100%" stopColor="#0A2115" />
+          </linearGradient>
+          <linearGradient id={crystal} x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stopColor="#E6FAFF" />
+            <stop offset="35%" stopColor="#5EDBFF" />
+            <stop offset="75%" stopColor="#0E8FD6" />
+            <stop offset="100%" stopColor="#074F80" />
+          </linearGradient>
+          <linearGradient id={shard} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#C4F4FF" />
+            <stop offset="100%" stopColor="#1CA8E8" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Periodic-table chemical tile frame */}
+      <rect x="12" y="12" width="76" height="76" rx="8" fill={`url(#${tile})`} stroke="#E6F4EC" strokeWidth="2.8" />
+      {/* Tiny hazmat-yellow atomic number bars in top-right corner */}
+      <rect x="66" y="19" width="14" height="3.6" rx="1.2" fill="#F5CC36" />
+      <rect x="70" y="25" width="10" height="2.8" rx="1" fill="#F5CC36" opacity="0.72" />
+      {/* Faceted Blue Sky crystal cluster rising from the center */}
+      <polygon
+        points="50,18 68,42 62,76 38,76 32,42"
+        fill={`url(#${crystal})`}
+        stroke="#062236"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <polygon points="50,18 59,44 50,76 41,44" fill="#A6ECFF" opacity="0.52" />
+      <polygon points="50,18 68,42 59,44" fill="#FFFFFF" opacity="0.72" />
+      {/* Flanking crystal shards */}
+      <polygon
+        points="24,44 37,54 35,78 21,72"
+        fill={`url(#${shard})`}
+        stroke="#062236"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <polygon
+        points="76,40 80,71 65,78 63,52"
+        fill={`url(#${shard})`}
+        stroke="#062236"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* Crisp crystal glint star */}
+      <path d="M50 25 L52 31 L58 33 L52 35 L50 41 L48 35 L42 33 L48 31 Z" fill="#FFFFFF" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Better Call Notes (`bettercallno`, sidebar `#F3CFC8`):
+ * Bold tilted golden Scales of Justice over a coral-and-cobalt Albuquerque
+ * courtroom medallion with a crimson ribbon base.
+ */
+function BetterCallNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const medal = `pn-bc-m-${uid}`;
+  const gold = `pn-bc-g-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#FBE8E2" mid="#F2C8BF" bottom="#DEA69B" dir="v" glow="#FFF8F4" glowOpacity={0.55} glowY="40%" rim="#184E9E" rimOpacity={0.52} bevel={0.54} shade={0.14} scale={0.96}
+      defs={
+        <>
+          <radialGradient id={medal} cx="50%" cy="46%" r="52%">
+            <stop offset="0%" stopColor="#2664BD" />
+            <stop offset="68%" stopColor="#184E9E" />
+            <stop offset="100%" stopColor="#0E3066" />
+          </radialGradient>
+          <linearGradient id={gold} x1="10%" y1="0%" x2="90%" y2="100%">
+            <stop offset="0%" stopColor="#FFF0A8" />
+            <stop offset="48%" stopColor="#F5C038" />
+            <stop offset="100%" stopColor="#B87A14" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Courtroom cobalt emblem disc with crisp ivory ring */}
+      <circle cx="50" cy="50" r="39" fill={`url(#${medal})`} stroke="#FCF4EE" strokeWidth="3" />
+      <circle cx="50" cy="50" r="33" fill="none" stroke="#F5C038" strokeWidth="1.4" opacity="0.55" />
+      {/* Center pillar & base of the Scales of Justice */}
+      <rect x="47.5" y="24" width="5" height="47" rx="2.2" fill={`url(#${gold})`} />
+      <path d="M33 73 H67 L64 67 H36 Z" fill={`url(#${gold})`} stroke="#102C5C" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="50" cy="23" r="4.5" fill="#FFF0A8" stroke="#102C5C" strokeWidth="1.4" />
+      {/* Slightly cheeky tilted Saul balance beam */}
+      <g transform="rotate(-7 50 32)">
+        <rect x="22" y="29.5" width="56" height="4.4" rx="2.2" fill={`url(#${gold})`} stroke="#102C5C" strokeWidth="1.2" />
+        {/* Left scale pan */}
+        <path d="M26 34 L19 52 H33 Z" fill="none" stroke="#FFE48A" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M16 52 H36 C35 59 31 62 26 62 C21 62 17 59 16 52 Z" fill={`url(#${gold})`} stroke="#102C5C" strokeWidth="1.4" />
+        {/* Right scale pan */}
+        <path d="M74 34 L67 52 H81 Z" fill="none" stroke="#FFE48A" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M64 52 H84 C83 59 79 62 74 62 C69 62 65 59 64 52 Z" fill={`url(#${gold})`} stroke="#102C5C" strokeWidth="1.4" />
+      </g>
+      {/* Billboard crimson accent stripe along the base */}
+      <rect x="30" y="75.5" width="40" height="5.5" rx="2.5" fill="#B81D38" stroke="#FCF4EE" strokeWidth="1.2" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * HHM (`hhm000000000`, sidebar `#0D1636`):
+ * Crisp white law-firm dress-shirt collar and sharp Hamlindigo Blue Windsor
+ * necktie framed by suit lapels and a gleaming amber tie bar.
+ */
+function HhmMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const tie = `pn-hh-t-${uid}`;
+  const lapel = `pn-hh-l-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#1F3473" mid="#13204A" bottom="#0A112B" dir="v" glow="#66A8FF" glowOpacity={0.28} glowY="42%" rim="#66A8FF" rimOpacity={0.54} bevel={0.22} shade={0.34} scale={0.98}
+      defs={
+        <>
+          <linearGradient id={tie} x1="20%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stopColor="#7CB8FF" />
+            <stop offset="48%" stopColor="#2E62D4" />
+            <stop offset="100%" stopColor="#16307A" />
+          </linearGradient>
+          <linearGradient id={lapel} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1B2B5E" />
+            <stop offset="100%" stopColor="#091026" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Crisp white executive dress-shirt V panel */}
+      <polygon points="18,12 82,12 50,92" fill="#F2F6FF" />
+      {/* Tailored Hamlindigo suit jacket lapels */}
+      <polygon points="8,12 24,12 50,92 8,92" fill={`url(#${lapel})`} stroke="#364E94" strokeWidth="1.8" strokeLinejoin="round" />
+      <polygon points="92,12 76,12 50,92 92,92" fill={`url(#${lapel})`} stroke="#364E94" strokeWidth="1.8" strokeLinejoin="round" />
+      {/* Crisp folded white dress-shirt collar wings */}
+      <polygon points="24,12 50,24 34,37" fill="#FFFFFF" stroke="#B8C9E8" strokeWidth="1.8" strokeLinejoin="round" />
+      <polygon points="76,12 50,24 66,37" fill="#FFFFFF" stroke="#B8C9E8" strokeWidth="1.8" strokeLinejoin="round" />
+      {/* Trademark Hamlindigo Blue Windsor knot & necktie blade */}
+      <polygon points="41,22 59,22 55,35 45,35" fill={`url(#${tie})`} stroke="#0A1330" strokeWidth="1.8" strokeLinejoin="round" />
+      <polygon points="45,35 55,35 61,76 50,89 39,76" fill={`url(#${tie})`} stroke="#0A1330" strokeWidth="1.8" strokeLinejoin="round" />
+      {/* Diagonal silk sheen stripe on the tie */}
+      <path d="M44 45 L57 52 M42 58 L59 67" stroke="#A6CEFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.65" />
+      {/* Gleaming gold executive tie bar */}
+      <rect x="40" y="53" width="21" height="4.4" rx="2" fill="#FFB84D" stroke="#6E4206" strokeWidth="1.1" />
+      <rect x="43" y="54.2" width="13" height="1.4" rx="0.7" fill="#FFF3C4" opacity="0.88" />
+    </ThemeTile>
+  );
+}
+
+/**
  * Lazy-loaded registry of bespoke community theme sidebar icons.
  * Keyed by canonical community theme ID from `communityThemes.ts` (Note Boy
  * stays in `LogoIcon.tsx` because `AppIconPicker.tsx` also renders it directly).
  */
 export const THEME_LOGOS: Record<CoreThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  thegentlemen: TheGentlemenMark,
+  breakingbad0: BreakingBadMark,
+  bettercallno: BetterCallNotesMark,
+  hhm000000000: HhmMark,
   darthvader00: DarthVaderMark,
   deathstar000: DeathStarMark,
   jedi00000000: JediMark,

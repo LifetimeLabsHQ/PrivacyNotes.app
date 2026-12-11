@@ -10,11 +10,10 @@ import { windowsSafeFileName } from '../exportNames';
 // The full backup zip resolves these into real files in organized folders.
 
 
-/** Files a table cell holds. A table with a file in a cell is stored as
- *  HTML, where the file is `<a data-attachment href="pn:file/<uuid>">`, not
- *  the markdown link above, so the full backup left the file out and said
- *  nothing (external report, 2026-10-24, bug report 5). The link stays as it
- *  is in the backup: a restore keeps the file's id, so it resolves again. */
+/** Files a table cell holds: a table with a file in a cell is stored as HTML,
+ *  where the file is `<a data-attachment href="pn:file/<uuid>">`, not the
+ *  markdown link above. The backup keeps the link as is: a restore keeps the
+ *  file's id, so it resolves again. */
 export function extractHtmlAttachmentLinks(body: string): Map<string, { name: string; size: string; mime: string }> {
   const map = new Map<string, { name: string; size: string; mime: string }>();
   if (typeof body !== 'string' || !body.includes('data-attachment')) return map;

@@ -2,7 +2,6 @@
 //!
 //! Reached exclusively from `src/fill_copy.rs` on iOS and Android. Never
 //! receives `localDataKey` or `fillAppSubkey`: those stay in JS.
-//! Spec: docs/internal/plans/mobile-password-manager.md (section 3 & 4.1)
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -16,7 +15,7 @@ const PLUGIN_IDENTIFIER: &str = "app.privacynotes.phoneautofill";
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_phone_autofill);
 
-const CODES: [&str; 9] = [
+const CODES: [&str; 11] = [
     "unsupported",
     "unavailable",
     "cancelled",
@@ -26,6 +25,10 @@ const CODES: [&str; 9] = [
     "locked-out",
     "denied",
     "io",
+    // Credential Exchange: a document over the 8 MiB IPC cap, and one the
+    // system's own CXF decoder refused.
+    "too-large",
+    "bad-format",
 ];
 
 pub struct PhoneAutofill<R: Runtime>(PluginHandle<R>);
@@ -172,9 +175,62 @@ struct ClearArgs {
     keep_outbox: bool,
 }
 
-#[cfg(target_os = "android")]
 #[derive(Serialize)]
 struct NoArgs {}
+
+/// What this device can do with Credential Exchange (iOS 26+, or Android 8+
+/// with a Play services build that carries the transfer).
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CxpStatus {
+    pub supported: bool,
+    pub can_import: bool,
+    pub can_export: bool,
+    /// iOS 26.4+ and Android: a passkey's PRF secret travels too.
+    pub supports_prf_extensions: bool,
+}
+
+/// An import another app handed over, waiting for the notes view.
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CxpPending {
+    pub has_pending: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+}
+
+/// The CXF 1.0 document of a finished import, or `cancelled` when the person
+/// closed Android's app picker (`cxf_json` is then empty).
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CxpImported {
+    #[serde(default)]
+    pub cxf_json: String,
+    #[serde(default)]
+    pub cancelled: bool,
+}
+
+/// The end of a transfer to another app: `cancelled` when the sheet closed.
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CxpExported {
+    #[serde(default)]
+    pub cancelled: bool,
+}
+
+#[cfg(target_os = "ios")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CxpTokenArgs<'a> {
+    token: &'a str,
+}
+
+#[cfg(target_os = "ios")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CxpExportArgs<'a> {
+    cxf_json: &'a str,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -320,6 +376,53 @@ impl<R: Runtime> PhoneAutofill<R> {
     pub fn open_os_settings(&self, browser_package: Option<&str>) -> Result<(), String> {
         self.0
             .run_mobile_plugin("openOsSettings", OpenOsSettingsArgs { browser_package })
+            .map_err(code_of)
+    }
+
+    // Credential Exchange: both directions on iOS 26+; on Android the import
+    // (the export is another app's import, served by CredentialExportActivity).
+
+    pub fn cxp_status(&self) -> Result<CxpStatus, String> {
+        self.0.run_mobile_plugin("cxpStatus", NoArgs {}).map_err(code_of)
+    }
+
+    /// Android: the system's app picker, then the chosen app's document.
+    #[cfg(target_os = "android")]
+    pub async fn cxp_import(&self) -> Result<CxpImported, String> {
+        self.0
+            .run_mobile_plugin_async("cxpImport", NoArgs {})
+            .await
+            .map_err(code_of)
+    }
+
+    #[cfg(target_os = "ios")]
+    pub fn cxp_pending_import(&self) -> Result<CxpPending, String> {
+        self.0
+            .run_mobile_plugin("cxpPendingImport", NoArgs {})
+            .map_err(code_of)
+    }
+
+    #[cfg(target_os = "ios")]
+    pub async fn cxp_consume_import(&self, token: &str) -> Result<CxpImported, String> {
+        self.0
+            .run_mobile_plugin_async("cxpConsumeImport", CxpTokenArgs { token })
+            .await
+            .map_err(code_of)
+    }
+
+    #[cfg(target_os = "ios")]
+    pub fn cxp_clear_pending(&self) -> Result<(), String> {
+        self.0
+            .run_mobile_plugin("cxpClearPending", NoArgs {})
+            .map_err(code_of)
+    }
+
+    /// Hangs the system's export sheet from `webview`'s window.
+    #[cfg(target_os = "ios")]
+    pub async fn cxp_export(&self, webview: &tauri::Webview<R>, cxf_json: &str) -> Result<CxpExported, String> {
+        self.0
+            .run_mobile_plugin_with_webview_async(webview, "cxpExport", CxpExportArgs { cxf_json })
+            .await
             .map_err(code_of)
     }
 

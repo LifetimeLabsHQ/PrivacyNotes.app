@@ -1,18 +1,7 @@
 /**
- * A map (or GPS track map) inside a note's body, put there with Insert >
- * Location, a GPX/KML/GeoJSON import, or dragging a route file into the note.
- * Stored as a fenced block that any Markdown app shows as readable text:
- *
- *     ```map
- *     35.3606, 138.7274
- *     Taishikan hut
- *     ```
- *
- * An optional third line (`track: {...}`) carries simplified polyline points,
- * waypoints and stats; when present, `PlaceTrackView` lazy-loads to draw the
- * route, stats, elevation scrubber, and GPX download without adding bytes to
- * the boot path.
- * Spec: docs/internal/specs/note-location.md (section 4b)
+ * A map or GPS track in a note, stored as a fenced `map` block (lat, lon, then a
+ * name) that any Markdown app shows as text. An optional `track: {...}` line
+ * carries polyline points, waypoints and stats; `PlaceTrackView` lazy-loads.
  */
 import { Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';

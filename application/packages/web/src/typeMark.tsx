@@ -4,8 +4,7 @@ import { PILLAR_GLYPHS, type Icon } from './icons';
 export type ItemMark = 'link' | 'note' | 'task' | 'journal' | 'event' | 'drawing' | 'file' | 'contact';
 
 /** The sidebar glyph each type wears, so a row names its type with the very
- *  icon its list has in the sidebar. Spec: docs/internal/design/ui-patterns.md
- *  section 78 */
+ *  icon its list has in the sidebar. */
 const MARK_GLYPHS: Record<ItemMark, Icon> = {
   link: PILLAR_GLYPHS.bookmarks,
   note: PILLAR_GLYPHS.notes,

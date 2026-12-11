@@ -1,19 +1,15 @@
 /**
  * What the fill script reads from a page: its input fields in document
  * order, through shadow roots, each with the texts that say what it is for,
- * whether a person can see it and type into it, and the form it belongs to.
- * It reads; it never writes and never marks the page.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.4 and 3.5)
+ * whether a person can see and reach it, and its form. It never writes.
  */
 import { EMPTY, prepare, type Prepared } from './text';
 
-// Spec: docs/internal/plans/click-to-fill.md (section 3.4)
 const MAX_INPUTS = 300;
 const MAX_ROOTS = 6;
 const MAX_TEXT = 200;
 const MAX_NEAR_TEXT = 80;
 const MAX_AFTER_TEXT = 40;
-// Spec: docs/internal/plans/click-to-fill.md (section 3.5)
 const MIN_WIDTH = 20;
 const MIN_HEIGHT = 8;
 const MIN_OPACITY = 0.1;
@@ -396,10 +392,9 @@ function alphaOf(color: string): number {
 
 /**
  * Shown at all: not `display: none`, not hidden, not transparent, not clipped
- * away by `clip-path` or a collapsed `overflow: hidden` ancestor. The opacity
- * counts up the whole parent chain, a `filter: opacity()` with it: a planted
- * form under a parent at 0.01 is as hidden as a field at 0.01, and
- * `checkVisibility` sees only a parent at exactly 0 (beta #217).
+ * away by `clip-path` or a collapsed `overflow: hidden` ancestor. Opacity
+ * counts up the whole parent chain, `filter: opacity()` included: a form under
+ * a parent at 0.01 is hidden, and `checkVisibility` sees only exactly 0.
  */
 function rendered(el: HTMLElement, box: Box): boolean {
   const view = el.ownerDocument.defaultView;
@@ -517,7 +512,7 @@ function onTop(el: FormControl, box: Box): boolean {
 /** `over` covers the whole of the field's box and paints a background of
  *  its own: an opaque cover of the field's size, or a sheet inside its
  *  wrapper. A floating label or an icon is smaller than the field, and a
- *  frame drawn around it paints no background (beta #217). */
+ *  frame drawn around it paints no background. */
 function hides(over: Element, box: Box): boolean {
   const r = over.getBoundingClientRect();
   if (r.left > box.x + COVER_SLACK || r.top > box.y + COVER_SLACK || r.right < box.x + box.width - COVER_SLACK || r.bottom < box.y + box.height - COVER_SLACK) return false;

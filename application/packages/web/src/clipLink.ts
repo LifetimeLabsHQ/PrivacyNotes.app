@@ -1,10 +1,7 @@
 /**
- * The link between a bookmark and the note its page was clipped into.
- *
- * The clipped note carries the bookmark's address in `trackers.clipSource`;
- * the bookmark body stays as it is, because `parseLinkBody` drops a field it
- * does not know and an older client editing the bookmark would erase it.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.4)
+ * Links a bookmark to the note its page was clipped into: the note carries the
+ * bookmark's address in `trackers.clipSource`. The bookmark body is unchanged:
+ * `parseLinkBody` drops unknown fields, so an older client's edit would erase it.
  */
 import { linkDedupeKey } from './linkBody';
 import { CLIP_SOURCE_KEY } from './schedule';

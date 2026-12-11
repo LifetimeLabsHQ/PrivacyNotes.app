@@ -1,12 +1,7 @@
 /**
- * Device-local preferences for Phone Health Sync (Apple Health & Health Connect).
- *
- * Stores ONLY switches, enabled metric IDs, timestamps, and an opaque random
- * per-install writer ID - never any health numbers. Both keys are cleared in
- * `clearAccountScopedUiState()` (authStorage.ts) on sign-out so a second
- * account on the same phone never inherits consent or writes health data
- * without asking.
- * Spec: docs/internal/plans/health-sync.md (section 4.5)
+ * Device-local Phone Health Sync preferences: switches, metric IDs, timestamps
+ * and an opaque writer ID, never health numbers. Both keys are cleared on sign-out
+ * in `clearAccountScopedUiState()` (authStorage.ts) so no account inherits consent.
  */
 import { useSyncExternalStore } from 'react';
 import { HEALTH_METRIC_SET, type HealthMetricId } from './healthSyncTypes';

@@ -1,50 +1,14 @@
 /**
- * A person's own WebDAV folder as a BlobBackend (docs/contrib/own-storage.md,
- * PR 5). Every object of the account sits in one folder of its own under the
- * address, `<folder>/<pubkey>/<uuid>`, the names our own store uses, so a
- * move copies every name unchanged.
- *
- * The module never holds the password. It hands each operation to the native
- * command of PR 4 (`nativeS3Transport`, which routes by the kind of the
- * storage the person confirmed), which builds the URL, writes the
- * `Authorization` header from the pinned user and the password only the
- * device holds, and sends it. WebDAV has no web dev build path: it runs only
- * through the command.
- *
- * The contract, method by method (PR 5):
- * - put: create-only (`If-None-Match: *`); a 412 is `exists`. A 409, or a 404
- *   on Nextcloud, is the account's folder missing: MKCOL (201 made it, 405 it
- *   was there), then the create once more (rule 7 of PR 4);
- * - overwrite: over the object of the same name and the same size, guarded on
- *   its ETag (`If-Match`). Apache answers a read within a second of a write
- *   with a weak tag, which `If-Match` refuses: on a weak tag the object is read
- *   again a second later, and a tag still weak is a try for later;
- * - get: a 404 is null;
- * - remove: one DELETE a name, a name already gone counts as removed;
- * - exists: a HEAD; null when the storage did not answer;
- * - list: one PROPFIND (`Depth: 1`) of the account's folder, on every server
- *   (no SEARCH). Only files directly in the folder whose name is a lowercase
- *   uuid count, never the folder itself or a folder in it, which the orphan
- *   sweep could delete; they are sorted, then paged. `list(null)` reads the
- *   folder again; a later page comes from the read this backend holds, or a
- *   new one when it holds none. An answer that is not a whole multistatus (cut
- *   on the way, too large for the command, an element left open), a 404 or
- *   any status but 207 is a failed listing (null), never a short one.
- *
- * A refusal is a BlobError: `exists` (412 on a create), `too_large` (413) and
- * `transient` for everything else, a full folder included, with the HTTP
- * status as its message, never an address or a user. A refused or unanswered
- * put, get or delete is a fault of the `bucket` step (PR 2b), as the S3
- * module records it. Every method returns before any call in demo mode, and
- * throws LocalOnlyNetworkBlockedError right after that check for a local vault
- * (one never registered, or never synced with Sync paused), as our file store
- * does.
+ * A person's own WebDAV folder as a BlobBackend.
+ * The module never holds the password: each operation
+ * goes to the native command (`nativeS3Transport`), which builds the URL and writes
+ * `Authorization`. A BlobError's message is the HTTP status, never an address or a user.
  */
 import { BlobError, type BlobBackend, type BlobEntry } from './blobStore';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
 import type { StorageAnswer, StorageOp } from './ownStorageNative';
-import { noAnswer, STRONG_ETAG } from './ownStorageAnswers';
+import { accountRootExists, noAnswer, STRONG_ETAG } from './ownStorageAnswers';
 import { recordStorageFault } from './syncFaults';
 import type { S3Transport } from './s3Transport';
 import { filesOf, noteFolderCount, parseMultistatus } from './webdavListing';
@@ -100,7 +64,10 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
   /** The object as it stands, for an overwrite: its ETag, after a refusal or a size that changed has thrown. */
   async function standing(uuid: string, size: number): Promise<string | undefined> {
     const head = await send({ kind: 'head', uuid });
-    if (head.status === 404) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+    if (head.status === 404) {
+      if (await accountRootExists(transport)) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+      throw refusalOf(head);
+    }
     if (!ok(head.status)) throw refusalOf(head);
     const length = Number(head.headers['content-length']);
     if (!(Number.isSafeInteger(length) && length === size)) throw new BlobError('transient', 'size changed', head.status);
@@ -114,7 +81,12 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       try {
         let a = await send({ kind: 'put', uuid, cond: 'create' }, sealed);
         if (a.status === 409 || a.status === 404) {
-          // The account's folder is missing (409; Nextcloud answers 404): made, then the create once more.
+          // The account's folder is missing (409; Nextcloud answers 404): made on
+          // first upload, then the create once more. When an unmounted share's
+          // parent path is missing, MKCOL fails closed with 409 (RFC 4918); if
+          // the configured folder is itself an empty mount point, MKCOL creates
+          // the account folder there and the 404 anchor only protects until that
+          // first write.
           const made = await send({ kind: 'mkcol' });
           if (made.status !== 201 && made.status !== 405) throw refusalOf(made);
           a = await send({ kind: 'put', uuid, cond: 'create' }, sealed);
@@ -141,7 +113,10 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       if (!ok(a.status)) {
         // A 412 is an object that changed since the read: try again later. A 404, one that went meanwhile.
         if (a.status === 412) throw new BlobError('transient', 'HTTP 412', 412);
-        if (a.status === 404) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+        if (a.status === 404) {
+          if (await accountRootExists(transport)) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+          throw refusalOf(a);
+        }
         throw refusalOf(a);
       }
     },
@@ -157,7 +132,7 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
         throw e;
       }
       if (ok(a.status)) return new Blob([a.body as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
-      if (a.status === 404) return null;
+      if (a.status === 404 && (await accountRootExists(transport))) return null;
       const refused = refusalOf(a);
       bucketFault(refused, uuid);
       throw refused;
@@ -171,7 +146,7 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       for (const uuid of uuids) {
         try {
           const a = await transport.send({ kind: 'delete', uuid });
-          if (ok(a.status) || a.status === 404) removed.push(uuid);
+          if (ok(a.status) || (a.status === 404 && (await accountRootExists(transport)))) removed.push(uuid);
           else {
             failed.push(uuid);
             bucketFault(refusalOf(a), uuid);
@@ -191,7 +166,7 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       try {
         const a = await transport.send({ kind: 'head', uuid });
         if (ok(a.status)) return true;
-        if (a.status === 404) return false;
+        if (a.status === 404) return (await accountRootExists(transport)) ? false : null;
         return null;
       } catch {
         return null;

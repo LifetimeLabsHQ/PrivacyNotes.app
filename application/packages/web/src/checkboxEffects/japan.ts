@@ -978,7 +978,6 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         c.lineJoin = 'round';
 
         // 1. Sacred Enso circle painted in one supple calligraphic brush motion
-        const maxArc = Math.PI * 1.84 * circleEase;
         const startAng = -Math.PI * 0.68;
         const steps = Math.max(4, Math.round(48 * circleEase));
         const rBase = 12.6;

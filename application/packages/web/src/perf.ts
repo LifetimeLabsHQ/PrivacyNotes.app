@@ -1,12 +1,8 @@
 /**
- * Perf instrumentation for the app-slowness profiling recipe
- * (docs/internal/backlog.md #130). Inert unless the build ran with
- * VITE_PERF=1 - without it every span is the same no-op closure and
- * Vite's dead-branch elimination strips the mark/measure calls.
- *
- * Instrumented spans: refresh, listNotes, buildSearchIndex, syncPass,
- * editorCreate (#150).
- * Read them in the console via performance.getEntriesByType('measure').
+ * Perf instrumentation, inert unless the build ran with VITE_PERF=1: without
+ * it every span is the same no-op closure and Vite's dead-branch elimination
+ * strips the mark/measure calls. Spans: refresh, listNotes, buildSearchIndex,
+ * syncPass, editorCreate; read them via performance.getEntriesByType('measure').
  */
 
 const enabled = !!import.meta.env.VITE_PERF;

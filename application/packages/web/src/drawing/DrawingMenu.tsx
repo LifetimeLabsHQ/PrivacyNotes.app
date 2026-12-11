@@ -1,16 +1,7 @@
 /**
- * Excalidraw's right-click (long-press) menu as the app's own `ContextMenu`:
- * the same rows, with the app's icons and the keys in the app's notation.
- *
- * Excalidraw has no public call that runs one of its menu actions, so its
- * menu still opens, hidden (`drawing.css`), and this reads its rows: the
- * name (`data-testid`), the label in Excalidraw's language, the keys, the
- * check mark. A pick clicks Excalidraw's row, which runs the action and
- * closes its menu. Excalidraw closes its menu on any `pointerdown` that
- * reaches the document outside it, so a press inside the app's menu stops
- * at the body while it is open; otherwise the row would be gone before the
- * click. A lazy part beside the canvas, off the boot path.
- * Spec: docs/internal/specs/drawing.md (section 0)
+ * Excalidraw's right-click menu as the app's own `ContextMenu`. It has no public
+ * call to run an action, so its menu opens hidden (`drawing.css`) and a pick clicks
+ * its row; it closes on any outside `pointerdown`, so our menu's presses stop at the body.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from '../ContextMenu';

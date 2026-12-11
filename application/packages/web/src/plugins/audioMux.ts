@@ -4,7 +4,6 @@
  * format the recorder prefers; Opus goes into an `.ogg`, the format Firefox
  * records (Firefox has no AAC encoder). Plain JavaScript, no WebAssembly.
  * Mono only: the model gives one channel.
- * Spec: docs/internal/specs/plugins-speech-enhancement.md (section 8)
  */
 
 const ascii = (s: string) => Array.from(s, (c) => c.charCodeAt(0));

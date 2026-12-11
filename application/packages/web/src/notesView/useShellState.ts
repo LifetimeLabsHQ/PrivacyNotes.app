@@ -2,7 +2,7 @@ import type { LocalNote } from '../db';
 import { useState, useRef, useEffect, useDeferredValue, useSyncExternalStore, useCallback, useMemo } from 'react';
 import { type PersonaIndex, buildPersonaIndex } from '../personaLinks';
 import { runAtRestSweep } from '../localSweep';
-import { reopenNote, clearReopenNote } from '../appReLock';
+import { reopenNote, clearReopenNote, reopenScrollRatio } from '../appReLock';
 import type { SharedItem, ShareApproval } from '../useShareInbox';
 import { useOpenItemsInTabs } from './useOpenTabs';
 import type { GraphLens } from '../graph/GraphModal';
@@ -16,6 +16,7 @@ import { hasBiometricCredential, unlockWithBiometric } from '../biometric';
 import { markPinUnlocked, openFreshGates, relockNote, clearNoteRelock, gateUntilUnlock, syncPinCache } from '../pin';
 import type { CalendarModalState } from '../CalendarEventModal';
 import type { GeneratorTab } from '../passwordGen';
+import type { ImporterId } from '../import/types';
 import type { ParsedTotpUri } from '@notes/shared';
 import { useSyncPaused } from '../syncPause';
 import { useUnsyncedLocalVault } from '../localOnly';
@@ -25,7 +26,7 @@ import { usePushFailures } from '../pushFailures';
 import type { LookColor } from '../itemStyles';
 import type { NoteFontOverride } from '../noteFont';
 import type { prepareBurnPayload } from '../burnShare';
-import { readLastList, writeLastList } from './listPlace';
+import { noteAnchor, readLastList, rememberNoteAnchor, writeLastList } from './listPlace';
 import { loadLocalSettings, type UserSettings, settingsKeyEpoch } from '../userSettings';
 import { reopenView, resolveStartView, setViewOrder } from '../viewRows';
 import type { View, VaultFilter, CanvasFilter } from '../views';
@@ -35,7 +36,6 @@ import { isDemoMode } from '../demo';
 import { syncPinWrap } from '../pinRecovery';
 import { protectedSections, inSection } from '../sectionLock';
 import { useShutViews } from '../useShutViews';
-import { useEscapeToClose } from '../useEscapeToClose';
 import { viewToPillar, prefsScopeOf, scopedPrefs, type ListPrefs, resolvePrefs, type ListPrefsStore, type ScopedListPrefsStore, pruneScopedPrefs } from '../listPrefs';
 import { UNFILED_ID } from '../folders';
 import { noteHasTag } from '../inlineTags';
@@ -64,7 +64,6 @@ export function useShellState(args: {
   // The at-rest sweep: one idle-delayed pass per session converts any
   // plaintext backlog. Module-scoped and deliberately not cancelled on
   // unmount - a re-lock keeps keys in memory and the sweep continues.
-  // Spec: docs/internal/specs/local-at-rest.md (section 5.3)
   useEffect(() => {
     const timer = window.setTimeout(() => void runAtRestSweep(), 4000);
     return () => window.clearTimeout(timer);
@@ -77,8 +76,15 @@ export function useShellState(args: {
   // so the note that was open comes back through appReLock rather than
   // through any state React kept. Null on every other mount, including a cold
   // start. Forgotten once mounted: a render React throws away (a suspend)
-  // reads it again. Spec: docs/contrib/biometric-unlock.md (section 3.3)
-  const [selectedId, setSelectedId] = useState<string | null>(reopenNote);
+  // reads it again.
+  // After a lock's reload the note's scroll share comes too, and seeds the
+  // keep-my-place line the editor restores once its text has drawn (#1225).
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const id = reopenNote();
+    const ratio = reopenScrollRatio();
+    if (id && ratio !== null && !noteAnchor(id)) rememberNoteAnchor(id, { words: '', offset: 0, ratio });
+    return id;
+  });
   useEffect(() => clearReopenNote(), []);
   /** The open note as of the latest render, for callbacks that run later. */
   const latestSelectedIdRef = useRef(selectedId);
@@ -99,7 +105,6 @@ export function useShellState(args: {
    *  note as a stale selection and clear it before it ever appeared. */
   const linkTargetRef = useRef<string | null>(selectedId);
   // Items open as tabs above the editor (md+) or in the phone tab switcher (< md).
-  // Spec: docs/internal/specs/note-tabs.md
   const [openItemsInTabs] = useOpenItemsInTabs();
   const [mobileTabsOpen, setMobileTabsOpen] = useState(false);
   const [quickSwitcherInTab, setQuickSwitcherInTab] = useState(false);
@@ -124,8 +129,7 @@ export function useShellState(args: {
   const [showStats, setShowStats] = useState(false);
   const [showGraph, setShowGraph] = useState<null | { lens?: GraphLens; focusId?: string | null; tick: number }>(null);
   /** The tracker page Statistics opens on, from a door in Journals or the
-   *  Calendar; cleared when the window closes.
-   *  Spec: docs/internal/specs/tracker-focus-771.md (section 5) */
+   *  Calendar; cleared when the window closes. */
   const [statsTracker, setStatsTracker] = useState<string | null>(null);
   /** The tracker in focus in Journals, and the trackers the Calendar shows
    *  on its days; both kept on this device. */
@@ -247,7 +251,8 @@ export function useShellState(args: {
   const [feedEvent, setFeedEvent] = useState<{ id: string; occurrence?: string } | null>(null);
   const [calendarModal, setCalendarModal] = useState<CalendarModalState | null>(null);
   const [importExportModal, setImportExportModal] = useState<
-    { open: false } | { open: true; tab: 'import' | 'export' | 'restore'; file?: File }
+    | { open: false }
+    | { open: true; tab: 'import' | 'export' | 'restore'; file?: File; initialImport?: { importerId: ImporterId; file: File } }
   >({ open: false });
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -310,7 +315,7 @@ export function useShellState(args: {
    *  every one of its disk failures this way, and hand-rolling the pair at each
    *  call site is how one of them ends up without the clear. */
   // The size toast: once per note when it passes the 1 MB sync limit, and
-  // after a split, with its Undo. Spec: docs/internal/specs/note-size-limit.md
+  // after a split, with its Undo.
   const [sizeToast, setSizeToast] = useState<SizeToast | null>(null);
   const sizeToastTimer = useRef(0);
   const sizeToastShown = useRef(new Set<string>());
@@ -348,7 +353,6 @@ export function useShellState(args: {
       window.removeEventListener('pn:chunk-offline', offline);
       window.removeEventListener('pn:chunk-failed', failed);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- flashToast only sets state
   }, [t]);
   const [burnTarget, setBurnTarget] = useState<
     ({ title: string; color: LookColor | null; font?: NoteFontOverride } & NonNullable<ReturnType<typeof prepareBurnPayload>>) | null
@@ -367,11 +371,10 @@ export function useShellState(args: {
    * looking at one. A choice made elsewhere applies at the next cold start,
    * and anything that navigates on its own - a file association, an OAuth
    * return, a search hit - runs after mount and simply lands on top.
-   * Spec: docs/internal/specs/start-view.md (cold start only)
    */
   // With "Reopen where I left off" on, the list open at the last quit (#828)
   // takes the start view's place: its view, and its folder while that still
-  // exists. Spec: docs/internal/specs/keep-my-place.md (section 3)
+  // exists.
   const [lastList] = useState(() => {
     const saved = readLastList();
     if (!saved) return null;
@@ -437,7 +440,7 @@ export function useSettingsState(args: {
   isNoteLocked: (n: LocalNote) => boolean;
 }) {
   const { shell, auth, mutateSettings, isNoteLocked } = args;
-  const { allNotes, setShowShareMenu, showShareMenu, view, selectedFolder, selectedTag } = shell;
+  const { allNotes, view, selectedFolder, selectedTag } = shell;
   // Hydrated from localStorage; remote sync overwrites on mount if newer.
   const [userSettings, setUserSettings] = useState<UserSettings>(() => {
     const loaded = loadLocalSettings();
@@ -467,7 +470,6 @@ export function useSettingsState(args: {
   // Section lock: items of a shut section leave the list here, once, before
   // any view, count, search input, tab or widget reads it. The section's own
   // view shows its gate instead of a list, so nothing below needs them.
-  // Spec: docs/internal/specs/section-lock.md (section 6)
   const protectedViews = useMemo(() => protectedSections(userSettings.protectedViews), [userSettings.protectedViews]);
   const shutViews = useShutViews(protectedViews, userSettings.pinTimeoutMinutes);
   const notes = useMemo(
@@ -505,9 +507,8 @@ export function useSettingsState(args: {
     setTagSortDir(field === 'name' ? 'asc' : 'desc');
   }, [tagSortField]);
 
-  // ESC-to-close for overlays that don't have their own modal component
-  // (the mobile drawer registers its own inside MobileDrawer)
-  useEscapeToClose(() => setShowShareMenu(false), showShareMenu);
+  // The share menu's Popover owns its Escape entry: a second one here sat above
+  // it on the stack and blocked outside-click dismissal (beta.privacynotes.app #284).
 
   useEffect(() => {
     window.localStorage.setItem('privacynotes.tagSort.field', tagSortField);
@@ -528,7 +529,6 @@ export function useSettingsState(args: {
   // A folder or tag that remembers its own settings ("Keep for this
   // folder" or "for this tag") replaces Global while it is the one filter
   // open, in the lists that read Global.
-  // Spec: docs/internal/design-decisions.md (per-folder and per-tag list settings)
   const prefsScope = viewToPillar(view as any) === 'global' ? prefsScopeOf(selectedFolder, selectedTag) : null;
   const scopeEntry = scopedPrefs(userSettings.scopedListPrefs, prefsScope);
   const listPrefs: ListPrefs = useMemo(

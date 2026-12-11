@@ -19,7 +19,6 @@
 //!
 //! Both commands take no arguments, so the only outcome a caller can force is
 //! the install itself (tools/entry-points.mjs).
-//! Spec: docs/internal/plans/agent-cli.md (section 3.7)
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -207,7 +206,6 @@ fn write_launcher(launcher: &Path, text: &str) -> std::io::Result<()> {
 /// install, quoted the same way, and falls back to `command -v node`. With
 /// no recorded path it is the launcher from before, which never reads `$NODE`
 /// from the environment.
-/// Spec: docs/internal/specs/quick-note-694.md (section 3.1, Q7)
 #[cfg(not(windows))]
 fn launcher_text(stable: &Path, node: Option<&str>) -> String {
     sh_launcher(stable, node, "")
@@ -405,12 +403,14 @@ mod windows_path {
     fn read(key: HKEY) -> windows::core::Result<Option<(String, REG_VALUE_TYPE)>> {
         let mut kind = REG_VALUE_TYPE::default();
         let mut len = 0u32;
+        // SAFETY: key is an open registry HKEY, kind and len are valid out-pointers, and a null data buffer queries size.
         let r = unsafe { RegQueryValueExW(key, w!("Path"), None, Some(&mut kind), None, Some(&mut len)) };
         if r == ERROR_FILE_NOT_FOUND {
             return Ok(None);
         }
         r.ok()?;
         let mut buf = vec![0u8; len as usize];
+        // SAFETY: buf is allocated to len bytes from the sizing query above and kind/len are valid out-pointers.
         unsafe { RegQueryValueExW(key, w!("Path"), None, Some(&mut kind), Some(buf.as_mut_ptr()), Some(&mut len)) }.ok()?;
         let wide: Vec<u16> = buf.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         let text = String::from_utf16_lossy(&wide).trim_end_matches('\0').to_owned();
@@ -419,6 +419,7 @@ mod windows_path {
 
     fn open(access: windows::Win32::System::Registry::REG_SAM_FLAGS) -> windows::core::Result<HKEY> {
         let mut key = HKEY::default();
+        // SAFETY: HKEY_CURRENT_USER is a predefined root handle, Environment is static wide text, and key is a valid out-pointer.
         unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, w!("Environment"), None, access, &mut key) }.ok()?;
         Ok(key)
     }
@@ -426,6 +427,7 @@ mod windows_path {
     pub fn contains(dir: &Path) -> bool {
         let Ok(key) = open(KEY_READ) else { return false };
         let found = read(key).ok().flatten().is_some_and(|(v, _)| v.split(';').any(|p| same(p, &dir.to_string_lossy())));
+        // SAFETY: key was opened by RegOpenKeyExW above and is closed once here.
         unsafe {
             let _ = RegCloseKey(key);
         }
@@ -444,7 +446,9 @@ mod windows_path {
             let joined = if old.trim().is_empty() { want } else { format!("{};{}", old.trim_end_matches(';'), want) };
             let wide: Vec<u16> = std::ffi::OsStr::new(&joined).encode_wide().chain(std::iter::once(0)).collect();
             let bytes: Vec<u8> = wide.iter().flat_map(|u| u.to_le_bytes()).collect();
+            // SAFETY: key is open with KEY_WRITE and bytes is a NUL-terminated UTF-16LE slice valid for the call.
             unsafe { RegSetValueExW(key, w!("Path"), None, kind, Some(&bytes)) }.ok()?;
+            // SAFETY: w!("Environment") is a static NUL-terminated wide string passed with HWND_BROADCAST and a 5s timeout.
             unsafe {
                 let _ = SendMessageTimeoutW(
                     HWND_BROADCAST,
@@ -458,6 +462,7 @@ mod windows_path {
             }
             Ok(())
         })();
+        // SAFETY: key was opened by RegOpenKeyExW above and is closed once on all exit paths.
         unsafe {
             let _ = RegCloseKey(key);
         }

@@ -3,7 +3,7 @@
  * its tabs, the phases an import or a restore goes through, and its props.
  */
 import type { ComponentProps } from 'react';
-import type { ImporterEntry, ParsedImport, RestoreCounts } from '../types';
+import type { ImporterEntry, ImporterId, ParsedImport, RestoreCounts } from '../types';
 import type { LocalNote } from '../../db';
 import type { FolderDef } from '../../folders';
 import type { SpaceId } from '../../spaces';
@@ -44,12 +44,15 @@ export type ImportModalProps = {
   /** A full backup .zip handed in from another surface (e.g. Files upload):
    *  runs directly through the normal Backup > Restore parse and preview flow. */
   initialRestoreFile?: File;
+  /** A file handed in from another surface for the importer it names, such
+   *  as the document a transfer from another app delivers. */
+  initialImport?: { importerId: ImporterId; file: File };
   notes: LocalNote[];
   /** True for an item the app hides right now (a shut section): the Places
    *  file leaves it out, as the Places map does. */
   isNoteLocked: (n: LocalNote) => boolean;
   /** The fresh-PIN gate the other exports pass, for the Places and Trackers
-   *  files this window builds itself (#978). */
+   *  files this window builds itself. */
   gateExport: GateExport;
   onExportAllMdZip: (ns: LocalNote[]) => void;
   onExportAllHtmlZip: (ns: LocalNote[]) => void;
@@ -57,13 +60,19 @@ export type ImportModalProps = {
   onExportAllJson: (ns: LocalNote[]) => void;
   onExportEncrypted: (ns: LocalNote[]) => void;
   onExportVault: (ns: LocalNote[]) => void;
+  /** The Vault as a Credential Exchange file; its button shows only when
+   *  this is wired (behind the export-all PIN gate). */
+  onExportVaultCxf?: (ns: LocalNote[]) => void;
+  /** iOS 26: hands the Vault to another app through the system sheet; its
+   *  button shows only where the device can (behind the export-all PIN gate). */
+  onCxpExport?: (ns: LocalNote[]) => void;
   onExportBookmarks: (ns: LocalNote[]) => void;
   onExportContacts: (ns: LocalNote[]) => void;
   onExportCalendar: (ns: LocalNote[]) => void;
   /** Every drawing as a .excalidraw file in one .zip; the card shows only
    *  when this is wired (behind the export-all PIN gate). */
   onExportDrawings?: (ns: LocalNote[]) => void;
-  /** Only the notes, as Markdown files in one .zip (#682). */
+  /** Only the notes, as Markdown files in one .zip. */
   onExportNotesMdZip: (ns: LocalNote[]) => void;
   onImportEncrypted: (file: File, foreignPhrase?: string) => Promise<RestoreCounts & { imported: number }>;
   onExportEncryptedZip: (ns: LocalNote[]) => void;
@@ -105,6 +114,6 @@ export type ImportModalProps = {
     settings: NonNullable<ParsedImport['settings']>,
     savedToFinal: ReadonlyMap<string, string>,
   ) => void;
-  /** The subscribed calendars and their one writer, for the Webcal panel (#619). */
+  /** The subscribed calendars and their one writer, for the Webcal panel. */
   calendarFeeds?: FeedsControl;
 };

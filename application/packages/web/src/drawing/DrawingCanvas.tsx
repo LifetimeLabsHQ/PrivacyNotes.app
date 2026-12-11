@@ -1,28 +1,9 @@
 /**
- * The drawing editor: Excalidraw, with the settings the app fixes.
- *
- * The only importer of `@excalidraw/excalidraw`, reached by a dynamic import
- * from `DrawingItem.tsx`, so neither the boot path nor a note ever loads it.
- * Being a lazy chunk, it imports nothing of the NotesView chunk: the picture
- * calls and the link opener arrive as props (docs/contrib/bundle-size.md
- * section 8).
- *
- * - Pictures: every door (the image tool, a paste, a drop) reaches
- *   `generateIdForFile` with the file as it arrived, before Excalidraw
- *   shrinks it. The file goes through our pipeline there, and the stored
- *   picture is handed to the canvas under its id, so Excalidraw skips its
- *   own resize and the picture is encoded once. A picture that arrives with
- *   its bytes only (a loaded `.excalidraw` file, pasted shapes) is stored
- *   before the body names it. The body holds references, never bytes.
- * - Saving: a change is written when the scene's version or the drawing's
- *   own settings move, never for a look around, a selection or a tool.
- * - No collaboration, no Excalidraw+ or social links, no AI, no web
- *   embeds; the menu is ours.
- *
- * Spec: docs/internal/specs/drawing.md (sections 3 and 7)
+ * The drawing editor: the only importer of `@excalidraw/excalidraw`, loaded lazily
+ * from `DrawingItem.tsx`, so it imports nothing of the NotesView chunk: the picture
+ * calls and link opener arrive as props (bundle-size.md section 8).
  */
 
-import './assetPath';
 import '@excalidraw/excalidraw/index.css';
 import './drawing.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -68,8 +49,7 @@ export type DrawingCanvasProps = {
   /** The body when the canvas opened. Later bodies come from the canvas. */
   body: string;
   /** `scene.ts`, handed down: a module of the NotesView chunk imported by
-   *  this lazy chunk would be split out onto the boot path
-   *  (docs/contrib/bundle-size.md section 8). */
+   *  this lazy chunk would be split out onto the boot path */
   scene: { parse: typeof parseScene; serialize: typeof serializeScene; withoutFrames: typeof withoutFrames };
   readOnly: boolean;
   theme: 'light' | 'dark';
@@ -176,7 +156,7 @@ export default function DrawingCanvas({
   const openMenu = useRef<string | null>(null);
   // Wide layout only: Excalidraw keeps `.selected-shape-actions` mounted
   // while styled, so the toolbar's Style button toggles it; starts hidden so
-  // the canvas stays unobstructed until the person asks for styles (#1021).
+  // the canvas stays unobstructed until the person asks for styles.
   const styleHidden = useRef(true);
   // The Steps tool turned Excalidraw's lock on, which was off: it goes off
   // again with the next tool (`commands.steps`).
@@ -248,10 +228,10 @@ export default function DrawingCanvas({
         if (styleHidden.current && now?.openPopup) api.current?.updateScene({ appState: { openPopup: null } as never });
         if (now) emitToolState(api.current?.getSceneElements() ?? [], now);
       },
-      // Brings pan and zoom back to the starting viewport (#1022).
+      // Brings pan and zoom back to the starting viewport.
       resetView: () => api.current?.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as never }),
       // Sets stroke width to 0.5 (half of Thin) for the active tool and any
-      // unlocked selected shapes (#1008).
+      // unlocked selected shapes.
       setExtraThin: () => {
         const now = api.current;
         if (!now) return;
@@ -485,14 +465,12 @@ export default function DrawingCanvas({
         if (element.link) onOpenLink(element.link);
       }}
       UIOptions={{
-        // Excalidraw reads this list by action name for its keys and its
-        // buttons. `hyperlink` gives Cmd+K back to the app's quick switcher;
-        // a shape still gets a link from Excalidraw's right-click menu.
-        // `clearCanvas`: the toolbar's reset asks the app's own confirm and
-        // clears through the API (`commandsRef`). The rest have no place in
-        // the app (drawing.css hides their menu rows). `toggleShortcuts`
-        // hides the menu row only: `?` opens Excalidraw's help on its own,
-        // so DrawingItem takes that key before the canvas sees it.
+        // Excalidraw reads this list by action name. `hyperlink` gives Cmd+K back
+        // to the app's quick switcher; a shape still gets a link from its menu.
+        // `clearCanvas`: the toolbar's reset confirms in the app, clears via
+        // `commandsRef`. The rest have no place here (drawing.css hides their
+        // rows). `toggleShortcuts` hides the row only: `?` still opens Excalidraw's
+        // help, so DrawingItem takes that key before the canvas sees it.
         canvasActions: {
           export: false, saveToActiveFile: false, saveAsImage: false, toggleTheme: false, hyperlink: false, changeViewBackgroundColor: false,
           zenMode: false, viewMode: false, stats: false, copyElementLink: false, addToLibrary: false,

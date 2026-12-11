@@ -42,5 +42,9 @@
   "pinAppConfirmButton": "自動入力してアプリを紐づけ",
   "configTitle": "PrivacyNotes 自動入力",
   "configBody": "スマートフォンの自動入力、生体認証、キーボードの候補は、PrivacyNotes > 設定 > スマートフォンの自動入力 で管理できます。",
-  "biometricPromptReason": "認証情報を自動入力するには PrivacyNotes のロックを解除してください"
+  "biometricPromptReason": "認証情報を自動入力するには PrivacyNotes のロックを解除してください",
+  "cxpExportAccountSub": "保存したログイン情報とパスキー",
+  "cxpExportTitle": "{{app}} に書き出しますか?",
+  "cxpExportBody": "保存したログイン情報とパスキーを {{app}} ({{packageName}}) に送るには、PrivacyNotes のロックを解除してください。",
+  "cxpExportAction": "ロックを解除して書き出す"
 }

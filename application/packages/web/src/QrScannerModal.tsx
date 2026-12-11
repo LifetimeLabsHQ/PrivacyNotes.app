@@ -131,7 +131,6 @@ export function QrScannerModal({
         // requestAnimationFrame when it exists, so the live scan loop would
         // never run: the picture shows and no code is ever read. Without it
         // the library falls back. Nothing else in the app uses it.
-        // Spec: docs/contrib/gotchas.md (Camera or microphone dead with no prompt)
         if (isLinuxNative() && 'requestVideoFrameCallback' in HTMLVideoElement.prototype) {
           delete (HTMLVideoElement.prototype as { requestVideoFrameCallback?: unknown }).requestVideoFrameCallback;
         }

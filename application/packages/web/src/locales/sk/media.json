@@ -26,6 +26,16 @@
     "captionClearAria": "Vymazať popisok",
     "captionHint": "Enter uloží · Esc zruší"
   },
+  "cover": {
+    "use": "Použiť ako obálku",
+    "first": "Použiť prvý obrázok",
+    "plain": "Zobraziť ako bežný obrázok",
+    "change": "Zmeniť obálku",
+    "remove": "Odobrať obálku",
+    "dragHint": "Potiahni obrázok a umiestni ho",
+    "reposition": "Premiestniť",
+    "savePosition": "Uložiť pozíciu"
+  },
   "attachment": {
     "fallbackName": "Príloha",
     "renamePlaceholder": "Názov súboru",

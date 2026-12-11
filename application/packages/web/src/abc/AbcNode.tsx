@@ -1,9 +1,8 @@
 /**
- * ABC music notation block (issue #541): a ` ```abc ` (or ` ```abc tab `)
- * fenced code block that the editor renders as interactive sheet music via
- * lazy-loaded `AbcView.tsx` + `abcjs`. Mirrors `DoodleNode.tsx`: a parse rule
- * above the code block's own, keeping `abcjs` completely off the boot path and
- * leaving empty fences untouched as code blocks.
+ * ABC music notation block: a ` ```abc ` (or ` ```abc tab `) fence rendered as sheet
+ * music by lazy-loaded `AbcView.tsx` + `abcjs`. Mirrors `DoodleNode.tsx`: a parse rule
+ * above the code block's own, keeping `abcjs` off the boot path and leaving empty
+ * fences as code blocks.
  */
 import { lazy, Suspense } from 'react';
 import { InputRule, Node, mergeAttributes } from '@tiptap/core';

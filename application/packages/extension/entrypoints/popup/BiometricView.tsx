@@ -1,10 +1,7 @@
 /**
  * Settings > Fingerprint or face, turned on: the PIN or passcode once, then
- * the system sheet. The PIN makes the proof that the passkey keeps, and the
- * server checks it first, so a wrong PIN counts as a wrong try (as at the
- * lock screen) and sets nothing up. Turning it off needs no PIN: App forgets
- * the wrapped proof. The PIN or passcode always works too.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E17)
+ * the system sheet. The server checks the PIN first, so a wrong PIN counts as
+ * a wrong try and sets nothing up; turning it off needs no PIN.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

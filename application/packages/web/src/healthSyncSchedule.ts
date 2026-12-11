@@ -1,16 +1,12 @@
 /**
- * When automatic Health Sync runs: the catch-up window, the cooldowns, the
- * transient retry backoff and the running lock. Pure apart from the prefs read
- * that the default arguments make; the run itself is `runHealthSync` in
- * `healthSyncEngine.ts`, and `NotesView.tsx` keeps the triggers and the session
- * checks. Lazy-loaded with the prefs so neither joins the boot path.
- * Spec: docs/internal/plans/health-sync.md (section 2, item 2)
+ * When automatic Health Sync runs: the catch-up window, cooldowns, retry backoff
+ * and the running lock. Pure apart from the prefs read in the default arguments;
+ * the run is `runHealthSync` in `healthSyncEngine.ts`. Lazy-loaded with the prefs.
  */
 import type { HealthSyncRunResult } from './healthSyncEngine';
 import { readHealthSyncPrefs, type HealthSyncPrefs } from './healthSyncPrefs';
 import { shiftDay } from './schedule';
 
-// Spec: docs/internal/plans/health-sync.md (section 2, item 2)
 const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
 const TODAY_SYNC_COOLDOWN_MS = 2 * 60 * 1000;
 const TRANSIENT_RETRY_COOLDOWN_MS = 30 * 1000;

@@ -39,24 +39,15 @@ import {
 import { taskReminderPresets } from './taskReminderSyntax';
 import { taskReminderDayLabel } from './taskReminderText';
 import { NO_SPIN, RepeatIntervalFields } from './RepeatIntervalFields';
-import { intlLocale } from './languages';
 import { askForRemindersOnce } from './notesView/useReminders';
 import { loadLocalSettings } from './userSettings';
 import { Button, Select, TextField } from './ui';
 import { TimeInput } from './TimeInput';
 
 /**
- * The Schedule view of the "..." menu: the day on the grid, then the rows a
- * type gets. An event: Ends, All day, Starts and Ends at, Repeat, Alert. A
- * task list: Start date (optional, turns the schedule into a Start -> Due span),
- * All day, Time, Repeat, Alert (with optional specific-date reminder), and
- * Remove from calendar. A note: All day, Time (Ends and Ends at stay hidden
- * unless the item already carries one), Repeat, Alert, and Remove from calendar.
- * A journal entry: Entry date, All day, Time and Alert. Repeat, Ends, Start
- * date and Alert open their own views inside the same menu, as Color does.
- * Every change goes through `onEdit`, which asks "Change this item?" on a
- * repeating item opened on a calendar occurrence.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (steps 4, 6 and 7, section 4.4)
+ * The Schedule view of the "..." menu. Repeat, Ends, Start date and Alert open
+ * their own views inside it. Every change goes through `onEdit`, which asks
+ * "Change this item?" on a repeating item opened on a calendar occurrence.
  */
 
 /** The menu's own row parts, handed in so the view draws exactly like the menu. */
@@ -496,7 +487,7 @@ export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: M
   const [unit, setUnit] = useState<'minutes' | 'hours' | 'days' | 'weeks'>(timed ? 'hours' : 'days');
   const [at, setAt] = useState(allDayAt);
   // The time still being typed: Add follows it, since a click on Add first
-  // blurs the field and commits it (#833).
+  // blurs the field and commits it.
   const [typedAt, setTypedAt] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState(false);
   const [specDay, setSpecDay] = useState(day);

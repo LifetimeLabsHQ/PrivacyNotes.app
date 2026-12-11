@@ -1,24 +1,7 @@
 /**
- * The format bar a person arranges: every toolbar item, where it lives by
- * default, and the rules that turn a saved arrangement into the bar, the '+'
- * menu and the hidden set.
- *
- * Every item has three possible homes: the bar, the '+' menu (in the
- * person's order inside its own group), or hidden. The picture, file,
- * recording and "picture from Files" items have a fourth: the attach menu,
- * a small menu behind the paperclip button. The bar has two zones,
- * both in the person's order: the row, which gives way behind the "•••" when
- * the bar is narrow, and the end, after the '+', which always stays visible.
- * Two kinds of item never go into the menu: a control that opens a React
- * popover, because the menu closes on the press that would open it, and the
- * recorder, whose button shows the running recording. The recorder can sit
- * in the attach menu, because the toolbar puts its stop button on the bar
- * while it records.
- *
- * The saved arrangement names every list, so a key in none of them is an
- * item a later version added. It takes its stock home and stock position, so
- * a person who arranged the bar still meets the new button.
- * Spec: docs/internal/specs/format-bar.md
+ * The format bar a person arranges: every item, its default home, and the rules
+ * that turn a saved arrangement into the bar (row, then the always-visible end
+ * after the '+'), the '+' menu, the attach menu and the hidden set.
  */
 import { pluginsShown } from './onDeviceAi';
 import {
@@ -39,9 +22,15 @@ export type FormatBarItem = {
   home: FormatBarHome;
   /** The menu group the item sits in when it is in the menu. */
   group: FormatBarGroup;
-  /** False for a popover trigger and for the recorder: on the bar or hidden. */
+  /**
+   * False for a popover trigger (the menu closes on the press that would open
+   * it) and for the recorder (its button shows the running recording).
+   */
   menuAllowed: boolean;
-  /** True for the items the attach menu can hold. */
+  /**
+   * True for the items the attach menu can hold. The recorder may sit there: the
+   * toolbar puts its stop button on the bar while it records.
+   */
   attachAllowed: boolean;
   /** True when the mounted editor publishes this action into Ninja automatically. */
   ninja?: true;
@@ -104,17 +93,17 @@ const offered = (key: string, group: FormatBarGroup, ninja = true, slash = false
 export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   // Undo and redo open the row, where every editor keeps them: a touch
   // screen has no key for them, and a person who has the keys can hide or
-  // move them (owner, 2026-11-20).
+  // move them.
   row('undo'), row('redo'),
   row('bold'), row('italic'), row('underline'), row('heading', false), row('tasks', true, false, true),
   row('link', false, false, true), row('notelink', true, false, true),
   row('color', false), row('align', false), row('font', false),
   row('highlight', false), row('callout', false, true, true),
-  // Collapse all / Expand all (#779): on the bar by stock, with the blocks it folds when moved to the menu.
+  // Collapse all / Expand all: on the bar by stock, with the blocks it folds when moved to the menu.
   { ...row('foldAll', true, true), group: 'blocks' }, row('strike'),
   menu('table', 'insert'), menu('hr', 'insert'), menu('bullets', 'insert'), menu('numbered', 'insert'),
   menu('indent', 'insert', false, false, false), menu('outdent', 'insert', false, false, false),
-  menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('template', 'insert', false, false, true), menu('icon', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'), menu('lorem', 'insert', false, false, true),
+  menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('time', 'insert'), menu('template', 'insert', false, false, true), menu('icon', 'insert'), menu('cover', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'), menu('lorem', 'insert', false, false, true),
   menu('quote', 'blocks'), menu('codeblock', 'blocks'), menu('copybox', 'blocks'), menu('kanban', 'blocks'), menu('columns', 'blocks'),
   menu('inlinecode', 'notation'), menu('math', 'notation'), menu('blockmath', 'notation'), menu('music', 'notation'),
   menu('superscript', 'notation'), menu('subscript', 'notation'), menu('spoiler', 'notation'),
@@ -125,7 +114,7 @@ export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   // Scan a page waits for the Plugins release switch (plugins.md D19).
   ...(pluginsShown() ? [attached('scan')] : []),
   attached('audio', false),
-  // Split view (the Markdown view with its preview, #727) stands right before
+  // Split view (the Markdown view with its preview) stands right before
   // the way between the views, where both bars draw it.
   end('attachMenu', false), end('customize'), end('splitView', true, true), end('markdownView'),
   offered('copyAsPlain', 'notation'), offered('copyAsMarkdown', 'notation'), offered('clearFormatting', 'format'),
@@ -165,7 +154,7 @@ function strings(raw: unknown): string[] {
 /**
  * A divider on a bar: `separator` and a number. A person can place any
  * number of them, each from the board's one "Toolbar divider" tile; a divider
- * taken off the bar is gone, never kept among the hidden (owner, 2026-11-20).
+ * taken off the bar is gone, never kept among the hidden.
  */
 export function isSeparatorKey(key: string): boolean {
   return /^separator\d+$/.test(key);
@@ -173,10 +162,9 @@ export function isSeparatorKey(key: string): boolean {
 
 /**
  * The rules of one arrangeable bar, over its own item list: the format bar
- * (below) and the drawing canvas's toolbar (`drawing/drawingBar.ts`), which
- * has no menus, so its items live on the bar, at its end, or hidden.
- * `sometimesAbsent` names the items that do not count as the button that
- * keeps a bar usable (see SOMETIMES_ABSENT).
+ * (below) and the drawing canvas's toolbar (`drawing/drawingBar.ts`), which has
+ * no menus. `sometimesAbsent` names the items that do not count as the button
+ * that keeps a bar usable (see SOMETIMES_ABSENT).
  */
 export function createBarModel(items: readonly FormatBarItem[], groups: readonly FormatBarGroup[], sometimesAbsent: ReadonlySet<string>) {
   const BY_KEY = new Map(items.map((i) => [i.key, i]));
@@ -258,7 +246,8 @@ export function createBarModel(items: readonly FormatBarItem[], groups: readonly
     // stock ones; any other keeps exactly the dividers it placed.
     const namesDivider = (['bar', 'end', 'menu', 'attachMenu', 'hidden'] as const).some((list) => strings(saved[list]).some(isSeparatorKey));
 
-    // Items no list names: a later version added them. Stock home, stock place.
+    // Items no list names: a later version added them. They take their stock home
+    // and place, so a person who arranged the bar still meets the new button.
     for (const i of items) {
       if (seen.has(i.key)) continue;
       if (isSeparatorKey(i.key) && (namesDivider || i.home === 'hidden')) continue;
@@ -381,13 +370,10 @@ export function createBarModel(items: readonly FormatBarItem[], groups: readonly
 export type BarModel = ReturnType<typeof createBarModel>;
 
 /**
- * An item that some editors do not offer: a Markdown folder note has no
- * picture, file, recording or "picture from Files", the Linux app has no
- * recorder, a phone has no "Customize toolbar" (it reaches the tab through
- * Settings), only a note that has a Markdown view offers "Show markdown",
- * and the paperclip shows only while its menu holds something. None of them
- * counts as the button that keeps a bar usable, or that editor could draw an
- * empty bar. A divider is no button at all (createBarModel's keepsBar).
+ * Items some editors do not offer: picture, file, recording and "picture from
+ * Files" in Markdown folder notes, the recorder on Linux, "Customize toolbar" on
+ * a phone, "Show markdown" without a Markdown view, the paperclip while its menu
+ * is empty. None counts as a button that keeps a bar usable, or it could draw empty.
  */
 const SOMETIMES_ABSENT = new Set([
   'fromFiles', 'image', 'attach', 'scan', 'audio', 'customize', 'splitView', 'markdownView', 'attachMenu', 'template',
@@ -406,13 +392,10 @@ export const stepItem = FORMAT_BAR.stepItem;
 export const canStep = FORMAT_BAR.canStep;
 
 /**
- * The arrangement as a bar of this width draws it. A narrow window (below
- * 1024 px, a phone too) has no room for the gear at the end of the bar, which
- * always stays visible, so the gear moves to the end of the row: under a
- * pointer it waits last in the ••• row, on a touch screen last in the strip.
- * Settings > Toolbar stays one press away from the bar on every screen
- * (owner, 2026-11-20). A gear the person put on the row, in the menu or among
- * the hidden stays where it is.
+ * The arrangement as a bar of this width draws it. A narrow window (below 1024
+ * px, a phone too) has no room for the always-visible end, so the gear moves to
+ * the end of the row (last in the ••• row under a pointer, last in the strip on
+ * touch) and Settings > Toolbar stays one press away.
  */
 export function barForWidth(r: ResolvedFormatBar, wide: boolean): ResolvedFormatBar {
   if (wide || !r.end.includes('customize')) return r;

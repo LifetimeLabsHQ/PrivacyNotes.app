@@ -26,6 +26,16 @@
     "captionClearAria": "Wyczyść podpis",
     "captionHint": "Enter, aby zapisać · Esc, aby anulować"
   },
+  "cover": {
+    "use": "Użyj jako okładki",
+    "first": "Użyj pierwszego obrazu",
+    "plain": "Pokaż jako zwykły obraz",
+    "change": "Zmień okładkę",
+    "remove": "Usuń okładkę",
+    "dragHint": "Przeciągnij obraz, aby go ustawić",
+    "reposition": "Zmień położenie",
+    "savePosition": "Zapisz położenie"
+  },
   "attachment": {
     "fallbackName": "Załącznik",
     "renamePlaceholder": "Nazwa pliku",

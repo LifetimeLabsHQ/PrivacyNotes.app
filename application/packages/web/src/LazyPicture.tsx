@@ -4,11 +4,12 @@ import { loadPictureUrl } from './mediaUrls';
 import { useNearScreen } from './useNearScreen';
 
 /**
- * A picture that fills its tile and decrypts only once the tile scrolls near
- * the screen, so a grid of two hundred uploads does not read two hundred
- * files to draw its first row. Spans throughout: the tiles are buttons.
+ * A picture that fills its tile and decrypts only once the tile scrolls near the
+ * screen, so a grid of two hundred uploads does not read two hundred files for its
+ * first row. Spans throughout: the tiles are buttons. `position` is CSS
+ * `object-position`; `bare` drops the gray placeholder (a note's cover in a list row).
  */
-export function LazyPicture({ src }: { src: string }) {
+export function LazyPicture({ src, position, bare = false }: { src: string; position?: string; bare?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const near = useNearScreen(ref);
@@ -23,9 +24,9 @@ export function LazyPicture({ src }: { src: string }) {
   }, [near, src]);
 
   return (
-    <span ref={ref} className="absolute inset-0 block bg-pn/10">
+    <span ref={ref} className={`absolute inset-0 block${bare ? '' : ' bg-pn/10'}`}>
       {url && (
-        <img src={url} alt="" className="absolute inset-0 w-full h-full object-cover" draggable={false} />
+        <img src={url} alt="" className="absolute inset-0 w-full h-full object-cover" style={position ? { objectPosition: position } : undefined} draggable={false} />
       )}
     </span>
   );

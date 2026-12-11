@@ -26,6 +26,16 @@
     "captionClearAria": "Clear caption",
     "captionHint": "Enter to save · Esc to cancel"
   },
+  "cover": {
+    "use": "Use as cover",
+    "first": "Use first image",
+    "plain": "Show as a normal image",
+    "change": "Change cover",
+    "remove": "Remove cover",
+    "dragHint": "Drag the image to position it",
+    "reposition": "Reposition",
+    "savePosition": "Save position"
+  },
   "attachment": {
     "fallbackName": "Attachment",
     "renamePlaceholder": "File name",

@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Una bifana es un bocadillo portugués de cerdo. Cerdo en lonchas finas, cocido a fuego lento en ajo, vino y cerveza, y luego metido en pan que absorbe la salsa. Esta es la receta del fundador de PrivacyNotes y su comida favorita, por fin escrita para que no se pierda.
+![Una bifana en un panecillo crujiente, con la salsa cayendo en el plato.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Una bifana en un panecillo crujiente, con la salsa cayendo en el plato.](/onboarding/bifana.webp)
+Una bifana es un bocadillo portugués de cerdo. Cerdo en lonchas finas, cocido a fuego lento en ajo, vino y cerveza, y luego metido en pan que absorbe la salsa. Esta es la receta del fundador de PrivacyNotes y su comida favorita, por fin escrita para que no se pierda.
 
 <p style="text-align: center"><strong>Una olla. Media hora más o menos. Para cuatro personas con hambre.</strong></p>
 

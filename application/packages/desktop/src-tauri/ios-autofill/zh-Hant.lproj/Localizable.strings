@@ -42,6 +42,10 @@
 "configTitle" = "PrivacyNotes 自動填入";
 "configBody" = "在「PrivacyNotes > 設定 > 手機自動填入」中管理手機自動填入、生物辨識與鍵盤建議。";
 "biometricPromptReason" = "解鎖 PrivacyNotes 以填入你的憑證";
+"cxpExportAccountSub" = "已儲存的登入資訊和密碼金鑰";
+"cxpExportTitle" = "要匯出到 {{app}} 嗎？";
+"cxpExportBody" = "解鎖 PrivacyNotes，將你已儲存的登入資訊和密碼金鑰傳送到 {{app}}（{{packageName}}）。";
+"cxpExportAction" = "解鎖並匯出";
 "wrongPinRemaining_one" = "PIN 碼錯誤 - 還剩 {{count}} 次機會";
 "wrongPasscodeRemaining_one" = "通行碼錯誤 - 還剩 {{count}} 次機會";
 "title" = "PrivacyNotes";

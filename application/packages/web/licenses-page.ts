@@ -6,21 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { THEME_SCRIPT_TAG, THEME_TOGGLE_CSS, themeVarsCss, WASHI_DARK, WASHI_LIGHT } from './static-page-theme.ts';
 import { brandMark, CHROME_CSS, GITHUB_ICON, OG_IMAGE_TAGS, ogLocaleTag, SITE_FOOTER, siteNav } from './static-page-chrome.ts';
 
-// Pre-renders a static /licenses page: the third-party software the app
-// includes, with each license. Emitted as licenses/index.html, linked from
-// the footer's Legal column and the public README.
-//
-// The list is the build's own: every package with a module in a chunk of
-// this bundle or of a worker bundle (licensesWorkerModules), so a dependency bump updates the page with no one doing
-// anything, and a package that tree-shaking or a stub removed is not listed.
-// The fonts are every font asset in the bundle, read from their own name tables. The Rust crates of
-// the desktop and mobile apps come from Cargo.lock, because the site build
-// (Cloudflare) has no cargo.
-//
-// Web build only, like the other static pages: the app downloads do not
-// carry this page (docs/contrib/bundle-size.md section 1). The same shell as
-// /changelog and /help (.pcols grid, .rail-col sidebar); zero inline scripts.
-// Spec: docs/internal/specs/third-party-notices.md
+// Pre-renders /licenses: the third-party software the app includes, with each license.
+// The list is the build's own: every package with a module in a chunk of this bundle or
+// a worker bundle, so a tree-shaken package is not listed. Fonts are read from their
+// name tables; Rust crates from Cargo.lock, because the site build has no cargo.
+// Web build only; zero inline scripts.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'https://privacynotes.app';
@@ -28,6 +18,7 @@ const REPO_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app';
 const CARGO_LOCK = path.resolve(__dirname, '../desktop/src-tauri/Cargo.lock');
 /** The license of the word lists the browser extension's fill script takes from Chromium. */
 const CHROMIUM_WORDS_LICENSE = path.resolve(__dirname, '../extension/src/fill/LICENSE-chromium.txt');
+const CARD_LOGOS_LICENSE = path.resolve(__dirname, 'src/cardBrands/LICENSE');
 const EXCALIDRAW_FONTS = path.join(
   path.dirname(fs.realpathSync(path.resolve(__dirname, 'node_modules/@excalidraw/excalidraw/package.json'))),
   'dist/prod/fonts'
@@ -42,7 +33,7 @@ const MISSING_TEXT_HOLDER: Array<[RegExp, string]> = [
   [/^@radix-ui\//, 'Copyright (c) 2022 WorkOS'],
   [/^pmtiles$/, 'Copyright 2021 Protomaps LLC'],
   [/^@protomaps\/basemaps$/, 'Copyright 2019-2023 Protomaps LLC, Kelso Cartography'],
-  // Neither npm package ships a LICENSE file. Spec: docs/internal/specs/plugins-files.md (section 5)
+  // Neither npm package ships a LICENSE file.
   [/^onnxruntime-(web|common)$/, 'Copyright (c) Microsoft Corporation'],
   [/^react-compiler-runtime$/, 'Copyright (c) Meta Platforms, Inc. and affiliates.'],
 ];
@@ -99,7 +90,7 @@ function authorName(pkg: Record<string, unknown>): string | null {
 function licenseId(pkg: Record<string, unknown>, text: string): string {
   const field = pkg.license ?? (pkg.licenses as unknown[] | undefined)?.[0];
   const raw = typeof field === 'string' ? field : (field as { type?: string } | undefined)?.type;
-  if (!raw) return /^(the )?MIT License/i.test(text) ? 'MIT' : /^Apache License/.test(text) ? 'Apache-2.0' : 'See the repository';
+  if (!raw) return /^(the )?MIT License/i.test(text) ? 'MIT' : text.startsWith('Apache License') ? 'Apache-2.0' : 'See the repository';
   const bare = raw.replace(/^\((.*)\)$/, '$1');
   return / OR /.test(bare) && !/[()]| AND /.test(bare) ? bare.split(' OR ').sort().join(' OR ') : bare;
 }
@@ -312,6 +303,7 @@ ${rows}
 ${crates.length ? `<a class="ritem" href="#crates"><span class="rlbl">Rust crates</span><span class="rct">${crates.length}</span></a>` : ''}
 <a class="ritem" href="#map-data"><span class="rlbl">Map data</span><span class="rct">${MAP_DATA.length}</span></a>
 <a class="ritem" href="#plugins"><span class="rlbl">Plugins</span><span class="rct">${PLUGIN_CREDITS.length}</span></a>
+<a class="ritem" href="#icons"><span class="rlbl">Icons</span><span class="rct">1</span></a>
 <a class="ritem" href="#extension"><span class="rlbl">Browser extension</span><span class="rct">1</span></a>
 <a class="ritem" href="#mobile-apps"><span class="rlbl">Mobile apps</span><span class="rct">${MOBILE_CREDITS.length}</span></a>
 </nav>
@@ -379,7 +371,7 @@ const MAP_DATA: Array<{ name: string; url: string; text: string }> = [
 
 /**
  * Settings > Plugins: the files on the plugin host and the vendored Bergamot
- * glue, which the bundle scan cannot see. Spec: docs/internal/specs/plugins-files.md (section 5)
+ * glue, which the bundle scan cannot see.
  */
 const PLUGIN_CREDITS: Array<{ name: string; url: string; text: string }> = [
   {
@@ -428,10 +420,20 @@ ${MAP_DATA.map(
 }
 
 /**
- * The browser extension ships its own bundle, so nothing of it is found in
- * this build's chunks. What it takes from others by hand is listed here: the
- * word lists of its fill script (packages/extension/src/fill/wordsChromium.ts).
+ * The browser extension ships its own bundle; its fill-script word lists
+ * (packages/extension/src/fill/wordsChromium.ts) are listed by hand.
  */
+/** The card network logos the Vault shows beside a card number, vendored
+ *  outside npm with their Apache-2.0 LICENSE (`src/cardBrands/`). */
+function renderIcons(): string {
+  const url = 'https://github.com/aaronfagan/svg-credit-card-payment-icons';
+  const text = fs.readFileSync(CARD_LOGOS_LICENSE, 'utf8').trim();
+  return `<section class="lic" id="icons">
+<h2 class="eyebrow">// Icons</h2>
+<details class="lp"><summary><span class="lp-name">SVG Credit Card &amp; Payment Icons</span><span class="lp-ver">Apache-2.0</span></summary><a class="lp-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https:\/\//, ''))}</a><pre>${esc(`By Aaron Fagan. The card network logos the Vault shows beside a card number, from the flat-rounded set, renamed to the network ids of credit-card-type.\n\n${text}`)}</pre></details>
+</section>`;
+}
+
 function renderExtension(): string {
   const url = 'https://chromium.googlesource.com/chromium/src/+/main/components/autofill/content/renderer/html_based_username_detector_vocabulary.h';
   const text = fs.readFileSync(CHROMIUM_WORDS_LICENSE, 'utf8').trim();
@@ -444,7 +446,6 @@ function renderExtension(): string {
 /**
  * Native Android libraries and allowlist data bundled into the Android app
  * outside the web bundle and Cargo.lock (Phone Autofill & Passkeys).
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3 & 8)
  */
 const MOBILE_CREDITS: Array<{ name: string; license: string; url: string; text: string }> = [
   {
@@ -550,6 +551,7 @@ ${renderPackages(groups)}
 ${renderFonts(fonts)}
 ${renderMapData()}
 ${renderPluginCredits()}
+${renderIcons()}
 ${renderExtension()}
 ${renderMobileCredits()}
 ${renderCrates(crates)}
@@ -565,11 +567,9 @@ ${SITE_FOOTER}
 const workerModuleIds = new Set<string>();
 
 /**
- * For `worker.plugins`: records the modules of every worker chunk, so the
- * page lists what ships only in a worker (the plugin worker's engines). Vite
- * builds a worker while the main build transforms the file that starts it,
- * so this runs before the page plugin's `generateBundle`.
- * Spec: docs/internal/specs/third-party-notices.md (section 2)
+ * For `worker.plugins`: records the modules of every worker chunk so the page lists what
+ * ships only in a worker. Vite builds a worker while the main build transforms the file
+ * that starts it, so this runs before the page plugin's `generateBundle`.
  */
 export function licensesWorkerModules(): Plugin {
   return {

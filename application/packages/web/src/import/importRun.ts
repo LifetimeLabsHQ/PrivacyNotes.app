@@ -1,25 +1,8 @@
 /**
- * One import run: a parsed file and the person's choices in, every step in
- * order, the undo included. Both doors of a file import call it, the Import
- * window's Import button (`ImportModal.tsx`) and Files > "Import as notes"
- * (`notesView/useFilesUpload.ts`), so the same file lands the same way from
- * either one, except where a door's choices differ.
- *
- * The order:
- *   1. the rebuilt folder tree merges into the settings (under the "Add to"
- *      folder) and each note's folder id follows it; folder tags if chosen;
- *   2. loose notes go into the "Add to" folder; browser tags if chosen;
- *   3. a note color becomes a tag of that color's name;
- *   4. a note too large to sync is cut into parts, if chosen;
- *   5. declined contact photos leave with their references;
- *   6. pictures and files are staged, and the bodies point at them; this
- *      runs BEFORE the write, or a sync pass can send a placeholder body
- *      (`blobImport.ts`);
- *   7. one write of the notes and the staged files (`applyImport`);
- *   8. only then the settings and the tag colors, which have no undo.
- * A failure before the write ends takes back the folders this run made, the
- * "Add to" folder too when the caller made it for this run, and never one the
- * vault had (backlog 217). The run never throws: every way out is a value.
+ * One import run, shared by the Import window and Files > "Import as notes".
+ * Pictures and files are staged BEFORE the write, or a sync pass can send a
+ * placeholder body. A failure before the write takes back the folders this
+ * run made, never one the vault had. The run never throws: every way out is a value.
  */
 import i18n from '../i18n';
 import { normalizeTag } from '../notesRepo';
@@ -142,7 +125,6 @@ export async function runImport(
     // A note color from the source (Google Keep) becomes a tag named after
     // the color, in the reader's language, and that tag takes the color:
     // colors live on tags here, never on a note.
-    // Spec: docs/internal/specs/folder-tag-icons.md (section 4.7)
     const colorTags = new Map<string, string>();
     if (notes.some((n) => n.colorKey)) {
       notes = notes.map((n) => {
@@ -154,7 +136,7 @@ export async function runImport(
       });
     }
     // Notes too large to sync are cut at their headings unless the person
-    // said no. Spec: docs/internal/specs/note-size-limit.md
+    // said no.
     if (choices.splitOversize && notes.some(isOversizeImport)) {
       notes = notes.flatMap((n) =>
         isOversizeImport(n)

@@ -2,24 +2,18 @@ import { useRef, useSyncExternalStore } from 'react';
 
 /**
  * The light half of the plugin manager, on the boot path: the state of each
- * plugin and its per-device flag. The heavy half (`pluginManager.ts`, the
- * download and the cache) and the registry (`registry.ts`, the pinned files)
- * load on demand, so the boot path never carries a file list.
- *
- * One state per key: a plugin id, or `translate.<lang>` for one language of
- * Translate notes.
- * Spec: docs/internal/plans/plugins.md (section 3)
+ * plugin and its per-device flag. The heavy half (`pluginManager.ts`) and the
+ * registry (`registry.ts`) load on demand, so boot never carries a file list.
  */
 
 export type PluginId = 'smartConnections' | 'ocr' | 'translate' | 'voice' | 'cleanup';
 export type PluginKey = PluginId | `translate.${string}`;
 
 /**
- * `kept`: off, with the files still in this device's cache, so turning it on
- * again downloads nothing. `off`: no files here (or not checked yet).
- * `needsPro`: the account is free (a refund within 30 days), so nothing
- * loads; the files stay on the device. `error` with `space`: the device
- * refused to store the files.
+ * `kept`: off, files still in this device's cache, so turning it on downloads
+ * nothing. `off`: no files here (or not checked yet). `needsPro`: the account
+ * is free (a refund within 30 days), so nothing loads; the files stay on the
+ * device. `error` with `space`: the device refused to store the files.
  */
 export type PluginState =
   | { status: 'off' }
@@ -92,7 +86,7 @@ export function planIsPro(): boolean {
  * Whether the OS answered `os-too-old` for SpeechAnalyzer (below iOS and
  * macOS 26): `checkAppleSpeech` in the registry and a transcription that
  * met it set it. Here, not in the registry, so an audio chip's door
- * (`voiceShown`) reads it without the file list (beta #242 item 1).
+ * (`voiceShown`) reads it without the file list.
  */
 let speechTooOld = false;
 

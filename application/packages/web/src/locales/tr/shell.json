@@ -194,7 +194,6 @@
     "feedback": "Geri bildirim",
     "import": "İçe aktar",
     "downloads": "İndirmeler",
-    "rate": "Puan ver",
     "markdown": "Markdown",
     "markdownTip": "Şifresiz",
     "bookmarks": "Yer imleri",
@@ -327,6 +326,8 @@
     "aboveList": "Listenin üstünde",
     "chipIcon": "Simge",
     "chipLongPreview": "Uzun önizleme",
+    "chipCover": "Kapak",
+    "chipLargeCover": "Büyük kapak",
     "chipSize": "Dosya boyutu",
     "chipTags": "Klasör ve etiketler",
     "chipStatus": "Durum simgeleri",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON çıktı",
     "chipMcp": "Yapay zekâ uygulamaları için MCP",
     "factAddTitle": "Yalnızca ekleme",
-    "factAddSub": "Komut notlarınızı açamaz, değiştiremez veya silemez",
+    "factCloudAddTitle": "Bulut gelen kutusu yalnızca ekleme yapar",
+    "factAddSub": "Okumak veya düzenlemek için aşağıda yerel erişimi açın",
     "factEncTitle": "Bilgisayarınızda şifreli",
     "factEncSub": "Kasanızdaki her not gibi",
     "tagline": "Terminalinizden her cihaza",
@@ -1253,7 +1255,12 @@
     "stepSave": "İlk notunuzu kaydedin",
     "mcpTitle": "Bir yapay zekâ uygulamasından kullanın",
     "mcpGuide": "MCP kurulum kılavuzu",
-    "mcpHint": "Bunu bir yapay zekâ uygulamasının MCP sunucularına ekleyin. Uygulama böylece aynı bağlantı üzerinden herhangi bir sohbetten not kaydedebilir.",
+    "mcpHint": "Bunu bir yapay zekâ uygulamasının MCP sunucularına ekleyin; böylece uygulama not kaydedebilir, yerel erişim açıkken de notları okuyup yönetebilir.",
+    "aiSetupTitle": "Nereden başlayacağınızı bilmiyor musunuz? Kurulumu yapay zekânıza bırakın.",
+    "aiSetupSub": "Bu istemi kopyalayıp yapay zekâ uygulamanıza veya kodlama ajanınıza yapıştırın. Belgelerimizi okur ve her adımda size yol gösterir - ya da kurulumu sizin yerinize yapar.",
+    "aiSetupCopy": "Kurulum istemini kopyala",
+    "aiSetupPreview": "İstemi önizle",
+    "aiSetupPrivacy": "Hesap kimliği, klasör adları veya kişisel yollar eklenmez",
     "statusConnected_other": "{{count}} bilgisayar bağlı",
     "statusNone": "Henüz bağlı değil",
     "whereHeading": "Notların gittiği yer",
@@ -1509,6 +1516,10 @@
       },
       "storage": {
         "help": "Şifreli depolama halkanız, yeniden sayma ile"
+      },
+      "vaultScore": {
+        "name": "Kasa puanı",
+        "help": "Kayıtlı parolalarınızın 100 üzerinden ne kadar güçlü olduğu"
       }
     },
     "empty": {
@@ -1530,6 +1541,12 @@
       "birthdays": "Sonraki 30 günde doğum günü yok",
       "tracker": "Henüz kayıt yok",
       "milestone": "Tüm kilometre taşlarına ulaşıldı"
+    },
+    "vaultScore": {
+      "empty": "Henüz kayıtlı parola yok",
+      "leaked": "Sızdırılmış",
+      "reused": "Yeniden kullanılan",
+      "aria": "Kasa puanı 100 üzerinden {{score}}. Kasa'yı aç"
     },
     "headerTasks_one": "{{formatted}} açık görev",
     "headerEvents_one": "Bugün {{formatted}} etkinlik"

@@ -1,9 +1,7 @@
 /**
- * A saved email (.eml) as text: in the shared viewer, and as the card of a
- * Files note that holds one. The mail is parsed on the device from its stored
- * bytes and drawn as React text, so nothing in it runs and nothing loads: a
- * remote image or a tracking pixel never reaches the network.
- * Spec: docs/internal/issues/0522.md
+ * A saved email (.eml) as text, in the shared viewer and as the card of a
+ * Files note. Parsed on the device and drawn as React text, so nothing in it
+ * runs and a remote image or tracking pixel never reaches the network.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

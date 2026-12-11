@@ -50,7 +50,7 @@ function getSnapshot() {
   return syncing;
 }
 
-/** The flag outside React (tests/syncStanding.test.ts). */
+/** The flag outside React. */
 export const isSyncing = getSnapshot;
 
 /** Reactive boolean - `true` while a sync pass is in flight. */

@@ -1,11 +1,7 @@
 /**
- * Heavyweight GPS track construction, simplification, and GPX / GeoJSON
- * serialization helpers. Kept separate from `geoTrack.ts` so Haversine,
- * Douglas-Peucker, and XML/GeoJSON builders never land on the editor boot path;
- * only lazy importers (`import/geoParse.ts`) and exporters (`export.ts`) import
- * this module.
- *
- * Spec: docs/internal/specs/note-location.md
+ * Heavyweight GPS track simplification and GPX / GeoJSON serialization.
+ * Kept out of `geoTrack.ts` so none of it lands on the editor boot path; only
+ * lazy importers (`import/geoParse.ts`) and exporters (`export.ts`) import it.
  */
 import { round5, type NoteLocation } from './noteLocation';
 import { type MeasurementUnits } from './measurementUnits';
@@ -229,11 +225,8 @@ function evalDpSpan(
 /**
  * Simplify a raw track to at most `maxPoints` and return the kept original
  * indices (ascending) so per-point telemetry channels stay aligned.
- *
- * Uses single-pass max-heap top-down Douglas-Peucker in meters (with elevation
- * crest awareness, global min/max elevation pins, and straight-segment
- * telemetry gap fill) so corners, switchbacks, summits, and charts stay sharp
- * without ever falling back to uniform stride sampling.
+ * Max-heap Douglas-Peucker in meters with elevation pins, never uniform stride
+ * sampling, so corners, switchbacks and summits stay sharp.
  */
 function simplifyTrackIndices(
   points: readonly RawTrackPoint[],
@@ -462,7 +455,7 @@ export function buildGeoTrack(
   let explicitSpdCount = 0;
 
   // Instantaneous per-point speeds (m/s) and moving segment durations (s) before despiking
-  const rawSpd: Array<number | undefined> = new Array(valid.length);
+  const rawSpd: Array<number | undefined> = Array.from({ length: valid.length });
   const segDt = new Float64Array(valid.length);
   const pausedAt = new Uint8Array(valid.length);
 
@@ -559,7 +552,7 @@ export function buildGeoTrack(
       movingIdx.push(i);
     }
   }
-  const medSpd: Array<number | undefined> = new Array(valid.length);
+  const medSpd: Array<number | undefined> = Array.from({ length: valid.length });
   for (let i = 0; i < valid.length; i++) {
     if (pausedAt[i] && rawSpd[i] === 0) medSpd[i] = 0;
   }
@@ -611,7 +604,7 @@ export function buildGeoTrack(
   }
 
   // 5-point moving average over despiked speeds for a smooth chart curve.
-  const smoothedSpd: Array<number | undefined> = new Array(valid.length);
+  const smoothedSpd: Array<number | undefined> = Array.from({ length: valid.length });
   let smoothedMax = 0;
   for (let i = 0; i < valid.length; i++) {
     if (pausedAt[i] && medSpd[i] === 0) {

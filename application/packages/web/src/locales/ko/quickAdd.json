@@ -48,6 +48,9 @@
     "biweekly": "격주로, 이주마다",
     "quarterly": "분기마다, 분기별, 매분기",
     "halfPast": "half past",
+    "priorityHigh": "우선순위 높음, 높은 우선순위",
+    "priorityMedium": "우선순위 보통, 보통 우선순위, 중간 우선순위",
+    "priorityLow": "우선순위 낮음, 낮은 우선순위",
     "numbers": "하나, 두, 세, 네, 다섯, 여섯, 일곱, 여덟, 아홉, 열, 열한, 열두",
     "a": "한"
   }

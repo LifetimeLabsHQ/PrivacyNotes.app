@@ -1,22 +1,8 @@
-// Pre-rendered marketing shells, one per locale.
-//
-// The homepage is a SPA: /de, /fr, /ja and the rest were all served the same
-// dist/index.html, whose head is English, and seo.ts retagged it after the
-// bundle booted. Anything that does not execute JavaScript therefore saw
-// English for every locale, with no canonical and no hreflang - that is every
-// social scraper (Slack, X, Facebook, LinkedIn, WhatsApp, Signal) and most AI
-// crawlers (GPTBot, PerplexityBot and the rest). One URL per locale, all of
-// them identical English text with nothing declaring which one is canonical,
-// is also the textbook duplicate-content shape.
-//
-// So each locale gets its own pre-rendered shell: same bundle, same body, a
-// head that is correct on arrival. seo.ts still runs and still matters - it
-// retags when a signed-in reader switches language without navigating - but it
-// is no longer the only thing standing between a crawler and the right tags.
-//
-// Copy comes from src/marketingMeta.ts, which seo.ts also reads, so the two
-// cannot drift. Nothing here invents a string.
-// Spec: docs/internal/design-decisions.md (per-locale marketing shells)
+// Pre-rendered marketing shells, one per locale. Without them every locale is the same
+// English index.html, so crawlers that skip JavaScript see no canonical and no hreflang.
+// Each shell has a correct head on arrival; seo.ts still retags when a signed-in reader
+// switches language without navigating.
+// Copy comes from src/marketingMeta.ts, which seo.ts also reads, so the two cannot drift.
 
 import type { Plugin } from 'vite';
 import fs from 'node:fs';
@@ -37,17 +23,10 @@ function esc(s: string): string {
 }
 
 /**
- * Structured data for the homepage, which is the first thing both Google's
- * knowledge layer and LLM retrieval look for - every help page carries
- * JSON-LD, so the single most important page must not be the one without it.
- *
- * Every claim here is generated from a source of truth rather than typed out:
- * the price from pricing.ts, the beta/list choice from the same env var
- * isBetaPricing() reads in paddle.ts, so the offer can never contradict the
- * price on the page. Platforms are the ones actually shipped
- * (docs/internal/mobile-release-status.md).
- * No aggregateRating: we have no review corpus, and inventing one is a
- * manual-action risk, not a shortcut.
+ * Structured data for the homepage. The price comes from pricing.ts and the beta/list
+ * choice from the env var isBetaPricing() reads in paddle.ts, so the offer cannot
+ * contradict the page.
+ * No aggregateRating: we have no review corpus, and inventing one risks a manual action.
  */
 function jsonLd(locale: string): string {
   const m = META[locale] ?? META.en!;
@@ -144,24 +123,10 @@ function headFor(locale: string): string {
 const HEAD_BLOCK = /<title>[\s\S]*?<meta name="twitter:image"[^>]*>/;
 
 /**
- * /llms.txt - the convention AI crawlers read to find out what a site is
- * without parsing the whole SPA. English only by the convention, and short on
- * purpose: it is an index, not a brochure. Its companion /llms-full.txt holds
- * the actual help content, with /llms-index.txt as the token-light tier in
- * front of it; both are emitted by help-page.ts, which owns those catalogs.
- * /changelog.md is the fourth file in that layer and the only one that says
- * what CHANGED rather than how the app works; changelog-page.ts emits it.
- * /docs/index.md is the fifth, and the only one that says how the app is
- * BUILT; publishedDocs.ts emits it and the documents it routes to.
- * The price interpolates from pricing.ts, and the language count from
- * LOCALE_TO_SLUG, so neither can go stale the way a hand-typed number does -
- * the count said 14 for three locale additions.
- *
- * The wording is deliberate: the clients, the encryption layer and the threat
- * model are published, and the sync backend stays closed. The database schema
- * is NOT published and must not be named here.
- * llms.txt is a factual reference rather than a pitch, so it names that
- * split plainly.
+ * /llms.txt: the convention AI crawlers read to learn what a site is without parsing the
+ * SPA. English only, short on purpose; its companions are emitted by help-page.ts,
+ * changelog-page.ts and publishedDocs.ts. Price and language count are interpolated so
+ * they cannot go stale. The database schema is NOT published and must not be named here.
  */
 function llmsTxt(): string {
   const proPrice = process.env.VITE_PADDLE_BETA_DISCOUNT_ID ? EARLY_PRICE : PRO_PRICE;
@@ -226,14 +191,10 @@ export function marketingShellPlugin(): Plugin {
         return html.replace(HEAD_BLOCK, headFor('en'));
       },
     },
-    // `writeBundle`, deliberately not `closeBundle`: closeBundle runs even when
-    // the build FAILED, and an earlier plugin throwing in generateBundle means
-    // the HTML stage never ran - so `shell` is empty for a reason that has
-    // nothing to do with this plugin, and the throw below then replaces the
-    // real error in the output. That masking sent a session chasing the
-    // marketing shell while the actual failure was a chunk over its size
-    // budget. writeBundle only runs once the bundle is written, so reaching it
-    // with an empty `shell` is a genuine fault in this plugin.
+    // `writeBundle`, not `closeBundle`: closeBundle runs even when the build FAILED, so an
+    // earlier plugin's throw leaves `shell` empty and the throw below would mask the real
+    // error. writeBundle only runs once the bundle is written, so an empty `shell` here is
+    // a genuine fault in this plugin.
     writeBundle() {
       if (!shell) throw new Error('pn-marketing-shell: index.html was never transformed');
       const root = path.resolve(process.cwd(), outDir);

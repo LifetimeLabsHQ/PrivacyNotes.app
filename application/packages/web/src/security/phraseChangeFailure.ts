@@ -1,7 +1,7 @@
 /**
  * The line the phrase change shows for a refusal code (PhraseChangeWizard.tsx):
  * a key of locales/en/security.json. Its own module, so the codes it names are
- * read without the wizard's whole tree (tests/phraseChangeStorageLines.test.ts).
+ * read without the wizard's whole tree.
  */
 /** The refusal codes the wizard names; any other reads as "did not change". */
 export function failureKey(code: string): string {

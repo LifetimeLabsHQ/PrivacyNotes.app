@@ -6,10 +6,8 @@ import { bestLag, CLEANUP_RATE as SAMPLE_RATE, denoiseInPlace, denoiseMeta, firs
 
 /**
  * Remove noise in the plugin worker: DPDFNet2 48 kHz on onnxruntime, one
- * frame a call, then one gain for the whole file, then WebCodecs
- * `AudioEncoder` (AAC where it exists, else Opus) and our muxer. The audio
- * comes in as 48 kHz mono PCM and goes out as a file; nothing is stored here.
- * Spec: docs/internal/specs/plugins-speech-enhancement.md (sections 5 and 8)
+ * frame a call, one gain for the whole file, then WebCodecs `AudioEncoder`
+ * (AAC where it exists, else Opus) and our muxer. 48 kHz mono PCM in, a file out.
  */
 
 export type CleanupInput = { pcm: Float32Array };

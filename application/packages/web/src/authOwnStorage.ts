@@ -1,8 +1,8 @@
 /**
- * Step 3 of own storage (docs/contrib/own-storage.md section 8), the steps of
- * auth.tsx's sign-out and phrase change that touch the storage. Each holds the
- * literal `import.meta.env.DEV` itself, so a release build drops their bodies,
- * and auth.tsx's functions that tests lift as plain functions hold none.
+ * Step 3 of own storage, the steps of
+ * auth.tsx's sign-out and phrase change that touch the storage. Kept out of
+ * auth.tsx so functions that tests lift as plain functions hold no own-storage
+ * imports directly.
  */
 import {
   base64ToBytes,
@@ -26,7 +26,6 @@ export async function versionListPendingHere(): Promise<boolean> {
     // A module that did not load, or a read that failed, never stops a sign-out halfway.
     return false;
   }
-  return false;
 }
 
 /** Step 3, a developer build only: publish that list now, when the account's notes are in its storage. */
@@ -53,15 +52,10 @@ export async function flushVersionListHere(
 }
 
 /**
- * Step 3, a developer build only (PR 7a, review focus 6): this device last
- * synced its notes into the account's own storage, and the notes are on our
- * server again, or it is not known where they are (a move back this device
- * did not see, a record removed since). A version it saved into the storage
- * meanwhile is named by a row no device reads any more, and this device's
- * clean copy may be the only one: only a whole pass, with its pull, finds
- * such a row and writes it back from that copy (sync.ts, the straggler
- * scan). A sign-out's push-only pass does not, and its wipe would take the
- * copy. True until a whole pass has accounted for every such row.
+ * Step 3, developer builds only. True when this device last synced into the
+ * account's own storage and the notes are on our server or unplaced: a
+ * version saved there since may live only in this device's copy, which only
+ * a whole pass (sync.ts, straggler scan) writes back. A sign-out wipe loses it.
  */
 export async function strandedVersionsHere(
   supabase: SupabaseClient,
@@ -76,7 +70,6 @@ export async function strandedVersionsHere(
   // Still in the storage, reached or not: every version is where the record says.
   if (at.where === 'storage') return false;
   return at.where === 'server' || at.why === 'no-answer' || at.why === 'unreadable';
-  return false;
 }
 
 /** After a phrase change has signed in: the settings object the change replaced goes on the removal queue (8.6, S12). */
@@ -104,19 +97,11 @@ export function restoredVaultOf(opts: { restored?: RestoredVault } | undefined):
 
 const restoredAad = (signingPubkey: string) => localAad('restored-vault', signingPubkey);
 
-/**
- * A restore opened the folder of `accountId` with a phrase whose own key is
- * another one: the account changed its phrase, and a list sealed with this
- * phrase's key under that folder's name says the phrase is the account's.
- * The device keeps that, sealed under the phrase's local key, so only this
- * phrase opens the local vault again at the next start (`restoredIdentityHere`).
- *
- * It sits in the slot of the identity record (identity.ts) under another
- * AAD: the record's reader does not open it, so a sign-in still asks our
- * server which account the phrase signs for; the record a sign-in then
- * writes replaces it, and every wipe takes the slot. Throws when the device
- * cannot keep it: a vault that would not open again is not called open.
- */
+/** `accountId`'s folder vouched for this phrase, whose own key differs: seal
+ * that under the phrase's local key so only it reopens the vault offline. It
+ * shares the identity record's slot under another AAD: sign-in still asks our
+ * server, a sign-in's record replaces it, and every wipe takes it. Throws
+ * when it cannot keep it: an unreopenable vault is not open. */
 export async function keepRestoredIdentity(seed: Uint8Array, signingPubkey: string, accountId: string): Promise<void> {
   if (accountId === signingPubkey) return;
   const key = deriveLocalDataKey(seed);
@@ -160,21 +145,13 @@ export async function restoredIdentityHere(
   } finally {
     key.fill(0);
   }
-  return null;
 }
 
 /**
- * A sign-in for which the resolver fell back to "the phrase is its own
- * account", on a device that holds a restored local vault of another account
- * id for this phrase: it must end, or it would take the restored notes for
- * another account's and wipe them (auth.tsx). `gone`: our server answered,
- * and clearly knows no account for this phrase, so the account no longer
- * exists with us and the sign-in says so. `unanswered`: it gave no answer,
- * or none that says so. Null when no restore built this vault.
- *
- * The answer is the one the resolver just got where identity.ts remembers it
- * (an answer to the signed question); a "no such key" to the first question
- * is not remembered there, so it is asked once more, with the same answer.
+ * A resolver fallback to "the phrase is its own account" over a restored vault
+ * of another account must end the sign-in, or it would wipe the restored notes
+ * (auth.tsx). `gone`: our server clearly knows no account for this phrase;
+ * `unanswered`: no clear answer; null: no restore built this vault.
  */
 export async function restoredSignInEnds(
   supabase: SupabaseClient,
@@ -183,9 +160,9 @@ export async function restoredSignInEnds(
   signingPrivateKey: Uint8Array,
 ): Promise<'gone' | 'unanswered' | null> {
   if ((await restoredIdentityHere(seed, signingPubkey)) === null) return null;
-  // identity.ts imports this module, so it is loaded here, when asked.
+  // identity.ts imports this module, so it is loaded here, when asked. It
+  // does not remember a "no such key" answer, so the question is asked again.
   const { resolveSigningKey } = await import('./identity');
   const answer = await resolveSigningKey(supabase, signingPubkey, signingPrivateKey);
   return answer?.status === 'unknown' ? 'gone' : 'unanswered';
-  return null;
 }

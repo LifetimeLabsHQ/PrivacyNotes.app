@@ -6,7 +6,6 @@
  * so a number points at the same place on both sides. The pairing is the
  * scroll follow's (pairLinesToBlocks): a block is found by its first words.
  * A picture has no words, so pictures are paired by their order instead.
- * Spec: docs/internal/specs/editor-mode-toggle.md (Line numbers)
  */
 import { pairLinesToBlocks, previewBlocks } from './viewSwitchAnchor';
 

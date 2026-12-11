@@ -1,15 +1,10 @@
 // Arabic search normalization ("folding"): strips diacritics and unifies
 // letter-shape variants so a query typed without tashkeel/alef distinctions
-// still matches note text that carries them, mirroring how Lucene's
-// ArabicNormalizer behaves. Kept out of search.ts so cjkSegment.ts and
-// arabicFold.ts both read as small, single-purpose script-handling modules
-// consumed by the same index-and-query pipeline.
-// Spec: docs/internal/design-decisions.md (search folding)
+// still matches note text that carries them, as Lucene's ArabicNormalizer does.
+// Kept out of search.ts so the script-handling modules stay small.
 
-// Covers every character this function touches: tashkeel, tatweel, the alef
-// variants, alef maqsura, teh marbuta, and both Arabic-Indic digit blocks.
-// A single test against this range is the fast path for the overwhelming
-// majority of terms (Latin, CJK) that this function leaves untouched.
+// Covers every character foldArabic touches. One test against this range is
+// the fast path for the many terms (Latin, CJK) it leaves untouched.
 const ARABIC_RANGE = /[؀-ۿ]/;
 
 const TASHKEEL_OR_TATWEEL = /[ً-ْـ]/g;
@@ -17,11 +12,9 @@ const ALEF_VARIANTS = /[آأإٱ]/g;
 const ARABIC_INDIC_DIGIT = /[٠-٩۰-۹]/g;
 
 /**
- * Folds diacritics and letter-shape variants that differ between typed and
- * written Arabic: strips tashkeel and tatweel, unifies alef variants
- * (أ إ آ ٱ -> ا) and alef maqsura (ى -> ي), folds teh marbuta (ة -> ه), and
- * maps Arabic-Indic and Eastern Arabic-Indic digits to ASCII 0-9. Terms with
- * no Arabic-range characters are returned unchanged.
+ * Strips tashkeel and tatweel, unifies alef variants (أ إ آ ٱ -> ا), alef
+ * maqsura (ى -> ي) and teh marbuta (ة -> ه), and maps both Arabic-Indic digit
+ * blocks to ASCII 0-9. Terms with no Arabic-range characters pass unchanged.
  */
 export function foldArabic(term: string): string {
   if (!ARABIC_RANGE.test(term)) return term;
@@ -49,13 +42,10 @@ const ARTICLES = [
 ];
 
 /**
- * The word without the definite article joined to it, or null when it has
- * none. Arabic writes the article as part of the word, so "الأمان" (the
- * security) is one token, and a prefix search for "أمان" cannot reach it; the
- * index stores this bare form beside the whole word. At least two letters
- * must remain, the Lucene light-stemmer rule, so a short word that only
- * begins with the same letters ("الم", pain) stays whole. Takes a term that
- * has been through foldArabic, which turns a written "أل" into "ال".
+ * The word without its joined definite article, or null. "الأمان" is one token,
+ * so a prefix search for "أمان" cannot reach it; the index stores this bare form
+ * too. At least two letters must remain (Lucene light-stemmer rule): "الم" (pain)
+ * stays whole. Takes a term already through foldArabic, which makes "أل" "ال".
  */
 export function withoutArabicArticle(term: string): string | null {
   const first = term.charCodeAt(0);

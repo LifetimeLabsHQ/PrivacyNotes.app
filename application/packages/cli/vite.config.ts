@@ -1,7 +1,6 @@
 // Builds `privacynotes` into one file, dist/pn.mjs, that runs on Node.js 20 or newer
 // with no install step: the shared inbox crypto is bundled in, Node's own
 // modules stay imports. The version is the app's (packages/web/src/version.ts).
-// Spec: docs/internal/plans/agent-cli.md (section 3.5, C5)
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';

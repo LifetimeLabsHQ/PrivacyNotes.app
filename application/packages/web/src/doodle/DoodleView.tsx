@@ -1,11 +1,7 @@
 /**
- * A doodle block in the note (issue #736): draw right in the note, or open
- * the same board full screen with the corner button. On a touch screen with
- * no pointer that hovers (a phone, a tablet), a tap opens it full screen,
- * because a finger on the block in the note must still scroll the note.
- *
- * The interactive board, toolbar, and pen settings panel live in `DoodleBoard.tsx`
- * so standalone Doodle items (`DoodleItem.tsx`) reuse the exact same engine.
+ * A doodle block in the note: draw in place, or open the same board full screen
+ * with the corner button. On a touch screen with no hovering pointer a tap opens
+ * it full screen, because a finger on the block must still scroll the note.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';

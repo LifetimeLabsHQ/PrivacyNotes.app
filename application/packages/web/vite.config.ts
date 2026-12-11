@@ -16,6 +16,7 @@ import { brandPagePlugin } from './brand-page.ts';
 import { marketingShellPlugin } from './marketing-shell.ts';
 import { landingPagesPlugin } from './landing-pages.ts';
 import { authCallbackPagePlugin, authConnectPagePlugin, authDesktopPagePlugin } from './auth-desktop-page.ts';
+import { createBootPartitions, SHARED_CHUNK_TEST } from './boot-partitions.ts';
 import { FAQ_STRUCTURE } from './src/faq.ts';
 import { hiddenFaqIds } from './src/cryptoRelease.ts';
 import { buildHelpLocaleBundle, type FaqCatalogLike } from './src/helpIndexData.ts';
@@ -30,34 +31,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // over the LAN too. For browser/macOS dev, leave the defaults alone.
 const host = process.env.TAURI_DEV_HOST;
 
-// The native apps embed the WHOLE dist directory (tauri.conf.json ->
-// build.frontendDist), so every file the web build emits for search
-// engines rides along in every DMG, AppImage, NSIS installer, APK and IPA.
-// The static help + marketing site is 912 files / 46 MB of that, and the
-// apps never open it: siteHref() sends every in-app Help, changelog and
-// roadmap link to https://privacynotes.app in the system browser.
-//
-// TAURI_ENV_PLATFORM is exported by the Tauri CLI for beforeDevCommand and
-// beforeBuildCommand, so it flags an app build on every platform without a
-// shell prefix in tauri.conf.json (Windows CI runs that command through
-// cmd, where `FOO=1 pnpm ...` is a syntax error). PN_APP_BUILD=1 forces
-// the same path by hand; PN_WEB_BUILD=1 forces the site back in.
+// The apps embed the whole dist (tauri.conf.json -> build.frontendDist) but
+// never open the static site: siteHref() sends help links to privacynotes.app.
+// TAURI_ENV_PLATFORM (set by the Tauri CLI) flags an app build without a shell
+// prefix, which Windows cmd rejects. PN_APP_BUILD=1 forces the same path;
+// PN_WEB_BUILD=1 forces the site back in.
 // Spec: docs/contrib/bundle-size.md (static site out of the app payload)
 const isAppBuild =
   process.env.PN_WEB_BUILD !== '1' &&
   (process.env.PN_APP_BUILD === '1' || !!process.env.TAURI_ENV_PLATFORM);
 
 /**
- * Keeps the help chip's questions in step with the FAQ by itself.
- *
- * The chip renders a real /help question, and those get reworded for search.
- * `tools/sync-help-chips.mjs` copies them into the `helpQuestions` catalogs;
- * running it here means nobody has to remember to. `check:help-chips` still
- * guards CI, because the committed files are what ship.
- *
- * Runs for EVERY target, app builds included: the chip is in the app, and
- * unlike the marketing plugins below it is not web-only.
- *
+ * Keeps the help chip's questions in step with the FAQ: runs
+ * `tools/sync-help-chips.mjs` (`check:help-chips` still guards CI, since the
+ * committed files ship). Runs for every target: the chip is in the app.
  * Spec: docs/contrib/help-center.md (section 9 - the in-app help chip)
  */
 function syncHelpQuestions(): Plugin {
@@ -83,11 +70,9 @@ function syncHelpQuestions(): Plugin {
 }
 
 /**
- * Builds each locale's full-text Help index on the fly from
- * `src/locales/<lng>/faq.json` when imported with `?help-index`
- * (`src/helpSearch.ts`). Runs for every target (dev, web and native app
- * builds) so Ninja Help works offline and can never drift from the Help
- * center catalogs.
+ * Builds each locale's full-text Help index from `src/locales/<lng>/faq.json`
+ * when imported with `?help-index` (`src/helpSearch.ts`). Runs for every
+ * target so Ninja Help works offline and cannot drift from the catalogs.
  */
 function ninjaHelpIndex(): Plugin {
   const LOCALES_DIR = path.resolve(__dirname, 'src/locales');
@@ -171,7 +156,9 @@ function emitDemoHtml(): Plugin {
     },
     writeBundle() {
       if (!shell) return;
-      fs.writeFileSync(path.resolve(process.cwd(), outDir, 'demo.html'), shell);
+      // The demo opens straight into NotesView and never shows Onboarding.
+      const demoShell = shell.replace(/<link rel="modulepreload"[^>]*data-pn-onboarding[^>]*>/g, '');
+      fs.writeFileSync(path.resolve(process.cwd(), outDir, 'demo.html'), demoShell);
     },
   };
 }
@@ -194,13 +181,10 @@ function announceBuildTarget(): Plugin {
   };
 }
 
-// KaTeX declares every font three times in one @font-face src: woff2,
-// then woff, then ttf. A browser only ever fetches the first format it
-// understands, so the woff and ttf copies (798 KB) are downloaded by
-// nobody and embedded in every native app. Our floor is macOS 11 / iOS 15
-// and evergreen browsers, all of which read woff2. Drop the legacy pair
-// before Vite resolves the url() references, so the files are never
-// emitted in the first place.
+// KaTeX lists woff2, woff and ttf for every font; browsers fetch only the
+// first format they understand, so the legacy copies (798 KB) would ship in
+// every native app unused. Our floor (macOS 11 / iOS 15, evergreen) reads woff2.
+// Dropped before Vite resolves url(), so the files are never emitted.
 // Spec: docs/contrib/bundle-size.md (KaTeX fonts)
 function katexWoff2Only(): Plugin {
   const LEGACY = /,url\(fonts\/[^)]+\.woff\) format\("woff"\),url\(fonts\/[^)]+\.ttf\) format\("truetype"\)/g;
@@ -222,12 +206,11 @@ function katexWoff2Only(): Plugin {
   };
 }
 
-// Phosphor ships all six icon weights inside every icon's defs module and
-// offers no import path that selects one. Settings > Design lets the user
-// pick any stroke weight (`thin`, `light`, `regular`, `bold`), while active
-// states use `fill` and empty states use `duotone`, so every weight stays in
-// the build. Keep `PHOSPHOR_DROP_WEIGHTS` and `PHOSPHOR_KEEP_WEIGHTS` wired
-// for `tools/lint-house-rules.mjs` in case weights are ever trimmed again.
+// Phosphor ships all six weights in every icon's defs module with no import
+// path that selects one. Settings > Design offers the stroke weights, and
+// `fill` and `duotone` serve active and empty states, so all stay in the build.
+// `PHOSPHOR_DROP_WEIGHTS` and `PHOSPHOR_KEEP_WEIGHTS` stay wired for
+// `tools/lint-house-rules.mjs`.
 // Spec: docs/contrib/bundle-size.md (Phosphor icon weights)
 const PHOSPHOR_WEIGHTS = ['thin', 'light', 'regular', 'bold', 'fill', 'duotone'] as const;
 const PHOSPHOR_DROP_WEIGHTS: readonly string[] = [];
@@ -284,21 +267,11 @@ function phosphorTrimWeights(): Plugin {
   };
 }
 
-// The files under public/marketing/ (the homepage's live-demo screenshot),
-// og-image.png (the social-share preview crawlers fetch from the
-// canonical URL in index.html), the Apple Pay domain association file
-// (fetched once by Apple's servers to verify the deployed hosts for
-// Paddle checkout) and the screenshots under public/help/img/ (the
-// export walkthroughs on the static /help site, named only from
-// guides.json, which i18n.ts keeps out of both globs because
-// help-page.ts reads it off disk at build time) exist for the deployed
-// site only. The native apps boot straight into the auth card and never
-// render the marketing page, serve social previews, answer .well-known
-// requests or show a guide, so the files would be dead weight in every
-// binary. public/help/icons/ stays: BrowserPane.tsx and LandingPage.tsx
-// name those by path at run time. Vite copies publicDir into dist/
-// after the bundle is written, so the app build removes them again in
-// closeBundle.
+// Deployed-site files the apps never use: public/marketing/, og-image.png, the
+// Apple Pay domain file and public/help/img/ (named only from guides.json,
+// which i18n.ts keeps out of both globs; help-page.ts reads it from disk).
+// Vite copies publicDir after the bundle, so app builds remove them in
+// closeBundle. public/help/icons/ stays: BrowserPane.tsx and LandingPage.tsx use it.
 // Spec: docs/contrib/bundle-size.md (static site out of the app payload)
 function stripMarketingAssets(): Plugin {
   return {
@@ -317,12 +290,11 @@ function stripMarketingAssets(): Plugin {
   };
 }
 
-// pdf.js decodes the JBIG2 and JPEG 2000 images that scanned PDFs are made of
-// with WebAssembly, which our content security policy does not allow, so it
-// falls back to two plain modules it imports by fixed name from its `wasmUrl`
-// directory. Fixed names cannot go through the hashed asset pipeline: this
-// copies them to pdfjs/<version>/ in the build and serves them there in dev.
-// The version in the path keeps a new pdf.js from meeting a cached old decoder.
+// pdf.js decodes JBIG2 and JPEG 2000 with WebAssembly, which our CSP forbids,
+// so it falls back to two plain modules it imports by fixed name from its
+// `wasmUrl` directory. Fixed names cannot go through the hashed asset pipeline:
+// this copies them to pdfjs/<version>/ in the build and serves them there in
+// dev. The version in the path keeps a cached old decoder away from a new pdf.js.
 // Spec: packages/web/src/PdfPages.tsx (header)
 const PDFJS_DECODERS = ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js'];
 
@@ -360,15 +332,11 @@ function pdfjsDecoders(): Plugin {
   };
 }
 
-// Excalidraw (the drawing canvas) loads its fonts from a CDN unless
-// `window.EXCALIDRAW_ASSET_PATH` names our own copy. This copies them to
-// excalidraw/<version>/fonts/ in the build and serves them there in dev,
-// every family but Xiaolai: its 209 files (12.5 MB) draw Chinese and
-// Japanese in the hand-drawn style, and `dist/` is in every app download,
-// so such text uses the system font instead. The version in the path keeps
-// a new Excalidraw from meeting a cached old font. Assistant, the interface
-// font, stays out too: the app draws that interface in its own font
-// (excalidrawWithoutAssistant below).
+// Excalidraw loads fonts from a CDN unless `window.EXCALIDRAW_ASSET_PATH`
+// names our copy: copied to excalidraw/<version>/fonts/ (served there in dev;
+// the version avoids stale caches), minus Xiaolai (209 files, 12.5 MB, in every
+// app download; its Chinese and Japanese text uses the system font) and Assistant,
+// the interface font (see excalidrawWithoutAssistant below).
 // Spec: docs/internal/specs/drawing.md (section 7, Fonts)
 const EXCALIDRAW_FONTS_LEFT_OUT = ['Xiaolai', 'Assistant'];
 
@@ -398,16 +366,11 @@ function excalidrawFonts(): Plugin {
   };
 }
 
-// The other half of leaving Xiaolai out: Excalidraw registers the family at
-// start and adds its faces back to the page before every font load, so the
-// browser would still ask for the files the build does not ship whenever
-// Chinese or Japanese text appears. This drops the one registration call
-// (the family name constant, then `register(<that constant>, ...faces)`),
-// so Excalidraw never builds those faces and such text falls back to the
-// system font. It rewrites a third-party module, so it throws when the
-// shape is not exactly that: an Excalidraw bump must re-check it. Build only,
-// like the other rewrites: the dev server pre-bundles dependencies, and there
-// the request still happens and fails on this origin.
+// Excalidraw registers Xiaolai and re-adds its faces before every font load, so
+// the browser would still ask for files the build does not ship. This drops the
+// one registration call (the family-name constant, then `register(<that
+// constant>, ...faces)`). It rewrites a third-party module and throws on any
+// other shape: an Excalidraw bump must re-check it. Build only (dev pre-bundles).
 // Spec: docs/internal/specs/drawing.md (section 7, Fonts)
 function excalidrawWithoutXiaolai(): Plugin {
   return {
@@ -430,14 +393,11 @@ function excalidrawWithoutXiaolai(): Plugin {
   };
 }
 
-// Assistant is Excalidraw's interface font; the app draws that interface in
-// its own font (`--ui-font` in drawing.css). Excalidraw also names Assistant
-// directly in a few rules (the search field, the export dialog, a frame's
-// name box), so this points each of them at `--ui-font` and drops the four
-// `@font-face` rules, and the build emits no Assistant file. It rewrites a
-// third-party module, so it throws when a mention of Assistant survives: an
-// Excalidraw bump must re-check it. Build only: the dev server still loads
-// Assistant for those few parts.
+// Assistant is Excalidraw's interface font; the app uses `--ui-font` (drawing.css).
+// Excalidraw also names Assistant in a few rules (search field, export dialog, a
+// frame's name box): this points them at `--ui-font` and drops the four
+// `@font-face` rules. It rewrites a third-party module, so it throws when a
+// mention of Assistant survives: an Excalidraw bump must re-check it. Build only.
 // Spec: docs/internal/specs/drawing.md (section 7, Fonts)
 function excalidrawWithoutAssistant(): Plugin {
   const FACE = /@font-face\{font-family:Assistant;src:url\("\.\/fonts\/Assistant\/Assistant-\w+\.woff2"\) format\("woff2"\);[^}]*\}/g;
@@ -464,14 +424,11 @@ function excalidrawWithoutAssistant(): Plugin {
   };
 }
 
-// Two parts of Excalidraw replaced at build time, each in chunks of their
-// own: the font subsetter (about 600 KB brotli, WebAssembly inside JS;
-// replaced by `stubs/excalidraw-subset.js` which base64-encodes our fetched
-// self-hosted woff2 slices directly for SVG export without WASM) and every
-// UI translation but English (54 chunks, about 360 KB; replaced by
-// `stubs/excalidraw-unused-chunk.js` so Excalidraw falls back to English).
-// It throws when the set of matching imports changes: an Excalidraw bump
-// must re-check it. Build only.
+// Two Excalidraw parts replaced at build time: the font subsetter (about 600 KB
+// brotli, WASM; `stubs/excalidraw-subset.js` base64-encodes our self-hosted woff2
+// slices for SVG export instead) and every UI translation but English (54
+// chunks, about 360 KB; `stubs/excalidraw-unused-chunk.js`, so it falls back to
+// English). Throws when the matching imports change: re-check on a bump. Build only.
 // Spec: docs/internal/specs/drawing.md (section 7, Bundle)
 const EXCALIDRAW_SUBSET_CHUNK = /^\.\/subset-(worker|shared)\.chunk\.js$/;
 const EXCALIDRAW_UNUSED_LOCALE = /^\.\/locales\/(?!en-)[\w-]+\.js$/;
@@ -509,18 +466,11 @@ function excalidrawWithoutUnusedChunks(): Plugin {
   };
 }
 
-// The marketing homepage and the auth card live in the lazily imported
-// Onboarding chunk: a signed-out visitor's first paint waits on the entry
-// graph, and only then discovers and fetches that chunk, one extra
-// network round trip on the mobile critical path (measured as most of the
-// gap between a 3.6s and a faster first paint on throttled 4G). This
-// injects <link rel="modulepreload"> tags for the Onboarding chunk and
-// its direct imports into index.html, so the fetch starts with the
-// document. Signed-in boots waste the preload (a few KiB, cache-hot on
-// repeat visits); signed-out first visits, the ones that can convert,
-// save a serial hop. Runs in app builds too, where preloading local
-// files costs nothing. Placed BEFORE the static-site plugins in the
-// array so the per-locale marketing shells capture the links as well.
+// The homepage and auth card live in the lazy Onboarding chunk, which a signed-out
+// visitor only discovers after the entry graph loads: an extra round trip on the
+// mobile critical path. Injects <link rel="modulepreload"> tags for it and its
+// non-entry direct imports into web index.html and per-locale marketing shells.
+// Skipped in app builds (local bundle) and stripped by worker.ts on app/demo hosts.
 function preloadOnboarding(): Plugin {
   return {
     name: 'pn-preload-onboarding',
@@ -536,43 +486,22 @@ function preloadOnboarding(): Plugin {
             for (const imp of chunk.imports) files.add(imp);
           }
         }
-        if (!files.size) return html;
         const links = [...files]
-          .map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`)
+          .filter((f) => !html.includes(`href="/${f}"`))
+          .map((f) => `<link rel="modulepreload" crossorigin data-pn-onboarding="" href="/${f}">`)
           .join('');
+        if (!links) return html;
         return html.replace('</head>', `${links}</head>`);
       },
     },
   };
 }
 
-// Vite's own chunk-size warning is a fixed 500 kB against RAW minified bytes.
-// It knows nothing about gzip or the critical path, and it printed the same
-// words at 2,872 kB and at 247 kB, so it was scrolled past while ~2.6 MB of
-// eager locale JSON sat in the entry chunk for months. It is switched off
-// (chunkSizeWarningLimit below) and replaced by pn-chunk-budgets.
-//
-// What pn-chunk-budgets defends is the boot path: the gzipped static-import
-// closure of the entry chunk plus NotesView, which a first-time visitor
-// downloads before the app renders. One check fails the build, and nothing
-// else does:
-//
-// 1. A STEP: the boot path grew more than BOOT_PATH_STEP_KB since
-//    bundle-baseline.json. That is the accident worth stopping, a heavy module
-//    pulled onto the boot path by one static import.
-// 2. A REVIEW LINE: the boot path crossed BOOT_PATH_REVIEW_KB. That only warns,
-//    here and in `pnpm health`. It was a failing ceiling until 2026-11-13, but
-//    preflight measures the shared tree, so it failed one session for the
-//    uncommitted bytes of others, and every failure ended in a raise.
-//
-// Ordinary growth passes. `pnpm preflight` rewrites the baseline after a
-// passing build, so the committed file moves with every release and the slow
-// creep is visible in its diff and in `pnpm health`, instead of stopping a
-// build every few commits. A per-chunk ratchet just above today's size was
-// tried first; it never stopped a byte and cost a round trip on most features.
-//
-// gzip level 9 is a fixed yardstick for comparing builds, not a prediction of
-// what the CDN serves.
+// Vite's 500 kB chunk warning counts raw minified bytes, so it is off
+// (chunkSizeWarningLimit below). pn-chunk-budgets guards the boot path (gzip-9
+// static-import closure of the entry chunk plus NotesView): the build fails only on
+// a STEP over BOOT_PATH_STEP_KB since bundle-baseline.json (preflight rewrites it).
+// BOOT_PATH_REVIEW_KB only warns: preflight measures others' uncommitted bytes too.
 // Spec: docs/contrib/bundle-size.md (section 6)
 const BOOT_PATH_STEP_KB = 5;
 const BOOT_PATH_REVIEW_KB = 1410;
@@ -583,9 +512,12 @@ const BOOT_PATH_REVIEW_KB = 1410;
 // the entry here has to follow it.
 const TRACKED_LAZY_CHUNKS = ['heic-to', 'PdfPages', 'katex', 'EncryptedAttachment', 'NoteLocationMap'];
 
-// The deploy and the release builds only warn: they run after review, on the
-// one build nobody can iterate on. WORKERS_CI and CF_PAGES are Cloudflare's;
-// PN_BUDGETS_WARN=1 forces the same path by hand.
+// Deploy, release and native app builds only warn: deploy and release builds run
+// after review, and app builds (`isAppBuild`) bake `__PN_BUILD_PLATFORM__` in, so
+// platform-only code stays in chunks the web `bundle-baseline.json` eliminated.
+// `build-smoke` and `pnpm preflight` own the step gate. WORKERS_CI and CF_PAGES
+// are Cloudflare's; PN_BUDGETS_WARN=1 forces warn by hand.
+// Spec: docs/contrib/bundle-size.md (section 6)
 const isDeployBuild = Boolean(
   process.env.WORKERS_CI || process.env.CF_PAGES || process.env.PN_BUDGETS_WARN
 );
@@ -763,8 +695,11 @@ function chunkBudgets(): Plugin {
         return;
       }
       const report = `pn-chunk-budgets:\n${over.map((l) => `  ${l}`).join('\n')}`;
-      if (isDeployBuild) {
-        this.warn(`${report}\n\nNOT failing the deploy: build-smoke owns this gate.`);
+      if (isDeployBuild || isAppBuild) {
+        const why = isDeployBuild
+          ? 'build-smoke owns this gate'
+          : 'native app builds include platform code absent from the web baseline';
+        this.warn(`${report}\n\nNOT failing the build: ${why}.`);
         return;
       }
       throw new Error(report);
@@ -773,16 +708,10 @@ function chunkBudgets(): Plugin {
 }
 
 // pn-module-roots: fail ANY build that bundles a module from outside this
-// checkout. pnpm resolves an import through node_modules/.pnpm/node_modules
-// (the hoisted links), and on 2026-11-13 an install left 576 of those links
-// pointing into a copy of the repo in another agent's scratchpad. The bundler
-// saw that copy of prosemirror-model, -state and -transform as packages of
-// their own and shipped both: the Editor chunk grew 16 kB with no code change,
-// and two copies of ProseMirror break its own type checks across them. When
-// the scratchpad is deleted, every build fails. The allowed roots are the
-// repo and the checkout that holds the real folder behind its node_modules,
-// so a git archive copy with a symlinked node_modules still builds. No deploy carve-out, the same
-// as pn-chunk-cycles. The fix is a relink, never a change to this list.
+// checkout. pnpm's hoisted links can point into another copy of the repo, so the
+// bundler ships two copies of prosemirror (bigger Editor chunk, broken type checks)
+// and every build fails once that copy goes. Allowed roots: the repo and the
+// checkout behind its node_modules. No deploy carve-out; relink, never edit this list.
 // Spec: docs/contrib/bundle-size.md (section 10)
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -823,26 +752,11 @@ function moduleRoots(): Plugin {
   };
 }
 
-// pn-chunk-cycles: fail ANY build that emits a static import cycle between
-// chunks - the deploy included. Rolldown groups a module by which entries
-// reach it, so an unrelated commit can sever one module from its package and
-// land it in a chunk that imports back into the one it left. A cycle between
-// chunks is legal ESM, so the bundler emits it without a word and every other
-// gate stays green - but module evaluation enters the cycle, one side runs
-// against the other side's uninitialised bindings, and any top-level read
-// across the boundary throws before first render. 2026-08-20: totp.ts was
-// severed from the shared package, noble's SHA1 evaluated `class extends
-// HashMD` against an import the cycle had not initialised, and the site
-// shipped a white page for six hours across eight deploys. The advancedChunks
-// pin in `build` below removed all 45 cycles then in the graph; the baseline
-// is ZERO and this plugin keeps it there.
-//
-// Unlike pn-chunk-budgets above, there is NO deploy carve-out, deliberately:
-// a budget is a review gate (size drift can be argued about), a cycle is an
-// outage (the page does not boot). Failing the deploy build leaves the
-// previous deployment live, which is exactly the wanted outcome. Do not
-// harmonize the two. A red here means: fix the graph, usually by keeping the
-// severed module with its package via advancedChunks - never silence the
+// pn-chunk-cycles: fail ANY build, the deploy included, that emits a static
+// import cycle between chunks. A module severed from its package can land in a
+// chunk that imports back; the bundler stays silent, but evaluation reads
+// uninitialised bindings and throws before first render: an outage, so unlike
+// pn-chunk-budgets NO deploy carve-out. Fix via advancedChunks, never silence the
 // check. Spec: docs/contrib/bundle-size.md (section 10, chunk cycle gate)
 function chunkCycles(): Plugin {
   return {
@@ -937,12 +851,10 @@ function ortCpuBuild(): Plugin {
 }
 
 /**
- * Drops the onnxruntime `.wasm` that its glue names with `new URL(...)`: the
- * plugin worker gets that file's bytes from the plugin host, after their
- * SHA-256 check (`env.wasm.wasmBinary`), so the glue never fetches it, and a
- * copy in `dist` would be a second, unchecked source.
- * tests/pluginWorkerHeaders.test.ts holds it.
- * Spec: docs/internal/plans/plugins.md (section 4)
+ * Drops the onnxruntime `.wasm` its glue names with `new URL(...)`: the plugin
+ * worker gets the bytes from the host after a SHA-256 check, so a copy in `dist`
+ * would be a second, unchecked source (tests/pluginWorkerHeaders.test.ts).
+ * Spec: docs/internal/specs/plugins.md (section 4)
  */
 function noOrtWasm(): Plugin {
   return {
@@ -954,11 +866,9 @@ function noOrtWasm(): Plugin {
 }
 
 /**
- * The Bergamot glue is Firefox's file, kept byte for byte (its hash is pinned
- * in tests/bergamotGlue.test.ts). It is a classic script: one function,
- * `loadBergamot`, and no export, and it writes the engine's functions onto
- * `this`, which a module leaves undefined. The build gives the module worker
- * an export and `globalThis` in place of that one `this`.
+ * The Bergamot glue is Firefox's file, byte for byte (hash pinned in
+ * tests/bergamotGlue.test.ts): a classic script with no export that writes onto
+ * `this`, undefined in a module. The build adds an export and `globalThis`.
  * Spec: docs/internal/specs/plugins-files.md (section 1.3)
  */
 function bergamotGlue(): Plugin {
@@ -973,15 +883,13 @@ function bergamotGlue(): Plugin {
   };
 }
 
+const bootPartitions = createBootPartitions();
+
 export default defineConfig({
-  // The platform the app is being BUILT for, straight from Tauri's own build
-  // environment, so the client never has to infer it from a user-agent
-  // string. Empty for the web build. This exists because guessing was wrong:
-  // an iPad's webview reports a Mac user agent, so detectPlatform() answered
-  // 'desktop' there and the iPad got the desktop code paths - the system
-  // browser for sign-in and the web checkout for Pro. App Review rejected
-  // 0.491.2 on both counts (guideline 4 and 3.1.1, 2026-09-01) after passing
-  // on iPhone, because only the iPad hit it.
+  // The platform the app is BUILT for, from Tauri's build environment, so the
+  // client never infers it from a user-agent string: an iPad's webview reports a
+  // Mac user agent, so detectPlatform() answered 'desktop' and the iPad got the
+  // desktop sign-in and checkout paths. Empty for the web build.
   // Spec: docs/contrib/gotchas.md (an iPad reports a Mac user agent)
   define: {
     __PN_BUILD_PLATFORM__: JSON.stringify(process.env.TAURI_ENV_PLATFORM ?? ''),
@@ -1012,28 +920,21 @@ export default defineConfig({
     // static site is web-only.
     announceBuildTarget(),
     stripMarketingAssets(),
-    preloadOnboarding(),
     ...(isAppBuild
       ? []
-      : [changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), marketingShellPlugin(), emitDemoHtml(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
+      : [preloadOnboarding(), changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), marketingShellPlugin(), emitDemoHtml(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
     chunkBudgets(),
     chunkCycles(),
     moduleRoots(),
+    bootPartitions.plugin,
   ],
   resolve: {
     alias: {
-      // @supabase/supabase-js instantiates a RealtimeClient in its own
-      // constructor, so realtime (plus its @supabase/phoenix dependency)
-      // would ship in the entry chunk even though nothing here calls
-      // supabase.channel(). The stub keeps the constructor happy and
-      // throws loudly the moment anything actually reaches for it.
-      //
-      // Do NOT re-add a storage-js stub. blobStore.ts, the adapter every
-      // picture and file goes through, calls supabase.storage.from(...)
-      // (no app file imports @supabase/storage-js by name -
-      // supabase-js re-exports it, which is how it looked "unused").
-      // 0.264.0 stubbed it and every attachment upload/download threw
-      // until 0.267.2 (#202).
+      // @supabase/supabase-js builds a RealtimeClient in its constructor, so realtime
+      // (plus @supabase/phoenix) would ship in the entry chunk though nothing calls
+      // supabase.channel(). The stub keeps the constructor happy and throws if reached.
+      // Do NOT re-add a storage-js stub: blobStore.ts calls supabase.storage.from(...)
+      // for every picture and file; supabase-js re-exports it, so nothing imports it by name.
       // Spec: docs/contrib/bundle-size.md (section 5)
       '@supabase/realtime-js': path.resolve(__dirname, 'stubs/realtime-js.js'),
       // The drawing canvas's Mermaid import, and Mermaid with it. See the stub.
@@ -1043,7 +944,7 @@ export default defineConfig({
   },
   // Module workers that split their code: the plugin worker imports each
   // engine on its first use, which the default `iife` format cannot do.
-  // Spec: docs/internal/plans/plugins.md (section 4)
+  // Spec: docs/internal/specs/plugins.md (section 4)
   // licensesWorkerModules: the /licenses page lists what ships only in a worker.
   worker: { format: 'es', plugins: () => [ortCpuBuild(), noOrtWasm(), bergamotGlue(), ...(isAppBuild ? [] : [licensesWorkerModules()])] },
   // The dev prebundle resolves imports without pn-ort-cpu-build, so it gave
@@ -1051,7 +952,7 @@ export default defineConfig({
   // fetched its `.wasm` from a CDN and grew past 7 GB in WebKitGTK. Served
   // as plain modules, its `onnxruntime-web` import goes through the plugin
   // and reaches the same module as the worker's own import.
-  // Spec: docs/internal/plans/plugins.md (section 4)
+  // Spec: docs/internal/specs/plugins.md (section 4)
   optimizeDeps: { exclude: ['ppu-paddle-ocr', 'onnxruntime-web'] },
   build: {
     // Vite 8 raised the default transpile target to Baseline Widely Available
@@ -1069,41 +970,68 @@ export default defineConfig({
     chunkSizeWarningLimit: Infinity,
     rollupOptions: {
       output: {
-        // Keep the shared package whole in one chunk. Rolldown groups a module
-        // by which entries reach it, so a shared module reached from only one
-        // pillar gets severed from the rest of the package - and shared's
-        // barrel re-exports it, which puts an import edge BACK from the chunk
-        // holding the barrel. That is a cycle between two chunks, and a cycle
-        // is fatal the moment anything in it runs at module-evaluation time.
-        // It shipped a white page: totp.ts landed alone in the Markdown pillar
-        // chunk, dragging noble's legacy.js (sha1) with it while _md.js
-        // (HashMD, its base class) stayed with crypto.ts, so `class SHA1
-        // extends HashMD` evaluated against a binding the cycle had not
-        // initialised yet - "Class extends value undefined is not a
-        // constructor or null", thrown before first render.
-        //
-        // One group fixes both halves: totp.ts rejoins crypto.ts, so the
-        // barrel has nothing to import back, and noble's hash modules follow
-        // their importers into the same chunk instead of splitting across the
-        // boundary. The group is a leaf by construction - shared imports only
-        // vendor crypto and never app code - so it cannot form a new cycle.
-        // Spec: docs/contrib/bundle-size.md (chunk budgets)
-        advancedChunks: {
+        // Keep the shared package whole in one chunk, and pack the boot-path
+        // static closures into cycle-free semantic layers (boot-partitions.ts)
+        // so V8 parses ~12 chunks in parallel without ~200 tiny <2 kB modules.
+        // Spec: docs/contrib/bundle-size.md (section 10)
+        codeSplitting: {
           groups: [
             {
               name: 'shared',
-              // The browser extension's crypto (X25519, Argon2id) is its own
-              // entry, which the barrel never re-exports, so it stays out of
-              // this boot-path chunk and loads with the extension's code. The
-              // signed inbox row (ML-KEM-768) is another such entry, loaded
-              // only by a dynamic import (inbox-signed-hybrid.md section 4),
-              // and so is the minisign check (minisign.js, with BLAKE2b), which
-              // loads only when an update policy has a signature to check, and
-              // the passkey password KDF (passkeyKdf.js, with scrypt), which
-              // loads only when adding or opening a non-PRF sign-in passkey.
-              // So is the S3 signer (sigv4.js), which only the web dev build of
-              // a person's own bucket loads (own-storage.md, 7.4).
-              test: /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!chunkedBlob\.js|extension\.js|inboxSigned\.js|minisign\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/,
+              priority: 50,
+              // The browser extension's crypto (X25519, Argon2id) is its own entry, which the
+              // barrel never re-exports, so it stays out of this boot-path chunk. So does
+              // passkeyAuthenticator.js: a group takes its modules' imports with it, and its
+              // P-256 would land here once passkeyImport.js (a Vault import) uses the curve.
+              // Other entries, each behind a dynamic import: the signed inbox row (ML-KEM-768),
+              // minisign (BLAKE2b), passkeyKdf.js (scrypt), sigv4.js (S3 signer, web dev build only).
+              test: SHARED_CHUNK_TEST,
+            },
+            {
+              name: 'vendor-react',
+              priority: 45,
+              test: bootPartitions.VENDOR_REACT_RE,
+            },
+            {
+              name: 'vendor-db',
+              priority: 44,
+              test: bootPartitions.VENDOR_DB_RE,
+            },
+            {
+              name: 'i18n-en',
+              priority: 42,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isI18nEn,
+            },
+            {
+              name: 'entry-core',
+              priority: 30,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isEntryCore,
+            },
+            {
+              name: 'app-shared',
+              priority: 20,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isAppShared,
+            },
+            {
+              name: 'route-shared',
+              priority: 15,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isRouteShared,
+            },
+            {
+              name: 'vendor-editor',
+              priority: 12,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isVendorEditor,
+            },
+            {
+              name: 'notes-core',
+              priority: 10,
+              includeDependenciesRecursively: false,
+              test: bootPartitions.isNotesCore,
             },
           ],
         },

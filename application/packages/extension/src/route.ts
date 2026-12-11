@@ -1,9 +1,7 @@
 /**
  * A view the popup should open on, left by a context-menu item, the address
  * bar or a shortcut: Add login, the generator, the search with a query, or
- * New note with text to start from.
- * Session storage only, and read once.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.3, menu)
+ * New note with text to start from. Session storage only, read once.
  */
 import { browser } from 'wxt/browser';
 

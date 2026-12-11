@@ -19,12 +19,9 @@ import { ArrowSquareOut, CaretDown, CaretUp, Copy, PencilSimple, Trash } from '.
 import { Button, ButtonRow, IconUpgrade, TextField, ThemeSwatchCard } from './ui';
 
 /**
- * The team and custom theme UI of Settings > Design and of
- * the footer popover: the extra cards of each gallery with their menus, and
- * the Paste theme code field. A lazy chunk, with the theme code module in it,
- * so none of it is on the boot path: the built-in cards show first and these
- * join them a moment later.
- * Spec: docs/contrib/color-themes.md (section 6)
+ * Team and custom theme UI of Settings > Design and the footer popover: the extra
+ * gallery cards with their menus, and the Paste theme code field. A lazy chunk with the
+ * theme code module, so none of it is on the boot path.
  */
 
 export interface CustomThemeEntry {
@@ -41,8 +38,7 @@ export interface CustomThemeEntry {
 }
 
 /** The extra cards a gallery shows before Show all: with the row of built-in
- *  palettes, three rows of four.
- *  Spec: docs/contrib/color-themes.md (section 6) */
+ *  palettes, three rows of four. */
 const EXTRA_COLLAPSED = 8;
 
 /** What a slot paints for a theme: its resolved colors, under its id. */
@@ -366,14 +362,12 @@ export function ThemePasteField({ ctx, onClose }: { ctx: ThemeGalleryCtx; onClos
   // Default and seasonal free team themes can be kept without Pro.
   const savable = ctx.canSave || (builtin !== null && isFreeTheme(builtin.choice)) || freeTeam !== null;
 
-  // Show the pasted theme while it is in the field, and stop showing it when
-  // the field changes or closes without a save. Only a code that passes is
-  // painted: a failing one can make this pane unreadable, so it opens in the
-  // builder, whose panel keeps its own colors.
-  // The mode is asked for on every code, never compared with the mode the
-  // pane was rendered in: the cleanup of the code before has just ended its
-  // peek, so a second code of the same mode found the old value and showed
-  // nothing.
+  // Show the pasted theme while it is in the field; stop when it changes or
+  // closes without a save. Only a passing code is painted: a failing one can
+  // make this pane unreadable, so it opens in the builder instead.
+  // The mode is asked for on every code, never compared with the pane's mode:
+  // the previous code's cleanup just ended its peek, so a second code of the
+  // same mode would find the old value and show nothing.
   useEffect(() => {
     if (!entry || !passes) return;
     shown.current = entry.snapshot;

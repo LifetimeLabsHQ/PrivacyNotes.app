@@ -25,7 +25,6 @@ private struct HealthFailure: Error {
 /// Reached from Rust (`src/health_sync.rs`) only; the web view holds no
 /// capability grant for this plugin. Strictly read-only: never writes to
 /// HealthKit and never logs sample values.
-/// Spec: docs/internal/plans/health-sync.md (section 5.3)
 class HealthSyncPlugin: Plugin {
   private let store = HKHealthStore()
 

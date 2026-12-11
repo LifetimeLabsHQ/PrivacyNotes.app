@@ -1,10 +1,8 @@
-//! The Android half of the bound biometric key.
-//!
-//! The Kotlin side (`android/`) makes an RSA Keystore key that needs a strong
-//! biometric for every use of its private half, seals a random secret to the
-//! public half, and opens it through `BiometricPrompt.CryptoObject`. This crate
-//! only carries the three calls to it and maps a rejection onto its code.
-//! Spec: docs/internal/plans/biometric-key-binding.md (section 8.2)
+//! The Android half of the bound biometric key. The Kotlin side (`android/`)
+//! makes an RSA Keystore key that needs a strong biometric for every use of its
+//! private half, seals a random secret to the public half, and opens it through
+//! `BiometricPrompt.CryptoObject`. This crate only carries the calls to it and
+//! maps a rejection onto its code.
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -112,7 +110,6 @@ impl<R: Runtime> BiometricKey<R> {
 
     /// The device key: a Keystore AES key that needs no user seals a fresh
     /// secret. No prompt.
-    /// Spec: docs/internal/plans/device-bound-phrase-key.md (section 3)
     pub fn device_create(&self) -> Result<Created, String> {
         self.device_create_for("wrap")
     }
@@ -138,7 +135,6 @@ impl<R: Runtime> BiometricKey<R> {
     /// The prompt for a storage secret: a sheet of the app's own from the
     /// bottom of the activity, with one password field. The secret, or None
     /// on a cancel.
-    /// Spec: docs/contrib/own-storage.md (PR 4, rule 12)
     pub fn secret_prompt(&self, words: &PromptWords<'_>) -> Result<Option<String>, String> {
         self.0
             .run_mobile_plugin::<Prompted>("secretPrompt", PromptRequest { words, confirm: false })
@@ -147,7 +143,6 @@ impl<R: Runtime> BiometricKey<R> {
     }
 
     /// The same sheet asking Yes or No, with no field: true on Confirm.
-    /// Spec: docs/contrib/own-storage.md (PR 4, rules 2 and 12)
     pub fn confirm_prompt(&self, words: &PromptWords<'_>) -> Result<bool, String> {
         self.0
             .run_mobile_plugin::<Prompted>("secretPrompt", PromptRequest { words, confirm: true })

@@ -30,7 +30,9 @@
     "healthDetail": "Synk på enheten",
     "healthDescIos": "Importera dina tidigare steg, sömn, vilopuls, blodtryck, vikt, vatten, koffein och träningspass från Apple Health direkt på den här telefonen.",
     "healthDescAndroid": "Importera dina tidigare steg, sömn, vilopuls, blodtryck, vikt, vatten, koffein och träningspass från Health Connect direkt på den här telefonen.",
-    "healthOpenAction": "Ställ in hälsoimport"
+    "healthOpenAction": "Ställ in hälsoimport",
+    "transferFromApp": "Överför från en annan app",
+    "importCxfFile": "Importera .json-fil"
   },
   "folderImport": {
     "tagLabel": "Tagga även anteckningar efter mapp",
@@ -136,6 +138,8 @@
     "browserBookmarks": "Bokmärkesfilen (.html) från \"Export bookmarks\" i din webbläsare, eller .zip:en som Safari skriver. Chrome, Firefox, Safari, Edge, Opera, Brave och Vivaldi innehåller alla samma fil. Mappar och datum följer med.",
     "vcard": ".vcf-filen som din adressbok exporterar: iPhone och Mac via iCloud eller Kontakter, Android, Google Kontakter. Varje kort kommer med, foton inräknade, och att importera samma fil två gånger hoppar över personerna du redan har.",
     "bitwarden": "Okrypterad valvexport från Bitwarden (Tools > Export vault > .json, eller .zip (with attachments)). Inloggningar, kort, identiteter, SSH-nycklar, säkra anteckningar, TOTP-koder, passkeys och bilagor följer med.",
+    "cxf": "En Credential Exchange-fil (.json) är FIDO Alliances standard för att flytta ett valv mellan lösenordshanterare. Inloggningar, passkeys, 2FA-nycklar, kort, identiteter, SSH-nycklar och Wi-Fi-nätverk följer med, och samlingar blir mappar. Filen är inte krypterad, så radera den när importen är klar.",
+    "cxfAndroid": "Flytta inloggningar, passkeys, 2FA-nycklar, kort, identiteter, SSH-nycklar och Wi-Fi-nätverk direkt från en annan lösenordshanterare på den här telefonen, eller importera en Credential Exchange-fil (.json), FIDO Alliances standard. Inget sparas förrän du har granskat förhandsvisningen.",
     "browserPasswords": "Lösenordsfilen (.csv) från Chrome, Edge, Brave, Opera, Vivaldi, Firefox eller Safari, eller .zip:en som Safari skriver. Varje rad blir en inloggning. Radera filen när du är klar - den innehåller dina lösenord i klartext.",
     "gpx": "Importera vandringar, löprundor, cykelturer eller vägpunktsfiler (.gpx, eller flera zippade tillsammans) från Garmin, Komoot, AllTrails, OsmAnd eller Apple Watch-appar. Varje spår blir en anteckning med en interaktiv ruttkarta, distans, höjd och datum.",
     "strava": "I Strava begär du ditt arkiv under Settings > My Account > Download or Delete Your Account och släpper .zip-filen här, eller släpper ett enskilt .gpx-pass. Behåller titlar, datum, sporttaggar, beskrivningar och GPX-spår.",
@@ -154,7 +158,8 @@
     "gpx": "GPX-spår",
     "kmlGeoJson": "KML och GeoJSON",
     "spreadsheets": "Kalkylark",
-    "documents": "Dokumentfiler"
+    "documents": "Dokumentfiler",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Återställ en PrivacyNotes-säkerhetskopia som du exporterat tidigare.",
@@ -331,7 +336,13 @@
     "textBackupTitle": "All text (.json)",
     "textBackupDesc": "Allt textinnehåll och all metadata som vanlig JSON, för läsning eller för skript. Utelämnar bilder, ljud och filer. Inte krypterad, så förvara den på ett säkert ställe.",
     "vaultExportTitle": "Valvobjekt (.json)",
-    "vaultExportDesc": "Inloggningar, kort, identiteter, SSH-nycklar, Wi-Fi-nätverk och personor i Bitwardens format, som de flesta lösenordshanterare kan importera. Utelämnar bilagor. Inte krypterad, så förvara den på ett säkert ställe.",
+    "vaultExportDesc": "Inloggningar, kort, identiteter, SSH-nycklar, Wi-Fi-nätverk och personor, med sina passkeys. Bitwardens format är det som de flesta lösenordshanterare kan importera. Credential Exchange är FIDO Alliances standard. Utelämnar bifogade filer. Inte krypterad, så förvara den på ett säkert ställe.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Överför till en annan app",
+    "vaultAndroidTransferHint": "Om du vill flytta dina inloggningar och passkeys till en annan app på den här telefonen slår du på Autofyll på telefonen här, startar sedan importen i den appen och väljer PrivacyNotes. Du låser upp med biometri eller appens PIN-kod eller lösenkod innan något skickas.",
+    "cxfDemotedSshKeys_other": "{{count}} SSH-nycklar finns i filen som text i dolda fält, inte som nycklar. Det här formatet kan bara bära en privat nyckel utan lösenfras, som PKCS#8 eller som en OpenSSH Ed25519-nyckel.",
+    "cxfDemotedSshKeys_one": "{{count}} SSH-nyckel finns i filen som text i ett dolt fält, inte som en nyckel. Det här formatet kan bara bära en privat nyckel utan lösenfras, som PKCS#8 eller som en OpenSSH Ed25519-nyckel.",
     "placesExportTitle": "Platser och spår (.geojson)",
     "placesExportDesc": "Varje platsmärkt anteckning och GPS-rutt i standardformatet GeoJSON, redo för QGIS, uMap eller valfri kartvisare. PIN-skyddade objekt och papperskorgen utelämnas.",
     "bookmarksOnlyHeading": "Endast bokmärken",
@@ -394,10 +405,8 @@
     "summaryFailed": "{{count}} misslyckades",
     "typesHint": "Bilder, dokument, ljud, video, zip. Max {{limit}} MB per fil.",
     "typesHintSize": "Bilder, dokument, ljud, video, zip. Max {{limit}} / fil.",
-    "proPitch": "Pro höjer gränsen till 50 MB per fil.",
     "proPitchSize": "Pro höjer gränsen till {{limit}} per fil.",
     "proPitchCta": "Uppgradera",
-    "storagePitch": "Ett lagringstillägg höjer den till 100 MB per fil.",
     "storagePitchCta": "Lägg till lagring",
     "pausedTitle": "Uppladdningar pausade",
     "minimize": "Minimera uppladdningar",
@@ -527,5 +536,12 @@
     "notToday": "Inte i dag",
     "afterExport": "Vill du ha det här utan att behöva tänka på det?",
     "afterExportAction": "Säkerhetskopiera automatiskt"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "På den här iOS-versionen flyttas passkeys utan sin PRF-hemlighet. De få webbplatser som använder den för att låsa upp krypterade data kan be dig att ställa in din passkey igen. iOS 26.4 eller senare tar med den.",
+    "signInToFinish": "En annan app har skickat lösenord och passkeys till dig. Logga in för att importera dem.",
+    "noExporterAndroid": "Ingen app på den här telefonen erbjuder sina inloggningar för överföring än. Exportera en Credential Exchange-fil (.json) från den appen och importera filen i stället.",
+    "failed": "Överföringen blev inte klar. Försök igen, eller flytta objekten med en Credential Exchange-fil i stället.",
+    "tooLarge": "Det här är mer än en överföring mellan appar kan bära. Flytta objekten med en Credential Exchange-fil (.json) i stället."
   }
 }

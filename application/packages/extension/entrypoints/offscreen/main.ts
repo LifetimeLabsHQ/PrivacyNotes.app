@@ -1,9 +1,7 @@
 /**
  * Chrome's offscreen document: a DOM for the clip engine when the popup is
- * closed (a right-click save), and the clipboard for Copy page as Markdown
- * and for clearing a copied password. Firefox's background page has both
- * itself and never opens this.
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.3 and 3.4, step 5)
+ * closed, and the clipboard for Copy page as Markdown and for clearing a
+ * copied password. Firefox's background page has both and never opens this.
  */
 import { browser } from 'wxt/browser';
 import { buildClip } from '../../src/clipping';

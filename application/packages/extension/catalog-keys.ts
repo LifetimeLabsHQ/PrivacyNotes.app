@@ -1,7 +1,6 @@
 // The app catalog keys the extension shows, picked at build time so the
 // extension uses the app's own words (a Save is the app's Save) without a
 // second copy of any string. A path names a value or a whole group.
-// Spec: docs/internal/plans/browser-extension-build.md (section 5, strings; decision E5)
 export const BORROWED_KEYS: readonly string[] = [
   'common:actions',
   'common:pro.feature',
@@ -58,10 +57,15 @@ export const BORROWED_KEYS: readonly string[] = [
   'auth:qrScanner.migrationUnsupported',
   'shell:alerts.none',
   'shell:repeat.apply',
+  'shell:repeat.custom',
   'shell:vaultItem.fieldName',
+  'shell:vaultItem.fieldUser',
   'shell:vaultItem.copied',
+  'common:personaForm.generatePicture',
+  'common:palette.label',
+  'trackers:custom.yes',
   'notes:vaultFilter',
-  // Spec: docs/contrib/passkeys.md (section 5.5: "New login" and "Has a passkey" are the app's words)
+  // "New login" and "Has a passkey" are the app's words.
   'notes:vaultPasskey.hasPasskey',
   'shell:quickAdd.types.login',
   'shell:tagsRail.pinned',
@@ -94,11 +98,11 @@ export const BORROWED_KEYS: readonly string[] = [
   'common:state.saving',
   'security:passcodeInput',
   'security:connectedAccounts.disconnect',
-  // The Vault's notice for a login edit the queue had to drop (beta #130).
+  // The Vault's notice for a login edit the queue had to drop.
   'shell:markdown.notSaved',
   'common:updateToast.dismiss',
   'common:updateToast.refresh',
-  // Folder & tags picker (#788): reuse the app's own folder and tag labels.
+  // Folder and tags picker: reuse the app's own folder and tag labels.
   'shell:folders.unfiled',
   'shell:folders.chipUnfiled',
   'shell:folders.new',
@@ -129,7 +133,7 @@ export const BORROWED_KEYS: readonly string[] = [
   'shell:vaultItem.fieldNeedsName',
   'shell:vaultItem.expiryNeedsBoth',
   'shell:vaultItem.fillOneField',
-  // Vault item expiration dates & status badges (#1009).
+  // Vault item expiration dates and status badges.
   'shell:vaultItem.fieldExpires',
   'shell:vaultItem.expiryOptional',
   'shell:vaultItem.expired',
@@ -137,6 +141,7 @@ export const BORROWED_KEYS: readonly string[] = [
   'shell:vaultItem.expiresIn',
   'shell:vaultItem.expiredHint',
   'shell:vaultItem.clearExpiry',
+  'shell:taskReminder.pickDateTime',
   'shell:monthGrid.previousMonth',
   'shell:monthGrid.nextMonth',
   'shell:monthGrid.pickMonth',

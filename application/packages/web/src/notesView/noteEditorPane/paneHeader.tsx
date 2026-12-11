@@ -78,6 +78,8 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     t: TFunction<'notes', undefined>;
     props: NoteEditorPaneProps;
     titleLocked: boolean;
+    /** Read-only without the locked look: a Vault item in View mode. */
+    titleReadOnly: boolean;
     traits: ReturnType<typeof traitsOf>;
     contactDraftName: string;
     personaDraftName: string;
@@ -96,7 +98,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
   }) {
   const {
     inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, onHistoryStep,
-    canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
+    canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleReadOnly, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
     canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, handleTrackersPatch, titleLongPress, titleSpellcheck,
     isNoteLocked, traits, contactDraftName, personaDraftName, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
     setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share, showShareMenu,
@@ -115,14 +117,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     <div {...MAC_DRAG_PROPS} data-pn-dock-header className={`pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 sm:h-14 border-b border-divider shrink-0 select-none`}>
       <div
         ref={setHeaderRow}
-        // min-w-0 is load-bearing twice over. A flex item defaults to
-        // min-width:auto, which floors it at its own min-content width -
-        // and every icon here is shrink-0, so that floor is the whole icon
-        // set. The row then refused to go below ~748px inside a 618px pane:
-        // it overflowed the window at both ends (it is centred), AND the
-        // width NotesView measures was the row's own minimum rather than
-        // the space available, so no group ever dropped. More icons made
-        // the floor higher, which is the wrong way round.
+        // min-w-0 is load-bearing: a flex item floors at its min-content
+        // width, and every icon here is shrink-0, so the row overflowed a
+        // narrow pane at both ends (it is centered) and the width NotesView
+        // measures was the row's own minimum, so no group ever dropped.
         className="flex items-center gap-0.5 px-2 sm:px-6 pn-content-col min-w-0"
         data-split={split ? '' : undefined}
       >
@@ -146,8 +144,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
       )}
       {/* Two items side by side: each side closes on its own X, in the
           place the grid's X takes (it stands in for it while paired; the
-          last side's X goes back to the grid).
-          Spec: docs/internal/specs/side-by-side-notes.md (section 3) */}
+          last side's X goes back to the grid). */}
       {props.onCloseSide && (
         <HoverLabel label={t('editor.closeSide')} position="below-start">
           <button
@@ -200,10 +197,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         tabIndex={mobileTabIndex}
         value={selected.title}
         onChange={(e) => {
-          if (view === 'trash' || titleLocked) return; // Strip newlines - title is single-concept, just visually wrapping.
+          if (view === 'trash' || titleLocked || titleReadOnly) return; // Strip newlines - title is single-concept, just visually wrapping.
           let clean = e.target.value.replace(/\n/g, '');
           titleSymbolRef.current = null;
-          // A typed pair such as "->" turns into its symbol (#660). The
+          // A typed pair such as "->" turns into its symbol. The
           // field takes the new value and caret first, so React finds them
           // already in place and the caret stays where it is.
           const input = e.nativeEvent as InputEvent;
@@ -236,8 +233,9 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
               return;
             }
           }
-          // Block Enter - no newlines in titles.
-          if (e.key === 'Enter') { e.preventDefault(); return; }
+          // Block plain Enter (no newlines in titles), but let Ctrl/Cmd+Enter
+          // pass through so Vault forms can save from the title row.
+          if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return; }
           // Tab from title → tag input (skipping the star/trash
           // buttons so the flow is title → tags → body).
           // A row that is not drawn opens for it, so the flow is the same
@@ -252,7 +250,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         onFocus={() => { setTitleFocused(true); handleTitleFocus(selected.id); }}
         onBlur={(e) => {
           // Reset horizontal scroll back to the start so long titles never stay
-          // stranded at their trailing end after typing (EC-02 / VA-12).
+          // stranded at their trailing end after typing.
           e.currentTarget.scrollLeft = 0;
           setTitleFocused(false);
           handleTitleBlur(selected.id);
@@ -273,7 +271,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           : t(traits.titleKey)
         }
         disabled={view === 'trash' || titleLocked}
-        readOnly={titleLocked}
+        readOnly={titleLocked || titleReadOnly}
         // Single line (wrap="off"): the header stays a fixed height so
         // the column dividers line up. A too-long title scrolls and is
         // softly faded at the right edge (not hard-clipped) as a "more
@@ -289,14 +287,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
               }
             : undefined
         }
-        // Placeholder inherits the title's font-size/line-height on
-        // purpose: under Tailwind 4, placeholder:text-* sets BOTH
-        // font-size and line-height on ::placeholder, and a smaller
-        // placeholder line box top-anchors inside the title's taller
-        // strut instead of centering (visibly off-center at every
-        // breakpoint). Matching metrics is the only fix that holds
-        // across the responsive title sizes; font-normal + muted
-        // color keep it visually quiet.
+        // Placeholder inherits the title's font-size/line-height on purpose:
+        // under Tailwind 4, placeholder:text-* sets both on ::placeholder,
+        // and a smaller line box top-anchors inside the title's taller strut
+        // instead of centering. font-normal + muted color keep it quiet.
         className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
       />
       {/* Shortcuts into the "..." menu, which keeps every one of these
@@ -319,13 +313,11 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           carrying up to thirteen icons beside a title it kept truncating.
           Share is the one that stayed, because it is the one people reach
           for. It leaves in zen and on a compact header, where the "..."
-          strip carries it instead.
-          Spec: docs/internal/design-decisions.md (share holds the header) */}
+          strip carries it instead. */}
       {/* The door to a tag row that is not drawn, first of the end group:
           it is the next stop after the title, by Tab as by eye, and the
           tip names that key. Out of the Tab order itself, since Tab from
-          the title already lands in the row's field.
-          Spec: docs/internal/design/ui-patterns.md section 218 */}
+          the title already lands in the row's field. */}
       {canToggleTagRow && (
         <HoverLabel label={t('shell:tagsRail.tags')} keys={bindingKeyText({ key: 'Tab' })} position="below">
           <button
@@ -407,8 +399,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           the day and time in the title bar. Unscheduled items keep the title
           bar calm; Date & reminders / Entry date stays in the "..." menu at
           every width. Hidden below HEADER_CALENDAR_PX so narrow panes keep
-          room for the title.
-          Spec: docs/internal/specs/calendar-pillar-spec.md (step 8) */}
+          room for the title. */}
       {view !== 'trash' && !zenMode && headerShowCalendar && traits.dated && (() => {
         const s = scheduleOf(selected.trackers as Record<string, unknown> | undefined, selected.type, traits.dated === 'entry' ? entryDayOf(selected) : undefined);
         const day = s ? (schedule.occurrence && s.repeat ? schedule.occurrence : s.day) : null;
@@ -440,7 +431,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         );
       })()}
       {/* A drawing's full-screen canvas. On a phone the pane is the whole
-          screen already. Spec: docs/internal/specs/drawing.md (section 3) */}
+          screen already. */}
       {isCanvasLike && !hasPhoneBar && (
         <HoverLabel label={t('notes:drawing.fullScreen')} position="below">
           <button type="button" onClick={() => drawingFullScreen.current?.()} aria-label={t('notes:drawing.fullScreen')} className={HEADER_BTN}>
@@ -450,16 +441,12 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
       )}
       {/* The toolbar toggle holds this place in both views: the Markdown
           view has a bar of its own, which ends with the way back to
-          formatted text. Spec: docs/internal/specs/editor-mode-toggle.md */}
+          formatted text. */}
       {zenMode && markdownBody && (
-        // Zen's only formatting affordance, and testers kept missing
-        // it: borderless with a 16px glyph it read as a label beside
-        // the bordered Exit Zen button. MarkdownLogo's viewBox is
-        // square but its ink is roughly 2:1.25, so it needs a larger
-        // `size` than a solid icon to carry the same weight - hence
-        // 20 against Exit Zen's X at 16. Box matches Exit Zen exactly
-        // (h-8 w-8, same border and surface) so the two read as one
-        // pair of controls.
+        // Zen's only formatting affordance: borderless it read as a label
+        // beside the bordered Exit Zen button, so it wears the same box.
+        // MarkdownLogo's ink is roughly 2:1.25 in a square viewBox, so it
+        // needs size 20 to carry the weight of Exit Zen's X at 16.
         <HoverLabel label={zenToolbar ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
           <button
             type="button"
@@ -492,8 +479,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           button. */}
       {/* The formatting-bar toggle, in both views: the Markdown view has a
           bar of its own, and the way between the two views sits at the end
-          of each bar. The slot never changes its control (GitHub #493).
-          Spec: docs/internal/specs/editor-mode-toggle.md */}
+          of each bar. The slot never changes its control (GitHub #493). */}
       {toolbarSwitch && (
         <HoverLabel label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
           <button
@@ -614,6 +600,12 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
                     ? () => editorCommands.findReplace?.()
                     : () => editorRef.current?.toggleReplace(),
                 }
+              : {})}
+            // The cover lives in the rich editor's document, so the row needs
+            // that editor: not in the Markdown view, not in the trash.
+            {...(canSwitchEditorMode && selectedEditorMode !== 'markdown' && view !== 'trash'
+              && editorRef.current?.getEditor?.()
+              ? { coverEditor: editorRef.current.getEditor()!.view }
               : {})}
             // Same notes as the editor-mode row: an editable markdown body.
             {...(canSwitchEditorMode && canUncheckAllTasks(selected)

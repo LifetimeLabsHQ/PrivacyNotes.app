@@ -31,9 +31,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent. Une carte devient une carte, et une note sécurisée ou une identité devient une note. Les étiquettes restent des étiquettes, y compris les imbriquées, les favoris arrivent épinglés et les éléments archivés vont dans les archives. Les fichiers joints restent de côté : enregistre-les depuis 1Password et joins-les ici.",
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent. Une carte devient une carte, une identité devient une identité, et un routeur sans fil devient un réseau Wi-Fi. Une note sécurisée, ou tout autre élément comme un passeport, devient une note. Les étiquettes restent des étiquettes, y compris les imbriquées, les favoris arrivent épinglés et les éléments archivés vont dans les archives. Les fichiers joints restent de côté : enregistre-les depuis 1Password et joins-les ici.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -316,22 +316,22 @@
       "app": "Bitwarden",
       "title": "Exporter ton coffre Bitwarden",
       "metaTitle": "Exporter un coffre Bitwarden - PrivacyNotes",
-      "lead": "Bitwarden exporte ton coffre entier dans un seul fichier .json non chiffré, ou dans un .zip avec tes pièces jointes, et PrivacyNotes range chaque élément à sa place : identifiants, cartes, clés SSH et notes sécurisées.",
+      "lead": "Bitwarden exporte ton coffre entier dans un seul fichier .json non chiffré, ou dans un .zip avec tes pièces jointes, et PrivacyNotes range chaque élément à sa place : identifiants, cartes, identités, clés SSH et notes sécurisées.",
       "sections": [
         {
           "h": "Exporter ton coffre depuis Bitwarden",
           "steps": [
-            "Ouvre le coffre web Bitwarden (ou l'appli de bureau) et connecte-toi.",
+            "Ouvre le coffre web Bitwarden (ou l'app de bureau) et connecte-toi.",
             "Va dans Tools, puis \"Export vault\".",
             "Choisis le format de fichier .json, ou \".zip (with attachments)\" pour apporter aussi tes pièces jointes. Ne choisis pas \".json (Encrypted)\".",
             "Confirme avec ton mot de passe maître et télécharge le fichier."
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Les identifiants deviennent des [entrées Identifiant du Coffre](/fr/help/vault) (avec l'icône de leur site), les cartes des entrées carte, les clés SSH des entrées clé SSH, et les notes sécurisées plus les identités arrivent en notes lisibles. Les dossiers Bitwarden deviennent des étiquettes, les favoris arrivent étoilés. Les clés d'authentification (TOTP) suivent aussi, [tes codes 2FA continuent donc de fonctionner](/fr/help/vault-totp), tout comme les passkeys que tu as enregistrées dans Bitwarden. Depuis un .zip, chaque pièce jointe arrive sur son élément.",
-            "Le fichier d'export contient tes mots de passe en clair, alors importe-le, vérifie que tout est arrivé, puis supprime le fichier proprement. Dans PrivacyNotes, tout est de nouveau chiffré, sur ton appareil et en route vers le serveur."
+            "Les identifiants deviennent des [entrées Identifiant du Coffre](/fr/help/vault) (avec l'icône de leur site), les cartes des entrées carte, les identités des entrées identité, les clés SSH des entrées clé SSH, et les notes sécurisées arrivent en notes lisibles. Les dossiers Bitwarden deviennent des étiquettes, les favoris arrivent étoilés. Les clés d'authentification (TOTP) suivent aussi, [tes codes 2FA continuent donc de fonctionner](/fr/help/vault-totp), tout comme les passkeys que tu as enregistrées dans Bitwarden. Depuis un .zip, chaque pièce jointe arrive sur son élément.",
+            "Le fichier d'export contient tes mots de passe en clair, alors importe-le, vérifie que tout est arrivé, puis supprime le fichier proprement. Dans PrivacyNotes, tout est chiffré sur ton appareil."
           ]
         }
       ]
@@ -351,9 +351,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent. Une carte devient une carte, et une note sécurisée ou une identité devient une note. Les dossiers deviennent des étiquettes, y compris les imbriqués, les favoris arrivent épinglés et les éléments archivés vont dans les archives. Les éléments de la corbeille d'Enpass et les fichiers joints restent de côté.",
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent. Une carte devient une carte, une identité devient une identité, et une note sécurisée ou tout autre élément devient une note. Les dossiers deviennent des étiquettes, y compris les imbriqués, les favoris arrivent épinglés et les éléments archivés vont dans les archives. Les éléments de la corbeille d'Enpass et les fichiers joints restent de côté.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Supprime le fichier d'export quand tu as fini : ce sont tes mots de passe en clair",
           "p": [
-            "Rien n’est chiffré dans le .csv exporté, qu’il arrive dans un .zip ou non. Qui l’ouvre lit tous les mots de passe que tu as enregistrés : garde-le sur ta propre machine, importe-le, vérifie que tout est bien arrivé, puis supprime le fichier et vide la corbeille. Dans PrivacyNotes, tout est de nouveau chiffré, sur ton appareil et en route vers le serveur."
+            "Rien n’est chiffré dans le .csv exporté, qu’il arrive dans un .zip ou non. Qui l’ouvre lit tous les mots de passe que tu as enregistrés : garde-le sur ta propre machine, importe-le, vérifie que tout est bien arrivé, puis supprime le fichier et vide la corbeille. Dans PrivacyNotes, tes identifiants sont chiffrés sur ton appareil."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Exporter ton coffre LastPass",
       "metaTitle": "Exporter un coffre LastPass - PrivacyNotes",
-      "lead": "LastPass exporte ton coffre dans un seul fichier .csv, et PrivacyNotes transforme ses mots de passe en identifiants et ses notes sécurisées en notes ou en cartes.",
+      "lead": "LastPass exporte ton coffre dans un seul fichier .csv, et PrivacyNotes transforme ses mots de passe en identifiants et ses notes sécurisées en notes, en cartes ou en réseaux Wi-Fi.",
       "sections": [
         {
           "h": "Exporter depuis LastPass",
@@ -1200,9 +1200,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque mot de passe devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp). Une note sécurisée devient une note, et une note de carte de paiement devient une carte. Les dossiers deviennent des étiquettes, y compris les dossiers imbriqués, et les favoris arrivent épinglés. Le fichier ne contient aucune date : chaque élément prend donc le jour de l'import.",
+            "Chaque mot de passe devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp). Une note sécurisée devient une note, une note de carte de paiement une carte, et une note de mot de passe Wi-Fi un réseau Wi-Fi. Les dossiers deviennent des étiquettes, y compris les imbriqués, et les favoris arrivent épinglés. Le fichier ne contient aucune date : chaque élément prend donc le jour de l'import.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Exporter ton coffre mSecure",
       "metaTitle": "Exporter un coffre mSecure - PrivacyNotes",
-      "lead": "mSecure exporte tes fiches dans un seul fichier .csv depuis son app de bureau, et PrivacyNotes les transforme en identifiants, cartes et notes du Coffre, champs personnalisés compris.",
+      "lead": "mSecure exporte tes fiches dans un seul fichier .csv depuis son app de bureau, et PrivacyNotes les transforme en identifiants, cartes, identités, réseaux Wi-Fi et notes du Coffre, champs personnalisés compris.",
       "sections": [
         {
           "h": "Exporter depuis mSecure",
@@ -1225,9 +1225,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent avec leurs noms. Un champ secret, comme un PIN ou un code de récupération, reste masqué. Une carte devient une carte. Une note sécurisée devient une note, et les autres types de fiche, comme une identité ou un compte bancaire, deviennent des notes qui listent leurs champs, avec le type de fiche en étiquette. Les tags deviennent des étiquettes. Le fichier ne contient ni dates ni favoris : chaque élément prend donc le jour de l'import.",
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent avec leurs noms. Un champ secret, comme un PIN ou un code de récupération, reste masqué. Une carte devient une carte, une identité devient une identité, et une fiche Wi-Fi ou routeur devient un réseau Wi-Fi. Une note sécurisée devient une note, et les autres types de fiche, comme un compte bancaire, deviennent des notes qui listent leurs champs, avec le type de fiche en étiquette. Tes étiquettes restent des étiquettes. Le fichier ne contient ni dates ni favoris : chaque élément prend donc le jour de l'import.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -1248,9 +1248,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque mot de passe devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires et ses champs personnalisés, un champ masqué restant masqué. Les notes arrivent en notes, les cartes en cartes, et les informations personnelles en note avec chaque détail sur sa propre ligne. Le dossier de chaque élément devient une étiquette. Le fichier ne nomme que le dossier où se trouve un élément, pas les dossiers au-dessus.",
+            "Chaque mot de passe devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires et ses champs personnalisés, un champ masqué restant masqué. Les notes arrivent en notes, les cartes en cartes, et les informations personnelles en identité. Le dossier de chaque élément devient une étiquette. Le fichier ne nomme que le dossier où se trouve un élément, pas les dossiers au-dessus.",
             "Avec le forfait gratuit, NordPass ne garde aucune clé 2FA : le fichier n'en contient donc pas. L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Choisis ZIP, pas le fichier chiffré PGP",
           "p": [
-            "Le fichier chiffré PGP est verrouillé par ta phrase secrète : PrivacyNotes ne peut pas le lire, et l'import te le dit. Le .csv fonctionne aussi, mais il n'a aucun champ personnalisé."
+            "Le fichier chiffré PGP est verrouillé par ta phrase secrète : PrivacyNotes ne peut pas le lire, et l'import te le dit. Le .csv fonctionne aussi, mais il n'a ni champs personnalisés ni passkeys."
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires, ses champs personnalisés et ses dates. Sa clé 2FA suit, [tes codes continuent donc de fonctionner](/fr/help/vault-totp). Quand un élément a à la fois un e-mail et un nom d'utilisateur, le nom d'utilisateur remplit l'identifiant et l'e-mail devient un champ. Les notes arrivent en notes, les cartes en cartes, et les identités en notes avec chaque détail sur sa propre ligne. Chaque alias hide-my-email devient une note avec son adresse, pour que tu gardes la liste de l'adresse donnée à chaque site ; Proton continue de transférer les e-mails de l'alias tant que ton compte Proton est ouvert. Avec plus d'un coffre, chaque coffre devient une étiquette. Les éléments de la corbeille restent de côté.",
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires, ses champs personnalisés et ses dates. Sa clé 2FA suit, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), tout comme les passkeys que tu as enregistrées dans Proton Pass. Quand un élément a à la fois un e-mail et un nom d'utilisateur, le nom d'utilisateur remplit l'identifiant et l'e-mail devient un champ. Les notes arrivent en notes, les cartes en cartes, les identités en identités, les clés SSH en clés SSH, et les réseaux Wi-Fi en réseaux Wi-Fi. Chaque alias hide-my-email devient une note avec son adresse, pour que tu gardes la liste de l'adresse donnée à chaque site ; Proton continue de transférer les e-mails de l'alias tant que ton compte Proton est ouvert. Avec plus d'un coffre, chaque coffre devient une étiquette. Les éléments de la corbeille restent de côté.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
@@ -1336,9 +1336,9 @@
           ]
         },
         {
-          "h": "Où les choses atterrissent",
+          "h": "Où arrivent les éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp). Une note sécurisée devient une note et une carte de paiement une carte. Les pièces d'identité et les infos personnelles deviennent des notes avec leurs détails. Les catégories deviennent des étiquettes, y compris les imbriquées. Dashlane ne garde qu'un site web par identifiant : un second site web n'est donc pas dans le fichier.",
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp). Une note sécurisée devient une note et une carte de paiement une carte. Un nom dans tes infos personnelles devient une identité, et les pièces d'identité et autres infos personnelles, comme une adresse, deviennent des notes avec leurs détails. Les catégories deviennent des étiquettes, y compris les imbriquées. Dashlane ne garde qu'un site web par identifiant : un second site web n'est donc pas dans le fichier.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }

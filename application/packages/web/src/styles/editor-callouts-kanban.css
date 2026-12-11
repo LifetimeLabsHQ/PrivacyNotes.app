@@ -1,0 +1,613 @@
+@layer editor {
+  .node-callout {
+    /* ---------------------------------------------------------------
+     * Callouts (Callout.tsx). Colored, collapsible boxes. The node view
+     * sets --cc (space-separated rgb) and --cs (accent hex) per type, so
+     * the tinting here is generic; the hues live in calloutTypes.ts.
+     * --------------------------------------------------------------- */
+    /* The node-view wrapper establishes a BFC (flow-root) so the callout BOX
+       wraps beside the outline float like text does - a plain block's border
+       box ignores floats (only its line boxes are displaced), which slid the
+       box and its fold control underneath the outline. The wrapper takes over
+       the callout's vertical margins so sibling spacing keeps collapsing
+       exactly as before (a BFC contains its children's margins). It also
+       carries a larger scroll-margin than headings (further below) so an
+       outline jump parks the fold control clear of the collapsed outline pill,
+       not under it. */
+    .ProseMirror &.react-renderer {
+      display: flow-root;
+      margin: 1em 0;
+      scroll-margin-top: calc(
+        var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px) + var(--pn-notice-h, 0px) + 48px
+      );
+    }
+  }
+}
+
+@layer editor {
+  .pn-callout {
+    .ProseMirror & {
+      position: relative;
+      margin: 0;
+      padding-block: 0.5em 0.6em;
+      padding-inline: 2.35em 0.9em;
+      border: 1px solid rgb(var(--cc) / 0.3);
+      border-inline-start: 3px solid var(--cs);
+      border-radius: 6px;
+      background: rgb(var(--cc) / 0.09);
+    }
+    :root.dark .ProseMirror & {
+      border-color: rgb(var(--cc) / 0.4);
+      background: rgb(var(--cc) / 0.15);
+    }
+    /* Title: semibold at body copy size, in the accent color. Descendant (not
+       direct-child) selectors because tiptap's React NodeViewContent inserts an
+       intermediate wrapper div, so the title and body are grandchildren of
+       .pn-callout-content. */
+    .ProseMirror & [data-callout-title] {
+      margin: 0 0 0.1em;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--cs);
+    }
+    /* Body = the title's following siblings. Tighten spacing so the box is compact. */
+    .ProseMirror & [data-callout-title] ~ * {
+      margin: 0.35em 0 0;
+    }
+  }
+}
+
+@layer editor {
+  /* The fold control IS the type icon: the type shows at rest, open or
+     folded, and the caret replaces it on hover or keyboard focus (down when
+     open, toward the inline end when folded). */
+  .pn-callout-toggle {
+    .ProseMirror & {
+      position: absolute;
+      inset-inline-start: 0.6em;
+      top: 0.5em;
+      height: 1.5em;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 0.1em;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--cs);
+      cursor: pointer;
+    }
+    .ProseMirror &:focus-visible {
+      outline: 2px solid rgb(var(--pn-accent));
+      outline-offset: 1px;
+    }
+    .ProseMirror & .pn-callout-caret {
+      display: none;
+    }
+    /* The caret's mirror (icons.tsx, `rtl:`) reads the page's dir, but a
+       callout takes its own from its text (editorDirection.ts): an English
+       callout in an Arabic app reads left-to-right, so its folded caret
+       points right. :dir() reads the nearest dir, the callout's. A Fold
+       callout's caret sits in the toggle with no wrapper, hence any svg. */
+    .ProseMirror & svg:dir(ltr) {
+      scale: none;
+    }
+    .ProseMirror &:focus-visible .pn-callout-type-icon {
+      display: none;
+    }
+    .ProseMirror &:focus-visible .pn-callout-caret {
+      display: inline-flex;
+    }
+    @media (hover: hover) {
+      .ProseMirror &:hover .pn-callout-type-icon {
+        display: none;
+      }
+      .ProseMirror &:hover .pn-callout-caret {
+        display: inline-flex;
+      }
+    }
+  }
+}
+
+@layer editor {
+  /* The Fold type: no box, no tint, the caret and the title in the text
+     color (the node view points --cs at it), the body indented to the
+     title. Direct-child selectors, so a callout nested inside keeps its own
+     look. */
+  .pn-callout-fold {
+    .ProseMirror &.pn-callout,
+    :root.dark .ProseMirror &.pn-callout {
+      padding-block: 0.15em;
+      padding-inline: 1.6em 0.9em;
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    .ProseMirror & > .pn-callout-toggle {
+      inset-inline-start: 0;
+      top: 0.15em;
+      color: rgb(var(--pn-text-muted));
+    }
+    .ProseMirror & > .pn-callout-placeholder {
+      inset-inline-start: 1.6em;
+      top: 0.15em;
+      color: rgb(var(--pn-text-muted));
+    }
+    .ProseMirror &.pn-callout-folded {
+      padding-bottom: 0.15em;
+    }
+  }
+  .pn-callout-completed {
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title]::after {
+      content: var(--pn-completed-count, "");
+      font-weight: 400;
+      color: rgb(var(--pn-text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  /* Box and Panel are framed plain types: the caret and the title in the
+     muted text color, no accent stripe. Box puts the title on a gray strip
+     and leaves the body on the page color; Panel is one soft wash. The
+     child chain (content > wrapper > title) keeps a nested callout's title
+     out of the strip. */
+  .pn-callout-box,
+  .pn-callout-panel {
+    .ProseMirror & > .pn-callout-toggle,
+    .ProseMirror & > .pn-callout-placeholder {
+      color: rgb(var(--pn-text-muted));
+    }
+  }
+  .pn-callout-panel {
+    .ProseMirror &.pn-callout {
+      border: 1px solid rgb(var(--pn-text) / 0.12);
+      background: rgb(var(--pn-text) / 0.035);
+    }
+    :root.dark .ProseMirror &.pn-callout {
+      border-color: rgb(var(--pn-text) / 0.12);
+      background: rgb(var(--pn-text) / 0.05);
+    }
+  }
+  .pn-callout-box {
+    .ProseMirror &.pn-callout,
+    :root.dark .ProseMirror &.pn-callout {
+      padding: 0 0 0.6em;
+      border: 1px solid rgb(var(--pn-text) / 0.2);
+      background: none;
+      overflow: hidden;
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] {
+      margin: 0;
+      padding-block: 0.4em;
+      padding-inline: 2.35em 0.9em;
+      background: rgb(var(--pn-text) / 0.05);
+      border-bottom: 1px solid rgb(var(--pn-text) / 0.12);
+    }
+    :root.dark .ProseMirror & > .pn-callout-content > div > [data-callout-title] {
+      background: rgb(var(--pn-text) / 0.07);
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] ~ * {
+      margin-inline: 0.9em;
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] + * {
+      margin-top: 0.5em;
+    }
+    .ProseMirror & > .pn-callout-toggle,
+    .ProseMirror & > .pn-callout-placeholder {
+      top: 0.4em;
+    }
+    .ProseMirror &.pn-callout-folded {
+      padding-bottom: 0;
+    }
+    .ProseMirror &.pn-callout-folded > .pn-callout-content > div > [data-callout-title] {
+      border-bottom: 0;
+    }
+  }
+}
+
+@layer editor {
+  /* The drag grip of a callout or a Kanban board (BlockGrip.tsx, #628): the
+     task grip's look. A callout's grip sits in the end padding of its title
+     line; a board's sits before its menu. It shows on the hovered block only,
+     never on a callout around it, and faintly at all times on a device with
+     no hover. */
+  .pn-block-grip {
+    .ProseMirror & {
+      width: 0.75em;
+      height: 1.5em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      color: rgb(var(--pn-text-muted));
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .ProseMirror & svg {
+      width: 0.6em;
+      height: 0.95em;
+      fill: currentColor;
+    }
+    .ProseMirror .pn-callout:hover:not(:has(.pn-callout:not(.pn-callout-column):hover)) > &,
+    .ProseMirror .pn-callout:hover:not(:has(.pn-callout:not(.pn-callout-column):hover)) > .pn-kanban-tools > &,
+    .ProseMirror .pn-task-dragging > .pn-callout > &,
+    .ProseMirror .pn-task-dragging > .pn-callout > .pn-kanban-tools > & {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .ProseMirror & {
+        opacity: 0.45;
+      }
+    }
+    .ProseMirror:is([contenteditable='false'], [data-pn-ro-select='1']) & {
+      display: none;
+    }
+    .ProseMirror .pn-task-dragging & .pn-tip {
+      display: none;
+    }
+  }
+  .pn-callout-grip {
+    .ProseMirror & {
+      position: absolute;
+      inset-inline-end: 0.15em;
+      top: 0.5em;
+    }
+    .ProseMirror .pn-callout-box > & {
+      top: 0.4em;
+    }
+    .ProseMirror .pn-callout-fold > & {
+      inset-inline-end: 0;
+      top: 0.15em;
+    }
+  }
+  .pn-kanban-grip {
+    .ProseMirror & {
+      width: 1.1em;
+    }
+  }
+  /* A callout or a board on its way to a new place. */
+  .ProseMirror .pn-task-dragging:not(li) {
+    position: relative;
+    z-index: 10;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  }
+}
+
+@layer editor {
+  .pn-callout-content {
+    .ProseMirror & {
+      margin: 0;
+    }
+  }
+}
+
+@layer editor {
+  .pn-callout-placeholder {
+    /* Placeholder shown while the title is empty (rendered by the node view). */
+    .ProseMirror & {
+      position: absolute;
+      inset-inline-start: 2.35em;
+      top: 0.5em;
+      line-height: 1.5;
+      color: rgb(var(--cc) / 0.65);
+      font-weight: 600;
+      pointer-events: none;
+    }
+  }
+}
+
+@layer editor {
+  .pn-callout-folded {
+    /* Folded: hide the body (the title's siblings), keep the title line. */
+    .ProseMirror & [data-callout-title] ~ * {
+      display: none;
+    }
+    .ProseMirror & {
+      padding-bottom: 0.5em;
+    }
+  }
+}
+
+@layer editor {
+  /* The drop line of a task or card drag (editorTasks.ts, kanbanDrag.ts):
+     fixed to the viewport, placed by the drag, hidden until it has a place. */
+  .pn-task-drop {
+    position: fixed;
+    display: none;
+    height: 2px;
+    border-radius: 1px;
+    background: rgb(var(--pn-accent));
+    pointer-events: none;
+    z-index: 60;
+  }
+  :root.pn-task-drag-active,
+  :root.pn-task-drag-active * {
+    cursor: grabbing;
+  }
+  /* A reorder drag (ui/reorder.tsx): one cursor, no text selection, and a
+     no-drop cursor over a spot that takes nothing. */
+  :root.pn-reorder-active,
+  :root.pn-reorder-active * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+  :root.pn-reorder-refused,
+  :root.pn-reorder-refused * {
+    cursor: no-drop !important;
+  }
+}
+
+@layer editor {
+  /* Kanban board (KanbanBoard.tsx, kanban.ts): a framed board whose columns
+     sit side by side and wrap on a narrow pane; one column per row on a
+     phone. A column is never narrower than 8.5rem and a row never holds more
+     columns than the board has. Cards are the top-level tasks of a column,
+     each on its own card. */
+  .pn-callout-kanban {
+    .ProseMirror &.pn-callout,
+    :root.dark .ProseMirror &.pn-callout {
+      padding: 0.45em 0.6em 0.65em;
+      border: 1px solid rgb(var(--pn-text) / 0.14);
+      border-radius: 10px;
+      background: rgb(var(--pn-text) / 0.025);
+      container: pn-kanban / inline-size;
+    }
+    .ProseMirror &.pn-kanban-has-columns > .pn-callout-content > div {
+      display: grid;
+      grid-template-columns: repeat(
+        auto-fit,
+        minmax(max(8.5rem, calc((100% - (var(--kanban-cols) - 1) * 0.6rem) / var(--kanban-cols))), 1fr)
+      );
+      gap: 0.6rem;
+      align-items: start;
+    }
+    /* A phone, or a pane as narrow: one column per row. */
+    @container pn-kanban (max-width: 30rem) {
+      .ProseMirror &.pn-kanban-has-columns > .pn-callout-content > div {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding-inline: 1.75rem 3.4rem;
+      color: rgb(var(--pn-text));
+    }
+    /* An icon that leads the title stands in for the Kanban glyph (#752). */
+    .ProseMirror &.pn-kanban-own-icon > .pn-callout-content > div > [data-callout-title] {
+      padding-inline-start: 0.05rem;
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] ~ * {
+      margin: 0;
+    }
+    .ProseMirror & > .pn-kanban-placeholder {
+      inset-inline-start: calc(0.6em + 1.75rem);
+      top: 0.45em;
+      color: rgb(var(--pn-text-muted));
+    }
+  }
+  .pn-kanban-icon {
+    .ProseMirror & {
+      position: absolute;
+      inset-inline-start: 0.65em;
+      top: 0.45em;
+      height: 1.6em;
+      display: inline-flex;
+      align-items: center;
+      color: rgb(var(--pn-text-muted));
+    }
+  }
+  .pn-kanban-tools {
+    .ProseMirror & {
+      position: absolute;
+      inset-inline-end: 0.3em;
+      top: 0.25em;
+      display: inline-flex;
+      align-items: center;
+      z-index: 1;
+    }
+  }
+  /* The count and the menu float at the end of the column's title line, so
+     a long title wraps around them at a word and never inside one. */
+  .pn-column-tools {
+    .ProseMirror & {
+      float: inline-end;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.1em;
+      margin-block: -0.2em 0;
+      margin-inline: 0.3em -0.3em;
+      position: relative;
+      z-index: 1;
+    }
+  }
+  .pn-callout-column {
+    .ProseMirror &.pn-callout,
+    :root.dark .ProseMirror &.pn-callout {
+      min-width: 0;
+      padding: 0.4em 0.45em 0.5em;
+      border: 1px solid color-mix(in srgb, var(--cs) 30%, transparent);
+      border-top: 3px solid var(--cs);
+      border-radius: 8px;
+      background: var(--ct);
+    }
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] {
+      margin: 0;
+      overflow-wrap: break-word;
+    }
+    /* The body starts under the floating tools, never beside them. */
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title] ~ * {
+      clear: both;
+    }
+    .ProseMirror & > .pn-column-placeholder {
+      inset-inline-start: 0.45em;
+      top: 0.4em;
+      color: color-mix(in srgb, var(--cs) 65%, transparent);
+    }
+    /* Cards: the top-level tasks of the column. */
+    .ProseMirror & > .pn-callout-content > div > ul[data-type='taskList'] > li {
+      gap: 0.35em;
+      margin: 0.4em 0 0;
+      padding-block: 0.3em;
+      padding-inline: 0.4em 0.15em;
+      border: 1px solid rgb(var(--pn-text) / 0.1);
+      border-radius: 6px;
+      background: var(--color-surface-1);
+      overflow-wrap: break-word;
+    }
+    .ProseMirror & > .pn-callout-content > div > ul[data-type='taskList'] > li > .pn-task-grip {
+      width: 0.85em;
+    }
+    /* A card's subtasks reach under the card's own grip and gap, which are
+       narrower than a note's, so their grips line up with the card's. */
+    .ProseMirror:not([contenteditable='false']):not([data-pn-ro-select='1']) & > .pn-callout-content > div > ul[data-type='taskList'] > li > div > ul[data-type='taskList'] {
+      margin-inline-end: calc(-0.85em - 0.35em);
+    }
+    .ProseMirror & > .pn-callout-content > div > ul[data-type='taskList'] > li > div > ul[data-type='taskList'] li > .pn-task-grip {
+      width: 0.85em;
+    }
+  }
+  /* When a board hides checkboxes (`> [!kanban|nocheck]+`), top-level cards drop
+     their box and checked strikethrough/dimming while nested subtask checklists
+     inside a card keep their checkboxes. */
+  .pn-callout-kanban[data-kanban-checkboxes='false'] {
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li {
+      padding-inline-start: 0.55em;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li > label {
+      display: none;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div {
+      text-decoration-line: none;
+      text-decoration-color: transparent;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > :not(ul):not(ol),
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > :is(p, pn-p) .pn-task-reminder-chip,
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > :is(p, pn-p) .pn-task-priority-chip {
+      text-decoration: none;
+      opacity: 1;
+    }
+  }
+  /* The column a dragged card would land in: the drop-inside look of a
+     folder or tag in the sidebar (SIDEBAR_DROP_INSIDE). */
+  .pn-kanban-drop-target {
+    .ProseMirror &.pn-callout,
+    :root.dark .ProseMirror &.pn-callout {
+      box-shadow: 0 0 0 1px rgb(var(--pn-accent));
+      background-image: linear-gradient(rgb(var(--pn-accent) / 0.1), rgb(var(--pn-accent) / 0.1));
+    }
+  }
+  /* Above phone width a column reads at the compact card size, 14 of the
+     body's 15 at the default Text size, and the board title at 16; both
+     follow Text size, and the checkbox scales with the text. At phone width
+     the app pins editor text at 16px against the iOS focus zoom, and the
+     board keeps that. */
+  @media (min-width: 641px) {
+    .pn-callout-column {
+      .ProseMirror &.pn-callout,
+      .ProseMirror &.pn-callout :is(p, pn-p),
+      .ProseMirror &.pn-callout li {
+        font-size: calc(var(--pn-editor-body) * 14 / 15);
+      }
+    }
+    .pn-callout-kanban {
+      .ProseMirror & > .pn-callout-content > div > [data-callout-title],
+      .ProseMirror & > .pn-kanban-placeholder {
+        font-size: calc(var(--pn-editor-body) * 16 / 15);
+      }
+    }
+  }
+  .pn-column-count {
+    .ProseMirror & {
+      min-width: 1.5em;
+      padding: 0 0.45em;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--cs) 16%, transparent);
+      color: rgb(var(--pn-text-muted));
+      font-size: var(--fs-meta);
+      line-height: 1.7;
+      text-align: center;
+    }
+  }
+}
+
+@layer editor {
+  .pn-table-toolbar {
+    /* ---------------------------------------------------------------
+     * Table toolbar - floating pill glued below the active table, or
+     * pinned at the bottom of the visible editor for tall tables.
+     * Mirrors the image toolbar aesthetic (pn-image-toolbar).
+     * --------------------------------------------------------------- */
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 0 0 8px 8px;
+    background: rgb(var(--pn-track));
+    border: 1px solid rgb(var(--pn-divider));
+    user-select: none;
+    animation: pn-toolbar-in 0.1s ease-out;
+    &[data-pinned='true'] {
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.14);
+      & .pn-tip {
+        top: auto;
+        bottom: 100%;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+      }
+    }
+    @media (max-width: 640px) {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}
+
+@layer editor {
+  .pn-table-toolbar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: rgb(var(--pn-text-muted));
+    cursor: pointer;
+    &:hover {
+      background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+  }
+}
+
+@layer editor {
+  .pn-table-toolbar-danger {
+    color: var(--color-red-400);
+    &:hover {
+      color: var(--color-red-300);
+      background: rgb(var(--pn-text) / 0.08);
+    }
+    :root:not(.dark) & {
+      color: var(--color-red-500);
+    }
+    :root:not(.dark) &:hover {
+      color: var(--color-red-600);
+      background: var(--color-red-50);
+    }
+  }
+}
+
+@layer editor {
+  .pn-table-toolbar-divider {
+    width: 1px;
+    height: 16px;
+    background: rgb(var(--pn-divider));
+    margin: 0 2px;
+  }
+}

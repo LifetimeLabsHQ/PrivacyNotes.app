@@ -8,7 +8,6 @@
  *
  * `(hover: none)` is the app's test for "the pointer is a finger"
  * (`useIsTouchDevice`), so a tablet gets these at every width.
- * Spec: docs/internal/design/ui-patterns.md section 219
  */
 /** A square control: an icon button in the sidebar, a header, a footer. */
 export const TOUCH_TARGET = '[@media(hover:none)]:min-h-11 [@media(hover:none)]:min-w-11';

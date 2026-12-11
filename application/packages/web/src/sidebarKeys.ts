@@ -4,15 +4,9 @@ import { isImeComposing } from './imeComposing';
 import { foldText } from './textFold';
 
 /**
- * Keys inside the tag list and the folder tree, where each row's main button
- * carries `data-row-name` (GitHub #260 and the #395 thread). Up and Down move
- * between the rows, and a letter jumps to the next row whose name starts
- * with it; the same letter again moves on. In the folder tree Left closes the
- * row's folder (or goes to its parent) and Right opens it (or goes to its
- * first child), the WAI-ARIA tree pattern, mirrored in a right-to-left
- * language. A key used here is cancelled, so the app's own J and K wait.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (section 6)
+ * Keys in the tag list and folder tree (`data-row-name` rows): Up and Down
+ * move, a letter jumps to the next row starting with it, Left and Right
+ * close and open a folder. A used key is canceled, so J and K wait.
  */
 export function onRowListKeyDown(e: ReactKeyboardEvent<HTMLElement>): void {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isImeComposing(e)) return;

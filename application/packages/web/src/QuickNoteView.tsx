@@ -7,14 +7,9 @@ import { isImeComposing } from './imeComposing';
 import type { QuickNoteAnswer } from './quickNoteQueue';
 
 /**
- * The Ninja box's note mode (#694 request 2, way C): a title line, the text
- * under it, Save with Ctrl+Enter (Cmd+Enter on a Mac). The title line is
- * read as Ninja's "+" line reads it, in the main window: "/Folder" and
- * "#tag" words go to the folder and the tags. Unlocked, Escape goes back to
- * search; locked, there is no search, so Escape closes the box and Open
- * PrivacyNotes is a button (Enter in the text is a new line). The draft is
- * the caller's, in memory only.
- * Spec: docs/internal/specs/quick-note-694.md (section 5.1); picture mockups/quick-note-694-10nov2026.html (C2 to C4)
+ * The Ninja box's note mode: a title line (read as Ninja's "+" line is), the
+ * text, Save with Ctrl/Cmd+Enter. Escape goes back to search; locked, there
+ * is none, so it closes the box and Open PrivacyNotes is a button.
  */
 
 export interface QuickNoteDraft {
@@ -22,7 +17,7 @@ export interface QuickNoteDraft {
   markdown: string;
 }
 
-/** How long the saved line shows before the box closes. Spec: docs/internal/specs/quick-note-694.md (section 5.1) */
+/** How long the saved line shows before the box closes. */
 const SAVED_MS = 800;
 
 export function QuickNoteView({ draft, onDraft, locked, onSave, onBack, onSaved, onOpenApp }: {

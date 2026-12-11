@@ -2,11 +2,9 @@ import type { ChartSpec, DaySeries, TrackerValue } from './wellnessTypes';
 import { isHexColor } from './editorColors';
 
 /**
- * The pure geometry of a tracker chart: rects, path strings, circles and cells
- * from a spec and a size. The React chart and the printable report both draw
- * from it, so the two pictures cannot drift. Every mark sits on a calendar
- * axis: one slot per day (or per week), a missing day keeps its slot empty.
- * Spec: docs/internal/specs/wellness-statistics.md (section 6)
+ * The pure geometry of a tracker chart from a spec and a size. The React chart and the printable report
+ * both draw from it, so the two pictures cannot drift. Every mark sits on a calendar axis: one slot per
+ * day (or per week), a missing day keeps its slot empty.
  */
 
 type CellState = 'value' | 'no' | 'missing' | 'outside';
@@ -260,11 +258,10 @@ function cellSvg(c: Geometry['cells'][number], color: string): string {
 }
 
 /**
- * The same picture as a standalone SVG string for the printable report. The
- * descriptor color is stored data (a custom tracker's color can come from a
- * restored backup), so every paint attribute goes through `paint` and carries
- * a hex value or `currentColor`. The only text is the axis labels the caller
- * passes in, already escaped.
+ * The same picture as a standalone SVG string for the printable report. The descriptor color is stored
+ * data (a custom tracker's color can come from a restored backup), so every paint attribute goes through
+ * `paint` and carries a hex value or `currentColor`. The only text is the axis labels the caller passes
+ * in, already escaped.
  */
 export function toSvgString(spec: ChartSpec, width: number, height: number, opts: { labels?: SvgLabel[]; average?: boolean } = {}): string {
   const g = chartGeometry(spec, width, height);

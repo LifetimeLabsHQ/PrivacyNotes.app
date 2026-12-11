@@ -17,13 +17,10 @@ function compactSize(bytes: number): string {
 }
 
 /**
- * The text behind the "Support report" button in ID & Sync.
- *
- * People paste it in public threads, so it must be safe to publish as it
- * stands: the account id is shortened, note and file ids are 8-character
- * prefixes, nothing carries free text, and it names no request path, table
- * or function. It stays English on purpose: it is written for whoever reads
- * the thread, and one fixed shape greps well.
+ * People paste the support report in public threads, so it must be safe to
+ * publish as it stands: the account id is shortened, note and file ids are
+ * 8-character prefixes, nothing carries free text, and no request path, table
+ * or function is named. It stays English on purpose: one fixed shape greps well.
  */
 
 type Breadcrumb = { t: string; event: string } & Record<string, unknown>;
@@ -73,8 +70,12 @@ export function buildSupportReport(input: {
   mode?: 'local-only' | 'never-synced';
   /** Server vs local byte totals and pending blob GC count (safe to publish). */
   storage?: SupportStorageSummary;
-  /** The account's files are in its own storage (docs/contrib/own-storage.md, fig 12): the kind, never the address. */
+  /** The account's files are in its own storage: the kind, never the address. */
   ownStorage?: boolean;
+  /** The notes are there too (step 3). */
+  ownNotes?: boolean;
+  /** Why this device cannot use that storage now (ownStorageStanding): a fixed word, never the address. */
+  ownHere?: string | null;
   unsynced: number;
   pendingUploads: number;
   refusedUploads?: number;
@@ -89,7 +90,6 @@ export function buildSupportReport(input: {
   breadcrumbs: Breadcrumb[];
 }): string {
   const { pubkey, failed, passes, faults, breadcrumbs, storage } = input;
-  // Spec: docs/internal/specs/sync-diagnostics.md (decision D1: first 6, last 4)
   const account = `${pubkey.slice(0, 6)}...${pubkey.slice(-4)}`;
   const storageLine = storage
     ? `Storage: server notes=${compactSize(storage.serverNotesBytes)} files=${compactSize(storage.serverFilesBytes)}${
@@ -102,6 +102,8 @@ export function buildSupportReport(input: {
     `Device: ${input.device}`,
     `Version: ${input.version}`,
     ...(input.ownStorage ? ['Files: own storage'] : []),
+    ...(input.ownNotes ? ['Notes: own storage'] : []),
+    ...(input.ownHere ? [`Own storage here: ${input.ownHere}`] : []),
     ...(input.mode ? [`Mode: ${input.mode}`] : []),
     ...(storageLine ? [storageLine] : []),
     `Unsynced notes: ${input.unsynced}`,

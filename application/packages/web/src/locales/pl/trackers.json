@@ -7,7 +7,7 @@
     "mindfulness": "Uważność",
     "sleep": "Sen",
     "sleepScore": "Wynik snu",
-    "heartRate": "Tętno",
+    "heartRate": "Tętno spoczynkowe",
     "hrv": "HRV",
     "bloodPressure": "Ciśnienie krwi",
     "bloodOxygen": "Tlen we krwi",
@@ -135,7 +135,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Średnie tętno"
+    "prompt": "Dzienne tętno spoczynkowe"
   },
   "hrv": {
     "prompt": "Zmienność rytmu serca"
@@ -362,6 +362,7 @@
       "number": "Liczba",
       "pair": "Dwie liczby",
       "counter": "Licznik",
+      "duration": "Czas trwania",
       "yesno": "Tak / Nie"
     }
   },
@@ -379,7 +380,7 @@
     "medicationCard": "Karta leków",
     "medicationCardHelp": "„Czy udało Ci się przyjąć leki?” na tym urządzeniu, tylko w dniu, w którym przypada dawka leku.",
     "customHelp": "Trackery, które nazywasz samodzielnie: skala, liczba albo tak lub nie. Maksymalnie {{max}}.",
-    "customHelpPair": "Trackery, które nazywasz samodzielnie: skala, liczba, dwie liczby, licznik albo tak lub nie. Maksymalnie {{max}}.",
+    "customHelpPair": "Trackery, które nazywasz samodzielnie: skala, liczba, dwie liczby, licznik, czas trwania albo tak lub nie. Maksymalnie {{max}}.",
     "yourCustomTrackers": "Twoje własne trackery",
     "categoryMoodMind": "Nastrój i umysł",
     "categoryBodyHealth": "Ciało i zdrowie",

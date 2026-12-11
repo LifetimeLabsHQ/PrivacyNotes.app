@@ -1,11 +1,10 @@
 /**
  * Persona avatars, drawn on the device from a style and a number. The same
  * style and number draw the same picture in every version: a new look is a
- * new style, never a change to an old one, and tests/personaAvatars.test.ts
+ * new style, never a change to an old one, and a test
  * pins a hash of each style's drawing. The colors are fixed, not theme
  * tokens: an avatar is a picture and looks the same in every theme. The
  * number seeds a small fixed generator (mulberry32), not a random source.
- * Spec: docs/contrib/personas.md (section 7)
  */
 import type { AvatarStyle } from '../personaBody';
 

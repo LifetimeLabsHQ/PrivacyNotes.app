@@ -1,33 +1,7 @@
 /**
- * Passkey sign-in on a new device: a signed-in device adds a passkey that seals
- * the recovery phrase and stores the ciphertext in a passkey slot (edge
- * function `passkey-slot`). On a new device the passkey asks the server for
- * that ciphertext, the device opens it, and the phrase signs in as if it had
- * been typed: the same sign-in step, captcha and 2FA prompt (P8). The phrase
- * stays the root key.
- *
- * Two wrap kinds (4.1):
- * - `'prf'` (1-click): one fixed PRF input for every sign-in passkey (a
- *   discoverable `get` does not know the credential before the person picks it,
- *   P18); HKDF-SHA256 over the 32-byte PRF output gives a non-extractable
- *   AES-GCM-256 key; AAD names the credential id.
- * - `'pw-s1'` (passkey password, for providers without WebAuthn PRF such as
- *   Bitwarden, KeePassXC, Windows 10, older Apple platforms): the passkey holds
- *   a 32-byte random `user.id` (`userHandle`, never sent to the server); the
- *   user sets a passkey password; audited `scryptAsync` (N=65536, r=8, p=2,
- *   64 MiB) over the password and a 32-byte per-slot `kdfSalt` is mixed with
- *   the 32-byte `userHandle` through HKDF-SHA256 to derive a non-extractable
- *   AES-GCM-256 key; AAD binds `pw-s1`, `rpId`, `credentialId` and `kdfSalt`.
- *   Because the server holds neither `userHandle` nor the password, a database
- *   leak alone cannot open or offline-guess the slot.
- *
- * Both wrap kinds pad the phrase with spaces to 256 bytes so the length does
- * not tell 12 from 24 words. The slot's name is sealed under the account's sync
- * key (P30). Adding and removing a slot is signed with the phrase's signing key
- * over a server nonce, the session and a digest of the body (P19).
- *
- * Every server call has a demo guard: the demo sends nothing.
- * Spec: docs/contrib/passkeys.md (4.1, 4.3)
+ * Passkey sign-in on a new device: a passkey seals the recovery phrase into a
+ * server slot, under its PRF output (`'prf'`) or a passkey password (`'pw-s1'`),
+ * and opening it signs in as if typed, 2FA included. The demo sends nothing.
  */
 import {
   base64urlToBytes,
@@ -51,13 +25,9 @@ import { buf, keyFromPrf, prfOutput, prfResultsOf, signalUnknownCredential } fro
 // ── Constants ─────────────────────────────────────────────────────────
 
 /**
- * The origins that offer passkey sign-in, and the RP ID of each (P15): each
- * host its own RP ID, the app and the public beta in production, never the
- * apex (script on any subdomain could then ask for the PRF output), and
- * localhost in development. A beta passkey answers only on beta. The
- * server holds the same table (`_shared/passkeySignIn.ts`).
- * `APP_ORIGINS` is never used for this.
- * Spec: docs/contrib/passkeys.md (4.1, P15)
+ * The origins that offer passkey sign-in and the RP ID of each: never the apex,
+ * where script on any subdomain could ask for the PRF output, and never
+ * `APP_ORIGINS`. The server holds the same table (`_shared/passkeySignIn.ts`).
  */
 const PASSKEY_SIGNIN_ORIGINS: Readonly<Record<string, string>> = Object.freeze({
   'https://use.privacynotes.app': 'use.privacynotes.app',
@@ -76,21 +46,20 @@ const SIGNIN_INFO = 'privacynotes-passkey-signin-v1';
 /** The user name and display name a sign-in passkey carries in the passkey
  *  app, apart from the unlock passkeys ("PrivacyNotes User") on the same RP
  *  ID. Also used as the visually hidden username field on the password-wrap
- *  forms so password managers attach the passkey password to the passkey item.
- *  Spec: docs/contrib/passkeys.md (4.3) */
+ *  forms so password managers attach the passkey password to the passkey item. */
 export const SIGNIN_PASSKEY_NAME = 'PrivacyNotes sign-in';
 
-/** SHA-256(utf8("privacynotes-passkey-signin-v1")), pinned by
- *  tests/passkeySignIn.test.ts. Spec: docs/contrib/passkeys.md (4.1, P18) */
+/** One PRF input for every sign-in passkey: a discoverable `get` does not know
+ *  the credential first. SHA-256(utf8("privacynotes-passkey-signin-v1")), pinned by
+ *  a test. */
 export const PASSKEY_SIGNIN_PRF_INPUT: Uint8Array = hexToBytes('188337c0cd951e121c4bf47940668887f56315304b87c748953da441c7ff9ad0');
 
-/** Spec: docs/contrib/passkeys.md (P20) */
 export const MAX_PASSKEY_SLOTS = 10;
 
 const PASSKEY_WRAP_PRF = 'prf' as const;
 const PASSKEY_WRAP_PASSWORD = 'pw-s1' as const;
 
-/** Minimum trimmed Unicode code points for a passkey password. Spec: docs/contrib/passkeys.md (4.1) */
+/** Minimum trimmed Unicode code points for a passkey password. */
 export const PASSKEY_PASSWORD_MIN_LENGTH = 12;
 export const PASSKEY_PASSWORD_MAX_LENGTH = 256;
 const PASSKEY_PASSWORD_MAX_UTF8_BYTES = 1024;
@@ -98,7 +67,7 @@ const PASSKEY_USER_HANDLE_BYTES = 32;
 const PASSKEY_KDF_SALT_BYTES = 32;
 const KDF_SALT_RE = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 
-/** The padded plaintext length. Spec: docs/contrib/passkeys.md (4.1) */
+/** The padded plaintext length. */
 const PHRASE_PAD_BYTES = 256;
 const AES_GCM_IV_BYTES = 12;
 const FUNCTION = 'passkey-slot';
@@ -142,7 +111,8 @@ function labelAad(credentialId: string): string {
   return `privacynotes-passkey-label-v1:${credentialId}`;
 }
 
-/** The phrase, UTF-8, right-padded with spaces to 256 bytes. */
+/** The phrase, UTF-8, right-padded with spaces to 256 bytes, so the length
+ *  does not tell 12 from 24 words. */
 function padPhrase(phrase: string): Uint8Array {
   const bytes = utf8.encode(phrase);
   if (bytes.length > PHRASE_PAD_BYTES) throw new Error('phrase too long');
@@ -192,10 +162,10 @@ function isAllZero(bytes: Uint8Array): boolean {
 }
 
 /**
- * Derive a non-extractable AES-GCM-256 key for a `'pw-s1'` slot by mixing the
- * passkey's 32-byte random `userHandle` with `scryptAsync(password, kdfSalt)`
- * through HKDF-SHA256. Dynamically loads `@notes/shared/passkey-kdf` so scrypt
- * never enters the boot-path chunks.
+ * The `'pw-s1'` key: HKDF-SHA256 over the passkey's random `userHandle` and
+ * `scryptAsync(password, kdfSalt)`. The server holds neither, so a database
+ * leak alone cannot open or offline-guess the slot. scrypt loads dynamically
+ * to stay off the boot path.
  */
 async function derivePasswordSlotKey(password: string, kdfSaltBytes: Uint8Array, userHandle: Uint8Array): Promise<CryptoKey> {
   if (kdfSaltBytes.length !== PASSKEY_KDF_SALT_BYTES) throw new Error('bad kdf salt length');
@@ -389,7 +359,7 @@ export type SlotActor = {
  * The bearer for add and remove, after a 2FA code from the last five minutes
  * where the account has 2FA (the server's `account_assert_actor` wants one
  * for both). The check can refresh the token, never the session the
- * signature names. Null when the person cancelled or the session changed.
+ * signature names. Null when the person canceled or the session changed.
  */
 async function freshBearer(actor: SlotActor): Promise<string | null | 'cancelled'> {
   try {
@@ -474,18 +444,10 @@ export function cancelPendingSignInPasskey(pending: PendingPasswordPasskey | nul
 }
 
 /**
- * Make a sign-in passkey and store its slot (1-click PRF when the provider
- * supplies a 32-byte PRF output; otherwise returns `needs_password` with a
- * `PendingPasswordPasskey` so the UI can collect a passkey password without
- * losing the new credential).
- *
- * The passkey is discoverable, with user verification, a 32-byte random
- * `user.id`, the fixed PRF input, and `credProtect` `userVerificationRequired`
- * (best-effort, non-enforced so software managers keep working). A provider
- * that enables PRF at creation and evaluates it only on an assertion gets one
- * `get` for the new credential (copying its `transports`). The caller runs the
- * PIN gate first (4.4); this asks for a recent 2FA check where 2FA is on,
- * before creating any passkey so a cancel leaves nothing behind.
+ * Make a sign-in passkey and store its PRF slot, or answer `needs_password`
+ * with the new credential when the provider gives no 32-byte PRF output. A
+ * provider that evaluates PRF only on an assertion gets one `get`. The caller
+ * runs the PIN gate first (4.4).
  */
 export async function beginAddSignInPasskey(actor: SlotActor, label: string): Promise<BeginAddPasskeyResult> {
   if (isDemoMode() || !passkeySignInAvailable()) return { ok: false, reason: 'unavailable' };
@@ -510,13 +472,12 @@ export async function beginAddSignInPasskey(actor: SlotActor, label: string): Pr
       { alg: -257, type: 'public-key' }, // RS256
     ],
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
-  };
-  // prf and credProtect are not yet in every TS type definition.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (createOptions as any).extensions = {
-    prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } },
-    credentialProtectionPolicy: 'userVerificationRequired',
-    enforceCredentialProtectionPolicy: false,
+    // credProtect is not enforced, so software passkey managers keep working.
+    extensions: {
+      prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } },
+      credentialProtectionPolicy: 'userVerificationRequired',
+      enforceCredentialProtectionPolicy: false,
+    },
   };
 
   let credential: PublicKeyCredential | null;
@@ -570,9 +531,8 @@ export async function beginAddSignInPasskey(actor: SlotActor, label: string): Pr
         challenge: buf(crypto.getRandomValues(new Uint8Array(32))),
         allowCredentials: [descriptor],
         userVerification: 'required',
+        extensions: { prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } } },
       };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (getOptions as any).extensions = { prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } } };
       let assertion: PublicKeyCredential | null;
       try {
         assertion = (await navigator.credentials.get({ publicKey: getOptions })) as PublicKeyCredential | null;
@@ -630,15 +590,10 @@ export async function beginAddSignInPasskey(actor: SlotActor, label: string): Pr
 }
 
 /**
- * Finish adding a non-PRF sign-in passkey by sealing the phrase under the
- * passkey's `userHandle` and the user's chosen passkey password, then sending
- * the signed 12-key `'pw-s1'` add request.
- *
- * Handles stale 2FA (>5 minutes spent choosing a password) on both `nonce`
- * (`account_auth_required`) and `add` (`mfa_required` / `account_auth_required`)
- * with one `freshBearer` refresh and retry without running scrypt a second time.
- * Never signals `signalUnknownCredential` on recoverable/network errors so the
- * user can retry without losing the passkey they already created.
+ * Finish a non-PRF passkey: seal the phrase under its `userHandle` and the
+ * passkey password, then send the signed `'pw-s1'` add. Stale 2FA (a slow
+ * password choice) gets one `freshBearer` retry without a second scrypt. A
+ * recoverable error never signals the credential unknown, so a retry keeps it.
  */
 export async function finishPasswordSignInPasskey(
   actor: SlotActor,
@@ -751,18 +706,10 @@ export function clearPendingPasswordSignIn(pending: PendingPasswordSignIn | null
 }
 
 /**
- * Sign in with a passkey: a one-time challenge, a discoverable `get` with the
- * PRF input, the server's `release` of the slot, then branch solely on the
- * server's `slot.wrapKind`:
- * - `'prf'`: open immediately with the 32-byte PRF output and return the phrase.
- * - `'pw-s1'`: discard any PRF output (in case the provider later added PRF),
- *   verify the 32-byte `userHandle`, and return `needs_password` for Step 2.
- * - Any unknown `wrapKind`: fail closed with `unsupported_slot`.
- *
- * `signalUnknownCredential` goes out only for the function's own `retired`
- * answer. An unknown credential is never signalled: the biometric unlock
- * passkeys share the RP ID (localhost in development, use.privacynotes.app in
- * production), and the person may have picked one.
+ * Sign in with a passkey, then branch on the server's `slot.wrapKind`: `'prf'`
+ * opens at once, `'pw-s1'` drops any PRF output and answers `needs_password`,
+ * anything else fails closed. Only the function's own `retired` signals the
+ * credential unknown: the person may have picked a biometric unlock passkey.
  */
 export async function signInPasskeyPhrase(supabase: SupabaseClient): Promise<SignInPasskeyResult> {
   if (isDemoMode() || !passkeySignInAvailable()) return { ok: false, reason: 'unavailable' };
@@ -779,9 +726,8 @@ export async function signInPasskeyPhrase(supabase: SupabaseClient): Promise<Sig
     rpId,
     challenge: buf(base64urlToBytes(challenge)),
     userVerification: 'required',
+    extensions: { prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } } },
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (getOptions as any).extensions = { prf: { eval: { first: buf(PASSKEY_SIGNIN_PRF_INPUT) } } };
   let assertion: PublicKeyCredential | null;
   try {
     assertion = (await navigator.credentials.get({ publicKey: getOptions })) as PublicKeyCredential | null;
@@ -811,7 +757,7 @@ export async function signInPasskeyPhrase(supabase: SupabaseClient): Promise<Sig
       signalUnknownCredential(rpId, credentialId);
       return { ok: false, reason: 'retired' };
     }
-    // Never signalled: the person may have picked a biometric unlock
+    // Never signaled: the person may have picked a biometric unlock
     // passkey, which shares the RP ID and which the server does not know.
     if (code === 'not_found') return { ok: false, reason: 'not_found' };
     if (code === 'rate_limited' || status === 429) return { ok: false, reason: 'rate_limited' };

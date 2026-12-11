@@ -2,7 +2,6 @@
  * One way to compare a word of the list with the text of a field. Both go
  * through the same three steps, so `user-name`, `user_name`, `User Name` and
  * `userName` are all the word `username`, and `Contraseña` is `contrasena`.
- * Spec: docs/internal/plans/click-to-fill-words.md (section 1)
  */
 import type { Words } from './words';
 

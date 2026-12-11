@@ -1,11 +1,7 @@
 /**
- * Shapes the Markdown panes share.
- *
- * Their own module because the list pane and the file pane both need them, and
- * a type living in one component that the other imports is the shape of an
- * import cycle waiting to happen.
- *
- * Spec: docs/internal/specs/markdown-folder.md (never write a file whose stamp changed underneath us)
+ * Shapes the Markdown panes share, in a module of their own so the list and file
+ * panes need no import cycle through a component.
+ * Never write a file whose stamp changed underneath us.
  */
 import type { AdaptedFile } from './adapter';
 import type { DirectoryEntry, FileStamp, OpenedDirectoryRef, OpenedFileRef } from './fileAccess';
@@ -18,14 +14,10 @@ export interface OpenedMarkdownFile {
   stamp: FileStamp | null;
   adapted: AdaptedFile;
   /**
-   * Bumped ONLY when the editor must throw away what it is showing and re-read
-   * `raw` from scratch: a different file, or an explicit reload from disk.
-   *
-   * `MarkdownSourceEditor` is uncontrolled and reads `value` once on mount, so
-   * its `key` is the only reload channel. The obvious key - something derived
-   * from the file's stamp - remounts the textarea after every successful save,
-   * which drops the caret and the user cannot keep typing. Our own writes must
-   * never remount the editor; only somebody else's changes may.
+   * Bumped ONLY when the editor must re-read `raw` from scratch: a different file
+   * or an explicit reload from disk. `MarkdownSourceEditor` is uncontrolled and reads
+   * `value` once on mount, so its `key` is the only reload channel; a key derived
+   * from the stamp would remount after every save and drop the caret.
    */
   reloadToken: number;
 }
@@ -36,13 +28,9 @@ export interface OpenedMarkdownDir {
 }
 
 /**
- * What the header reports, and it has to be able to say "not yet".
- *
- * `dirty` exists because every other state only moves when a save COMPLETES.
- * Without it the label sticks on "Saved to disk" through the debounce window
- * and the write itself, which is precisely the stretch where the file on disk
- * does not match what is on screen. A status that cannot be wrong is worth
- * more than one that is usually right.
+ * What the header reports, and it has to be able to say "not yet". `dirty` exists
+ * because every other state moves only when a save COMPLETES: without it the
+ * label sticks on "Saved to disk" while disk and screen differ.
  */
 export type SaveState =
   | { kind: 'idle' }

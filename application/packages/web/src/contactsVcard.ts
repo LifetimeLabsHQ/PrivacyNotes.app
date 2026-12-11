@@ -27,7 +27,6 @@
  * Lines end in CRLF and fold at 75 octets on character boundaries, so a
  * multi-byte character is never cut.
  *
- * Spec: docs/internal/specs/contacts-pillar.md (section 8)
  */
 
 import { bytesToBase64 } from '@notes/shared';

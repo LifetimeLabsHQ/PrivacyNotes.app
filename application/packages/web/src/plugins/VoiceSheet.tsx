@@ -16,12 +16,9 @@ import { transcribe, type VoiceProgress } from './voice';
 import type { VoiceRequest } from './pluginDoors';
 
 /**
- * The Voice to text sheet: the language ("Auto" for Whisper; SpeechAnalyzer
- * needs one and starts on the app language), then the progress with the time
- * left and Cancel, then the text, editable, with Copy and "Add text to note".
- * It runs as a job: a closed sheet leaves it running, and "Text is ready"
- * comes when it ends (PluginSheetHost). Free (D25): no Pro door.
- * Spec: docs/internal/plans/plugins.md (section 6.6)
+ * The Voice to text sheet: the language ("Auto" for Whisper; SpeechAnalyzer needs
+ * one and starts on the app language). It runs as a job: a closed sheet leaves it
+ * running, and "Text is ready" comes when it ends (PluginSheetHost). Free: no Pro door.
  */
 
 /**
@@ -63,7 +60,7 @@ export function VoiceSheet({ request, noteId, resumeJob, isPro, onOpenCard, onCl
   const job = useJobs().find((j) => j.id === jobId);
   const insert = request?.insert ?? (resumeJob ? jobInserts.get(resumeJob) : undefined);
   // Whether "Add text to note" can still place the text: its chip, or its
-  // editor, can be gone by the time the job ends (beta #240 item 1).
+  // editor, can be gone by the time the job ends.
   const [canAdd, setCanAdd] = useState(!!insert);
   const names = useMemo(() => new Intl.DisplayNames([ui], { type: 'language' }), [ui]);
 
@@ -107,7 +104,7 @@ export function VoiceSheet({ request, noteId, resumeJob, isPro, onOpenCard, onCl
     const next = startJob('voice', noteId, async ({ signal, progress }) => {
       const bytes = await request.load();
       if (!bytes) throw new Error('failed');
-      // Over an hour is refused before the decode, on every engine (beta #240 item 13).
+      // Over an hour is refused before the decode, on every engine.
       if ((await audioSeconds(bytes, request.mimetype)) > MAX_AUDIO_S) throw new Error('audio-too-long');
       signal.throwIfAborted();
       return transcribe(bytes.slice().buffer, lang, engine, signal, (p: VoiceProgress) => {
@@ -125,7 +122,7 @@ export function VoiceSheet({ request, noteId, resumeJob, isPro, onOpenCard, onCl
   };
 
   // A job stopped from outside (its note deleted, trashed or gated) leaves
-  // the store: the sheet goes with it (beta #240 item 4).
+  // the store: the sheet goes with it.
   useEffect(() => {
     if (jobId && !job) onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps

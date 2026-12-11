@@ -11,21 +11,8 @@ import type { NoteConflict } from './sync';
 import { Banner, FeedbackButton, Spinner } from './ui';
 
 /**
- * The two user-facing halves of the domain move, both rendered as
- * in-flow bars at the top of NotesView's column (the DemoBanner
- * pattern from ui-patterns.md section 39 - a bar in the flow cannot
- * occlude anything):
- *
- *   - MoveBanner (apex): the MoveScreen in one line. It says where the
- *     app lives and how to sign in there, and its button refuses to leave
- *     with unsynced work: it runs a full sync, then counts dirty rows,
- *     and only a clean state opens use.privacynotes.app. Nothing on the
- *     apex is ever wiped. NotesView on the apex is reachable only
- *     through the MoveScreen's stuck-state escape hatch, so this banner
- *     is the second chance after the user fixed what blocked the sync.
- *
- * Spec: docs/internal/domain-split.md (cutover checklist: move trigger +
- * user comms)
+ * The apex's move banner, an in-flow bar so it cannot occlude anything. Its
+ * button leaves only after a full sync leaves no dirty rows; nothing on the apex is wiped.
  */
 
 type MoveState = 'idle' | 'syncing' | 'error' | 'conflict';

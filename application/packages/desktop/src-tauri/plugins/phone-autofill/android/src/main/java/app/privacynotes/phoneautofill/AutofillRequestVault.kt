@@ -69,7 +69,6 @@ data class CredManSelectionEntry(
  * - Credential Manager step-2 entries share a `batchId`; taking any entry purges
  *   the entire batch immediately, and a daemon timer purges abandoned batches
  *   shortly after TTL expiry so decrypted credentials never linger in RAM.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3)
  */
 object AutofillRequestVault {
     const val EXTRA_REQUEST_TOKEN = "pn_af_req_token"

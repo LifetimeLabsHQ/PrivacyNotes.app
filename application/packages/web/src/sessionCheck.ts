@@ -1,15 +1,8 @@
-// The one verification a SessionExpiredError passes before the re-auth modal
-// (session audit section 0, layer 3).
-//
-// getUser() refreshes an expired access token as a side effect, but auth-js
-// decides "expired" from the device clock. On a device whose clock runs hours
-// behind, the token the server already refuses still looks fresh, so getUser
-// sends it as it is and the server answers 403 bad_jwt. The modal then showed
-// for a session that was alive the whole time, and no refresh ever happened
-// (production, 2026-11-02: one desktop session refused 1,178 times in four
-// hours). refreshSession() asks the server whatever the clock says, so a
-// refused token gets one forced refresh before it counts as a verdict. A
-// refresh the server refuses IS a verdict; one that never reached it is not.
+// The one verification a SessionExpiredError passes before the re-auth modal.
+// auth-js decides "expired" from the device clock, so a clock hours behind
+// sends a token the server refuses (403 bad_jwt) and the modal showed for a
+// live session. refreshSession() asks the server whatever the clock says; a
+// refresh the server refuses IS a verdict, one that never reached it is not.
 import type { SupabaseClient } from '@notes/shared';
 import { logAuthEvent } from './authDiag';
 import { hasLiveSignIn } from './liveSignIn';

@@ -126,11 +126,10 @@ function readCurrentSessionToken(): StoredSessionToken | null {
 }
 
 /**
- * Revokes only this device's server session (`scope=local`) purely in memory so
- * no tokens return to disk. If the JWT is already expired or within 10s of
- * expiry and a refresh token is present, exchanges it in memory first (burning
- * the old refresh token immediately on rotation) and then logs out with
- * `keepalive: true` so the request survives page reload.
+ * Revokes only this device's server session (`scope=local`) in memory so no
+ * tokens return to disk. A JWT expired or within 10s of expiry is refreshed in
+ * memory first (rotation burns the old refresh token), then the logout goes
+ * with `keepalive` so it survives the reload.
  */
 async function revokeLocalServerSession(token: StoredSessionToken | null): Promise<void> {
   if (!token || typeof fetch !== 'function') return;
@@ -225,21 +224,10 @@ function defaultReload(hasInPlaceFallback: boolean): void {
   window.location.reload();
 }
 
-/**
- * Silent local sign-out and cleanup triggered by the device-local duress PIN.
- *
- * Returns `true` when the wipe executed, or `false` if runtime guards refused
- * (untrusted tab or unsynced local-only/paused vault) so callers can fall back
- * to wrong-PIN handling instead of stalling on a spinner.
- *
- * Leaves all server-side account data untouched so synced notes remain
- * recoverable on a trusted device, while removing local PrivacyNotes data,
- * caches, keys, and the duress hash itself from this device before landing
- * straight on the signed-out screen with no confirmation or notice.
- *
- * Imports only boot-resident modules statically (optional desktop/mobile hooks
- * are best-effort bounded imports) so entering the duress PIN offline, in
- * airplane mode, or after a server deploy never fails on a missing JS chunk.
+/** Silent duress-PIN wipe: local data, caches, keys and the duress hash go, server
+ * data stays for a trusted device, no notice shows; false when a guard refused.
+ * Static imports are boot-resident and optional hooks bounded best-effort imports,
+ * so the wipe never fails offline or after a deploy on a missing chunk.
  * Spec: docs/public/THREAT_MODEL.md (Duress PIN)
  */
 export function executeDuressWipe(opts?: {
@@ -321,17 +309,12 @@ async function runDuressWipe(opts?: {
   const keepSignOutMarkKey = credentialKey('privacynotes.signOutBegun');
 
   try {
-    // 1. Synchronous teardown BEFORE the first await and BEFORE onWiped unmounts editors:
-    //    - suspend sync so in-flight passes cannot persist cursors or push under zeroed keys
-    //    - end live sign-in, announce to other tabs, and plant the interrupted-wipe mark
-    //      (which also blocks stashPendingEdit and unmount editor flushes)
-    //    - plant mobile survivor marks (ShareInbox + PhoneAutofill) synchronously
-    //    - capture current session tokens BEFORE dropping the session seal and sb-* keys
-    //    - zero all in-memory keys (encryption, signing, fpPepper, sessionSeal, localDataKey)
-    //    - removeAccountKeys(false) synchronously sweeps phrase, wraps, settings cache
-    //      (which holds the plain PIN-wrapped phrase on web), flush stash, mass-delete state,
-    //      duress/PIN cache, and sb-* tokens before any async wait
-    //    - unmount NotesView & clear AuthProvider state via onWiped
+    // 1. Synchronous teardown before the first await and before onWiped
+    //    unmounts editors: sync suspended so no pass pushes under zeroed keys,
+    //    the interrupted-wipe mark (it blocks editor flushes), session tokens
+    //    captured before the seal and the sb-* keys go, keys zeroed, and
+    //    removeAccountKeys sweeps phrase, wraps, sb-* tokens and the settings
+    //    cache (the plain PIN wrap on web).
     suspendSync();
     endLiveSignIn();
     const mark = beginSignOutMark('wipe');

@@ -19,6 +19,8 @@
     "tags_other": "Etiquetas mantidas em {{count}} notas.",
     "droppedAlign": "O alinhamento foi retirado dos blocos que o editor não consegue alinhar, mas o texto ficou.",
     "lostPasskeys_other": "{{count}} passkeys guardadas com logins ficaram de fora. Mantém-nas na tua app antiga, ou adiciona passkeys novas nesses sites.",
+    "passkeysOverLimit_other": "{{count}} passkeys além das 10 000 que uma importação verifica ficaram de fora. Importa as restantes a partir de um segundo ficheiro.",
+    "passkeysOverLimit_one": "{{count}} passkey além das 10 000 que uma importação verifica ficou de fora. Importa as restantes a partir de um segundo ficheiro.",
     "lostPasskeys_one": "{{count}} passkey guardada com um login ficou de fora. Mantém-na na tua app antiga, ou adiciona uma passkey nova nesse site.",
     "foldersFromNotebooks_other": "{{count}} pastas reconstruídas a partir dos teus cadernos ({{filed}}).",
     "parsingJson": "A analisar o JSON…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "{{count}} caderno ou documento principal reconstruído como pasta.",
     "damagedDocs_one": "{{count}} documento que não pôde ser lido foi ignorado.",
     "encryptedDocs_one": "{{count}} documento encriptado ignorado. Desbloqueia o caderno dele no SiYuan e exporta-o como .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Este ficheiro não é um ficheiro Credential Exchange. No teu gestor de palavras-passe, exporta um ficheiro .json no formato Credential Exchange (CXF).",
+    "tooLarge": "Este ficheiro tem mais de 16 MB, o máximo que uma importação Credential Exchange lê.",
+    "truncatedItems_other": "{{count}} itens além dos 10 000 que uma importação aceita ficaram de fora.",
+    "truncatedCollections_other": "{{count}} coleções estão aninhadas a mais de 32 níveis de profundidade e não passaram a ser pastas.",
+    "skippedDuplicatePasskeys_other": "{{count}} passkeys que o ficheiro contém duas vezes ficaram de fora. As primeiras cópias foram importadas.",
+    "skippedUncertifiedApps_other": "{{count}} ligações a apps Android que não indicam nenhum certificado de assinatura ficaram de fora, porque não é possível distinguir essas apps de cópias delas.",
+    "skippedSshKeys_other": "{{count}} chaves SSH cujas chaves privadas não estão num formato que esta app lê ficaram de fora.",
+    "unknownTypes_other": "{{count}} entradas de um tipo que esta app não conhece foram ignoradas.",
+    "unknownTypes_one": "{{count}} entrada de um tipo que esta app não conhece foi ignorada.",
+    "skippedSshKeys_one": "{{count}} chave SSH cuja chave privada não está num formato que esta app lê ficou de fora.",
+    "skippedUncertifiedApps_one": "{{count}} ligação a uma app Android que não indica nenhum certificado de assinatura ficou de fora, porque não é possível distinguir a app de uma cópia dela.",
+    "skippedDuplicatePasskeys_one": "{{count}} passkey que o ficheiro contém duas vezes ficou de fora. A primeira cópia foi importada.",
+    "truncatedCollections_one": "{{count}} coleção está aninhada a mais de 32 níveis de profundidade e não passou a ser uma pasta.",
+    "truncatedItems_one": "{{count}} item além dos 10 000 que uma importação aceita ficou de fora."
   },
   "bitwarden": {
     "convertingItems": "A converter os itens…",

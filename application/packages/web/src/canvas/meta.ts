@@ -1,9 +1,7 @@
 /**
- * Pure Canvas UI metadata (icons, tint tokens, label keys, By-Goal groups, and
- * list-row summaries) shared across list rows, `+ New` menus, and filters.
+ * Pure Canvas UI metadata shared across list rows, `+ New` menus, and filters.
  * Zero `@xyflow/react` imports so the boot path never pulls the canvas engine.
  *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 2)
  */
 import type { TFunction } from 'i18next';
 import { NEW_GLYPHS, type Icon } from '../icons';

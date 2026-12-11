@@ -1,11 +1,7 @@
 /**
- * The themes the Design quick menu offers: up to three favorites per mode,
- * starred on a card in Settings > Design. Per device, like the theme choice
- * itself. Starring a fourth drops the oldest star, and the Design pane offers
- * Undo. A mode that has never been chosen starts with its first three cards
- * starred, so a new device shows three themes and the stars explain why;
- * after that an empty slot stays empty until the person stars a theme.
- * Spec: docs/internal/specs/theme-paper.md (section 12)
+ * Up to three favorite themes per mode for the Design quick menu, starred in
+ * Settings > Design, per device. A fourth star drops the oldest (the pane offers
+ * Undo). A mode never chosen starts with its first three cards starred.
  */
 import { useSyncExternalStore } from 'react';
 import { DARK_THEMES, LIGHT_THEMES, type Theme, type ThemeChoice } from './theme';

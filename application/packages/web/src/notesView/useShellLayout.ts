@@ -14,11 +14,9 @@ import {
 const SIDEBAR_TOUCH_KEY = 'privacynotes.ui.sidebarTouch';
 
 /**
- * Whether the sidebar rests collapsed (as the rail). With a mouse: the rail
- * under 1280px, and nothing stored. On a touch screen: the person's stored
- * choice if there is one, else open from 1100px, where the open sidebar still
- * leaves the editor about 550px.
- * Spec: docs/internal/design/ui-patterns.md section 219
+ * Whether the sidebar rests collapsed (as the rail). With a mouse: the rail under
+ * 1280px. On a touch screen: the stored choice if there is one, else open from
+ * 1100px, where the open sidebar still leaves the editor about 550px.
  */
 export function sidebarRestCollapsed({ touch, choice, xl, touchWide }: { touch: boolean; choice: string | null; xl: boolean; touchWide: boolean }): boolean {
   if (touch && choice === 'open') return false;
@@ -58,25 +56,17 @@ export function useShellLayout(view: View, t: TFunction) {
       window.localStorage.setItem(key, String(Math.round(value)));
     } catch { /* quota / disabled - fall back to in-memory */ }
   };
-  // Sidebar rests expanded at xl+ (1280) and as the icon rail in the
-  // lg-xl band, where the full 240px rail crowds the list + editor.
-  // Manual expand (rail buttons, handles, context menu) stays available
-  // below xl as a session override; crossing the xl line resets the
-  // sidebar to its width default, so the choice is deliberately NOT
-  // persisted anymore.
-  // Spec: docs/internal/design/ui-patterns.md section 40 (canonical breakpoints)
+  // Sidebar rests expanded at xl+ (1280) and as the icon rail in the lg-xl band,
+  // where the full 240px rail crowds the list + editor. Manual expand below xl is a
+  // session override, deliberately not persisted: crossing the xl line resets it.
   const [xlScreen, setXlScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches,
   );
-  // On a touch screen the sidebar rests open from 1100px, not from 1280: the
-  // rail is 22 unlabeled icons, and at finger size they need more height
-  // than a tablet in landscape has. The open sidebar has names and scrolls.
-  // From 1100px the editor keeps about 550px beside it; a 1024px tablet
-  // keeps the rail. A touch device also remembers when its owner collapses
-  // or opens it (SIDEBAR_TOUCH_KEY): its width only changes
-  // with a rotation, and the strip is a small target to hit on every launch.
-  // With a mouse nothing here applies.
-  // Spec: docs/internal/design/ui-patterns.md section 219
+  // On a touch screen the sidebar rests open from 1100px, not 1280: the rail is 22
+  // unlabeled icons that need more height than a landscape tablet has. From 1100px the
+  // editor keeps about 550px (a 1024px tablet keeps the rail). A touch device also
+  // remembers its owner's collapse or open (SIDEBAR_TOUCH_KEY): the strip is a small
+  // target to hit on every launch.
   const touchScreen = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches;
   const [touchWide, setTouchWide] = useState<boolean>(
     () => touchScreen && window.matchMedia('(min-width: 1100px)').matches,
@@ -104,16 +94,11 @@ export function useShellLayout(view: View, t: TFunction) {
       return value;
     });
   }, [touchScreen]);
-  // The list collapse is a MULTI-PANE affordance: both of its strips are
-  // md+ only, and below that line the list is the whole screen. Honouring
-  // the stored flag there unmounts the only pane, leaves no handle to
-  // bring it back, and persists - a blank app that a restart cannot cure.
-  // A phone reaches the strips at all because landscape is wider than md,
-  // so dropping out of the md band forgets the collapse, the same session
-  // reseed the sidebar does at the xl line above. The mount read is gated
-  // too, so a device that is already stuck heals on its next launch
-  // instead of painting one blank frame first.
-  // Spec: docs/internal/design/ui-patterns.md section 56 (pane resize strips)
+  // The list collapse is a MULTI-PANE affordance: both strips are md+ only, and below
+  // that the list is the whole screen. Keeping the stored flag there unmounts the only
+  // pane, leaves no handle to bring it back, and persists: a blank app a restart cannot
+  // cure. So dropping out of the md band forgets the collapse, and the mount read is
+  // gated too, so a stuck device heals on its next launch.
   const [mdScreen, setMdScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
   );
@@ -132,22 +117,18 @@ export function useShellLayout(view: View, t: TFunction) {
    *  is not a layout choice, so it is never saved. */
   const fileFocusRef = useRef<boolean | null>(null);
   /** The list's own collapsed state while the Calendar folds the agenda on a
-   *  window narrower than lg, or null. The month needs the width more than
-   *  the agenda, which shows the same days; the fold is never saved, opening
-   *  the list by hand ends it, and leaving the Calendar or widening the window
-   *  past lg restores the list. A window narrowed below lg folds it too. The
-   *  calendar header's agenda button opens and folds it by hand.
-   *  Spec: docs/internal/specs/calendar-pillar-spec.md (step 3, responsiveness) */
+   *  window narrower than lg, or null. The month needs the width more than the
+   *  agenda; the fold is never saved, opening the list by hand ends it, and
+   *  leaving the Calendar or widening the window past lg restores the list. */
   const calendarFoldRef = useRef<boolean | null>(null);
   const [viewsCollapsed, setViewsCollapsed] = useState<boolean>(
     () => readUiBool('privacynotes.ui.viewsCollapsed', false)
   );
-  // Pane widths (GitHub #211) are per-device like the collapse state above.
+  // Pane widths are per-device like the collapse state above.
   // Width and collapse are independent axes: resizing never writes a
   // collapse boolean, collapsing never rewrites a width, and the stored
   // width simply applies whenever the pane is expanded (so it survives
   // the sidebar's session-only xl reseed below).
-  // Spec: docs/internal/design-decisions.md (pane resize)
   const [sidebarWidth, setSidebarWidth] = useState<number>(
     () => readUiPx('privacynotes.ui.sidebarWidth', SIDEBAR_WIDTH_DEFAULT, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX)
   );

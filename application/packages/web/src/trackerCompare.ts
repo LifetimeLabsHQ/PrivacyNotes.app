@@ -3,11 +3,9 @@ import type { JournalEntry } from './trackerStats';
 import type { CompareResult, CompareRuleKind, DaySeries, RangeBounds, TrackerDescriptor, TrackerKind } from './wellnessTypes';
 
 /**
- * One tracker against one numeric outcome: the days split into two groups by
- * a rule fixed per kind, the outcome averaged on each side. A rule never
- * depends on the tracker's name, and a threshold is never picked for the size
- * of the difference it produces.
- * Spec: docs/internal/specs/wellness-statistics.md (section 7)
+ * One tracker against one numeric outcome: the days split into two groups by a rule fixed per kind,
+ * the outcome averaged on each side. A rule never depends on the tracker's name, and a threshold is
+ * never picked for the size of the difference it produces.
  */
 
 /** Days needed on each side before a difference is shown. */

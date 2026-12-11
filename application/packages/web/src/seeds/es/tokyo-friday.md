@@ -3,9 +3,9 @@ id: 7f21
 title: "Viernes: aterrizaje"
 ---
 
-Aterricé a mediodía con tres horas de sueño.
+![Un callejón estrecho de Tokio de noche, con farolillos de papel rojos colgando.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Un callejón estrecho de Tokio de noche, con farolillos de papel rojos colgando.](/onboarding/tokyo-night.webp)
+Aterricé a mediodía con tres horas de sueño.
 
 El tren hacia la ciudad fue lo primero que me sorprendió. Nadie hablaba. Llegó al segundo exacto. En el andén había una máquina que vendía café caliente en lata.
 

@@ -5,18 +5,9 @@ import { noteRecentId, readRecentIds } from './recentIds';
 import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
 
 /**
- * Ninja's doors to the features that sit deep in Settings or in a dialog:
- * the Features group of ">" (each row with a line that says what it does),
- * the commands with no key, and two Create rows of "+". One list of data;
- * NotesView gives each action its run and says when it is offered.
- *
- * A door into Settings names a settings search entry, never a section and a
- * tab of its own: the entry holds both, and `tests/settingsSearch.test.ts`
- * proves each entry has its row in a pane. `tests/ninjaFeatures.test.ts`
- * proves each entry named here exists, so a moved setting fails a test, not
- * Ninja.
- *
- * Spec: docs/internal/specs/ninja-features.md
+ * Ninja's doors to features deep in Settings or a dialog. A settings door names
+ * a settings search entry, never a section and tab: a test
+ * proves each entry exists, so a moved setting fails a test, not Ninja.
  */
 
 export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem';
@@ -76,30 +67,17 @@ export const SECTIONS_IN_FEATURES: ReadonlySet<string> = new Set(
 );
 
 /**
- * The views "Open a random item" picks in (#801). One rule: the list on
- * screen, and the pick opens as a click on its row opens it. Home has no
- * list and picks from the All list. Bookmarks is the one list where the pick
- * is a bookmark, and it opens the website, under its own label ("Open a
- * random bookmark"); every other list leaves its bookmarks out, so a pick
- * there never opens a website (owner, 2026-11-19). Tasks picks from its
- * items with tasks, Calendar from every item on the calendar. Not offered in
- * Trash (deleted items are not there to read again), or in Files and
- * Markdown, whose lists live inside their panes (owner, 2026-11-19: no new
- * plumbing for this command).
- * Spec: docs/internal/specs/ninja-features.md (section 10)
+ * The views "Open a random item" picks in: the list on screen, opened as a
+ * click on its row opens it. Only Bookmarks picks bookmarks, which open the
+ * website; other lists leave them out. Not offered in Trash, Files, Markdown.
  */
 const RANDOM_ITEM_VIEWS: ReadonlySet<View> = new Set<View>(['dashboard', 'home', 'all', 'starred', 'journal', 'tasks', 'calendar', 'contacts', 'drawings', 'vault', 'archive', 'bookmarks']);
 
 /**
- * What "Open a random item" can open: the list on screen, as it is filtered
- * (search, tag, folder, space, the vault kind, the read-only and protected
- * switches; on Home the All list, in Tasks its items with tasks and in
- * Calendar the items on the calendar, which the caller hands in as `shown`),
- * less the open item, so every pick is a new one, and less an item behind a
- * shut gate, which would open on a PIN prompt (a shut bookmark keeps its
- * address behind the PIN). Bookmarks only in Bookmarks, none elsewhere.
- * Empty in a view that is not in `RANDOM_ITEM_VIEWS`, and the command is not
- * offered there.
+ * What "Open a random item" can open: the list on screen as filtered, which
+ * the caller hands in as `shown`, less the open item, so every pick is new,
+ * and less an item behind a shut gate, which would open on a PIN prompt.
+ * Bookmarks only in Bookmarks. Empty outside `RANDOM_ITEM_VIEWS`.
  */
 export function randomItemPool<T extends { id: string; type: string }>(
   view: View,
@@ -128,4 +106,54 @@ export function readRecentCommands(): string[] {
 /** Put a command first in the recent list. */
 export function noteRecentCommand(id: string): void {
   noteRecentId(RECENT_KEY, id, RECENT_COMMANDS_MAX);
+}
+
+const PICKS_KEY = 'privacynotes.ninja.picks';
+/** How many learned picks a device keeps; the faintest go first. */
+const PICKS_MAX = 100;
+/** A pick counts half as much after two weeks, so a habit that changed fades. */
+const PICK_HALF_LIFE_MS = 14 * 86_400_000;
+
+type PickRecord = { s: number; t: number };
+
+function readPickRecords(): Record<string, PickRecord> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: Record<string, PickRecord> = {};
+    for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+      const r = v as Partial<PickRecord> | null;
+      if (r && Number.isFinite(r.s) && Number.isFinite(r.t) && r.s! > 0) out[key] = { s: r.s!, t: r.t! };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+const decayed = (r: PickRecord, now: number): number => r.s * 0.5 ** (Math.max(0, now - r.t) / PICK_HALF_LIFE_MS);
+
+/**
+ * What Ninja has learned on this device: how much each pick counts now, by
+ * key (">" plus a command's id, "+" plus a Create row's type). Each pick adds
+ * one and fades by half in two weeks, so both how often and how lately count.
+ * Empty when storage is closed. No note text is kept, only which row was picked.
+ */
+export function readPicks(now: number = Date.now()): Map<string, number> {
+  return new Map(Object.entries(readPickRecords()).map(([key, r]) => [key, decayed(r, now)]));
+}
+
+/** Count one pick of `key` (see readPicks). */
+export function notePick(key: string, now: number = Date.now()): void {
+  try {
+    const records = readPickRecords();
+    const prev = records[key];
+    records[key] = { s: (prev ? decayed(prev, now) : 0) + 1, t: now };
+    const kept = Object.entries(records)
+      .sort(([, a], [, b]) => decayed(b, now) - decayed(a, now))
+      .slice(0, PICKS_MAX);
+    localStorage.setItem(PICKS_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // A private window or blocked storage: Ninja keeps its plain order.
+  }
 }

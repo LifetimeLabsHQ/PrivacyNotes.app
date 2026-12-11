@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Notlarımı başka bir uygulamadan nasıl taşırım?",
       "a": [
-        "Ayarlar > Aktarım bölümünü açıp kaynağınızı seçin. Liste, insanların geldiği uygulamaları kapsıyor: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes ve Apple Journal. Bitwarden ve tarayıcınızda kayıtlı parolalar [Kasa'ya iner](/tr/help/vault), tarayıcı yer imleriniz [yer imi olarak gelir](/tr/help/bookmarks), [genel Markdown içe aktarıcısı](/tr/help/import/markdown) da .md dosyalarından oluşan herhangi bir klasörü alır.",
+        "Ayarlar > Aktarım > İçe aktar bölümünü açın, uygulamanızı arayıp seçin. Listede Apple Notes, Evernote, Notion, OneNote ve Obsidian gibi not uygulamaları, Day One gibi günlük uygulamaları, Todoist gibi görev uygulamaları, [tarayıcınızın yer imleri](/tr/help/bookmarks) ve Bitwarden ile 1Password gibi parola yöneticileri bulunur; bunların giriş bilgileri [Kasa'ya iner](/tr/help/vault). Buradaki uygulamaların çoğunda dışa aktarma adımlarını anlatan bir Kılavuz düğmesi vardır, örneğin [Notion kılavuzu](/tr/help/import/notion). [Word belgeleri](/tr/help/import-documents) ve [e-tablolar](/tr/help/import-spreadsheets) için ayrı satırlar vardır; uygulamanız listede yoksa [Markdown içe aktarıcısı](/tr/help/import/markdown) .md dosyalarından oluşan herhangi bir klasörü alır.",
         "İçe aktarma tamamen cihazınızda çalışır: dışa aktardığınız dosyalar ayrıştırılır, şifrelenir ve yerelde saklanır, işlenmek üzere hiçbir şey yüklenmez. İçe aktarılan her not kaynağıyla etiketlenir, böylece grubu sonradan gözden geçirebilirsiniz; Google Keep kontrol listeleri ise doğrudan görev listelerine dönüşür."
+      ]
+    },
+    "import-documents": {
+      "q": "Word (.docx) veya Google Docs dosyalarını içe aktarabilir miyim?",
+      "a": [
+        "Evet, her hesapta ücretsiz. Ayarlar > Aktarım > İçe aktar > \"Belge dosyaları\" bölümünü açın ve Word, Google Docs, LibreOffice, OpenOffice veya Apple Pages'ten .docx ya da .odt dosyalarını ya da bunların bir .zip arşivini bırakın; bir Google Drive Takeout arşivi de olur. Her belge, dosyasının adını taşıyan bir not olur; başlıkları, biçimlendirmesi, listeleri, bağlantıları, tabloları ve görselleri korunur, .zip içindeki klasörler de gelir.",
+        "Bir Google Doc veya Pages belgesinin önce .docx olarak indirilmesi ya da dışa aktarılması gerekir. Eski bir .doc dosyası veya parola korumalı bir belge açılmaz: onu parolasız .docx veya .odt olarak kaydedip yeniden içe aktarın. [Her içe aktarma](/tr/help/import-from-other-apps) gibi bu da cihazınızda çalışır."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Excel, Google Sheets veya CSV e-tablosunu içe aktarabilir miyim?",
+      "a": [
+        "Evet, her hesapta ücretsiz. Ayarlar > Aktarım > İçe aktar > \"E-tablolar\" bölümünü açın ve Excel, Google Sheets, LibreOffice, OpenOffice veya Apple Numbers'tan .xlsx, .ods, .csv ya da .tsv dosyalarını ya da bunların bir .zip arşivini bırakın. Her sayfa, tablo içeren bir not olur. Birden fazla sayfası olan bir çalışma kitabı, dosyanın adını taşıyan bir klasör olur ve her sayfa için bir not içerir.",
+        "Düzenleyicinin hesaplayabildiği formüller [tablo formülleri](/tr/help/table-formulas) olarak canlı kalır, geri kalanlar e-tablonun en son kaydettiği sonucu korur; böylece sayılar e-tabloyu kaydettiğiniz haliyle eşleşir. Hücre arka plan renkleri düzenleyicinin paletine uyarlanır. Bir Google Sheets dosyasının veya Numbers dosyasının önce .xlsx ya da .csv olarak indirilmesi ya da dışa aktarılması gerekir. Eski bir .xls dosyası veya parola korumalı bir e-tablo açılmaz: onu parolasız .xlsx veya .csv olarak kaydedip yeniden içe aktarın."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Düzenleyici Markdown dostu mu?",
       "a": [
         "Evet. [Markdown yazın, anında biçimlenir](/tr/help/markdown-syntax): # başlıklar, **kalın**, listeler, - [ ] görev kutuları, alıntılar ve bilgi kutuları. [Notlar temiz Markdown olarak da dışa aktarılır](/tr/help/export), yani yazdıklarınız taşınabilir kalır.",
-        "Notları birbirine de bağlayabilirsiniz: [[ yazın, otomatik tamamlama mevcut notlarınızı önerir. Bir not bağlantısı hedefini tek tıkla açar; ana hat paneli ve notta bul da uzun belgeleri gezilebilir tutar."
+        "Notları birbirine de bağlayabilirsiniz: [[ yazın, otomatik tamamlama mevcut notlarınızı önerir. Bir not bağlantısı hedefini tek tıkla açar; ana hat paneli ve notta bul da uzun belgeleri gezilebilir tutar. Başka bir uygulamaya kopyaladığınız metin Markdown'ını da taşır; [kopyalamayı düz metne çevirmediyseniz](/tr/help/copy-paste-format) tabii."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "App Store gizlilik etiketi neden verilerimin benimle bağlantılı olduğunu söylüyor?",
       "a": [
         "Çünkü Apple, şifreli ulaşsa ve yalnızca bazı hesaplar gönderse bile sunucumuza ulaşabilecek her şeyi kapsayan tek bir etiket ister. Sizinle bağlantılı, bir hesaba bağlı demektir; ifadeyle açılan bir hesabın arkasında bir isim değil, bir anahtar vardır. Hiçbir şey izleme için kullanılmaz; uygulamada reklam, çökme raporu ve yazdıklarınıza dair hiçbir analiz yoktur. Etiketteki her satır tek bir şeyi ifade eder:",
-        "- **Kullanıcı İçeriği**: notlarınız ve dosyalarınız, cihazınızda şifrelenir. [Kendi saklama modunda](/tr/help/threat-model-levels) sunucuda bunları açacak hiçbir şey bulunmaz.\n- **Tanımlayıcılar**: kurtarma ifadenizden türetilen bir açık anahtar ve cihazınızda hesaplanan, yalnızca [ücretsiz sürümün cihaz sınırını](/tr/help/device-limit) uygulayan bir cihaz özeti.\n- **İletişim Bilgileri**: bir e-posta adresi, yalnızca Google, Apple veya GitHub ile giriş yaparsanız.\n- **Satın Alımlar**: hesabınızda Pro olup olmadığı. Ödemeyi Apple yürütür ve kartınızı hiçbir zaman görmeyiz.",
+        "- **Kullanıcı İçeriği**: notlarınız ve dosyalarınız, cihazınızda şifrelenir. [Kendi saklama modunda](/tr/help/threat-model-levels) sunucuda bunları açacak hiçbir şey bulunmaz.\n- **Tanımlayıcılar**: kurtarma ifadenizden türetilen bir açık anahtar ve cihazınızda hesaplanan, yalnızca [ücretsiz sürümün cihaz sınırını](/tr/help/device-limit) uygulayan bir cihaz özeti.\n- **İletişim Bilgileri**: bir e-posta adresi, yalnızca Google, Apple veya GitHub ile giriş yaparsanız.\n- **Satın Alımlar**: hesabınızda Pro olup olmadığı. Ödemeyi Apple yürütür ve kartınızı hiçbir zaman görmeyiz.\n- **Sağlık ve Fitness**: isteğe bağlı, salt okunur [Apple Health eşitlemesi](/tr/help/health-sync); günlük takiplerinize yazılır. Varsayılan olarak kapalıdır ve siz açmadıkça hiç istenmez; eşitlediğiniz her şey notlarınız gibi cihazınızda şifrelenir.\n- **Konum**: bir nota eklediğiniz isteğe bağlı bir yer; notlarınız gibi cihazınızda şifrelenir. Telefonda GPS yalnızca geçerli konumunuzu eklemeyi seçtiğinizde veya yeni notlar için otomatik konumu açtığınızda okunur.",
         "Bu listeyi kendi hesabınız için olabildiğince kısa tutmak isterseniz Google, Apple veya GitHub girişi yerine [bir kurtarma ifadesiyle kaydolun](/tr/help/signup-options) ve kendi saklama modunda kalın. Ayarlar > Hesap > Anahtar saklama mevcut modunuzu gösterir. [PrivacyNotes neleri görebilir](/tr/help/what-can-you-see) gerisini anlatır."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "PrivacyNotes kuantum bilgisayarlara karşı korumalı mı (kuantum sonrası)?",
       "a": [
-        "Notlarınız, dosyalarınız ve Kasa öğeleriniz, şimdi topla sonra şifresini çöz saldırılarına karşı zaten korunuyor. [Kendi saklama](/tr/help/threat-model-levels) modunda her şey cihazınızda, doğrudan kurtarma ifadenizden türetilen 256 bit simetrik şifreleme (XChaCha20-Poly1305) ile şifrelenir; sonradan kırılabilecek bir açık anahtar sarmalama yoktur. Kuantum aramasına karşı tam 256 bit kök entropisi için kaydolurken [24 kelimelik bir kurtarma ifadesi](/tr/help/twelve-word-phrase) seçin veya Ayarlar > Güvenlik > İfade bölümünden ona geçin.",
+        "Notlarınız, dosyalarınız ve Kasa öğeleriniz, şimdi topla sonra şifresini çöz saldırılarına karşı zaten korunuyor. [Kendi saklama](/tr/help/threat-model-levels) modunda her şey cihazınızda, doğrudan kurtarma ifadenizden türetilen 256 bit simetrik şifreleme (XChaCha20-Poly1305) ile şifrelenir; sonradan kırılabilecek bir açık anahtar sarmalama yoktur. Her iki ifade uzunluğu da kuantum bilgisayarlara karşı güvenlidir. Bir kuantum bilgisayar yalnızca ifadenizi tahmin etmeyi hızlandırabilir ve bu hızlanmayla bile 12 kelimelik bir ifadeyi tahmin etmek çok uzun sürer. [24 kelimelik bir kurtarma ifadesi](/tr/help/twelve-word-phrase) ek bir güvenlik payı sağlar; kaydolurken seçin veya Ayarlar > Güvenlik > İfade bölümünden ona geçin.",
         "İstekleri doğrulayan açık anahtar imzaları (Ed25519) notlarınızı hiçbir zaman şifrelemez ve şifreleme anahtarınıza ulaşmak için tersine çevrilemez. Onları kırmak, kaydedilmiş trafik yerine gerçek zamanlı çalışan bir kuantum bilgisayar gerektirir; bu yüzden kuantum sonrası imzalar, saklanan veriyi yeniden şifrelemeden sonradan eklenebilir.",
         "[Tarayıcı uzantısı](/tr/help/browser-extension-security) veya [komut satırı](/tr/help/cli-security) üzerinden gönderilen öğeler, bir uygulama onları alana kadar ayrı bir gelen kutusu anahtarı kullanır. O gelen kutusu için hibrit bir kuantum sonrası biçim (X25519 ve ML-KEM-768) hazırdır ve her istemci onu okuyabildiğinde etkinleşir."
       ]
@@ -232,11 +246,11 @@
     "no-ai": {
       "q": "PrivacyNotes notlarımda yapay zekâ kullanıyor mu?",
       "a": [
-        "Siz açmadıkça hiçbir yapay zekâ notlarınızı okumaz ve yazdığınız hiçbir şey bir yapay zekâ hizmetine gitmez. Sohbet botu yok, sunucularımızda yapay zekâ yok ve içeriğinizle model eğitimi yok. Ninja ve arama, cihazınızda çalışan sade koddur. [Notlarınız cihazınızda da sunucuya giderken de her zaman şifrelidir](/tr/help/what-can-you-see) ve bulut tabanlı bir yapay zekâ onları bu şifrelemenin dışına çıkarırdı, bu yüzden hiçbir not böyle bir yapay zekâya gitmez.",
-        "İstisnalar, Ayarlar > İndirmeler > Eklentiler altındaki isteğe bağlı eklentilerdir ve yalnızca cihazınızda çalışırlar. Akıllı bağlantılar, aynı anlamdaki notları bulur. Görsellerdeki metin, bir görseldeki, taramadaki veya PDF'teki metni okur. Notları çevir, bir notu çevirir. Sesten metne, bir ses kaydını metne dönüştürür. Her birini kendiniz açarsınız. Her biri bir kez indirilir veya cihazınızda yerleşik olan motoru kullanır, sonra bağlantı olmadan çalışır; Kaldır onu cihazdan siler. Bir eklenti bir notu asla kendi başına değiştirmez: önce sonucunu görürsünüz ve eklemeyi siz seçersiniz. Bir not hakkında çıkardığı hiçbir şey kaydedilmez veya gönderilmez."
+        "Siz açmadıkça hiçbir yapay zekâ notlarınızı okumaz ve yazdığınız hiçbir şey bir yapay zekâ hizmetine gitmez. Sohbet botu yok, sunucularımızda yapay zekâ yok ve içeriğinizle model eğitimi yok. Ninja ve arama, cihazınızda çalışan sade koddur. [Notlarınız her zaman şifrelidir, hem cihazınızda hem de sunucuya giderken](/tr/help/what-can-you-see); bulut tabanlı bir yapay zekâ onları bu şifrelemenin dışına çıkarırdı, bu yüzden hiçbir not böyle bir yapay zekâya gitmez.",
+        "İstisnalar, Ayarlar > İndirmeler > Eklentiler altındaki isteğe bağlı eklentilerdir ve yalnızca cihazınızda çalışırlar. Akıllı bağlantılar, aynı anlamdaki notları bulur. Görsellerdeki metin, görsellerdeki, taramalardaki ve PDF'lerdeki sözcükleri okur. Notları çevir, bir notu çevirir. Sesten metne, bir ses kaydını metne dönüştürür. Gürültüyü kaldır da kaydı temizler. Sesten metne ücretsizdir; diğerleri için Pro gerekir. Her biri bir kez indirilir veya cihazınızın kendi motorunu kullanır, sonra çevrimdışı çalışır. Bir eklenti bir notu asla kendi başına değiştirmez: siz istediğinizde çalışır ve sonucunu görür veya geri alırsınız. Bir not hakkında çıkardığı hiçbir şey kaydedilmez veya gönderilmez."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "PrivacyNotes'u yapay zekâ mı yapıyor, geliştiriciler mi?",
       "a": [
         "Geliştiriciler. PrivacyNotes, 1990'ların sonundan beri web için yazan ve on yıldan uzun süredir gizlilik alanında çalışan insanlar tarafından yapılıyor; bunlar arasında [PrivacyTools.io](https://privacytools.io) çalışması da var. Yayına çıkmadan önce her satırı okuyup onaylıyorlar. Yapay zekâ kodlama araçları, bugün çoğu geliştiriciye yardım ettiği gibi onlara da yardım ediyor.",
@@ -245,6 +259,13 @@
         "Her değişiklik aynı yoldan geçer. Bir kişi okur ve onaylar. Ardından otomatik denetimler çalışır: tür denetimleri, testler ve kendi koyduğumuz kurallara ilişkin kapılar; uygulamanın kullandığı sözcüklerden başlangıçta ne kadar kod yüklendiğine kadar. Bu denetimlerin çoğunu yazarken yapay zekâ yardım etti ve bunlar, değişikliği kim yazmış olursa olsun, her değişikliği tek bir standarda bağlar. Yapay zekâ ayrıca her değişikliği ikinci kez okur ve yorgun bir gözden geçirenin kaçırabileceği uç durumları gösterir. Bu ikinci okuma insan incelemesine eklenir, onun yerini asla almaz.",
         "Şifreleme, eşitleme ve girişe dokunan değişiklikler en sıkı incelemeden, satır satır geçer ve yayına çıkmadan önce aynı testleri geçmek zorundadır. Bu kodun tasarımı ve verdiği ödünler [tehdit modelimizde](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md) yazılıdır; böylece yalnızca kodu değil, kararları da değerlendirebilirsiniz.",
         "Bunların hepsini kendiniz de denetleyebilirsiniz. Uygulamanın kodu [herkese açık](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), her sürüm [Changelog](/changelog) içinde tarihlidir ve [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) ana güvenlik iddiamızı kendi tarayıcınızda nasıl denetleyeceğinizi gösterir. Ayrıca uygulama notlarınızı asla bir yapay zekâya göndermez ([ayrıntılar](/tr/help/no-ai)). Bu soruyu sık duyuyoruz. Bu sayfa, arkasında durduğumuz yanıttır."
+      ]
+    },
+    "app-lock": {
+      "q": "PrivacyNotes açılırken PIN veya parmak izi istemesini nasıl sağlarım?",
+      "a": [
+        "Uygulama kilidini açın. Ayarlar > Güvenlik > PIN bölümünden bir PIN veya geçiş kodu belirleyin, ardından Ayarlar > Güvenlik > Kilit bölümünü açın, \"Uygulamayı kilitle\" seçeneğini etkinleştirin ve onaylamak için PIN'inizi bir kez girin. Bundan sonra bu cihaz, PrivacyNotes her açıldığında ve \"Şu süreden sonra yeniden kilitle\" altında seçtiğiniz süre boyunca boşta kaldığında yine PIN'inizi ister. Uygulama kilidi ücretsizdir.",
+        "Parmak izinizle veya yüzünüzle açmak için, cihazınız destekliyorsa aynı sekmede \"Biyometrik kilit açmayı etkinleştir\" seçeneğini seçin; bir tarayıcıda bu, [bir geçiş anahtarı oluşturur](/tr/help/passkey-unlock). Kilit her cihaza aittir, o yüzden istediğiniz her yerde açın; hemen kilitlemek için altbilgideki **Uygulamayı kilitle** seçeneğini kullanın. \"Bu cihaza güven\" gerekir; onu giriş yaparken işaretlersiniz. Unutulan bir PIN [kurtarma ifadenizle temizlenir](/tr/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "2FA yedek anahtarınızı herhangi bir doğrulama uygulamasına ekleyin, ardından PrivacyNotes kod istediğinde uygulamanın gösterdiği kodu girin. Yedek anahtar, [2FA'yı açarken kaydettiğiniz anahtardır](/tr/help/enable-2fa) ve her ihtiyacınız olduğunda çalışır.",
         "Hem doğrulama uygulamanızı hem de yedek anahtarı kaybettiyseniz 2FA'yı sıfırlamıyoruz ve destek ekibimiz bu konuda yardımcı olamaz. Cihazlarınızda zaten bulunan notlar okunabilir kalır.",
-        "Onları saklamak için notların hâlâ bulunduğu bir cihazda Ayarlar > Yedekleme > Manuel bölümüne gidin ve “Her şey, şifresiz (.zip)” seçeneğini seçin: şifreli yedekler yalnızca onları oluşturan hesapta açılır. Ardından yeni bir kasa oluşturun ve [dışa aktarılan dosyayı oraya içe aktarın](/tr/help/restore-backup)."
+        "Onları saklamak için notların hâlâ bulunduğu bir cihazda Ayarlar > Yedekleme > Manuel bölümüne gidin. Kurtarma ifadeniz varsa \"Her şey, şifreli (.pnbackupz)\" seçeneğini seçin; ifadeyi o cihazda Ayarlar > Güvenlik > İfade gösterir. İfade gerektirmeyen \"Her şey, şifresiz (.zip)\" seçeneği de olur. Ardından yeni bir kasa oluşturun ve [dosyayı orada geri yükleyin](/tr/help/restore-backup): şifreli olan, eski kurtarma ifadenizi ister."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Çok sayıda yanlış PIN veya geçiş kodu denemesinden sonra ne olur?",
       "a": [
         "Art arda beş yanlış deneme, PIN veya geçiş kodu girişini 30 saniye kilitler ve sonraki her yanlış deneme bekleme süresini 1 saate kadar ikiye katlar. Kilit ekranında 10 yanlış denemeden sonra uygulama kurtarma ifadesi girişine geçer; böylece uzun beklemelere katlanmanız gerekmez. Sayaç uygulama yeniden başlatmalarında korunur, o cihazdaki tüm PIN istemlerinde ortaktır ve doğru PIN'i veya geçiş kodunu girer girmez sıfırlanır.",
-        "Yanlış denemeler sizi hiçbir zaman oturumdan çıkarmaz ve notlarınızı silmez. Kurtarma ifadenizle [PIN'inizi mi unuttunuz?](/tr/help/forgot-pin) yoluyla her zaman tekrar girebilir veya kilidi kaldırabilirsiniz. Bir acil durum PIN'i belirlediyseniz, yalnızca o özel acil durum kodunu girdiğinizde tetiklenir ve giriş kilitliyken asla çalışmaz."
+        "Yanlış denemeler sizi hiçbir zaman oturumdan çıkarmaz ve notlarınızı silmez. Kurtarma ifadenizle [PIN'inizi mi unuttunuz?](/tr/help/forgot-pin) yoluyla her zaman tekrar girebilir veya kilidi kaldırabilirsiniz. [Acil durum PIN'i](/tr/help/duress-pin) belirlediyseniz, yalnızca o özel acil durum kodunu girdiğinizde tetiklenir ve giriş kilitliyken asla çalışmaz."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Beklediğiniz her şey ve hepsi cihazınızda şifrelenmiş olarak: notlar, görevler, günlük kayıtları, [kasanız](/tr/help/vault) ve içindeki dosyalar. Ayarlarınız da sizinle gelir - favori etiketler, sıralama ve görünüm tercihleri, renk teması, PIN'iniz (tuzlanmış özet olarak, asla PIN'in kendisi değil), takip ve ilaç ayarları, [çöp kutusu otomatik silme](/tr/help/trash-auto-delete). Bir kez ayarlayın, her cihaz devralsın.",
         "Birkaç şey bilerek cihaza özel kalır: açık ya da koyu mod (her cihaz kendi sistem tercihini izler), biyometrik kilit açma (her cihazın donanımına bağlıdır), uygulama kilidi ve uygulamanın ve PIN'inizin ne kadar sonra yeniden soracağı (böylece bir telefon evdeki bir bilgisayardan daha erken kilitlenebilir), [kenar çubuğunun gösterdiği alan](/tr/help/spaces) ve kilit durumunuz (uygulamayı kapatmak her zaman yeniden kilitler). Eşitlenen her şeyi sunucu yalnızca şifreli olarak saklar."
+      ]
+    },
+    "sync-status": {
+      "q": "PrivacyNotes neden \"Eşitlenmedi\" veya \"Yedeklenmedi\" diyor?",
+      "a": [
+        "Çünkü bu cihaz ile sunucu henüz eşleşmiyor ve neden ortadan kalkınca eşitleme kendiliğinden yetişir. Altbilgideki eşitleme simgesine tıklayarak Ayarlar > ID & Sync bölümünü açın. Orada \"Yedeklenmedi\", yüklenemeyen her notu veya dosyayı nedeniyle birlikte listeler; \"Eşitlenmedi\" ise bu cihazın sunucudan indirmeyi henüz bitirmediği anlamına gelir; \"Şimdi eşitle\" hemen yeniden dener.",
+        "- Bir notun yanında \"1 MB sınırının üzerinde\": [notu bölün](/tr/help/note-size-limit).\n- Bir dosyanın yanında \"Yüklenemedi\" veya \"Depolama alanınıza sığmıyor\": [yükleme neden başarısız olur](/tr/help/upload-failed).\n- \"Depolama dolu\": [yer açın veya depolama ekleyin](/tr/help/over-quota).\n- \"Wi-Fi bekleniyor\": dosyalar Wi-Fi'yi bekler, notlar yine eşitlenir ([neden](/tr/help/wifi-only)).\n- \"Eşitleme kapalı\" veya \"Yalnızca yerel\": [eşitleme duraklatılmıştır](/tr/help/pause-sync) ya da [kasa bu cihazda kalır](/tr/help/local-only).\n- \"Çevrimdışı\" veya \"Güncelleme gerekli\": yeniden bağlanın veya uygulamayı güncelleyin, eşitleme kendiliğinden sürer."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Notlarınızı başka bir cihaza taşımak ya da kendinize bir kopya saklamak için **Ayarlar > Yedekleme > Manuel** altından “Her şey, şifreli (.pnbackupz)” seçeneğini seçin. Notlarınızı, dosyalarınızı ve ayarlarınızı içerir (not geçmişi ve uygulama kilidi PIN'iniz dışarıda kalır), ifade anahtarınızla şifrelenir ve [ifadenizle her cihazda geri yüklenir](/tr/help/restore-backup). [Yedekler hakkında daha fazlası](/tr/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Silinmiş bir notu çöp kutusundan nasıl geri alırım?",
+      "a": [
+        "Kenar çubuğunda **Çöp kutusu**'nu açın, öğeye sağ tıklayıp **Geri yükle**'yi seçin; öğe doğrudan listesine döner. Telefonda satırı sola kaydırıp **Geri yükle**'ye dokunun. Öğeyi açıp üstteki **Geri yükle**'ye de tıklayabilir ya da birkaç öğe seçip seçim çubuğundan hepsini birlikte geri yükleyebilirsiniz. Çöp kutusu listesinin üstündeki arama alanı bir öğeyi içindeki sözcüklerle bulur; geri yükleme ücretsizdir.",
+        "Çöp kutusu bir öğeyi 30 gün tutar ve sonra [kalıcı olarak siler](/tr/help/trash-auto-delete); ancak Çöp kutusu görünümünde **30 gün sonra otomatik olarak sil** seçeneğini kapatabilirsiniz. Ondan sonra öğeyi yalnızca [önceden aldığınız bir yedek](/tr/help/restore-backup) geri getirebilir. Bir şeyi bu süre işlemeden listelerinizden kaldırmak için silmek yerine [arşivleyin](/tr/help/archive)."
+      ]
+    },
     "export": {
       "q": "Notlarımı dışa aktarabilir miyim, yoksa bu uygulamaya bağımlı mı kalırım?",
       "a": [
         "Her şeyi istediğiniz zaman, tamamen cihazınızda üretilmiş olarak ve hiçbir bağımlılık olmadan dışa aktarabilirsiniz. Taşınabilir dışa aktarımlar Ayarlar > Aktarım > Dışa aktar altındadır (oradaki her dosya şifresizdir); geri yüklenebilen tam yedekler ise Ayarlar > Yedekleme > Manuel altındadır. Her seçeneğin neleri içerdiği ve neleri dışarıda bıraktığı:",
-        "- **Yalnızca notlar (.zip):** Güncel notlar, klasörlerinde Markdown dosyaları olarak, gömülü görseller ve ekli dosyalarla. Görevleri, günlük kayıtlarını, etkinlikleri, kasa öğelerini, yer imlerini, kişileri, çizimleri, çöp kutusunu ve uygulama ayarlarını içermez; Geri yükle ile değil, Markdown dosyaları olarak içe aktarılır.\n- **HTML arşivi (.zip):** Her öğe için yazdırılabilir, çevrimdışı bir HTML sayfası (notlar, günlükler, görevler, etkinlikler, yer imleri, kişiler ve düz metin olarak kasa öğeleri), gömülü görseller ve ayrıca `calendar.ics`. Çizimleri, tuvalleri, karalamaları, şablonları ve görsel olmayan dosya eklerini içermez; geri yüklemek için değil, okumak veya arşivlemek içindir.\n- **Tüm metin (.json):** Tüm metin içeriği, üst veriler, klasörler ve etiketler düz JSON olarak. Görselleri, sesleri ve dosya eklerini içermez.\n- **Kasa öğeleri (.json):** Güncel giriş bilgileri (URL'ler, 2FA anahtarları, geçiş anahtarları ve özel alanlarla), kartlar, kimlikler, SSH anahtarları ve Wi-Fi ağları; klasörler ve etiketlerle birlikte Bitwarden uyumlu JSON olarak, Bitwarden, 1Password veya KeePass için ([Kasa](/tr/help/vault)). Ekli dosyaları, görselleri, kasa dışı notları ve çöp kutusunu içermez.\n- **Tek türlü dışa aktarımlar:** Yer imleri (`.html`), Kişiler (`.vcf`, fotoğraflar dahil), Takvim (`.ics`), Çizimler (görselleriyle `.excalidraw` dosyalarından oluşan `.zip`) ve Yerler ve rotalar (`.geojson`), bu öğelere sahip olduğunuzda görünür. Her biri o türün güncel öğelerini dışa aktarır ve çöp kutusunu içermez; Yerler ve rotalar ayrıca PIN korumalı öğeleri ve kasa öğelerini de içermez.\n- **Tam yedekler:** Ayarlar > Yedekleme > Manuel altında \"Her şey, şifreli (.pnbackupz)\" ve \"Her şey, şifresiz (.zip)\" her öğe türünü, çöp kutusunu, görselleri, sesleri, dosyaları, klasörleri ve kurulumu içerir ([tam yedeğin neleri içerdiği](/tr/help/trackers-in-backup)); uygulama kilidi PIN'inizi, not geçmişini ve cihaz listesini içermez. \"Yalnızca metin, şifreli (.pnbackup)\" görselleri ve dosyaları içermez.",
-        "Tek tek notlar da not menüsünden Markdown, HTML, PDF veya görsel olarak dışa aktarılabilir. Yalnızca tam yedekler Ayarlar > Yedekleme > Geri yükle ile geri yüklenir ([geri yüklemenin nasıl çalıştığı](/tr/help/restore-backup)). İçe aktarma, Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden ve daha fazlasından aynı şekilde çalışır ([başka bir uygulamadan taşınma](/tr/help/import-from-other-apps))."
+        "- **Yalnızca notlar (.zip):** Güncel notlar, klasörlerinde Markdown dosyaları olarak, gömülü görseller ve ekli dosyalarla. Diğer tüm öğe türlerini, çöp kutusunu ve uygulama ayarlarını içermez; Geri yükle ile değil, Markdown dosyaları olarak içe aktarılır.\n- **HTML arşivi (.zip)** ve **Word arşivi (.zip):** Her öğe için yazdırılabilir bir HTML sayfası veya düzenlenebilir bir Word belgesi (.docx); kasa öğeleri düz metin olarak dahildir, gömülü görseller ve ayrıca `calendar.ics` gelir. Çizimleri, tuvalleri, karalamaları, şablonları ve görsel olmayan dosyaları içermez; geri yüklemek için değildir.\n- **Tüm metin (.json):** Tüm metin içeriği, üst veriler, klasörler ve etiketler düz JSON olarak. Görselleri, sesleri ve dosya eklerini içermez.\n- **Kasa öğeleri (.json):** Güncel [Kasa](/tr/help/vault) giriş bilgileri (URL'ler, 2FA anahtarları, geçiş anahtarları ve özel alanlarla), kartlar, kimlikler, personalar, SSH anahtarları ve Wi-Fi ağları; çoğu parola yöneticisi için \"Bitwarden (.json)\" veya [\"Credential Exchange (.json)\"](/tr/help/credential-exchange) olarak; bazı iPhone ve iPad'ler \"Başka bir uygulamaya aktar\" seçeneğini de sunar. Ekli dosyaları ve çöp kutusunu içermez.\n- **Tek türlü dışa aktarımlar:** Yer imleri (`.html`), Kişiler (`.vcf`, fotoğraflar dahil), Takvim (`.ics`), Çizimler (görselleriyle `.excalidraw` dosyalarından oluşan `.zip`) ve Yerler ve rotalar (`.geojson`), bu öğelere sahip olduğunuzda görünür. Her biri o türün güncel öğelerini dışa aktarır ve çöp kutusunu içermez; Yerler ve rotalar ayrıca PIN korumalı öğeleri ve kasa öğelerini de içermez.\n- **Tam yedekler:** Ayarlar > Yedekleme > Manuel altında \"Her şey, şifreli (.pnbackupz)\" ve \"Her şey, şifresiz (.zip)\" her öğe türünü, çöp kutusunu, görselleri, sesleri, dosyaları, klasörleri ve kurulumu içerir ([tam yedeğin neleri içerdiği](/tr/help/trackers-in-backup)); uygulama kilidi PIN'inizi, not geçmişini ve cihaz listesini içermez. \"Yalnızca metin, şifreli (.pnbackup)\" görselleri ve dosyaları içermez.",
+        "Tek bir not, Paylaş / Dışa aktar menüsünden Markdown, web sayfası, görsel, Word belgesi (.docx) olarak ya da Yazdır üzerinden PDF olarak dışa aktarılır. Yalnızca tam yedekler Ayarlar > Yedekleme > Geri yükle ile geri yüklenir ([geri yüklemenin nasıl çalıştığı](/tr/help/restore-backup)). [İçeri taşıma](/tr/help/import-from-other-apps) da cihazınızda çalışır."
       ]
     },
     "attachment-limits": {
       "q": "Hangi dosyaları ekleyebilirim ve ne kadar büyük olabilirler?",
       "a": [
         "[Her dosya türü: görseller](/tr/help/image-quality), PDF'ler, ses, arşivler, aklınıza ne gelirse. Her dosya, tıpkı not metni gibi, cihazınızda da sunucuya giderken de her zaman şifrelidir; Dosyalar görünümü ise tüm ekleri tek yerde toplar.",
-        "Dosya başına sınır ücretsiz planda 5 MB, Pro'da 50 MB'tır. Dosyalar toplam eşitleme depolamanızdan düşer (ücretsizde 50 MB, Pro'da 1 GB, [depolama eklentileriyle 101 GB'a kadar genişletilebilir](/tr/help/storage-addons)) ve Ayarlar > Depolama'daki [çubuk](/tr/help/storage-usage) nerede olduğunuzu her zaman gösterir."
+        "Dosya başına sınır ücretsiz planda 5 MB, Pro'da masaüstü ve mobil uygulamalarda 5 GB'a, tarayıcıda 2 GB'a kadardır (WebDAV ile kendi depolamanızda dosya başına en fazla 100 MB). Dosyalar toplam eşitleme depolamanızdan düşer (ücretsizde 50 MB, Pro'da 1 GB, [depolama eklentileriyle 101 GB'a kadar genişletilebilir](/tr/help/storage-addons)) ve Ayarlar > Depolama'daki [depolama çubuğu](/tr/help/storage-usage) nerede olduğunuzu her zaman gösterir."
       ]
     },
     "vault": {
       "q": "Kasa nedir?",
       "a": [
-        "Kasa, yapılandırılmış sırlar için ayrılmış bir bölümdür: kullanıcı adı ve parolalı giriş bilgileri, kredi ve banka kartları ve SSH anahtarları. Girdiler serbest metin yerine düzgün alanlar alır, giriş bilgileri site simgesini gösterir ve her şey verilerinizin geri kalanı gibi cihazınızda şifrelenir.",
-        "Yoksa notlara dağılıp giden birkaç kimlik bilgisine derli toplu, korumalı bir yuva verir. En hassas girdileriniz için ikinci bir kapı olarak [uygulama kilidi ve PIN korumasıyla birlikte kullanın](/tr/help/locked-vs-protected). [Bir Bitwarden içe aktarımı doğrudan buraya iner](/tr/help/import/bitwarden)."
+        "Kasa, yapılandırılmış sırlar için ayrılmış bölümdür: geçiş anahtarları ve 2FA anahtarlarıyla giriş bilgileri, kredi ve banka kartları, pasaport ve ehliyet numaralarınızla kimlikler, SSH anahtarları, Wi-Fi ağları ve personalar, yani kayıt formları için uydurulmuş kimlikler. Her öğe serbest metin yerine düzgün alanlara sahiptir ve her şey verilerinizin geri kalanı gibi cihazınızda şifrelenir. Kasa ücretsizdir; yeni bir persona kaydetmek Pro gerektirir.",
+        "Giriş bilgileriniz [tarayıcı uzantısı](/tr/help/browser-extension) ile web sitelerine, [telefonda otomatik doldurma](/tr/help/phone-autofill) ile telefonunuzdaki uygulamalara dolar; [üretici](/tr/help/password-generator) de yeni parolalar oluşturur. İkinci bir kapı için [tüm Kasa'yı PIN'inizle koruyun](/tr/help/protect-section). Başka bir parola yöneticisinden mi geliyorsunuz? [Geçiş yolu şöyle](/tr/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Kasa, Bitwarden gibi parola yöneticimin yerini alabilir mi?",
       "a": [
-        "Evet. Kasa; giriş bilgilerinizi, kartlarınızı ve SSH anahtarlarınızı cihazınızda şifreli olarak tutar. Ücretsiz tarayıcı uzantısı, bir giriş bilgisini yalnızca ait olduğu sitede doldurur. [Bitwarden'dan içe aktarma](/tr/help/import/bitwarden) parolalarınızı tek adımda taşır.",
-        "Ana anahtar PIN'iniz değil, [kurtarma ifadenizdir](/tr/help/phrase-vs-password). PIN veya geçiş kodu, telefonunuzdaki kod gibi, zaten giriş yapmış olduğunuz bir cihazı kilitler. Uzantının kendi PIN'i veya geçiş kodu vardır ve uygulamanınkinden ayrıdır. 30 gün içinde 10 yanlış denemeden sonra uzantı o tarayıcının bağlantısını keser.",
+        "Evet. Kasa; giriş bilgilerinizi geçiş anahtarları ve 2FA anahtarlarıyla, kartlarınızı, kimliklerinizi, SSH anahtarlarınızı ve Wi-Fi ağlarınızı cihazınızda şifreli olarak tutar. Ücretsiz [tarayıcı uzantısı](/tr/help/browser-extension) bir giriş bilgisini yalnızca ait olduğu sitede sunar; [telefonda otomatik doldurma](/tr/help/phone-autofill) ise iPhone ve Android'de parolaları ve geçiş anahtarlarını doldurur. Bitwarden, 1Password, KeePass ve diğer parola yöneticileri [dışa aktardıkları dosyayla taşınır](/tr/help/import-from-other-apps); Apple Parolalar ise [Credential Exchange ile](/tr/help/credential-exchange).",
+        "Ana anahtar PIN'iniz değil, [kurtarma ifadenizdir](/tr/help/phrase-vs-password). PIN veya geçiş kodu, zaten giriş yapmış olduğunuz bir cihazı kilitler. Uzantının kendi PIN'i veya geçiş kodu vardır ve uygulamanınkinden ayrıdır; 30 gün içinde 10 yanlış denemeden sonra uzantı o tarayıcının bağlantısını keser.",
         "En güçlü kilit için Ayarlar > Güvenlik > PIN bölümünde 4 haneli PIN yerine bir geçiş kodu seçin, uzantı için de geçiş kodu seçin. Bilgisayarınızın disk şifrelemesini ve ekran kilidini açık tutun. Ayrıntılar [tehdit modelimizde](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Parolalarımı ve geçiş anahtarlarımı Apple Parolalar'dan nasıl taşırım?",
+      "a": [
+        "iOS 26 veya üzeri bir iPhone'da bunları, parola yöneticilerinin bir kasayı birbirine devretmek için kullandığı standart olan Credential Exchange ile doğrudan aktarın. Parolalar uygulamasında verilerinizi başka bir uygulamaya aktarmayı seçin ve PrivacyNotes'u belirtin. PrivacyNotes, giriş bilgilerinizin ve geçiş anahtarlarınızın bir önizlemesiyle açılır ve siz içe aktarana kadar hiçbir şey kaydedilmez. Ücretsizdir.",
+        "Android'de Ayarlar > Aktarım > İçe aktar > \"Credential Exchange\" > \"Başka bir uygulamadan aktar\" bunları Google Parola Yöneticisi'nden veya telefondaki başka bir uygulamadan getirir. Her cihazda aynı satır bir Credential Exchange dosyasını (.json) da alır. Mac'te Parolalar uygulaması parolalarınızı geçiş anahtarları olmadan bir .csv olarak dışa aktarır ve Ayarlar > Aktarım > İçe aktar bölümündeki Apple Parolalar satırı onu alır ([nasıl](/tr/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "iPhone'umda veya Android telefonumda parolalarımı nasıl otomatik doldururum?",
+      "a": [
+        "Telefonunuzdaki PrivacyNotes uygulamasında telefonda otomatik doldurmayı açın; Kasa giriş bilgileriniz orada diğer uygulamalara ve tarayıcılara dolar: parolalar, geçiş anahtarları ve 2FA kodları. Ücretsizdir, çevrimdışı çalışır ve PIN korumalı öğeler dışarıda kalır. Android'de ve iOS 26.2 veya üzerinde ayrıca [yeni giriş bilgilerini kaydetmeyi önerir](/tr/help/save-new-logins).",
+        "Ayarlar > Telefonda otomatik doldurma bölümünü açıp \"PrivacyNotes ile otomatik doldur\" seçeneğini etkinleştirin; PIN'iniz yoksa önce bir PIN eklemenizi ister. Sonra \"iOS Ayarları'nı aç\" seçeneğini seçip Genel > Otomatik Doldurma ve Parolalar altında PrivacyNotes'u açın ya da \"Android Ayarları'nı aç\" seçeneğini seçip tercih ettiğiniz hizmet olarak PrivacyNotes'u belirleyin. \"Face ID iste\" veya \"Parmak izi iste\" her doldurmadan önce biyometrik doğrulama ister. Android'de Chrome [bir ayarın daha açılmasını](/tr/help/autofill-chrome-android) gerektirir."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "PrivacyNotes otomatik doldurma Android'de Chrome'da neden çalışmıyor?",
+      "a": [
+        "Android'de Chrome, diğer parola yöneticilerini varsayılan olarak engeller; Brave ve Vivaldi de aynısını yapar. O tarayıcıyı Android'de seçtiğiniz otomatik doldurma hizmetine geçirdiğinizde PrivacyNotes giriş bilgilerinizi orada da diğer uygulamalardaki gibi doldurur.",
+        "PrivacyNotes uygulamasında Ayarlar > Telefonda otomatik doldurma bölümünü açın. Bir tarayıcı engellediğinde, oradaki bir uyarı tarayıcıyı adıyla belirtir: \"Chrome otomatik doldurma ayarlarını aç\" seçeneğini seçin (Brave ve Vivaldi'nin kendi düğmesi vardır) ve \"Başka bir hizmet kullanarak otomatik doldur\" seçeneğini belirleyin. Uyarı görünmüyorsa \"PrivacyNotes ile otomatik doldur\" seçeneğinin açık olduğunu ve Android Ayarları'nda tercih ettiğiniz hizmetin PrivacyNotes olduğunu kontrol edin ([kurulum](/tr/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Bir yere kaydolurken PrivacyNotes parolamı kaydetmeyi öneriyor mu?",
+      "a": [
+        "Evet, ücretsiz olarak. Bilgisayarınızın tarayıcısında [uzantı](/tr/help/browser-extension), tanımadığı bir giriş bilgisiyle giriş yaptığınızda veya kaydolduğunuzda \"Bu giriş bilgisi kaydedilsin mi?\", bir parolayı değiştirdiğinizde ise \"Kayıtlı parola güncellensin mi?\" diye sorar. Tek bir sitede önerileri durdurmak için \"Burada asla kaydetme\" seçeneğini seçin ya da uzantının ayarlarında \"Giriş bilgilerini kaydetmeyi sor\" veya \"Parolaları güncellemeyi sor\" seçeneğini kapatın.",
+        "Telefonunuzda [telefonda otomatik doldurmayı](/tr/help/phone-autofill) açın. Android ve iOS 26.2 veya üzeri iPhone, yeni ya da değişen bir parolayı PrivacyNotes'a kaydetmeyi önerir. Giriş bilgisi, uygulamayı bir sonraki açışınızda Kasa'nıza katılır."
+      ]
+    },
+    "password-generator": {
+      "q": "Güçlü bir parola veya parola cümlesi nasıl üretirim?",
+      "a": [
+        "Kasa'da Yeni'yi açın ve Üretici altında Parola veya Parola cümlesi'ni seçin. Bir parola, seçtiğiniz harfler, rakamlar ve simgelerle 4 ile 128 karakter arasında olur; \"Karışabilenleri atla\" 0 ve O gibi birbirine benzeyenleri eler, PIN kipi yalnızca rakam kullanır. Bir parola cümlesi, seçtiğiniz sözcük dilinde 3 ile 20 rastgele sözcüğü bir ayırıcıyla, büyük harflerle, bir sayıyla veya bir simgeyle art arda dizer.",
+        "Her birinin altındaki ölçer gücünü bit olarak gösterir. Sonucu kopyalayın ya da bir giriş bilgisinin parola alanının yanındaki üret düğmesini kullanın ve yeni bir parolayı doğrudan yerleştirmek için Uygula'yı seçin. Parola, kullanıcı adı ve e-posta takma adı üreticileri ücretsizdir; parola cümleleri Pro'dur. [Tarayıcı uzantısında](/tr/help/browser-extension) Mac'te Control+Shift+G, diğer sistemlerde Alt+Shift+G bir parola üretir ve kopyalar."
       ]
     },
     "note-size-limit": {
       "q": "Tek bir not ne kadar uzun olabilir ve boyut uyarıları ne anlama geliyor?",
       "a": [
-        "İstediğiniz kadar yazın - normal notlarda boyut hiç gündeme gelmez. Tek bir not çok büyüdükçe altında küçük bir ipucu belirir ve üç adımda yükselir: 50.000 kelime civarında notun uzadığını ve yavaş cihazlarda takılabileceğini söyler; 75.000 kelime civarında sarıya döner, yani düzenlemede tutukluk başlayabilir; 100.000 kelime civarında ise eşitleme sınırına yaklaştığınız için notu bölmenizi önerir. Bunlar yol göstericidir, kesin sınırlar değil ve hiçbiri devam etmenizi engellemez.",
-        "Tek gerçek tavan o eşitleme sınırıdır. Tek bir not şifrelendikten sonra yaklaşık 1 MB metin taşıyabilir - tipik bir İngilizce metinde kabaca 120.000 kelime; Latin dışı bir yazı sistemiyle ya da yoğun biçimlendirmeyle daha az. Bunu aşan bir not çalışmaya devam eder ve yazdığınız cihazda güvenle durur, ama o tek not diğer cihazlarınıza eşitlenmez (“eşitlenemedi” uyarısını görürsünüz). Notlarınızın geri kalanı etkilenmez: aşırı büyük tek bir not başka hiçbir şeyi engellemez.",
-        "Çözümü kolay: çok uzun bir notu birkaç küçük nota bölün. İçerik aynıdır, sorunsuz eşitlenir ve düzenleyici hızlı kalır. Her notun altındaki canlı kelime sayacı, yazarken boyutu izlemenizi sağlar."
+        "İstediğiniz kadar yazın - normal notlarda boyut hiç gündeme gelmez. Tek bir not çok büyüdükçe altında küçük bir ipucu belirir ve üç adımda yükselir: 50.000 kelime civarında notun uzadığını ve yavaş cihazlarda takılabileceğini söyler; 75.000 kelime civarında sarıya döner, yani düzenlemede tutukluk başlayabilir; yaklaşık 86.000 kelimeden itibaren ise notun 1 MB'lık eşitleme sınırının ne kadarını kullandığını gösterir ve **Notu böl** seçeneğini sunar. Bunlar yol göstericidir, kesin sınırlar değil.",
+        "O eşitleme sınırı tek gerçek tavandır. Tek bir not şifrelendikten sonra yaklaşık 1 MB metin taşıyabilir - tipik bir İngilizce metinde kabaca 120.000 kelime; Latin dışı bir yazı sistemiyle ya da yoğun biçimlendirmeyle daha az. Bunu aşan bir not çalışmaya devam eder ve yazdığınız cihazda güvenle durur, ama o tek not diğer cihazlarınıza eşitlenmez. Aşırı büyük tek bir not geri kalanını asla engellemez.",
+        "**Notu böl**, notu imlecin üstündeki en yakın başlıkta veya imlecin olduğu yerde keser. Geri kalan, aynı klasörde aynı etiketlerle yeni bir not olur, ilk bölüm ona giden bir \"Devamı\" bağlantısıyla biter ve Geri al ikisini de eski haline getirir. Her notun altındaki kelime sayacı, yazarken boyutu gösterir."
       ]
     },
     "shutdown": {
       "q": "PrivacyNotes kapanırsa notlarıma ne olur?",
       "a": [
-        "Onlar sizde kalır. Uygulama yerel öncelikli olduğu için notlarınız, görevleriniz, günlük kayıtlarınız ve kasa öğeleriniz cihazınızda durur ve [bunları Markdown, JSON veya HTML'e dışa aktarmak çevrimdışı çalışır](/tr/help/export). Bir görsel ya da dosya, onu bir cihazda eklediğiniz ya da açtığınız anda orada kalır; bu cihazın hiç açmadığı biri ise siz açtığınızda indirilir. Bu yüzden [tam bir yedek alın](/tr/help/backup-strategy): bu cihazda eksik olan her görseli ve dosyayı indirir ve indirilemeyen olursa bunu söyler.",
+        "Onlar sizde kalır. Uygulama yerel öncelikli olduğu için notlarınız, görevleriniz, günlük kayıtlarınız ve kasa öğeleriniz cihazınızda durur ve [bunları Markdown, JSON veya HTML'e dışa aktarmak çevrimdışı çalışır](/tr/help/export). Bir görsel ya da dosya, onu bir cihazda eklediğiniz ya da açtığınız anda orada kalır; bu cihazın hiç açmadığı biri ise siz açtığınızda indirilir. Bu yüzden [tam bir yedek alın](/tr/help/backup-strategy): bu cihazda eksik olan her görseli ve dosyayı indirir ve indirilemeyen olursa bunu söyler. Etkinleştirilmiş cihazlar yerel Pro özelliklerini de [çevrimdışı](/tr/help/pro-offline) korur; ancak yeni bir kurulumda Pro'yu etkinleştirmek veya emanetçi bir girişi kurtarmak sunucularımızı gerektirir.",
         "Şifreleme kodu da [açık kaynak](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), yani sunucularımızın bir gecede yok olduğu bir dünyada bile format bağımsız olarak okunabilir kalır."
       ]
     },
     "free-vs-pro": {
       "q": "Ücretsizde ne var, Pro'da ne var?",
       "a": [
-        "Ücretsiz sürüm bir tanıtım değil, ürünün tamamı: notlar, görevler, günlük ve kasa, hepsi cihazınızda şifreli, çevrimdışı kullanım, içe ve dışa aktarma - [2 cihaza kadar](/tr/help/device-limit) ve 50 MB eşitleme depolamasıyla.",
-        "[Pro tek seferlik bir satın alımdır](/tr/help/one-time-pricing) ve şunları ekler: sınırsız cihaz, [1 GB eşitleme depolaması (genişletilebilir)](/tr/help/storage-addons), [not sürüm geçmişi](/tr/help/note-history), [daha büyük dosya ekleri](/tr/help/attachment-limits), [not kilitleme ve PIN koruması](/tr/help/locked-vs-protected), [gelişmiş sağlık takibi](/tr/help/statistics), [zen modu](/tr/help/zen-mode) ve [tüm renk temaları](/tr/help/appearance)."
+        "Ücretsiz sürüm süre sınırı olmayan uygulamanın tamamıdır: notlar, görevler, günlük, takvim, kişiler, yer imleri, dosyalar ve Kasa, hepsi cihazınızda şifreli, çevrimdışı kullanım, içe ve dışa aktarma ile birlikte, [2 cihazda](/tr/help/device-limit) ve 50 MB eşitleme depolamasıyla; [Pro, ömür boyu tek ödeme](/tr/help/pro-price), sınırsız cihaz, [genişletilebilir 1 GB depolama](/tr/help/storage-addons), [daha büyük dosyalar](/tr/help/attachment-limits) ve daha fazla eşitlenen öğe ekler.",
+        "Ücretsiz hesaplar etiketleri, klasör gezinmesini, varsayılan ve bayram temalarını alır; Pro ise [klasör](/tr/help/folders) ve [alan](/tr/help/spaces) oluşturmayı, klasör ve etiket simgelerini ve renklerini, [salt okunur ve PIN korumalı notları](/tr/help/locked-vs-protected), [not geçmişini](/tr/help/note-history), [diğer tüm renk temalarını](/tr/help/appearance) ve [kendi temalarınızı](/tr/help/custom-themes), [zen modunu](/tr/help/zen-mode) ve araç çubuğunu düzenlemeyi ekler.",
+        "Görevler, takvim, tablolar, panolar ve takipler ücretsizdir; Pro ise [hatırlatıcıları](/tr/help/reminders), tablo formülü menüsünü, bir not içinde değiştirmeyi, [PDF düzenlemeyi](/tr/help/edit-pdf), daha fazla [pano sütununu](/tr/help/kanban) ve [şablonu](/tr/help/templates), [tam istatistiklerle](/tr/help/statistics) [özel takipleri](/tr/help/custom-trackers), [kendi depolamanızı](/tr/help/own-storage), [komut satırını](/tr/help/command-line), daha fazla tarayıcı uzantısını, birkaç [Ana sayfa widget'ını](/tr/help/home-widgets), [sızıntı kontrolü](/tr/help/leak-check) gibi Kasa ekstralarını ve ücretsiz Sesten metne dışındaki her eklentiyi ekler."
+      ]
+    },
+    "pro-price": {
+      "q": "PrivacyNotes Pro ne kadar?",
+      "a": [
+        "Pro bir abonelik değil, ömür boyu tek ödemedir: asla yenilenmez ve asla sona ermez. Güncel fiyat her zaman [web sitemizin fiyat bölümünde](https://privacynotes.app/#price) ve uygulamanın Ayarlar > Hesap > \"Pro'ya yükselt\" yolundan açılan Yükselt penceresinde yer alır. App Store ve Google Play sürümleri kendi mağazalarının fiyatını gösterir.",
+        "Ücretsiz planın süre sınırı yoktur ve tek bir Pro ödemesi hesabınızı her cihazda ve platformda kapsar: sınırsız cihaz, 1 GB eşitleme depolaması, klasörler, alanlar, salt okunur ve PIN korumalı notlar, not geçmişi, tüm renk temaları, zen modu ve daha fazlası ([neyin ücretsiz, neyin Pro olduğu](/tr/help/free-vs-pro)). Daha fazla depolama, isteğe bağlı tek yıllık ücrettir ([depolama eklentileri](/tr/help/storage-addons)).",
+        "Uygulama mağazaları dışında kartla, PayPal, Apple Pay veya Google Pay ile ya da [kripto ile](/tr/help/pay-with-crypto) ödersiniz; mağaza sürümleri Apple veya Google üzerinden faturalanır ([mağaza satın alımları](/tr/help/store-purchases)). Kartla ödeme [30 günlük iade](/tr/help/refunds) ile gelir, kripto ödemesi ise kesindir."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Pro için indirim, kupon veya Kara Cuma fırsatı alabilir miyim?",
       "a": [
-        "Hayır. Pro herkes için adil bir fiyata sahiptir ve bir kez ödersiniz: [Pro ömür boyu bir satın alımdır](/tr/help/one-time-pricing), abonelik değildir. Kara Cuma'da, Şükran Günü'nde ve diğer tüm bayram indirimlerinde indirim yapmıyoruz; indirim kodu veya kupon da dağıtmıyoruz, yani beklemeye değecek daha iyi bir gün yok.",
+        "Hayır. [Pro herkes için adil fiyatlıdır](/tr/help/pro-price) ve bir kez ödersiniz: [Pro ömür boyu bir satın alımdır](/tr/help/one-time-pricing), abonelik değildir. Kara Cuma'yı, Şükran Günü'nü ve diğer tüm bayram indirimlerini atlıyoruz; indirim kodu veya kupon da dağıtmıyoruz, yani beklemeye değecek daha iyi bir gün yok.",
         "Lütfen indirim için bize e-posta göndermeyin, Reddit'te, X'te ya da başka bir yerde sormayın: yanıt her zaman bu sayfadır ve bu isteklerin aldığı zaman uygulamaya ayırdığımız zamandan düşer. [Ücretsiz planın](/tr/help/free-vs-pro) süre sınırı yoktur; böylece önce uygulamanın tamamını onunla kullanabilir, Pro'yu istediğiniz gün satın alabilirsiniz. Kredi veya banka kartıyla ya da bir uygulama mağazası üzerinden ödemek [30 günlük iade](/tr/help/refunds) hakkıyla gelir."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Evet. Pro [cihaza, platforma ya da mağazaya değil](/tr/help/store-purchases), hesabınıza bağlıdır. Bir kez alın, aynı ifadeyle (veya aynı Google, Apple ya da GitHub girişiyle) nereye giriş yaparsanız Pro orada da etkin olur.",
         "Buna henüz var olmayan platformlar da dâhil: yeni bir uygulama çıktığında mevcut Pro'nuz ek ücret olmadan yanınızda gelir."
+      ]
+    },
+    "pro-offline": {
+      "q": "Pro özellikleri çevrimiçi kontrol olmadan çevrimdışı çalışmaya devam eder mi?",
+      "a": [
+        "Evet. Pro bir cihazda etkinleştirildikten sonra Pro durumunuz yerel olarak, son kullanma tarihi ve düzenli çevrimiçi kontrol olmadan saklanır. Yerel Pro özellikleri - klasörler, temalar, zen modu, kilitli ve PIN korumalı notlar, özel takipler, takvim hatırlatıcıları, tablo formülleri, şablonlar, bul ve değiştir ve PDF düzenleme - cihaz en az bir yerel notla oturum açık kaldığı sürece çevrimdışı ve yeniden başlatmalarda çalışmaya devam eder.",
+        "Sunucularımıza bağlı özellikler - bulutta [not geçmişi](/tr/help/note-history), [bulut depolama](/tr/help/storage-addons) ve ek tarayıcıları ya da komut satırını eşleme - bağlantı gerektirir. İsteğe bağlı cihaz üzerindeki yapay zekâ eklentileri model dosyalarını indirmek için bir kez bağlantı ister, sonra çevrimdışı çalışır.",
+        "İnternet bağlantısı, cihaz başına yalnızca bir kez oturum açıp Pro'yu etkinleştirmek için gerekir (ya da çıkış yaptıktan, yeniden kurduktan veya yeni bir cihazda yeniden). Çevrimiçiyken uygulama, yükseltmeler ve iadeler için hesap durumunu arka planda kontrol eder; çevrimdışı olmanız veya sunucularımıza ulaşılamaması Pro'yu asla kaldırmaz."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Bir özellik istedim ya da bir hata bildirdim. Ne kadar sürede geliyor?",
       "a": [
-        "Çoğu zaman birkaç gün. Küçük istekler ve hata bildirimleri genellikle bir sonraki sürüme giriyor ve sürümler yılda birkaç kez değil, neredeyse her hafta çıkıyor. [Changelog](/changelog) bunun kaydıdır: her madde tarihlidir, sade bir dille yazılmıştır ve neyin değiştiğini söyler. Bir aylık kısmını okuyun, uygulamaya bir şey emanet etmeden önce bizden ne bekleyeceğinizi tam olarak bilirsiniz.",
-        "Bu hız, işin nasıl bölündüğünden geliyor. Şifreleme çekirdeği, eşitleme protokolü ve giriş akışı, uygulamanın daha adı yokken, insanlar tarafından günlük işlerinin yanında yazıldı. O temel 2026 baharında sağlamlaşınca, sabit bir protokol altında yapay zekâ kodlama araçlarını kullanmaya başladık ([nasıl kullandığımız](/tr/help/vibe-coded)): önce [çeviriler](/tr/help/translation-quality) için, sonra yardım makaleleri, sonra arayüz özellikleri ve kritik olmayan hata düzeltmeleri için; bu araçlar, aksi halde haftalar alacak nadir uç durumları saptamakta ve birden fazla geliştiriciyi tek bir standartta tutan test betiklerini yazmakta iyi. Bu yüzden, tek bir kişinin isteğini bile listenin üst sıralarındaki isteklerin arkasında bekletmek yerine hayata geçirmeye değer buluyoruz.",
+        "Çoğu zaman birkaç gün. Küçük istekler ve [hata bildirimleri](/tr/help/contact-support) genellikle bir sonraki sürüme girer ve sürümler yılda birkaç kez değil, çoğu hafta çıkar. [Changelog](/changelog) bunun kaydıdır: her madde tarihlidir, sade bir dille yazılmıştır ve neyin değiştiğini söyler. Bir aylık kısmını okuyun, uygulamaya bir şey emanet etmeden önce bizden ne bekleyeceğinizi tam olarak bilirsiniz.",
+        "Bu hız, işin nasıl bölündüğünden gelir. Şifreleme çekirdeği, eşitleme protokolü ve giriş akışı, uygulamanın daha adı yokken, insanlar tarafından günlük işlerinin yanında yazıldı. O temel 2026 baharında sağlamlaşınca, sabit bir protokol altında yapay zekâ kodlama araçlarını kullanmaya başladık ([nasıl kullandığımız](/tr/help/how-we-build)): önce [çeviriler](/tr/help/translation-quality) için, sonra yardım makaleleri, sonra arayüz özellikleri ve kritik olmayan hata düzeltmeleri için; bu araçlar, aksi halde haftalar alacak nadir uç durumları saptamakta ve birden fazla geliştiriciyi tek bir standartta tutan test betiklerini yazmakta iyi. Bu yüzden tek bir kişinin isteği, listenin başının arkasında beklemek yerine yapılmaya değerdir.",
         "Yayına çıkmadan önce her satırı bir kişi okur ve onaylar; şifreleme, eşitleme veya girişe dokunan değişiklikler en sıkı incelemeden geçer. Bu kod [herkese açık](https://github.com/LifetimeLabsHQ/PrivacyNotes.app); bize inanmak yerine kendiniz okuyabilirsiniz. Ekip ve nasıl çalıştığımız hakkında daha fazlası [hakkımızda sayfasında](https://lifetimelabs.dev/about).",
-        "Uygulamanın kendisi notlarınızı asla bir yapay zekâya vermez ve sahip olduğu tek yapay zekâ özelliği, açarsanız yalnızca cihazınızda çalışır ([ayrıntılar](/tr/help/no-ai)). Bu söz ayrı durur ve değişmez."
+        "Uygulamanın kendisi notlarınızı asla bir yapay zekâya vermez ve isteğe bağlı yapay zekâ eklentileri, açarsanız yalnızca cihazınızda çalışır ([ayrıntılar](/tr/help/no-ai)). Bu söz ayrı durur ve değişmez."
       ]
     },
     "android-updates": {
       "q": "Android uygulaması kendini güncelleyecek mi?",
       "a": [
-        "[Obtainium](/tr/help/obtainium) ile kurun, o zaman evet: Obtainium sürümlerimizi okur ve her yeni sürümü çıktığı anda size sunar; Android'de bu yolu tam da bu yüzden öneriyoruz. [Doğrudan sitemizden alınan bir APK](/tr/help/play-vs-apk) ise siz söyleyince güncellenir, çünkü Android yalnızca mağazadan gelen uygulamaları otomatik günceller.",
+        "Evet, Google Play'den, [Zapstore](https://zapstore.dev/apps/app.privacynotes)'dan veya [Obtainium](/tr/help/obtainium)'dan geldiyse: her biri yeni sürümler çıktıkça uygulamayı güncel tutar. Zapstore önerdiğimiz yoldur, çünkü her kurulumdan önce imzamızı denetler. [Doğrudan sitemizden alınan bir APK](/tr/help/play-vs-apk) ise siz söyleyince güncellenir.",
         "Bunun yerine sitedeki APK size haber verir. Uygulama daha yeni bir sürüm olup olmadığına bakar ve \"Güncelleme mevcut\" bildirimini \"İndir\" düğmesiyle gösterir. İndir'e dokunun, sonra indirilen dosyayı açıp eski sürümün üzerine kurun; notlarınız ve ayarlarınız olduğu gibi kalır. Bu denetim yalnızca daha yeni bir sürüm var mı diye sorar, notlarınıza asla dokunmaz ve notlarınız baştan sona şifreli kalır."
       ]
     },
     "obtainium": {
       "q": "Android uygulamasını Obtainium ile nasıl kurarım?",
       "a": [
-        "Obtainium, başka uygulamaları doğrudan sürüm sayfalarından kuran ücretsiz ve açık kaynaklı bir Android uygulamasıdır. Kendini güncel tutan tek yol olduğu için, PrivacyNotes'u Android'e kurmanın artık önerdiğimiz yolu budur. Zaten kurulu mu? Rozete dokunun, PrivacyNotes'u sizin için ekler.",
+        "Obtainium, başka uygulamaları doğrudan sürüm sayfalarından kuran ve güncel tutan ücretsiz, açık kaynaklı bir Android uygulamasıdır. Zaten var mı? Rozete dokunun, PrivacyNotes'u sizin için ekler.",
         "[![Obtainium'da Edin](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Henüz kurulu değil mi? Önce [Obtainium](https://obtainium.imranr.dev/) uygulamasını kurun, bir uygulama ekleyin ve şunu yapıştırın:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium sürümlerimizi okur, APK dosyasını seçer ve her yeni sürümü çıktığı anda kurar. Hiçbir aşamada Google hesabı devreye girmez.",
-        "Obtainium bizim uygulamamız değil ve Android her kurulumu onaylamanızı istemeye devam ediyor, dolayısıyla güncelleme sessizce değil, bir bildirim ve tek dokunuşla geliyor. APK, indirme sayfamızın sunduğu derlemenin aynısıdır ve [aynı anahtarla imzalanmıştır](/tr/help/verify-download), dolayısıyla uygulamayı daha önce elle kurduysanız Obtainium o kurulumu devralır: kaldıracak bir şey yok, yeniden giriş yapmanız da gerekmiyor. Obtainium olmadan uygulama size yeni bir sürümün hazır olduğunu yalnızca [uygulama içinde bildirebilir](/tr/help/android-updates)."
+        "Obtainium bizim uygulamamız değil ve Android her kurulumu onaylamanızı istemeye devam ediyor, dolayısıyla güncelleme sessizce değil, bir bildirim ve tek dokunuşla geliyor. APK, indirme sayfamızın ve Zapstore'un sunduğu derlemenin aynısıdır ve [aynı anahtarla imzalanmıştır](/tr/help/verify-download); bu yüzden uygulamayı daha önce elle kurduysanız Obtainium o kurulumu devralır: kaldıracak bir şey yok, yeniden giriş yapmanız da gerekmiyor. Obtainium veya [Zapstore](/tr/help/play-vs-apk) olmadan APK, yeni bir sürümün hazır olduğunu yalnızca [uygulama içinde bildirebilir](/tr/help/android-updates)."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Herhangi birini iyileştirebilirsiniz. Bir cümle dilinizde kulağa ters geliyorsa [çeviriyi bildirin](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): diliniz, cümlenin göründüğü ekran ve orada ne yazması gerektiği. Düzeltmeler bir sonraki sürümde çıkıyor."
       ]
     },
+    "contact-support": {
+      "q": "Bir hatayı nasıl bildirir veya PrivacyNotes desteğiyle nasıl iletişime geçerim?",
+      "a": [
+        "Kenar çubuğunun altındaki soru işareti olan Yardım'ı açın ve Geri bildirim'i seçin. \"Hata bildir\", uygulama sürümünüz önceden doldurulmuş bir GitHub hata raporu açar; GitHub satırı özellik isteklerini ve çeviri düzeltmelerini alır. Sorular [Reddit](https://www.reddit.com/r/PrivacyNotes/) için uygundur. Bir [güvenlik açığı](/tr/help/report-vulnerability) ise asla herkese açık bir kayda değil, özel iletişim kanalına gider.",
+        "Eşitleme veya giriş sorun çıkardığında bir destek raporu ekleyin: Ayarlar > ID & Sync bölümünü açın ve Hesap kimliği altındaki \"Destek raporu\"na basın. Kısaltılmış bir hesap kimliği, cihazınız ve uygulama sürümünüz, yüklenmeyi bekleyenler ile son eşitleme ve giriş olaylarını içeren kısa bir metin kopyalar. Not başlığı, metin veya dosya adı içermez; bu yüzden herkese açık bir kayda yapıştırmak güvenlidir. Küçük düzeltmeler [genellikle bir sonraki sürüme girer](/tr/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Düzenleyici hangi Markdown sözdizimini anlıyor?",
       "a": [
         "Standart Markdown siz yazarken canlı biçimlenir: başlıklar, vurgu, üstü çizili ve vurgulu metin, madde işaretli ve numaralı listeler, [görev listeleri](/tr/help/tasks) (Tab ve Shift+Tab her listeyi iç içe yerleştirir, kontrol listeleri dahil), alıntılar, ayırıcılar, satır içi kod ve sözdizimi renklendirmeli kod blokları, satır içi ve blok matematik (KaTeX) ve notlar arasında otomatik tamamlamalı [not bağlantıları](/tr/help/note-links).",
-        "Gerisini [biçimlendirme araç çubuğu](/tr/help/format-bar) ve onun Ekle menüsü ekler: [tablolar](/tr/help/table-formulas), katlanabilen bilgi kutuları, altı çizili metin, üst simge ve alt simge, metin hizalama, metin ve vurgu renkleri, yazı tipleri, bağlantılar, görseller ve dosya ekleri. Her şey Markdown olarak gidip gelir: herhangi bir notun altındaki “Markdown'ı göster” ham kaynağı açar ve [dışa aktarımlar temiz .md dosyalarıdır](/tr/help/export), yani yazdığınız hiçbir şey tescilli bir formata hapsolmaz."
+        "Gerisini [biçimlendirme araç çubuğu](/tr/help/format-bar) ve onun Ekle menüsü ekler: [tablolar](/tr/help/table-formulas), kapanabilen bilgi kutuları, altı çizili metin, üst simge ve alt simge, metin hizalama, metin ve vurgu renkleri, yazı tipleri, bağlantılar, [görseller](/tr/help/image-toolbar) ve dosya ekleri. Her şey Markdown olarak gidip gelir: herhangi bir notun altındaki \"Markdown'ı göster\" ham kaynağı açar ve [dışa aktarımlar temiz .md dosyalarıdır](/tr/help/export), yani yazdığınız hiçbir şey tescilli bir formata hapsolmaz."
       ]
     },
     "slash-commands": {
       "q": "Blok eklemek için / eğik çizgi komutlarını kullanabilir miyim?",
       "a": [
-        "Evet. Blok menüsünü açmak için satır başında veya bir boşluktan sonra `/` yazın, ardından `/tablo`, `/h2`, `/kanban` veya `/warn` gibi bir sözcük yazıp Enter'a basın. Son seçimleriniz en üstte kalır; ayrıca `/cuma` veya `/yarın` gibi [doğal bir tarih](/tr/help/ninja-dates), bir [hatırlatıcı](/tr/help/reminders) için bir görevin içinde `/remind` ya da [tablo formülleri](/tr/help/table-formulas) için bir tablo hücresinin içinde `/formula` yazabilirsiniz. Eğik çizgi menüsü ücretsizdir; Pro gerektiren bloklarda Pro rozeti görünür.",
+        "Evet. Blok menüsünü açmak için satır başında veya bir boşluktan sonra `/` yazın, ardından `/tablo`, `/h2`, `/kanban` veya `/warn` gibi bir sözcük yazıp Enter'a basın. Son seçimleriniz en üstte kalır; ayrıca `/cuma` gibi [doğal bir tarih](/tr/help/ninja-dates), bir [şablonun](/tr/help/templates) adı, bir [hatırlatıcı](/tr/help/reminders) için bir görevin içinde `/remind` ya da [tablo formülleri](/tr/help/table-formulas) için bir tablo hücresinin içinde `/formula` yazabilirsiniz. Eğik çizgi menüsü ücretsizdir; Pro gerektiren bloklarda Pro rozeti görünür.",
         "Menü [canlı Markdown](/tr/help/markdown-syntax) ile birlikte çalışır ve [biçimlendirme araç çubuğundaki](/tr/help/format-bar) düğmeleri gizlediğinizde ya da [Zen modunda](/tr/help/zen-mode) yazarken kullanılabilir kalır. Menüde yazdığınızla eşleşen bir şey yoksa aramayı doğrudan [Ninja'ya](/tr/help/ninja) aktarmak için Enter'a basın. Bir web adresi, tarih, kesir, kod bloğu veya yapıştırılan metin içinde `/` yazmak düz metin olarak kalır ve menüyü hiç açmaz; kapatmak için Esc'ye basın veya `/` işaretinden hemen sonra boşluk bırakın."
+      ]
+    },
+    "templates": {
+      "q": "Yeni notlar için yeniden kullanabileceğim bir şablonu nasıl yaparım?",
+      "a": [
+        "Her yeni notun başlaması gerektiği gibi bir not yazın, ardından \"...\" menüsünden **Şablon olarak kaydet**'i seçin. Kullanmak için Yeni menüsünde **Şablon**'u seçip şablonu belirleyin ya da bir notun içinde / yazıp şablonun adını yazarak onu imlecin olduğu yere ekleyin. Ücretsiz hesaplar 3 şablon tutar, Pro'da sınır yoktur.",
+        "Ayarlar > Şablonlar şablonlarınızı listeler, hiç şablonunuz yokken hızlı başlangıçlar sunar ve **Yeni şablon** sıfırdan bir tane oluşturur. Neyi **Oluşturur** olarak seçeceğinizi görmek için bir şablonu açın: bir not, bir görev, bir günlük kaydı veya bir etkinlik. Yanındaki bir anahtar şablonu o tür için varsayılan yapar, böylece her yeni öğe ondan başlar; **Belirteç** ise bugünün tarihi gibi doldurulacak alanlar ya da her kullanışta size sorduğu bir soru ekler."
       ]
     },
     "tasks": {
       "q": "Görevler nasıl çalışıyor?",
       "a": [
         "Herhangi bir notta - [ ] olarak yazdığınız her satır bir göreve dönüşür ve kenar çubuğundaki Görevler görünümü hepsini tek yerde toplar. Orada bir görevi işaretlemek, bulunduğu notu günceller; bir görevi açmak ise o nota atlar. Bakımını yapacağınız ayrı bir görev veritabanı yok: görevler sadece notlarınızdaki satırlardır, geri kalan her şey gibi şifreli.",
-        "Tek tek onay kutuları bir öncelik (`P1` Yüksek, `P2` Orta, `P3` Düşük) ve bir [hatırlatıcı ya da tekrar](/tr/help/reminders) taşıyabilir. Bayrak veya zil simgesine tıklamak için herhangi bir onay kutusunun üzerine gelin, `/priority` veya `/remind` kullanın ya da doğrudan bir onay kutusu satırına `p1 `, `!high ` veya `!1 ` yazın. Tüm görev listeleri de \"...\" menülerinden veya [Ninja](/tr/help/ninja-quick-add) üzerinden bir öncelik alabilir; öncelikli görevler olduğunda Görevler görünümü önceliğe göre filtreleme yapmanıza izin verir.",
-        "Görevler'in üstündeki (ve Ana sayfadaki Görevler widget'ındaki) hızlı ekleme kutusu, Quick Tasks adlı bir notun sonuna ekler (ilk kullanımda sizin için oluşturulur) ve hem sade kelimeleri hem de [yaygın hızlı ekleme kısayollarını](/tr/help/ninja-short-syntax) anlar; tarihleri, saatleri, tekrarları ve öncelikleri kendiliğinden satır içi hatırlatıcı ve öncelik rozetlerine dönüştürür. Aynı görünüm liste ve ızgara düzenleri, tamamlanan görevleri gösterip gizleyen bir düğme ve görev araması sunar; Tümü görünümündeki + düğmesi de doğrudan bir görev notu başlatabilir. Her yerden Ninja'ya `süt, yumurta >> mar` yazarak [bir listeyi açmadan görev ekleyebilirsiniz](/tr/help/ninja-add-to-list)."
+        "Bir görevin üzerine gelin ve satır sonundaki bayrağa (Öncelik belirle) tıklayarak `P1` Yüksek, `P2` Orta veya `P3` Düşük seçin ya da yanındaki takvime (Tarih ayarla) tıklayarak [bitiş tarihi, tekrar veya uyarı](/tr/help/task-due-dates) belirleyin. `/priority`, `/remind` veya bir onay kutusu satırına `p1 `, `!high ` ya da `!1 ` yazmak da işe yarar. Tüm görev listeleri \"...\" menülerinden veya [Ninja](/tr/help/ninja-quick-add) üzerinden bir öncelik alabilir; Görevler önceliğe ve tarihe göre filtreler. Kart sütunları için [Kanban panolarına](/tr/help/kanban) bakın.",
+        "Görevler'in üstündeki (ve Ana sayfadaki Görevler widget'ındaki) hızlı ekleme kutusu, Quick Tasks adlı bir notun sonuna ekler (ilk kullanımda sizin için oluşturulur) ve hem sade sözcükleri hem de [yaygın hızlı ekleme kısayollarını](/tr/help/ninja-short-syntax) anlar; tarihleri, tekrarları ve öncelikleri görev üzerinde rozetlere dönüştürür. Aynı görünüm liste ve ızgara düzenleri, tamamlanan görevleri gösterip gizleyen bir düğme ve görev araması sunar. Her yerden Ninja'ya `süt, yumurta >> mar` yazarak [bir listeyi açmadan görev ekleyebilirsiniz](/tr/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Bir göreve bitiş tarihini veya başlangıç tarihini nasıl ayarlarım?",
+      "a": [
+        "Bir görevin üzerine gelin ve satır sonundaki takvim simgesine (Tarih ayarla) tıklayın; simge dokunmatik ekranda soluk da olsa görünür kalır. Görevin içine `/remind` de yazabilirsiniz. Tarih ve hatırlatıcılar menüsü tek dokunuşla Bugün, Yarın ve Sonraki hafta'yı, ayrıca Başlangıç tarihi, Bitiş tarihi, Uyarı ve Tekrar seçeneklerini sunar. Bir başlangıç tarihiyle görev, [takvimde](/tr/help/calendar) o günlere yayılır. Tarih satırda bir rozet olarak görünür: tarihi değiştirmek için ona tıklayın ya da Tarihi kaldır'ı seçin.",
+        "Tarihler ve [tekrarlar](/tr/help/repeating-tasks) ücretsizdir ve sessiz kalır; [hatırlatıcı olarak çalan](/tr/help/reminders) bir uyarı saati Pro'ya dahildir. Tarihi görevle birlikte de yazabilirsiniz, örneğin `Diş hekimini ara cuma`, Görevler'in hızlı ekleme kutusunda veya [Ninja'da](/tr/help/ninja-add-to-list). Görevler tarih taşımaya başlayınca Görevler onları Gecikmiş, Bugün ve Yaklaşan olarak filtreler ve Gecikmiş, Tümünü bugüne taşı seçeneğini sunar."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Tekrarlanan görevler nasıl çalışır?",
+      "a": [
+        "Bir görevdeki takvim simgesine (Tarih ayarla) tıklayın ve Tekrar'ı seçin: Her gün, Hafta içi her gün (pazartesiden cumaya), Her hafta, Her ay, Her yıl veya Özel. Tekrarlanan bir görevi işaretlediğinizde, listede tamamlanmış bir kopya olarak kalır ve bir sonraki tarihle, alt görevleri işaretsiz yeni bir kopya belirir. Tamamlanan kopya geçmişinizi korur ve bir daha asla tekrarlanmaz.",
+        "Özel altında Zamanlamaya göre, her pazartesi gibi sabit tarihleri korur ve kaçırdığınız günleri atlayarak ilerler; Tamamlandıktan sonra, görevi işaretlediğiniz günden saymaya başlar, bitkileri 3 günde bir sulamak gibi bir iş için. Tekrarlar ücretsizdir; her yeni kopyaya aktarılan bir uyarı saati Pro'ya dahildir. Durdurmak için Tekrarlanmaz'ı seçin ve eski kopyaları [İşaretli öğeleri sil](/tr/help/checklists) ile temizleyin."
       ]
     },
     "journal": {
       "q": "Günlük nasıl çalışıyor ve neleri takip edebilirim?",
       "a": [
-        "Günlükler, tarihli kayıtlar için ayrılmış bir görünümdür: tek dokunuş bugünün kaydını oluşturur, yanındaki takvim düğmesi ise [kaçırdığınız yakın bir günü sonradan doldurur](/tr/help/log-missed-day). Bir kayıt, normal bir not artı isteğe bağlı takiplerdir: 24 duygu etiketiyle 1-10 arası ruh hali, uyku, aktivite, [ilaçlar](/tr/help/add-medication), enerji, odak ve daha fazlası. [Herhangi bir kaydın içindeki “Takipleri yapılandır” yerleşik olanları açıp kapatır](/tr/help/choose-trackers); Pro ise [20'ye kadar özel takip](/tr/help/custom-trackers) ekler (ölçekler, sayılar, evet/hayır).",
-        "İstatistikler (Ayarlar'da ya da alt çubuktaki istatistik simgesiyle) üç sekmeden oluşur. Genel bakış bugünü ve haftanızı özetler; Takipler kaydettiğiniz her takibi, özel takipler dahil, seçtiğiniz aralıkta grafiğe döker, aynı gün ya da ertesi gün [daha iyi ya da daha kötü bir ruh haliyle neyin birlikte görüldüğünü gösterir](/tr/help/what-moves-mood) ve bir dokunuşla takibin kendi sayfasını açar; Yazma ise kelimelerinizi ve notlarınızı kapsar. Bir ilaç, uyum takvimini açar. Dışa aktarımlar cihazınızda üretilir: “JSON indir” ücretsizdir, Pro ise randevuya götürebileceğiniz [bir “Doktor PDF'i”](/tr/help/doctor-pdf), seçtiğiniz sohbet botu için [kopyalamaya hazır bir yapay zekâ istemi](/tr/help/ai-prompt), karşılaştırmaları ve [haftanın özetini](/tr/help/week-in-review) ekler. Takip verisi şifreli kaydın içinde durur, yani [sunucu hiçbirini okuyamaz](/tr/help/tracker-privacy)."
+        "Günlükler, tarihli kayıtlar için ayrılmış bir görünümdür: tek dokunuş bugünün kaydını oluşturur, yanındaki takvim düğmesi ise [kaçırdığınız yakın bir günü sonradan doldurur](/tr/help/log-missed-day). Bir kayıt, normal bir not artı isteğe bağlı takiplerdir: 24 duygu etiketiyle 1-10 arası ruh hali, uyku, aktivite, [ilaçlar](/tr/help/add-medication), enerji, odak ve daha fazlası. [Herhangi bir kaydın içindeki “Takipleri yapılandır” yerleşik olanları açıp kapatır](/tr/help/choose-trackers); Pro ise [20'ye kadar özel takip](/tr/help/custom-trackers) ekler (ölçekler, sayılar, evet/hayır). iPhone ve Android'de [Apple Health veya Health Connect'ten günlük ölçümleri de eşitleyebilirsiniz](/tr/help/health-sync).",
+        "İstatistikler (Ayarlar'da ya da alt çubuktaki istatistik simgesiyle) üç sekmeden oluşur. Genel bakış bugünü ve haftanızı özetler; Takipler kaydettiğiniz her takibi, özel takipler dahil, seçtiğiniz aralıkta grafiğe döker, aynı gün ya da ertesi gün [daha iyi ya da daha kötü bir ruh haliyle neyin birlikte görüldüğünü gösterir](/tr/help/what-moves-mood) ve bir dokunuşla takibin kendi sayfasını açar; Yazma ise kelimelerinizi ve notlarınızı kapsar. Bir ilaç, uyum takvimini açar. Dışa aktarımlar cihazınızda üretilir: “JSON indir” ücretsizdir, Pro ise randevuya götürebileceğiniz [bir “Doktor PDF'i”](/tr/help/doctor-pdf), seçtiğiniz sohbet botu için [kopyalamaya hazır bir yapay zekâ istemi](/tr/help/ai-prompt), karşılaştırmaları ve [haftanın özetini](/tr/help/week-in-review) ekler. Takip verisi şifreli kaydın içinde durur, yani [kendi saklama modunda sunucu bunları açacak hiçbir şey tutmaz](/tr/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "PrivacyNotes için bir tarayıcı uzantısı var mı?",
       "a": [
-        "Evet, bilgisayarda Chromium ve Firefox tabanlı tarayıcılar için var ve ücretsiz. Okuduğunuz sayfayı ana metni ve görselleriyle not olarak ya da yer imi olarak kaydeder, kendi yeni notunuzu yazar; bulunduğunuz site için giriş bilgilerini, kartları, SSH anahtarlarını ve yer imlerini de gösterebilir. Bir değeri tek tıklamayla kopyalayın ya da Doldur'u seçin (veya Mac'te Control+Shift+L, diğer sistemlerde Alt+Shift+L tuşlarına basın); uzantı o sitenin giriş bilgisini sayfaya yazar. Formları kendiliğinden asla doldurmaz.",
+        "Evet, bilgisayarda Chromium ve Firefox tabanlı tarayıcılar için var ve ücretsiz. Okuduğunuz sayfayı not olarak ya da yer imi olarak kaydeder, kendi yeni notunuzu yazar; bulunduğunuz site için giriş bilgilerini, kartları, kimlikleri, SSH anahtarlarını ve yer imlerini de gösterir. Giriş alanındaki menüden bir giriş bilgisi seçin, bir değeri tek tıklamayla kopyalayın ya da **Otomatik doldur**'u seçin (Mac'te Control+Shift+L, diğer sistemlerde Alt+Shift+L). Ayarlarındaki \"Sayfa yüklenince otomatik doldur\" sayfa açılırken doldurur; varsayılan olarak kapalıdır.",
         "Ayarlar > İndirmeler > Tarayıcı uzantısı bölümünü açın, uzantıyı tarayıcınızın mağazasından ekleyin, neler yapabileceğini seçin, ardından Kod oluştur'u seçin. Tek kullanımlık kodu kopyalayıp uzantıya yapıştırın. Uzantıyı kaldırmak için aynı sayfada Tarayıcı uzantıları altında yanındaki Kaldır'ı seçin. Bir uzantı cihaz yuvalarınızdan birini kullanmaz. Ücretsiz bir hesap bir tarayıcı bağlar; Pro 10 taneye kadar bağlar. [Notlarınızı nasıl güvende tuttuğu](/tr/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Tarayıcı uzantısı notlarımı okuyabilir mi?",
       "a": [
         "Hayır. Uzantı notlarınızı açan anahtara hiçbir zaman sahip olmaz. Her kırpmayı tarayıcınızdan çıkmadan önce kilitler ve uygulamalarınızdan biri onu bir sonraki eşitlemede nota dönüştürür.",
-        "Giriş bilgilerini açarsanız uzantı giriş bilgilerinizi ve bunlarda kayıtlı geçiş anahtarlarını, kartlarınızı, SSH anahtarlarınızın herkese açık yarısını, yer imlerinizi ve kilidi açık etiket ile klasör adlarınızı (klasör adları Pro'da) görür; bir notun metnini ve bir SSH özel anahtarını asla görmez. Bunlar, uzantı için belirlediğiniz ve uygulamanınkinden ayrı olan bir PIN veya geçiş koduyla korunur. 30 gün içinde 10 yanlış denemeden sonra tarayıcının bağlantısı kesilir, böylece tarayıcınızın bir kopyası tahmin yoluyla açılamaz. Giriş bilgileri, bilgisayarda uzantıda seçtiğiniz süre boyunca klavye veya fare girişi olmadığında (değiştirmezseniz 15 dakika), en geç 7 gün sonra ve tarayıcı kapanınca her zaman kilitlenir. Ayrıntılar [tehdit modelimizde](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md) yer alır."
+        "Giriş bilgilerini açarsanız uzantı giriş bilgilerinizi ve geçiş anahtarlarınızı, kartlarınızı, Sosyal Güvenlik, pasaport ve ehliyet numaralarıyla kimliklerinizi, SSH anahtarlarınızın herkese açık yarısını, yer imlerinizi ve kilidi açık etiket ile klasör adlarınızı (klasör adları Pro'da) görür; bir notun metnini ve bir SSH özel anahtarını asla görmez. Bunlar, uzantı için belirlediğiniz ve uygulamanınkinden ayrı olan bir PIN veya geçiş koduyla korunur. 30 gün içinde 10 yanlış denemeden sonra tarayıcının bağlantısı kesilir, böylece tarayıcınızın bir kopyası tahmin yoluyla açılamaz. Giriş bilgileri, bilgisayarda seçtiğiniz süre boyunca klavye veya fare girişi olmadığında (değiştirmezseniz 15 dakika), en geç 7 gün sonra ve tarayıcı kapanınca her zaman kilitlenir. Ayrıntılar [tehdit modelimizde](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md) yer alır."
       ]
     },
     "contacts": {
@@ -676,16 +791,23 @@
     "protect-section": {
       "q": "PIN'imle yalnızca Kasa'yı veya başka bir bölümü kilitleyebilir miyim?",
       "a": [
-        "Evet, üstelik ücretsiz. Kenar çubuğunda Kasa'ya sağ tıklayın ya da telefonda üzerine uzun basın ve **Kasa bölümünü koru** seçeneğini seçin. Notlar, Görevler, Çizimler, Dosyalar, Günlükler, Takvim, Kişiler, Yer imleri ve Çöp kutusu da aynı şekilde çalışır. Henüz bir PIN'iniz yoksa uygulama önce bir tane oluşturmanızı ister. Bölümü PIN'inizle veya [biyometrik kilit açma](/tr/help/biometric-unlock) ile açarsınız.",
+        "Evet, üstelik ücretsiz. Kenar çubuğunda Kasa'ya sağ tıklayın ya da telefonda üzerine uzun basın ve **Kasa bölümünü koru** seçeneğini seçin. Notlar, Görevler, [Tuval](/tr/help/canvas), Dosyalar, Günlükler, Takvim, Kişiler, Yer imleri ve Çöp kutusu da aynı şekilde çalışır. Henüz bir PIN'iniz yoksa uygulama önce bir tane belirlemenizi ister. Bölümü PIN'inizle veya [biyometrik kilit açma](/tr/help/biometric-unlock) ile açarsınız.",
         "Bir bölüm kilitliyken öğeleri başka hiçbir yerde de görünmez: Tümü, Ana sayfa, arama veya Çöp kutusu dahil. Tek bir kilit açma, tüm korumalı bölümleri ve [tüm korumalı notları](/tr/help/locked-vs-protected) Ayarlar > Güvenlik > Kilit > \"PIN'i şu süreden sonra yeniden iste\" bölümünde belirlediğiniz süre boyunca açar. Bir bölümü daha erken kilitlemek için adının yanındaki açık kilide tıklayın ya da menüsünden **Şimdi kilitle** seçeneğini seçin.",
-        "[Tarayıcı uzantısının](/tr/help/browser-extension-security) kendi kilit açma yöntemi vardır, bu yüzden giriş bilgilerinizi doldurmaya devam eder. Kilitli bir bölümden sildiğiniz öğeler yine [çöp kutusunun otomatik silme](/tr/help/trash-auto-delete) kuralına uyar ve Çöp kutusundaki **Boşalt** önce PIN'inizi ister."
+        "[Tarayıcı uzantısının](/tr/help/browser-extension-security) kendi kilit açma yöntemi vardır, bu yüzden giriş bilgilerinizi doldurmaya devam eder. Kilitli bir bölümden sildiğiniz öğeler yine [Çöp kutusunun otomatik silme](/tr/help/trash-auto-delete) kuralına uyar ve Çöp kutusundaki **Boşalt** önce PIN'inizi ister."
       ]
     },
     "lock-reload": {
       "q": "PrivacyNotes kilitlenince sayfa neden yeniden yükleniyor?",
       "a": [
-        "Çünkü kilitli bir uygulama notlarınızı yeniden yükleme sayesinde bırakır. Uygulama kilidi açıkken kilitlemek son düzenlemenizi kaydeder, sonra uygulamayı kilit ekranının arkasında yeniden başlatır; böylece kilitli uygulama kurtarma ifadenizi, anahtarlarını ya da açık olan notlarınızı artık bellekte tutmaz. Bu, **Uygulamayı kilitle** seçeneğini seçtiğinizde ve uygulama Ayarlar > Güvenlik > Kilit altındaki \"Şu süreden sonra yeniden kilitle\" ayarında belirlediğiniz süre dolunca kendiliğinden kilitlendiğinde olur.",
+        "Çünkü kilitli bir uygulama notlarınızı yeniden yükleme sayesinde bırakır. [Uygulama kilidi](/tr/help/app-lock) açıkken kilitlemek son düzenlemenizi kaydeder, sonra uygulamayı kilit ekranının arkasında yeniden başlatır; böylece kilitli uygulama kurtarma ifadenizi, anahtarlarını ya da açık olan notlarınızı artık tutmaz. Bu, **Uygulamayı kilitle** seçeneğini seçtiğinizde ve uygulama Ayarlar > Güvenlik > Kilit altındaki \"Şu süreden sonra yeniden kilitle\" ayarında belirlediğiniz süre dolunca kendiliğinden kilitlendiğinde olur.",
         "Kilidi her zamanki gibi PIN'iniz, geçiş kodunuz ya da [biyometrik kilit açma](/tr/help/biometric-unlock) ile açın; açık olan not geri gelir. Yazdığınız hiçbir şey kaybolmaz. [Hatırlatıcılar](/tr/help/reminders) uygulama kilitliyken de çalar, \"Hatırlatıcı\" ve saatle birlikte."
+      ]
+    },
+    "duress-pin": {
+      "q": "Zorla açtırılırsam uygulamayı silen bir acil durum PIN'i belirleyebilir miyim?",
+      "a": [
+        "Evet. Acil durum PIN'i, gerçek PIN'iniz yerine verdiğiniz ikinci bir PIN'dir. Kilit ekranında veya korumalı bir notta girildiğinde sessizce oturumunuzu kapatır ve PrivacyNotes verilerini bu cihazdan kaldırır. Eşitlenen notlarınız sunucuda kalır ve daha sonra kurtarma ifadenizle ya da girişinizle oturum açtığınızda geri gelir. Ücretsizdir; PIN yerine geçiş kodu kullanıyorsanız adı acil durum geçiş kodudur.",
+        "Önce bir PIN veya geçiş kodu belirleyin, sonra Ayarlar > Güvenlik > PIN bölümünü açıp \"Acil durum PIN'i oluştur\" seçeneğini seçin. Belirlediğiniz cihaza aittir; notlarınızın geri gelebilmesi için eşitlemenin açık olmasını ve giriş yaparken \"Bu cihaza güven\" seçeneğini gerektirir. Ayarlar > Güvenlik > Kilit bölümünde \"Uygulamayı kilitle\" seçeneğini açın ki [kilit ekranı](/tr/help/app-lock) her açılışta sorsun ve biyometrik kilit açmayı kapatın, çünkü parmak izi ya da yüz uygulamayı acil durum PIN'i olmadan açar."
       ]
     },
     "passkey-unlock": {
@@ -731,8 +853,8 @@
     "lost-device": {
       "q": "Bir cihazımı kaybettim. Notlarımı nasıl korurum?",
       "a": [
-        "Giriş yapmış herhangi bir cihazdan Ayarlar > Hesap > “Kayıtlı cihazlar”ı açın ve [kayıp olanı kaldırın](/tr/help/remove-device). O cihaz bir sonraki kez çevrimiçi olduğunda, sonraki kullanımından itibaren yaklaşık bir dakika içinde oturumu kapatılır ve yerel verisi silinir. Gittiğini teyit edebilmeniz için 72 saat boyunca “Son kaldırılanlar” altında listelenir.",
-        "Taşınabilir her şeyde uygulama kilidini (PIN veya biyometri) açın ve işletim sisteminizin ekran kilidini açık bırakın. Bir cihaz, bir sonraki bağlanışında silinir; o ana kadar kaybolan telefon ile notlarınız arasında duran şey bu yerel kapılardır. Asıl anahtar ifadedir: kurtarma ifadenizi elinde tutan herkes yeniden giriş yapabilir. İfadenin kendisinin sızdığından şüpheleniyorsanız bunun yerine [ifade sızıntısı el kitabını](/tr/help/phrase-compromised) izleyin."
+        "Giriş yapmış herhangi bir cihazdan Ayarlar > Hesap > \"Kayıtlı cihazlar\" bölümünü açın ve [kayıp olanı kaldırın](/tr/help/remove-device). O cihaz bir sonraki kez çevrimiçi olduğunda, sonraki kullanımından itibaren yaklaşık bir dakika içinde oturumu kapatılır ve yerel verisi silinir. Gittiğini doğrulayabilmeniz için 72 saat boyunca \"Son kaldırılanlar\" altında listelenir.",
+        "Taşınabilir her cihazda [uygulama kilidini](/tr/help/app-lock) (PIN veya biyometri) açın ve işletim sisteminizin ekran kilidini açık bırakın. Bir cihaz, bir sonraki bağlanışında silinir; o ana kadar kaybolan telefon ile notlarınız arasında duran şey bu yerel kapılardır. Asıl anahtar ifadedir: onu elinde tutan herkes yeniden giriş yapabilir. İfadenin kendisinin sızdığından şüpheleniyorsanız bunun yerine [ifade sızıntısı el kitabını](/tr/help/phrase-compromised) izleyin."
       ]
     },
     "own-storage-lost-device": {
@@ -759,9 +881,9 @@
     "backup-strategy": {
       "q": "Notlarımı yedeklemenin en iyi yolu nedir?",
       "a": [
-        "Ayarlar > Yedekleme > Otomatik altından otomatik yedeklemeyi açın. Bir klasör ve sıklık seçin; PrivacyNotes oraya kendiliğinden yeni bir “Her şey, şifreli (.pnbackupz)” dosyası yazar: notlar, günlükler, kasa ögeleri, görevler, görseller, ses ve dosyalar. Ücretsizdir ve [işleyişi şöyledir](/tr/help/automatic-backups).",
-        "Bulut sürücünüzün ya da NAS'ınızın eşitlediği bir klasör seçerseniz kopya cihazınızın dışına da çıkar. Dosya ifade anahtarınızla şifrelidir, yani [bulut klasöründe güvendedir](/tr/help/backup-cloud-folder). Elle tek bir kopya almak için Ayarlar > Yedekleme > Manuel > “Her şey, şifreli (.pnbackupz)” yolunu kullanın.",
-        "Bir gün [yeni bir ifadeye geçerseniz](/tr/help/phrase-compromised) diye bir de “Her şey, şifresiz (.zip)” tutun: her kasaya geri yüklenir, bu yüzden güvendiğiniz bir yerde saklayın. [Eşitleme bir yedek değildir](/tr/help/sync-not-backup), çünkü bir silmeyi her cihaza kopyalar."
+        "Ayarlar > Yedekleme > Otomatik altından otomatik yedeklemeyi açın. Bir klasör ve sıklık seçin; PrivacyNotes oraya kendiliğinden yeni bir \"Her şey, şifreli (.pnbackupz)\" dosyası yazar: notlar, günlükler, kasa öğeleri, görevler, görseller, ses ve dosyalar. Ücretsizdir ve [işleyişi şöyledir](/tr/help/automatic-backups).",
+        "Bulut sürücünüzün ya da NAS'ınızın eşitlediği bir klasör seçerseniz kopya cihazınızın dışına da çıkar. Dosya ifade anahtarınızla şifrelidir, yani [bulut klasöründe güvendedir](/tr/help/backup-cloud-folder). Elle tek bir kopya almak için Ayarlar > Yedekleme > Manuel > \"Her şey, şifreli (.pnbackupz)\" yolunu kullanın.",
+        "[İfadenizi değiştirmeden](/tr/help/phrase-compromised) önce alınmış bir yedek, değişiklikten sonra da ek bir adım olmadan geri yüklenir. [Eşitleme bir yedek değildir](/tr/help/sync-not-backup), çünkü bir silmeyi her cihaza kopyalar."
       ]
     },
     "automatic-backups": {
@@ -809,8 +931,8 @@
     "backup-without-phrase": {
       "q": "Biri kurtarma ifadem olmadan yedek dosyamı açabilir mi?",
       "a": [
-        "Hayır, şifreli olanı açamaz. “Her şey, şifreli (.pnbackupz)” ya da “Yalnızca metin, şifreli (.pnbackup)” dosyası ifade anahtarınızla şifrelidir, bu yüzden [yalnızca hesabınızda açılır](/tr/help/backup-lost-phrase). Dosyayı bulan biri adını, boyutunu ve tarihini görür, içinde ise hiçbir şey göremez.",
-        "Ayarlar > Yedekleme > Manuel bölümünden alınan “Her şey, şifresiz (.zip)” bunun istisnasıdır: ifade gerekmeden her bilgisayarda açılır. Otomatik yedekler bu türü asla üretmez ([nedeni](/tr/help/backup-unencrypted))."
+        "Hayır, şifreli olanı açamaz. \"Her şey, şifreli (.pnbackupz)\" ya da \"Yalnızca metin, şifreli (.pnbackup)\" dosyası ifade anahtarınızla şifrelidir, bu yüzden [yalnızca kurtarma ifadenizle açılır](/tr/help/backup-lost-phrase). Dosyayı bulan biri adını, boyutunu ve tarihini görür, içinde ise hiçbir şey göremez.",
+        "Ayarlar > Yedekleme > Manuel bölümünden alınan \"Her şey, şifresiz (.zip)\" bunun istisnasıdır: ifade gerekmeden her bilgisayarda açılır. Otomatik yedekler bu türü asla üretmez ([nedeni](/tr/help/backup-unencrypted))."
       ]
     },
     "backup-unencrypted": {
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Otomatik bir yedeği yeni bir cihazda nasıl geri yüklerim?",
       "a": [
-        "Yeni cihazda aynı kurtarma ifadesiyle ya da aynı Google, Apple veya GitHub girişiyle giriş yapın ve alt bilgi “Eşitlendi” diyene kadar bekleyin. Notlarınızın çoğu o noktada eşitleme yoluyla zaten geri gelmiştir.",
-        "Sonra Ayarlar > Yedekleme > Geri yükle'yi açın, “Şifreli yedek (.pnbackup, .pnbackupz)”i seçin ve [yedek klasörünüzdeki](/tr/help/automatic-backups) en yeni dosyayı seçin. Geri yükleme hesapta eksik olanı ekler ve zaten var olanı korur ([geri yükleme nasıl çalışır](/tr/help/restore-backup)). Şifreli bir yedek yalnızca onu oluşturan hesapta açılır."
+        "Yeni cihazda aynı kurtarma ifadesiyle ya da aynı Google, Apple veya GitHub girişiyle giriş yapın ve [altbilgi \"Eşitlendi\" diyene](/tr/help/sync-status) kadar bekleyin. Notlarınızın çoğu o noktada eşitleme yoluyla zaten geri gelmiştir.",
+        "Sonra Ayarlar > Yedekleme > Geri yükle bölümünü açın, \"Şifreli yedek (.pnbackup, .pnbackupz)\" seçeneğini seçin ve [yedek klasörünüzdeki](/tr/help/automatic-backups) en yeni dosyayı seçin. Geri yükleme hesapta eksik olanı ekler ve zaten var olanı korur ([geri yükleme nasıl çalışır](/tr/help/restore-backup)). Başka bir hesaptan alınmış bir yedek önce o hesabın kurtarma ifadesini ister."
       ]
     },
     "restore-own-storage": {
@@ -873,15 +995,15 @@
     "backup-lost-phrase": {
       "q": "Kurtarma ifademi kaybettim. Yedeklerim yine de işime yarar mı?",
       "a": [
-        "Hayır, kimse sizi yeniden giriş yaptıramıyorsa yaramaz. Şifreli bir yedek yalnızca ifade anahtarınızla açılır; kendi saklamada ve ifade yokken kimse onu açamaz, biz de açamayız. Google, Apple ya da GitHub ile kaydolurken anahtarınızı bizde saklamamıza izin verdiyseniz o girişle giriş yapın, yedekleriniz eskisi gibi açılır ([kaybolan ifade](/tr/help/lost-phrase)).",
-        "Elle alınmış \"Her şey, şifresiz (.zip)\", yeni bir hesaba geri yüklenen tek dosyadır, çünkü ifade gerektirmez. En iyi çözüm on saniye sürer: kurtarma ifadenizi bugün kâğıtta ya da ayrı bir parola yöneticisinde saklayın."
+        "Hayır, kimse sizi yeniden giriş yaptıramıyorsa olmaz. Şifreli bir yedek yalnızca ifade anahtarınızla açılır; kendi saklamada ve ifade yokken kimse onu açamaz, biz de açamayız. Google, Apple ya da GitHub ile kaydolurken anahtarınızı bizde saklamamıza izin verdiyseniz o girişle giriş yapın, yedekleriniz eskisi gibi açılır ([kaybolan ifade](/tr/help/lost-phrase)).",
+        "Elle alınmış bir \"Her şey, şifresiz (.zip)\", ifadeniz olmadan geri yüklenen tek dosyadır. En iyi çözüm on saniye sürer: kurtarma ifadenizi bugün kâğıtta ya da ayrı bir parola yöneticisinde saklayın."
       ]
     },
     "restore-backup": {
       "q": "Bir yedeği nasıl geri yüklerim?",
       "a": [
-        "Ayarlar > Yedekleme > Geri yükle bölümünü açın ve elinizdeki biçimi seçin. \"Tam yedek (.zip)\" [dışa aktarmanın tamamını](/tr/help/export) alır: notlar, günlükler, kasa ögeleri, görevler, görseller, ses ve dosyalar. \"Şifreli yedek (.pnbackup, .pnbackupz)\" iki şifreli dışa aktarmayı da alır. Dosyanız cihazınızda okunup çözülür ve geri yükleme her planda ücretsizdir.",
-        "Geri yükleme notları kimliklerine göre eşleştirir. Zaten sahip olduğunuz bir not yalnızca yedekteki kopya daha yeniyse güncellenir, çöp kutusundaki bir not oradan geri alınır, sizde olmayan bir not bir kez eklenir ve aynı dosyayı yeniden geri yüklemek, arada geri yüklenmiş bir notu düzenlemediyseniz hiçbir şeyi değiştirmez; düzenlediyseniz eski kopya düzenlemenizin yanına geri gelir. Bizim kimliklerimizi taşımayan bir dosya, yani başka bir uygulamadan ya da bu uygulamanın eski bir sürümüyle alınmış bir yedekten gelen dosya, notlarını her seferinde yeni not olarak ekler. Her iki şifreli biçim de yalnızca onları oluşturan hesapta açılır, çünkü o hesabın ifade anahtarıyla şifrelenmiştir; .zip ise her kasaya girer ([hangi yedeği almalı](/tr/help/backup-strategy))."
+        "Ayarlar > Yedekleme > Geri yükle bölümünü açın ve elinizdeki biçimi seçin. \"Tam yedek (.zip)\" [dışa aktarmanın tamamını](/tr/help/export) alır: notlar, günlükler, kasa öğeleri, görevler, görseller, ses ve dosyalar. \"Şifreli yedek (.pnbackup, .pnbackupz)\" iki şifreli dışa aktarmayı da alır. Dosyanız cihazınızda okunup çözülür ve geri yükleme her planda ücretsizdir.",
+        "Geri yükleme notları kimliklerine göre eşleştirir. Zaten sahip olduğunuz bir not yalnızca yedekteki kopya daha yeniyse güncellenir, çöp kutusundaki bir not oradan geri çıkar, sizde olmayan bir not bir kez eklenir ve aynı dosyayı yeniden geri yüklemek, arada geri yüklenmiş bir notu düzenlemediyseniz hiçbir şeyi değiştirmez; düzenlediyseniz eski kopya düzenlemenizin yanına geri gelir. Bizim kimliklerimizi taşımayan bir dosya, yani başka bir uygulamadan ya da bu uygulamanın eski bir sürümüyle alınmış bir yedekten gelen dosya, notlarını her seferinde yeni not olarak ekler. Başka bir hesaptan alınmış şifreli bir yedek önce o hesabın kurtarma ifadesini ister; .zip ise ifade olmadan her kasaya geri yüklenir ([hangi yedeği almalı](/tr/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,15 +1030,15 @@
     "upload-failed": {
       "q": "Dosya yüklemem neden başarısız oldu?",
       "a": [
-        "Hata, hangi tavana çarptığınızı söyler. Dosya başına: Ücretsizde 5 MB, Pro'da 50 MB, [herhangi bir depolama eklentisiyle 100 MB](/tr/help/storage-addons). Toplamda: eşitlediğiniz her şey hesabınızın depolamasına sığmalıdır (Ücretsizde 50 MB, Pro'da 1 GB, eklentilerle daha fazlası), yani dolu bir kota, dosya küçük olsa bile yüklemeyi başarısız kılar. Her dosya türü kabul edilir.",
+        "Hata, hangi tavana çarptığınızı söyler. Dosya başına: Ücretsizde 5 MB, Pro'da masaüstü ve mobil uygulamalarda 5 GB'a, tarayıcıda 2 GB'a kadar (WebDAV ile kendi depolamanızda 100 MB). Toplamda: eşitlediğiniz her şey hesabınızın depolamasına sığmalıdır (Ücretsizde 50 MB, Pro'da 1 GB, [eklentilerle daha fazlası](/tr/help/storage-addons)), yani dolu bir kota, dosya küçük olsa bile yüklemeyi başarısız kılar. Her dosya türü kabul edilir.",
         "Dosyalar görünümündeki ya da Ayarlar > Depolama altındaki depolama çubuğunu kontrol edin, sonra en ucuz çözümü seçin: [yer açın](/tr/help/storage-usage), yükseltin ya da dosyayı küçültün (telefon fotoğrafları çoğu zaman birkaç MB'lık orijinallerdir; [sıkıştırılmış bir JPEG](/tr/help/image-quality) bunun küçük bir kesridir). Bağlantı olmadığı için başarısız olan bir yükleme kaybolmaz, bekletilir: dosya bu cihazda kalır ve tekrar çevrimiçi olduğunuzda kendiliğinden yüklenir; o zamana kadar Ayarlar > ID & Sync onu bekleyen olarak sayar."
       ]
     },
     "trash-auto-delete": {
       "q": "Notlar çöp kutumdan neden kayboldu?",
       "a": [
-        "[Çöp kutusu bir arşiv değildir](/tr/help/archive): varsayılan olarak içindeki her şey 30 gün sonra kalıcı olarak silinir. Bu seçenek, Çöp kutusu görünümünün kendisinde “30 gün sonra otomatik olarak sil” etiketiyle duruyor - çöpün sonsuza dek kalmasını istiyorsanız oradan kapatın; ayar tüm cihazlarınıza eşitlenir. Temizlik uygulama açıldığında cihazınızda çalışır, çünkü sunucu hangi şifreli notların çöpte olduğunu göremez.",
-        "Kalıcı silme gerçekten gitti demektir: hiçbir cihaz ve bizim tarafımızda hiç kimse onu geri getiremez, [yalnızca daha önce aldığınız bir yedek](/tr/help/backup-strategy) getirebilir. Çöp kutusunu “belki bir gün” yığını olarak kullanıyorsanız otomatik silmeyi kapatın ya da notları 30. günden önce geri yükleyin. O zamana kadar çöpteki notlar [depolamanızdan](/tr/help/storage-usage) düşmeye devam eder - aynı görünümdeki “Boşalt” o yeri anında serbest bırakır."
+        "[Çöp kutusu bir arşiv değildir](/tr/help/archive): varsayılan olarak içindeki her şey 30 gün sonra kalıcı olarak silinir. Anahtar, Çöp kutusu görünümünün kendisinde \"30 gün sonra otomatik olarak sil\" etiketiyle durur - çöp kutusunun sonsuza dek tutulmasını istiyorsanız oradan kapatın; ayar tüm cihazlarınıza eşitlenir. Temizlik uygulama açıldığında cihazınızda çalışır, çünkü sunucu hangi şifreli notların çöp kutusunda olduğunu göremez.",
+        "Kalıcı olarak silinmek gitmek demektir: hiçbir cihaz ve bizim tarafımızda hiç kimse onu geri getiremez, [yalnızca daha önce aldığınız bir yedek](/tr/help/backup-strategy) getirebilir. Çöp kutusunu \"belki bir gün\" yığını olarak kullanıyorsanız otomatik silmeyi kapatın ya da [notları geri yükleyin](/tr/help/restore-from-trash) 30. günden önce. O zamana kadar çöp kutusundaki notlar [depolamanızdan](/tr/help/storage-usage) düşmeye devam eder - aynı görünümdeki \"Boşalt\" o yeri anında serbest bırakır."
       ]
     },
     "dead-mans-switch": {
@@ -937,8 +1059,8 @@
     "leaving": {
       "q": "PrivacyNotes'tan tamamen nasıl ayrılırım?",
       "a": [
-        "[Önce dışa aktarın](/tr/help/export), sonra silin - ikisi de kendi elinizde. İki sayfa her çıkış yolunu kapsar. Ayarlar > Yedekleme > Manuel altında tam bir kopya için “Her şey, şifresiz (.zip)” var. Ayarlar > Aktarım > Dışa aktar altında bir sonraki not uygulamanız için Markdown biçiminde “Yalnızca notlar (.zip)” ve HTML arşivi, bir sonraki parola yöneticiniz için de Bitwarden uyumlu biçimde “Kasa öğeleri (.json)” var. Dışa aktarımlar cihazınızda üretilir.",
-        "Sonra Ayarlar > Hesap > “Hesabı ve verileri sil...”: DELETE yazın; eşitlenen notlarınız, dosyalarınız, cihazlarınız, ayarlarınız ve hesabın kendisi kalıcı olarak kaldırılır. Bir depolama aboneliğinin kayıtları ve asgari bir güvenlik tanımlayıcısı kalır; silmeden önce alınan yedeklerin süresi yedi gün sonra, dosyaların şifreli kopyalarınınki en geç 30 gün sonra dolar ([ayrıntılar](/tr/help/delete-account)). [Etkin bir depolama eklentisinin önce iptal edilmesi gerekir](/tr/help/manage-storage-addon), Ayarlar > Depolama altından. Karanlık arayüz oyunları yok, geri kazanma e-postası yok - verileriniz sizindir, çıkarken de."
+        "[Önce dışa aktarın](/tr/help/export), sonra silin - ikisi de kendi elinizde. İki sayfa her çıkış yolunu kapsar. Ayarlar > Yedekleme > Manuel altında tam bir kopya için \"Her şey, şifresiz (.zip)\" var. Ayarlar > Aktarım > Dışa aktar altında bir sonraki not uygulamanız için Markdown biçiminde \"Yalnızca notlar (.zip)\" ve HTML arşivi, bir sonraki parola yöneticiniz için de Bitwarden veya Credential Exchange biçiminde \"Kasa öğeleri (.json)\" var. Dışa aktarımlar cihazınızda üretilir.",
+        "Sonra Ayarlar > Hesap > \"Hesabı ve verileri sil...\": DELETE yazın; eşitlenen notlarınız, dosyalarınız, cihazlarınız, ayarlarınız ve hesabın kendisi kalıcı olarak kaldırılır. Bir depolama aboneliğinin kayıtları ve asgari bir güvenlik tanımlayıcısı kalır; silmeden önce alınan yedeklerin süresi yedi gün sonra, dosyaların şifreli kopyalarınınki en geç 30 gün sonra dolar ([ayrıntılar](/tr/help/delete-account)). [Etkin bir depolama eklentisinin önce iptal edilmesi gerekir](/tr/help/manage-storage-addon), Ayarlar > Depolama altından. Karanlık desen yok, geri kazanma e-postası yok - verileriniz sizindir, çıkarken de."
       ]
     },
     "data-rights": {
@@ -979,10 +1101,10 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, doğrudan APK veya Google Play: hangisini indirmeli?",
+      "q": "Google Play, Zapstore, Obtainium veya APK: Android için hangisini indirmeliyim?",
       "a": [
-        "Alışılmış yolu istiyorsanız Google Play'i seçin: uygulamayı diğer uygulamalar gibi kurar ve günceller, uygulama içi satın alımların faturasını da Google keser. Uygulamanın bir Google hesabı olmadan kendini güncel tutmasını istiyorsanız [Obtainium](/tr/help/obtainium), bunun için ikinci bir uygulama çalıştırmak istemiyorsanız [doğrudan APK'yı](/tr/help/android-updates) seçin. Obtainium ve APK size aynı anahtarla imzalanmış aynı dosyayı verir, yani bu ikisi arasında istediğiniz zaman geçebilirsiniz: Obtainium daha önce elle kurduğunuz APK'yı devralır, sitedeki APK ise Obtainium'un kurduğunun üzerine kurulur. Play sürümü farklı bir anahtarla imzalanır, bu yüzden Play ile diğer ikisinden biri arasında geçiş yapmak için önce uygulamayı kaldırmanız gerekir.",
-        "Sonradan fikrinizi değiştirmek kolaydır. Önce kaldırmayı gerektiren her geçişten önce uygulamanın \"Eşitlendi\" gösterdiğini doğrulayın ve kurtarma ifadenizi ya da [başka bir cihazdan bir giriş QR kodunu](/tr/help/add-second-device) hazır bulundurun, çünkü kaldırma yerel kopyayı siler."
+        "[Zapstore](https://zapstore.dev/apps/app.privacynotes)'u öneriyoruz: uygulamayı bir Google hesabı olmadan güncel tutar ve her kurulumdan önce imzamızı denetler. Alışılmış yolu istiyorsanız Google Play'i seçin; uygulama içi satın alımların faturasını Google keser. [Obtainium](/tr/help/obtainium) de uygulamayı Google olmadan güncel tutar, bunun için ikinci bir uygulama çalıştırmak istemiyorsanız [doğrudan APK](/tr/help/android-updates) size uyar. Zapstore, Obtainium ve APK size aynı anahtarla imzalanmış aynı dosyayı verir, yani bu üçü arasında istediğiniz zaman geçebilirsiniz. Play sürümü farklı bir anahtarla imzalanır, bu yüzden Play ile diğer üçünden biri arasında geçiş yapmak için önce uygulamayı kaldırmanız gerekir.",
+        "Her iki yoldan da sonradan vazgeçmek kolaydır. Önce kaldırmayı gerektiren her geçişten önce uygulamanın \"Eşitlendi\" gösterdiğini doğrulayın ve kurtarma ifadenizi ya da [başka bir cihazdan bir giriş QR kodunu](/tr/help/add-second-device) hazır bulundurun, çünkü kaldırma yerel kopyayı siler."
       ]
     },
     "markdown-folder": {
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Alanlar nasıl çalışır?",
       "a": [
-        "Alanlar [kitaplığınızı ayrı görünümlere böler](/tr/help/organize). Kişisel ve İş her zaman hazırdır; **Ayarlar > Listeler > Alanlar** bölümünden veya kenar çubuğundaki alan menüsünde **+ Yeni alan** ile en fazla dört özel alan daha ekleyebilir (toplam altı) ve her birine kendi adını ve simgesini verebilirsiniz. **Tüm alanlar** seçildiğinde her öğe görünür; bir alan seçildiğinde listeler, takvim, etiketler ve graf o alana göre süzülür. Her cihaz kendi etkin alanını ve isteğe bağlı alan başına renk temasını tutar; başka bir alandaki bir öğenin bağlantısını açtığınızda o alana geçilir. Alanlar yalnızca bir görünüm süzgecidir: her öğe yine her cihazla eşitlenir ve her yedeğe girer.",
+        "Alanlar [kitaplığınızı ayrı görünümlere böler](/tr/help/organize). Kişisel ve İş her zaman hazırdır; **Ayarlar > Listeler > Alanlar** bölümünden veya kenar çubuğundaki alan menüsünde **+ Yeni alan** ile en fazla dört özel alan daha ekleyebilir (toplam altı) ve her birine kendi adını ve simgesini verebilirsiniz. **Tüm alanlar** seçildiğinde her öğe görünür; bir alan seçildiğinde listeler, takvim, etiketler ve [graf](/tr/help/graph-view) o alana göre süzülür. Her cihaz kendi etkin alanını ve isteğe bağlı alan başına renk temasını tutar; başka bir alandaki bir öğenin bağlantısını açtığınızda o alana geçilir. Alanlar yalnızca bir görünüm süzgecidir: her öğe yine her cihazla eşitlenir ve her yedeğe girer.",
         "En üst düzeydeki bir klasör, içindeki her şeyle birlikte tek bir alana aittir; herhangi bir klasörün veya öğenin menüsü onu başka bir etkin alana taşımanızı sağlar. Klasörde olmayan bir öğe Kişisel alana (ilk varsayılan alan) aittir; Tüm alanlar açıkken oluşturduğunuz her şey de Kişisel alana düşer. Herhangi bir ek alanı, klasörlerini veya öğelerini silmeden Ayarlar'dan gizleyebilirsiniz (o alanı yeniden açana kadar Kişisel altında görünürler) ya da her şeyi yeniden birlikte göstermek için Ayarlar > Listeler > Alanlar bölümünde **Alanlar** seçeneğini kapatabilirsiniz. Alanlar Pro gerektirir."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Ayarlar > Listeler > Kenar çubuğu ve Tümü aynı seçimi bir tablo olarak sunar, ayrıca ikinci bir seçim daha ekler. **Kenar çubuğu** sütunu kenar çubuğunun göstereceği bölümleri, **Tümü** sütunu ise Tümü listesinin hangi öğe türlerini tutacağını seçer; böylece günlük kayıtları Tümü'nden çıkarken Günlükler kenar çubuğunda kalabilir. Her iki seçim de hesabınızla birlikte diğer cihazlarınıza gelir ve ikisi de ücretsizdir. Günlükler'i tutup \"Bugün nasılsınız?\" kartını kaldırmak için kartı [günlük durum seçeneklerinden](/tr/help/daily-check-in) gizleyin."
       ]
     },
+    "home-widgets": {
+      "q": "Ana sayfamı ve widget'larını nasıl düzenlerim?",
+      "a": [
+        "Kenar çubuğunda **Ana sayfa**'ya, ardından Açık görevler, Yaklaşanlar, Son düzenlenenler, Hızlı kayıt, Bir not veya Bugün geçmişte gibi kartları bir galeriden seçmek için **Widget ekle**'ye tıklayın. **Düzenler**, tüm sayfayı hazır bir takımla (Her gün, Günlük, Planlayıcı, Yazar veya Sağlık) değiştirir ve son satırı onu sıfırlar. Her değişiklik anında kaydedilir, Ana sayfa en fazla 40 widget alır ve düzeniniz hesabınızla birlikte diğer cihazlarınıza gelir.",
+        "Bir kartı taşımak için üst kenarındaki tutamaçtan sürükleyin; fareyle alt köşesinden sürükleyerek yeniden boyutlandırın. Tutamağa tıklamak, boyutları, taşımayı ve Geri al sunan **Kaldır**'ı içeren menüsünü açar. Bir notu, etiketi veya klasörü bulunduğu yerden Ana sayfaya koymak için menüsünde **Ana sayfada göster**'i seçin. Ana sayfa ve çoğu widget ücretsizdir; galeri Pro gerektiren widget'ları işaretler."
+      ]
+    },
+    "search-notes": {
+      "q": "Tüm notlarımda bir sözcüğü veya ifadeyi nasıl ararım?",
+      "a": [
+        "Listenin üstündeki arama alanına yazın ya da oraya atlamak için / tuşuna basın. Yazdığınız her sözcük, sırası önemli olmadan, bir öğenin başlığında, metninde, etiketlerinde veya yerinde geçmelidir; büyük harfler ve aksanlar önemsizdir. Bir sözcük, onunla başlayan daha uzun sözcükleri de bulur, yani \"bahçe\" \"bahçecilik\"i bulur. Tam o ifadeyi bulmak için sözcükleri tırnak içine alın, örneğin \"kira artışı\". Tümü'nde arama her öğe türünü kapsar; bir bölümde, klasörde veya etikette yalnızca o listeyi.",
+        "En iyi eşleşmeler önce gelir ve açtığınız not sözcüklerinizi bul çubuğunda gösterir. 2026-10-14 gibi bir tarih yazmak, o güne ait öğeleri de listeler. [PIN korumalı bir not](/tr/help/locked-vs-protected) kilitliyken arama onu yalnızca başlığı ve etiketleriyle bulur. [Arama cihazınızda çalışır](/tr/help/search-local), çevrimdışı da, ve ücretsizdir. Açık tek bir notun içinde aramak için [notta bul](/tr/help/find-in-note) kullanın."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Not listemi nasıl sıralar veya gruplarım?",
+      "a": [
+        "Listenin üstünde arama alanının yanındaki **Sıralama ve görünüm seçenekleri** düğmesine tıklayın. **Sıralama ölçütü** altında Oluşturulma tarihi, Değiştirilme tarihi, Başlık veya Boyut'u seçin; yanlarındaki ASC ya da DESC düğmesi sırayı çevirir. **Gruplama ölçütü** listeyi Tarih, İlk harf veya Klasör başlıkları altında böler; bazı listeler Tür veya Web sitesi de ekler. Sabitlenmiş öğeler, sıralama ne olursa olsun her zaman en üstte kalır.",
+        "Katlamak için bir grubun başlığına tıklayın ya da **Tüm grupları daralt** için bir başlığa sağ tıklayın. Aynı paneldeki **Bir satır şunları gösterir**, her satırın neyi taşıdığını seçer; örneğin önizlemeyi, tarihi veya kapağı. Bir klasörün veya etiketin içinde **Bu klasöre özel** ya da **Bu etikete özel**, o tek listeye kendi sıralamasını, görünümünü ve düzenini verir. Sıralamanız ve gruplarınız hesabınızla birlikte diğer cihazlarınıza gelir ve hepsi ücretsizdir."
+      ]
+    },
+    "tabs": {
+      "q": "Birkaç notu sekmelerde açabilir miyim?",
+      "a": [
+        "Evet. Bir listedeki öğeye sağ tıklayıp **Sekmede aç**'ı seçin ya da Mac'te Option, Windows'ta Alt tuşuyla tıklayın veya orta tıklayın. Öğeleri açık notun üstündeki sekme şeridine sürüklemek de işe yarar. Varsayılan olarak üzerinde olduğunuz sekme, bir tarayıcı sekmesi gibi, ardından açtığınız her şeyi izler; bir sekmenin sağ tık menüsündeki **Sekmeyi sabitle** ise o sekmeyi kendi öğesinde tutar. Aynı menüde **Sekmeyi kapat**, **Diğer sekmeleri kapat** ve **Tüm sekmeleri kapat** vardır ve sabitlenmiş sekmeler hesabınızla birlikte diğer cihazlarınıza gelir.",
+        "Sekmeleri yalnızca bilerek açmak için Ayarlar > Listeler > Genel > \"Bir öğeyi açmak geçerli sekmenin yerini alır\" seçeneğini kapatın. Bu, sabitlenmemiş sekmeleri kapatır ve bundan sonra yalnızca **Sekmede aç** yeni bir sekme açar. Telefonda alt çubuktaki sekme sayacı sekmelerinizi kartlar olarak gösterir; **Not bul** ve **Yeni sekme** ile daha fazlasını ekleyebilirsiniz. Sekmeler ücretsizdir."
+      ]
+    },
     "note-links": {
       "q": "Bir notu başka bir nota nasıl bağlarım?",
       "a": [
-        "Notun herhangi bir yerine [[ yazın ve bir başlık yazmaya başlayın. Listeden bir not seçin, tıklanabilir bir not bağlantısına dönüşsün. Hiçbiri uymuyorsa \"Oluştur\"u seçin; yeni not tek adımda hem oluşturulur hem bağlanır. Araç çubuğundaki \"Başka bir nota bağlan\" düğmesi de aynı işi yapar. Bir notu bölümlerinden birinde açmak için başlıktan sonra # yazın ve istediğiniz başlığı seçin. Ana hattaki bir başlığın yanındaki bağlantı simgesi böyle bir bağlantıyı sizin için kopyalar.",
-        "Not bağlantıları notun içinde durur, yani onunla birlikte dışa aktarılır ve bir içe aktarmadan sağ çıkar: [bir Obsidian kasası bağlantılarını korur](/tr/help/import/obsidian) ve [Evernote not bağlantıları girişte dönüştürülür](/tr/help/import/evernote). Bir nota neyin işaret ettiğini bulmak için başlığını aratın: ona bağlanan her not o kelimeleri içerir."
+        "Notun herhangi bir yerine [[ yazın ve bir başlık yazmaya başlayın. Listeden bir not seçin, tıklayabileceğiniz bir not bağlantısına dönüşsün. Hiçbiri uymuyorsa \"Oluştur\"u seçin; yeni not tek adımda hem oluşturulur hem bağlanır. Araç çubuğundaki \"Başka bir nota bağlan\" düğmesi de aynı işi yapar. Bir notu bölümlerinden birinde açmak için başlıktan sonra # yazın ve başlığı seçin. Ana hat panelindeki bir başlığın yanındaki bağlantı simgesi böyle bir bağlantıyı sizin için kopyalar.",
+        "Not bağlantıları notun içinde durur, yani onunla birlikte dışa aktarılır ve bir içe aktarmayla birlikte taşınır: [bir Obsidian kasası bağlantılarını korur](/tr/help/import/obsidian) ve [Evernote not bağlantıları girişte dönüştürülür](/tr/help/import/evernote). Bir nota neyin işaret ettiğini görmek için köşesindeki **Bağlantılar**'ı açın ya da Mac'te Cmd+Shift+X, Windows ve Linux'ta Ctrl+Shift+X tuşlarına basın: **Buraya bağlantı verenler** [ona bağlanan her notu listeler](/tr/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Hangi notların bu nota bağlandığını (geri bağlantıları) nasıl görürüm?",
+      "a": [
+        "Açık bir notun köşesindeki **Bağlantılar**'a tıklayın ya da Mac'te Cmd+Shift+X, Windows ve Linux'ta Ctrl+Shift+X tuşlarına basın; notun bir bağlantısı veya önerisi olduğunda görünür. **Buraya bağlantı verenler** bu nota bağlanan her notu, **Bağlantı verilenler** ise onun bağlandığı notları, henüz oluşturulmamış olanlar dahil, listeler. Üstteki küçük bir graf aynı komşuları bir ya da iki adım uzağa kadar gösterir ve **Tam graf** [tüm haritayı](/tr/help/graph-view) açar. Bağlantılar ücretsizdir.",
+        "**Önerilen bağlantılar**, aynı konudaki ancak henüz hiçbir bağlantıyla birleşmemiş notları ekler ve nedenini söyler. Bağlantının ait olduğu yere notta tıklayın, ardından bir öneride **İmleç konumuna bağlantı ekle** ya da **Dipnot olarak bağlantı ekle**'yi seçin; **İlgisiz** o çifti önermeyi bırakır. Yalnızca bağlantıları listelemek için Ayarlar > Düzenleyici > Davranış bölümünde **Önerilen bağlantılar**'ı kapatın. Pro'ya dahil [Akıllı bağlantılar](/tr/help/no-ai) eklentisi aynı anlamdaki notları da bulur."
+      ]
+    },
+    "graph-view": {
+      "q": "Notlarımın nasıl bağlandığını gösteren bir graf görünümü var mı?",
+      "a": [
+        "Evet, ve ücretsiz. Altbilgide **Graf**'a tıklayın ya da Mac'te Cmd+Option+G, Windows ve Linux'ta Alt+Shift+G tuşlarına basın. Öğeleriniz nokta, [not bağlantılarınız](/tr/help/note-links) ise aralarındaki çizgiler olarak görünür: yakınlaştırmak için kaydırın, bir noktayı açmak için çift tıklayın ve bir noktadan diğerine sürüklerken bağlamak için Option veya Alt tuşunu basılı tutun. **Klasörleri daralt** her klasörü tek bir noktaya çevirir ve **Önerilen** henüz kurmadığınız olası bağlantıları ekler.",
+        "**Denetimler** noktaları Simge ve renk, Tür veya Merkezler'e göre renklendirir ve nelerin dahil edileceğini seçer; **Görünümler** tek dokunuşla dönmeniz için bir süzgeci ve odağı kaydeder; **Yeniden oynat** grafınızın zamanla büyümesini oynatır. **Keşfet** sekmesi önerilen köprüleri, eksik not bağlantılarını, bağlantısız öğeleri ve en büyük merkezlerinizi listeler. Graf ve Keşfet ücretsizdir; yanlarındaki **Yerler** sekmesi, konumu olan öğelerinizin bir haritası, Pro gerektirir. Açık her not kendi küçük grafını da [Bağlantılar](/tr/help/connections) içinde gösterir."
       ]
     },
     "appearance": {
       "q": "Uygulamanın görünümünü değiştirebilir miyim?",
       "a": [
-        "Evet. Ayarlar > Görünüm uygulamanın görünüşünü belirler: **Mod**, sisteminizi izleyen Otomatik ile Açık ve Koyu arasında geçiş yapar; ayrıca açık mod için bir, koyu mod için bir renk teması seçersiniz. Ayarlar > Düzenleyici nasıl yazdığınızı belirler: **Metin boyutu** beş kademelidir ve yalnızca yazma yüzeyinizi ölçekler, çevresindeki arayüz yerinde kalır; **Not yazı tipi** Sans, Serif veya Mono arasında seçim yapar, [bilgisayarınızda kurulu bir yazı tipi de olur](/tr/help/note-font); **İç içe numaralar** numaralı bir listenin içindeki numaralı listenin 1, 1, 1 mi yoksa 1.1.1 mi diye sayılacağını belirler; **Düzenleyici** ise notların Biçimlendirilmiş mi yoksa düz Markdown olarak mı açılacağına karar verir. Ayarlar > Listeler öğeleri Liste ya da Izgara olarak dizer. Masaüstü uygulamalarında Ayarlar > Görünüm altındaki **Uygulama boyutu** [pencerenin tamamını ölçekler](/tr/help/window-zoom). Alt bilgideki **Görünüm** düğmesi en sık değiştirdiğiniz ayarları ve her mod için üç favori temayı barındırır.",
-        "Renk temaları Pro gerektirir: varsayılan tema ücretsizdir, Pro ise hem açık hem koyu modda diğer temaların yanı sıra [kendi temalarınızı](/tr/help/custom-themes) da açar. [Metniniz dışındaki her şeyi gizleyen zen modu](/tr/help/zen-mode) da Pro'dadır (Cmd+Shift+F). [Araç çubuğunu](/tr/help/format-bar) üste ya da alta taşımak ücretsizdir, düğmelerini düzenlemek ise Pro'dur. Mod, seçtiğiniz renk temaları ve üç favoriniz, metin boyutu, not yazı tipi, Liste ya da Izgara ve uygulama boyutu ayarladığınız cihazda kalır. Düzenleyici modu, satır aralığı, iç içe numaralar, not renkleri ve liste ayarlarınız hesabınızla birlikte diğer cihazlarınıza gider."
+        "Evet. Ayarlar > Görünüm, görünüşü belirler: **Mod**, Açık, Koyu ve sisteminizi izleyen Otomatik arasında geçiş yapar; açık mod için bir, koyu mod için bir renk teması seçersiniz. Ayarlar > Düzenleyici nasıl yazdığınızı belirler: **Metin boyutu** beş kademelidir ve yalnızca yazınızı ölçekler, **Not yazı tipi** Sans, Serif veya Mono seçer, [ya da bilgisayarınızda kurulu bir yazı tipi](/tr/help/note-font), **İç içe numaralar** numaralı bir listenin içindeki numaralı listenin 1, 1, 1 mi yoksa 1.1.1 mi diye sayılacağını belirler, **Düzenleyici** ise notların Biçimlendirilmiş mi yoksa düz Markdown olarak mı açılacağına karar verir. Ayarlar > Listeler öğeleri Liste ya da Izgara olarak dizer. Masaüstü ve telefon uygulamalarında Ayarlar > Görünüm altındaki **Uygulama boyutu** [tüm uygulamayı ölçekler](/tr/help/window-zoom). Altbilgideki **Görünüm** düğmesi en sık değiştirdiğiniz ayarları ve her mod için üç favori temayı barındırır.",
+        "Varsayılan, Christmas Light, Christmas Dark ve New Year's Eve ücretsizdir; Pro ise diğer tüm renk temalarını, hem açık hem koyu modda, ayrıca [kendi temalarınızı](/tr/help/custom-themes) açar. [Metniniz dışındaki her şeyi gizleyen zen modu](/tr/help/zen-mode) (Cmd+Shift+F) da Pro'dur. [Araç çubuğunu](/tr/help/format-bar) üste ya da alta taşımak ücretsizdir, düğmelerini düzenlemek Pro'dur. Mod, seçtiğiniz renk temaları ve üç favoriniz, metin boyutu, not yazı tipi, Liste ya da Izgara ve Uygulama boyutu ayarladığınız cihazda kalır. Düzenleyici modu, satır aralığı, iç içe numaralar, not renkleri ve liste ayarlarınız hesabınızla birlikte diğer cihazlarınıza gider."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Evet. Ayarlar > ID & Sync bölümünü açıp \"Eşitlemeyi duraklat\"a basın. O cihaz sunucuya veri göndermeyi bırakır: notlar, ayarlar ve dosyalar dahil. Tam eskisi gibi yazmaya devam edersiniz, her şey yerelde birikir ve devam ettirdiğiniz anda hepsi sunucuya gönderilir.",
         "Duraklatma yalnızca o cihaza aittir. Diğer cihazlarınıza yolculuk etmez ve kendi kendine asla kalkmaz; çünkü notlarınızı bu cihazda tutan bir anahtarı sizden başka hiçbir şey geri almamalıdır. Bir şey bilerek çalışmaya devam eder: kaldırılan bir cihazın kaldırıldığını öğrendiği küçük sinyal. [Kayıp bir cihazın](/tr/help/lost-device) yine de kendini silmesi böyle olur.",
-        "Yeni bir hesap, kayıt sırasında \"Cihazlar arasında eşitle\" kapalı kaldığında böyle başlar; yalnızca bir ifadeyle oluşturulan hesapta varsayılan budur. Eşitlemeyi açana kadar notlarınız yalnızca o cihazda durur: cihazı kaybederseniz ya da tarayıcı verilerini temizlerseniz ne ifadeniz ne de girişiniz onları geri getirebilir, bu yüzden arada bir yedek dışa aktarın."
+        "Yeni bir hesap, kayıt sırasında \"Cihazlar arasında eşitle\" kapalı kaldığında böyle başlar; yalnızca bir ifadeyle oluşturulan hesapta varsayılan budur. Eşitlemeyi açana kadar notlarınız yalnızca o cihazda durur: cihazı kaybederseniz ya da tarayıcı verilerini temizlerseniz ne ifadeniz ne de girişiniz onları geri getirebilir, bu yüzden arada bir yedek dışa aktarın. Ayarlar > Yedekleme > Manuel altındaki elle dışa aktarmalar duraklatılmışken de her an çalışır; [otomatik yedekler](/tr/help/automatic-backups) ise cihaz ilk eşitlemesini bir kez tamamladıktan sonra çevrimdışıyken de çalışmayı sürdürür. Uygulama içi [yedek geri yükleme](/tr/help/restore-backup), eşitlenmiş notları çoğaltmamak için geçerli oturumda bir eşitleme çekmesini bekler (yalnızca [yalnızca yerel bir kasa](/tr/help/local-only) kalıcı olarak çevrimdışı geri yüklenir)."
       ]
     },
     "wifi-only": {
@@ -1080,8 +1244,15 @@
     "clear-browser-data": {
       "q": "Tarayıcı verilerimi ya da çerezleri temizlersem ne olur?",
       "a": [
-        "Web uygulaması notlarınızı tarayıcının kendi deposunda tutar; bu yüzden PrivacyNotes için site verilerini temizlemek yerel kopyayı siler ve oturumunuzu kapatır. Halihazırda eşitlenmiş olan her şey güvendedir: kurtarma ifadenizle oturum açın, geri gelir. Henüz eşitlenmemiş olan gider, çünkü onun bir kopyası bizde hiç olmadı.",
-        "Bu yüzden iki şey yapın. Bir şeyi temizlemeden önce alt bilgi çubuğunun \"Eşitlendi\" dediğinden emin olun ve ifadenizi kâğıtta ya da ayrı bir parola yöneticisinde saklayın, çünkü temizlenmiş bir tarayıcı onu sizden kibarca isteyemez. [Masaüstü ve mobil uygulamalar](/tr/help/platforms) bundan hiç etkilenmez: [kendi depoları vardır](/tr/help/data-on-disk) ve bir tarayıcı temizliği onlara asla dokunmaz."
+        "Web uygulaması notlarınızı tarayıcının kendi depolama alanında tutar; bu yüzden PrivacyNotes için site verilerini temizlemek yerel kopyayı siler ve oturumunuzu kapatır. Halihazırda eşitlenmiş olan her şey güvendedir: kurtarma ifadenizle oturum açın, geri gelir. Henüz eşitlenmemiş olan gider, çünkü onun bir kopyası bizde hiç olmadı.",
+        "Bu yüzden iki şey yapın. Bir şeyi temizlemeden önce [altbilginin \"Eşitlendi\" dediğinden](/tr/help/sync-status) emin olun ve ifadenizi kâğıtta ya da ayrı bir parola yöneticisinde saklayın, çünkü temizlenmiş bir tarayıcı onu sizden kibarca isteyemez. [Masaüstü ve mobil uygulamalar](/tr/help/platforms) bundan hiç etkilenmez: [kendi depolamaları vardır](/tr/help/data-on-disk) ve bir tarayıcı temizliği onlara asla dokunmaz."
+      ]
+    },
+    "sign-out": {
+      "q": "Çıkış yaptığımda notlarıma ne olur?",
+      "a": [
+        "Eşitlenen her şey sunucuda kalır ve yeniden giriş yaptığınızda geri gelir; yalnızca bu cihazdaki kopya gider. Ayarlar > Hesap > \"Çıkış yap\" önce bu cihazın henüz göndermediği not değişikliklerini yükler, sonra notlarınızı ve dosyalarınızı burada kaldırır. [Kurtarma ifadenizi](/tr/help/lost-phrase) veya girişinizi elinizin altında tutun, çünkü yeniden giriş yapmak için ona ihtiyacınız var.",
+        "Yüklemesi bitmemiş görseller ve dosyalar önce gönderilmez: onay penceresi bunları adıyla belirtir ve çıkış yapmak onları siler; bu yüzden \"Oturumu açık tut\" seçeneğini seçin ve bitmesini bekleyin. Notlarınızın yüklemesi bitemezse, örneğin çevrimdışıyken, uygulama \"Bazı değişiklikler henüz yüklenmedi\" diye sorar ve \"Yine de çıkış yap\" bu değişiklikleri kaybeder. Hiç eşitlenmemiş bir kasa \"Bu cihazdaki her şey silinsin mi?\" diye sorar, çünkü sunucuda kopyası yoktur: önce \"Yedek dışa aktar\" seçeneğini seçin."
       ]
     },
     "phrase-not-saved": {
@@ -1094,8 +1265,8 @@
     "shared-computer": {
       "q": "PrivacyNotes'u paylaşılan veya herkese açık bir bilgisayarda kullanabilir miyim?",
       "a": [
-        "Evet. https://use.privacynotes.app adresindeki web uygulamasını açın, kurtarma ifadenizle giriş yapın ve devam etmeden önce **Bu cihaza güven** işaretini kaldırın. Tarayıcı bu durumda oturumu yalnızca o sekmede tutar: sekmeyi veya pencereyi kapatmak çıkış yapmanızı sağlar ve bir sonraki ziyarette ifadenizin tamamı yeniden istenir. Kurulacak bir şey yok, USB belleğe taşınacak bir şey de yok.",
-        "Notlarınız bilgisayarda şifrelidir ve onları açan ifade sekmeyle birlikte gider. Uygulama kilidi ve biyometrik kilit açma orada kapalı kalır, çünkü ikisi de ifadenizin korumalı bir kopyasını cihazda tutar. Kutu yalnızca [kurtarma ifadenizle](/tr/help/lost-phrase) giriş yaptığınızda görünür: Google, Apple veya GitHub ile giriş her zaman cihaza güvenir. İşiniz bittiğinde çıkış yapın; bu, notlarınızın şifreli kopyasını da o tarayıcıdan siler. Kendi cihazlarınızda oturumun açık kalması için kutuyu işaretli bırakın."
+        "Evet. https://use.privacynotes.app adresindeki web uygulamasını açın, kurtarma ifadenizle giriş yapın ve devam etmeden önce **Bu cihaza güven** işaretini kaldırın. Tarayıcı bu durumda oturumu yalnızca o sekmede tutar: sekmeyi veya pencereyi kapatmak oturumunuzu kapatır ve bir sonraki ziyarette ifadenizin tamamı yeniden istenir. Kurulacak bir şey yok, USB belleğe taşınacak bir şey de yok.",
+        "Notlarınız bilgisayarda şifrelidir ve onları açan ifade sekmeyle birlikte gider. Uygulama kilidi ve biyometrik kilit açma orada kapalı kalır, çünkü ikisi de ifadenizin korumalı bir kopyasını cihazda tutar. Kutu yalnızca [kurtarma ifadenizle](/tr/help/lost-phrase) giriş yaptığınızda görünür: Google, Apple veya GitHub ile giriş her zaman cihaza güvenir. İşiniz bittiğinde [çıkış yapın](/tr/help/sign-out); bu, notlarınızın şifreli kopyasını da o tarayıcıdan siler. Kendi cihazlarınızda oturumun açık kalması için kutuyu işaretli bırakın."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Bir notu yazdırabilir ya da PDF olarak kaydedebilir miyim?",
       "a": [
-        "Evet. Bir nota sağ tıklayın ya da paylaşma menüsünü açın ve \"Yazdır / PDF olarak kaydet\"i seçin. Sisteminizin yazdırma penceresi açılır; oradan yazıcıya gönderebilir ya da PDF kaydedebilirsiniz. Sayfa, uygulamada hangi temayı kullanırsanız kullanın, biçimlendirmesi bozulmadan beyaz üzerine temiz basılır.",
+        "Evet. Bir nota sağ tıklayıp Dışa aktar > \"Yazdır / PDF olarak kaydet\"i seçin ya da paylaşma menüsünde **Yazdır**'ı seçin. Sisteminizin yazdırma penceresi açılır; oradan yazıcıya gönderebilir ya da PDF kaydedebilirsiniz. Sayfa, uygulamada hangi temayı kullanırsanız kullanın, biçimlendirmesi bozulmadan açık renklerle basılır: beyaz üzerine ya da notun bir arka plan rengi varsa onun açık bir sürümü üzerine.",
         "Diğer her [dışa aktarma](/tr/help/export) gibi cihazınızda üretilir, yani onu oluşturmak için hiçbir şey yüklenmez. Birden çok not için hepsini seçip HTML olarak dışa aktarın: not başına bir yazdırılabilir sayfa alırsınız. [İstatistikler altındaki \"Doktor PDF'i\"](/tr/help/doctor-pdf) bunun için yapılmış ayrı bir sağlık raporudur ve Pro gerektirir."
       ]
     },
     "note-history": {
       "q": "Bir notun eski bir sürümünü geri alabilir miyim?",
       "a": [
-        "Evet, Pro ile. Notun \"...\" menüsünü açıp \"Geçmiş\"i seçin; önceki 50 sürüme kadar gezinebilir, birini güncel notla karşılaştırabilir ve geri yükleyebilirsiniz. Geri yükleme hiçbir şey kaybetmez: güncel metin önce bir sürüm olarak kaydedilir, yani ileri geri gidebilirsiniz. Sürümler, notun kendisi gibi cihazınızda şifrelenir.",
+        "Evet, Pro ile. Notun \"...\" menüsünü açıp \"Geçmiş\"i seçin; önceki 50 sürüme kadar gezinebilir, birini güncel notla karşılaştırabilir ve geri yükleyebilirsiniz. Geri yükleme hiçbir şey kaybetmez: güncel metin önce bir sürüm olarak kaydedilir, yani ileri geri gidebilirsiniz. Bir kasa öğesinin sürümü, bir öncekinden bu yana değişen alanları işaretler. Bir sürümün yanındaki çöp kutusu onu siler, \"Tümünü sil\" ise o öğenin tüm geçmişini siler. Sürümler, notun kendisi gibi cihazınızda şifrelenir.",
         "Her sürüm, notun bir düzenlemeden önceki halidir: beş dakikalık bir aradan sonraki ilk düzenlemenizde bir sürüm, yazmaya devam ettiğiniz sürece her on dakikada bir sürüm ve 200 karakter veya daha uzun bir notun yarısından fazlasını silen bir düzenlemeden önce bir sürüm kaydedilir; son sürüm 30 saniyeden yeniyse bu sonuncusu kaydedilmez. Not geçmişi, sunucu üzerinden işleyen tek Pro özelliğidir; [demo bu yüzden bunun yerine kendi yerel kopyasını tutar](/tr/help/try-before-signup). Ayrıca her planda, silinen bir notu 30 gün tutan [çöp kutusu](/tr/help/trash-auto-delete) vardır."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Sonuç gösteren bir hücreye tıklayın; formül değiştirmeye hazır halde geri gelir. Notunuz sonucu değil formülün kendisini saklar, bu yüzden bir dışa aktarma ve diğer tüm Markdown uygulamaları `=SUM(B2:B10)` ifadesini tam yazdığınız gibi gösterir."
       ]
     },
+    "canvas": {
+      "q": "Zihin haritasını, akış şemasını veya beyaz tahtayı nasıl yaparım?",
+      "a": [
+        "Kenar çubuğunda **Tuval**'i açıp Yeni düğmesini kullanın ya da uygulamanın herhangi bir yerinde Yeni menüsünden **Zihin haritası**, **Serbest**, **Çizim** veya **Karalama**'yı seçin. Zihin haritası siz fikir ekledikçe kendini düzenler. Serbest pano bir beyaz tahtadır: kartları, yapışkan notları, kontrol listelerini, görselleri ve not yerleştirmelerini istediğiniz yere koyup birbirine bağlayın. **Çizim** bir Excalidraw eskizi açar, **Karalama** ise serbest kalem çizimi içindir. Tuval her hesapta ücretsizdir.",
+        "Tuval'deki Yeni düğmesi ayrıca Akış şeması, Karar ağacı, Organizasyon şeması, Zaman çizelgesi ve İlham panosu gibi hazır düzenlerle de başlar. **Panoya dönüştür** bir zihin haritasını Serbest panoya çevirir ve Geri al onu eski haline getirir. Kısayolları için bir tuvalde ? tuşuna basın. Paylaşma menüsü bir tuvali Görsel (.png), Vektör (.svg) veya JSON olarak, bir zihin haritasını ise Markdown olarak da dışa aktarır."
+      ]
+    },
     "gpx-tracks": {
       "q": "Bir nota GPS izleri, rotalar veya GPX dosyaları ekleyebilir miyim?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes rotayı kendi barındırdığımız haritada (`maps.privacynotes.app`) çizer ve yalnızca dosyanızda bulunan istatistikleri ve grafikleri gösterir:",
         "- Mesafe, hareket süresi ve geçen süre, ortalama ve azami tempo veya hız ile tırmanış ve iniş\n- Parkur boyunca canlı bir noktayı hareket ettirmek için üzerine gelebileceğiniz veya sürükleyebileceğiniz etkileşimli grafikler: Yükseklik, Tempo / Hız, Kalp atış hızı ve Güç\n- Tıklandığında haritada ilgili bölümü vurgulayan kilometre veya mil başına Bölümler\n- Dosyada bulunduğunda kadans, ortam sıcaklığı, kalori ve adlandırılmış ara nokta rozetleri",
         "Ayarlar > Takvim > Tarih ve saat bölümünde **Metrik (km, m, °C)** ile **İngiliz (mi, ft, °F)** arasında geçiş yapın. İzler standart Markdown kod blokları içinde saklanır ve notunuzun geri kalanıyla birlikte cihazınızda şifrelenir; istediğiniz zaman herhangi bir izi yeniden `.gpx` dosyası olarak dışa aktarabilirsiniz."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Bir nottaki görseli nasıl yeniden boyutlandırır, hizalar veya altyazı eklerim?",
+      "a": [
+        "Araç çubuğunu göstermek için görsele tıklayın veya dokunun. XS, S, M ve L boyut düğmeleri genişliğini belirler, yanlarındaki alan metin sütununun yüzde 10 ile 100'ü arasında herhangi bir genişliği alır ve bir köşeden de sürükleyebilirsiniz. Hizalama düğmeleri görseli sola, ortaya veya sağa yerleştirir, **Altyazı** ise altına bir satır metin ekler. Bağlantı düğmesi görseli bir bağlantı yapar; Mac'te Cmd, Windows ve Linux'ta Ctrl ile tıklamak onu açar.",
+        "Aynı çubuk görseli kopyalar, tam boyutta açar, indirir veya siler. **Metin**, görseldeki sözcükleri Pro'ya dahil [Görsellerdeki metin](/tr/help/ocr) ile okur; çubuktaki diğer her şey ücretsizdir. Bilgisayarda görsele sağ tıklayarak aynı eylemlere ek olarak görseli notun kapağı yapan **Kapak olarak kullan**'a ulaşırsınız."
+      ]
+    },
+    "scan-documents": {
+      "q": "Belgeleri otomatik kırpmayla tarayabilir miyim?",
+      "a": [
+        "Evet. PrivacyNotes'ta cihazınızda çalışan yerleşik bir belge tarayıcı vardır ve tarama ücretsizdir. Bir notta araç çubuğundaki **Ekle** menüsünü (ataç) açıp **Tara / OCR**'yi seçin ya da `/scan` yazın. iPhone ve iPad'de sayfayı kırpıp düzleştirmek için Apple'ın belge kamerası kullanılır; diğer cihazlarda PrivacyNotes sayfa kenarlarını kameranızdan veya fotoğraftan algılar, kırpmayı ayarlamak için bir köşeyi sürüklemenizi sağlar ve **Sayfayı kullan**'ı seçtiğinizde sayfayı düzleştirir.",
+        "Önizlemede, düzensiz ışığı süzmek ve kâğıdı beyaza doğru açmak için **Arka planı temizle**'yi açın, sonra **Görsel olarak ekle** (JPEG), **PDF olarak ekle** (tek sayfalık PDF) veya **Metin olarak ekle**'yi (Pro, [Görsellerdeki metin](/tr/help/ocr) ile) seçin. Görsellerdeki metin açıkken **Metni de ekle** taramayı ve içindeki sözcükleri birlikte ekler. Her tarama bir sayfa ekler; **Tara / OCR**'yi Ayarlar > Araç çubuğu bölümünden doğrudan araç çubuğuna sabitleyebilirsiniz."
+      ]
+    },
+    "ocr": {
+      "q": "PrivacyNotes görsellerdeki, taramalardaki veya PDF'lerdeki metni okuyabilir mi (OCR)?",
+      "a": [
+        "Evet, isteğe bağlı **Görsellerdeki metin** eklentisiyle (Pro). Ayarlar > İndirmeler > Eklentiler bölümünden açın: iOS ve macOS uygulamaları cihazınıza yerleşik Apple Vision'ı indirme olmadan kullanır; Windows, Linux, Android ve web uygulaması çevrimdışı OCR modelini bir kez indirir. Her şey cihazınızda çalışır ve bağlantı olmadan da işler; yani hiçbir şey cihazınızdan çıkmaz ([eklentiler nasıl çalışır](/tr/help/no-ai)).",
+        "Metni çıkarmak için bir nottaki herhangi bir görselde veya PDF'te **Metin**'e tıklayıp **Metni kopyala** veya **Metni nota ekle**'yi seçin ya da [bir belgeyi tararken](/tr/help/scan-documents) **Metin olarak ekle**'yi seçin. PDF'lerde PrivacyNotes önce gömülü metni okur, taranmış sayfalarda OCR çalıştırır; her seferde en fazla 50 sayfa. **Kopyala** veya **Metni nota ekle**'yi seçmeden önce tanınan metni görür ve düzenlersiniz; basılı metin en iyi sonucu verir. Bir PDF'i döndürmek, birleştirmek veya sıkıştırmak için bunun yerine [PDF'yi düzenle](/tr/help/edit-pdf) kullanın."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Bir PDF'i birleştirebilir, bölebilir, döndürebilir veya sıkıştırabilir miyim?",
+      "a": [
+        "Evet. PDF okumak her hesapta ücretsizdir, düzenlemek Pro'ya dahildir. Bir nottaki PDF'te **Düzenle**'ye, PDF görüntüleyicide **PDF'yi düzenle**'ye tıklayın ya da Dosyalar'da bir PDF'e sağ tıklayıp **PDF'yi düzenle**'yi seçin. **Sayfalar** sekmesinde döndürülecek, kaldırılacak veya yeni bir PDF'e çıkarılacak sayfaları seçin; **PDF ekle** başka bir PDF'in sayfalarını birleştirir. **Sıkıştır** dosyayı Standart, Küçük veya Çok küçük düzeyinde küçültür, **Görsele çevir** ise sayfaları JPEG veya PNG görsellerine dönüştürür.",
+        "Birkaç PDF'i tek adımda birleştirmek için Dosyalar'da iki veya daha fazlasını seçip **PDF birleştir**'i seçin. Bunun yerine iki veya daha fazla görsel seçerseniz **PDF oluştur** onları tek bir PDF'te toplar. Hepsi cihazınızda çalışır. İşiniz bitince sonucu indirin, yeni bir kopya olarak kaydedin veya nottaki PDF'in yerine koyun. Sıkıştırma sayfaları görsel olarak kaydeder, bu yüzden metinleri artık seçilemez."
       ]
     },
     "statistics": {
@@ -1289,8 +1495,8 @@
     "custom-themes": {
       "q": "Kendi renk temamı oluşturabilir miyim?",
       "a": [
-        "Evet, Pro ile. Ayarlar > Görünüm bölümünü açın ve **Yeni tema** seçeneğini seçin. Altı renk seçin (Arka plan, Kenar çubuğu, Kenarlık, Metin, Soluk metin ve Vurgu), gerisini uygulama önerir; bu sırada panelin arkasındaki uygulama temanızı siz ilerledikçe gösterir. Kontrast denetimi okunması zor her metni işaretler ve **Tümünü düzelt** önerir. Tüm denetimler geçtiğinde Kaydet kullanılabilir hale gelir.",
-        "Her tema kartındaki menüde **Kodu kopyala** bulunur; temayı herkese gönderebileceğiniz kısa bir metin kodu olarak kopyalar. **Tema kodunu yapıştır** ise size gönderilen bir kodu ekler. [Açık mod için bir tema, koyu mod için bir tema seçersiniz](/tr/help/appearance); bir kartın menüsündeki **Favori**, her moddan en fazla üç temayı alt bilgideki **Görünüm** düğmesine koyar ve oluşturduğunuz temalar tüm cihazlarınıza eşitlenir. Daha fazlasını, kendi temanızı da gönderebileceğiniz [temalar sayfasında](https://privacynotes.app/themes) bulabilirsiniz. Bir temaya geçmek için [Ninja](/tr/help/ninja) içinde adını, örneğin `frost`, yazın; hepsini görmek için `tema` yazın. Varsayılan tema ücretsizdir, diğer tüm temalar Pro gerektirir."
+        "Evet, Pro ile. Ayarlar > Görünüm bölümünü açın ve **Yeni tema** seçeneğini seçin. Altı renk seçin (Arka plan, Kenar çubuğu, Kenarlık, Metin, Soluk metin ve Vurgu), gerisini uygulama önerir; bu sırada panelin arkasındaki uygulama temanızı siz ilerledikçe gösterir. Bir kontrast denetimi okunması zor her metni işaretler ve **Tümünü düzelt** önerir. Tüm denetimler geçtiğinde Kaydet kullanılabilir hale gelir.",
+        "Her tema kartındaki menüde **Kodu kopyala** bulunur; herkese gönderebileceğiniz kısa bir metin kodudur. **Tema kodunu yapıştır** ise size gönderilen bir kodu ekler. [Açık mod için bir tema, koyu mod için bir tema seçersiniz](/tr/help/appearance); bir kartın yıldızı her moddan en fazla üç temayı altbilgideki **Görünüm** düğmesine koyar ve oluşturduğunuz temalar tüm cihazlarınıza eşitlenir. Daha fazlasını, kendi temanızı da gönderebileceğiniz [temalar sayfasında](https://privacynotes.app/themes) bulabilirsiniz. Bir temaya geçmek için [Ninja](/tr/help/ninja) içinde adını, örneğin `frost`, yazın; hepsini görmek için `tema` yazın. Varsayılan, Christmas Light, Christmas Dark ve New Year's Eve ücretsizdir, diğer tüm temalar Pro gerektirir."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Araç çubuğunda hangi düğmelerin görüneceğini seçebilir miyim?",
       "a": [
-        "Evet. Araç çubuğunun sonundaki dişli simgesine tıklayın ya da Ayarlar > Araç çubuğu bölümünü açın. Her düğmenin üç yeri vardır: **Çubukta**, **+ menüsünde** ya da **Gizli**. Bir düğmeyi taşımak için sürükleyin ya da seçeneklerini görmek için üzerine tıklayın. Gizli bir düğme [klavye kısayolu](/tr/help/keyboard-shortcuts) ve [Markdown söz dizimiyle](/tr/help/markdown-syntax) çalışmaya devam eder, yani bir düğmeyi gizlemek sizden hiçbir şey eksiltmez.",
-        "Çubuğu üste ya da alta taşımak her hesapta ücretsizdir. Düğmelerini düzenlemek Pro'ya dahildir: ücretsiz bir hesapta Ayarlar > Araç çubuğu deneyebileceğiniz bir önizleme olarak çalışır ve düzeniniz Pro'ya geçtiğinizde kaydedilir. Düzeniniz hesabınızla birlikte tüm cihazlarınıza gelir; **Varsayılanlara sıfırla** standart çubuğu geri getirir. Dokunmatik ekranda çubuk, her hesapta yana kaydırılan tek bir satırdır, böylece hiçbir düğme ikinci bir satırın arkasına saklanmaz."
+        "Evet. Araç çubuğunun sonundaki dişli simgesine tıklayın ya da Ayarlar > Araç çubuğu bölümünü açın; bu bölümün **Yazma** ve **Çizim** sekmeleri not araç çubuğunu ve çizim araç çubuğunu düzenler. Bir düğme **Çubukta**, **+ menüsünde**, **Ekle menüsünde** (görsel, dosya ve kayıt) ya da **Gizli** durur. Bir düğmeyi taşımak için sürükleyin ya da seçenekleri için tıklayın. Gizli bir düğme [klavye kısayolu](/tr/help/keyboard-shortcuts) ve [Markdown söz dizimiyle](/tr/help/markdown-syntax) çalışmaya devam eder, yani bir düğmeyi gizlemek sizden hiçbir şey eksiltmez.",
+        "Çubuğu üste ya da alta taşımak her hesapta ücretsizdir. Düğmelerini düzenlemek Pro'ya dahildir: ücretsiz bir hesapta Ayarlar > Araç çubuğu deneyebileceğiniz bir önizleme olarak çalışır ve düzeniniz Pro'ya geçtiğinizde kaydedilir. Düzeniniz hesabınızla birlikte her cihaza gelir; **Varsayılanlara sıfırla** standart çubuğu geri getirir. Dokunmatik ekranda çubuk yana kaydırılan tek bir satırdır, böylece hiçbir düğme ikinci bir satırın arkasına saklanmaz."
       ]
     },
     "ninja": {
       "q": "Cmd+K kutusu Ninja ile neler yapabilirim?",
       "a": [
-        "Ninja her öğeyi açar, yenilerini ekler ve komutları çalıştırır; hepsi tek bir kutudan. Mac'te Cmd+K, Windows ve Linux'ta Ctrl+K'ye basın (Katana için K; Cmd+P ya da Ctrl+P de çalışır) ya da kenar çubuğundaki veya liste başlığındaki **Ninja**'ya tıklayın. Notları, görevleri, etkinlikleri, günlük kayıtlarını, Kasa öğelerini, yer imlerini, kişileri, dosyaları, ayarları, etiketleri ve klasörleri bulmak için bir başlığın bir kısmını yazın. Başlıkların altında **Metnin içinde**, sözcüklerinizi taşıyan not içi satırı ya da notun konumunun adını gösterir.",
-        "Yazdığınız ilk işaret kipi belirler: `+` [düz sözcüklerle bir öğe ekler](/tr/help/ninja-quick-add), `>` bir komut çalıştırır, `#` etiketlerinizi, `/` klasörlerinizi listeler; bir metinden sonra `>>` ise [onu zaten var olan bir listeye ekler](/tr/help/ninja-add-to-list). Bir satırda Tab o öğenin menüsünü açar, Option+Enter ya da Alt+Enter öğeyi sekmede açar, Q ise kutuyu her yerden `+` yazılı olarak açar. [Eşleştirme cihazınızda olur](/tr/help/search-local) ve Ninja ücretsizdir."
+        "Ninja her öğeyi açar, yenilerini ekler ve komutları çalıştırır; hepsi tek bir kutudan. Mac'te Cmd+K, Windows ve Linux'ta Ctrl+K'ye basın (Katana için K; Cmd+P ya da Ctrl+P de çalışır) ya da kenar çubuğundaki veya liste başlığındaki **Ninja**'ya tıklayın. Notları, görevleri, etkinlikleri, günlük kayıtlarını, Kasa öğelerini, yer imlerini, kişileri, dosyaları, ayarları, etiketleri ve klasörleri bulmak için bir başlığın bir kısmını yazın. Başlıkların altında **Metnin içinde**, sözcüklerinizi taşıyan not içi satırı ya da konumunun adını gösterir.",
+        "Yazdığınız ilk işaret kipi belirler: `+` [düz sözcüklerle bir öğe ekler](/tr/help/ninja-quick-add), `>` bir komut çalıştırır, `#` etiketlerinizi, `/` klasörlerinizi listeler; bir metinden sonra `>>` ise [onu zaten var olan bir listeye ekler](/tr/help/ninja-add-to-list). Bir satırda Tab o öğenin menüsünü açar, Option+Enter ya da Alt+Enter [öğeyi sekmede açar](/tr/help/tabs), Q ise kutuyu her yerden `+` yazılı olarak açar. [Eşleştirme cihazınızda olur](/tr/help/search-local) ve Ninja ücretsizdir."
       ]
     },
     "ninja-quick-add": {
@@ -1326,34 +1532,41 @@
     "ninja-dates": {
       "q": "Ninja'ya hangi tarihleri ve saatleri yazabilirim?",
       "a": [
-        "Ninja tarihleri bir insana söyleyeceğiniz gibi okur. Tek başına bir tarih yazın, örneğin `yarın` ya da `31 Ekim`, ve ilk satır takvimi o günde açar. `+` işaretinden sonra aynı sözcükler yeni bir öğeyi zamanlar, `>>` işaretinden önce ise [bir göreve satır içi hatırlatıcı veya tekrar ekler](/tr/help/ninja-add-to-list) (saat yazmazsanız 09:00'da):",
+        "Ninja tarihleri bir insana söyleyeceğiniz gibi okur. Tek başına bir tarih yazın, örneğin `yarın` ya da `31 Ekim`, ve ilk satır takvimi o günde açar. `+` işaretinden sonra aynı sözcükler yeni bir öğeyi zamanlar, `>>` işaretinden önce ise [bir göreve tarih veya tekrar ekler](/tr/help/ninja-add-to-list):",
         "- Günler: `bu gece`, `bu cumartesi`, `öbür gün`, `3 gün sonra`, `31 Ekim`, `2026-12-24`\n- Saatler ve süreler: `öğle`, `15:00`, `09:00-17:00`, `15:00 süre 30 dk`, `süre 3 gün`\n- Aralıklar: `cuma ila pazar`, `20-25 Ekim`\n- Tekrarlar: `her hafta içi`, `iki haftada bir cuma`, `her ayın son cuması`, `20 Aralık'a kadar her cuma`, `her pazartesi 10 kez`\n- Etkinlik uyarıları: `1 saat önce`, `uyarı 1 gün ve 1 saat önce`",
-        "Rakamlarla yazılan bir tarih, Ayarlar > Takvim > Tarih ve saat altındaki **Tarih biçimi** ayarını izler, yani `5/10` ayı ya da günü sizin ayarınıza göre önce okur. Yıl yıl olarak kalır: `31 Ekim 2027` hiçbir zaman 20:27 değildir. Tarih sözcükleri uygulama dilini izler ve `ekle` sözcüğü Türkçede ve İngilizcede `+` gibi çalışır. Başka bir uygulamanın sembol kısayollarını mı tercih ediyorsunuz? [Desteklenen hızlı ekleme söz dizimine](/tr/help/ninja-short-syntax) bakın. [Ninja ücretsizdir](/tr/help/ninja) ve [hatırlatıcılar Pro ile çalar](/tr/help/reminders)."
+        "Rakamlarla yazılan bir tarih, Ayarlar > Takvim > Tarih ve saat altındaki **Tarih biçimi** ayarını izler, yani `12/24` ayı ya da günü sizin ayarınıza göre önce okur. Yıl yıl olarak kalır: `31 Ekim 2027` hiçbir zaman 20:27 değildir. Tarih sözcükleri uygulama dilini izler ve `ekle` sözcüğü Türkçede ve İngilizcede `+` gibi çalışır. Başka bir uygulamanın sembol kısayollarını mı tercih ediyorsunuz? [Desteklenen hızlı ekleme söz dizimine](/tr/help/ninja-short-syntax) bakın. [Ninja ücretsizdir](/tr/help/ninja) ve [hatırlatıcılar Pro ile çalar](/tr/help/reminders)."
       ]
     },
     "ninja-short-syntax": {
       "q": "Ninja, Todoist, Super Productivity, TickTick veya diğer uygulamaların hızlı ekleme söz dizimini anlar mı?",
       "a": [
-        "Evet - ve bunların hiçbirini ezberlemeniz gerekmez. Ninja, öğrenilecek sıfır söz dizimiyle kendi dilinizdeki doğal ve sade kelimeleri anlamak üzere yapılmıştır. Yine de parmaklarınız başka bir uygulamanın kısayollarına zaten alışkınsa Ninja (`Cmd+K` veya `Q`), `>>` ile listeye ekleme ve Görevler hızlı ekleme kutusu bunların hepsini anlar - ve siz yazarken altta sade kelimelerle karşılığını nazikçe gösterir.",
+        "Evet - ve bunların hiçbirini ezberlemeniz gerekmez. Ninja, öğrenilecek sıfır söz dizimiyle kendi dilinizdeki doğal ve sade sözcükleri anlamak üzere yapılmıştır. Yine de parmaklarınız başka bir uygulamanın kısayollarına zaten alışkınsa Ninja (`Cmd+K` veya `Q`), `>>` ile listeye ekleme ve Görevler hızlı ekleme kutusu bunların hepsini anlar - ve siz yazarken altta sade sözcüklerle karşılığını nazikçe gösterir.",
         "`+Anna ile kahve #arkadaşlar @13:00 t60m p1`",
-        "Bu satır bugün için 13:00 ile 14:00 arası, `#arkadaşlar` etiketli ve Yüksek öncelikli (`P1`) bir öğe oluşturur - ve Ninja hemen altında `Sembol gerekmez: 13:00 süre 60 dk yüksek öncelik` ipucunu fısıldar. Sade kelimelere geçmek için ipucuna tıklayın ya da bir sözcüğü başlıkta tutmak için rozetine tıklayın.",
+        "Bu satır bugün için 13:00 ile 14:00 arası, `#arkadaşlar` etiketli ve Yüksek öncelikli (`P1`) bir öğe oluşturur - ve Ninja hemen altında `Sembol gerekmez: 13:00 süre 60 dk yüksek öncelik` ipucunu fısıldar. Sade sözcüklere geçmek için ipucuna tıklayın ya da bir sözcüğü başlıkta tutmak için rozetine tıklayın.",
         "**Uygulamaya göre desteklenen söz dizimi:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (tarih), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (süre), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` veya `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, doğal tarihler\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, doğal tarihler ve saatler\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, doğal tarihler ve saatler\n- **Obsidian Tasks:** `#tag`, öncelik (`🔺` / `⏫` Yüksek, `🔼` Orta, `🔽` Düşük), tarihler (`📅` / `🛫` / `⏳ 2026-12-12`), tekrarlar (`🔁 every week`)\n- **todo.txt:** satır başında `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-postalar (`max@example.com`), büyük harfli kodlar (`Fix P1`), dosya türleri (`mp3`) ve noktalama işaretleri (`Done!`) başlığınızda dokunulmadan kalır. Her şey cihazınızda yerel olarak çalışır. [Ninja](/tr/help/ninja) ve öncelikler ücretsizdir, [görev hatırlatıcıları](/tr/help/reminders) Pro'nun parçasıdır."
+        "E-postalar (`max@example.com`), büyük harfli kodlar (`Fix P1`), dosya türleri (`mp3`) ve noktalama işaretleri (`Done!`) başlığınızda dokunulmadan kalır. Her şey cihazınızda yerel olarak çalışır. [Ninja](/tr/help/ninja), öncelikler ve tarihler ücretsizdir; [uyarı saatleri](/tr/help/reminders) Pro gerektirir."
       ]
     },
     "ninja-add-to-list": {
       "q": "Bir listeyi açmadan nasıl görev eklerim?",
       "a": [
-        "Ninja'da görevleri yazın, ardından `>>` ve listenin adını ekleyip Enter'a basın: `süt, yumurta >> mar` notunuzdan ayrılmadan Market listenize iki görev ekler. Adın birkaç harfi yeter; yeni bir ad ise o listeyi sizin için oluşturur. Bir görev listesine eklendiğinde [tarihler, saatler, tekrarlar](/tr/help/ninja-dates) ve öncelikler (`Dişçiyi ara yarın 09:00 p1 >> İşler` gibi) satır içi hatırlatıcı ve öncelik rozetleri olarak önizlenir ve kaydedilir (saat verilmezse 09:00). Bir nota ya da günlük kaydına metin bir paragraf olarak girer.",
-        "Virgüller görevleri ayırır, tırnaklar bir virgülü korur; böylece `\"çorap, sıcak\", şarj` iki görev yapar. Eklenenleri bir bildirim doğrular ve o liste açıkken tek bir Geri al onu geri alır. Ninja asla [PIN'inizin arkasındaki bir öğeye](/tr/help/locked-vs-protected), salt okunur bir öğeye ya da Kanban panosuna yazmaz. [Görevler](/tr/help/tasks), öncelikler ve Ninja ücretsizdir; [görev hatırlatıcıları](/tr/help/reminders) için Pro gerekir."
+        "Ninja'da görevleri yazın, ardından `>>` ve listenin adını ekleyip Enter'a basın: `süt, yumurta >> mar` notunuzdan ayrılmadan Market listenize iki görev ekler. Adın birkaç harfi yeter; yeni bir ad ise o listeyi sizin için oluşturur. Bir görev listesine eklendiğinde [tarihler, tekrarlar](/tr/help/ninja-dates) ve öncelikler (`Dişçiyi ara yarın p1 >> İşler` gibi) önizlenir ve görev üzerinde tarih ve öncelik rozetleri olarak kaydedilir. Bir nota ya da günlük kaydına metin bir paragraf olarak girer.",
+        "Virgüller görevleri ayırır, tırnaklar bir virgülü korur; böylece `\"çorap, sıcak\", şarj` iki görev yapar. Eklenenleri bir bildirim doğrular ve o liste açıkken tek bir Geri al onu geri alır. Ninja asla [PIN'inizin arkasındaki bir öğeye](/tr/help/locked-vs-protected), salt okunur bir öğeye ya da Kanban panosuna yazmaz. [Görevler](/tr/help/tasks), öncelikler, [tarihler ve tekrarlar](/tr/help/task-due-dates) ve Ninja ücretsizdir; `9:00` gibi bir saat Pro ile [hatırlatıcı olarak çalar](/tr/help/reminders), Pro olmadan düz metin kalır."
       ]
     },
     "window-zoom": {
-      "q": "Masaüstü uygulamasının tamamını büyütüp küçültebilir miyim?",
+      "q": "Tüm uygulamayı büyütüp küçültebilir miyim?",
       "a": [
-        "Evet, Mac, Windows ve Linux masaüstü uygulamalarında. Pencerenin tamamını büyütmek için Mac'te Cmd ile artı tuşuna, Windows ve Linux'ta Ctrl ile artı tuşuna basın. Eksi tuşu küçültür, 0 ise normale döndürür. Aynı ayar, Ayarlar > Görünüm bölümündeki **Uygulama boyutu** seçeneğidir ve %80 ile %200 arasında kademeler sunar.",
+        "Evet, Mac, Windows ve Linux masaüstü uygulamalarında ve iOS ile Android uygulamalarında. Ayarlar > Görünüm bölümünü açıp **Uygulama boyutu** altından bir kademe seçin: bilgisayarda %80 ile %200 arası, telefonda veya tablette %100 ile %150 arası. Bilgisayarda tuşlar da çalışır: Mac'te Cmd ve artı tuşu, Windows ve Linux'ta Ctrl ve artı tuşu büyütür, eksi tuşu küçültür, 0 ise normale döndürür.",
         "Uygulama boyutu her şeyi aynı anda ölçekler: kenar çubuğunu, listeyi, menüleri ve metninizi. [Yalnızca yazdıklarınızı değiştirmek için](/tr/help/appearance) Ayarlar > Düzenleyici bölümündeki **Metin boyutu** ayarını kullanın. Uygulama boyutu, ayarladığınız cihazda geçerlidir. Tarayıcıda aynı işi tarayıcının kendi yakınlaştırması görür."
+      ]
+    },
+    "app-icon": {
+      "q": "Uygulama simgesini göze batmayan bir şeyle değiştirebilir miyim?",
+      "a": [
+        "Evet, Mac, Windows, Linux, iPhone, iPad ve Android uygulamalarında. Ayarlar > Sistem > Uygulama simgesi bölümünü açıp birini seçin: PrivacyNotes stillerinin yanında **Göze batmayan ve nötr** grubu, sıradan bir uygulama gibi görünen Düz Sayfa, Minimal Kıvrım, Günlük, Hava durumu, Araçlar ve Fotoğraf makinesini içerir. Masaüstü uygulamaları tema simgeleri de ekler. Simge, seçtiğiniz cihazda geçerlidir ve ücretsizdir.",
+        "Bilgisayarda ad, aramada ve üzerine gelince PrivacyNotes olarak kalır. Android'de Günlük, Hava durumu, Araçlar ve Fotoğraf makinesi simgenin altındaki adı da değiştirir; bildirimler ve sistem ayarları ise yine PrivacyNotes der. Bir iPhone veya iPad simgenin altındaki adı korur ve her değişikliği onaylamanızı ister, bu yüzden uygulamayı adsız göstermek için Dock'a taşıyın. Notları ekranda da gizli tutmak için [uygulamayı kilitleyin](/tr/help/app-lock) ve [ekran yakalamadan gizleyin](/tr/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Tarihlerin gösterilme biçimini değiştirebilir miyim?",
       "a": [
         "Evet, Ayarlar > Takvim > Tarih ve saat bölümünde. **Tarih biçimi** Otomatik, Önce gün, Önce ay ve Önce yıl (ISO) seçeneklerini, **Saat biçimi** ise Otomatik, 24 saat ve 12 saat seçeneklerini sunar. Otomatik, uygulamanın dilini ve her cihazın bölgesini izler; seçiminiz tüm cihazlarınızda geçerli olur.",
-        "[Günlük kayıtları başlığını tarihten alır](/tr/help/journal); aynı yerdeki **Günlük başlıkları** tarih biçiminize uygun hazır biçimler sunar, dilerseniz **Özel kalıp** ile `YYYY`, `MMMM` ve `ddd` gibi belirteçlerden kendi kalıbınızı oluşturabilirsiniz, köşeli parantez içindeki kelimeler yazdığınız gibi kalır. Yeni bir kalıp yalnızca yeni kayıtlara uygulanır. Herhangi bir nota bugünün tarihini eklemek için Mac'te Cmd+;, Windows ve Linux'ta Ctrl+; tuşlarına basın; saati de eklemek için Shift'i ekleyin. Bunların hepsi ücretsizdir."
+        "[Günlük kayıtları başlığını tarihten alır](/tr/help/journal); aynı yerdeki **Tarih başlıkları**, tarih biçiminize uygun hazır biçimler sunar, dilerseniz **Özel kalıp** ile `YYYY`, `MMMM` ve `ddd` gibi belirteçlerden kendi kalıbınızı oluşturabilirsiniz; köşeli parantez içindeki sözcükler yazdığınız gibi kalır. **Şunlar için kullan** altında bunu notlar, görev listeleri, çizimler, karalamalar veya tuvaller için de açın: bunlar başlık olarak tarih ve saatle başlar. Bir değişiklik yalnızca yeni öğelere uygulanır. Herhangi bir nota bugünün tarihini eklemek için Mac'te Cmd+;, Windows ve Linux'ta Ctrl+; tuşlarına basın; saati de eklemek için Shift'i ekleyin. Bunların hepsi ücretsizdir."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Elle yeniden sıralamak için bir öğenin sonundaki tutamacı sürükleyin. İç içe öğeler onunla birlikte taşınır, Esc ise sürüklemeyi iptal eder. Tutamaç bilgisayarda üzerine gelince görünür, dokunmatik ekranda ise hafifçe görünür kalır. İşaretli bir öğe varsayılan olarak listesindeki işaretsiz öğelerin altına iner; bunu Ayarlar > Görevler bölümündeki **İşaretlendiğinde** altında **Yerinde bırak** veya **Grupla** (notun altındaki tek bir daraltılabilir Tamamlananlar bölümünde) olarak değiştirebilirsiniz. Bunların hepsi ücretsizdir."
       ]
     },
+    "kanban": {
+      "q": "Kanban panosunu nasıl yaparım?",
+      "a": [
+        "Kendi panosu için Yeni menüsünde Kanban'ı seçin ya da herhangi bir nota bir tane eklemek için `/kanban` yazın. Pano Yapılacak, Devam ediyor ve Tamamlandı sütunlarıyla başlar ve her kart bir görev satırıdır, bu yüzden [Görevler](/tr/help/tasks) içinde de görünür. Bir kartı tutamacından başka bir sütuna sürükleyin ya da tutamaca dokunup Şuraya taşı altından bir sütun seçin. Yeniden adlandırmak için bir sütun adına tıklayın.",
+        "Panonun \"...\" menüsü 3 sütun ile 4 sütun arasında geçiş yapar ve Onay kutularını açar; İşaretlileri Tamamlandı'ya taşı açıkken işaretlediğiniz bir kart Tamamlandı sütununa gider. Her sütunun \"...\" menüsü Rengini ve simgesini ayarlar, onu sola veya sağa taşır ya da siler; kartları yanındaki sütuna katılır. Panoyu kaldır, hiçbir kartı kaybetmeden onu yeniden düz satırlara çevirir. 3 veya 4 sütunlu panolar ücretsizdir; en fazla 6 sütuna kadar Sütun ekle Pro'ya dahildir."
+      ]
+    },
     "find-in-note": {
       "q": "Tek bir notun içinde bir kelimeyi nasıl ararım?",
       "a": [
-        "Açık bir notta Mac'te Cmd+F, Windows ve Linux'ta Ctrl+F tuşlarına basın ya da uzun bir notun üst köşesindeki büyütece tıklayın. Kelimeyi yazın, ardından sonraki eşleşme için Enter'a, önceki için Shift+Enter'a basın; bu sırada çubuk eşleşmeleri sayar. Kapatmak için aynı tuşlara yeniden basın ya da X'e tıklayın. Bulma, salt okunur notlarda da çalışır.",
-        "Pro ile değiştirme de yapabilirsiniz: Mac'te Option+Cmd+F, Windows ve Linux'ta Ctrl+H tuşlarına basın ya da notun \"...\" menüsünden **Bul ve değiştir** seçeneğini seçin. Tek bir eşleşmeyi ya da **Tümü** ile hepsini aynı anda değiştirin, gerektiğinde **Büyük/küçük harfe duyarlı** seçeneğini açın. İki çubuk da **Markdown'ı göster** görünümünde çalışır ve bir kod bloğunun dili gibi ham metne ulaşır. Bunun yerine tüm notlarınızda aramak için / tuşunun odakladığı liste aramasını kullanın. [Her arama cihazınızda çalışır](/tr/help/search-local)."
+        "Açık bir notta Mac'te Cmd+F, Windows ve Linux'ta Ctrl+F tuşlarına basın ya da uzun bir notun üst köşesindeki büyütece tıklayın. Sözcüğü yazın, ardından sonraki eşleşme için Enter'a, önceki için Shift+Enter'a basın; bu sırada çubuk eşleşmeleri sayar. Kapatmak için aynı tuşlara yeniden basın ya da X'e tıklayın. Bulma, salt okunur notlarda da çalışır.",
+        "Pro ile değiştirme de yapabilirsiniz: Mac'te Option+Cmd+F, Windows ve Linux'ta Ctrl+H tuşlarına basın ya da notun \"...\" menüsünden **Bul ve değiştir** seçeneğini seçin. Tek bir eşleşmeyi ya da **Tümü** ile hepsini aynı anda değiştirin, gerektiğinde **Büyük/küçük harfe duyarlı** seçeneğini açın. İki çubuk da **Markdown'ı göster** görünümünde çalışır ve bir kod bloğunun dili gibi ham metne ulaşır. Bunun yerine tüm notlarınızda aramak için / tuşunun odakladığı [liste aramasını](/tr/help/search-notes) kullanın. [Her arama cihazınızda çalışır](/tr/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Kopyaladığım metin neden başka uygulamalarda ** veya - [ ] gösteriyor?",
+      "a": [
+        "Notlar Markdown ile yazılır, bu yüzden yalnızca düz metin alan uygulamalar kopyaladığınızın arkasındaki Markdown'ı alır: kalın sözcüklerin çevresinde yıldızlar ve bir onay kutusunun önünde `- [ ]`. Posta uygulamaları ve kelime işlemciler gibi biçimlendirmeyi okuyan uygulamalar yine biçimlendirmeyi alır. Yalnızca sözcükleri kopyalamak için Ayarlar > Düzenleyici > Davranış bölümünü açıp **Kopyalanan metin** ayarını **Düz metin** yapın ya da tek bir kopya için bir seçime sağ tıklayıp **Düz metin olarak kopyala**'yı seçin.",
+        "Yapıştırmanın kendi anahtarı vardır. Aynı sekmedeki **Yapıştırılan metin**, başka bir uygulamadan yapıştırmanın neyi koruyacağını belirler: **Biçimlendirilmiş** biçimlendirmesini korur, **Düz metin** ise onu düz metin satırları olarak yapıştırır. Windows ve Linux'ta Ctrl+Shift+V bir kez düz metin yapıştırır. İki ayar da ücretsizdir ve ayarladığınız cihazda geçerlidir."
+      ]
+    },
+    "spell-check": {
+      "q": "Yazım denetimini nasıl kapatır veya dilini nasıl değiştiririm?",
+      "a": [
+        "Yazım denetimi cihazınızdan gelir: kırmızı alt çizgileri tarayıcınız veya işletim sisteminiz çizer ve dillerini seçer. Kapatmak için Ayarlar > Dil bölümünü açıp **Cihaz yazım denetimi**'ni kapatın. Yalnızca tek bir notta kapatmak için o notun \"...\" menüsünde **Yazım denetimi**'ni kapatın. İkisi de ücretsizdir ve ayarladığınız cihazda kalır.",
+        "Başka bir dili denetlemek için onu tarayıcınızın veya sisteminizin yazım ya da klavye ayarlarında ekleyin veya seçin, çünkü sözlük oradadır. Ayarlar > Dil'de uygulama için seçtiğiniz dil menüleri değiştirir, alt çizgileri değil. Cihazınız yazmadığınız bir dili denetlemeye devam ediyorsa yazım denetimini kapatmak en hızlı çözümdür."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Bir takvim var mı, üzerinde neler görünür?",
       "a": [
-        "Evet. Kenar çubuğundaki Takvim, tarihi olan her öğeyi tek bir yerde gösterir: etkinlikler, [günlük kayıtları](/tr/help/journal), tarihli notlar ve görev listeleri, bir de [kişilerinizin doğum günleri ve diğer tarihleri](/tr/help/contacts). Yanındaki liste önümüzdeki günlerin ajandasıdır; büyük görünüm ise Gün, Hafta ve Ay arasında geçiş yapar. Takvimin üzerinde doğrudan etkinlik eklemek için boş bir güne tıklayın ya da boş saatlerin üzerinde sürükleyin; bir etkinliği yerinde düzenlemek için ona tıklayın, metinle hızlı ekleme için Ninja simgesini kullanın ya da bir öğeyi başka bir güne sürükleyin.",
-        "Etkinlik kendi başına bir öğe türüdür: günü, bitiş günü, saati ve tekrarı olan bir not. `+` işaretinden sonra [Ninja](/tr/help/ninja-quick-add)'ya bütün bir satır yazın, örneğin `+Dişçi cuma 15:00 1 saat önce`; günü, saati ve [uyarıyı](/tr/help/reminders) sizin yerinize okur. Takvimi orada açmak için tek başına bir gün yazın, örneğin `31 Ekim`. Bir not ya da görev listesi de \"...\" menüsündeki Zamanlama satırından bir gün, saat ve bitiş günü taşıyabilir. Takvim ücretsizdir."
+        "Evet. Kenar çubuğundaki Takvim, tarihi olan her öğeyi tek bir yerde gösterir: etkinlikler, [günlük kayıtları](/tr/help/journal), tarihli notlar, görev listeleri ve [tek tek görevler](/tr/help/task-due-dates) ile [kişilerinizin doğum günleri ve diğer tarihleri](/tr/help/contacts). Yanındaki liste önümüzdeki günlerin ajandasıdır; büyük görünüm ise Gün, Hafta ve Ay arasında geçiş yapar. Etkinlik eklemek için boş bir güne tıklayın ya da boş saatlerin üzerinde sürükleyin; bir etkinliği yerinde düzenlemek için ona tıklayın, metinle hızlı ekleme için Ninja simgesini kullanın ya da bir öğeyi başka bir güne sürükleyin.",
+        "Etkinlik kendi başına bir öğe türüdür: günü, bitiş günü, saati ve tekrarı olan bir not. `+` işaretinden sonra [Ninja](/tr/help/ninja-quick-add)'ya bütün bir satır yazın, örneğin `+Dişçi cuma 15:00 1 saat önce`; Ninja günü, saati ve [uyarıyı](/tr/help/reminders) sizin yerinize okur. Takvimi orada açmak için tek başına bir gün yazın, örneğin `31 Ekim`. Notlar ve görev listeleri de \"...\" menüsündeki Tarih ve hatırlatıcılar satırından bir gün, saat ve bitiş günü alır (günlükte Kayıt tarihi). Takvim ücretsizdir."
       ]
     },
     "reminders": {
       "q": "Takvim hatırlatıcıları uygulama kapalıyken de çalışır mı?",
       "a": [
         "Telefonda evet: 400 güne kadar ilerisi için en fazla 64 uyarı telefonun kendisine verilir, bu yüzden PrivacyNotes kapalıyken de çalarlar; uygulamayı açıp kilidini açmak daha fazlasını verir. Masaüstü uygulamasında hatırlatıcı uygulama çalışırken, tarayıcıda ise PrivacyNotes bir sekmede açıkken çalar. Her cihaz hatırlatıcılarını kendi üzerindeki öğelerden planlar, bu yüzden hiçbir hatırlatıcı sunucudan gelmez; bir öğenin başlığı, saati ve günü yalnızca şifreli öğenin içinde eşitlenir.",
-        "Bir öğenin Zamanlama görünümündeki Uyarı satırından, öğe başına en fazla beş uyarı ekleyin ve varsayılanları Ayarlar > Takvim altında belirleyin. \"Hatırlatıcılarda başlıkları göster\" de oradadır ve kilit ekranınızda hangi uyarıların ad göstereceğini seçebilmeniz için türe göre rozetler sunar (Kasa öğeleri ve ilaçlar varsayılan olarak gizli kalır). [PIN korumalı öğeler ve kilitli bölümler](/tr/help/locked-vs-protected) her zaman \"Hatırlatıcı\" ve saatle çalar. Telefon bildirimleri uygulama kilidinin dışında kalır; bu yüzden uygulama kilidiniz açıkken uyarıların gizli kalmasını istiyorsanız \"Hatırlatıcılarda başlıkları göster\" seçeneğini kapatın. Hatırlatıcılar Pro'nun parçasıdır; [takvimin kendisi ücretsizdir](/tr/help/calendar)."
+        "Bir öğenin Tarih ve hatırlatıcılar görünümündeki Uyarı satırından, öğe başına en fazla beş uyarı ekleyin ve varsayılanları Ayarlar > Takvim altında belirleyin. \"Hatırlatıcılarda başlıkları göster\" de oradadır ve [kilit ekranınızda](/tr/help/notification-privacy) hangi uyarıların ad göstereceğini seçebilmeniz için türe göre rozetler sunar; [PIN korumalı öğeler ve kilitli bölümler](/tr/help/locked-vs-protected) her zaman \"Hatırlatıcı\" ve saatle çalar. Telefon bildirimleri uygulama kilidinin dışında kalır; bu yüzden uygulama kilidiniz açıkken uyarıların gizli kalmasını istiyorsanız başlıkları kapatın. Biri sessiz kalırsa [bir hatırlatıcının neden çalmadığına](/tr/help/reminder-not-ringing) bakın. Hatırlatıcılar Pro'ya dahildir; [takvimin kendisi ücretsizdir](/tr/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Hatırlatıcım neden çalmadı?",
+      "a": [
+        "Önce öğenin bir uyarısı olduğunu kontrol edin: yalnızca bir tarih sessiz kalır, işaretlenmiş bir görev de öyle. [Uyarılar Pro ile çalar](/tr/help/reminders); ücretsiz bir hesap her tarihi korur ve yine de [günlük durum hatırlatıcısını](/tr/help/daily-check-in) alır. Sonra Ayarlar > Takvim > Genel > Bu cihazdaki hatırlatıcılar bölümünü açın; burada bu cihazın ne zaman çaldığı yazar: bir telefon PrivacyNotes kapalıyken de, masaüstü uygulaması çalışırken, tarayıcı ise PrivacyNotes bir sekmede açıkken.",
+        "O satır \"Bildirimlere izin ver\" gösteriyorsa ona tıklayın. Bildirimlerin engellendiğini söylüyorsa PrivacyNotes için tarayıcınızın veya cihazınızın ayarlarında izin verin; telefonda \"Ayarları aç\" sizi oraya götürür. Her cihaz uyarıları kendi üzerindeki öğelerden planlar, bu yüzden başka bir cihazda eklenen bir uyarı, PrivacyNotes orada açılıp eşitlendikten sonra telefonda çalar. Bir yolculuktan sonra [saat dilimlerine](/tr/help/calendar-time-zones) bakın."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Hatırlatıcı bildirimleri gizli mi?",
+      "a": [
+        "PrivacyNotes hatırlatıcıları hiçbir zaman anlık bildirim sunucusu üzerinden göndermez. Her uyarı, cihazınızdaki öğelerden yerel olarak planlanır; telefonda doğrudan işletim sisteminin yerel zamanlayıcısına verilir, böylece [uyarılar uygulama kapalıyken de çalabilir](/tr/help/reminders). Varsayılan olarak notlar, etkinlikler, görevler ve doğum günleri başlıklarını bildirimde gösterir; Kasa öğeleri ve ilaçlar ise genel bir hatırlatıcı olarak gizli kalır.",
+        "Telefon bildirimleri uygulama kilidinin dışında durduğundan ve kilit ekranınızda görünebildiğinden, bunları Ayarlar > Takvim > Hatırlatıcılarda başlıkları göster altında sıkılaştırabilirsiniz - anahtarı tamamen kapatın ya da tek tek kategorileri açıp kapatın. [PIN korumalı öğeler ve kilitli bölümler](/tr/help/locked-vs-protected) bu ayardan bağımsız olarak her zaman \"Hatırlatıcı\" ve saat olarak çalar. Masaüstünde ve tarayıcıda, uygulama kilitliyken tetiklenen uyarılar da yalnızca genel bir etiket ve saat gösterir.",
+        "Sunucu, başlıklar gösterilse de gizlense de hatırlatıcı başlıklarınızı, uyarı saatlerinizi veya bir bildirimin ne zaman tetiklendiğini asla görmez. Bir hatırlatıcıyla ilgili her şey cihazınızdaki şifreli öğenizin içinde kalır; başlık gizliliği ayarını değiştirmek yalnızca kendi cihazınızın yerel bildirim zamanlayıcısının neyi göstereceğini belirler."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Bir Google, iCloud veya Nextcloud takvimine abone olabilir miyim?",
       "a": [
-        "Evet. [Takvim](/tr/help/calendar) görünümünün üstündeki küre simgesine tıklayın, takvimin adresini yapıştırın ve Abone ol'a tıklayın. Adresi takvim uygulamanız verir: Google Takvim'de \"Secret address in iCal format\", iCloud'da takvimi Herkese Açık Takvim olarak paylaşırsınız, Nextcloud'da ise takvimin abonelik bağlantısını kopyalarsınız.",
-        "Etkinlikler takviminizde bir küre simgesiyle görünür. Her cihaz, uygulama açıldığında değişiklikleri kontrol eder, uygulama açık kaldığı sürece de her saat yeniden kontrol eder. Ertelenen veya iptal edilen bir toplantı burada da güncellenir. Abone olunan etkinlikler salt okunurdur ve hatırlatıcısı yoktur. Birini değiştirmek için geldiği takvimde değiştirin. Not olarak kaydedilmezler; bu yüzden depolama kullanmazlar, aramada ve yedeklerde yer almazlar. Düzenleyebileceğiniz kopyalar istiyorsanız bunun yerine İçe aktar'ı kullanın.",
+        "Evet. Ayarlar > Takvim > Genel > Abone olunan takvimler bölümünü açın, takvimin adresini yapıştırın ve Abone ol'a tıklayın. Adresi takvim uygulamanız verir: Google Takvim'de \"Secret address in iCal format\", iCloud'da takvimi Herkese Açık Takvim olarak paylaşırsınız, Nextcloud'da ise takvimin abonelik bağlantısını kopyalarsınız. Etkinlikler [takviminizde](/tr/help/calendar) salt okunur ve hatırlatıcısız görünür; her cihaz uygulama açıldığında değişiklikleri kontrol eder, uygulama açık kaldığı sürece de her saat yeniden kontrol eder.",
+        "Birini bir süre gizlemek için anahtarını (Takvimi duraklat) orada ya da takvimin üstündeki Takvimler küresinin altında kapatın. Durdurmak için yanındaki çöp kutusuna tıklayıp onaylayın; etkinlikleri tüm cihazlarınızdan gider. Abone olunan etkinlikler not olarak kaydedilmez, bu yüzden depolama kullanmaz, aramada ve yedeklerde yer almaz; düzenleyebileceğiniz kopyalar için Ayarlar > Aktarım > İçe aktar > Webcal'i kullanın. Ücretsiz olarak en fazla 20 takvime abone olabilirsiniz. Adresiniz şifreli ayarlarınızda tutulur ve web uygulamasında sunucumuz takvimi sizin için indirir ve hiçbir şey saklamaz.",
         "Bir aboneliği durdurmak için aynı penceredeki Kaldır'a tıklayın. Etkinlikleri tüm cihazlarınızdan kaybolur. En fazla 20 takvime abone olabilirsiniz ve bu ücretsizdir. Takvim adresiniz şifreli ayarlarınızda saklanır. Web uygulamasında takvimi sizin yerinize sunucumuz indirir ve hiçbir şey saklamaz."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Ayarlar > Takipler > Genel bölümünü açın. Yerleşik takipler Ruh hali ve zihin, Beden ve sağlık ve Yaşam tarzı olmak üzere üç grupta durur; bir dokunuş birini açar ya da kapatır. [Durum seçeneklerindeki](/tr/help/daily-check-in) **Takipleri seç** aynı anahtarları açar. Açık bir takip her günlük kaydında kendi takibi olarak, durumda ise bir adım olarak görünür.",
         "Bir takibi kapatmak onu yeni kayıtlardan gizler; zaten kaydettiğiniz değerler kendi günlerinde kalır. Her yerleşik takip ücretsizdir. Pro kendi tanımladığınız takipleri ekler, bkz. [özel takipler](/tr/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Apple Health veya Health Connect'i günlüğümle eşitleyebilir miyim?",
+      "a": [
+        "Evet. iPhone ve Android'de PrivacyNotes, Apple Health veya Health Connect'ten günlük ölçümleri okuyup yerleşik günlük takiplerinizi sizin için doldurabilir; her planda ücretsizdir. Telefonunuzda Ayarlar > Takipler > Genel bölümünü açın, \"Sağlık verilerini otomatik eşitle\"yi açın ve istediğiniz ölçümleri seçin: adımlar, uyku, dinlenme kalp atış hızı, HRV, kan basıncı, kan oksijeni, solunum hızı, kan şekeri, kilo, vücut yağı, su, kafein, farkındalık ve etkinlik. Aynı bölümden 3 yıla kadar geçmiş günleri de içe aktarabilirsiniz.",
+        "Erişim isteğe bağlıdır, salt okunurdur ve açılışta asla istenmez. Ölçümler doğrudan telefonunuzda, üçüncü taraf bir sağlık bulutu olmadan alınır, günlük kayıtlarınızın içinde cihazınızda şifrelenir ve notlarınız gibi diğer cihazlarınıza eşitlenir. PrivacyNotes Apple Health'e veya Health Connect'e asla geri yazmaz; elle girdiğiniz veya sildiğiniz değerlerin üzerine hiçbir zaman yazılmaz. [Takip verilerini kimlerin okuyabileceğine](/tr/help/tracker-privacy) bakın."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Uygulamada hazır olmayan bir şeyi takip edebilir miyim?",
       "a": [
-        "Evet. Pro ile Ayarlar > Takipler > Özel bölümünde 20'ye kadar özel takip oluşturabilirsiniz. Her birine en fazla 24 karakterlik bir ad, bir simge, bir renk ve bir tür verin: 0 ile 10 arası bir ölçek, 0 ile 5 arası bir ölçek, 0 ile 100 arası bir puan, bir sayı ya da evet veya hayır. **Oluştur**'a dokunmadan önce bir önizleme takibi gösterir.",
+        "Evet. Pro ile Ayarlar > Takipler > Özel bölümünde 20'ye kadar özel takip oluşturabilirsiniz. Her birine en fazla 24 karakterlik bir ad, bir simge, bir renk ve bir tür verin: 0 ile 10 arası bir ölçek, 0 ile 5 arası bir ölçek, 0 ile 100 arası bir puan, bir sayı, iki sayı, bir sayaç, bir süre ya da evet veya hayır. Süre, okuma ya da alıştırma gibi şeyler için Uyku rozeti gibi saat ve dakikadır. **Oluştur**'a dokunmadan önce bir önizleme rozeti gösterir.",
         "Bir sayı takibi **Son girişi hatırla**'yı açabilir; böylece her gün bir önceki değerinizden başlar. Kilonuz gibi nadiren değişen şeyler için yararlıdır. Bir özel takibi duraklatıp sonra sürdürebilirsiniz, geçmişi kalır. Özel takipler [durumda](/tr/help/daily-check-in), istatistiklerde ve [takip dışa aktarımlarında](/tr/help/tracker-json-csv) yerleşik olanlar gibi görünür."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Takip ve ilaç verilerimi kim okuyabilir?",
       "a": [
-        "Takip değerleriniz günlük kayıtlarınızın içinde durur; bunlar cihazınızda şifrelenir ve eşitlenirken şifreli kalır. İlaç listeniz ve özel takipleriniz ise ayarlarınızın içinde durur. Notlarınız gibi şifreli eşitlenirler ve bu cihazın tuttuğu kopya, notlarınız gibi ifadenizden gelen bir anahtarla mühürlenir. İstatistikler, [Doktor PDF'i](/tr/help/doctor-pdf), [yapay zekâ istemi](/tr/help/ai-prompt) ve iki indirme cihazınızda hesaplanır.",
+        "Takip değerleriniz günlük kayıtlarınızın içinde durur; bunlar cihazınızda şifrelenir ve eşitlenirken şifreli kalır. Telefonunuzda [Apple Health veya Health Connect eşitlemesini](/tr/help/health-sync) açarsanız ölçümler cihazınızda salt okunur, üçüncü taraf bir sağlık bulutu olmadan alınır ve aynı şifreli kayıtların içine kaydedilir. İlaç listeniz ve özel takipleriniz ise ayarlarınızın içinde durur. Notlarınız gibi şifreli eşitlenirler ve bu cihazın tuttuğu kopya, notlarınız gibi ifadenizden gelen bir anahtarla mühürlenir. İstatistikler, [Doktor PDF'i](/tr/help/doctor-pdf), [yapay zekâ istemi](/tr/help/ai-prompt) ve iki indirme cihazınızda hesaplanır.",
         "[Kendi saklama modunda](/tr/help/threat-model-levels) sunucuda bunları açan hiçbir şey yoktur. Google, Apple veya GitHub ile kaydolduysanız ve “Basit ve pratik olsun”u seçtiyseniz ifadeniz sunucumuzda bize ait bir anahtarla saklanır; Ayarlar > Hesap > Anahtar saklama bölümü modunuzu gösterir ve değiştirmenizi sağlar. Daha fazlası için [PrivacyNotes neleri görebilir](/tr/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Yaptığınız her şeyi: notlar, kaydettiğiniz her değerle günlük kayıtları, görevler, etkinlikler, kasa ögeleri, yer imleri, kişiler, çizimler, görseller, ses ve dosyalar; çöp kutusundakiler de dahil. Elle kurduğunuz şeyleri de içerir: klasörler ve renkleri, sabitlenmiş etiketler, özel temalar, ilaçlarınız, özel takipler, etkenler ve alışkanlık soruları, açtığınız takipler ve birimleri, abone olunan takvimler ve Ana sayfa düzeniniz.",
         "Uygulama kilidi PIN'iniz, Not geçmişi, cihazlarınızın listesi ve uygulamanın görünümü (tema ve metin boyutu gibi) yedeğe girmez. Bir [geri yükleme](/tr/help/restore-backup) hesabınızda eksik olanı ekler ve yedekten sonraki düzenlemelerinizi korur. Yedekten sonra çöp kutusuna taşıdığınız veya sildiğiniz bir not geri gelir. Takiplerinizi açabileceğiniz bir dosyada tutmak için Ayarlar > Aktarım > Takipler altındaki **JSON indir**'i kullanın ([takip dosyaları](/tr/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Sızıntı kontrolü parolamı gönderir mi?",
+      "a": [
+        "Hayır. Cihazınız parolayı bir SHA-1 özetine çevirir ve bunun yalnızca ilk 5 karakterini [Have I Been Pwned](https://haveibeenpwned.com) hizmetine gönderir. Hizmet, bu karakterlerle başlayan sızmış her özeti sahte kayıtlarla doldurarak yanıtlar ve eşleşmeyi cihazınız kendisi arar. Have I Been Pwned IP adresinizi ve binlerce parolanın paylaştığı bu 5 karakteri görür; parolayı veya özetinin kalanını asla. PrivacyNotes hiçbir şey görmez, çünkü istek doğrudan cihazınızdan hizmete gider.",
+        "Sızıntı kontrolü Pro'dur. Bir giriş bilgisini açıp Parola gücü altındaki **Sızıntıları kontrol et**'e basın ya da Kasa'nın tür filtresinden **Tüm giriş bilgilerinde sızıntı kontrolü yap** ile hepsini birden kontrol edin. PIN'in arkasındaki giriş bilgileri atlanır ve demo hiçbir zaman kontrol etmez. Ayarlar > Düzenleyici > \"Sızıntı kontrolünden önce sor\" önce soran pencereyi geri getirir."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "PrivacyNotes kopyalanan parolaları panomdan temizler mi?",
+      "a": [
+        "Evet, masaüstü ve telefon uygulamalarında ve ücretsizdir. Kopyaladığınız bir parola, anahtar, kart numarası veya 2FA kodu, yerine başka bir şey kopyalanmadıysa 1 dakika sonra temizlenir ve pano yöneticileri için hassas olarak işaretlenir. Süreyi Ayarlar > Güvenlik > Kilit > \"Kopyalanan gizli bilgileri şu süreden sonra temizle\" bölümünden değiştirebilir veya kapatabilirsiniz; seçim yalnızca o cihazda geçerlidir.",
+        "[Tarayıcı uzantısı](/tr/help/browser-extension) de ondan kopyaladığınızı, ayarlarındaki \"Panoyu temizle\" altında belirlenen süre sonra temizler (değiştirmezseniz 1 dakika). Web uygulaması diğer web sayfaları gibi kopyalar, bu yüzden orada bir gizli bilgi, başka bir şey kopyalayana kadar panoda kalır."
       ]
     },
     "session-expired": {

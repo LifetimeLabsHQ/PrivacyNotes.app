@@ -1,19 +1,7 @@
 /**
- * The server rows this device met and could not open (beta #203, owner card
- * C1, option A). A session of the account with no phrase can write bytes that
- * open under no key over a note, or insert such rows up to the note limit.
- * The pull keeps this device's own copy of such a note as it was (it never
- * overwrites or drops it), and records the row here, so a later screen can
- * list them: send this device's copy again (a write guarded on `nonce`), or
- * delete the row with a sealed tombstone (`unopenedNotes.ts`, listed in
- * Settings > ID & Sync). A forced sign-out keeps the notes it names
- * (`clearLocalDatabase`).
- *
- * In the local kv table, not sealed: ids and nonces are what the server
- * already holds. A full sign-out wipe removes it; a forced one keeps it with
- * the notes. A row leaves the list when a pull opens it, when it becomes a
- * tombstone, or when the server no longer has it.
- * Spec: docs/contrib/sync-protocol.md (section 3, rows this device cannot open)
+ * Server rows this device could not open (a session with no phrase can write
+ * bytes no key opens over a note). The pull keeps its own copy and records the
+ * row here, unsealed (ids and nonces are server-known); a forced sign-out keeps it.
  */
 import { db } from './db';
 

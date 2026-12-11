@@ -1,13 +1,7 @@
 /**
  * The PrivacyNotes wordmark. This file is the ONLY place the two-tone markup
- * exists in the app; `check:house` fails on a hand-written copy of it.
- *
- * One weight and one blue, because the wordmark is the logo set in text: the
- * mark beside it is Inter Bold 700, so both halves are bold and the blue span
- * carries color alone. Hand-written copies of the two spans drift apart in
- * weight, in blue and in the catalog tag name used for the "Notes" half.
- *
- * Spec: docs/internal/design-decisions.md (PrivacyNotes brand spelling)
+ * exists in the app; `check:house` fails on a hand-written copy of it. Both
+ * halves are bold like the mark beside them; the blue span carries color alone.
  */
 
 // Fold Blue, the blue of the logo files, on every ground. The one exception is
@@ -17,9 +11,9 @@
 // theme-ok: the wordmark is one fixed blue in every palette
 const BRAND_BLUE = 'text-[#4F6BD5] pn-brand-blue';
 
-// Both halves are named per tone, never inherited. The ink half inheriting was
-// the bug: on a muted paragraph the blue stayed full strength and the ink went
-// grey, so the mark read as two colors of text rather than as one wordmark.
+// Both halves are named per tone, never inherited: an inherited ink half goes
+// gray on a muted paragraph while the blue stays full strength, so the mark
+// reads as two colors of text rather than as one wordmark.
 const TONE = {
   // The app, the admin console, the marketing pages, every paper ground.
   // `--brand-ink` resolves to the app ink, or to --wl-ink inside `.pn-washi`.
@@ -27,8 +21,8 @@ const TONE = {
   // A permanently dark slab: the site footer.
   dark: 'text-white',
   // A homepage slab painted `bg-[var(--wl-slab)]`: ink in light, a raised
-  // sumi surface in dark (Spec: docs/internal/design-decisions.md, washi landing
-  // palette). The ink half takes the slab's text color.
+  // sumi surface in dark.
+  // The ink half takes the slab's text color.
   invert: 'text-[var(--wl-on-slab)]',
 } as const;
 

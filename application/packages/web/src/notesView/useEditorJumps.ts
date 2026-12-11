@@ -22,11 +22,10 @@ export function useEditorJumps(args: {
   const { selectedId, flashToast, pinUnlockVersion, deferredSearch, selectedTag } = shell;
   // Jump-to-file: set when a file row is clicked in the Files pillar; once
   // the target note's editor is mounted, scroll to the attachment/image and
-  // flash it (GitHub #167). State (not a ref) so the effect below re-runs
-  // when a new target is set while the same note is already open.
-  // `rename` rides along so the Files pillar's Rename row waits on the same
-  // gate: the field is opened by the chip inside the live editor, so it
-  // cannot run until that editor is mounted and settled.
+  // flash it. State (not a ref) so the effect below re-runs when a new target
+  // is set while the same note is already open. `rename` rides along so the
+  // Rename row waits on the same gate: the chip inside the live editor opens
+  // the field, so it cannot run until that editor is mounted and settled.
   const [pendingFileScroll, setPendingFileScroll] = useState<{ noteId: string; uuid: string; rename?: boolean } | null>(null);
   // Jump-to-heading, the same wait for a note-link to `[[Note#Heading]]`:
   // the note opens, then its heading scrolls to the top and flashes. A
@@ -63,17 +62,12 @@ export function useEditorJumps(args: {
     else handle.scrollToFile(pendingFileScroll.uuid);
     setPendingFileScroll(null);
   }, [pendingFileScroll, selectedId, pinUnlockVersion]);
-  // Jump-to-text, the twin of the file jump above (GitHub #288): the open
-  // note follows the list search. Whenever the query settles or the open
-  // note changes under an active query, the word the index matched in that
-  // note's body goes to the editor, which opens the find bar on it - no
-  // click needed, so a note that was already open lights up as the query is
-  // typed. Several words are the phrase itself; one word goes in the
-  // index's own spelling, so "grow" opens on "growth" and a one-letter typo
-  // on the word as written (searchSeedCandidates); a title-only or tag-only
-  // hit has nothing the editor can show and seeds nothing. An emptied query
-  // closes the bar the search opened and no other. The nudge is a row click
-  // (handleSelectNote).
+  // Jump-to-text, the twin of the file jump above: when the query settles or
+  // the open note changes under an active query, the word the index matched in
+  // the body goes to the editor, which opens the find bar on it. Several words
+  // are the phrase itself; one word goes in the index's own spelling ("grow"
+  // opens on "growth"). A title-only or tag-only hit seeds nothing. An emptied
+  // query closes the bar the search opened and no other.
   const [searchJumpNudge, setSearchJumpNudge] = useState(0);
   const [pendingSearchTerm, setPendingSearchTerm] = useState<{ noteId: string; candidates: string[]; exactTag?: boolean } | null>(null);
   const latestNotesForJumpRef = useRef(notes);

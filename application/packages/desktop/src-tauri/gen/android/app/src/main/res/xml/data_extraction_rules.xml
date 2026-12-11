@@ -4,8 +4,7 @@
      recovery phrase on a trusted device and the key material that opens it,
      so a copy is the profile-copy case THREAT_MODEL.md treats as recoverable.
      allowBackup="false" covers cloud backup only from Android 12 on; these
-     rules cover device-to-device transfer too.
-     Spec: docs/internal/android-setup.md (re-apply checklist) -->
+     rules cover device-to-device transfer too. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

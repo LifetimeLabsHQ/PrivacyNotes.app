@@ -21,8 +21,8 @@ type Props = {
   editor: TipTapEditor;
   /** Bumped by the parent on every Cmd/Ctrl+F so the input refocuses + selects. */
   focusTick: number;
-  /** Word to open on when the list search is what opened the bar (GitHub
-   *  #288): the input starts filled, its hits marked, and the caret stays
+  /** Word to open on when the list search is what opened the bar: the
+   *  input starts filled, its hits marked, and the caret stays
    *  where it was. */
   initialQuery?: string;
   /** True when opened from a tag filter so `#tag` matches only exact inline
@@ -39,18 +39,10 @@ type Props = {
 };
 
 /**
- * Floating find-in-note bar. Sits top-right just below the editor toolbar
- * (positioned by the parent). Type to highlight matches; the up/down arrows
- * (or Shift+Enter / Enter) jump between them and scroll the active match into
- * view. Cmd/Ctrl+F or the X closes it and returns focus to the note; Esc
- * deliberately does not (see onKeyDown).
- *
- * Opened by the list search it starts on the matched word (`initialQuery`)
- * and then neither reads the selection nor takes focus.
- *
- * All match-finding and highlighting lives in editorSearch.ts; this is just
- * the control surface. ReplaceBar.tsx is its Pro twin on the same plugin,
- * and MatchNav.tsx holds the count and arrows both bars draw.
+ * Floating find-in-note bar. Cmd/Ctrl+F or the X closes it and returns focus
+ * to the note; Esc deliberately does not (see onKeyDown). Matching lives in
+ * editorSearch.ts; ReplaceBar.tsx is its Pro twin on the same plugin, and
+ * MatchNav.tsx holds the count and arrows both bars draw.
  */
 export function FindBar({ editor, focusTick, initialQuery, initialExactTag = false, startQuery, onSwap, swapPro = false, onClose }: Props) {
   const { t } = useTranslation('editor');
@@ -119,16 +111,10 @@ export function FindBar({ editor, focusTick, initialQuery, initialExactTag = fal
   }, [editor, refresh]);
 
   /**
-   * Enter / Shift+Enter step through matches.
-   *
    * NEITHER Esc NOR Cmd+F is handled here. Escape is a global "get me out"
-   * that scrolls the note back to the top, which fought the caret-parking fix
-   * (the bar closed correctly, then the note jumped anyway), so it is no
-   * longer a way to close the bar at all. Cmd+F IS the way to close it, but
-   * that shortcut is owned by a capture-phase document listener in Editor.tsx
-   * which runs before this bubble-phase handler could ever see the key - so
-   * the toggle lives there, next to the code that opens the bar. The X button
-   * is the mouse equivalent and calls onClose directly.
+   * that scrolls the note back to the top, so it does not close the bar.
+   * Cmd+F is owned by a capture-phase document listener in Editor.tsx that
+   * runs before this bubble-phase handler, so the toggle lives there.
    */
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !isImeComposing(e)) {

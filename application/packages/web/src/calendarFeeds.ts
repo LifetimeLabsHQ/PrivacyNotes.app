@@ -1,13 +1,7 @@
-/**
- * The calendars a person subscribes to (GitHub #619), kept in the encrypted
- * settings blob as `calendarFeeds`: one register per feed id, whose value is
- * the calendar's address, and null once the person removes it. A private
- * calendar address is as secret as a password, so it lives in the sealed
- * part of the settings cache and never goes into a log, a message or an
- * error. Each device downloads the feeds itself (calendarFeedStore.ts); the
- * events never become items, so they cost no quota and never sync.
- *
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+/** The subscribed calendars, kept in the encrypted settings blob as
+ * `calendarFeeds`: one register per feed id holding the address, null once
+ * removed. A private calendar address is as secret as a password: it stays in
+ * the sealed settings cache, never in a log, a message or an error.
  */
 import { feedLookKey, setItemLook, type ItemStyles } from './itemStyles';
 import {
@@ -90,15 +84,14 @@ export function feedIdOf(id: string): string | null {
   return end > ITEM_PREFIX.length ? id.slice(ITEM_PREFIX.length, end) : null;
 }
 
-// ── Pause / active toggle (#1106) ──────────────────────────────────────
+// ── Pause / active toggle ──────────────────────────────────────
 
 const FEED_PAUSED = '1';
 
 /** Whether a subscribed calendar is paused: hidden from calendars and skipped
  *  by background fetches while keeping its URL, icon, color and space intact.
  *  Stored as a `paused` register under `c:<feedId>` in `itemStyles`, so it
- *  syncs per-feed and older builds keep it untouched.
- *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 14) */
+ *  syncs per-feed and older builds keep it untouched. */
 export function feedPaused(styles: ItemStyles, feedId: string): boolean {
   return styles[feedLookKey(feedId)]?.paused?.v === FEED_PAUSED;
 }

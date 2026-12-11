@@ -1,14 +1,7 @@
 /**
- * The Clip tab: the page card (the page, how many words and pictures a note
- * would keep), with text selected the choice of Whole page or Selection
- * (Selection first), then Save as note and Bookmark side by side, and the
- * remembered Include pictures switch. The button pressed says what it did and
- * stays done; what needs reading (offline, a picture that failed, a page too
- * long or too short) is a callout under it. When the copy holds a bookmark
- * for this page, the card says so, and opens the note the page was clipped into.
- * The page is read and turned into a clip here, once, when the tab opens;
- * the background seals, queues and sends it, so the popup may close at once.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E5, section 3.3); picture mockups/browser-extension-redesign-11nov2026.html
+ * The Clip tab: the page card and its Save as note and Bookmark buttons. The
+ * page is read and turned into a clip here, once, when the tab opens; the
+ * background seals, queues and sends it, so the popup may close at once.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

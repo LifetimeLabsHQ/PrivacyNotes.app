@@ -7,7 +7,7 @@
     "mindfulness": "Farkındalık",
     "sleep": "Uyku",
     "sleepScore": "Uyku puanı",
-    "heartRate": "Kalp atış hızı",
+    "heartRate": "Dinlenme kalp atış hızı",
     "hrv": "KAD",
     "bloodPressure": "Kan basıncı",
     "bloodOxygen": "Kan oksijeni",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Ortalama kalp atış hızı"
+    "prompt": "Günlük dinlenme kalp atış hızı"
   },
   "hrv": {
     "prompt": "Kalp atış hızı değişkenliği"
@@ -329,6 +329,7 @@
       "number": "Sayı",
       "pair": "İki sayı",
       "counter": "Sayaç",
+      "duration": "Süre",
       "yesno": "Evet / Hayır"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "İlaç kartı",
     "medicationCardHelp": "Bu cihazda, yalnızca ilaç alınması gereken bir günde \"İlacınızı aldınız mı?\" sorusu.",
     "customHelp": "Kendi adlandırdığınız takipler: bir ölçek, bir sayı ya da evet veya hayır. En fazla {{max}} tane.",
-    "customHelpPair": "Kendi adlandırdığınız takipler: bir ölçek, bir sayı, iki sayı, bir sayaç ya da evet veya hayır. En fazla {{max}} tane.",
+    "customHelpPair": "Kendi adlandırdığınız takipler: bir ölçek, bir sayı, iki sayı, bir sayaç, bir süre ya da evet veya hayır. En fazla {{max}} tane.",
     "yourCustomTrackers": "Özel takipleriniz",
     "categoryMoodMind": "Ruh hali ve zihin",
     "categoryBodyHealth": "Beden ve sağlık",

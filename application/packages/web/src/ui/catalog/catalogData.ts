@@ -126,7 +126,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     driftNotes: [
       'TableControls.tsx:148-226 has 10 icon-only buttons missing aria-label.',
       'No canonical pressed/active prop: GraphModal.tsx & LocalGraphCard.tsx pass manual bg-accent/12, CalendarPane.tsx:436-505 hand-draws bordered w-7 h-7 toggles, NoteEditorPane.tsx & NoteQuickActions.tsx hand-draw HEADER_BTN / ZEN_BTN_BOX.',
-      'YearInPixels.tsx:104-122, CheckInCard.tsx:553, JournalCalendar.tsx:553,628, BookmarkRowActions.tsx:103, EncryptedAttachment.tsx:272, SyncOptionsModal.tsx:1523, ThemeBuilder.tsx:301 hand-draw icon buttons.',
+      'YearInPixels.tsx:104-122, CheckInCard.tsx:553, JournalCalendar.tsx:553,628, BookmarkRowActions.tsx:103, EncryptedAttachment.tsx:272, SyncOptionsModal.tsx and syncOptions/, ThemeBuilder.tsx:301 hand-draw icon buttons.',
     ],
     internalNotes: ['h-8 w-8 on mouse pointers; grows to 44x44 on touch via TOUCH_TARGET (@media(hover:none)). Supports active pressed state.'],
     keywords: 'toolbar icon tool tooltip quiet danger accent keys shortcut',
@@ -196,7 +196,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     consumerSymbols: ['CopyButton'],
     driftNotes: [
       'Local copy-button clones in SyncPanel.tsx:775-796, MarkdownEmptyState.tsx:75-84, BrowserPane.tsx:141-146, ThemeBuilder.tsx:301-311, PhraseView.tsx:292-312, TwoFactorTab.tsx:318-321.',
-      'DetailCopyAction in detailPane.tsx:149 and VaultItem.tsx:390 hardcode text-green-500 instead of text-success.',
+      'DetailCopyAction in detailPane.tsx:149 and vaultItem/ViewModes.tsx (LoginViewMode, Copy all check) hardcode text-green-500 instead of text-success.',
     ],
     internalNotes: ['Lacks tooltip position prop.'],
     keywords: 'clipboard copied check',
@@ -718,7 +718,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     lintRules: ['pro-pill'],
     driftNotes: [
       'TrackerPills.tsx:750 renders a hardcoded amber uppercase PRO pill; OptionsMenu.tsx:136 renders a grey ProBadge; QuickSwitcher.tsx:1351 renders plain accent "Pro" text.',
-      'Hand-drawn badges in VaultItem.tsx:137 (TypeBadge fixed colors), SyncOptionsModal.tsx:865,1182,1490, TwoFactorTab.tsx:391, TagsRail.tsx:875,1108, ThemeBuilder.tsx:297, SettingsWindow.tsx:536, NoteHistoryModal.tsx:394.',
+      'Hand-drawn badges in vaultItem/viewParts.tsx (TypeBadge fixed colors), SyncOptionsModal.tsx and syncOptions/, TwoFactorTab.tsx:391, TagsRail.tsx:875,1108, ThemeBuilder.tsx:297, SettingsWindow.tsx:536, NoteHistoryModal.tsx:394.',
     ],
     keywords: 'pill tag count status label chip',
   },
@@ -736,7 +736,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     lintRules: ['hand-spinner'],
     driftNotes: [
       'Hand-drawn animate-spin spinners in StorageBar.tsx, SyncStatus.tsx:147,196, SyncPanel.tsx:326-510, AudioRecorder.tsx:206,275, ImportModal.tsx:1527 (even though Spinner is imported there!), ContactForm.tsx.',
-      'Hand-drawn progress bars in OverviewTab.tsx:265, WritingTab.tsx:313, MedicationSubTab.tsx:113, SyncOptionsModal.tsx:666.',
+      'Hand-drawn progress bars in OverviewTab.tsx:265, WritingTab.tsx:313, MedicationSubTab.tsx:113, syncOptions/StoragePanel.tsx (the storage tier bar).',
       'Raw status lines in reencryptProgress.tsx:44, BookmarkItem.tsx:225, QuickNoteView.tsx:116.',
     ],
     keywords: 'loading busy bar percent upload export status',
@@ -771,7 +771,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     never: 'Hand-drawn colored circles/squares with fixed red-500 or amber-500 fills.',
     consumerSymbols: ['IconTile'],
     driftNotes: [
-      'Hand-drawn icon circles/tiles in CommandLinePane.tsx:67 (file already imports IconTile!), ProtectedNoteGate.tsx:853, SyncOptionsModal.tsx:1044, Onboarding.tsx:289,768, PhraseOdds.tsx:27,78, TwoFactorTab.tsx:361,386, ListEntryCard.tsx:60,82, QuickSwitcher.tsx:1169, MarkdownItem.tsx:27.',
+      'Hand-drawn icon circles/tiles in CommandLinePane.tsx:67 (file already imports IconTile!), ProtectedNoteGate.tsx:853, SyncOptionsModal.tsx and syncOptions/, Onboarding.tsx:289,768, PhraseOdds.tsx:27,78, TwoFactorTab.tsx:361,386, ListEntryCard.tsx:60,82, QuickSwitcher.tsx:1169, MarkdownItem.tsx:27.',
     ],
     keywords: 'circle icon badge tone avatar',
   },
@@ -823,7 +823,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     never: 'Hand-drawn value rows, copy buttons, or group headings in a detail view.',
     consumerSymbols: ['DETAIL_COLUMN', 'DetailHero', 'DetailTile', 'DetailGroup', 'DetailRow', 'DetailAction', 'DetailCopyAction', 'DetailLink', 'DetailNotes'],
     driftNotes: [
-      'VaultItem.tsx:303 (LoginViewMode) omits overflow-y-auto that CardViewMode, SshKeyViewMode, and ContactItem include.',
+      'vaultItem/ViewModes.tsx (LoginViewMode) omits overflow-y-auto that CardViewMode, SshKeyViewMode, and ContactItem include.',
       'ContactItem.tsx:401 and ContactForm.tsx:589 duplicate the "Also in this file" accordion.',
     ],
     internalNotes: [
@@ -1580,7 +1580,7 @@ export const INCONSISTENCIES: readonly InconsistencyItem[] = [
       'markdownFolder/MarkdownExplainer.tsx:90-125',
       'MfaPrompt.tsx:80-103',
       'ProtectedNoteGate.tsx:672-699',
-      'SyncOptionsModal.tsx:1034-1112',
+      'syncOptions/StoragePanel.tsx (the storage confirm)',
       'security/PinTab.tsx:723-775',
       'ShortcutOffer.tsx:51-73',
     ],
@@ -1621,7 +1621,7 @@ export const INCONSISTENCIES: readonly InconsistencyItem[] = [
     locations: [
       'DangerZone.tsx:362,403,428',
       'DeviceLimitModal.tsx:139,147,201',
-      'SyncOptionsModal.tsx:779,1119,1369',
+      'SyncOptionsModal.tsx and syncOptions/',
       'SyncPanel.tsx:425-452',
       'security/CustodyPanel.tsx:384,407',
       'security/BiometricTab.tsx:477,666,675',
@@ -1648,7 +1648,7 @@ export const INCONSISTENCIES: readonly InconsistencyItem[] = [
     locations: [
       'Onboarding.tsx:302-1645',
       'ProtectedNoteGate.tsx:257-831',
-      'SyncOptionsModal.tsx:430-1646',
+      'SyncOptionsModal.tsx and syncOptions/',
       'DangerZone.tsx:339-454',
       'security/TwoFactorTab.tsx:32-397',
       'LoginForm.tsx:364',
@@ -2368,7 +2368,7 @@ export const HIDDEN_STATES: HiddenStateItem[] = [
     triggerKind: 'button',
     reveals: 'Multi-mode SyncOptionsModal with storage plan cards, progress bar, and a hand-rolled nested storage confirm overlay.',
     availability: 'account',
-    driftNote: 'SyncOptionsModal.tsx has 10+ ui-lint findings including a hand-rolled overlay at :969.',
+    driftNote: 'syncOptions/StoragePanel.tsx has two ui-lint findings (outlined-button, button-no-icon); its nested storage confirm uses Modal.',
   },
   {
     id: 'hs-import-auto-backup',

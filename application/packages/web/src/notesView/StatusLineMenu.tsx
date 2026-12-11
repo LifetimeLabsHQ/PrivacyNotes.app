@@ -11,12 +11,9 @@ import { isTouchOnly } from '../touchOnly';
 type Toggle = { on: boolean; toggle: () => void };
 
 /**
- * The "..." at the end of the counts under a note: the view switches for that
- * line (invisible characters, page numbers, line numbers, optional top divider
- * line, and pinning the line). A check marks the ones that are on, so one
- * label serves both states. A switch that does not apply to the note on screen
- * is absent, as its glyph was.
- * Spec: docs/internal/design/ui-patterns.md section 217
+ * The "..." after the counts under a note: view switches for that line
+ * (invisible characters, page and line numbers, top divider, pinning). A check
+ * marks the ones on, so one label serves both states. Inapplicable switches are absent.
  */
 export function StatusLineMenu({ invisibles, pageNumbers, pin }: {
   /** Absent over the Markdown source, which has nothing to decorate. */
@@ -42,7 +39,7 @@ export function StatusLineMenu({ invisibles, pageNumbers, pin }: {
       clear: () => ({ top: rect.top - 4, bottom: rect.bottom }),
       // Each row is a thing that is on or off: the tick says which, so no
       // row starts with "Show". Longest label first, so the rows taper
-      // toward the tick column (owner, 2026-12-04).
+      // toward the tick column.
       items: [
         ...(invisibles ? [{ label: t('settings:appearance.invisiblesTitle'), icon: <Paragraph />, checked: invisibles.on, shortcut: isTouchOnly() ? undefined : keyText('invisibles'), onSelect: invisibles.toggle }] : []),
         { label: t('editor.charCount'), icon: <TextAa />, checked: charCount, onSelect: () => setCharCountPref(!charCount) },

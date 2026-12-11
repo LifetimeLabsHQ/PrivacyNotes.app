@@ -1,21 +1,13 @@
 import { foldForMatch } from './textMatch';
 import { shiftDay, weekdayOf, dayNumber, parseTimeText, minutesOf, timeFromMinutes, nextOccurrence, scheduleOf, MAX_ALERTS, type Alert, type Repeat } from './schedule';
 import type { TaskPriority } from './taskPrioritySyntax';
+import { apos, lower, rawRelCache, rawWordsCache, strip, type EngineWords, type QuickAddWords } from './quickAddWords';
+import { joinTokens, NO_SPACE, prepare, tokenize } from './quickAddTokens';
 
 /**
- * Quick add: a title with a day, a span, a time, a range, a duration, a
- * repeat, an end, alerts, a priority, a folder, a tag, a space and a type read
- * out of the typed words. Two sources of words, both folded the same way: the
- * engine's own (weekday and month names, today, tomorrow, next week, in N days,
- * from `Intl`, in every language) and one small catalog per language
- * (`quickAdd.json`). Also understands quick-add shorthands from popular task
- * and notes apps (`@13:00`, `t60m`, `=30m`, `~30m`, `+Folder`, `!fri`, `^fri`,
- * `{fri}`, `due:fri`, `p1`, `!high`, `(A)`, `ev fri`, `tom`) and records their
- * plain-words equivalent so Ninja can gently teach its no-syntax language.
- * Text in quotes is never read; a bare number is never a day; a month name
- * alone is never a date; everything read leaves the title, and the rest is the
- * title. Pure: the caller hands in the words, the locale and today.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 8)
+ * Quick add: day, span, time, duration, repeat, alerts, priority, folder, tag, space and type read out
+ * of typed words (Intl names, `quickAdd.json`, other apps' shorthands with a plain-words equivalent).
+ * Quoted text is never read, a bare number is never a day, a lone month name is never a date. Pure.
  */
 
 export type QuickAddType = 'event' | 'note' | 'task' | 'journal';
@@ -79,353 +71,7 @@ export function replaceShorthandWithPlain(query: string, parsed: QuickAdd): stri
   return out;
 }
 
-/** The catalog words, each a list of folded alternatives. */
-export type QuickAddWords = Record<
-  'every' | 'weekday' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'until' | 'for' | 'at' | 'from' | 'to' | 'next'
-  | 'this' | 'last' | 'other' | 'noon' | 'midnight' | 'tonight' | 'dayAfter'
-  | 'before' | 'alert' | 'oclock' | 'on' | 'and' | 'task' | 'journal' | 'note' | 'event' | 'minute' | 'hour' | 'day'
-  | 'week' | 'month' | 'year' | 'times' | 'ordinal' | 'work' | 'personal'
-  /** Before an amount of days or weeks ("in 3 days"), or after it where the language puts it there. */
-  | 'in'
-  /** Typed first with a space, it opens the quick add in the switcher, as "+" does. */
-  | 'add'
-  /** "this weekend" (its Saturday), "end of month" (its last day). */
-  | 'weekend' | 'endOfMonth'
-  /** A part of the day after a day or "this": "tomorrow morning", "this evening". */
-  | 'morning' | 'afternoon' | 'evening'
-  /** Every 2 weeks ("biweekly", "fortnightly") and every 3 months ("quarterly"). */
-  | 'biweekly' | 'quarterly'
-  /** "half past 3": 30 minutes after the hour. */
-  | 'halfPast'
-  /** Number words before a unit, in order from one, one word each ("every two weeks"). */
-  | 'numbers'
-  /** A word that counts as one before a unit: "in a week". */
-  | 'a',
-  string[]
->;
-
-/** First raw (unfolded) catalog word per key, for localized plain-words hints. */
-const rawWordsCache = new WeakMap<QuickAddWords, Partial<Record<keyof QuickAddWords, string>>>();
-/** Raw (unfolded) localized relative-day words ("today", "tomorrow") from Intl. */
-const rawRelCache = new WeakMap<EngineWords, { today?: string; tomorrow?: string }>();
-
-/** The catalog's comma lists, split and folded. English fills a missing word. */
-export function readWords(catalog: Record<string, string> | undefined, english: Record<string, string>): QuickAddWords {
-  const out = {} as QuickAddWords;
-  const rawFirst: Partial<Record<keyof QuickAddWords, string>> = {};
-  for (const key of Object.keys(english) as (keyof QuickAddWords)[]) {
-    const raw = catalog?.[key] || english[key] || '';
-    const parts = raw.split(',');
-    const first = parts[0]?.trim();
-    if (first) rawFirst[key] = first;
-    out[key] = parts.map((w) => foldForMatch(apos(w)).trim()).filter(Boolean);
-  }
-  rawWordsCache.set(out, rawFirst);
-  return out;
-}
-
-/** The words the engine names in a language: weekdays, months, relative days. */
-export type EngineWords = {
-  weekdays: string[][];
-  /** The same names with their accents, which tell apart two names that fold
-   *  alike (Slovak "št" Thursday and "st" Wednesday). */
-  weekdaysExact: string[][];
-  months: string[][];
-  /** Offset in days to the folded phrase: -1, 0, 1, 2. */
-  relative: Map<string, number>;
-  /** "next week" as the engine writes it. */
-  nextWeek: string[];
-  /** "in N days" as patterns of folded words with `#` for the number, one
-   *  per plural form the language writes ("za 2 dny", "za 5 dní"). */
-  inDays: string[][];
-  inWeeks: string[][];
-  /** The long weekday names alone, folded: the ones a plural, a case ending
-   *  or a stem may change ("fridays", "cuması", "пятницу"). */
-  weekdaysLong: string[][];
-  /** Endings a long weekday name takes in this language, folded. */
-  weekdayEndings: string[];
-  /** Stems with case endings, for a language that declines its weekday
-   *  names: each weekday's stems and the endings they take. */
-  weekdayStems: { stems: string[][]; endings: string[] };
-  /** The language's words for morning and afternoon on a 12-hour clock ("午後", "오후"). */
-  dayPeriods: { am: string[]; pm: string[] };
-  /** The number comes before its word ("3 日後", "3 gün sonra"): the language
-   *  puts "for", "in", "until" and "every" after what they govern. */
-  postposed: boolean;
-  /** Day first or month first, for a date in digits. */
-  order: 'dmy' | 'mdy' | 'ymd';
-};
-
-/**
- * Endings a weekday name takes, per language, folded as the parser folds:
- * Swedish "fredagen", Turkish "cuması". A language that declines its names
- * by case swaps the ending for another, so it has a stem table instead.
- */
-const WEEKDAY_ENDINGS: Record<string, string[]> = {
-  sv: ['en', 'ar', 'arna'],
-  tr: ['si', 'su', 'ya', 'ye', 'da', 'de', 'ta', 'te', 'dan', 'den', 'lari', 'leri'],
-};
-/** Case endings for the stem of a weekday name: Czech "sobotu", Polish
- *  "piątku", Russian "пятницу", Ukrainian "кожної п'ятниці". */
-const WEEKDAY_CASES: Record<string, string[]> = {
-  cs: ['u', 'y', 'i', 'e', 'ku', 'ka'],
-  sk: ['u', 'y', 'i', 'e', 'ku', 'ka'],
-  pl: ['e', 'y', 'i', 'ku', 'ki', 'ach', 'ami'],
-  ru: ['у', 'ю', 'ы', 'е', 'а', 'я', 'ам', 'ям', 'ах', 'ях'],
-  uk: ['у', 'ю', 'і', 'и', 'а', 'ка', 'га', 'ам', 'ям'],
-};
-/** A word a weekday name starts with that a speaker leaves out: Arabic
- *  "الجمعة" is also "جمعة", Thai "วันศุกร์" is also "ศุกร์". */
-const WEEKDAY_PREFIXES = ['ال', 'วัน'];
-
-/** One apostrophe: the engine writes a curly one or a modifier letter
- *  (French "aujourd’hui", Ukrainian "пʼятниця"), a keyboard types a straight one. */
-function apos(w: string): string {
-  return w.replace(/[’‘ʼ`´]/g, "'");
-}
-
-function strip(w: string): string {
-  return foldForMatch(apos(w)).replace(/[.,]+$/, '').trim();
-}
-
-/** Lower case with the accents kept. */
-function lower(w: string): string {
-  return apos(w.normalize('NFC')).toLowerCase().replace(/[.,]+$/, '').trim();
-}
-
-// Building the names takes many Intl formatters, which are slow to construct
-// in some engines, so each locale and order is built once.
-const engineCache = new Map<string, EngineWords>();
-
-/** Engine words for a locale, from Intl. */
-export function engineWords(locale: string, order: 'dmy' | 'mdy' | 'ymd'): EngineWords {
-  const key = `${locale}|${order}`;
-  let words = engineCache.get(key);
-  if (!words) engineCache.set(key, (words = buildEngineWords(locale, order)));
-  return words;
-}
-
-function buildEngineWords(locale: string, order: 'dmy' | 'mdy' | 'ymd'): EngineWords {
-  const names = (opts: Intl.DateTimeFormatOptions, dates: Date[]) =>
-    dates.map((d) => [...new Set([strip(new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(d)), strip(new Intl.DateTimeFormat('en', { ...opts, timeZone: 'UTC' }).format(d))])]); // date-ok: names to read, never shown
-  const weekdayDates = Array.from({ length: 7 }, (_, w) => new Date(Date.UTC(2026, 9, 11 + w)));
-  const monthDates = Array.from({ length: 12 }, (_, m) => new Date(Date.UTC(2026, m, 15)));
-  const shortWeekdays = names({ weekday: 'short' }, weekdayDates);
-  const shortMonths = names({ month: 'short' }, monthDates);
-  // A long name also without the word a speaker leaves out ("جمعة", "ศุกร์"),
-  // and a Portuguese "sexta-feira" also as "sexta".
-  const weekdaysLong = names({ weekday: 'long' }, weekdayDates).map((l) => [...new Set(l.flatMap((n) => [
-    n,
-    ...WEEKDAY_PREFIXES.filter((p) => n.startsWith(p) && n.length > p.length + 1).map((p) => n.slice(p.length)),
-    ...(/^[^-]{3,}-/.test(n) ? [n.split('-')[0]!] : []),
-  ]))]);
-  const weekdays = weekdaysLong.map((l, w) => [...new Set([...l, ...shortWeekdays[w]!])]);
-  const exact = (opts: Intl.DateTimeFormatOptions, d: Date) => lower(new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' }).format(d)); // date-ok: names to read, never shown
-  const weekdaysExact = weekdayDates.map((d) => [...new Set([exact({ weekday: 'long' }, d), exact({ weekday: 'short' }, d)])]);
-  // The month as it is written after a day number: the genitive "31 října",
-  // "31 октября", and the Catalan "31 d'octubre".
-  const withDay = monthDates.map((d) => strip(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).formatToParts(d).find((p) => p.type === 'month')?.value ?? '')); // date-ok: names to read, never shown
-  const months = names({ month: 'long' }, monthDates).map((l, m) => [...new Set([...l, ...shortMonths[m]!, ...(withDay[m] && !/\d/.test(withDay[m]!) ? [withDay[m]!] : [])])]);
-  const lang = locale.split('-')[0]!.toLowerCase();
-  const fold = (list: string[]) => list.map((e) => strip(e));
-  const cases = fold(WEEKDAY_CASES[lang] ?? []);
-  // A stem drops a final vowel ("sobot-a") or a vowel that falls out ("pát-ek", "понедел-ок").
-  const stems = weekdaysLong.map((l) => [...new Set(l.flatMap((n) => [n, n.replace(/[aeiouyаеиоуыэюяіїєё]$/, ''), n.replace(/(ek|ok|ек|ок)$/, '')]).filter((s) => s.length >= 3))]);
-  const dayPeriod = (h: number) => strip(new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(2026, 0, 1, h))).find((p) => p.type === 'dayPeriod')?.value ?? ''); // date-ok: words to read, never shown
-  const relative = new Map<string, number>();
-  const rtf = (loc: string) => new Intl.RelativeTimeFormat(loc, { numeric: 'auto' });
-  const rawRel: { today?: string; tomorrow?: string } = {};
-  for (const loc of [locale, 'en']) {
-    for (const n of [-1, 0, 1, 2]) {
-      const formatted = rtf(loc).format(n, 'day').trim();
-      const phrase = strip(formatted);
-      if (!/\d/.test(phrase) && !relative.has(phrase)) {
-        relative.set(phrase, n);
-        if (n === 0 && !rawRel.today) rawRel.today = formatted;
-        if (n === 1 && !rawRel.tomorrow) rawRel.tomorrow = formatted;
-      }
-    }
-  }
-  // One pattern per plural form: Czech writes "za 2 dny" and "za 5 dní".
-  const always = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
-  const patterns = (unit: Intl.RelativeTimeFormatUnit) => {
-    const out = new Map<string, string[]>();
-    for (const n of [5, 1, 2, 3, 21]) {
-      const p = strip(always.format(n, unit)).replace(String(n), '#').split(/\s+/);
-      if (p.some((w) => w.includes('#'))) out.set(p.join(' '), p);
-    }
-    return [...out.values()];
-  };
-  const inDays = patterns('day');
-  const engine: EngineWords = {
-    weekdays,
-    weekdaysExact,
-    months,
-    relative,
-    nextWeek: strip(rtf(locale).format(1, 'week')).split(/\s+/),
-    inDays,
-    inWeeks: patterns('week'),
-    weekdaysLong,
-    weekdayEndings: fold(WEEKDAY_ENDINGS[lang] ?? []),
-    weekdayStems: { stems: cases.length ? stems : [], endings: cases },
-    dayPeriods: { am: [dayPeriod(3)].filter(Boolean), pm: [dayPeriod(15)].filter(Boolean) },
-    postposed: !!inDays[0]?.[0]?.startsWith('#'),
-    order,
-  };
-  rawRelCache.set(engine, rawRel);
-  return engine;
-}
-
-// ── Tokens ────────────────────────────────────────────────────────
-
-/** `group`: the pieces of one typed word that a script without spaces split.
- *  `glued`: typed with no space before it, as the comma in `"Friday", party`. */
-type Token = { raw: string; f: string; used: boolean; quoted: boolean; group?: number; glued?: boolean };
-
-function tokenize(input: string): Token[] {
-  const out: Token[] = [];
-  const re = /"([^"]*)"|“([^”]*)”|«([^»]*)»|(\S+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(input))) {
-    const quoted = m[4] === undefined;
-    const raw = quoted ? (m[1] ?? m[2] ?? m[3] ?? '') : m[4]!;
-    const glued = m.index > 0 && !/\s/.test(input[m.index - 1]!);
-    // "#school,": the comma is no part of the tag; it stays in the title.
-    const tag = quoted ? null : /^(#[^\s#]*[^\s#.,;:!?])([.,;:!?]+)$/.exec(raw);
-    if (tag) {
-      out.push({ raw: tag[1]!, f: strip(tag[1]!), used: false, quoted, glued });
-      out.push({ raw: tag[2]!, f: strip(tag[2]!), used: false, quoted, glued: true });
-      continue;
-    }
-    out.push({ raw, f: quoted ? '' : strip(raw), used: false, quoted, glued });
-  }
-  return out;
-}
-
-/** The words of a line joined again: a piece of a word with no spaces, or a
- *  token typed glued to the one before, with no space between them. */
-function joinTokens(list: Token[]): string {
-  return list.map((x, k) => (k > 0 && (x.glued || (x.group !== undefined && x.group === list[k - 1]!.group)) ? '' : ' ') + x.raw).join('').trim();
-}
-
-/** Scripts written without a space between words, and Korean, which glues
- *  a particle to its word ("20일까지"). */
-const NO_SPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Hangul}]/u;
-
-const HANGUL_SYLLABLE = /^\p{Script=Hangul}$/u;
-
-type Vocab = { words: Set<string>; maxLen: number; glue: string[]; phrases: string[][] };
-const vocabCache = new WeakMap<QuickAddWords, WeakMap<EngineWords, Vocab>>();
-
-/** Every word the parser knows in a language: what a word with no spaces is
- *  split into, and the catalog phrases of several words. */
-function vocabOf(W: QuickAddWords, E: EngineWords): Vocab {
-  let byEngine = vocabCache.get(W);
-  if (!byEngine) vocabCache.set(W, (byEngine = new WeakMap()));
-  let v = byEngine.get(E);
-  if (v) return v;
-  const catalog = Object.values(W).flat();
-  const patterns = [...E.inDays, ...E.inWeeks, E.nextWeek].flat();
-  const words = new Set([
-    ...catalog.filter((w) => !w.includes(' ')),
-    ...E.weekdays.flat(), ...E.months.flat(), ...E.relative.keys(),
-    ...patterns.map((w) => w.replace('#', '')),
-    ...E.dayPeriods.am, ...E.dayPeriods.pm,
-  ].filter(Boolean));
-  // A word glued to a number: "31日", "30分", "3시", "10회".
-  const glue = [...new Set([W.ordinal, W.minute, W.hour, W.day, W.week, W.month, W.year, W.times, W.oclock, E.dayPeriods.pm, E.dayPeriods.am].flat())].filter(Boolean);
-  // The engine's own phrases too ("la setmana que ve"), so a catalog phrase
-  // inside one ("que ve") does not break it.
-  const engine = [...E.relative.keys(), E.nextWeek.join(' ')];
-  const phrases = [...new Set([...engine, ...catalog].filter((w) => w.includes(' ')))].map((w) => w.split(' ')).sort((a, b) => b.length - a.length);
-  v = { words, maxLen: Math.max(1, ...[...words].map((w) => w.length)), glue, phrases };
-  byEngine.set(E, v);
-  return v;
-}
-
-/**
- * A word with no spaces in known pieces: the fewest pieces, and on a tie the
- * longer last piece ("ทุก|วันศุกร์", every Friday, over "ทุกวัน|ศุกร์").
- * Null when a piece is unknown: a title word stays whole.
- */
-function segment(s: string, v: Vocab): [number, number][] | null {
-  const n = s.length;
-  const best: ({ cost: number; from: number } | undefined)[] = [{ cost: 0, from: -1 }];
-  for (let k = 0; k < n; k++) {
-    const here = best[k];
-    if (!here) continue;
-    const ends: number[] = [];
-    const digits = /^\d+/.exec(s.slice(k))?.[0].length ?? 0;
-    if (digits) {
-      ends.push(k + digits);
-      for (const g of v.glue) if (s.startsWith(g, k + digits)) ends.push(k + digits + g.length);
-    }
-    // Korean writes words apart and glues only a particle: a lone syllable is
-    // no piece, so "전화" stays a word and is not "before" and "Tuesday".
-    for (let len = 1; len <= v.maxLen && k + len <= n; len++) {
-      const w = s.slice(k, k + len);
-      if (v.words.has(w) && !HANGUL_SYLLABLE.test(w)) ends.push(k + len);
-    }
-    for (const e of ends) {
-      const cur = best[e];
-      if (!cur || here.cost + 1 < cur.cost || (here.cost + 1 === cur.cost && k < cur.from)) best[e] = { cost: here.cost + 1, from: k };
-    }
-  }
-  if (!best[n] || best[n]!.cost < 2) return null;
-  const out: [number, number][] = [];
-  for (let e = n; e > 0; e = best[e]!.from) out.unshift([best[e]!.from, e]);
-  return out;
-}
-
-/**
- * Tokens as the parser reads them: a number and a Chinese or Japanese word
- * typed apart ("10 月") joined, a word of a script with no spaces split into
- * known pieces, and a catalog phrase of several words ("dia útil") made one.
- */
-function prepare(tokens: Token[], W: QuickAddWords, E: EngineWords): Token[] {
-  const v = vocabOf(W, E);
-  const joined: Token[] = [];
-  for (const tk of tokens) {
-    const prev = joined[joined.length - 1];
-    if (prev && !prev.quoted && !tk.quoted && /^\d{1,4}$/.test(prev.f) && NO_SPACE.test(tk.f)
-      && (E.months.some((l) => l.includes(prev.f + tk.f)) || W.ordinal.includes(tk.f) || W.month.includes(tk.f))) {
-      joined[joined.length - 1] = { ...prev, raw: `${prev.raw} ${tk.raw}`, f: prev.f + tk.f };
-    } else joined.push(tk);
-  }
-  const split: Token[] = [];
-  let group = 0;
-  for (const tk of joined) {
-    if (tk.quoted || !NO_SPACE.test(tk.f)) { split.push(tk); continue; }
-    // Fold letter by letter, so each piece maps back to the letters typed.
-    const chars = Array.from(tk.raw);
-    let folded = '';
-    const at: number[] = [];
-    let pos = 0;
-    for (const c of chars) {
-      const fc = foldForMatch(apos(c));
-      for (let u = 0; u < fc.length; u++) at.push(pos);
-      folded += fc;
-      pos += c.length;
-    }
-    const body = folded.replace(/[.,]+$/, '');
-    const pieces = segment(body, v);
-    if (!pieces) { split.push(tk); continue; }
-    group++;
-    pieces.forEach(([a, b], k) => {
-      const raw = tk.raw.slice(at[a]!, k === pieces.length - 1 ? tk.raw.length : at[b]!);
-      split.push({ raw, f: strip(raw), used: false, quoted: false, group, glued: k === 0 ? tk.glued : undefined });
-    });
-  }
-  const out: Token[] = [];
-  for (let i = 0; i < split.length; i++) {
-    const hit = split[i]!.quoted ? undefined : v.phrases.find((p) => p.every((w, k) => split[i + k] && !split[i + k]!.quoted && split[i + k]!.f === w));
-    if (!hit) { out.push(split[i]!); continue; }
-    const parts = split.slice(i, i + hit.length);
-    out.push({ raw: parts.map((p) => p.raw).join(' '), f: hit.join(' '), used: false, quoted: false, glued: parts[0]!.glued });
-    i += hit.length - 1;
-  }
-  return out;
-}
+export { engineWords, readWords, type EngineWords, type QuickAddWords } from './quickAddWords';
 
 /** How many years from now a year typed after a date may be. */
 const YEAR_REACH = 30;
@@ -448,11 +94,9 @@ type QuickAddCtx = {
 };
 
 /**
- * Read a quick-add line. `today` is the local ISO day, `defaultDay` the day
- * a calendar cell gave (or today); `folders` the names that `/Name` finds.
- * What is read is what the item keeps: a phrase the schedule cannot hold
- * ("5w before", "for 999 days", a repeat on a task list) is read again as
- * text, so it stays in the title.
+ * Read a quick-add line. `today` is the local ISO day, `defaultDay` the day a calendar cell gave
+ * (or today); `folders` the names `/Name` finds. A phrase the schedule cannot hold ("5w before", "for 999 days", a repeat
+ * on a task list) is read again as text, so it stays in the title.
  */
 export function parseQuickAdd(input: string, ctx: QuickAddCtx): QuickAdd {
   const literal = new Set<number>();
@@ -635,7 +279,6 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   /** The Monday of next week: tomorrow on a Sunday. */
   const nextMonday = () => shiftDay(today, (8 - weekdayOf(today)) % 7 || 7);
   const numericDate = (raw: string): string | null => {
-    // "2026-12-24", "2026/12/24", "2026.12.24".
     const iso = /^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/.exec(raw);
     if (iso) {
       const out = `${iso[1]}-${iso[3]!.padStart(2, '0')}-${iso[4]!.padStart(2, '0')}`;
@@ -1050,11 +693,9 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
   };
 
-  const PRIORITY_PLAIN: Record<TaskPriority, string> = {
-    1: 'high priority',
-    2: 'medium priority',
-    3: 'low priority',
-  };
+  const PRIORITY_KEYS = ['priorityHigh', 'priorityMedium', 'priorityLow'] as const;
+  /** Priority 1 to 3 in the catalog's plain words. */
+  const priorityPlain = (p: TaskPriority) => plainWord(PRIORITY_KEYS[p - 1]!, `${['high', 'medium', 'low'][p - 1]} priority`);
 
   /** Read a frequency word (`daily`, `weekly`, `monthly`, `yearly`, `biweekly`, `quarterly`) at `idx`. */
   const matchFreqWord = (idx: number): { len: number; repeat: Repeat; day?: string } | null => {
@@ -1145,7 +786,6 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   /** Apply an unprefixed repeat/time/date match at `idx` (for `@`, `!`, `^`, `<`, `due:`, `t:`, Obsidian emojis). */
   const tryPrefixedAt = (idx: number, inner: string, allowClockH: boolean): boolean => {
     if (!inner) return false;
-    // Clock time with "h": `@14h`, `@09h`, `@14h30`, `!09h`.
     if (allowClockH && !out.time) {
       const ch = parseClockH(inner);
       if (ch) {
@@ -1257,11 +897,12 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     }
     // Priority: p1-p3 (Todoist / Super Productivity), !1-!3 (RTM / Akiflow),
     // !high/!med/!low (TickTick), leading (A)-(C) (todo.txt), Obsidian emojis,
-    // and plain English "high/medium/low priority". Last token wins.
+    // and the plain words: the catalog's "high priority", or the English ones. Last token wins.
     {
       let p: TaskPriority | null = null;
       let len = 1;
       let shorthand = true;
+      const named = PRIORITY_KEYS.findIndex((k) => is(i, W[k]));
       if (raw === 'p1') p = 1;
       else if (raw === 'p2') p = 2;
       else if (raw === 'p3') p = 3;
@@ -1277,6 +918,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       else if (raw === '🔺' || raw === '⏫') p = 1;
       else if (raw === '🔼') p = 2;
       else if (raw === '🔽' || raw === '⏬') p = 3;
+      else if (named >= 0) { p = (named + 1) as TaskPriority; shorthand = false; }
       else if (free(i + 1) && t[i + 1]!.f === 'priority') {
         const level = t[i]!.f;
         if (level === 'high') { p = 1; len = 2; shorthand = false; }
@@ -1285,7 +927,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       }
       if (p !== null) {
         res.priority = p;
-        take(i, len, 'priority', shorthand ? { shorthand: true, plain: PRIORITY_PLAIN[p] } : undefined);
+        take(i, len, 'priority', shorthand ? { shorthand: true, plain: priorityPlain(p) } : undefined);
         continue;
       }
     }
@@ -1331,7 +973,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         }
       }
     }
-    // Obsidian Tasks date/repeat emoji prefixes: `📅 2026-12-01`, `🛫 ...`, `⏳ ...`, `🔁 every week`.
+    // Obsidian Tasks prefixes: a date emoji before a date, the repeat emoji before a repeat.
     if ((raw === '📅' || raw === '🛫' || raw === '⏳') && !out.day && free(i + 1)) {
       const d = dateAt(i + 1);
       if (d) {

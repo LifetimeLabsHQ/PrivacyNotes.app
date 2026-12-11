@@ -3,27 +3,9 @@ import i18n from './i18n';
 import { intlLocale } from './languages';
 
 /**
- * Milestones: the thresholds the app shows progress toward and celebrates.
- *
- * Four families. Two of them have an honest source, a number an import
- * cannot move: `notes` reads the synced count of items created IN the app
- * (`UserSettings.notesCreated`), and `age` reads the account's first
- * sighting (`UserSettings.firstSeenAt`). The other two, `streak` and
- * `words`, read the writing statistics, which an import of dated notes
- * inflates on day one. So every family shows PROGRESS, the meters in the
- * Statistics pane, which carry the same numbers the pane shows anyway,
- * and only the honest families CELEBRATE with the toast, until the streak
- * and the words have a source of their own.
- * Spec: docs/internal/specs/wellness-statistics.md (section 21)
- *
- * The module is pure: the caller passes the seen keys in and persists the
- * ones it spends. Seen state lives in `UserSettings.milestonesSeen` and
- * syncs, so a milestone fires once per ACCOUNT, never once per device.
- *
- * A small subset of the note family opens the rating modal instead of a
- * toast: `RATING_TRIGGERS`, consumed by `ratingPrompt.ts`, which also owns
- * the rules that decide whether the ask may happen. The celebration never
- * shows or spends those keys, so a toast can never cost the ask.
+ * Progress toward thresholds, celebrated with a toast. Only `notes` and `age`
+ * celebrate: an import cannot move them, but it inflates `streak` and `words`
+ * on day one. Seen keys sync in `UserSettings.milestonesSeen`: once per account.
  */
 
 type MilestoneFamily = 'notes' | 'streak' | 'words' | 'age';
@@ -39,15 +21,9 @@ const THRESHOLDS: Record<MilestoneFamily, readonly number[]> = {
 const CELEBRATED_FAMILIES: readonly MilestoneFamily[] = ['notes', 'age'];
 
 /**
- * The two milestones that may open the rating modal, and the only two
- * ever: 25 items written IN the app, then 50.
- *
- * Both read `notesCreated`, never `stats.totalNotes`: an import inflates
- * the latter on day one, and an ask earned by an importer is not earned.
- * Deliberately low: someone who has written 25 notes by hand has decided
- * they like the app, and asking a heavy user at 500 wastes the goodwill
- * of the 24 lighter users who would also have said something kind.
- * Spec: docs/internal/specs/rating-prompt-handoff.md (section 3)
+ * The only two rating-modal milestones: 25 items written IN the app, then 50.
+ * They read `notesCreated`, never `stats.totalNotes`, which an import inflates.
+ * Low on purpose: a later ask wastes the goodwill of lighter users.
  */
 export const RATING_TRIGGERS = new Set<string>(['notes:25', 'notes:50']);
 
@@ -129,15 +105,10 @@ export function milestoneProgress(
 }
 
 /**
- * What the honest families have newly reached, and what to do with it.
- *
- * `spend` is every new key, the rating keys excepted, for the caller to
- * record on the account. `milestone` is the one toast to show, or null: a
- * key is shown only when it is the highest threshold its family has
- * reached, so an account that meets this code with 73 notes spends the
- * key for 10 quietly instead of announcing "10 notes written" on a number
- * that was passed long ago. A rating key is never shown either; when it is
- * the highest, nothing is shown and `ratingPrompt.ts` has its turn.
+ * `spend` is every new key but the rating keys, for the caller to record.
+ * `milestone` is the one toast, or null: only a key that is the highest its
+ * family has reached, so an account with 73 notes spends 10 quietly. A rating
+ * key is never shown; when it is the highest, `ratingPrompt.ts` has its turn.
  */
 export function nextCelebration(
   notesCreated: number,

@@ -71,7 +71,7 @@ public func speechInstall(_ identifier: String, progress: @escaping (Double) -> 
 }
 
 /// The one running transcription (Rust lets one run at a time), so a stopped
-/// job ends it instead of letting it run to its end (beta #242 entry 2).
+/// job ends it instead of letting it run to its end.
 /// `call` is the number Rust gives each `transcribe`: a cancel that comes
 /// before its call began still counts, and one for an older call does nothing.
 final class RunningTranscription: @unchecked Sendable {

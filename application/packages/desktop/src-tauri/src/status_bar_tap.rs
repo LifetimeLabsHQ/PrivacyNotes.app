@@ -26,6 +26,7 @@ const TAG: isize = 0x504e_5354;
 const SCRIPT: &str = "window.dispatchEvent(new Event('pn-status-bar-tap'))";
 
 extern "C" fn should_scroll_to_top(_this: *mut AnyObject, _cmd: Sel, scroll: *mut AnyObject) -> Bool {
+    // SAFETY: UIKit invokes scrollViewShouldScrollToTop: on the main thread; superview is checked non-null before evaluateJavaScript:.
     unsafe {
         let webview: *mut AnyObject = msg_send![scroll, superview];
         if !webview.is_null() {
@@ -85,6 +86,7 @@ pub unsafe fn listen(webview: *mut AnyObject) {
 
 /// Runs `listen` on a web view of the app.
 pub fn listen_in<R: tauri::Runtime>(view: &tauri::Webview<R>) {
+    // SAFETY: with_webview runs on the UI thread and webview.inner() is the live WKWebView pointer.
     let _ = view.with_webview(|webview| unsafe {
         listen(webview.inner() as *mut AnyObject);
     });

@@ -1,17 +1,9 @@
-// Single source of truth for the site footer's link columns. Consumed by
-// BOTH the homepage footer (SiteFooter.tsx, React + Tailwind) and the
-// static pre-rendered pages (../static-page-chrome.ts, raw HTML+CSS).
-//
-// Plain data only - no JSX, no Tailwind, no React/DOM imports - so the
-// static-page build plugin (which runs in Node) can import it too. Each
-// renderer maps the `icon` key to its own icon implementation (a Phosphor
-// React component vs an inline SVG path), because the two style systems
-// cannot be merged: the static pages ship no Tailwind and no JS under the
-// CSP, so the JSX footer can't render there.
-//
-// Brand wordmark, version pill, and the bottom legal bar are stable
-// presentational chrome and stay in each renderer; the link lists below
-// are the part that actually changes, so they live here.
+// Single source of truth for the site footer's link columns, read by the
+// homepage footer (SiteFooter.tsx) and the static pre-rendered pages
+// (../static-page-chrome.ts). Plain data only - no JSX, Tailwind or DOM
+// imports - so the Node static-page build plugin can import it. Each renderer
+// maps the `icon` key to its own icon: the static pages ship no Tailwind or JS
+// under the CSP. The wordmark, version pill and legal bar stay in each renderer.
 
 export type FooterIcon =
   | 'github'
@@ -39,12 +31,10 @@ type FooterLink = {
   href: string;
   icon: FooterIcon;
   /**
-   * Shorter label for the static-page header nav, which has far less room
-   * than a footer column ("Help & FAQ" is a fine footer row and a bad nav
-   * pill). Only the Help column carries these, because only that column
-   * feeds the nav - see siteNav() in ../static-page-chrome.ts. A Help-column
-   * link WITHOUT one is footer-only: the nav renders the column's sections,
-   * not its utility links (the hotkey cheat sheet is the precedent).
+   * Shorter label for the static-page header nav, which has far less room than
+   * a footer column. Only the Help column carries these, because only it feeds
+   * the nav (siteNav() in ../static-page-chrome.ts); a Help link without one is
+   * footer-only.
    */
   short?: string;
   /** Opens in a new tab with noopener noreferrer. Omit for same-origin links. */

@@ -4,6 +4,7 @@ import { useThemeBuilder } from './useThemeBuilder';
 import { proUnlocked } from '../demo';
 import type { GraphLens } from '../graph/GraphModal';
 import { TRAY_SETTINGS_EVENT } from '../trayMode';
+import { GRAPH_DOCK_PREFIX, isDockedBehind, raiseDockedWindow } from '../ui/dockFront';
 import { useFormatBar } from './useFormatBar';
 import { takeLegacyImportDismissal } from '../ImportPrompt';
 import type { FolderSortField, FolderSortDir } from '../folders';
@@ -29,18 +30,11 @@ export function useSettingsWrites(args: {
     setShowSettings, setShowAppearance, setShowUpgrade, setSettingsCategory, setSettingsRow, setSettingsSolo, setDrawerOpen,
   } = shell;
   const { setUserSettings, userSettings } = settingsBag;
-  // Mutate + persist user settings locally. The next regular runSync
-  // pass picks up the dirty flag and pushes to the server - no need
-  // for a separate debounced push, which was the source of the toggle
-  // flicker bug (GitHub #71).
-  //
-  // The updater runs against the CACHE, synchronously, and React state
-  // follows: state can be older than the cache (on a fresh device it is
-  // the defaults until the first pull has been applied to it), and a
-  // change built from that copy would carry an empty folder tree to the
-  // server. Callers may rely on the updater having run by the time this
-  // returns. The generation only moves for a real change, so a no-op
-  // never stops an in-flight pass from delivering its result.
+  // Mutate + persist user settings locally; the next runSync pass pushes the dirty flag.
+  // The updater runs against the CACHE, synchronously, and React state follows: state can
+  // be older than the cache (the defaults on a fresh device until the first pull), and a
+  // change built from that copy would carry an empty folder tree to the server. The
+  // generation only moves for a real change, so a no-op never stops an in-flight pass.
   const mutateSettings = useCallback(
     (updater: (prev: UserSettings) => UserSettings) => {
       let changed = false;
@@ -133,7 +127,7 @@ export function useSettingsDoors(args: {
     setSettingsRow({ id: 'storage.images', tab: 'images', flash: false });
     setShowSettings(true);
   }, []);
-  // Settings > Date & Time > Calendar, from the calendar's gear (#811).
+  // Settings > Date & Time > Calendar, from the calendar's gear.
   const openCalendarSettings = useCallback(() => {
     setSettingsCategory('date');
     setSettingsRow({ id: 'calendar.feeds', tab: 'calendar', flash: false });
@@ -174,9 +168,15 @@ export function useSettingsDoors(args: {
       drawingFlushRef.current?.();
       sideDrawingFlushRef.current?.();
       flushEditingBodyRef.current();
+      // Docked behind another docked panel, the Graph button brings Graph to
+      // the front instead of closing it.
+      if (!opts && isDockedBehind(GRAPH_DOCK_PREFIX)) {
+        raiseDockedWindow(GRAPH_DOCK_PREFIX);
+        return;
+      }
       setShowGraph((prev) => {
         if (!opts && prev) return null;
-        return { lens: 'graph', ...(opts ?? {}), tick: (prev?.tick ?? 0) + 1 };
+        return { lens: 'graph', ...opts, tick: (prev?.tick ?? 0) + 1 };
       });
     },
     [auth.isPro],
@@ -295,7 +295,6 @@ export function useStatisticsDoors(args: {
   /**
    * Opens Statistics in Settings, on the Trackers tab, and on one tracker's
    * page when given: the doors from Journals and the Calendar.
-   * Spec: docs/internal/specs/tracker-focus-771.md (section 5)
    */
   function openStatistics(trackerId?: string) {
     setStatsTracker(trackerId ?? null);

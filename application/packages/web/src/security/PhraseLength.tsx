@@ -12,25 +12,22 @@ import { PhraseChangeWizard } from './PhraseChangeWizard';
 import { usePhraseLengthTiles, type PhraseWordCount } from './phraseLengthTiles';
 
 /**
- * The phrase length and the phrase change, under the phrase on the Phrase
- * tab: two cards that only stage a length (native radios fire on arrow keys,
- * so a selection never starts anything), one button that switches to the
- * staged length and states what a switch costs, and a separate "Change
- * phrase" row that makes a new phrase of the same length, for a phrase
- * somebody else may have seen. Both open the same wizard with the length
- * preset. Shown only when the server says this account may change its
- * phrase (the allowlist until launch), and in the demo (before launch only
- * in a dev build).
- * Spec: docs/internal/plans/phrase-change.md (section 2.1)
+ * Phrase length and change, under the phrase: the cards only stage a length
+ * (native radios fire on arrow keys); a button switches to it. Shown only
+ * where the server lets this account change its phrase, and in the demo.
  */
 export function PhraseLength({
   words,
   onOpenTwoFactor,
   onOpenSync,
+  onStartWizard,
 }: {
   words: number;
   onOpenTwoFactor?: () => void;
   onOpenSync?: () => void;
+  /** When PhraseTab hosts the wizard above PhrasePinGate, start it there so
+   *  a PIN timeout never unmounts an open wizard mid-flow. */
+  onStartWizard?: (req: { words: PhraseWordCount; reason: 'length' | 'leak' }) => void;
 }) {
   const { t } = useTranslation('security');
   const { auth, supabase, loadPhraseChange } = useAuth();
@@ -46,6 +43,7 @@ export function PhraseLength({
   const current: PhraseWordCount | null = words === 12 || words === 24 ? words : null;
   const [staged, setStaged] = useState<PhraseWordCount>(current ?? (words >= 18 ? 24 : 12));
   const [wizard, setWizard] = useState<{ words: PhraseWordCount; reason: 'length' | 'leak' } | null>(null);
+  const startWizard = onStartWizard ?? setWizard;
   const tiles = usePhraseLengthTiles({ current });
 
   useEffect(() => {
@@ -81,7 +79,7 @@ export function PhraseLength({
           footer={staged !== current ? {
             note: t('phraseChange.switchCost'),
             button: (
-              <Button variant="primary" icon={<ArrowsLeftRight />} onClick={() => setWizard({ words: staged, reason: 'length' })}>
+              <Button variant="primary" icon={<ArrowsLeftRight />} onClick={() => startWizard({ words: staged, reason: 'length' })}>
                 {t('phraseChange.switchTo', { count: staged })}
               </Button>
             ),
@@ -99,12 +97,12 @@ export function PhraseLength({
               <p className={`${SETTINGS_HELP} text-balance`}>{t('phraseChange.changeHelp')}</p>
             </div>
           </div>
-          <Button icon={<ArrowsClockwise />} onClick={() => setWizard({ words: sameLength, reason: 'leak' })}>
+          <Button icon={<ArrowsClockwise />} onClick={() => startWizard({ words: sameLength, reason: 'leak' })}>
             {t('phraseChange.changeRow')}
           </Button>
         </div>
       </section>
-      {wizard && (
+      {!onStartWizard && wizard && (
         <PhraseChangeWizard
           words={wizard.words}
           reason={wizard.reason}

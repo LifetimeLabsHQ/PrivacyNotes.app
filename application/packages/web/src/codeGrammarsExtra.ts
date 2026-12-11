@@ -1,9 +1,7 @@
 /**
  * The grammars beyond lowlight's `common` set, in a chunk of their own: the
- * editor sits on the boot path, and these are a few kB gz each, so they load
- * after boot (`loadExtraGrammars` in codeGrammars.ts). codeLanguages.ts lists
- * the same fences in the menu.
- * Spec: docs/internal/design-decisions.md (code blocks name their language)
+ * editor sits on the boot path and these cost a few kB gz each, so they load
+ * after boot (`loadExtraGrammars` in codeGrammars.ts).
  */
 import apache from 'highlight.js/lib/languages/apache';
 import clojure from 'highlight.js/lib/languages/clojure';

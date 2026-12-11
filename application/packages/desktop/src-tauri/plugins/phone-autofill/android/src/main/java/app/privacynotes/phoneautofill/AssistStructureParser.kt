@@ -72,7 +72,6 @@ data class ParsedAutofillRequest(
  * Cert-pinned release-only browser allowlist authored from official vendor
  * signing fingerprints (no GPL third-party data files). WebView `webDomain`
  * values are ignored completely outside packages verified here.
- * Spec: docs/internal/plans/mobile-password-manager.md (decision D10 & section 4.3)
  */
 object BrowserAllowlist {
     private val releaseCertsByPackage: Map<String, Set<String>> = mapOf(
@@ -172,14 +171,10 @@ object AndroidPackageCertResolver {
 }
 
 /**
- * Parses Android AssistStructure trees with strict anti-spoofing invariants:
- * 1. `callingPackage` comes ONLY from `AssistStructure.activityComponent.packageName`.
- * 2. `webDomain` is ignored completely unless `callingPackage` + its SHA-256 signing
- *    certificate match `BrowserAllowlist`.
- * 3. Verified browsers must use `https` (or `http://localhost` / `127.0.0.1`) and must
- *    not mix distinct web domains across fillable nodes (anti cross-origin iframe).
- * 4. Invisible, zero-width, or zero-height fields (or fields under invisible ancestors)
- *    are never filled.
+ * Anti-spoofing invariants: `callingPackage` comes ONLY from `activityComponent.packageName`;
+ * `webDomain` is ignored unless that package and its SHA-256 signing certificate match
+ * `BrowserAllowlist`. Verified browsers must use `https` (or `http://localhost` / `127.0.0.1`)
+ * and not mix web domains across fillable nodes (cross-origin iframe); hidden fields are never filled.
  */
 object AssistStructureParser {
     private val PASSWORD_TOKENS = listOf("password", "passwd", "passcode", "pwd", "new-password", "current-password")

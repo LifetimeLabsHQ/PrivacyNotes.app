@@ -14,7 +14,6 @@ const CREATE_NEW_CHOICE = '__new__';
  * Attach a scanned or OS-delivered `otpauth://totp/` code to an existing
  * Vault login or create a new login holding it.
  *
- * Spec: docs/internal/specs/totp-qr-scanning.md (section 4.4)
  */
 export function TotpAttachModal({
   scanned,

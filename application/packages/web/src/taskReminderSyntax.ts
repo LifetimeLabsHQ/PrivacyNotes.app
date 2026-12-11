@@ -2,32 +2,10 @@ import { nextFence, type Fence } from './markdownFence';
 import { dayNumber, daysInMonth, isTime, shiftDay, weekdayOf } from './schedule';
 
 /**
- * Inline Markdown syntax and recurrence math for per-checkbox dates and reminders.
- *
- * Stored directly on the checkbox line as `:remind[<spec>]`, sibling of
- * `:icon[name]` (editorIconSyntax.ts):
- *   - Date only (no alert):       `:remind[2026-11-26]`
- *                                 `:remind[2026-11-24..2026-11-26]`
- *                                 `:remind[2026-11-26 weekly]`
- *                                 `:remind[2026-11-26 +7d]`
- *   - One-time alert on due day:  `:remind[2026-11-26 09:00]`
- *                                 `:remind[2026-11-24..2026-11-26 09:00]`
- *   - Separate alert date & time: `:remind[2026-11-26 @2026-11-25 09:00]`
- *                                 `:remind[2026-11-24..2026-11-26 @2026-11-25 09:00]`
- *   - Fixed schedule:             `:remind[2026-11-26 09:00 daily]`
- *                                 `:remind[2026-11-26 09:00 weekdays]`
- *                                 `:remind[2026-11-26 09:00 weekly]`
- *                                 `:remind[2026-11-26 09:00 weekly mon,thu]`
- *                                 `:remind[2026-11-26 09:00 monthly]`
- *                                 `:remind[2026-11-26 09:00 yearly]`
- *                                 `:remind[2026-11-26 09:00 every 2w mon,thu]`
- *   - After completion:           `:remind[2026-11-26 09:00 +7d]`
- *                                 `:remind[2026-11-26 09:00 +2w]`
- *                                 `:remind[2026-11-26 09:00 +1m]`
- *                                 `:remind[2026-11-26 09:00 +1y]`
- *
- * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers
- * (`tasks.ts`, `notesViewUtils.ts`, `taskReminders.ts`, importers) stay light.
+ * Inline syntax and recurrence math for `:remind[<spec>]` on a checkbox (D = YYYY-MM-DD):
+ * `D`, `D..D` span, `D HH:MM` alert, `D @D HH:MM` alert on another day, then
+ * `[HH:MM] daily|weekdays|weekly [mon,thu]|monthly|yearly|every 2w mon,thu|+7d|+2w|+1m|+1y`.
+ * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers stay light.
  */
 
 /** Longest start-to-due span a checkbox carries (matches MAX_SPAN_DAYS in schedule.ts). */
@@ -372,12 +350,10 @@ function nextScheduledDay(startDay: string, repeat: Extract<TaskRepeat, { mode: 
 }
 
 /**
- * The next reminder day when a repeating task is checked off on `completedOn`.
- * - `mode: 'after'`: counts from `completedOn` (GitHub #934).
- * - `mode: 'schedule'`: steps forward along the fixed schedule strictly past
- *   `max(r.day, completedOn)`, so overdue chores advance to the next upcoming
- *   date and tasks finished early still step cleanly to the next cycle.
- * Returns null for a non-repeating reminder.
+ * The next reminder day when a repeating task is checked off on `completedOn`,
+ * or null if it does not repeat. `mode: 'after'` counts from `completedOn`;
+ * `mode: 'schedule'` steps along the fixed schedule strictly past
+ * `max(r.day, completedOn)`, so overdue chores and early finishes both land on the next date.
  */
 export function nextTaskReminderDay(r: TaskReminder, completedOn: string): string | null {
   if (!r.repeat) return null;
@@ -413,12 +389,12 @@ export function nextTaskReminder(r: TaskReminder, completedOn: string): TaskRemi
 }
 
 /**
- * Reschedule a task reminder's due date to `targetDay`, preserving its time,
- * repeat rule, and start-to-due span length. Any separate `alertDay` offset is
- * shifted along; if it would still fall before `targetDay` (already in the
- * past), it snaps to `targetDay` so the alert fires on the new due day.
+ * Reschedule a task reminder's due date to `targetDay`, keeping time, repeat
+ * rule and span. A separate `alertDay` shifts along; before `today` it snaps to
+ * `targetDay`. `today` defaults to `targetDay` (the overdue catch-up); a calendar
+ * move passes the real today, so an alert a day ahead of the due day stays so.
  */
-export function moveTaskReminderToDay(r: TaskReminder, targetDay: string): TaskReminder {
+export function moveTaskReminderToDay(r: TaskReminder, targetDay: string, today: string = targetDay): TaskReminder {
   const next: TaskReminder = { ...r, day: targetDay };
   if (r.start && r.start < r.day) {
     const span = dayNumber(r.day) - dayNumber(r.start);
@@ -427,9 +403,24 @@ export function moveTaskReminderToDay(r: TaskReminder, targetDay: string): TaskR
   if (r.time && r.alertDay && r.alertDay !== r.day) {
     const offset = dayNumber(r.alertDay) - dayNumber(r.day);
     const shifted = shiftDay(targetDay, offset);
-    if (shifted > targetDay) next.alertDay = shifted;
+    if (shifted !== targetDay && shifted >= today) next.alertDay = shifted;
     else delete next.alertDay;
   }
+  return next;
+}
+
+/**
+ * A task reminder with its due day set to `end` and its start kept, the way a
+ * calendar bar's end grip sets an item's end day: an end on or before the
+ * start leaves a one-day task on its start day. A separate alert day stays
+ * where it was, unless it is now the due day itself.
+ */
+export function setTaskReminderEnd(r: TaskReminder, end: string): TaskReminder {
+  const start = r.start && r.start < r.day ? r.start : r.day;
+  const next: TaskReminder = { ...r, day: end > start ? end : start };
+  if (end > start) next.start = start;
+  else delete next.start;
+  if (next.alertDay === next.day) delete next.alertDay;
   return next;
 }
 

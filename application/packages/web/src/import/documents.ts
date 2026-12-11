@@ -1,16 +1,8 @@
 /**
- * Documents importer: .docx (OOXML), .odt (OpenDocument Text), and .zip
- * archives of them (Microsoft Word, Google Docs, LibreOffice / OpenOffice
- * Writer, Apple Pages exports, and Google Drive Takeout).
- *
- * Format notes:
- *   - .docx: ZIP containing `word/document.xml`, optional `word/styles.xml`,
- *     `word/numbering.xml`, `word/_rels/document.xml.rels`, `word/media/*`,
- *     and `docProps/core.xml`.
- *   - .odt: ZIP containing `content.xml` (`office:text`), optional
- *     `styles.xml`, `meta.xml`, `Pictures/*`, and `META-INF/manifest.xml`.
- *   - Legacy binary .doc (OLE2) and encrypted .docx/.odt are refused with a
- *     plain message explaining how to re-save as .docx or .odt.
+ * Documents importer: .docx (OOXML), .odt (OpenDocument Text), and .zip archives of them (Word,
+ * Google Docs, LibreOffice Writer, Pages exports, Google Drive Takeout). A .docx holds
+ * `word/document.xml`, an .odt `content.xml`. Legacy binary .doc (OLE2) and encrypted .docx/.odt
+ * are refused with a plain message on how to re-save as .docx or .odt.
  */
 import type JSZip from 'jszip';
 import i18n from '../i18n';

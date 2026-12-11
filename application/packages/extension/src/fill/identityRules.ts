@@ -64,35 +64,35 @@ const AUTO_IGNORE = new Set([
   'impp',
 ]);
 
-const AUTO_SLOT: Record<string, IdentitySlot> = {
-  'honorific-prefix': 'title',
-  name: 'fullName',
-  'given-name': 'firstName',
-  'additional-name': 'middleName',
-  'family-name': 'lastName',
-  'honorific-suffix': 'suffix',
-  username: 'username',
-  nickname: 'username',
-  organization: 'company',
-  'organization-title': 'jobTitle',
-  bday: 'birthDate',
-  'bday-year': 'birthYear',
-  'bday-month': 'birthMonth',
-  'bday-day': 'birthDay',
-  email: 'email',
-  tel: 'phone',
-  'tel-country-code': 'phoneCountryCode',
-  'tel-national': 'phoneNational',
-  'street-address': 'streetAddress',
-  'address-line1': 'address1',
-  'address-line2': 'address2',
-  'address-line3': 'address3',
-  'address-level2': 'city',
-  'address-level1': 'state',
-  'postal-code': 'postalCode',
-  country: 'country',
-  'country-name': 'country',
-};
+const AUTO_SLOT = new Map<string, IdentitySlot>([
+  ['honorific-prefix', 'title'],
+  ['name', 'fullName'],
+  ['given-name', 'firstName'],
+  ['additional-name', 'middleName'],
+  ['family-name', 'lastName'],
+  ['honorific-suffix', 'suffix'],
+  ['username', 'username'],
+  ['nickname', 'username'],
+  ['organization', 'company'],
+  ['organization-title', 'jobTitle'],
+  ['bday', 'birthDate'],
+  ['bday-year', 'birthYear'],
+  ['bday-month', 'birthMonth'],
+  ['bday-day', 'birthDay'],
+  ['email', 'email'],
+  ['tel', 'phone'],
+  ['tel-country-code', 'phoneCountryCode'],
+  ['tel-national', 'phoneNational'],
+  ['street-address', 'streetAddress'],
+  ['address-line1', 'address1'],
+  ['address-line2', 'address2'],
+  ['address-line3', 'address3'],
+  ['address-level2', 'city'],
+  ['address-level1', 'state'],
+  ['postal-code', 'postalCode'],
+  ['country', 'country'],
+  ['country-name', 'country'],
+]);
 
 // ── Guardrails and exclusion word lists ───────────────────────────────
 
@@ -390,7 +390,7 @@ function autoDecision(field: ControlField): { kind: 'slot'; slot: IdentitySlot }
   }
   const core = field.auto.filter((t) => !AUTO_MODIFIERS.test(t) && t !== 'on' && t !== 'off');
   for (let i = core.length - 1; i >= 0; i--) {
-    const slot = AUTO_SLOT[core[i]!];
+    const slot = AUTO_SLOT.get(core[i]!);
     if (slot) return { kind: 'slot', slot };
   }
   return null;

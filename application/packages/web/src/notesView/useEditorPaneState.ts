@@ -7,16 +7,15 @@ import type { EditorHandle } from '../Editor';
  * How far a note has to run past its scroller before the editor's find pill
  * appears. One comfortable line, so a note hovering on the boundary does not
  * flicker the pill while somebody types.
- * Spec: docs/internal/design-decisions.md (the editor corner holds only controls that can hide themselves)
+ * The editor corner holds only controls that can hide themselves.
  */
 const NOTE_OVERFLOW_SLACK_PX = 40;
 
 /**
  * The tag row (undo and redo, the Hide/Show toggle) is pinned to the top, and
- * the editor's own sticky toolbar is pushed down by its height so the two bars
- * stack instead of overlapping. The height is measured live (tags wrap) and
- * written to `--pn-tagrow-h` on the content column, which the toolbar reads
- * for its sticky `top`. One per editor side.
+ * the editor's sticky toolbar is pushed down by its height so the two bars
+ * stack. The height is measured live (tags wrap) into `--pn-tagrow-h` on the
+ * content column, which the toolbar reads for its sticky `top`. One per side.
  */
 function stickyTagRow(): (node: HTMLDivElement | null) => void {
   let observer: ResizeObserver | null = null;
@@ -64,9 +63,9 @@ export function useEditorPaneState(args: {
   const { latestSelectedIdRef, editorRef, isMobile, keyboardOpen, touchScreen } = args;
   const [editorFocused, setEditorFocused] = useState(false);
   /** Where to put the caret once the editor remounts after a refused stale
-   *  save (#497) or a pull of another device's version (#760), or null for a
+   *  save or a pull of another device's version, or null for a
    *  remount that leaves the focus alone. `atEnd` keeps a caret at the end of
-   *  the note pinned to the end even if a synced version grew above it (#1142). */
+   *  the note pinned to the end even if a synced version grew above it. */
   const refocusAfterRemountRef = useRef<{ source: boolean; at: number; atEnd: boolean } | null>(null);
   /** The caret of the open note's editor, rich or source, when it has focus. */
   function caretInOpenEditor(noteId: string): { source: boolean; at: number; atEnd: boolean } | null {
@@ -93,17 +92,9 @@ export function useEditorPaneState(args: {
   const [headerShowCalendar, setHeaderShowCalendar] = useState(true);
 
   /**
-   * Whether the open note runs past its own scroller. The editor's find pill
-   * floats over the note text, so it draws itself only when the note is long
-   * enough to have somewhere to scroll to; on a note that fits, the corner is
-   * empty. Nothing else keys off this.
-   *
-   * The gap is a hysteresis band, not a rounding guard. A note sitting on the
-   * boundary grows and shrinks by a line as the caret wraps, and a bare
-   * `scrollHeight > clientHeight` test makes the pill blink on and off while
-   * somebody types. One comfortable line of slack costs nothing: a note that
-   * only just overflows has nothing worth finding in it either.
-   * Spec: docs/internal/design/ui-patterns.md (section 80)
+   * Whether the note runs past its scroller (only the find pill keys off it).
+   * The gap is a hysteresis band: a note on the boundary changes by a line as
+   * the caret wraps, and a bare `scrollHeight > clientHeight` test blinks the pill.
    */
   const [bodyOverflows, setBodyOverflows] = useState(false);
   const scrollerObserverRef = useRef<ResizeObserver | null>(null);
@@ -111,15 +102,10 @@ export function useEditorPaneState(args: {
   // The same node as state, for the phone bar's scroll listener.
   const [noteScrollerEl, setNoteScrollerEl] = useState<HTMLDivElement | null>(null);
   /**
-   * Read the open note's height against its scroller, and make sure we are
-   * watching whatever is currently inside it.
-   *
-   * The column is re-resolved on every pass rather than captured once. The
-   * scroller survives a note switch, so the callback ref fires only on the
-   * first note; a column captured then can be replaced underneath us, and a
-   * ResizeObserver holding the old one reports a note that never changes
-   * size. `observe` on an element already watched is a no-op, so re-asking
-   * costs nothing and self-heals after a swap.
+   * Read the open note's height against its scroller and watch whatever is
+   * inside it. The column is re-resolved every pass: the scroller survives a
+   * note switch, so a column captured once can be replaced and the observer
+   * would report a note that never changes size. Re-observing is a no-op.
    */
   const measureBodyOverflow = useCallback(() => {
     const node = scrollerNodeRef.current;
@@ -169,12 +155,10 @@ export function useEditorPaneState(args: {
   // narrower test.
   const softKeyboardUp = keyboardOpen && (isMobile || touchScreen);
   // Where the caret lands once a freshly created item has rendered. A note,
-  // a journal entry and a task list open in the body: the words come first,
-  // and the first line names the note when no title is typed. A bookmark and
-  // a vault item open in the title, the one field their form leaves empty.
+  // a journal entry and a task list open in the body, a bookmark and a vault
+  // item in the title, the one field their form leaves empty.
   // A ref, not a call: the header and the editor only mount after React
   // re-renders with the new selectedId, so the effect below consumes it.
-  // Fix: GitHub #329 (a new note opens in the body, not the title)
   const pendingFocus = useRef<'title' | 'body' | null>(null);
   /**
    * Put the caret in the body of the open note. The rich editor is the usual

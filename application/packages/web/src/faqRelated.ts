@@ -1,28 +1,7 @@
 /**
- * Which questions a FAQ leaf lists under "Related questions".
- *
- * Until 2026-10-23 the list was the first five entries of the same group in
- * page order, so the trash page offered whatever "Your data" happened to
- * start with. This scores every pair of entries instead, from the ENGLISH
- * catalog only, and every locale renders the same ids: the ids never vary by
- * language, and a translation must not change which pages a reader is sent to.
- *
- * Three signals, added together:
- *
- * - A link between the two answers, in either direction. An author who wrote
- *   `[your storage](/help/storage-usage)` already said the pages belong
- *   together, so it is the strongest signal and costs nothing to read.
- * - Word overlap: TF-IDF over the question (counted twice) and the answer,
- *   compared by cosine. Rare shared words such as "trash" or "dose" carry the
- *   weight; words every answer uses carry almost none.
- * - The same group, as a small bonus that breaks near ties.
- *
- * Runs at build time in Node, so nothing reaches the browser. Import only
- * modules that are import-free themselves: `help-page.ts` evaluates this one
- * next to `faq.ts`. The vector math is `relatedCore.ts`, shared with the
- * Related group of the Connections panel.
- *
- * // Spec: docs/contrib/help-center.md (related questions)
+ * Which questions a FAQ leaf lists as related. Scored from the ENGLISH catalog
+ * only, so every locale shows the same ids. Build time, in Node: import only
+ * import-free modules (`relatedCore.ts`).
  */
 
 import { cosine, documentFrequencies, termCounts, termVector } from './relatedCore.ts';

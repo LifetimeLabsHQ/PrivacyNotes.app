@@ -8,7 +8,6 @@
  * failed load (a dropped connection on the web) clears the promise, so the
  * next glyph or the picker tries again; until then every glyph draws its
  * default.
- * Spec: docs/internal/specs/folder-tag-icons.md (sections 3.6 and 8)
  */
 import { useContext, useEffect, useRef, useState } from 'react';
 import { IconContext } from '../icons';

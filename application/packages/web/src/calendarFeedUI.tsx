@@ -24,21 +24,20 @@ import { textMatcher } from './textMatch';
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
 
 /**
- * The parts of a calendar subscription (GitHub #619) that two screens share:
+ * The parts of a calendar subscription that two screens share:
  * the Webcal panel in Settings > Import, and the Subscribe window the
  * calendar's top row opens. Both write through the one `FeedsControl`.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
  */
 
 /** The subscribed calendars and their one writer. `spaces` is there while
- *  Spaces is on: the space each calendar shows in (#772). */
+ *  Spaces is on: the space each calendar shows in. */
 export type FeedsControl = {
   list: CalendarFeeds;
   onChange: (update: (prev: CalendarFeeds) => CalendarFeeds) => void;
   spaces?: { of: (id: string) => SpaceView; set: (id: string, space: SpaceView) => void };
-  /** Each calendar's icon and color, which its events wear (#811). */
+  /** Each calendar's icon and color, which its events wear. */
   looks?: { styles: ItemStyles; set: (id: string, patch: Partial<Record<LookAttr, string | null>>) => void };
-  /** Pause or resume each calendar: hidden from calendars and skipped by background fetches (#1106). */
+  /** Pause or resume each calendar: hidden from calendars and skipped by background fetches. */
   paused?: {
     of: (id: string) => boolean;
     set: (id: string, paused: boolean) => void;
@@ -246,14 +245,10 @@ function useFeedGlyph(id: string, looks: FeedsControl['looks']) {
   return { key, look, color, glyph };
 }
 
-/**
- * One subscribed calendar (#811): its tile (the icon in its color, a button
- * that opens the folder and tag icon picker), the name, the space, active
- * switch and Remove on the first line; under them, from the row's start edge,
- * as in Settings > Trackers > Custom, "Choose icon" and the color swatches.
- * Every row keeps the same columns, so a list of several calendars lines up.
- * Cancel in the picker puts back what it found.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+/** One subscribed calendar: tile (opens the icon picker), name, space, active
+ * switch and Remove on the first line; "Choose icon" and the color swatches
+ * under them, in the same columns for every row. Cancel in the picker puts
+ * back what it found.
  */
 function FeedRow({ id, name, paused = false, looks, children }: { id: string; name: string; paused?: boolean; looks: FeedsControl['looks']; children: ReactNode }) {
   const { t } = useTranslation(['shell', 'editor', 'trackers']);
@@ -302,7 +297,7 @@ function FeedRow({ id, name, paused = false, looks, children }: { id: string; na
   );
 }
 
-/** One feed row inside the Calendar header's Calendars popover (#1106). */
+/** One feed row inside the Calendar header's Calendars popover. */
 function FeedToggleRow({ id, name, paused, looks, onToggle }: {
   id: string;
   name: string;
@@ -330,7 +325,7 @@ function FeedToggleRow({ id, name, paused, looks, onToggle }: {
 }
 
 /** The Calendar header legend's Calendars button and its popover of per-feed
- *  switches (#1106). Toggles the same synced pause state as Settings >
+ *  switches. Toggles the same synced pause state as Settings >
  *  Calendar > General, so pausing from the calendar also stops background
  *  fetches. Hidden when the account has no subscribed calendars. */
 export function SubscribedFeedsMenu({ feeds, onSettings }: { feeds: FeedsControl; onSettings?: () => void }) {

@@ -1,19 +1,7 @@
 /**
- * The help rows: which commands each row of the keyboard help shows, in
- * which group, with what English label. One list feeds the in-app Hotkeys
- * pane, the Drawing hotkeys window, and the printable cheat sheet, and the
- * keys come from commandKeys.ts, so a key and its row cannot drift apart.
- *
- * help-page.ts evaluates this file together with commandKeys.ts (the import
- * below is its only one), so it MUST stay free of other imports.
- *
- * `label` and `title` hold the English text for the printable cheat sheet,
- * which stays in English so it keeps one single-page A4 layout. In-app
- * screens translate through `titleKey` / `labelKey` (when reusing an existing
- * catalog key) or `common:hotkeys.groups.<i18nKey>` /
- * `common:hotkeys.actions.<i18nKey>`.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (sections 4.5 and 4.6)
+ * The help rows for the Hotkeys pane, the Drawing window and the printable
+ * sheet. help-page.ts evaluates this file with commandKeys.ts, so it MUST stay
+ * free of other imports. `label`/`title` are English; in-app screens translate.
  */
 
 import { bindingApplies, bindingCaps, visibleBindings, type CommandId, type KeyBinding, type KeyOs } from './commandKeys';
@@ -80,7 +68,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['quickAdd'], label: 'Quick add: a title with a day and a time', i18nKey: 'quickAdd' },
       // One row, so the printed sheet stays on one page.
       { commands: ['calendarToday', 'calendarDay', 'calendarWeek', 'calendarMonth', 'calendarNew'], label: 'Calendar: today / day / week / month / new', i18nKey: 'calendarKeys' },
-      // Two compact rows, so the printed sheet stays on one page without overflowing (#1056, #1057, #1079).
+      // Two compact rows, so the printed sheet stays on one page without overflowing.
       { commands: ['vaultCopyUser', 'vaultCopySecret', 'vaultCopyCode', 'vaultCopyUrl'], label: 'Vault copy: user / pass / 2FA / URL', i18nKey: 'vaultCopyKeys' },
       { commands: ['vaultOpenUrl', 'vaultReveal', 'vaultLargeView', 'vaultEdit', 'vaultSave'], label: 'Vault: open URL / reveal / large type / edit / save', i18nKey: 'vaultActionKeys' },
       // One row, so the printed sheet stays on one page.
@@ -90,7 +78,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
   {
     // Mouse gestures on a list row or grid tile. Cmd-click is the platform's
     // multi-select, so opening a tab takes Option-click, the one modifier a
-    // row leaves free. Spec: docs/internal/specs/note-tabs.md (section 2)
+    // row leaves free.
     title: 'Lists',
     i18nKey: 'lists',
     titleKey: 'notes:settings.listsLabel',
@@ -181,19 +169,17 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['zoomReset'], label: 'App back to normal size', i18nKey: 'appZoomReset', labelKey: 'common:palette.commands.zoomReset' },
       { commands: ['graph'], label: 'Graph & Places', i18nKey: 'graphWorkspace', labelKey: 'notes:graph.workspaceTitle' },
       // ⌘⇧F ("focus"), not ⌘⇧Z: Z is the editor's redo, and zen must be
-      // reachable WHILE writing. Plain ⌘F stays find-in-note. Combined with
-      // Full screen (#911) on one row so the printed sheet stays on one page.
+      // reachable WHILE writing. Plain ⌘F stays find-in-note. Shares a row
+      // with Full screen so the printed sheet stays on one page.
       { commands: ['zen', 'fullScreen'], label: 'Zen (Pro) / Full screen', i18nKey: 'zenMode' },
     ],
   },
 ];
 
 /**
- * The drawing canvas's own keys (Excalidraw 0.18.1), in a window of their
- * own (drawing/DrawingHotkeys.tsx): they work while the canvas has the
- * focus, where a single letter is the canvas's.
- * Checked against Excalidraw's code; tests/excalidrawContract.test.ts pins
- * the version. Spec: docs/internal/specs/drawing.md (section 0, Keys)
+ * The drawing canvas's own keys, in a window of their own
+ * (drawing/DrawingHotkeys.tsx): they work while the canvas has the focus.
+ * Checked against Excalidraw's code.
  */
 export const DRAWING_HOTKEY_GROUPS: HotkeyGroup[] = [
   {

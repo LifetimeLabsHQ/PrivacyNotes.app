@@ -1,16 +1,9 @@
 /**
- * Encrypt / decrypt arbitrary binary blobs (images, attachments).
- *
- * Same xchacha20poly1305 primitive as note encryption - one crypto
- * path in the entire codebase. The caller is responsible for key
- * management; this module just does the symmetric encrypt/decrypt.
- *
- * Unlike encryptNote/encryptJson, these functions operate on raw
- * Uint8Array data (no JSON serialisation) to avoid base64-inflating
- * large binary payloads.
+ * Binary blobs (images, attachments) under the same xchacha20poly1305 as notes, as raw bytes rather than JSON
+ * so large payloads are not base64-inflated. Key management is the caller's.
  */
 
-// Explicit `.js` suffix required by @noble v2+. Spec: docs/internal/dependency-migration.md (subpath imports need it; entry points like @noble/ed25519 must not)
+// Explicit `.js` suffix required by @noble v2+.
 import { randomBytes } from '@noble/hashes/utils.js';
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 

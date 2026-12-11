@@ -1,17 +1,7 @@
 /**
- * Core orchestration and pure conflict logic for Phone Health Sync
- * (Apple Health & Health Connect).
- *
- * - Vault-keyed deterministic journal IDs (`deriveHealthJournalId`, precomputed
- *   outside Dexie transactions so `crypto.subtle` never aborts IDB).
- * - Per-metric conflict matrix with per-install writer ID (zero overwrite of
- *   manual edits, zero resurrection of user-cleared values, zero two-phone
- *   ping-pong).
- * - Safe pre-midnight sleep rollover retraction ONLY when `open: true`,
- *   own writer ID, no sleep on day D, AND same read places an episode on D+1.
- * - Chunked newest-first backfill (60d chunks), exponential backoff on Android
- *   rate limits, Android background pause, and `maxNotes - 500` quota guard.
- * Spec: docs/internal/plans/health-sync.md (sections 2, 3.1, 4)
+ * Orchestration and pure conflict logic for Phone Health Sync. Journal IDs are
+ * precomputed outside Dexie transactions so `crypto.subtle` never aborts IDB. A
+ * per-install writer ID keeps manual edits and cleared values from being undone.
  */
 import type { LocalNote } from './db';
 import { isDemoMode } from './demo';
@@ -24,7 +14,6 @@ import { SCHEDULE_KEYS, shiftDay } from './schedule';
 import {
   canonical,
   hasLoggedTrackers,
-  type JournalTrackerData,
 } from './trackerTypes';
 import {
   HEALTH_METRIC_IDS,
@@ -147,7 +136,6 @@ export interface DayPlanResult {
 
 /**
  * Pure per-day conflict resolution & safe pre-midnight sleep retraction.
- * Tested exhaustively in `tests/healthSync.test.ts`.
  */
 export function planDayHealthUpdate(params: {
   day: string;
@@ -361,6 +349,8 @@ export interface HealthSyncRunContext {
   titleFormat?: JournalTitleFormat;
   titleSuffix?: string;
   titlePattern?: string;
+  /** Date titles leaves journal entries out: a new entry is born untitled. */
+  untitled?: boolean;
   maxNotes?: number;
   selectedId: () => string | null;
   isPersonal: (n: LocalNote) => boolean;
@@ -534,8 +524,9 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
             const nextDay = shiftDay(day, 1);
             const nextDayHasSleep = seenSleepDays.has(nextDay);
             const derivedId = derivedIds[day]!;
-            const defaultTitle = () =>
-              journalTitle(new Date(`${day}T12:00:00`), ctx.titleFormat ?? 'long', ctx.titleSuffix ?? '', ctx.locale, ctx.titlePattern);
+            const defaultTitle = () => ctx.untitled
+              ? ''
+              : journalTitle(new Date(`${day}T12:00:00`), ctx.titleFormat ?? 'long', ctx.titleSuffix ?? '', ctx.locale, ctx.titlePattern);
 
             if (existing) {
               const plan = planDayHealthUpdate({

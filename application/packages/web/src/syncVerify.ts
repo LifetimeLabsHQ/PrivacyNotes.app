@@ -3,19 +3,10 @@ import { db } from './db';
 import { isDemoMode } from './demo';
 
 /**
- * Point-in-time check that this device actually holds what the server
- * holds.
- *
- * Every real sync bug found on 2026-08-03/04 was found by hand-running
- * this comparison in a console: a client can sit silently stale for
- * weeks while its own status indicator reports "Synced", because
- * nothing in the app ever compares the two sides. This makes that check
- * a thing the app can do to itself, and a thing a user can be asked to
- * run when they report missing notes.
- *
- * Privacy: reads `id`, `updated_at` and `deleted_at` only. No
- * ciphertext leaves the server, nothing is decrypted, and the report
- * contains counts and ids - never note content.
+ * Point-in-time check that this device holds what the server holds: a client can
+ * sit silently stale for weeks while its status says "Synced", because nothing else
+ * compares the two sides. Privacy: reads `id`, `updated_at` and `deleted_at` only;
+ * no ciphertext leaves the server and the report holds counts and ids, never content.
  */
 
 /** Rows are compared in pages; PostgREST caps a single response. */
@@ -73,12 +64,10 @@ async function serverWatermark(
 }
 
 /**
- * Page through every row the server holds for this account.
- *
- * Keyset on `id` rather than `range()` offsets, for the same reason the
- * pull does: an offset walk over a table someone else is writing skips
- * rows. A verification tool that under-reports is worse than none, and
- * this function got that wrong once before it was fixed.
+ * Page through every row the server holds for this account. Keyset on `id`
+ * rather than `range()` offsets, as the pull does: an offset walk over a table
+ * someone else is writing skips rows, and a verification tool that under-reports
+ * is worse than none.
  */
 async function fetchServerRows(supabase: SupabaseClient) {
   const rows: Array<{ id: string; updated_at: string; deleted_at: string | null }> = [];
@@ -104,13 +93,10 @@ async function fetchServerRows(supabase: SupabaseClient) {
 }
 
 /**
- * Compare local against the server and report the difference.
- *
- * Takes a watermark before and after the read. If the server moved
- * underneath us, the comparison is not evidence of anything - it is a
- * snapshot of two moments - so it returns `busy` instead of a
- * divergence the user would reasonably panic about. Both of the false
- * alarms during this feature's own development were exactly that.
+ * Compare local against the server and report the difference. Takes a watermark
+ * before and after the read: if the server moved underneath us the comparison is a
+ * snapshot of two moments, not evidence, so it returns `busy` instead of a
+ * divergence the user would reasonably panic about.
  */
 export async function verifySync(supabase: SupabaseClient): Promise<SyncReport> {
   const cursor = localStorage.getItem('privacynotes.lastSync') ?? '(never synced)';
@@ -201,13 +187,10 @@ export async function verifySync(supabase: SupabaseClient): Promise<SyncReport> 
 }
 
 /**
- * Force the next sync to re-read everything from the beginning.
- *
- * The only repair for rows stranded behind the cursor: no filter can
- * match them, because the cursor is already past them. Safe to run at
- * any time - `processBatch` keeps local dirty rows and anything already
- * newer, so a full re-read cannot clobber pending work. Costs one full
- * pull.
+ * Force the next sync to re-read everything from the beginning: the only repair for
+ * rows stranded behind the cursor, which no filter can match. Safe at any time:
+ * `processBatch` keeps local dirty rows and anything already newer, so a full re-read
+ * cannot clobber pending work. Costs one full pull.
  */
 export function resetSyncCursor(): void {
   try {

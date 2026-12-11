@@ -3,7 +3,7 @@ id: 7f23
 title: "Pazar: hiçbir plan yok"
 ---
 
-![Gece Shibuya kavşağı, ekranların altında.](/onboarding/shibuya.webp)
+![Gece Shibuya kavşağı, ekranların altında.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Bugün hiçbir plan yok. Üç günün en iyisi.*</span>
 

@@ -1,11 +1,7 @@
 /**
  * Open at login (Settings > System), the web half of `autostart.rs`. The
- * sign-in entry itself lives in the system: this module reads it once and
- * shares what it found, for the switch and for the hint under the Ninja
- * hotkey. It keeps the one choice that belongs to the app, Start minimized,
- * as a device setting, and tells Rust at every start how a start at sign-in
- * shows.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
+ * sign-in entry lives in the system: this module reads it once and shares it,
+ * and tells Rust at every start how a sign-in start shows (Start minimized).
  */
 
 import { useSyncExternalStore } from 'react';
@@ -55,7 +51,7 @@ function consumeRelaunchShowWindow(): boolean {
   }
 }
 
-/** Off by default: a start at sign-in opens the window. Spec: docs/internal/plans/ninja-anywhere-694.md (N12) */
+/** Off by default: a start at sign-in opens the window. */
 function getStartMinimized(): boolean {
   if (on === null) on = readFlag(KEY);
   return on;

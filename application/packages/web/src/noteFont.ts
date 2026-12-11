@@ -78,15 +78,24 @@ export function serializeNoteFont(
   return name ? { family: override.family, name } : override.family;
 }
 
+/** The face that draws a built-in stack's Arabic larger (fonts.css, GitHub #1253). */
+const ARABIC_FACE: Readonly<Record<NoteFont, string>> = {
+  sans: "'PN Arabic Sans'",
+  serif: "'PN Arabic Serif'",
+  mono: "'PN Arabic Mono'",
+};
+
 /**
  * Live editor CSS `font-family` stack for a per-note override. Always falls
  * back to our bundled `var(--font-<family>)` so missing device fonts degrade
- * cleanly on every OS and phone.
+ * cleanly on every OS and phone. The built-in stack starts with its larger
+ * Arabic face, as the note font rules in shell-and-chrome.css do; a font
+ * picked by name draws its own Arabic.
  */
 export function noteFontCssStack(override: NoteFontOverride, customFonts: CustomFonts): string {
   const fallback = `var(--font-${override.family})`;
   const chosen = override.name ? cleanName(override.name) : customFonts[override.family];
-  return chosen ? `"${chosen}", ${fallback}` : fallback;
+  return chosen ? `"${chosen}", ${fallback}` : `${ARABIC_FACE[override.family]}, ${fallback}`;
 }
 
 /**

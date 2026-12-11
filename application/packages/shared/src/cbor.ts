@@ -1,15 +1,7 @@
 /**
- * A small CBOR encoder (RFC 8949) for what a WebAuthn authenticator writes:
- * unsigned and negative integers, byte strings, text strings and maps. Every
- * item takes its shortest head; no floats, tags, arrays or indefinite lengths.
- *
- * Map keys go in the CTAP2 canonical order: by the length of the key's
- * encoding, then byte by byte. WebAuthn requires that form for the COSE key
- * and the attestation object. RFC 8949 section 4.2.1 sorts byte by byte only;
- * the two agree for every map an authenticator writes here (all keys of one
- * map encode to the same length or already sort the same way), and differ
- * only for keys of mixed encoded lengths, where CTAP2 wins.
- * Spec: docs/contrib/passkeys.md (section 5.4, Authenticator)
+ * A small CBOR encoder (RFC 8949) for what a WebAuthn authenticator writes: integers, byte and text strings and
+ * maps, each in its shortest head. Map keys go in the CTAP2 canonical order WebAuthn requires (encoded length,
+ * then bytes); RFC 8949 section 4.2.1 sorts by bytes only, and CTAP2 wins where the two differ.
  */
 
 export type CborKey = number | string;

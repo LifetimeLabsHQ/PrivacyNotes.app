@@ -12,7 +12,6 @@
 //
 // No imports, so Node can load this file with type stripping.
 // Smart connections keeps its own list, MEANING_FILES in onDeviceAi.ts.
-// Spec: docs/internal/specs/plugins-files.md (sections 1 and 3)
 export const PLUGIN_FILES = {
   runtime: [
     { path: 'runtime/ort-wasm-simd-threaded-4b884c203b0f.wasm', bytes: 14_848_852, sha256: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d' },
@@ -618,7 +617,6 @@ export const PLUGIN_FILES = {
     { path: 'voice/whisper-small-vocab-50d6a919f0a0.json', bytes: 1_036_584, sha256: '50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a' },
     { path: 'voice/whisper-small-generation-config-0b7407a4e53a.json', bytes: 3_837, sha256: '0b7407a4e53a677f826e03c75d409e6f830663932bf43dda3b08c5efa2223279' },
   ],
-  // Spec: docs/internal/specs/plugins-speech-enhancement.md (section 10, step 12)
   cleanup: [
     { path: 'cleanup/dpdfnet2-48khz-hr-0b399f8a58dc.onnx', bytes: 10_596_848, sha256: '0b399f8a58dc4d70d8cd97541f5c39869406145193b957d00a03b66070944928' },
   ],

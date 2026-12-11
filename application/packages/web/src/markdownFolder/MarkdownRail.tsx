@@ -1,22 +1,7 @@
 /**
- * The Markdown pillar's own sidebar rail.
- *
- * Deliberately not the encrypted side's `FolderTree` + `TagsRail`. Those read
- * `userSettings.folders`, are synced, and gate every mutation behind the Pro
- * upsell in `useFolderActions`. Reusing them would mean synthesizing fake
- * `FolderDef` records, adding a read-only mode that does not exist, and
- * permanently ensuring `scheduleFolderSync` never fires on a folder that is not
- * real. This component instead derives everything from the scan and can reach
- * nothing else - isolation by construction, which is the whole point.
- *
- * Consequences that fall out for free, rather than needing enforcement:
- *   - No depth limit to enforce. Directories are the data; nothing is
- *     created, validated or synced, so a fifteen-deep vault just works.
- *   - No CRUD. A rename here would mean moving files on disk, which is a
- *     different feature with a different confirm.
- *   - No Pro gate anywhere near it.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 9)
+ * The Markdown pillar's own rail, not the encrypted side's `FolderTree` and `TagsRail`,
+ * which read synced `userSettings.folders` and gate edits behind the Pro upsell. This rail
+ * derives everything from the scan and reaches nothing else. No CRUD: a rename moves files.
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,14 +13,9 @@ import { SETTINGS_EYEBROW } from '../ui';
 import type { DirectoryEntry } from './fileAccess';
 
 /**
- * Indentation stops here, the tree does not.
- *
- * At the 240px default sidebar a sixth level of indent leaves no room for a
- * name. Deeper folders keep this indent; a name squeezed past the row's width
- * shows its full path on hover, and the path chips in the list carry it
- * otherwise. The sidebar is also user-resizable to 420px, so the reader has
- * their own answer if they want one. Truncating the tree instead would hide
- * files, which is never acceptable.
+ * Indentation stops here, the tree does not. At the 240px default sidebar a sixth level
+ * leaves no room for a name, so deeper folders keep this indent and a squeezed name shows
+ * its full path on hover. Truncating the tree instead would hide files.
  */
 const MAX_INDENT_LEVEL = 5;
 
@@ -110,19 +90,11 @@ export function MarkdownRail({
     [tags],
   );
 
-  // The encrypted side has TWO row treatments, not one, and this rail owes each
-  // half its parity: folder rows are `FolderTree`'s (glyph, count and row height
-  // all compact at `lg`), tag rows are `TagsRail`'s (which compacts nothing).
-  // Sharing one recipe across both is exactly how this rail drifted from them
-  // before. Only the DATA is separate - the design must not be, which is why the
-  // selected state comes from the shared `SIDEBAR_ACTIVE` token rather than a
-  // copy of it.
-  //
-  // What differs on purpose, because the encrypted parts have no counterpart
-  // here: no caret column (nothing collapses, so the tree is flattened and
-  // indent is inline padding rather than a nested guide line), no `...` actions
-  // button, and a folder holding no files of its own shows no count at all
-  // rather than a "0" that would read as a failed scan.
+  // The encrypted side has two row treatments: folder rows are `FolderTree`'s (glyph, count
+  // and row height compact at `lg`), tag rows are `TagsRail`'s (nothing compacts). Only the
+  // data is separate; the selected state is the shared `SIDEBAR_ACTIVE`, not a copy.
+  // No caret column (the tree is flattened; indent is inline padding), no `...` button, and
+  // a folder with no files of its own shows no count, not a "0" that reads as a failed scan.
   const selectedClass = (active: boolean) =>
     active
       ? SIDEBAR_ACTIVE

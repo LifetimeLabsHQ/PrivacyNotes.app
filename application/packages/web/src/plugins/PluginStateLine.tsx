@@ -7,7 +7,6 @@ import type { PluginState } from './pluginState';
  * The words under a plugin for a state that needs one: the download with its
  * bar (or Waiting, behind another download), loading, the demo, a failure. Settings > Plugins and the Translate
  * sheet show the same lines.
- * Spec: docs/internal/plans/plugins.md (sections 3 and 5)
  */
 export function PluginStateLine({ state, name }: { state: PluginState; name: string }) {
   const { t } = useTranslation('settings');

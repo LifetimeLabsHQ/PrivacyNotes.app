@@ -20,7 +20,6 @@ export type SettingsCategory = {
    * never becomes the active selection, and never lands as the desktop
    * default. Use `siteHref()` so the URL is absolute off the web.
    * `render` is ignored when this is set.
-   * Spec: docs/internal/design/ui-patterns.md section 36 (settings standard)
    */
   href?: string;
   /**

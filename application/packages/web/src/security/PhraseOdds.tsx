@@ -11,11 +11,9 @@ function phraseCount(words: number): bigint {
 }
 
 /**
- * The answer to "can somebody guess my phrase?", shown under the phrase in
- * Settings > Security > Your Phrase. It opens with a plain "No" and every
- * claim is a comparison a reader already knows, never a large-number word.
- * The claims are the same ones the `guess-phrase` FAQ entry makes, so a
- * change to one belongs in the other.
+ * The answer to "can somebody guess my phrase?" under the phrase. It opens
+ * with a plain "No" and compares only with things a reader knows, never a
+ * large-number word. The claims match the `guess-phrase` FAQ entry: change both.
  */
 export function PhraseOdds({ words }: { words: number }) {
   const { t } = useTranslation('security');

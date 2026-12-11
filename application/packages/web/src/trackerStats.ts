@@ -6,9 +6,7 @@
 
 import type { TFunction } from 'i18next';
 import type { LocalNote } from './db';
-import { activeLocale } from './languages';
-import { formatDay, formatInstant, weekdayDate, weekdayLabel } from './intlFormat';
-import { RTL_LOCALES } from './localeRoutes';
+import { weekdayDate, weekdayLabel } from './intlFormat';
 import { journalDateOf, toLocalIso } from './notesViewUtils';
 import { moodStreak } from './trackerCompare';
 import { adherenceOn, logMedicationId } from './medicationDoses';
@@ -19,11 +17,8 @@ import {
   type MedicationTemplate,
   type CustomTrackerTemplate,
   type FactorDef,
-  EMOTION_TAGS,
-  SLEEP_LABELS,
   SLEEP_QUALITIES,
   type SleepQuality,
-  ACTIVITY_LABELS,
   ACTIVITY_LEVELS,
   type ActivityLevel,
 } from './trackerTypes';
@@ -145,7 +140,6 @@ function hasTrackerData(data: JournalTrackerData): boolean {
  * predate that field. Reading `createdAt` unconditionally, as this used
  * to, filed every backfilled entry under the day it was typed rather
  * than the day it was for.
- * Spec: docs/internal/design-decisions.md (journal entry titles)
  *
  * Nothing stops a user from keeping two journal entries for the same
  * day, so entries are collapsed per day: later-created data wins key by
@@ -160,7 +154,6 @@ function hasTrackerData(data: JournalTrackerData): boolean {
  * An entry for a day after today waits until that day comes: a plan written
  * ahead is not a tracked day, and counting it would move every average and
  * streak. The JSON export alone keeps every day (`withFuture`).
- * Spec: docs/internal/specs/dates.md (section 3.4)
  */
 export function extractEntries(
   notes: LocalNote[],
@@ -213,7 +206,6 @@ export function extractEntries(
 /**
  * `isGated` is the view's lock predicate, passed by every caller: a journal
  * behind a closed gate is left out, and counts again once its gate opens.
- * Tested in tests/lockGateReads.test.ts.
  */
 export function computeTrackerStats(
   notes: LocalNote[],
@@ -491,7 +483,6 @@ export function computeTrackerStats(
  * the weekday, the mood streak, the trend. The comparisons, the sleep and
  * activity ones included, come from trackerCompare and are built where they
  * are shown.
- * Spec: docs/internal/specs/wellness-statistics.md (section 7)
  */
 function computePatterns(
   entries: JournalEntry[],
@@ -592,7 +583,6 @@ export type WellnessDefinitions = {
  * definitions every id points at, and the raw entries with their ids, so a
  * later import can read them back and a person can read them now. Every
  * day is kept, a day planned ahead included.
- * Spec: docs/internal/specs/wellness-statistics.md (section 12)
  */
 export function exportTrackerJSON(
   notes: LocalNote[],

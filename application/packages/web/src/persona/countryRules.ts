@@ -1,10 +1,9 @@
 /**
- * The hand-written part of each country (docs/contrib/personas.md section
- * 16.5 and 16.2): common street names in the country's language, how a street
+ * The hand-written part of each country
+ * : common street names in the country's language, how a street
  * line is written, house numbers, and the phone numbers a regulator reserves
  * for fiction (none: no phone). Content, not interface text: the names are the
  * country's own. Loaded with the persona generator.
- * Spec: docs/contrib/personas.md (sections 16.2, 16.3, 16.5)
  */
 
 type Pick = (n: number) => number;

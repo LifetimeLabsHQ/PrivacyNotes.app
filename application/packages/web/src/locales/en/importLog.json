@@ -31,6 +31,8 @@
     "droppedAlign": "Dropped alignment on blocks the editor cannot align, keeping the text.",
     "lostPasskeys_one": "Left out {{count}} passkey saved with a login. Keep it in your old app, or add a new passkey on that site.",
     "lostPasskeys_other": "Left out {{count}} passkeys saved with logins. Keep them in your old app, or add new passkeys on those sites.",
+    "passkeysOverLimit_one": "Left out {{count}} passkey past the 10,000 that one import checks. Import the rest from a second file.",
+    "passkeysOverLimit_other": "Left out {{count}} passkeys past the 10,000 that one import checks. Import the rest from a second file.",
     "foldersFromNotebooks_one": "Rebuilt {{count}} folder from your notebooks ({{filed}}).",
     "foldersFromNotebooks_other": "Rebuilt {{count}} folders from your notebooks ({{filed}}).",
     "parsingJson": "Parsing JSON…",
@@ -324,6 +326,22 @@
     "unsupportedFiles_one": "{{count}} linked file is a type a Markdown import cannot carry across, such as a .txt file. Its name is kept. The SiYuan .sy.zip export brings it along.",
     "unsupportedFiles_other": "{{count}} linked files are a type a Markdown import cannot carry across, such as .txt files. Their names are kept. The SiYuan .sy.zip export brings them along.",
     "tooDeep": "Some blocks were nested too deep to read and were left out."
+  },
+  "cxf": {
+    "notCxf": "This file is not a Credential Exchange file. In your password manager, export a .json file in the Credential Exchange (CXF) format.",
+    "tooLarge": "This file is larger than 16 MB, the most a Credential Exchange import reads.",
+    "truncatedItems_one": "Left out {{count}} item past the 10,000 that one import takes.",
+    "truncatedItems_other": "Left out {{count}} items past the 10,000 that one import takes.",
+    "truncatedCollections_one": "{{count}} collection is nested more than 32 levels deep and did not become a folder.",
+    "truncatedCollections_other": "{{count}} collections are nested more than 32 levels deep and did not become folders.",
+    "skippedDuplicatePasskeys_one": "Left out {{count}} passkey the file holds twice. Its first copy came in.",
+    "skippedDuplicatePasskeys_other": "Left out {{count}} passkeys the file holds twice. Their first copies came in.",
+    "skippedUncertifiedApps_one": "Left out {{count}} Android app link that names no signing certificate, so the app cannot be told from a copy of it.",
+    "skippedUncertifiedApps_other": "Left out {{count}} Android app links that name no signing certificate, so the apps cannot be told from copies of them.",
+    "skippedSshKeys_one": "Left out {{count}} SSH key whose private key is in no format this app reads.",
+    "skippedSshKeys_other": "Left out {{count}} SSH keys whose private keys are in no format this app reads.",
+    "unknownTypes_one": "Skipped {{count}} entry of a kind this app does not know.",
+    "unknownTypes_other": "Skipped {{count}} entries of a kind this app does not know."
   },
   "bitwarden": {
     "convertingItems": "Converting items…",

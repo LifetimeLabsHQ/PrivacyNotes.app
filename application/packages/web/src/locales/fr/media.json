@@ -26,6 +26,16 @@
     "captionClearAria": "Effacer la légende",
     "captionHint": "Entrée pour enregistrer · Échap pour annuler"
   },
+  "cover": {
+    "use": "Utiliser comme couverture",
+    "first": "Utiliser la première image",
+    "plain": "Afficher comme une image normale",
+    "change": "Changer la couverture",
+    "remove": "Retirer la couverture",
+    "dragHint": "Fais glisser l'image pour la positionner",
+    "reposition": "Repositionner",
+    "savePosition": "Enregistrer la position"
+  },
   "attachment": {
     "fallbackName": "Pièce jointe",
     "renamePlaceholder": "Nom du fichier",

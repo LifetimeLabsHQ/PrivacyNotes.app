@@ -1,10 +1,7 @@
 /**
  * Pure Dexie `db.kv` state for Step 3 per-device current version lists
- * (`i/<nonce>`, docs/contrib/own-storage.md 8.9).
- *
- * Imports ONLY `./db` with zero top-level side effects. Statically imported
- * behind literal `import.meta.env.DEV` so release builds tree-shake every byte
- * (decision 8) and simulated devices keep per-device Dexie isolation.
+ * Imports only `./db`, with no
+ * top-level side effect, so simulated devices keep per-device Dexie isolation.
  */
 import { db } from './db';
 

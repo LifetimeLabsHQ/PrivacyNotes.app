@@ -26,6 +26,16 @@
     "captionClearAria": "Rensa bildtext",
     "captionHint": "Enter för att spara · Esc för att avbryta"
   },
+  "cover": {
+    "use": "Använd som omslag",
+    "first": "Använd första bilden",
+    "plain": "Visa som vanlig bild",
+    "change": "Byt omslag",
+    "remove": "Ta bort omslag",
+    "dragHint": "Dra bilden för att placera den",
+    "reposition": "Flytta",
+    "savePosition": "Spara position"
+  },
   "attachment": {
     "fallbackName": "Bilaga",
     "renamePlaceholder": "Filnamn",

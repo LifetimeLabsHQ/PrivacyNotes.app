@@ -1,19 +1,7 @@
 /**
- * Reference modal spelling out how the plaintext Markdown folder works.
- *
- * Reached from the `?` button on the folder toolbar and dismissed with a
- * single [Got it] action; the no-folder empty state renders `MarkdownPitch`
- * directly ahead of the picker. Other surfaces stay quiet - the folder path
- * and local-folder icon carry the reminder without repeating a warning on
- * every screen.
- *
- * Leads with the editor capabilities and use cases, then states the storage
- * boundary as a visual pair of facts: files stay on this device, and they sit
- * outside the encrypted vault with no sync, encryption, or backup. Local disk
- * security belongs to the user's device, so the copy states where the files
- * live and what the app does not do with them.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 12)
+ * Reference modal for the plaintext Markdown folder, opened from the `?` button on the
+ * folder toolbar. Other surfaces stay quiet: the folder path and icon carry the reminder.
+ * Local disk security belongs to the device, so the copy states where the files live.
  */
 import { useTranslation } from 'react-i18next';
 import { FileMd, Robot, Book, GitBranch, Sparkle, Eye, ListChecks, Tag, Table, Laptop, CloudSlash, Brain } from '../icons';
@@ -21,12 +9,9 @@ import { MarkdownDefaultAppRow } from './MarkdownDefaultApp';
 import { Button, FeaturePitch, Modal, PitchBadge } from '../ui';
 
 /**
- * The pitch itself, without modal chrome.
- *
- * Shared by `MarkdownExplainer` and `MarkdownEmptyState` so both frames render
- * one set of strings and one layout. `actions` sits beside the tagline in the
- * modal; the empty state omits `actions` and places its folder and file pickers
- * underneath in a two-column grid.
+ * The pitch itself, without modal chrome, shared by `MarkdownExplainer` and
+ * `MarkdownEmptyState` so both render one set of strings and one layout. `actions` sits
+ * beside the tagline in the modal; the empty state omits it and places its pickers below.
  */
 export function MarkdownPitch({ actions }: { actions?: React.ReactNode }) {
   const { t } = useTranslation('shell');
@@ -62,7 +47,6 @@ export function MarkdownPitch({ actions }: { actions?: React.ReactNode }) {
       // OS default-app control for .md files. Renders nothing outside the
       // desktop app, appearing in both the explainer modal and the empty state
       // below the tagline.
-      // Spec: docs/internal/specs/markdown-folder.md (section 11)
       footer={<MarkdownDefaultAppRow />}
     />
   );

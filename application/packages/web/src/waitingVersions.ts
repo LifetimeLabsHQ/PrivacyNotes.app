@@ -1,7 +1,7 @@
 /**
  * The versions of notes in the person's own storage that this device's pull
- * met before the storage held them (step 3; docs/contrib/sync-protocol.md
- * section 9). A row names its version by its nonce, and a storage can show a
+ * met before the storage held them.
+ * A row names its version by its nonce, and a storage can show a
  * new object later than our server shows the row that names it, or a device
  * can be unable to reach the storage for a while: such a version is not
  * damage. The pull leaves this device's copy of the note as it is, moves its

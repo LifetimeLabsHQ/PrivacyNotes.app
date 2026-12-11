@@ -989,8 +989,6 @@ function SuggestionPopupDemo() {
 }
 
 function CanvasControlBarDemo() {
-  const [q, setQ] = useState('');
-  void q;
   return (
     <div className="flex flex-wrap items-center gap-4">
       <CanvasControlBar>

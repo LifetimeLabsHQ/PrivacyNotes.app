@@ -6,30 +6,9 @@ import type { Importer } from './types';
 import { withBareLinks } from './bareLinks';
 
 /**
- * mSecure import, from the real export the lab made in mSecure 7.0.22 for
- * Windows (2026-11-18, seeded through mSecure's own 1Password .1pux import),
- * Settings > Backups > Export records to CSV file:
- *
- *   The first line is `mSecure6 CSV export file`, then one record per row:
- *   `title|id`, the record type (Login, Credit Card, Secure Note, Identity,
- *   Bank Account, Email Account, ...), the tags in one cell joined by commas,
- *   the note with a line break written as `\n` and a backslash as `\\`, then
- *   one cell per field as `label|type|value`. A `|` inside a label or a value
- *   is doubled. The type is the place of the field kind in mSecure's Add
- *   Field menu: 0 text, 1 text without auto-correct, 2 web address, 3
- *   alphanumeric, 4 phone, 5 email, 6 number, 7 user name, 8 password, 9
- *   sensitive number, 10 date, 11 month and year, 12 card number, 13 one-time
- *   password. A second website is a type 2 field with no label. Favorites,
- *   dates and Deleted Items are not in the file.
- *
- *   With "Only export field data" on, the first line is `mSecure CSV export
- *   file` and every field label is gone, so a user name cannot be told from a
- *   custom field. That file is refused with a message that asks for the
- *   other one.
- *
- * Every field the importer does not place stays: a login keeps it as a custom
- * field (a secret one hidden), any other record lists it under its note.
- * Spec: docs/internal/plans/password-manager-importers.md (section 4)
+ * mSecure "Export records to CSV file". Row: `title|id`, record type, tags, note (`\n`, `\\`), then
+ * `label|type|value` cells with `|` doubled; the type is the field's place in mSecure's Add Field menu.
+ * "Only export field data" drops every label (`mSecure CSV export file`), so it is refused.
  */
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:msecure.${key}`, options);

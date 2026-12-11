@@ -15,7 +15,6 @@
  * The person arranges it in Settings > Toolbar > Drawing: the order, the
  * end zone and the hidden buttons come from `FormatBarContext.drawing`
  * (`drawingBar.tsx`), and a separator item draws the editor bar's rule.
- * Spec: docs/internal/specs/drawing.md (section 0)
  */
 import { useContext, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';

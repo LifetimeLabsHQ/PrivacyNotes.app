@@ -2,16 +2,10 @@ import { createContext, useCallback, useSyncExternalStore } from 'react';
 import { isDemoMode } from './demo';
 
 /**
- * The List / Grid / Auto layout choice, stored on this device only.
- *
- * A phone and a desktop want different layouts: two columns of tiles on a
- * phone, a list beside the editor on a desktop. So a pick is written here
- * and never to the synced settings. The synced `viewMode` in `userSettings.ts`
- * is read only as the start value for a device that has never picked, so a
- * new device still opens on the layout the account last used.
- *
- * The demo gets its own key: `?demo=1` runs on the same origin as a real
- * install, and a demo visitor's pick must not change the real install.
+ * The List / Grid / Auto layout choice, stored on this device only: a phone and
+ * a desktop want different layouts, so a pick never goes to the synced settings
+ * (their `viewMode` only seeds a device that has never picked). The demo has its
+ * own key: `?demo=1` shares the origin of a real install.
  */
 export type ViewMode = 'auto' | 'list' | 'grid';
 

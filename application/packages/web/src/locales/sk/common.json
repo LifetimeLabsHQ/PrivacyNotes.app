@@ -168,7 +168,7 @@
   "quickSwitcher": {
     "label": "Ninja: nájdi položku alebo nastavenie, pridaj čokoľvek, spusti príkaz",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja k tvojim službám: názov, + na pridanie, > pre príkazy",
+    "placeholder": "Opýtaj sa Ninja: hľadaj, + pridaj, > spusti",
     "placeholderCompact": "Hľadaj, + pridaj, > príkazy",
     "recent": "Nedávne",
     "empty": "Žiadna položka ani nastavenie s týmto názvom",
@@ -202,6 +202,7 @@
     "goToFolder": "Prejsť do priečinka",
     "searchHelp": "Hľadať v Pomocníkovi",
     "searchHelpFor": "Hľadať v Pomocníkovi „{{query}}“",
+    "searchWebFor": "Hľadať na webe „{{query}}“",
     "openHelpCenter": "Otvoriť centrum pomoci",
     "createTag": "Vytvoriť značku #{{name}}",
     "createFolder": "Vytvoriť priečinok „{{name}}“",

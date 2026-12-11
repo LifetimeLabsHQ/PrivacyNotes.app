@@ -1,14 +1,7 @@
 /**
- * Footnotes in a Markdown string, for the readers that are not the editor:
- * the export renderer (HTML, PDF, the burn viewer) and the word count.
- *
- * The editor reads footnotes through markdown-it-footnote (footnotes.ts). This
- * is a second reader of the same syntax, so `tests/editorFootnotes.test.ts`
- * runs every case through both and fails when they see different footnotes.
- * It skips the places markdown-it does not read a footnote: code fences, code
- * spans and an escaped `\[^1]`.
- *
- * Spec: docs/internal/specs/footnotes.md (section 8)
+ * Footnotes in a Markdown string for the readers that are not the editor (export
+ * renderer, word count). A second reader of the syntax markdown-it-footnote reads
+ * (footnotes.ts): a test runs every case through both.
  */
 
 export interface ScannedFootnote {

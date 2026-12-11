@@ -23,8 +23,8 @@ function isPlausiblePhraseWord(word: string, isActiveLastWord: boolean): boolean
 export const PHRASE_INPUT_AUTO_HIDE_SECONDS = 60;
 
 /**
- * How long an entered phrase may sit untouched before the field clears itself
- * (GitHub #888), so an unattended tab cannot be submitted later.
+ * How long an entered phrase may sit untouched before the field clears itself,
+ * so an unattended tab cannot be submitted later.
  */
 export const PHRASE_INPUT_IDLE_CLEAR_SECONDS = 120;
 
@@ -160,9 +160,8 @@ export function PhraseInput({
     };
   }, [shown]);
 
-  // Wall-clock 2-minute idle clear (GitHub #888): checks on an interval and on
-  // tab return / focus so background-tab throttling cannot keep an abandoned
-  // phrase sitting ready to submit.
+  // Wall-clock idle clear: checks on an interval and on tab return / focus so
+  // background-tab throttling cannot keep an abandoned phrase ready to submit.
   useEffect(() => {
     if (!hasValue) return;
 

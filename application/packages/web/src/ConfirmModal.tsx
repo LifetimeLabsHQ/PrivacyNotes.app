@@ -31,11 +31,9 @@ type Props = {
    *  (e.g. "Store as files") that differs from simply dismissing. */
   onCancel?: () => void;
   /**
-   * Enter confirms, wherever the focus is, except on the cancel button. For
-   * a step that can be undone (Move to trash keeps the items for 30 days),
-   * never for a permanent delete. Shift+Enter runs `extra` where there is one. Only a fresh press counts: a held key, or
-   * the key that opened the window, does nothing.
-   * Spec: docs/internal/specs/keyboard-shortcuts.md (decision D10)
+   * Enter confirms, wherever the focus is, except on the cancel button. For a
+   * step that can be undone, never for a permanent delete. Only a fresh press
+   * counts: a held key, or the key that opened the window, does nothing.
    */
   enterConfirms?: boolean;
   /** Opens with Cancel focused, for a question that can lose something the
@@ -50,14 +48,14 @@ type Props = {
   /**
    * The confirm button's glyph, when its action has one of its own (Trash for
    * Move to trash). Without it the variant picks: Trash for danger, a check
-   * for the rest. Every button carries an icon (docs/contrib/design/RULES.md, rule 5).
+   * for the rest. Every button carries an icon.
    */
   confirmIcon?: ComponentType<IconProps>;
   /**
    * A second, destructive answer beside Cancel ("Delete forever" in the
-   * Delete window, #630). The answers then stack in one column: the
-   * confirm, this one, Cancel. Plain Enter never runs it; with enterConfirms, Shift+Enter
-   * does, a key that no one presses by habit (owner's request, D10).
+   * Delete window). The answers then stack in one column: the confirm, this
+   * one, Cancel. Plain Enter never runs it; with enterConfirms, Shift+Enter
+   * does, a key that no one presses by habit (decision D10).
    */
   extra?: { label: string; onSelect: () => void };
   /** A help line under the buttons (the Delete window's keys), hidden on a
@@ -204,9 +202,9 @@ export function ConfirmModal({
           </div>
         ) : extra ? (
         // A second answer stacks the three in one column, the safest first,
-        // so no label shares a row and none wraps (#630). Cancel sits between
+        // so no label shares a row and none wraps. Cancel sits between
         // the two, so a hurried click under the first never lands on the
-        // permanent one (#826).
+        // permanent one.
         <div className="flex flex-col gap-2 pt-2">
           {confirmButton}
           {resolvedCancelLabel !== null && cancelButton}

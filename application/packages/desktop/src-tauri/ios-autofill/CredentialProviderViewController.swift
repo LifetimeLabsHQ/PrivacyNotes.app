@@ -1,22 +1,14 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
-import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// PrivacyNotes iOS AutoFill Credential Provider extension:
-/// passwords, Pro 2FA one-time codes (iOS 18+), passkey assertion & registration
-/// (with iOS 18+ PRF extension support), and iOS 26.2+ save-password outbox sealing.
-///
-/// Security invariants:
-/// - Zero network calls; reads only the locally sealed `VaultFill/fill-copy.bin`
-///   and `VaultFill/pending.bin`, and writes new items only to `VaultInbox/<uuid>.json`.
-/// - `provideCredentialWithoutUserInteraction` ALWAYS demands user interaction (D2).
-/// - `inboxPublic` is read strictly from `PNKeychainFillGroup` Keychain (never `meta.json`).
-/// - Every local `loginedit` carries an `F`-keyed `phoneProof` binding the full payload.
-/// - Decrypt and JSON decode run inside `autoreleasepool` and zeroize `F` promptly.
-/// Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
+/// Security invariants: zero network calls; reads only the sealed `VaultFill/fill-copy.bin` and
+/// `VaultFill/pending.bin`, writes new items only to `VaultInbox/<uuid>.json`. Every fill demands user
+/// interaction. `inboxPublic` comes only from the `PNKeychainFillGroup` Keychain, never `meta.json`
+/// Every local `loginedit` carries an `F`-keyed `phoneProof` binding
+/// the full payload. Decrypt and JSON decode run inside `autoreleasepool`, and `F` is zeroized promptly.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
   private enum PendingFlow {
     case passwordList(serviceIdentifiers: [ASCredentialServiceIdentifier])
@@ -73,7 +65,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   // MARK: - ASCredentialProviderViewController
 
   override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
-    // D2: Never fill silently; biometrics or app PIN/passcode is required on every fill.
+    // Never fills without user interaction.
     let err = NSError(
       domain: ASExtensionErrorDomain,
       code: ASExtensionError.userInteractionRequired.rawValue,
@@ -320,15 +312,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       hasSecretWrap: hasSecret,
       remainingTries: remainingTries
     )
-  }
-
-  private func biometricButtonAppearance() -> (title: String, icon: String) {
-    let ctx = LAContext()
-    _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-    if ctx.biometryType == .touchID {
-      return (AutofillStrings.text("unlockWithTouchId", fallback: "Unlock with Touch ID"), "touchid")
-    }
-    return (AutofillStrings.text("unlockWithFaceId", fallback: "Unlock with Face ID"), "faceid")
   }
 
   private func presentUnlock(state: UnlockScreenState, autoBiometricInFlight: Bool = false) {
@@ -626,26 +609,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       return
     }
     completePassword(entry, isPro: isPro)
-  }
-
-  private func extractAssertionExtensionInput(
-    from parameters: ASPasskeyCredentialRequestParameters
-  ) -> Any? {
-    if #available(iOS 18.0, *) {
-      return parameters.extensionInput
-    }
-    return nil
-  }
-
-  private func extractAssertionExtensionInput(
-    from request: ASPasskeyCredentialRequest
-  ) -> Any? {
-    if #available(iOS 18.0, *) {
-      if case .assertion(let ext) = request.extensionInput {
-        return ext
-      }
-    }
-    return nil
   }
 
   private func completePasskeyAssertion(
@@ -1419,63 +1382,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     return (rowId, clampedName, clampedUsername)
   }
 
-  private func normalizeSaveTarget(
-    from serviceIdentifier: ASCredentialServiceIdentifier,
-    rawTitle: String?
-  ) -> (displayName: String, normalizedUrl: String, isAppService: Bool, rawService: String) {
-    let rawService = serviceIdentifier.identifier
-    let isAppService: Bool
-    if #available(iOS 26.2, *) {
-      isAppService = serviceIdentifier.type == .app
-    } else {
-      isAppService = false
-    }
-    let normalizedUrl: String
-    if isAppService {
-      // Never convert a reverse-DNS native App ID into an https:// web URL.
-      normalizedUrl = ""
-    } else if rawService.lowercased().hasPrefix("http://") || rawService.lowercased().hasPrefix("https://") {
-      normalizedUrl = rawService
-    } else if !rawService.isEmpty {
-      normalizedUrl = "https://\(rawService)"
-    } else {
-      normalizedUrl = ""
-    }
-    let trimmedTitle = rawTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fallbackServiceTitle: String?
-    if #available(iOS 26.2, *) {
-      let dn = serviceIdentifier.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-      fallbackServiceTitle = (dn?.isEmpty == false) ? dn : nil
-    } else {
-      fallbackServiceTitle = nil
-    }
-    let displayName = (trimmedTitle?.isEmpty == false ? trimmedTitle! : nil)
-      ?? (isAppService ? fallbackServiceTitle : SiteMatcher.matchableHost(rawService))
-      ?? fallbackServiceTitle
-      ?? rawService
-    return (displayName, normalizedUrl, isAppService, rawService)
-  }
-
-  private func validatedWebUrl(_ rawUrl: String) -> String {
-    let trimmedUrl = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-    let candidateUrl: String
-    if trimmedUrl.isEmpty {
-      candidateUrl = ""
-    } else if trimmedUrl.lowercased().hasPrefix("http://") || trimmedUrl.lowercased().hasPrefix("https://") {
-      candidateUrl = trimmedUrl
-    } else {
-      candidateUrl = "https://\(trimmedUrl)"
-    }
-    if let comps = URLComponents(string: candidateUrl),
-       let scheme = comps.scheme?.lowercased(),
-       (scheme == "http" || scheme == "https"),
-       let host = comps.host, !host.isEmpty,
-       candidateUrl.utf16.count <= 4096 {
-      return candidateUrl
-    }
-    return ""
-  }
-
   private func passwordQuickTypeIdentity(
     cleanUrl: String,
     username: String,
@@ -1516,7 +1422,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   private func completePassword(_ entry: FillLoginEntry, isPro _isPro: Bool) {
     clearActiveFillKey()
-    // Built-in 2FA codes are free on every tier (owner 2026-12-05).
+    // Built-in 2FA codes are free on every tier.
     if let params = TotpGenerator.parse(entry.totp) {
       let code = TotpGenerator.generateCode(params, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
       UIPasteboard.general.setItems(
@@ -1540,18 +1446,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     let code = TotpGenerator.generateCode(params, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     let credential = ASOneTimeCodeCredential(code: code)
     extensionContext.completeOneTimeCodeRequest(using: credential, completionHandler: nil)
-  }
-
-  /// The website a list request is for. Only a domain or URL identifier names
-  /// one: an app's bundle ID (iOS 26.2+ `.app`) is not a host, so a request
-  /// carrying only that matches nothing and the list shows search alone.
-  private func firstHost(from identifiers: [ASCredentialServiceIdentifier]) -> String? {
-    for id in identifiers where id.type == .domain || id.type == .URL {
-      if let host = SiteMatcher.matchableHost(id.identifier) {
-        return host
-      }
-    }
-    return nil
   }
 
   private func cancelUserRequest() {

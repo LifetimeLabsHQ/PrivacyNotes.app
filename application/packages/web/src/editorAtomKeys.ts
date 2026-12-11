@@ -2,14 +2,10 @@ import type { Editor } from '@tiptap/core';
 import type { NodeType } from '@tiptap/pm/model';
 
 /**
- * Backspace and Delete for an inline atom (a note-link pill, an icon): one
- * plain transaction that removes the atom next to the caret.
- *
- * With no handler, the browser decides what deleting next to an uneditable
- * atom does. prosemirror-view carries a workaround for that deletion failing
- * on Chrome and Firefox for Android, and the workaround only runs when the
- * browser left the DOM untouched, so the outcome there is a race: the atom
- * goes, or it stays, or the text around it moves.
+ * Backspace and Delete for an inline atom (a note-link pill, an icon): one plain
+ * transaction that removes the atom next to the caret. Without it the browser
+ * decides, and on Android Chrome and Firefox prosemirror-view's workaround is a
+ * race: the atom goes, or stays, or the text around it moves.
  */
 export function atomDeleteKeys(editor: Editor, type: NodeType) {
   const removeAdjacent = (before: boolean) => () =>

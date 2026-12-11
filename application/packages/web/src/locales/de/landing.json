@@ -531,7 +531,7 @@
     "usKicker": "Alles in einer App, auf deinem Gerät verschlüsselt.",
     "usFreeBig": "für immer kostenlos",
     "usProOnce": "einmalig, für immer deins",
-    "usProLine": "Jedes Gerät, bis zu 6 anpassbare Bereiche, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden und 1 GB Speicher (20x kostenlos). Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
+    "usProLine": "Jedes Gerät, bis zu 6 anpassbare Bereiche, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden, 1 GB Speicher (20x kostenlos) und Dateien bis 5 GB in den Apps (2 GB im Web). Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
   },
   "extras": {
     "kicker": "Und außerdem",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "Über",
       "hotkeys": "Tastenkürzel",
-      "rating": "Bewertung"
+      "rating": "Bewerten oder teilen"
     },
     "intro": "<brand/> bündelt deine Notizen, Aufgaben, Passwörter, dein Tagebuch, deine Dateien, deinen Kalender, deine Kontakte und Lesezeichen an einem Ort, mit Stimmungs- und Medikamenten-Tracking. Alles wird auf deinem Gerät mit einem Schlüssel aus deiner Wiederherstellungsphrase verschlüsselt und bleibt auch auf unseren Servern in der <nowrap>Schweiz</nowrap> und der EU verschlüsselt. Es funktioniert offline, und die App ist Open Source.",
     "versionHeading": "Version",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Etwas zurückgeben",
-    "intro": "Die meisten zahlen uns nie etwas, und das ist Absicht. Eine Bewertung ist eine schöne Art, Danke zu sagen.",
+    "intro": "Die meisten zahlen uns nie etwas, und das ist Absicht. Eine Bewertung oder ein Wort an einen Freund ist eine schöne Art, Danke zu sagen.",
     "outro": "Wir lesen jede Bewertung, und ein paar Worte von jemandem, der die App täglich nutzt, halten uns am Laufen.",
+    "shareHeading": "Erzähl es einem Freund",
+    "copyMessage": "Nachricht kopieren",
+    "ratingsHeading": "Oder hinterlasse eine Bewertung",
     "descGithub": "Gib uns einen Stern auf GitHub",
     "descAppStore": "Bewerte PrivacyNotes im App Store",
     "descPlay": "Bewerte PrivacyNotes bei Google Play",

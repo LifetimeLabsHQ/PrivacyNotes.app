@@ -6,7 +6,6 @@
  * proof; unlocking unwraps it and sends it to the server like a typed PIN,
  * so the server still checks and counts, and Remove still ends it. No PRF,
  * no offer: there is no stored-key fallback.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 3); docs/internal/plans/web-clipper.md (section 20, M2)
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, decryptBytesAad, encryptBytesAad } from '@notes/shared';
@@ -30,8 +29,7 @@ const AUTO_SKIP_KEY = 'biometricAutoSkip';
  *  ours that serves no page, never the apex: any page on the RP ID or under
  *  it could ask the passkey for its PRF output. An internal record keeps the
  *  host unserved, and a test ties this constant to it. Chrome and Edge keep
- *  their own extension origin.
- *  Spec: docs/contrib/passkeys.md (P15) */
+ *  their own extension origin. */
 const FIREFOX_RP_ID = 'addon.privacynotes.app';
 const FIREFOX_ORIGIN = `https://${FIREFOX_RP_ID}/*`;
 /** RP IDs of earlier Firefox enrollments: the apex, from v0.923.0 until the
@@ -47,6 +45,27 @@ interface Enrollment {
 }
 
 const aad = (tokenId: string) => `privacynotes-ext-proof-v1:${tokenId}`;
+
+/** Check whether Firefox already holds the narrow WebAuthn RP permission (never prompts). */
+export async function hasFirefoxRpPermission(): Promise<boolean> {
+  if (!import.meta.env.FIREFOX || !browser.permissions?.contains) return true;
+  try {
+    return await browser.permissions.contains({ origins: [FIREFOX_ORIGIN] });
+  } catch {
+    return false;
+  }
+}
+
+/** Request the narrow Firefox WebAuthn RP permission synchronously inside a
+ *  click handler (before any `await` drops Firefox's user-input handler). */
+export function requestFirefoxRpPermission(): Promise<boolean> {
+  if (!import.meta.env.FIREFOX || !browser.permissions?.request) return Promise.resolve(true);
+  try {
+    return browser.permissions.request({ origins: [FIREFOX_ORIGIN] }).catch(() => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
 
 async function ensureFirefoxRpPermission(): Promise<boolean> {
   if (!import.meta.env.FIREFOX || !browser.permissions) return true;
@@ -254,9 +273,12 @@ async function openBiometricWindow(mode: 'enroll' | 'unlock'): Promise<void> {
   }
 }
 
-/** From the popup: Chrome and Edge in place, Firefox in a compact floating popup window. */
+/** From the popup: Chrome/Edge and standalone popup windows (`?window=1`, such
+ *  as Firefox passkey prompts) run in place; a Firefox toolbar popup hands off
+ *  to the compact floating biometric window so OS focus shift cannot close it. */
 export async function unlockWithBiometric(): Promise<UnlockResult> {
-  if (!import.meta.env.FIREFOX) return unlockWithBiometricHere();
+  const isStandaloneWindow = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('window') === '1';
+  if (!import.meta.env.FIREFOX || isStandaloneWindow) return unlockWithBiometricHere();
   await openBiometricWindow('unlock');
   window.close();
   return { kind: 'canceled' };

@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Native iOS 26.2+ password generation sheet honoring site `password-rules`
 /// for `ASGeneratePasswordsRequest`.
-/// Spec: docs/internal/specs/save-login-parity.md (section 2.3)
 struct GeneratePasswordView: View {
   let serviceLabel: String
   let rules: [String?]

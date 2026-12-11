@@ -1,12 +1,8 @@
-/**
- * The binding inside a note payload: which row the ciphertext was written
- * for, which table, and the `updated_at` stamp the write sent. The cipher
- * carries no associated data, so a party who can write the account's rows
- * could move a ciphertext onto another row, or put an older one back. The
- * binding lets a reader see both. It is in the payload, not in the cipher,
- * so an app version before it still opens every new row (it drops the key).
- * Spec: docs/internal/plans/payload-row-binding.md (sections 2 and 4)
- */
+/** The binding inside a note payload: the row id, table and `updated_at` stamp
+ *  the ciphertext was written for. The cipher has no associated data, so a party
+ *  who can write the account's rows could move a ciphertext to another row or
+ *  put an older one back; the binding lets a reader see both. It lives in the
+ *  payload, not the cipher, so an older app still opens every new row. */
 
 export type NoteBindKind = 'note' | 'version';
 
@@ -23,14 +19,10 @@ export interface NoteBind {
  *  stamp, or a binding that is not one. */
 export type NoteBindVerdict = 'ok' | 'legacy' | 'moved';
 
-/**
- * From this instant on, a payload with no binding on a row whose server
- * `changed_at` is at or after it counts as `moved`. Null while app versions
- * that write no binding may still write notes. Set it on the day the floor
- * of every store channel and the server version gate pass the first version
- * that writes `bind`; a row nothing has written since that day is still taken.
- * Spec: docs/internal/plans/payload-row-binding.md (section 5)
- */
+/** From this instant on, a payload with no binding on a row whose server
+ *  `changed_at` is at or after it counts as `moved`. Null while app versions
+ *  that write no binding may still write notes. Set it once every store floor
+ *  and the server version gate pass the first version that writes `bind`. */
 export const NOTE_BIND_REQUIRED_FROM: string | null = null;
 
 const HAS_ZONE = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i;
@@ -38,9 +30,8 @@ const HAS_ZONE = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/i;
 /**
  * The one form of a stamp a binding seals and the row sends: an ISO instant
  * in UTC with milliseconds. A date-time with no zone is read as UTC, as the
- * server reads it; the device would read it as local time, so the two sides
- * would differ by the device's offset. Text that does not parse is returned
- * as it is (the server refuses it, as before).
+ * server reads it, not as device local time. Text that does not parse is
+ * returned as it is (the server refuses it).
  */
 export function bindStamp(stamp: string): string {
   // Spellings Postgres reads and JavaScript does not: a zone of hours alone

@@ -6,15 +6,12 @@ import type { OcrScript } from './ocrEngine';
 import { appleOcr } from './appleEngines';
 
 /**
- * Text in pictures on the main thread: Apple Vision in the iOS and macOS
- * apps, else the web engine in the plugin worker, fed checked bytes. The
- * recognizer follows the app language: the detector is shared, and each
- * script has its own recognizer (`ocr.md` section 7). The text exists only
- * in memory until the user adds it to the note (D16).
- * Spec: docs/internal/plans/plugins.md (section 6.4)
+ * Text in pictures on the main thread: Apple Vision in the iOS and macOS apps,
+ * else the web engine in the plugin worker, fed checked bytes. The recognizer
+ * follows the app language, one per script. Text stays in memory until added.
  */
 
-/** The recognizer each locale needs. Spec: docs/internal/specs/ocr.md (section 7) */
+/** The recognizer each locale needs. */
 const SCRIPT_OF: Record<string, OcrScript> = { ru: 'eslav', uk: 'eslav', ar: 'arabic', th: 'th', ko: 'korean' };
 
 export function ocrScript(locale: string = activeLocale()): OcrScript {

@@ -1,19 +1,7 @@
 /**
- * Spoiler text: a mark stored as `||text||` (Discord's syntax, also the one
- * the Obsidian spoiler plugins write) and drawn blurred until it is shown.
- *
- * The blur guards against a glance, not against a reader: the text stays in
- * the document, the clipboard and the accessibility tree, and the app lock
- * is what keeps a note from someone holding the device.
- *
- * A spoiler shows while the selection touches it, so a click that places
- * the caret inside also reveals the text being edited. In a note that
- * cannot be edited, a click toggles it instead. Neither state is stored.
- * Marking a selection is the one exception: the caret goes to the end of
- * the new run and the run stays hidden until the next edit or caret move,
- * so the person sees at once what the mark does.
- *
- * Spec: docs/internal/specs/spoiler-and-copy.md
+ * Spoiler text: a mark stored as `||text||`, drawn blurred; a glance guard only (the
+ * text stays in the document, clipboard and accessibility tree). Shows while the
+ * selection touches it (read-only: a click toggles); a fresh mark stays hidden until the next edit or caret move.
  */
 
 import { Mark, getMarkRange, markInputRule, markPasteRule, mergeAttributes } from '@tiptap/core';

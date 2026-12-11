@@ -6,24 +6,9 @@ import type { Importer } from './types';
 import { withBareLinks } from './bareLinks';
 
 /**
- * Enpass import, from the real export the lab made in Enpass 6.12 for Windows
- * (2026-11-12, seeded through Enpass's own Bitwarden JSON import), File >
- * Export > .json:
- *
- *   { folders: [{uuid, title, parent_uuid}], items: [...] }
- *   An item has `category` (login, password, creditcard, note, identity,
- *   finance, license, travel, computer, misc), `title`, `note`, `favorite`,
- *   `archived` and `trashed` (0 or 1), `createdAt` and `updated_at` in epoch
- *   seconds, `folders` (uuids) and `fields`. A field has `type` (username,
- *   email, password, url, totp, text, phone, date, numeric, section, and
- *   cc* on a card), `label` (in the app's language), `value`, `sensitive`,
- *   `deleted` and a `uid` that names the field of its template. Empty
- *   template fields are in the file; a `section` field is a heading. An
- *   import into Enpass also makes a folder named after the import.
- *
- * The identity reads its fields by `uid`, never by label, because the labels
- * are translated.
- * Spec: docs/internal/plans/password-manager-importers.md (section 4)
+ * Enpass import: File > Export > .json, `{ folders: [{uuid, title, parent_uuid}], items: [...] }`.
+ * Empty template fields are in the file and a `section` field is a heading. The identity reads its
+ * fields by `uid`, never by label, because the labels are translated.
  */
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:enpass.${key}`, options);

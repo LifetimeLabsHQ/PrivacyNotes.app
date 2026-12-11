@@ -23,18 +23,10 @@ const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
 /**
- * One weekday label. 'narrow' is a single letter in most languages; 'short'
- * is the abbreviated form, which some languages spell out in full
- * ("domingo"), so only an axis with room to spare may ask for it; 'long' is
- * the full name, for a sentence rather than an axis.
- *
- * A bare YYYY-MM-DD string parses as UTC midnight, so the formatter has to
- * stay on UTC to read back the same day. In local time every user west of
- * Greenwich would see the previous weekday. For the same reason the date
- * must be a UTC one: `weekdayDate(n)`, or `weekdayDate(weekdayOf(day))`
- * for a day string. A local-noon Date is 23:00 UTC the day before at
- * UTC+13 and UTC+14, so New Zealand in summer, Tonga, Samoa and Kiribati
- * read every weekday one day early.
+ * One weekday label. 'short' is spelled out in full by some languages
+ * ("domingo"), so only an axis with room may ask for it. The formatter stays
+ * on UTC (a bare YYYY-MM-DD is UTC midnight), so pass a UTC date from
+ * `weekdayDate(...)`: a local-noon Date reads a day early at UTC+13 and +14.
  */
 export function weekdayLabel(date: Date, width: 'narrow' | 'short' | 'long'): string {
   const loc = intlLocale();
@@ -71,10 +63,8 @@ function relativeFormatter(numeric: 'always' | 'auto'): Intl.RelativeTimeFormat 
 
 /**
  * Compact age of a timestamp for a settings metadata row ("8 hr. ago",
- * "vor 8 Std.", "قبل 8 ساعات"). Intl owns the wording and the plural
- * category of each language, so no catalog carries these strings.
- *
- * Anything under a minute reads as the bare present form ("now", "agora"),
+ * "vor 8 Std."). Intl owns the wording and plurals, so no catalog carries
+ * these strings. Under a minute reads as the bare present form ("now"),
  * which only the 'auto' mode produces: 'always' would render "in 0 seconds".
  */
 export function formatRelative(iso: string): string {
@@ -141,7 +131,7 @@ export type DateOrder = (typeof DATE_ORDERS)[number];
 export const CLOCKS = ['auto', 'h23', 'h12'] as const;
 export type Clock = (typeof CLOCKS)[number];
 
-/** The first day of the week. 'auto' follows the app language; GitHub #621. */
+/** The first day of the week. 'auto' follows the app language. */
 export const WEEK_STARTS = ['auto', 'mon', 'sun', 'sat'] as const;
 export type WeekStart = (typeof WEEK_STARTS)[number];
 /** The weekday number, 0 = Sunday, of each fixed choice. */
@@ -244,6 +234,8 @@ const DATE_STYLES = {
   row: { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' },
   /** A grid tile or a file row. */
   tile: { day: 'numeric', month: 'short' },
+  /** A list row or tile when both Date and Time are enabled. */
+  tileTime: { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' },
   /** One moment in full: the Details lines, note history, a conflict, a printed note. */
   dateTime: { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' },
   /** One day in full: a plan date, a release, a stats tooltip, a medication change. */
@@ -268,7 +260,7 @@ const DATE_STYLES = {
 type DateStyle = keyof typeof DATE_STYLES;
 
 /** A row or a tile names the year only when it is not the current one. */
-const YEAR_WHEN_OLD: ReadonlySet<DateStyle> = new Set(['row', 'tile', 'weekdayDate']);
+const YEAR_WHEN_OLD: ReadonlySet<DateStyle> = new Set(['row', 'tile', 'tileTime', 'weekdayDate']);
 
 let resolvedDateLocale: { language: string; tag: string } | undefined;
 
@@ -357,9 +349,8 @@ const resolvedPrefs = new Map<string, Resolved>();
 /**
  * The date settings applied to the automatic tag. Year first writes ISO
  * numbers. Day first or month first keeps the automatic tag when it already
- * writes that order, and otherwise takes a carrier of the same language.
- * Automatic keeps the clock of the automatic tag, never the carrier's, so
- * choosing day first never changes the clock.
+ * writes that order, else takes a carrier of the same language. The clock is
+ * always the automatic tag's, so choosing day first never changes it.
  */
 function resolve(prefs: DatePrefs): Resolved {
   const auto = dateLocale();
@@ -429,9 +420,11 @@ export function formatInstantWith(prefs: DatePrefs, value: string | Date, style:
     const day = toLocalIso(d);
     switch (style) {
       // A tile and a compact row drop the current year here too, the way
-      // YEAR_WHEN_OLD does for every other date order: "11-21", "2025-11-21".
+      // YEAR_WHEN_OLD does for every other date order ("11-21" this year).
       case 'tile':
         return d.getFullYear() === new Date().getFullYear() ? day.slice(5) : day;
+      case 'tileTime':
+        return `${d.getFullYear() === new Date().getFullYear() ? day.slice(5) : day} ${time()}`;
       case 'row':
         return `${dateFormatter(r, { weekday: 'short' }, 'weekdayShort').format(d)} ${day} ${time()}`;
       case 'dateTime':
@@ -455,10 +448,8 @@ export function formatInstantWith(prefs: DatePrefs, value: string | Date, style:
 /**
  * A time a person typed into a time field, rewritten in the Latin form that
  * `parseTimeText` reads. The field shows `formatInstant(d, 'time')`, so what
- * comes back is often that text: "오후 3:00", "오전 7시", "下午3:30", "3:30 م".
- * This reads the active language's own morning and afternoon words, its
- * digits and the marks it writes around the numbers off the same formatter.
- * The parse itself is in timeLabel.ts, so schedule.ts stays off the boot path.
+ * comes back is often that text ("오후 3:00", "下午3:30", "3:30 م"). The parse
+ * itself is in timeLabel.ts, so schedule.ts stays off the boot path.
  */
 export function latinTimeTextWith(prefs: DatePrefs, text: string): string {
   const r = resolve(prefs);
@@ -507,7 +498,7 @@ export function formatInstant(value: string | Date, style: DateStyle): string {
 
 // ── Title patterns ────────────────────────────────────────────────
 //
-// A journal title built from Day.js token names (GitHub #200). Formatting
+// A journal title built from Day.js token names. Formatting
 // only: the app holds a Date and writes a string, so nothing is parsed back.
 
 /** The tokens, in the order the help lists them. */
@@ -549,13 +540,9 @@ function tokenValue(token: PatternToken, d: Date, tag: string): string {
 }
 
 /**
- * A date written through a pattern: `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`,
- * `DD`, `D`, `dddd` and `ddd`, and `[text]` as it is. Numbers are Gregorian
- * and in Western digits, as in Day.js and ISO, Thai included; month and
- * weekday names come from the date locale. Any other Latin letter outside
- * brackets is an error that names it, and so are an unclosed bracket and a
- * pattern that writes nothing. A letter of another script is text.
- * Spec: docs/internal/specs/dates.md (section 3.5)
+ * A date written through a pattern: PATTERN_TOKENS and `[text]` as it is.
+ * Numbers are Gregorian in Western digits, as in Day.js and ISO, Thai included.
+ * A non-token Latin letter, an unclosed bracket or an empty result is an error.
  */
 export function formatPattern(d: Date, pattern: string, language: string = activeLocale()): PatternResult {
   const tag = dateLocale(language);

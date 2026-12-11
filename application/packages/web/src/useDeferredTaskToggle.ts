@@ -7,15 +7,10 @@ function taskToggleKey(task: Pick<TaskItem, 'noteId' | 'lineIdx'>): string {
 }
 
 /**
- * Holds newly ticked tasks visually checked in place while checkbox special
- * effects play out, then commits them once active effects finish.
- *
- * Used by both `TasksList` and the Home `TasksWidget` so checked rows never
- * vanish, sink, or jump their note group out from under a running animation.
- * When special effects are off (no effect started on the click), toggles commit
- * immediately with zero delay. Rapid ticks wait together until the last effect
- * finishes and flush bottom-to-top per note so lower-line moves never shift
- * `lineIdx` for pending lines above them.
+ * Holds newly ticked tasks visually checked while checkbox effects play, then
+ * commits them (TasksList, Home TasksWidget), so rows never vanish mid-animation.
+ * With no effect running, a toggle commits at once. Flushes go bottom-to-top
+ * per note so lower-line moves never shift `lineIdx` of pending lines above.
  */
 export function useDeferredTaskToggle(
   tasks: readonly TaskItem[],

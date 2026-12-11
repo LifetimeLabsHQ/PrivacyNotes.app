@@ -1,28 +1,15 @@
 /**
- * Auth breadcrumb ring buffer.
- *
- * Diagnostic aid for the recurring "Session expired" reports: the modal
- * appears hours after the session actually died, so the console at that
- * point shows symptoms (RPC 400s, "pubkey not linked") but never the
- * cause. Every session-lifecycle event lands here with a timestamp and
- * the online flag, so the buffer answers "what killed the session, and
- * when" after the fact.
- *
- * Read it in the devtools console:
- *   JSON.parse(localStorage.getItem('privacynotes.authlog'))
- *
- * Never stores tokens, phrases, emails or note data - event names,
- * error names/codes/statuses, and 8-char uid/pubkey prefixes only.
- * The support report prints every field but `message` and is pasted in
- * public threads, so a new event follows three rules: an id goes in as
- * its first 8 characters, a URL or a path never goes in, and any free
- * text (an error's message) goes under `message`, which the report
- * leaves out and only a console read shows. Every other string value is
- * one short token with no spaces; the report prints anything else as
- * "other" (supportReport.ts).
- * Plain localStorage on purpose (not trustAwareStorage): diagnostics
- * must survive a tab close to be useful, and nothing in them is secret.
+ * Auth breadcrumb ring buffer: the "Session expired" modal appears hours after the
+ * session died, so every session-lifecycle event lands here with a time and the
+ * online flag. Read it in devtools: JSON.parse(localStorage.getItem('privacynotes.authlog'))
+ * Plain localStorage on purpose: it must survive a tab close, and nothing in it is secret.
  */
+
+// Never tokens, phrases, emails or note data. The support report prints every field
+// but `message` into public threads, so an id goes in as its first 8 characters, a URL
+// or a path never goes in, and free text (an error's message) goes under `message`.
+// Every other string is one short token with no spaces; the report prints anything
+// else as "other" (supportReport.ts).
 
 const LOG_KEY = 'privacynotes.authlog';
 const MAX_ENTRIES = 200;
@@ -50,7 +37,7 @@ export function logAuthEvent(
       t: new Date().toISOString(),
       online: navigator.onLine,
       event,
-      ...(detail ?? {}),
+      ...detail,
     });
     while (list.length > MAX_ENTRIES) list.shift();
     localStorage.setItem(LOG_KEY, JSON.stringify(list));

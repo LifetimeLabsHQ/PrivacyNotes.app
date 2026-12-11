@@ -4,19 +4,9 @@ import { countWords } from './wordCountUtils';
 import { toLocalIso } from './localDate';
 
 /**
- * The day ledger: words, edits and creates per local day, and edits per hour
- * of the local clock. A note keeps one word count and one stamp, not a
- * history, so this is the only record of writing over time. Only the note
- * write path (notesRepo createNote and updateNote) records here, so an
- * import, a sync pull, a conflict merge and every other direct row write
- * never count, and a create that brings content in from elsewhere (a
- * conflict copy, a Markdown-folder copy, a share) passes `counted: false`.
- * Local to this device and never synced.
- *
- * Rows hold counts only, never note text. They are sealed at rest
- * (localSeal.ts SEALED_TABLES) all but the day, which the queries walk:
- * when someone writes is behavior, and the disk should not show it.
- * Spec: docs/internal/specs/wellness-statistics.md (section 20)
+ * The day ledger: words, edits and creates per local day, edits per hour. Only
+ * notesRepo createNote and updateNote record (imports, sync pulls and merges
+ * never count). Local, never synced; counts only, sealed at rest but the day.
  */
 export interface LedgerRow {
   /** Local calendar day, `YYYY-MM-DD`. */
@@ -57,7 +47,7 @@ async function apply(write: LedgerWrite, at: Date): Promise<void> {
         words: 0,
         edits: 0,
         creates: 0,
-        hours: new Array<number>(24).fill(0),
+        hours: Array.from({ length: 24 }, () => 0),
       };
       // A day the backfill estimated is counted from its first real write.
       delete row.estimated;
@@ -104,12 +94,9 @@ export async function firstCountedDay(): Promise<string | null> {
 }
 
 /**
- * The one-time estimate of the days before counting started, from the stamps
- * every note already carries: its words on the day it was created, one edit on
- * the day it was last changed, each at the hour of the stamp. Runs only while
- * the ledger is empty, so a device that counts for real is never overwritten.
- * The rows are marked, and the Overview says so.
- * Spec: docs/internal/specs/wellness-statistics.md (section 20)
+ * The one-time estimate of the days before counting started, from each note's
+ * stamps: its words on the creation day, one edit on the last-changed day. Runs
+ * only while the ledger is empty; the rows are marked estimated.
  */
 export async function backfillLedger(notes: ReadonlyArray<{ body: string; createdAt: string; updatedAt: string; deleted: number }>): Promise<boolean> {
   await tail;
@@ -118,7 +105,7 @@ export async function backfillLedger(notes: ReadonlyArray<{ body: string; create
   const row = (date: string) => {
     const hit = rows.get(date);
     if (hit) return hit;
-    const fresh: LedgerRow = { date, words: 0, edits: 0, creates: 0, hours: new Array<number>(24).fill(0), estimated: true };
+    const fresh: LedgerRow = { date, words: 0, edits: 0, creates: 0, hours: Array.from({ length: 24 }, () => 0), estimated: true };
     rows.set(date, fresh);
     return fresh;
   };

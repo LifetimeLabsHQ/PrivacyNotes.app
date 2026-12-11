@@ -4,8 +4,7 @@
    dark. Colours and the font only: no size, spacing or shape changes. The
    drawing itself (the scene's own colours) is not touched.
    `.excalidraw.excalidraw` matches Excalidraw's `.excalidraw.theme--dark`
-   in weight and comes after it, so one block serves both modes.
-   Spec: docs/internal/specs/drawing.md (section 3) */
+   in weight and comes after it, so one block serves both modes. */
 .excalidraw.excalidraw {
   --ui-font: var(--font-sans);
   --color-primary: var(--color-accent);
@@ -240,8 +239,7 @@
      and a read-only lock of its own, and the stats are for developers.
    - Copy element link (an address on Excalidraw's model, meaningless here).
      This and the rows above leave the right-click menu in DrawingMenu.tsx
-     (`LEFT_OUT`).
-   Spec: docs/internal/specs/drawing.md (section 3) */
+     (`LEFT_OUT`). */
 .excalidraw .default-sidebar-trigger,
 .excalidraw .library-menu-browse-button,
 .excalidraw .HelpDialog__header,

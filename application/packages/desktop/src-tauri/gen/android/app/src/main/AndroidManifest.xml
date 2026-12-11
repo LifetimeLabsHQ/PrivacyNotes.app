@@ -5,10 +5,11 @@
          wry's RustWebChromeClient.onPermissionRequest maps VIDEO_CAPTURE to the
          runtime CAMERA permission, but Android silently auto-denies runtime
          requests for permissions not declared here - no dialog, dead camera.
-         Re-add after any `tauri android init` (re-init wipes this file).
-         Spec: docs/internal/android-setup.md (manifest re-apply checklist) -->
+         Re-add after any `tauri android init` (re-init wipes this file). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- Microphone: required for the editor's voice recorder (getUserMedia in
          the webview). Same trap as CAMERA above, and it caught us a second time:
@@ -18,11 +19,20 @@
          request" in logcat). Chromium wants both too: without
          MODIFY_AUDIO_SETTINGS it logs "Requires MODIFY_AUDIO_SETTINGS and
          RECORD_AUDIO. No audio device will be available for recording".
-         Re-add after any `tauri android init` (re-init wipes this file).
-         Spec: docs/internal/android-setup.md (manifest re-apply checklist) -->
+         Re-add after any `tauri android init` (re-init wipes this file). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Optional hardware for laptops, desktops, and e-ink tablets:
+         ACCESS_*_LOCATION (from tauri-plugin-geolocation) implies
+         android.hardware.location, and touchscreen/faketouch default to
+         required unless cleared here. Re-add after `tauri android init`. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.faketouch" android:required="false" />
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -32,6 +42,7 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.privacynotes"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <!-- allowBackup MUST stay false. Android defaults it to true, and with
@@ -47,14 +58,12 @@
              device-to-device transfer, so dataExtractionRules excludes every
              domain from both cloud backup and device transfer
              (res/xml/data_extraction_rules.xml).
-             Re-add after any `tauri android init` (re-init wipes this file).
-             Spec: docs/internal/android-setup.md (re-apply checklist) -->
+             Re-add after any `tauri android init` (re-init wipes this file). -->
         <!-- adjustResize + the IME inset listener in MainActivity.kt keep the
              webview above the soft keyboard. Edge-to-edge disables the framework
              resize; without both pieces Android pans the page to reveal the caret
              and the app header scrolls off-screen.
-             Re-add after any `tauri android init` (re-init wipes this file).
-             Spec: docs/internal/android-setup.md (re-apply checklist) -->
+             Re-add after any `tauri android init` (re-init wipes this file). -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
@@ -67,8 +76,7 @@
                  and the app takes it after sign-in and the app lock. Never
                  through fileAssociations, which would also claim VIEW and open
                  every text file on the phone.
-                 Re-add after any `tauri android init` (re-init wipes this file).
-                 Spec: docs/internal/specs/share-into-app.md -->
+                 Re-add after any `tauri android init` (re-init wipes this file). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -82,8 +90,7 @@
             <!-- Inbound 2FA setup QR codes from the system camera or another app.
                  Never add privacynotes:// here: OAuth returns stay bound to verified
                  https://use.privacynotes.app App Links.
-                 Re-add after any `tauri android init` (re-init wipes this file).
-                 Spec: docs/internal/specs/totp-qr-scanning.md -->
+                 Re-add after any `tauri android init` (re-init wipes this file). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

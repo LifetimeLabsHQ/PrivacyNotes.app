@@ -40,9 +40,7 @@ import { clearTabPinWrapCopy, tabPinWrapKeys } from './userSettings';
 import { isDemoMode } from './demo';
 import { MfaPromptLayer } from './MfaPrompt';
 import { useMfaPrompt, dismissMfaPrompt, mfaSessionChanged, withMfaAwareTimeout } from './mfaStep';
-import { buildDemoAuthState } from './demoAuth';
 import { ConfirmModal } from './ConfirmModal';
-import './welcomeNote';
 import {
   trustAwareStorage,
   tabSecrets,
@@ -90,8 +88,10 @@ import {
   SHOW_PHRASE_ONCE_KEY,
   PHRASE_CHANGE_KEY,
   PUBKEY_OWNER_KEY,
+  clearRegistrationMarker,
   hasPendingPhraseChange,
 } from './authStorage';
+import { answerSessionUnbound } from './sessionUnbound';
 import './theme';
 import { logAuthEvent } from './authDiag';
 import { useProStatus } from './authProStatus';
@@ -105,9 +105,9 @@ import type { RestoredVault } from './authOwnStorage';
 import {
   isUnsyncedLocalVault,
 } from './localOnly';
-// The modules below hold the provider's functions (docs/internal/refactor-auth.md). An import above with no
+// The modules below hold the provider's functions. An import above with no
 // names is read only by them: it keeps its place so that every module loads in the order it always did.
-import { phraseChangeModule, dropMeaningIndex } from './authLoaders';
+import { buildDemoAuthState, phraseChangeModule, dropMeaningIndex } from './authLoaders';
 import { buildHandshake } from './authHandshake';
 import { buildSignOut } from './authSignOut';
 import { buildFastBoot } from './authFastBoot';
@@ -160,15 +160,15 @@ const hmrGlobal = globalThis as unknown as {
 // beta.privacynotes.app #211).
 finishInterruptedSignOut();
 const AUTH_STORAGE_KEY = supabaseAuthStorageKey(import.meta.env.VITE_SUPABASE_URL);
+/** At most one registration a minute after `session_unbound`: the sync poll asks every 30 seconds. */
+const REGISTER_AGAIN_GAP_MS = 60_000;
 // A tab that is not trusted keeps its secrets in memory (trustStorage.ts):
 // what an older version kept in sessionStorage goes from there, and the
 // database such a tab left is removed when nothing can sign in from it.
-// Spec: docs/internal/plans/untrusted-device-memory.md (sections 2.1, 2.2)
 purgeOlderTabCopies([PHRASE_STORAGE_KEY, PHRASE_CHANGE_KEY, OAUTH_FLAG_KEY, SHOW_PHRASE_ONCE_KEY, ...PIN_CACHE_KEYS, ...tabPinWrapKeys()]);
 void wipeUntrustedLeftover(AUTH_STORAGE_KEY);
 watchRestoredPage();
 // The session is stored sealed while the app lock is armed.
-// Spec: docs/internal/specs/session-under-app-lock.md
 setSessionStorageName(AUTH_STORAGE_KEY);
 const supabase =
   (import.meta.env.DEV && hmrGlobal.__pnSupabase) ||
@@ -187,14 +187,13 @@ const supabase =
       // reads the address (detectSessionInUrl stays off, the shared
       // default): the callback handlers exchange the code after broker
       // preflight.
-      // Spec: docs/internal/plans/deep-link-callback-hardening.md (section 3)
       flowType: 'pkce',
     },
   );
 if (import.meta.env.DEV) hmrGlobal.__pnSupabase = supabase;
 // The account-switch question asks the server which account a typed phrase
 // signs for, through this client, and every such question goes out with the
-// anon key rather than the session. Spec: docs/internal/plans/phrase-change.md (4.6)
+// anon key rather than the session.
 registerIdentityClient(supabase, import.meta.env.VITE_SUPABASE_ANON_KEY ?? null);
 
 // Breadcrumb every lifecycle event supabase-js emits - including the
@@ -226,7 +225,7 @@ if (!hmrGlobal.__pnAuthDiagWired) {
  * Note: the sign-out reminder fires for both methods. Previously
  * suppressed for OAuth on the assumption "user can always OAuth back
  * in," which was only true while the server derived their phrase from
- * a server-side secret. See docs/internal/specs/oauth-zk-fix.md.
+ * a server-side secret.
  */
 export type AuthMethod = 'phrase' | 'oauth';
 
@@ -275,7 +274,7 @@ export type AuthState =
       signingPubkey: string;
       encryptionKey: Uint8Array;
       signingPrivateKey: Uint8Array;
-      /** Per-user device-fingerprint pepper. Spec: docs/internal/specs/device-fingerprint-hash.md (derived client-side from the seed, never sent to the server) */
+      /** Per-user device-fingerprint pepper. Derived client-side from the seed, never sent to the server. */
       fpPepper: Uint8Array;
       deviceId: string;
       limit: number;
@@ -293,7 +292,6 @@ export type AuthState =
        * new phrase, sign in with a provider (custodial accounts), export the
        * notes on this device, or sign out. Unsynced edits stay and push once
        * the new phrase is in.
-       * Spec: docs/internal/plans/phrase-change.md (2.4, section 7)
        */
       status: 'phrase_replaced';
       method: AuthMethod;
@@ -317,14 +315,13 @@ export type AuthState =
        * The account id (hex): every row, claim, device id and cache is keyed
        * on it. It is the public key of the account's FIRST phrase, so after a
        * phrase change it is not the key the phrase signs with.
-       * Spec: docs/internal/plans/phrase-change.md (4.6)
        */
       pubkey: string;
       /** The public key the phrase signs with; equal to `pubkey` until a phrase change. */
       signingPubkey: string;
       encryptionKey: Uint8Array;
       signingPrivateKey: Uint8Array;
-      /** Per-user device-fingerprint pepper. Spec: docs/internal/specs/device-fingerprint-hash.md (derived client-side from the seed, never sent to the server) */
+      /** Per-user device-fingerprint pepper. Derived client-side from the seed, never sent to the server. */
       fpPepper: Uint8Array;
       /** Stable per-install device identifier for this session. */
       deviceId: string;
@@ -335,7 +332,7 @@ export type AuthState =
       /** True if this user's phrase is stored server-side (custodial). */
       isCustodial: boolean;
       /** True when this vault was created locally without registering on our
-       *  backend. Spec: docs/internal/specs/local-only-862.md */
+       *  backend. */
       localOnly: boolean;
     };
 
@@ -369,7 +366,6 @@ type AuthContextValue = {
      * callers without a widget (lock-screen unlock, stored-phrase boot)
      * omit it - a refused sign-in lands the user in onboarding, which
      * has the widget.
-     * Spec: docs/internal/design-decisions.md (Turnstile is web-only, enforced at link-pubkey)
      */
     captchaToken?: string,
     /**
@@ -395,7 +391,6 @@ type AuthContextValue = {
    * today's account-switch question and passes `switchConfirmed`. Older
    * tabs of this browser end before the sign-in (section 6.6). On success
    * the state goes to `authenticated` without the account-switch wipe.
-   * Spec: docs/internal/plans/phrase-change.md (section 7)
    */
   adoptNewPhrase: (
     phrase: string,
@@ -406,7 +401,6 @@ type AuthContextValue = {
    * The open vault's session and keys, for the phrase change's client calls
    * (phraseChange.ts: readChangeState, prepareChange). Null when no vault is
    * open, in the demo, or when the session is not this vault's.
-   * Spec: docs/internal/plans/phrase-change.md (section 5)
    */
   phraseChangeActor: () => Promise<ChangeActor | null>;
   /** The phrase change module (phraseChange.ts), loaded on first use with
@@ -455,7 +449,7 @@ type AuthContextValue = {
    * Create an encrypted vault locally on an installed app with zero backend
    * traffic (GitHub #862). Sets `localOnly` + `neverSynced`, pauses sync,
    * defaults website icons off, persists the wrapped phrase and seeds the
-   * welcome note offline. Spec: docs/internal/specs/local-only-862.md (5.1)
+   * welcome note offline.
    */
   createLocalVault: (
     phrase: string,
@@ -467,7 +461,7 @@ type AuthContextValue = {
    * Register an existing local-only vault on our backend when the user turns
    * sync on or upgrades to Pro. When `enableSync` is false (Pro upgrade with
    * Sync kept off), clears `localOnly` while keeping `neverSynced` and
-   * `syncPaused` true. Spec: docs/internal/specs/local-only-862.md (7)
+   * `syncPaused` true.
    */
   graduateLocalVault: (opts: {
     enableSync: boolean;
@@ -479,7 +473,6 @@ type AuthContextValue = {
    * Finish a desktop sign-in from the code the person pasted back from the
    * return page. Desktop receives no callback of its own, because no desktop
    * operating system can say which application owns a custom scheme.
-   * Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
    */
   completeDesktopOAuth: (
     code: string
@@ -525,7 +518,7 @@ type AuthContextValue = {
    * From an `oauth_custody_choice` state: user picked custodial or
    * self-custody. Generates phrase, authenticates, and optionally
    * stores phrase server-side.
-   * Spec: docs/contrib/custodial-key-spec.md (server encrypts the phrase with AES-256-GCM, key held outside the database)
+   * Server encrypts the phrase with AES-256-GCM, key held outside the database.
    */
   completeCustodyChoice: (
     choice: 'custodial' | 'self-custody',
@@ -548,17 +541,13 @@ type AuthContextValue = {
    * Only call this after the user has seen their phrase and confirmed
    * they saved it. Once it returns, nothing on the server can recover
    * their notes.
-   * Spec: docs/contrib/custodial-key-spec.md (requires an ed25519 signature over the release challenge, not just the session JWT), backlog #112
    */
   releaseCustody: () => Promise<{ ok: true } | { ok: false; error: string }>;
   /**
    * Self-custody -> custodial. Hands the server an encrypted copy of
    * the phrase and flips `isCustodial` to true.
    *
-   * This GIVES the server the ability to decrypt the user's notes.
-   * Only reachable from an explicit, informed user action that says so
-   * plainly. Never a fallback or a repair step.
-   * Spec: docs/contrib/custodial-key-spec.md (server encrypts the phrase with AES-256-GCM, key held outside the database), backlog #112
+   * This gives the server the ability to decrypt the user's notes: only from the person's own choice.
    */
   adoptCustody: () => Promise<{ ok: true } | { ok: false; error: string }>;
 };
@@ -641,7 +630,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pendingSwitchWipe = useRef<{ pubkey: string; priorOwner: string | null; wipe: () => Promise<void> } | null>(null);
   // Graduation options and session token for a local-only vault parked at the
   // device limit; consumed on retry registration or discarded on cancel.
-  // Spec: docs/internal/specs/local-only-862.md (section 7)
   const pendingGraduation = useRef<{ pubkey: string; enableSync: boolean; createdToken: string | null } | null>(null);
 
   // Bumped whenever the user starts a phrase sign-in themselves (typed,
@@ -667,7 +655,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and drops the app to the sign-in screen, and every provider button on that
   // screen was then refused in silence, for ever. Read the status instead, so
   // the refusal covers an app that IS signed in and nothing else.
-  // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.8)
   const vaultOpenRef = useRef(false);
   vaultOpenRef.current =
     auth.status === 'authenticated' || auth.status === 'device_limit_reached';
@@ -714,7 +701,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * back off to ten. `setRemintBlocked` keeps sync's claim gate quiet
    * across the wait (plus a margin for the attempt itself), so a pass
    * firing mid-backoff cannot escalate to the re-auth prompt.
-   * Spec: docs/internal/design-decisions.md (rate-limited re-mint)
    */
   function scheduleRemintRetry(phrase: string, method: AuthMethod, startedAt: SignInStamp): void {
     const REMINT_RETRY_BASE_MS = 60_000;
@@ -773,6 +759,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn('[auth] re-mint retry failed:', err);
         });
     }, delay);
+  }
+
+  /**
+   * A handshake that ran behind an open vault (the boot revalidation, a
+   * registration after `session_unbound`) and failed. None of these demotes
+   * the session: the local data is the person's own.
+   */
+  function backgroundAuthFailed(err: unknown, phrase: string, method: AuthMethod, startedAt: SignInStamp): void {
+    // The account replaced this phrase: the vault fast boot opened
+    // gives way to the screen that asks for the new one.
+    if (err instanceof PhraseReplacedError && err.status === 'retired') {
+      phraseReplacedBehindVault(phrase, 'sign-in');
+      return;
+    }
+    // A CAPTCHA rejection is a definitive server "no" - the dead
+    // session cannot be re-minted without the widget, and sync's
+    // own auth detection never fires (with no session at all,
+    // supabase-js falls back to the anon key, whose errors don't
+    // look like JWT problems). Surface the re-auth modal. #118
+    // Checked before SessionExpiredError purely for reading
+    // order - the two classes are unrelated on purpose, so
+    // that a quota refusal can never reach the re-auth prompt.
+    if (err instanceof RateLimitedError) {
+      scheduleRemintRetry(phrase, method, startedAt);
+      return;
+    }
+    if (err instanceof SessionExpiredError) {
+      setRevalidationExpired(true);
+      return;
+    }
+    // Any other background failure must NOT demote the session:
+    // this is exactly the offline case, and the local data is
+    // the user's own. Sync surfaces session problems through its
+    // own error paths (SessionExpiredModal, sync error banner).
+    console.warn('[auth] background revalidation failed:', err);
   }
 
   const { authenticateWithPhrase } = buildHandshake({
@@ -880,7 +901,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A phrase change this device sent and did not finish (a reload
         // between the server's answer and the new phrase's sign-in): once
         // the server confirms it landed, the new phrase replaces the stored
-        // one before anything signs in. Spec: docs/internal/plans/phrase-change.md (6.6)
+        // one before anything signs in.
         const changed = hasPendingPhraseChange()
           ? await phraseChangeModule()
             .then((m) => m.finishPendingPhraseChange(supabase, { writeStoredPhrase: true }))
@@ -906,7 +927,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // the device key where this device has one, only over the value
             // read here. This install's own sign-in, as the plaintext
             // rewrap below.
-            // Spec: docs/internal/plans/device-bound-phrase-key.md (section 4)
             adoptLiveSignIn(phrase, bootStamp);
             logAuthEvent('auth:phrase-persisted', { by: 'boot-device-rewrap' });
             void rewrapUnderDeviceKey(phrase, stored);
@@ -930,37 +950,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // flags (or transitions to device_limit_reached) when it lands.
         if (fastBooted) {
           // Unsynced local vaults stay 100% offline on boot: never revalidate
-          // against the server while Sync stays off. Spec: docs/internal/specs/local-only-862.md (5.2)
+          // against the server while Sync stays off.
           if (isUnsyncedLocalVault()) return;
-          authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, bootStamp, false).catch((err) => {
-            // The account replaced this phrase: the vault fast boot opened
-            // gives way to the screen that asks for the new one.
-            if (err instanceof PhraseReplacedError && err.status === 'retired') {
-              phraseReplacedBehindVault(phrase, 'sign-in');
-              return;
-            }
-            // A CAPTCHA rejection is a definitive server "no" - the dead
-            // session cannot be re-minted without the widget, and sync's
-            // own auth detection never fires (with no session at all,
-            // supabase-js falls back to the anon key, whose errors don't
-            // look like JWT problems). Surface the re-auth modal. #118
-            // Checked before SessionExpiredError purely for reading
-            // order - the two classes are unrelated on purpose, so
-            // that a quota refusal can never reach the re-auth prompt.
-            if (err instanceof RateLimitedError) {
-              scheduleRemintRetry(phrase, method, bootStamp);
-              return;
-            }
-            if (err instanceof SessionExpiredError) {
-              setRevalidationExpired(true);
-              return;
-            }
-            // Any other background failure must NOT demote the session:
-            // this is exactly the offline case, and the local data is
-            // the user's own. Sync surfaces session problems through its
-            // own error paths (SessionExpiredModal, sync error banner).
-            console.warn('[auth] background revalidation failed:', err);
-          });
+          authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, bootStamp, false)
+            .catch((err) => backgroundAuthFailed(err, phrase, method, bootStamp));
           return;
         }
 
@@ -1050,6 +1043,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () => onPhraseReplaced(onReplacedReport),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  /**
+   * The server refused this session as one with no device binding past its
+   * grace (session_unbound, migration 0205). The device registers again in
+   * the background, as a start whose 24-hour registration marker lapsed:
+   * register-device binds the session after the phrase signature, a removed
+   * device hears its removal, and a full account parks at the device limit.
+   * One at a time, and at most once a minute, so a refusal that comes back
+   * cannot loop the handshake. True once the handshake ran.
+   */
+  function registerDeviceAgain(): Promise<boolean> {
+    const r = registerAgain.current;
+    if (r.running) return r.running;
+    const cur = authStateRef.current;
+    if (isDemoMode() || cur.status !== 'authenticated' || cur.localOnly || isUnsyncedLocalVault()) return Promise.resolve(false);
+    if (Date.now() - r.at < REGISTER_AGAIN_GAP_MS) return Promise.resolve(false);
+    r.at = Date.now();
+    const { phrase, method } = cur;
+    const startedAt = signInStamp();
+    clearRegistrationMarker();
+    r.running = authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, startedAt, false)
+      .catch((err: unknown) => {
+        backgroundAuthFailed(err, phrase, method, startedAt);
+        return false;
+      })
+      .finally(() => { r.running = null; });
+    return r.running;
+  }
+  const registerAgain = useRef<{ running: Promise<boolean> | null; at: number }>({ running: null, at: -Infinity });
+  useEffect(
+    () => answerSessionUnbound(registerDeviceAgain),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -1194,7 +1221,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // not finish: the record holds the new phrase (no armed lock), so it is
   // finished and adopted here instead of asked for. Once per entry; a record
   // under an armed lock waits for the PIN at the lock screen.
-  // Spec: docs/internal/plans/phrase-change.md (2.4, 6.6)
   const replacedPubkey = auth.status === 'phrase_replaced' ? auth.pubkey : null;
   useEffect(() => {
     if (replacedPubkey === null || !hasPendingPhraseChange()) return;

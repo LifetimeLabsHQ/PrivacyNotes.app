@@ -33,7 +33,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati. Una carta diventa una carta, e una nota sicura o un'identità diventa una nota. I tag restano tag, anche quelli annidati, i preferiti arrivano fissati e gli elementi archiviati vanno nell'archivio. I file allegati non vengono importati: salvali da 1Password e allegali qui.",
+            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati. Una carta diventa una carta, un'identità diventa un'identità e un router wireless diventa una rete Wi-Fi. Una nota sicura, o qualsiasi altro elemento come un passaporto, diventa una nota. I tag restano tag, anche quelli annidati, i preferiti arrivano fissati e gli elementi archiviati vanno nell'archivio. I file allegati non vengono importati: salvali da 1Password e allegali qui.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Esporta la tua cassaforte Bitwarden",
       "metaTitle": "Esportare una cassaforte Bitwarden - PrivacyNotes",
-      "lead": "Bitwarden esporta l'intera cassaforte in un solo file .json non cifrato, oppure in uno .zip con i tuoi allegati, e PrivacyNotes archivia ogni voce al suo posto: credenziali, carte, chiavi SSH e note sicure.",
+      "lead": "Bitwarden esporta l'intera cassaforte in un solo file .json non cifrato, oppure in uno .zip con i tuoi allegati, e PrivacyNotes archivia ogni voce al suo posto: accessi, carte, identità, chiavi SSH e note sicure.",
       "sections": [
         {
           "h": "Esporta la tua cassaforte da Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Le credenziali diventano [voci di accesso della Cassaforte](/it/help/vault) (con le icone dei siti), le carte diventano voci carta, le chiavi SSH voci chiave SSH, e le note sicure più le identità arrivano come note leggibili. Le cartelle di Bitwarden diventano tag, i preferiti arrivano con la stella. Anche le chiavi di autenticazione (TOTP) arrivano con te, così [i tuoi codici 2FA continuano a funzionare](/it/help/vault-totp), e lo stesso vale per le passkey che hai salvato in Bitwarden. Da uno .zip, ogni allegato arriva sul suo elemento.",
-            "Il file esportato contiene le tue password in chiaro, quindi importalo, verifica che sia arrivato tutto e poi elimina il file per bene. Dentro PrivacyNotes è di nuovo tutto cifrato, sul tuo dispositivo e nel tragitto verso il server."
+            "Gli accessi diventano [voci di accesso della Cassaforte](/it/help/vault) (con le icone dei siti), le carte diventano voci carta, le identità voci identità, le chiavi SSH voci chiave SSH, e le note sicure arrivano come note leggibili. Le cartelle di Bitwarden diventano tag, i preferiti arrivano con la stella. Vengono importate anche le chiavi di autenticazione (TOTP), così [i tuoi codici 2FA continuano a funzionare](/it/help/vault-totp), e lo stesso vale per le passkey che hai salvato in Bitwarden. Da uno .zip, ogni allegato arriva sul suo elemento.",
+            "Il file esportato contiene le tue password in chiaro, quindi importalo, verifica che sia arrivato tutto e poi elimina il file per bene. Dentro PrivacyNotes i tuoi accessi sono cifrati sul tuo dispositivo."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati. Una carta diventa una carta, e una nota sicura o un'identità diventa una nota. Le cartelle diventano tag, anche quelle annidate, i preferiti arrivano fissati e gli elementi archiviati vanno nell'archivio. Gli elementi nel cestino di Enpass e i file allegati non vengono importati.",
+            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati. Una carta diventa una carta, un'identità diventa un'identità, e una nota sicura o qualsiasi altro elemento diventa una nota. Le cartelle diventano tag, anche quelle annidate, i preferiti arrivano fissati e gli elementi archiviati vanno nell'archivio. Gli elementi nel cestino di Enpass e i file allegati non vengono importati.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Elimina il file esportato quando hai finito: sono le tue password in chiaro",
           "p": [
-            "Nel .csv esportato non c’è nulla di cifrato, che arrivi dentro uno .zip o no. Chi lo apre legge ogni password che hai salvato, quindi tienilo sulla tua macchina, importalo, controlla che sia arrivato tutto, poi cancella il file e svuota il cestino. Dentro PrivacyNotes torna tutto cifrato, sul tuo dispositivo e nel tragitto verso il server."
+            "Nel .csv esportato non c’è nulla di cifrato, che arrivi dentro uno .zip o no. Chi lo apre legge ogni password che hai salvato, quindi tienilo sulla tua macchina, importalo, controlla che sia arrivato tutto, poi cancella il file e svuota il cestino. Dentro PrivacyNotes i tuoi accessi sono cifrati sul tuo dispositivo."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Esporta la tua cassaforte LastPass",
       "metaTitle": "Esportare una cassaforte LastPass - PrivacyNotes",
-      "lead": "LastPass esporta la tua cassaforte come un unico file .csv, e PrivacyNotes trasforma le sue password in accessi e le sue note sicure in note o carte.",
+      "lead": "LastPass esporta la tua cassaforte come un unico file .csv, e PrivacyNotes trasforma le sue password in accessi e le sue note sicure in note, carte o reti Wi-Fi.",
       "sections": [
         {
           "h": "Esporta da LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni password diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp). Una nota sicura diventa una nota, e una nota sicura di tipo carta di pagamento diventa una carta. Le cartelle diventano tag, anche quelle annidate, e i preferiti arrivano fissati. Il file non ha date, quindi ogni voce prende come data il giorno dell'importazione.",
+            "Ogni password diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp). Una nota sicura diventa una nota, una nota di carta di pagamento una carta e una nota con una password Wi-Fi una rete Wi-Fi. Le cartelle diventano tag, anche quelle annidate, e i preferiti arrivano fissati. Il file non ha date, quindi ogni elemento prende il giorno in cui lo importi.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Esporta la tua cassaforte mSecure",
       "metaTitle": "Esportare una cassaforte mSecure - PrivacyNotes",
-      "lead": "mSecure esporta i tuoi record come un unico file .csv dalla sua app desktop, e PrivacyNotes li trasforma in accessi della Cassaforte, carte e note, campi personalizzati inclusi.",
+      "lead": "mSecure esporta i tuoi record come un unico file .csv dalla sua app desktop, e PrivacyNotes li trasforma in accessi della Cassaforte, carte, identità, reti Wi-Fi e note, campi personalizzati inclusi.",
       "sections": [
         {
           "h": "Esporta da mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati, con i loro nomi. Un campo segreto, come un PIN o un codice di recupero, resta nascosto. Una carta diventa una carta. Una nota sicura diventa una nota, e gli altri tipi di record, come un'identità o un conto bancario, diventano note che elencano i loro campi, con un tag del tipo di record. I tuoi tag restano tag. Il file non contiene date né preferiti, quindi ogni elemento prende il giorno in cui lo importi.",
+            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e arrivano anche i siti web aggiuntivi e i campi personalizzati, con i loro nomi. Un campo segreto, come un PIN o un codice di recupero, resta nascosto. Una carta diventa una carta, un'identità diventa un'identità e un record Wi-Fi o router diventa una rete Wi-Fi. Una nota sicura diventa una nota, e gli altri tipi di record, come un conto bancario, diventano note che elencano i loro campi, con un tag del tipo di record. I tuoi tag restano tag. Il file non contiene date né preferiti, quindi ogni elemento prende il giorno in cui lo importi.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni password diventa un [accesso della Cassaforte](/it/help/vault) con i suoi siti web aggiuntivi e i campi personalizzati, un campo nascosto resta nascosto. Le note arrivano come note, le carte come carte, e le informazioni personali come una nota con ogni dettaglio su una riga a sé. La cartella di ogni voce diventa un tag. Il file riporta solo la cartella in cui si trova una voce, non le cartelle superiori.",
+            "Ogni password diventa un [accesso della Cassaforte](/it/help/vault) con i suoi siti web aggiuntivi e i campi personalizzati, e un campo nascosto resta nascosto. Le note arrivano come note, le carte come carte e le informazioni personali come un'identità. La cartella di ogni elemento diventa un tag. Il file riporta solo la cartella in cui si trova un elemento, non le cartelle superiori.",
             "Nel piano gratuito NordPass non conserva le chiavi 2FA, quindi nel file non ce ne sono. L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Scegli ZIP, non il file cifrato con PGP",
           "p": [
-            "Il file cifrato con PGP è bloccato dalla tua passphrase, quindi PrivacyNotes non può leggerlo, e l'importazione te lo dice. Funziona anche il .csv, ma non ha i campi personalizzati."
+            "Il file cifrato con PGP è bloccato dalla tua passphrase, quindi PrivacyNotes non può leggerlo, e l'importazione te lo dice. Funziona anche il .csv, ma non ha i campi personalizzati né le passkey."
           ]
         },
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con i suoi siti web aggiuntivi, i campi personalizzati e le date. Arriva anche la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp). Quando una voce ha sia un'email sia un nome utente, il nome utente compila l'accesso e l'email diventa un campo. Le note arrivano come note, le carte come carte, e le identità come note con ogni dettaglio su una riga a sé. Ogni alias hide-my-email diventa una nota con il suo indirizzo, così conservi l'elenco di quale indirizzo hai dato a quale sito; Proton continua a inoltrare la sua posta finché il tuo account Proton è aperto. Con più di una cassaforte, ogni cassaforte diventa un tag. Le voci nel cestino non vengono importate.",
+            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con i suoi siti web aggiuntivi, i campi personalizzati e le date. Arriva anche la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp), e lo stesso vale per le passkey che hai salvato in Proton Pass. Quando un elemento ha sia un'email sia un nome utente, il nome utente compila l'accesso e l'email diventa un campo. Le note arrivano come note, le carte come carte, le identità come identità, le chiavi SSH come chiavi SSH e le reti Wi-Fi come reti Wi-Fi. Ogni alias hide-my-email diventa una nota con il suo indirizzo, così conservi l'elenco di quale indirizzo hai dato a quale sito; Proton continua a inoltrare la sua posta finché il tuo account Proton è aperto. Con più di una cassaforte, ogni cassaforte diventa un tag. Gli elementi nel cestino non vengono importati.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Dove finiscono le cose",
           "p": [
-            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp). Una nota sicura diventa una nota e una carta di pagamento una carta. I documenti d'identità e i dati personali diventano note con i loro dettagli. Le categorie diventano tag, anche quelle annidate. Dashlane tiene un solo sito web per accesso, quindi un secondo sito web non è nel file.",
+            "Ogni accesso diventa un [accesso della Cassaforte](/it/help/vault) con la sua chiave 2FA, così [i tuoi codici continuano a funzionare](/it/help/vault-totp). Una nota sicura diventa una nota e una carta di pagamento una carta. Un nome nei tuoi dati personali diventa un'identità, e i documenti d'identità e gli altri dati personali, come un indirizzo, diventano note con i loro dettagli. Le categorie diventano tag, anche quelle annidate. Dashlane tiene un solo sito web per accesso, quindi un secondo sito web non è nel file.",
             "L'esportazione contiene le tue password in chiaro. Importala, verifica che sia arrivato tutto, poi elimina il file."
           ]
         }

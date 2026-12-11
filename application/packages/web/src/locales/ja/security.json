@@ -644,6 +644,8 @@
     "appLockOff": "アプリロックがオフになっています - 開いたときにロック画面が表示されるよう、<tab>「ロック」タブ</tab>でオンにしてください。",
     "biometricWarningTitle": "緊急用PINをしっかり機能させるには生体認証によるロック解除を無効にしてください",
     "biometricWarningTitlePasscode": "緊急用パスコードをしっかり機能させるには生体認証によるロック解除を無効にしてください",
+    "biometricEnableTitle": "生体認証によるロック解除では緊急用PINが使われません",
+    "biometricEnableTitlePasscode": "生体認証によるロック解除では緊急用パスコードが使われません",
     "biometricWarning": "生体認証によるロック解除がオンのままだと、緊急用PINの画面に届く前に、他人に顔へデバイスを向けられたり指を押し当てられたりして PrivacyNotes のロックを解除される可能性があります。",
     "biometricWarningPasscode": "生体認証によるロック解除がオンのままだと、緊急用パスコードの画面に届く前に、他人に顔へデバイスを向けられたり指を押し当てられたりして PrivacyNotes のロックを解除される可能性があります。",
     "disableBiometrics": "生体認証を無効にする",

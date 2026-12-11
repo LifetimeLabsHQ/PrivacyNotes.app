@@ -12,14 +12,10 @@ import { versionCopyText } from './bugReportUrl';
 import { CopyButton } from './ui';
 
 /**
- * Custom About window content (desktop only). The macOS "About PrivacyNotes"
- * menu item opens a small fixed-size window whose URL carries ?about-window=1;
- * main.tsx routes here instead of mounting the app. Replaces the unstylable
- * system About panel. See desktop/src-tauri/src/lib.rs (open_about_window).
- *
- * Links call the opener plugin directly: this window holds `opener:default`
- * and none of the app's own commands (capabilities/about.json), whereas
- * `openExternalAsync` calls `open_url` (`main_only` in src/shell_gate.rs).
+ * Desktop About window (main.tsx routes ?about-window=1 here). Links call the
+ * opener plugin directly: this window holds `opener:default` and none of the
+ * app's own commands (capabilities/about.json), whereas `openExternalAsync`
+ * calls `open_url` (`main_only` in src/shell_gate.rs).
  */
 
 async function closeWindow() {

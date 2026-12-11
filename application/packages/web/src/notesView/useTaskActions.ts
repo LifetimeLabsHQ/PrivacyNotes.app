@@ -100,10 +100,11 @@ export function useTaskActions(args: {
   }
 
   /**
-   * Reschedule a batch of overdue tasks to `targetDay`, writing each affected
-   * note once so Undo and sync stay atomic per note.
+   * Reschedule a batch of tasks to `targetDay`, writing each affected note
+   * once so Undo and sync stay atomic per note. Overdue tasks only, unless
+   * `opts.anyDay` (the calendar's moves).
    */
-  async function handleRescheduleTasksToDay(tasks: readonly TaskItem[], targetDay: string): Promise<number> {
+  async function handleRescheduleTasksToDay(tasks: readonly TaskItem[], targetDay: string, opts?: Parameters<typeof rescheduleTasksInNote>[4]): Promise<number> {
     if (tasks.length === 0) return 0;
     const openEditor = editorRef.current;
     openEditor?.flushPendingSave();
@@ -117,7 +118,7 @@ export function useTaskActions(args: {
     let updatedNotes = 0;
     let movedCount = 0;
     for (const [noteId, noteTasks] of byNote) {
-      const nextBody = await rescheduleTasksInNote(noteId, noteTasks, targetDay, isNoteLocked);
+      const nextBody = await rescheduleTasksInNote(noteId, noteTasks, targetDay, isNoteLocked, opts);
       if (nextBody == null) continue;
       updatedNotes++;
       movedCount += noteTasks.length;
@@ -149,11 +150,10 @@ export function useTaskActions(args: {
   }
 
   /**
-   * The whole-note task actions of the "..." menu share one write: start from
-   * the editor's body so typing still in the save delay is kept. The open
-   * note then takes the new body as one step of its editor's history, so Undo
-   * brings the old one back; any other note, or an editor that cannot take
-   * it, is remounted the way a single toggle does.
+   * The whole-note task actions of the "..." menu share one write: start from the editor's
+   * body so typing still in the save delay is kept. The open note takes the new body as one
+   * editor history step (Undo brings the old one back); any other note, or an editor that
+   * cannot take it, is remounted the way a single toggle does.
    */
   async function applyTaskRewrite(
     n: LocalNote,
@@ -187,14 +187,6 @@ export function useTaskActions(args: {
   }
 
   /**
-   * Append a new unchecked task to the Quick Tasks note, made on demand.
-   * Used by both the quick-add input at the top of the Tasks view and the
-   * "New Task" right-click menu item. The Tasks view re-derives on next
-   * render via `allTasks`, so the new item shows up immediately. A Quick
-   * Tasks note that is read-only or behind the PIN is passed over
-   * (appendQuickTask).
-   */
-  /**
    * Set, change, or clear a per-checkbox priority from the Tasks list.
    * Mirrors `handleSetTaskReminder`.
    */
@@ -218,6 +210,11 @@ export function useTaskActions(args: {
     scheduleSync();
   }
 
+  /**
+   * Append a new unchecked task to the Quick Tasks note, made on demand. Used by the quick-add
+   * input and the "New Task" right-click item. A Quick Tasks note that is read-only or behind
+   * the PIN is passed over (appendQuickTask).
+   */
   async function handleAddQuickTask(text: string) {
     editorRef.current?.flushPendingSave();
     const formatted = await formatQuickTask(text);

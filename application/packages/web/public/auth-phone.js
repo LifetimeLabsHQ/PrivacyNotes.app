@@ -5,8 +5,6 @@
 // comes back, and a hostile app can start a sign-in that returns to one of
 // these pages. One file for both pages. Each page loads it with `defer` before
 // its own script, which `script-src 'self'` allows.
-// Test: tests/authCodePages.test.ts.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.9)
 (function () {
   'use strict';
   window.pnIsPhoneBrowser = function () {

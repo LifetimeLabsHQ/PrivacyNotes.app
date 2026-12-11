@@ -1,9 +1,6 @@
 /**
- * The persona form's undo: what each roll replaced, newest last, at most
- * ten. An entry holds only the fields the roll changed, with their values
- * before it, so undoing never takes back text typed after the roll. It lives
- * in memory with the open form only.
- * Spec: docs/contrib/personas.md (decision 14, section 5.5)
+ * The persona form's undo: at most ten entries, each only the fields a roll
+ * changed with their old values, so undoing never takes back later typing.
  */
 const UNDO_DEPTH = 10;
 

@@ -55,12 +55,9 @@ function useGlide(target: number, delay = 0, ms = 650): number {
 }
 
 /**
- * The comparison's live half: the visitor ticks the app they pay for in each
- * row, one row per pillar of ours and one app per row, and the heading, the two bars and the saving
- * follow. The bars set COMPARE_YEARS of those fees against the one-time Pro
- * price. A hook, not a component: it hands back the heading, the picker and
- * the result, which sit apart in the section.
- * Spec: docs/internal/design/patterns/151-160.md section 154
+ * The comparison's live half: one ticked app per pillar row drives the
+ * heading, the two bars (COMPARE_YEARS of fees against the one-time Pro
+ * price) and the saving. A hook: heading, picker and result sit apart.
  */
 export function usePriceMath(proPrice: number) {
   const { t } = useTranslation('landing');

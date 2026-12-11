@@ -6,7 +6,6 @@
  * construction below rather than an estimate: the bits shown in the
  * generator are the log of how many distinct outputs the same settings can
  * produce, each equally likely.
- * Spec: docs/internal/design/ui-patterns.md (the password generator)
  */
 
 /**
@@ -16,13 +15,22 @@
  * brackets, pipes, quotes, semicolons or angle brackets.
  */
 export const CHAR_SETS = {
-  lowercase: 'abcdefghjkmnpqrstuvwxyz',
+  lowercase: 'abcdefghijkmnpqrstuvwxyz',
   uppercase: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
   digits: '23456789',
   symbols: '!@#$*',
 } as const;
 
-export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
+const FULL_CHAR_SETS = {
+  lowercase: 'abcdefghijklmnopqrstuvwxyz',
+  uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  digits: '0123456789',
+} as const;
+
+export const AMBIGUOUS_CHARS = '0Ool1I';
+
+export const PASSWORD_LENGTH = { min: 4, max: 128 } as const;
+export const CUSTOM_CHARS_MAX = 64;
 export const PASSPHRASE_WORDS = { min: 3, max: 20 } as const;
 export const USERNAME_WORDS = { min: 1, max: 4 } as const;
 /** The most digits, and the most symbols, a password or passphrase is asked to carry. */
@@ -60,9 +68,14 @@ export interface PasswordOptions {
   length: number;
   lowercase: boolean;
   uppercase: boolean;
-  /** Exact counts; 0 leaves the class out. */
-  digits: number;
-  symbols: number;
+  numbers: boolean;
+  symbols: boolean;
+  /** Default true. Removes `0 O o l 1 I` unless generating a digits-only PIN (where 0 and 1 are unambiguous). */
+  avoidAmbiguous?: boolean;
+  /** Characters stripped from every active set and from `includeChars` (ignored in PIN mode). */
+  excludeChars?: string;
+  /** Extra characters merged into their matching enabled group (`a-z`, `A-Z`, `0-9`, `Symbols`; whitespace ignored, ignored in PIN mode). */
+  includeChars?: string;
 }
 
 export interface PassphraseOptions {
@@ -98,6 +111,7 @@ export interface UsernameOptions {
  * the set by a hair on every draw.
  */
 export function randomIndex(n: number): number {
+  if (n <= 1) return 0;
   const limit = Math.floor(0x1_0000_0000 / n) * n;
   const draw = new Uint32Array(1);
   for (;;) {
@@ -110,6 +124,10 @@ function pick(chars: string): string {
   return chars.charAt(randomIndex(chars.length));
 }
 
+function pickChar(chars: readonly string[]): string {
+  return chars[randomIndex(chars.length)]!;
+}
+
 function shuffle(arr: string[]): void {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = randomIndex(i + 1);
@@ -117,24 +135,187 @@ function shuffle(arr: string[]): void {
   }
 }
 
-/** The letters that fill what the exact counts leave; lowercase when both sets are off. */
-function letterPool(o: { lowercase: boolean; uppercase: boolean }): string {
-  const pool = (o.lowercase ? CHAR_SETS.lowercase : '') + (o.uppercase ? CHAR_SETS.uppercase : '');
-  return pool || CHAR_SETS.lowercase;
+/** True when only digits are enabled (PIN mode). */
+export function isPinOptions(o: Pick<PasswordOptions, 'lowercase' | 'uppercase' | 'numbers' | 'symbols'>): boolean {
+  return !o.lowercase && !o.uppercase && o.numbers && !o.symbols;
+}
+
+export type PasswordCharClass = 'upper' | 'digit' | 'symbol' | 'plain';
+
+const CHAR_DIGIT = /\p{Nd}/u;
+const CHAR_UPPER = /\p{Lu}|\p{Lt}/u;
+const CHAR_LETTER = /\p{L}|\p{M}/u;
+
+/**
+ * Classify a character for both password syntax coloring (`PasswordText.tsx`)
+ * and generator group toggles: a letter whose script has no case of its own
+ * (Chinese, Japanese, Korean, Thai, Hebrew) is plain text, not a symbol.
+ */
+export function passwordCharClass(ch: string): PasswordCharClass {
+  if (CHAR_DIGIT.test(ch)) return 'digit';
+  if (CHAR_UPPER.test(ch)) return 'upper';
+  if (CHAR_LETTER.test(ch)) return 'plain';
+  return 'symbol';
+}
+
+export type CharGroup = 'lowercase' | 'uppercase' | 'numbers' | 'symbols';
+/** In the order the Characters chips show them. */
+const CHAR_GROUPS: readonly CharGroup[] = ['uppercase', 'lowercase', 'numbers', 'symbols'];
+
+const CLASS_TO_GROUP: Record<PasswordCharClass, CharGroup> = {
+  digit: 'numbers',
+  upper: 'uppercase',
+  plain: 'lowercase',
+  symbol: 'symbols',
+};
+
+function classifyPasswordChar(ch: string): CharGroup {
+  return CLASS_TO_GROUP[passwordCharClass(ch)];
 }
 
 /**
- * Exactly `digits` digits and `symbols` symbols, letters for the rest, all
- * shuffled. The exact counts win over the length: a password asked for more
- * of them than it has room for grows to hold them.
+ * The characters a person typed, one per visible character: an emoji built
+ * from several code points (a family, a flag, a heart with its style mark)
+ * stays whole, so no invisible joiner lands in a password on its own.
+ */
+function typedChars(s: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment);
+  }
+  return Array.from(s);
+}
+
+function uniqueCharList(chars: Iterable<string>): string[] {
+  return Array.from(new Set(chars));
+}
+
+function filterCharList(chars: string, excluded: ReadonlySet<string>): string[] {
+  const list = Array.from(chars);
+  return excluded.size === 0 ? list : list.filter((c) => !excluded.has(c));
+}
+
+/**
+ * Custom characters from `includeChars` that are currently active: empty in
+ * PIN mode, whitespace stripped, explicit `excludeChars` removed, and filtered
+ * to only the character groups whose toggle is enabled.
+ */
+export function activeIncludeChars(o: PasswordOptions): string {
+  if (isPinOptions(o)) return '';
+  const excluded = new Set(typedChars(o.excludeChars ?? ''));
+  const enabled: Record<CharGroup, boolean> = {
+    lowercase: o.lowercase,
+    uppercase: o.uppercase,
+    numbers: o.numbers,
+    symbols: o.symbols,
+  };
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const c of typedChars(o.includeChars ?? '')) {
+    if (/\s/.test(c) || excluded.has(c) || seen.has(c)) continue;
+    if (!enabled[classifyPasswordChar(c)]) continue;
+    seen.add(c);
+    out.push(c);
+  }
+  return out.join('');
+}
+
+/**
+ * Resolve the active disjoint character groups and the combined fill pool for
+ * a password.
+ *
+ * - PIN mode (`0-9` only) always uses the full `0-9` digit set and ignores
+ *   `avoidAmbiguous`, `excludeChars`, and `includeChars`, so saved Advanced
+ *   filters stay intact for passwords without breaking PINs.
+ * - Otherwise, each character in `includeChars` joins its matching enabled
+ *   group (`a-z`, `A-Z`, `0-9`, or `Symbols`) so turning a group off turns off
+ *   custom characters of that class too, and turning a group on combines base
+ *   and custom characters into one unified pool.
+ * - Explicit `excludeChars` always win over both base sets and `includeChars`.
+ */
+function resolvePasswordPools(o: PasswordOptions): { groups: string[][]; combined: string[]; emptied: CharGroup[] } {
+  if (isPinOptions(o)) {
+    const digits = Array.from(FULL_CHAR_SETS.digits);
+    return { groups: [digits], combined: digits, emptied: [] };
+  }
+
+  const avoidAmbiguous = o.avoidAmbiguous !== false;
+  const excluded = new Set(typedChars(o.excludeChars ?? ''));
+  const extraByGroup: Record<CharGroup, string[]> = {
+    lowercase: [],
+    uppercase: [],
+    numbers: [],
+    symbols: [],
+  };
+  for (const c of typedChars(o.includeChars ?? '')) {
+    if (/\s/.test(c) || excluded.has(c)) continue;
+    extraByGroup[classifyPasswordChar(c)].push(c);
+  }
+
+  // Defensive fallback when every group toggle is off.
+  if (!o.lowercase && !o.uppercase && !o.numbers && !o.symbols) {
+    const fallback = filterCharList(avoidAmbiguous ? CHAR_SETS.lowercase : FULL_CHAR_SETS.lowercase, excluded);
+    return { groups: fallback.length > 0 ? [fallback] : [], combined: fallback, emptied: [] };
+  }
+
+  const base: Record<CharGroup, string> = {
+    lowercase: avoidAmbiguous ? CHAR_SETS.lowercase : FULL_CHAR_SETS.lowercase,
+    uppercase: avoidAmbiguous ? CHAR_SETS.uppercase : FULL_CHAR_SETS.uppercase,
+    numbers: avoidAmbiguous ? CHAR_SETS.digits : FULL_CHAR_SETS.digits,
+    symbols: CHAR_SETS.symbols,
+  };
+  const groups: string[][] = [];
+  const emptied: CharGroup[] = [];
+  for (const key of CHAR_GROUPS) {
+    if (!o[key]) continue;
+    const pool = uniqueCharList([...filterCharList(base[key], excluded), ...extraByGroup[key]]);
+    if (pool.length > 0) groups.push(pool);
+    else emptied.push(key);
+  }
+  const combined = uniqueCharList(groups.flat());
+  return { groups, combined, emptied };
+}
+
+/**
+ * The switched-on groups that Do not include has emptied: their chip stays
+ * on, but none of their characters can appear, so the generator says so.
+ */
+export function emptiedGroups(o: PasswordOptions): CharGroup[] {
+  return resolvePasswordPools(o).emptied;
+}
+
+/**
+ * The Also choose from characters that sit idle because their group is off
+ * (a symbol while Symbols is off), with the groups that would use them.
+ */
+export function idleIncludeChars(o: PasswordOptions): { chars: string; groups: CharGroup[] } {
+  if (isPinOptions(o)) return { chars: '', groups: [] };
+  const excluded = new Set(typedChars(o.excludeChars ?? ''));
+  const chars: string[] = [];
+  const groups = new Set<CharGroup>();
+  for (const c of uniqueCharList(typedChars(o.includeChars ?? ''))) {
+    if (/\s/.test(c) || excluded.has(c)) continue;
+    const g = classifyPasswordChar(c);
+    if (o[g]) continue;
+    chars.push(c);
+    groups.add(g);
+  }
+  return { chars: chars.join(''), groups: CHAR_GROUPS.filter((g) => groups.has(g)) };
+}
+
+/**
+ * Pick at least one character from each enabled group, fill the remaining
+ * length uniformly from the combined active pool, and shuffle so every
+ * position is equally likely.
  */
 export function generatePassword(o: PasswordOptions): string {
+  const n = Math.max(0, Math.round(o.length));
+  const { groups, combined } = resolvePasswordPools(o);
+  if (n === 0 || combined.length === 0) return '';
   const out: string[] = [];
-  for (let i = 0; i < o.digits; i++) out.push(pick(CHAR_SETS.digits));
-  for (let i = 0; i < o.symbols; i++) out.push(pick(CHAR_SETS.symbols));
-  const pool = letterPool(o);
-  const fill = Math.max(0, o.length - out.length);
-  for (let i = 0; i < fill; i++) out.push(pick(pool));
+  for (const g of groups) {
+    if (out.length < n) out.push(pickChar(g));
+  }
+  while (out.length < n) out.push(pickChar(combined));
   shuffle(out);
   return out.join('');
 }
@@ -157,7 +338,7 @@ function normCount(v: boolean | number): number {
  * giving exactly `C(count + buckets - 1, count)` outcomes.
  */
 function distributeAcrossWords(count: number, buckets: number): number[] {
-  const out = new Array<number>(buckets).fill(0);
+  const out = Array.from({ length: buckets }, () => 0);
   if (count <= 0 || buckets <= 0) return out;
   if (buckets === 1) { out[0] = count; return out; }
   const total = count + buckets - 1;
@@ -233,23 +414,38 @@ function log2Choose(n: number, k: number): number {
 }
 
 /**
- * log2 of the distinct passwords the options can produce. The three
- * alphabets are disjoint, so a password fixes which positions hold digits,
- * symbols and letters: the count is the ways to place them times the
- * choices in each slot, and the shuffle makes every one equally likely.
+ * log2 of the distinct passwords the options can produce: length `n` drawn
+ * from `combined` (size `N`) subject to hitting each disjoint active group at
+ * least once, computed exactly via inclusion-exclusion in ratio form so large
+ * `n` never overflows IEEE 754 doubles.
  */
 export function passwordBits(o: PasswordOptions): number {
-  const d = o.digits;
-  const s = o.symbols;
-  const n = Math.max(o.length, d + s);
-  const l = n - d - s;
-  const placements = log2Factorial(n) - log2Factorial(d) - log2Factorial(s) - log2Factorial(l);
-  return (
-    placements +
-    l * Math.log2(letterPool(o).length) +
-    d * Math.log2(CHAR_SETS.digits.length) +
-    s * Math.log2(CHAR_SETS.symbols.length)
-  );
+  const n = Math.max(0, Math.round(o.length));
+  const { groups, combined } = resolvePasswordPools(o);
+  const N = combined.length;
+  if (n === 0 || N <= 1) return 0;
+  if (groups.length <= 1 || n < groups.length) return n * Math.log2(N);
+  let ratio = 1;
+  const maskMax = 1 << groups.length;
+  for (let mask = 1; mask < maskMax; mask++) {
+    let omit = 0;
+    let count = 0;
+    for (let i = 0; i < groups.length; i++) {
+      if (mask & (1 << i)) {
+        omit += groups[i]!.length;
+        count++;
+      }
+    }
+    const term = Math.pow((N - omit) / N, n);
+    ratio += count % 2 === 1 ? -term : term;
+  }
+  return Math.max(0, n * Math.log2(N) + (ratio > 0 ? Math.log2(ratio) : 0));
+}
+
+/** False for the Japanese, Korean and Chinese lists: their words have no
+ *  capitals, so every Capitalize mode gives the same passphrase. */
+export function wordListHasCase(list: readonly string[]): boolean {
+  return list.every((w) => w.charAt(0).toUpperCase() !== w.charAt(0));
 }
 
 /**
@@ -263,8 +459,7 @@ export function passwordBits(o: PasswordOptions): number {
  */
 export function passphraseBits(o: PassphraseOptions, list: readonly string[]): number {
   let bits = o.words * Math.log2(list.length);
-  const cased = list.every((w) => w.charAt(0).toUpperCase() !== w.charAt(0));
-  const cap = cased ? normCap(o.capitalize) : 'none';
+  const cap = wordListHasCase(list) ? normCap(o.capitalize) : 'none';
   if (cap === 'one') bits += Math.log2(o.words);
   else if (cap === 'random') bits += o.words * Math.log2(3);
   const d = normCount(o.number);
@@ -298,8 +493,9 @@ export interface PwGen {
   uppercase: boolean;
   numbers: boolean;
   symbols: boolean;
-  exactNumbers: number;
-  exactSymbols: number;
+  avoidAmbiguous: boolean;
+  excludeChars: string;
+  includeChars: string;
   mode: 'password' | 'passphrase';
   words: number;
   separator: (typeof SEPARATORS)[number];
@@ -330,8 +526,9 @@ export function defaultPwGen(): PwGen {
     uppercase: true,
     numbers: true,
     symbols: true,
-    exactNumbers: 1,
-    exactSymbols: 1,
+    avoidAmbiguous: true,
+    excludeChars: '',
+    includeChars: '',
     mode: 'password',
     words: 5,
     separator: '-',
@@ -366,8 +563,10 @@ export function readPwGen(value: unknown): PwGen {
   if (typeof pg.uppercase === 'boolean') out.uppercase = pg.uppercase;
   if (typeof pg.numbers === 'boolean') out.numbers = pg.numbers;
   if (typeof pg.symbols === 'boolean') out.symbols = pg.symbols;
-  if (typeof pg.exactNumbers === 'number' && Number.isInteger(pg.exactNumbers) && pg.exactNumbers >= 0 && pg.exactNumbers <= EXACT_COUNT_MAX) out.exactNumbers = pg.exactNumbers;
-  if (typeof pg.exactSymbols === 'number' && Number.isInteger(pg.exactSymbols) && pg.exactSymbols >= 0 && pg.exactSymbols <= EXACT_COUNT_MAX) out.exactSymbols = pg.exactSymbols;
+  if (!out.lowercase && !out.uppercase && !out.numbers && !out.symbols) out.lowercase = true;
+  if (typeof pg.avoidAmbiguous === 'boolean') out.avoidAmbiguous = pg.avoidAmbiguous;
+  if (typeof pg.excludeChars === 'string') out.excludeChars = pg.excludeChars.slice(0, CUSTOM_CHARS_MAX);
+  if (typeof pg.includeChars === 'string') out.includeChars = pg.includeChars.slice(0, CUSTOM_CHARS_MAX);
   if (pg.mode === 'password' || pg.mode === 'passphrase') out.mode = pg.mode;
   if (typeof pg.words === 'number' && Number.isInteger(pg.words) && pg.words >= PASSPHRASE_WORDS.min && pg.words <= PASSPHRASE_WORDS.max) out.words = pg.words;
   if (SEPARATORS.includes(pg.separator as PwGen['separator'])) out.separator = pg.separator as PwGen['separator'];
@@ -415,8 +614,11 @@ export function passwordOptions(g: PwGen): PasswordOptions {
     length: g.length,
     lowercase: g.lowercase,
     uppercase: g.uppercase,
-    digits: g.numbers ? g.exactNumbers : 0,
-    symbols: g.symbols ? g.exactSymbols : 0,
+    numbers: g.numbers,
+    symbols: g.symbols,
+    avoidAmbiguous: g.avoidAmbiguous,
+    excludeChars: g.excludeChars,
+    includeChars: g.includeChars,
   };
 }
 
@@ -485,15 +687,20 @@ export function parseAliasEmail(raw: string): { local: string; domain: string } 
   const plus = localRaw.indexOf('+');
   const local = (plus >= 0 ? localRaw.slice(0, plus) : localRaw).trim();
   const domain = s.slice(at + 1).toLowerCase();
-  if (!local || !domain.includes('.') || domain.startsWith('.') || domain.endsWith('.') || domain.includes('@')) return null;
+  if (!local || localRaw.includes('@') || !isMailDomain(domain)) return null;
   return { local, domain };
+}
+
+/** A mail domain: dot-separated labels of letters, digits and inner
+ *  hyphens, so `gmail.com` passes and `a..com` or `site.com:8080` do not. */
+function isMailDomain(domain: string): boolean {
+  return /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(domain);
 }
 
 /** Clean and validate a catch-all domain input (e.g. `@mydomain.com` or `mydomain.com`). */
 export function parseAliasDomain(raw: string): string | null {
   const cleaned = raw.trim().replace(/^@+/, '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
-  if (!cleaned || cleaned.length > USERNAME_ALIAS_MAX || /\s/.test(cleaned) || cleaned.includes('@')) return null;
-  if (!cleaned.includes('.') || cleaned.startsWith('.') || cleaned.endsWith('.')) return null;
+  if (!cleaned || cleaned.length > USERNAME_ALIAS_MAX || !isMailDomain(cleaned)) return null;
   return cleaned;
 }
 

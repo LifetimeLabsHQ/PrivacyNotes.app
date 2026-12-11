@@ -38,7 +38,6 @@
  * All processing happens in the browser via canvas. No unprocessed image
  * data ever leaves the client.
  *
- * Spec: docs/internal/specs/image-quality-handoff.md
  */
 
 import type { ImageFormat } from './imageMetadata';
@@ -108,11 +107,9 @@ function canvasHasAlpha(
 }
 
 /** The longest edge a standard space-saved image fits inside, in pixels. */
-// Spec: docs/internal/specs/image-quality-handoff.md (section 3, space saver)
 export const IMAGE_FIT_PX = 2048;
 
 /** Default JPEG quality (0-1). 0.85 is roughly Google Photos "Storage saver". */
-// Spec: docs/internal/specs/image-quality-handoff.md (section 3, space saver)
 export const IMAGE_JPEG_QUALITY = 0.85;
 
 /** Typical phone photo size used for the Settings > Storage > Images live preview. */
@@ -128,10 +125,8 @@ export type SpaceSaverPreset = {
 };
 
 /** Ordered Space saver compression presets. Standard matches the original defaults. */
-// Spec: docs/internal/specs/image-quality-handoff.md (section 3, space saver)
 export const SPACE_SAVER_LEVELS: readonly SpaceSaverLevel[] = ['standard', 'small', 'tiny'];
 
-// Spec: docs/internal/specs/image-quality-handoff.md (section 3, space saver)
 export const SPACE_SAVER_PRESETS: Record<SpaceSaverLevel, SpaceSaverPreset> = {
   standard: { fitBox: IMAGE_FIT_PX, quality: IMAGE_JPEG_QUALITY, exampleBytes: 1_000_000 },
   small: { fitBox: 1280, quality: 0.75, exampleBytes: 260_000 },
@@ -141,7 +136,6 @@ export const SPACE_SAVER_PRESETS: Record<SpaceSaverLevel, SpaceSaverPreset> = {
 /** The box a contact photo fits inside while "Keep contact photos small"
  *  is on: a ceiling, never a target, and never an upscale. The largest
  *  size the app draws a contact photo. */
-// Spec: docs/internal/specs/contacts-pillar.md (section 7.4, one photo per contact)
 export const CONTACT_PHOTO_PX = 512;
 
 /**
@@ -150,7 +144,6 @@ export const CONTACT_PHOTO_PX = 512;
  * picture stored as it arrived is capped by the per-file tier ladder at
  * the door instead (attachmentValidation.ts), the same cap every other
  * file obeys.
- * Spec: docs/internal/design-decisions.md (image size limits: one ladder, not two)
  */
 const MAX_PROCESSED_BYTES = 5 * 1000 * 1000;
 
@@ -256,7 +249,6 @@ export function currentImageOptions(overrides: Partial<ImageOptions> = {}): Imag
  * The options a contact photo passes: the space-saver options with the box
  * pulled in to CONTACT_PHOTO_PX while "Keep contact photos small" is on.
  * Off, a contact photo is any other image.
- * Spec: docs/internal/specs/image-quality-handoff.md (section 7)
  */
 export function contactPhotoOptions(): ImageOptions {
   const base = currentImageOptions();

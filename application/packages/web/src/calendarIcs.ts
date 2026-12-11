@@ -16,20 +16,14 @@ import {
   type Schedule,
 } from './schedule';
 
-/**
- * The calendar as an iCalendar file: every event, dated note and dated task
- * list (`goesToCalendarFile`). Times are written floating, the model's own
- * rule, so 15:00 is 15:00 wherever the file is opened; Google reads a
- * floating time in the target calendar's zone, Outlook in the user's, Apple
- * keeps it floating. A PIN-protected item goes out as a busy block with no
- * content, because this file is made to be uploaded elsewhere.
- *
- * Google refuses a file over 1 MB, so the export made for other apps can be
- * cut into parts of whole events; the copy inside a backup is one file.
- * Spec: docs/internal/specs/google-calendar-import.md (section 5)
+/** The calendar as an iCalendar file: every event, dated note and dated task
+ * list (`goesToCalendarFile`). Times are floating, so 15:00 is 15:00 wherever
+ * the file opens. A PIN-protected item goes out as a busy block with no
+ * content, because the file is made to be uploaded elsewhere.
  */
 
-/** Google's import limit, in bytes. */
+/** Google's import limit, in bytes: the export for other apps is cut into
+ *  parts of whole events; the copy inside a backup is one file. */
 const PART_LIMIT = 1_000_000;
 
 const HEADER = [

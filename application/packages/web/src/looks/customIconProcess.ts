@@ -14,7 +14,6 @@
  *      - Transparent icons -> PNG; if still > 5 KB, gently quantize RGB levels
  *        while preserving full alpha so PNG deflate stays well under 5 KB.
  *
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3.9)
  */
 import { bytesToBase64 } from '@notes/shared';
 import { CUSTOM_ICON_MAX_BYTES, CUSTOM_ICON_PX, isValidCustomIconDataUrl } from '../customIcons';

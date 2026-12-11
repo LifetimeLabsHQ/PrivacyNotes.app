@@ -1,16 +1,7 @@
 /**
- * Render a generous first slice of a long list, and extend it as the end
- * comes into view.
- *
- * Bounds the initial work independently of item windowing. Large note lists
- * use WindowedNoteItem to unmount distant contents after they are revealed;
- * other lists keep their revealed rows mounted.
- *
- * It is NOT a cap: every row stays reachable, it just arrives as you scroll,
- * and no count is affected - the list's own `length` still drives empty states,
- * selection counters and sidebar totals.
- *
- * Spec: docs/internal/design-decisions.md (list progressive reveal)
+ * Render a generous first slice of a long list and extend it as the end comes into
+ * view, bounding the initial work apart from item windowing. It is NOT a cap: every
+ * row stays reachable, and the list's own `length` still drives empty states and totals.
  */
 import { useCallback, useState } from 'react';
 

@@ -1,10 +1,7 @@
 /**
  * Change PIN (or passcode), a sheet over the open vault: the current one,
- * then the new one twice, of either kind. The server counts a wrong current
- * one with the unlock's 10 tries. A fingerprint or face set-up ends with the
- * change, so the done step offers it again with the new proof. The fields and
- * Save fill the width; the PIN boxes fill it too, as on every PIN screen.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 2)
+ * then the new one twice. A wrong current one counts with the unlock's 10
+ * tries. A fingerprint or face set-up ends with the change; done offers it again.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

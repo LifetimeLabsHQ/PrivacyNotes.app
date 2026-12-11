@@ -194,7 +194,6 @@
     "feedback": "Comentaris",
     "import": "Importa",
     "downloads": "Baixades",
-    "rate": "Valora",
     "markdown": "Markdown",
     "markdownTip": "Sense xifrar",
     "bookmarks": "Marcadors",
@@ -328,6 +327,8 @@
     "aboveList": "Sobre la llista",
     "chipIcon": "Icona",
     "chipLongPreview": "Previsualització llarga",
+    "chipCover": "Portada",
+    "chipLargeCover": "Portada gran",
     "chipSize": "Mida del fitxer",
     "chipTags": "Carpeta i etiquetes",
     "chipStatus": "Icones d'estat",
@@ -1247,7 +1248,8 @@
     "chipJson": "Surt JSON",
     "chipMcp": "MCP per a apps d'IA",
     "factAddTitle": "Només afegir",
-    "factAddSub": "L'ordre no pot obrir, canviar ni suprimir les teves notes",
+    "factCloudAddTitle": "La safata d'entrada al núvol només permet afegir",
+    "factAddSub": "Per llegir o editar cal activar l'accés local més avall",
     "factEncTitle": "Xifrat al teu ordinador",
     "factEncSub": "Com totes les notes de la teva caixa forta",
     "tagline": "Del teu terminal a tots els dispositius",
@@ -1257,7 +1259,12 @@
     "stepSave": "Desa la teva primera nota",
     "mcpTitle": "Fes-lo servir des d'una app d'IA",
     "mcpGuide": "Guia de configuració de MCP",
-    "mcpHint": "Afegeix això als servidors MCP d'una app d'IA. Llavors podrà desar notes des de qualsevol xat, a través de la mateixa connexió.",
+    "mcpHint": "Afegeix això als servidors MCP d'una app d'IA perquè pugui desar notes, o llegir-les i gestionar-les quan l'accés local estigui activat.",
+    "aiSetupTitle": "No saps per on començar? Deixa que la teva IA ho configuri.",
+    "aiSetupSub": "Copia aquest missatge i enganxa'l a la teva app d'IA o al teu agent de programació. Llegeix la nostra documentació i et guia pas a pas, o ho configura per tu.",
+    "aiSetupCopy": "Copia el missatge de configuració",
+    "aiSetupPreview": "Previsualitza el missatge",
+    "aiSetupPrivacy": "No inclou l'ID del compte, els noms de les carpetes ni camins personals",
     "statusConnected_other": "{{count}} ordinadors connectats",
     "statusNone": "Encara no connectat",
     "whereHeading": "On van les notes",
@@ -1513,6 +1520,10 @@
       },
       "storage": {
         "help": "El teu anell d'emmagatzematge xifrat, amb recompte"
+      },
+      "vaultScore": {
+        "name": "Puntuació de la Caixa forta",
+        "help": "Com de fortes són les teves contrasenyes desades, sobre 100"
       }
     },
     "empty": {
@@ -1534,6 +1545,12 @@
       "birthdays": "Cap aniversari als propers 30 dies",
       "tracker": "Encara no s'ha registrat res",
       "milestone": "Totes les fites assolides"
+    },
+    "vaultScore": {
+      "empty": "Encara no hi ha cap contrasenya desada",
+      "leaked": "Filtrades",
+      "reused": "Reutilitzades",
+      "aria": "Puntuació de la Caixa forta {{score}} sobre 100. Obre la Caixa forta"
     },
     "headerTasks_one": "{{formatted}} tasca pendent",
     "headerEvents_one": "{{formatted}} esdeveniment avui"

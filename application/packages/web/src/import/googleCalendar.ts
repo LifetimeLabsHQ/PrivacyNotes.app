@@ -34,22 +34,9 @@ import { ImportTooLargeError, zipEntryBytes } from './zipEntry';
 import { openZip } from './zipOpen';
 
 /**
- * Google Calendar importer, and through it any iCalendar (.ics) file: the
- * .zip of Google's full export (one .ics per calendar), a single calendar's
- * file, or a Takeout zip. Every event becomes an item of type `event`, each
- * calendar a folder.
- *
- * The calendar holds floating local days and times, so an instant becomes the
- * wall time it shows on this device. A series is converted as one unit: the
- * day shift its first start takes moves its weekdays, its end and every day
- * it skips by the same amount, so the skip days stay on days the series
- * produces. A monthly or yearly series whose day would move cannot be
- * shifted (the 31st plus a day is no rule), so it keeps its own zone's day
- * and time and says so in its text.
- *
- * A re-import adds nothing: each event carries `ics` ({ uid } or
- * { uid, rid }), and apply.ts skips a series whose UID the vault holds.
- * Spec: docs/internal/specs/google-calendar-import.md (section 4)
+ * Google Calendar importer, and any .ics file (Google's export zip, a single
+ * calendar, a Takeout zip): each event becomes an `event`, each calendar a
+ * folder; instants become this device's wall time, a series shifts as one unit.
  */
 
 /** The most .ics bytes one import reads in total. */
@@ -225,6 +212,7 @@ function parseDuration(v: string): { days: number; minutes: number } | null {
  * so correct text is left alone.
  */
 export function repairMojibake(s: string): string {
+  // eslint-disable-next-line no-control-regex -- Latin-1 byte-range check for mojibake repair
   if (!/[ÃÂ][\u0080-¿]/.test(s) || /[^\u0000-ÿ]/.test(s)) return s;
   try {
     const out = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0)));
@@ -234,9 +222,8 @@ export function repairMojibake(s: string): string {
   }
 }
 
-/** A description written as HTML. The tables, figures, folds and pictures
- *  a calendar can send are here too, so they are rebuilt by the converter
- *  and never kept as written (beta #199). */
+/** A description written as HTML, including tables, figures, folds and
+ *  pictures, so the converter rebuilds them and none is kept as written. */
 const HTML_TAG = /<(a|b|i|u|p|br|ul|ol|li|span|div|strong|em|h[1-6]|table|tr|td|th|figure|figcaption|details|summary|img|blockquote|pre)(\s[^>]*)?\/?>/i;
 
 function textValue(p: IcsProp | undefined): { text: string; repaired: boolean } {
@@ -346,11 +333,10 @@ type Counts = {
 type Calendar = { name: string; self: string | null; zones: Map<string, number>; events: IcsComponent[] };
 
 /**
- * The calendar's name. Google names each file `<calendar name>_<calendar
- * id>.ics` and writes the account's e-mail as X-WR-CALNAME for the primary
- * calendar AND for the Birthdays calendar, so when the header is an e-mail
- * and the file name starts with something else, the file name's first part
- * is the name. Otherwise X-WR-CALNAME, else the file name.
+ * The calendar's name. Google names files `<name>_<id>.ics` but writes the
+ * account's e-mail as X-WR-CALNAME for the primary and Birthdays calendars,
+ * so an e-mail header with a differing file name yields the file name's first
+ * part. Otherwise X-WR-CALNAME, else the file name.
  */
 function calendarName(cal: IcsComponent, fileName: string): string {
   const named = repairMojibake(unescapeText(prop(cal, 'X-WR-CALNAME')?.value ?? '').trim());
@@ -617,10 +603,9 @@ function buildBody(ev: IcsComponent, cal: Calendar, scheduleLines: string[], cou
   const desc = textValue(prop(ev, 'DESCRIPTION'));
   repaired ||= desc.repaired;
   let text = desc.text.replace(/\r\n?/g, '\n').trim();
-  // A calendar is text someone else wrote, so its description keeps no raw
-  // HTML (beta #199): HTML is rebuilt by the converter, which writes only
-  // its own markup, and in plain text every `<` that would open a tag is
-  // escaped, so it reads as the text it is.
+  // The description is someone else's text, so it keeps no raw HTML: the
+  // converter writes only its own markup, and in plain text every `<` that
+  // would open a tag is escaped.
   if (text) text = HTML_TAG.test(text) ? htmlNoteToMarkdown(text).trim() : escapeTypedTags(text);
   const summary = textValue(prop(ev, 'SUMMARY'));
   if (repaired || summary.repaired) counts.repaired++;

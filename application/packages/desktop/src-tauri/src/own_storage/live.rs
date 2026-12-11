@@ -1,12 +1,9 @@
 //! Live checks of the request path against the test bed
-//! (`tools/own-storage-testbed`): RustFS and SeaweedFS (S3), Apache mod_dav
-//! and Nextcloud (WebDAV), a host that only redirects, and one whose
-//! certificate comes from a CA of its own, behind one `https` front end with
-//! a public certificate. They are ignored by default, so `cargo test` stays
-//! offline. To run them, start the test bed as its README says (the bucket
-//! `privacynotes` on both S3 servers, `loop.<domain>` at 127.0.0.1), and run
-//! `cargo test --lib own_storage::live -- --ignored --test-threads=1`
-//! with `OWN_STORAGE_TESTBED` naming the test bed's `.env`.
+//! (`tools/own-storage-testbed`: RustFS, SeaweedFS, Apache mod_dav, Nextcloud,
+//! a host that only redirects, one with a CA of its own). Ignored by default,
+//! so `cargo test` stays offline. Start the test bed as its README says, then
+//! `cargo test --lib own_storage::live -- --ignored --test-threads=1` with
+//! `OWN_STORAGE_TESTBED` naming the test bed's `.env`.
 
 use std::collections::HashMap;
 use std::time::SystemTime;

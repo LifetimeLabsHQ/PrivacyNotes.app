@@ -1,17 +1,7 @@
 /**
- * Reopening the remembered folder at app start, not at pillar-visit.
- *
- * This lived inside the Markdown pane until v0.309.5, which meant the folder
- * was only restored once someone opened that pillar - and so the sidebar's file
- * count was blank until they did, on every launch. The count is one of the
- * reasons to go there, so it cannot depend on having already gone.
- *
- * Runs at the shell level instead, once per session. Cheap on desktop (the
- * saved fs scope already holds the path); on the web it costs one
- * `queryPermission` call, and only proceeds to a scan when the answer is
- * already `granted`.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 5)
+ * Reopens the remembered folder at app start, so the sidebar's file count is
+ * there before anyone visits the pillar. Runs once per session at shell level;
+ * on the web it scans only when `queryPermission` already answers `granted`.
  */
 import { useEffect, useState } from 'react';
 import { checkHandle, forgetFolder, recallFolder, rememberFolder, requestHandle } from './folderMemory';

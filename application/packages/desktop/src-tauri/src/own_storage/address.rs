@@ -1,17 +1,9 @@
-//! Which addresses the own storage command may connect to (own-storage.md,
-//! PR 4, rules 5 and 6).
-//!
-//! Not the clipper's rule: a person's NAS sits on a private address or a
-//! Tailscale one (100.64.0.0/10), so both are allowed here, for the one
-//! storage the person confirmed. Refused, on every resolved address and an
-//! IPv6 address judged by the IPv4 address it carries:
-//! - loopback, always: no public certificate names 127.0.0.1 (O12), and a
-//!   service on this device is nobody's storage;
-//! - link-local, with the cloud metadata address 169.254.169.254 and
-//!   fe80::/10;
-//! - all of 0.0.0.0/8, multicast, broadcast and the reserved 240.0.0.0/4;
-//! - the metadata addresses 100.100.100.200 and fd00:ec2::254;
-//! - the local NAT64 prefix 64:ff9b:1::/48.
+//! Which addresses the own storage command may connect to. A person's NAS
+//! sits on a private or a Tailscale address (100.64.0.0/10), so both are
+//! allowed, for the one storage the person confirmed. Refused, on every
+//! resolved address (an IPv6 one judged by the IPv4 inside it): loopback (no
+//! public certificate names 127.0.0.1), link-local with the cloud metadata
+//! address, 0.0.0.0/8, multicast, reserved, the metadata addresses and NAT64.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 

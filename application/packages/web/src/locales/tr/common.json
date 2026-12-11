@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: bir öğe veya ayar bulun, her şeyi ekleyin, bir komut çalıştırın",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja hizmetinizde: bir başlık, eklemek için +, komutlar için >",
+    "placeholder": "Ninja'ya sorun: ara, + ekle, > çalıştır",
     "placeholderCompact": "Ara, + ekle, > komutlar",
     "recent": "Son kullanılanlar",
     "empty": "Bu adda öğe veya ayar yok",
@@ -197,6 +197,7 @@
     "goToFolder": "Bir klasöre git",
     "searchHelp": "Yardımda ara",
     "searchHelpFor": "Yardımda “{{query}}” ara",
+    "searchWebFor": "Web'de “{{query}}” ara",
     "openHelpCenter": "Yardım merkezini aç",
     "createTag": "#{{name}} etiketini oluştur",
     "createFolder": "“{{name}}” klasörünü oluştur",

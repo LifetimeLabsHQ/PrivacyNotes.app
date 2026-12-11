@@ -1,9 +1,7 @@
 /**
- * One component per Home widget. Each draws its content only: Dashboard.tsx
- * puts it in its GridCard and owns the edit mode. Every list reads the env's
- * pool, and every memo that reads a body, a title or an excerpt keys on
- * `gatedKey` too, so a PIN window that closes hides the content at once.
- * Spec: docs/internal/specs/dashboard.md (section 5)
+ * One component per Home widget, content only (Dashboard.tsx owns the card and
+ * edit mode). Every list reads the env's pool; every memo that reads a body,
+ * title or excerpt keys on `gatedKey`, so a closing PIN window hides it.
  */
 import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -86,28 +84,16 @@ const fmt = (n: number) => n.toLocaleString(intlLocale());
  *  flags; no preview, no chips, no date. */
 function useRowPrefs(): ListPrefs {
   const { listPrefs } = useDashboardEnv();
-  return useMemo(() => ({ ...listPrefs, showPreview: false, longPreview: false, showTags: false, showDate: false }), [listPrefs]);
+  return useMemo(() => ({ ...listPrefs, showPreview: false, longPreview: false, showCover: false, showTags: false, showDate: false, showTime: false }), [listPrefs]);
 }
 
 /** The room between two columns of rows in a wide card. */
 const FIT_COL_GAP_PX = 24;
 
 /**
- * Show only the rows that fit the card: a row that would cross the bottom of
- * the card's box (GridCard's `data-card-body`), and every row after it, is
- * hidden, so a card never ends in half a row and a hidden row takes no Tab
- * stop. A day label left with no row under it hides too (`data-fit-label`).
- * The last row that shows is marked (`data-fit-last`): index.css takes its
- * divider off, so no line stands alone over the card's edge. When rows were
- * hidden, the room left under the last one is shared out as
- * padding over the rows that show, so the list ends on the card's edge. It
- * runs again when the box's height or the rows change.
- *
- * With `minColPx`, a card wide enough for two columns of that width lays
- * its rows out in columns (`placeInColumns`), as few rows to a column as
- * shows them all, so a wide card fills its width where one column would
- * leave most of it empty and hide rows that had room beside them.
- * Spec: docs/internal/specs/dashboard.md (section 3, "Content fits its box")
+ * Show only the rows that fit the card's box (`data-card-body`): a row crossing
+ * its bottom and all after it hide, so no half row and no Tab stop on a hidden
+ * one. The last shown row is `data-fit-last` (index.css drops its divider).
  */
 function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
   const [el, setEl] = useState<HTMLElement | null>(null);
@@ -143,7 +129,7 @@ function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
         const shortest = Math.max(1, Math.min(...heights));
         // The tracks' real height: a track is as tall as its tallest row.
         const fits = (place: ([number, number] | null)[], tracks: number) => {
-          const tall = new Array<number>(tracks).fill(0);
+          const tall = Array.from({ length: tracks }, () => 0);
           place.forEach((at, i) => { if (at) tall[at[1]] = Math.max(tall[at[1]]!, heights[i]!); });
           const used = tall.filter((h) => h > 0);
           return used.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, used.length - 1) <= room;
@@ -634,7 +620,7 @@ export function BirthdaysWidget() {
       if (!b) continue;
       const day = [env.birthdayIn(year, b.month, b.day), env.birthdayIn(year + 1, b.month, b.day)].find((d) => d && d >= today && d <= end);
       if (!day) continue;
-      // The age that day, when the birthday row has the year of birth (#750).
+      // The age that day, when the birthday row has the year of birth.
       const name = contactDisplayName(n.title, c);
       const age = b.year ? Number(day.slice(0, 4)) - b.year : 0;
       out.push({ id: n.id, name: age > 0 ? t('calendar.birthdayAge', { name, count: age }) : name, day });
@@ -845,8 +831,7 @@ export function TrackerWidget({ trackerId }: { trackerId: string }) {
 }
 
 /** A Counter tracker on Home: its total today against its limit, as the
- *  pill shows it, not the sum of its days that the other trackers chart.
- *  Spec: docs/internal/mood-wellness-tracker.md section 16.1 (Counter) */
+ *  pill shows it, not the sum of its days that the other trackers chart. */
 function CounterWidget({ template, onOpen }: { template: CustomTrackerTemplate; onOpen: () => void }) {
   const { t } = useTranslation('trackers');
   const total = counterTotal(template.id, useTrackerHistory(), toLocalIso(new Date()));

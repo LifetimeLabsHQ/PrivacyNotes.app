@@ -1,17 +1,8 @@
 /**
- * Inline Markdown syntax for per-checkbox priority and tracker helper for whole items.
- *
- * Stored directly on a checkbox line as `:p[1]`, `:p[2]`, or `:p[3]`, sibling of
- * `:remind[...]` (`taskReminderSyntax.ts`) and `:icon[name]` (`editorIconSyntax.ts`):
- *   - `:p[1]` = High (P1)
- *   - `:p[2]` = Medium (P2)
- *   - `:p[3]` = Low (P3)
- *
- * Whole items (task lists, notes, events) store the same 1 | 2 | 3 level under
- * `trackers.priority` so it syncs and merges per key with zero schema changes.
- *
- * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers
- * (`tasks.ts`, `notesViewUtils.ts`, `quickAdd.ts`, importers) stay light.
+ * Inline syntax `:p[1]` High, `:p[2]` Medium, `:p[3]` Low on a checkbox line.
+ * Whole items (task lists, notes, events) store the same level under
+ * `trackers.priority`, so it syncs and merges per key.
+ * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers stay light.
  */
 
 export type TaskPriority = 1 | 2 | 3;
@@ -45,7 +36,7 @@ export function withPriority(
     const { priority: _, ...rest } = trackers;
     return Object.keys(rest).length ? rest : undefined;
   }
-  return { ...(trackers ?? {}), priority };
+  return { ...trackers, priority };
 }
 
 /** Canonical Markdown token `:p[1]`, `:p[2]`, `:p[3]`. */

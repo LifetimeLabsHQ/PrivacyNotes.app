@@ -58,7 +58,7 @@ export function useBodyFocus(args: Pick<NoteEditorPaneProps,
     return !!field;
   };
   // Mod+Shift+M flips the open note between the two views, wherever the focus
-  // is, on the notes that offer the switch (GitHub #260).
+  // is, on the notes that offer the switch.
   const markdownKeyRef = useRef<(() => void) | null>(null);
   markdownKeyRef.current = canSwitchEditorMode && !idle ? toggleEditorMode : null;
   useEffect(() => {

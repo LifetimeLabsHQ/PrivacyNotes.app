@@ -75,15 +75,9 @@ export function useNoteActions(args: {
   }
 
   /**
-   * Translate notes on one note: the sheet reads its freshest Markdown and
-   * saves the translation as a new note in the same folder, with the same
-   * tags (a journal entry's translation is a note: the day keeps one entry),
-   * under a title no other note has, and in the archive when the note is.
-   * A translation is not writing done here: no day ledger, no count, no
-   * place. One that leaves a protected section for one that is not carries
-   * the PIN flag, and is gated while its note is, as Duplicate's copy
-   * (beta #239 item 12). The note itself never changes (D15).
-   * Spec: docs/internal/plans/plugins.md (section 6.5)
+   * Translate one note into a new note (a journal entry's is a note: the day
+   * keeps one entry), counted as no writing. One that leaves a protected
+   * section for an unprotected one carries the PIN flag, gated like its note.
    */
   function openTranslate(n: LocalNote) {
     if (n.id === selectedId) editorRef.current?.flushPendingSave();
@@ -116,13 +110,9 @@ export function useNoteActions(args: {
   }
 
   /**
-   * "Split note": the part of the open note from the split point down
-   * (splitIndex in noteSplit.ts) becomes a new note in the same folder, with
-   * the same tags, and the old note ends with a note-link to it. The old note
-   * takes its new body as one step of its editor's history; the toast's Undo
-   * puts the whole body back and deletes the new note. A read-only or
-   * PIN-protected note, or one the editor cannot divide, is left alone.
-   * Spec: docs/internal/specs/note-size-limit.md
+   * "Split note": the part from the split point down (splitIndex in
+   * noteSplit.ts) becomes a new note, and the old note ends with a note-link to
+   * it. A read-only or PIN-protected note is left alone.
    */
   async function handleSplitNote(n: LocalNote) {
     if (!canSplitNote(n) || n.id !== selectedId || isEditorStale(n.id)) return;
@@ -194,9 +184,8 @@ export function useNoteActions(args: {
     else await run();
   }
   // The open note was archived: once the refresh shows it archived, close it
-  // if this list no longer holds it, and the pane stays empty (#823). A list
-  // that shows archived items (the Archive view, All with archived shown)
-  // keeps it open.
+  // if this list no longer holds it. A list that shows archived items (the
+  // Archive view, All with archived shown) keeps it open.
   const archiveMoveOn = useRef<string | null>(null);
   useEffect(() => {
     const pending = archiveMoveOn.current;
@@ -210,14 +199,14 @@ export function useNoteActions(args: {
   }, [notes, displayNotes, selectedId, listScope]);
 
   /** The selection's Archive: a selection that is all archived unarchives
-   *  at once, anything else archives every item and asks first (#713). */
+   *  at once, anything else archives every item and asks first. */
   function requestBulkArchive() {
     if (selectedIds.size === 0 || selectionAllArchived) void handleBulkArchive();
     else askOrArchive(selectedIds.size, handleBulkArchive);
   }
 
   /** The selection's Duplicate asks first when it would copy more than one
-   *  item, since a wrong tap makes copies nobody can tell apart (#805). One
+   *  item, since a wrong tap makes copies nobody can tell apart. One
    *  item copies at once, as the note's own Duplicate does. */
   const [duplicatePending, setDuplicatePending] = useState<number | null>(null);
   function requestBulkDuplicate() {

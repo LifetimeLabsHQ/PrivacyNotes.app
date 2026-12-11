@@ -81,5 +81,8 @@
   ],
   "favicons": [
     "website-icons"
+  ],
+  "leakCheck": [
+    "leak-check"
   ]
 }

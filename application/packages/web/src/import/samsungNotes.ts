@@ -10,25 +10,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:samsungNotes.${key}`, options);
 
 /**
- * Samsung Notes importer.
- *
- * Supports two export formats:
- *
- * 1. **Text (.txt)** - the user selects notes → Save as file → Text.
- *    Samsung drops individual .txt files; the user zips them manually.
- *    Filename: "Note Title_YYMMDD_HHMMSS.txt". Loses all formatting,
- *    images, and rich structure.
- *
- * 2. **Word (.docx)** - the user exports as Microsoft Word. Preserves
- *    bold, italic, underline, strikethrough, bullets, numbered lists,
- *    and checkboxes via OOXML. Images are embedded but not imported
- *    (noted as a warning). Samsung exports one .docx per note; the
- *    user can zip multiple .docx files for bulk import.
- *
- * Accepted inputs:
- *   - A .zip containing .txt and/or .docx files
- *   - A single .txt file
- *   - A single .docx file
+ * Samsung Notes importer. Text export (.txt, "Note Title_YYMMDD_HHMMSS.txt"): one file per
+ * note, zipped by the user, all formatting and images lost. Word export (.docx, one per note):
+ * bold, italic, underline, strike, lists and checkboxes via OOXML; images are embedded but
+ * not imported (warning). Accepts a .zip of either, or a single .txt or .docx.
  */
 
 /* ------------------------------------------------------------------ */
@@ -127,13 +112,9 @@ function trimTrailing(text: string): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * Samsung OOXML numbering definitions. We parse word/numbering.xml to
- * learn which numId corresponds to bullets, checkboxes, or ordered
- * lists. Samsung uses these abstractNum lvlText markers:
- *   "•"  → bullet list
- *   "☐"  → checkbox list
- *   "%1." (numFmt=decimal) → ordered list
- *   "%1." (numFmt=upperLetter/lowerLetter/lowerRoman) → sub-ordered
+ * Samsung OOXML numbering definitions, parsed from word/numbering.xml. The lvlText marker
+ * decides the type: "•" bullet, "☐" checkbox, "%1." with numFmt decimal ordered, and
+ * upperLetter/lowerLetter/lowerRoman sub-ordered.
  */
 interface NumDef {
   type: 'bullet' | 'checkbox' | 'ordered';
@@ -198,11 +179,8 @@ function parseNumbering(xml: string): Map<string, NumDef> {
 }
 
 /**
- * Convert a single Samsung .docx to markdown.
- *
- * Parses word/document.xml, applies run-level formatting (bold, italic,
- * underline, strikethrough), converts lists using numbering.xml defs,
- * and collapses empty paragraphs.
+ * Convert a single Samsung .docx to markdown: run-level formatting, lists by the numbering.xml
+ * defs, empty paragraphs collapsed.
  */
 function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
   body: string;
@@ -290,7 +268,7 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
         runStr += runTexts[ti]!.textContent ?? '';
       }
       if (!runStr) continue;
-      // Typed text: a `<word>` in it is text, not a tag (beta #149). Before
+      // Typed text: a `<word>` in it is text, not a tag. Before
       // the marks, so the run's own `<u>` stays a tag.
       runStr = escapeTypedTags(runStr);
 
@@ -400,7 +378,7 @@ function mimeFromMediaPath(path: string): string {
     gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
     svg: 'image/svg+xml',
   };
-  // Own keys only: `image1.constructor` named a function (beta #199 item 2).
+  // Own keys only: `image1.constructor` named a function.
   return Object.hasOwn(map, ext) ? map[ext]! : 'application/octet-stream';
 }
 
@@ -612,7 +590,6 @@ async function readSamsungNotes(
   let checkboxConvertCount = 0;
   let blankCollapseCount = 0;
   let formattingPreservedCount = 0;
-  let imageCount = 0;
   let tooLarge = 0;
   let docxCount = 0;
   let txtCount = 0;
@@ -629,7 +606,6 @@ async function readSamsungNotes(
       docxCount++;
       body = entry.body;
 
-      if (entry.docxMeta?.hadImages) imageCount++;
       tooLarge += entry.docxMeta?.tooLarge ?? 0;
       if (entry.docxMeta?.hadFormatting) formattingPreservedCount++;
       if (entry.docxMeta?.hadLists) bulletConvertCount++;

@@ -22,11 +22,9 @@ const DuplicatesSheet = lazy(() => import('./DuplicatesSheet').then((m) => ({ de
 const READY_MS = 10_000;
 
 /**
- * The host of the plugin sheets, in NotesView: it opens the sheet a note's
- * door asked for (Text in pictures, Translate notes, Voice to text; Remove noise
- * has no sheet), and says "Text is ready" with "Show" when a job ends while
- * its sheet is closed. Light: every sheet loads on first use.
- * Spec: docs/internal/plans/plugins.md (section 3.1)
+ * The host of the plugin sheets, in NotesView: it opens the sheet a note's door
+ * asked for (Remove noise has none) and says "Text is ready" with "Show" when a
+ * job ends while its sheet is closed. Every sheet loads on first use.
  */
 export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicates }: {
   /** The note open in the editor, where every door sits. */
@@ -36,7 +34,7 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicat
   onUpgrade: (trigger: 'ocr' | 'translate' | 'cleanup') => void;
   /** Opens Settings > Plugins on a plugin's card. */
   onOpenCard: (setting: string) => void;
-  /** Data and callbacks for the Find duplicates sheet (#1179, #1181). */
+  /** Data and callbacks for the Find duplicates sheet. */
   duplicates?: {
     notes: readonly LocalNote[];
     folders: readonly FolderDef[];

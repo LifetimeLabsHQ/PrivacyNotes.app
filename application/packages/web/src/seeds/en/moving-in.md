@@ -6,7 +6,7 @@ folder: PrivacyNotes
 order: 1
 ---
 
-![A quiet street at night. One shopfront is lit, with a paper lantern by the door.](/onboarding/moving-in.webp)
+![A quiet street at night. One shopfront is lit, with a paper lantern by the door.](/onboarding/moving-in.webp){width=100 cover=50}
 
 You can bring four kinds of thing across: notes, journal entries, bookmarks and passwords.
 

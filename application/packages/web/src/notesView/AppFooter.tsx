@@ -70,7 +70,6 @@ export type FooterOwnStorage = { account: string; onOpen: () => void };
 /**
  * The status pair of every footer: the storage ring (#791) and the sync
  * icon, icons only, each with its tip and its own place to open.
- * Spec: docs/internal/design/ui-patterns.md section 205
  */
 function FooterStatus({ ready, onOpenSync, storage, ownStorage, size = 20, tipPosition, tipHostClassName }: {
   ready: boolean;
@@ -129,7 +128,6 @@ function FooterUtilityGroup({
  * long language breaks, so each name lives in its tip. The desktop footer
  * draws the row in its sidebar zone; the phone drawer draws it at its foot,
  * with 44px targets (`touch`).
- * Spec: docs/internal/design/ui-patterns.md sections 46 and 205
  */
 export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSync, storage, ownStorage, lockReady, onLock, help, touch = false, tabIndex }: {
   onOpenSettings: () => void;
@@ -171,7 +169,7 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
         </div>
         <div className="flex items-center justify-between px-2 py-0.5">
           {onOpenDesign && (
-            <IconButton label={t('notes:settings.appearanceLabel')} onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
+            <IconButton label={t('notes:settings.appearanceLabel')} position="above-start" onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
               <Sun size={size} />
             </IconButton>
           )}
@@ -218,7 +216,6 @@ const FOOT_BTN = `rounded-md inline-flex items-center justify-center gap-1.5 px-
  * here, and these are the two it reaches for; in the list header they sat
  * at the far end of the screen. The same pair in the phone bar, the short
  * bar and the desktop footer, so turning a phone never moves them.
- * Spec: docs/internal/design/ui-patterns.md section 137
  */
 function BarStart({ onOpenDrawer, onJump, footer = false }: {
   onOpenDrawer: () => void;
@@ -611,8 +608,7 @@ export function MiniFooter({
             would act on a list nobody can see. The two end boxes are equal
             flex boxes, so the middle group sits on the true centre of the
             bar whatever they hold (GitHub #205). At md+ (a short window) the
-            stats readout joins the row and justify-between spreads it.
-            Spec: docs/internal/design/ui-patterns.md section 137 */}
+            stats readout joins the row and justify-between spreads it. */}
         <div className={`flex flex-1 md:flex-none items-center gap-1 ${compactGroup}`}>
           <span className="contents lg:hidden">
             <BarStart onOpenDrawer={onOpenDrawer} onJump={onJump} />
@@ -665,8 +661,7 @@ export function MiniFooter({
               <Graph size={22} />
             </BarButton>
           </span>
-          {/* Phone tab switcher counter (< md only; md+ draws TabStrip).
-              Spec: docs/internal/specs/note-tabs.md (section 9) */}
+          {/* Phone tab switcher counter (< md only; md+ draws TabStrip). */}
           {showMobileTabs && (
             <span className="contents md:hidden">
               <BarButton

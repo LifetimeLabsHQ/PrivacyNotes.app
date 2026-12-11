@@ -21,7 +21,7 @@ import { routeItemClick } from './itemList';
 import { gateExportAll } from './notesViewUtils';
 import type { PinGatePurpose } from './ProtectedNoteGate';
 
-/** File name start of a selection export (#682). */
+/** File name start of a selection export. */
 const SELECTION_FILE_STEM = 'privacynotes-selection';
 
 interface UseMultiSelectArgs {
@@ -57,7 +57,7 @@ interface UseMultiSelectArgs {
   /** False when the person ticked "Don't ask again": trash without the confirm. */
   confirmTrash: boolean;
   /** Whether a trash request must ask whatever the setting says (a persona
-   *  that logins use). Spec: docs/contrib/personas.md (section 6.4) */
+   *  that logins use). */
   mustAskTrash?: (ids: string[]) => boolean;
   /** Gate restoring `count` trashed templates against FREE_TEMPLATE_LIMIT.
    *  Returns false (and opens UpgradeModal) if restoring would exceed the free cap. */
@@ -116,13 +116,11 @@ interface UseMultiSelectReturn {
   handleBulkExportDocx: () => Promise<void>;
 }
 
-/** Shift-click is the range-select gesture, so the browser must not also
- *  drag a text selection across the rows it spans. MOUSEDOWN is the only
- *  place to stop it: the selection is painted as the default action of that
- *  event, long before the click handler's `preventDefault()` runs. Attach to
- *  a list's scroll container so every row is covered by one handler - it
- *  fires only while shift is held, so ordinary text selection is untouched.
- *  Spec: docs/internal/design/ui-patterns.md section 53. */
+/** Shift-click is the range-select gesture, so the browser must not also drag a
+ *  text selection across the rows. MOUSEDOWN is the only place to stop it: the
+ *  selection is painted as that event's default action, before the click handler's
+ *  `preventDefault()` runs. Attach to a list's scroll container; it fires only
+ *  while shift is held. */
 export function suppressShiftTextSelection(e: React.MouseEvent) {
   if (e.shiftKey) e.preventDefault();
 }
@@ -288,8 +286,7 @@ export function useMultiSelect({
   /** Read-only items never reach the trash, so they are held back here and
    *  counted, which is what lets the modal name how many stayed behind. An id
    *  the list does not hold (an item of a shut section, still selected) is
-   *  dropped: its read-only and PIN checks cannot run on it.
-   *  Spec: docs/internal/specs/section-lock.md (section 6) */
+   *  dropped: its read-only and PIN checks cannot run on it. */
   function splitTrashable(ids: string[]): TrashRequest {
     const listed = ids.filter((id) => notes.some((n) => n.id === id));
     const movable = listed.filter((id) => notes.find((n) => n.id === id)?.locked !== 1);
@@ -299,7 +296,7 @@ export function useMultiSelect({
   /** Ask first, or trash at once when the person turned the question off.
    *  A request where every item is read-only still shows its notice. `ask`
    *  opens the window whatever the setting says, the one way to reach
-   *  Delete forever with the question turned off (#630). */
+   *  Delete forever with the question turned off. */
   function askOrTrash(ids: string[], ask = false) {
     const request = splitTrashable(ids);
     if (request.ids.length === 0 && request.skipped === 0) return;
@@ -450,10 +447,9 @@ export function useMultiSelect({
 
   /** A selection holding a protected item leaves the device readable only
    *  after a fresh PIN, even while the PIN window is open: the same rule as
-   *  the Settings exports (`gateExportAll`, #978). Tested in
-   *  tests/lockGateReads.test.ts. */
+   *  the Settings exports (`gateExportAll`). Tested in */
   // The file of a picked set is named for what it is: the full-backup name
-  // made a few notes look like a backup of everything (#682).
+  // made a few notes look like a backup of everything.
   async function exportPicked(picked: LocalNote[], exportZip: (notes: LocalNote[]) => Promise<void>) {
     if (picked.length === 0) return;
     await gateExportAll(exportZip, (n) => isItemProtected(n) || isNoteLocked(n), requestPinGate)(picked);
@@ -526,8 +522,7 @@ export function useMultiSelect({
   }
 
   /** A copy of a note the PIN guards right now is made one at a time, so it
-   *  can be gated the way the single-note Duplicate gates its copy. Tested
-   *  in tests/lockGateWrites.test.ts. */
+   *  can be gated the way the single-note Duplicate gates its copy. */
   async function handleBulkDuplicate() {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
@@ -551,18 +546,12 @@ export function useMultiSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selectedTag, activeSpace]);
 
-  // Drop selected IDs whose note left the current list - trashed from a
-  // normal view, restored out of the trash, permanently deleted, or
-  // removed by a sync from another device. The per-note context menu
-  // acts on one note but leaves the selection untouched, so without
-  // this the set keeps dead IDs and the "N of M selected" strip
-  // over-counts (#184: "5 of 4 selected", and a phantom "1 selected"
-  // that survives deselecting every visible row).
-  //
-  // Keyed on note existence + trashed state only, NOT on the search /
-  // tag / folder filters: a note being hidden is not the same as it
-  // being removed, so a filter change must not silently drop the
-  // user's selection.
+  // Drop selected IDs whose note left the current list (trashed, restored out of the
+  // trash, deleted, or removed by a sync). The per-note context menu leaves the
+  // selection untouched, so without this the set keeps dead IDs and the "N of M
+  // selected" strip over-counts.
+  // Keyed on existence + trashed state only, NOT on the filters: a hidden note is
+  // not a removed one, so a filter change must not drop the selection.
   useEffect(() => {
     if (selectedIds.size === 0) return;
     const wantTrashed = view === 'trash' ? 1 : 0;

@@ -8,7 +8,6 @@ import { loadLocalSettings } from '../userSettings';
  * What the mood-journal importers (Daylio, Diarium) share: the person's own
  * factor list, which receives the source's activities, and the title an
  * untitled entry gets, which is the one a new entry of the same day gets.
- * Spec: docs/internal/issues/0494.md (Spec)
  */
 
 /** The account's settings, or null where none are readable (a test, a fresh tab). */
@@ -21,11 +20,9 @@ function settings() {
 }
 
 /**
- * The factors an import names. A name the person already has keeps its
- * factor (case and accents aside), so a second import or a factor typed by
- * hand never doubles a chip; a new name becomes a new factor, with the
- * source's group kept. `added()` is what the import hands to the settings
- * merge, which adds factors by id.
+ * The factors an import names. A name the person already has keeps its factor
+ * (case and accents aside), so a second import never doubles a chip; a new name
+ * becomes a new factor. `added()` goes to the settings merge, which adds by id.
  */
 export class ImportedFactors {
   private list: FactorDef[];

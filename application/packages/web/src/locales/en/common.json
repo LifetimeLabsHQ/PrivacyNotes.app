@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: find an item or a setting, add anything, run a command",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja at your service: a title, + to add, > for commands",
+    "placeholder": "Ask Ninja: search, + add, > run",
     "placeholderCompact": "Search, + add, > commands",
     "recent": "Recent",
     "empty": "No item or setting with that name",
@@ -197,6 +197,7 @@
     "goToFolder": "Go to a folder",
     "searchHelp": "Search Help",
     "searchHelpFor": "Search Help for “{{query}}”",
+    "searchWebFor": "Search the web for “{{query}}”",
     "openHelpCenter": "Open the help center",
     "createTag": "Create tag #{{name}}",
     "createFolder": "Create folder “{{name}}”",

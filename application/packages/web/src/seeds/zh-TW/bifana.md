@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana 是葡萄牙的豬肉三明治。薄切豬肉用蒜頭、白酒和啤酒慢煮，再夾進能吸滿醬汁的麵包裡。這是 PrivacyNotes 創辦人自己的食譜，也是他最愛的一道菜，終於寫下來，免得失傳。
+![夾在酥脆麵包裡的 Bifana，醬汁流到盤子上。](/onboarding/bifana.webp){width=100 cover=65}
 
-![夾在酥脆麵包裡的 Bifana，醬汁流到盤子上。](/onboarding/bifana.webp)
+Bifana 是葡萄牙的豬肉三明治。薄切豬肉用蒜頭、白酒和啤酒慢煮，再夾進能吸滿醬汁的麵包裡。這是 PrivacyNotes 創辦人自己的食譜，也是他最愛的一道菜，終於寫下來，免得失傳。
 
 <p style="text-align: center"><strong>一個鍋。大約半小時。餵飽四個餓的人。</strong></p>
 

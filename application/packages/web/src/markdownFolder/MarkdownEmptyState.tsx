@@ -1,12 +1,6 @@
 /**
- * Entry state for the Markdown pane when no folder or file is open.
- *
- * Covers Brave's disabled File System Access flag, desktop browsers without the
- * File System Access API (pointing to the desktop app), and supported platforms
- * (with an optional remembered-folder reopen card ahead of the folder and file
- * pickers).
- *
- * Spec: docs/internal/specs/markdown-folder.md (sections 5 and 12)
+ * Entry state for the Markdown pane when no folder or file is open. Covers Brave's disabled
+ * File System Access flag and browsers without the API (pointing to the desktop app).
  */
 import { useTranslation } from 'react-i18next';
 import { Download, SlidersHorizontal, FileText, FolderOpen } from '../icons';

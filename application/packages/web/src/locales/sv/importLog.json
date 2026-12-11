@@ -19,6 +19,8 @@
     "tags_other": "Behöll taggarna på {{count}} anteckningar.",
     "droppedAlign": "Tog bort justeringen på block som redigeraren inte kan justera, men behöll texten.",
     "lostPasskeys_other": "Utelämnade {{count}} passkeys som sparats med inloggningar. Behåll dem i din gamla app, eller lägg till nya passkeys på de webbplatserna.",
+    "passkeysOverLimit_other": "Utelämnade {{count}} passkeys utöver de 10 000 som en import kontrollerar. Importera resten från en andra fil.",
+    "passkeysOverLimit_one": "Utelämnade {{count}} passkey utöver de 10 000 som en import kontrollerar. Importera resten från en andra fil.",
     "lostPasskeys_one": "Utelämnade {{count}} passkey som sparats med en inloggning. Behåll den i din gamla app, eller lägg till en ny passkey på den webbplatsen.",
     "foldersFromNotebooks_other": "Återskapade {{count}} mappar från dina anteckningsböcker ({{filed}}).",
     "parsingJson": "Tolkar JSON…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "Återskapade {{count}} anteckningsbok eller överordnat dokument som mapp.",
     "damagedDocs_one": "Hoppade över {{count}} dokument som inte kunde läsas.",
     "encryptedDocs_one": "Hoppade över {{count}} krypterat dokument. Lås upp dess anteckningsbok i SiYuan och exportera den som .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Den här filen är inte en Credential Exchange-fil. Exportera en .json-fil i formatet Credential Exchange (CXF) i din lösenordshanterare.",
+    "tooLarge": "Den här filen är större än 16 MB, det mesta en Credential Exchange-import läser.",
+    "truncatedItems_other": "Utelämnade {{count}} objekt utöver de 10 000 som en import tar.",
+    "truncatedCollections_other": "{{count}} samlingar är kapslade i mer än 32 nivåer och blev inte mappar.",
+    "skippedDuplicatePasskeys_other": "Utelämnade {{count}} passkeys som filen innehåller två gånger. Deras första kopior kom med.",
+    "skippedUncertifiedApps_other": "Utelämnade {{count}} Android-applänkar som inte anger något signeringscertifikat, så apparna går inte att skilja från kopior av dem.",
+    "skippedSshKeys_other": "Utelämnade {{count}} SSH-nycklar vars privata nycklar har ett format som den här appen inte läser.",
+    "unknownTypes_other": "Hoppade över {{count}} poster av ett slag som den här appen inte känner till.",
+    "unknownTypes_one": "Hoppade över {{count}} post av ett slag som den här appen inte känner till.",
+    "skippedSshKeys_one": "Utelämnade {{count}} SSH-nyckel vars privata nyckel har ett format som den här appen inte läser.",
+    "skippedUncertifiedApps_one": "Utelämnade {{count}} Android-applänk som inte anger något signeringscertifikat, så appen går inte att skilja från en kopia av den.",
+    "skippedDuplicatePasskeys_one": "Utelämnade {{count}} passkey som filen innehåller två gånger. Dess första kopia kom med.",
+    "truncatedCollections_one": "{{count}} samling är kapslad i mer än 32 nivåer och blev inte en mapp.",
+    "truncatedItems_one": "Utelämnade {{count}} objekt utöver de 10 000 som en import tar."
   },
   "bitwarden": {
     "convertingItems": "Konverterar objekt…",

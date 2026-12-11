@@ -44,6 +44,10 @@
 "configTitle" = "Remplissage automatique PrivacyNotes";
 "configBody" = "Gère le remplissage automatique sur téléphone, la biométrie et les suggestions du clavier dans PrivacyNotes > Paramètres > Remplissage automatique sur téléphone.";
 "biometricPromptReason" = "Déverrouille PrivacyNotes pour remplir tes identifiants";
+"cxpExportAccountSub" = "Identifiants et passkeys enregistrés";
+"cxpExportTitle" = "Exporter vers {{app}} ?";
+"cxpExportBody" = "Déverrouille PrivacyNotes pour envoyer tes identifiants et passkeys enregistrés à {{app}} ({{packageName}}).";
+"cxpExportAction" = "Déverrouiller et exporter";
 "title" = "PrivacyNotes";
 "cancel" = "Annuler";
 "done" = "Terminé";

@@ -12,14 +12,9 @@ const NO_STATES: ReadonlyMap<string, FeedState> = new Map();
 const noStates = () => NO_STATES;
 
 /**
- * The calendars' side of the subscribed feeds (GitHub #619): the events of
- * every active subscribed calendar, with the name of the calendar each comes
- * from, for `calendarIndex`. Paused feeds (#1106) are hidden and skipped by
- * background fetches. The store that downloads them (`calendarFeedStore.ts`)
- * loads only once the account has an active feed, so an account without one
- * carries none of it on the boot path. The events live only while the vault
- * is open.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+ * The events of every active subscribed calendar, with the calendar each comes from, for
+ * `calendarIndex`. Paused feeds are hidden and skipped by fetches. The download store loads only
+ * once an active feed exists, keeping it off the boot path. Events live only while the vault is open.
  */
 export function useCalendarFeeds(
   feeds: CalendarFeeds,

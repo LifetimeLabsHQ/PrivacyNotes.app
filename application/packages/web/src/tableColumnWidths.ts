@@ -1,21 +1,7 @@
 /**
- * Table column widths, stored in the note's own markdown.
- *
- * A pipe table carries its column widths in the dash counts of its delimiter
- * row: `| --- | ------- |` is 30% and 70%. That is the convention Pandoc reads,
- * and every other markdown renderer draws the same row as a plain table and
- * ignores the counts, so a resized table stays portable. A table nobody
- * resized is written `---` in every cell.
- *
- * In the document a width lives in the `colwidth` cell attribute that TipTap
- * and prosemirror-tables already maintain, but as a relative WEIGHT, not as
- * pixels. Everything that reads it goes through `effectiveWidths`, which turns
- * weights into whole percentages that add up to 100.
- *
- * No DOM and no ProseMirror here: the parse hook, the serializer, the node
- * view, the drag, the exporter and the word count all ask this module, so the
- * rules cannot drift between them.
- * Spec: docs/internal/specs/table-column-widths.md
+ * Table column widths, kept in the delimiter row's dash counts (`| --- | ------- |`
+ * is 30% and 70%, as Pandoc reads it). In the document a width is a relative
+ * WEIGHT in `colwidth`; `effectiveWidths` makes whole percentages summing to 100.
  */
 import { dashCounts } from './tableDelimiterRow';
 
@@ -51,11 +37,9 @@ function largestRemainder(shares: number[]): number[] {
 
 /**
  * Whole percentages for a table's columns, or null when the columns are equal.
- *
- * A missing weight (a column added after the widths were set) takes the mean
- * of the others. Every column is held at `columnFloor` or wider, and a table
- * whose columns differ by one point at most counts as equal, so an untouched
- * table keeps its `---` row.
+ * A missing weight takes the mean of the others. Every column is held at
+ * `columnFloor` or wider; columns within one point count as equal, so an
+ * untouched table keeps its `---` row.
  */
 export function effectiveWidths(raw: readonly (number | null | undefined)[]): number[] | null {
   const n = raw.length;
@@ -101,11 +85,8 @@ function rawCells(line: string): string[] {
 
 /**
  * Whether a delimiter row was drawn to line up with its header: every cell
- * within two characters of the header cell above it. That is how people type
- * a table by hand and how formatters pad one, and in neither case do the dash
- * counts say anything about width. Measured on real tables from package
- * readmes and project docs, this keeps all but a fraction of a percent of
- * existing tables looking exactly as before.
+ * within two characters of the header cell above it. Hand-typed and formatter-
+ * padded tables look like that, and their dash counts say nothing about width.
  */
 function followsHeader(header: string, delimiter: string): boolean {
   const h = rawCells(header.trim());
@@ -128,11 +109,10 @@ export function widthsFromTableLines(header: string, delimiter: string): number[
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /**
- * The delimiter row for a header line, the column widths (null for equal) and
- * the column alignments. Widths become the smallest dash counts that hold
- * their ratio exactly, three dashes at least. If that row would happen to line
- * up with the header, the reader would take it for typing and drop the
- * widths, so the counts grow until it does not.
+ * The delimiter row for a header line, the widths (null for equal) and the
+ * alignments: the smallest dash counts that hold the ratio, three at least.
+ * Counts grow until the row no longer lines up with the header, or the reader
+ * would take it for typing and drop the widths.
  */
 export function delimiterRow(header: string, widths: readonly number[] | null, aligns: readonly (string | null | undefined)[]): string {
   const cell = (dashes: number, align: string | null | undefined): string => {
@@ -152,10 +132,9 @@ export function delimiterRow(header: string, widths: readonly number[] | null, a
 
 /**
  * Where border `border` would mirror its partner across the middle of the
- * table: the border as far from the other edge as the partner is from this
- * one. For the middle border (two columns, or any even count) that is the
- * middle itself. The partner is never one of the two columns a drag moves,
- * so the answer holds for the whole drag. Null when the drag cannot reach it.
+ * table; for the middle border that is the middle itself. The partner is never
+ * one of the two columns a drag moves, so the answer holds for the whole drag.
+ * Null when the drag cannot reach it.
  */
 export function mirrorEdge(widths: readonly number[], border: number): number | null {
   const n = widths.length;
@@ -169,11 +148,10 @@ export function mirrorEdge(widths: readonly number[], border: number): number | 
 }
 
 /**
- * The widths after dragging the border between column `border` and the one
- * after it by `delta` percent (reverse the sign in a right-to-left table).
- * Only that pair changes. The border lands on the drag grid, and each column
- * of the pair keeps at least the floor. Within half a grid step of `magnet`
- * (the mirror position) it lands exactly there, on the grid or not.
+ * The widths after dragging the border after column `border` by `delta` percent
+ * (reverse the sign in a right-to-left table). Only that pair changes; it lands
+ * on the drag grid and each column keeps the floor. Within half a grid step of
+ * `magnet` (the mirror position) it lands exactly there.
  */
 export function dragWidths(start: readonly number[], border: number, delta: number, magnet: number | null = null, fine = false): number[] {
   const n = start.length;
@@ -232,12 +210,10 @@ export function dragTableWidth(start: number, delta: number, fine = false): numb
 }
 
 /**
- * A drag that changes one column and leaves the others alone (Shift held):
- * column `column` grows or shrinks by `delta` percent of the note, and the
- * table's own width moves with it, so every other column keeps its size on
- * screen. The table edge lands on the drag step, never under TABLE_MIN_WIDTH
- * and never past the note. Past the note the column takes the rest from the
- * column after it, as a plain drag does; the last column has none and stops.
+ * A Shift drag: column `column` changes by `delta` percent of the note and the
+ * table's width moves with it, so the other columns keep their size on screen.
+ * The edge lands on the drag step, within TABLE_MIN_WIDTH and the note. Past the
+ * note the column takes the rest from the next one; the last column stops.
  */
 export function dragColumn(start: readonly number[], tableWidth: number, column: number, delta: number, fine = false): { widths: number[]; tableWidth: number } {
   const n = start.length;

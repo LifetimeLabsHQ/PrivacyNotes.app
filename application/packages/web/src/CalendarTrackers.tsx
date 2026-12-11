@@ -30,12 +30,9 @@ export type CalendarDayEdit = {
 };
 
 /**
- * The trackers the Calendar shows on its days. By default each tracked or
- * health-synced day shows one calm wellness mark beside its number (never a
- * wall of badges); pinning specific trackers in the Trackers menu shows those
- * icons/values instead. A tap opens the day's summary popover with inline
- * editing, Open/Write journal, and Statistics.
- * Spec: docs/internal/specs/tracker-focus-771.md (section 6)
+ * The trackers the Calendar shows on its days. By default each tracked day
+ * shows one calm wellness mark beside its number (never a wall of badges);
+ * pinning trackers in the Trackers menu shows those icons/values instead.
  */
 export type CalendarTrackers = {
   /** The trackers with data, newest logged first, stopped ones last. */

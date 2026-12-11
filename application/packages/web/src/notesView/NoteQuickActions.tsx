@@ -25,7 +25,6 @@ import { isConvertSource } from '../noteTypes';
  * Move to folder stays off the header: the Folder chip is in the tag row
  * (which the header's Tags button opens while it holds nothing), and Full
  * screen stays in "..." (with its shortcut).
- * Spec: docs/internal/design/ui-patterns.md (section 80)
  */
 export const HEADER_COMPACT_PX = 560;
 export const HEADER_CALENDAR_PX = 680;
@@ -55,7 +54,6 @@ export function headerLayoutForWidth(width: number): {
  * which appears only while the header hides share: the strip stands IN FOR a
  * hidden row, while this row is a shortcut to a menu the user may keep using
  * exactly as before. Nobody's habit breaks when the window gets wider.
- * Spec: docs/internal/design/ui-patterns.md (section 80)
  *
  * Order is by gate, not by menu order: the three Pro actions sit together,
  * then a hairline, then the two anyone can use, then a hairline before the
@@ -92,7 +90,7 @@ export function NoteQuickActions({
           label={t('notes:noteRow.readOnly')}
           onClick={act.toggleLock}
           active={note.locked === 1}
-          pro={!isPro}
+          pro={!isPro && note.locked !== 1}
         >
           <PencilSimpleSlash aria-hidden="true" />
         </QuickButton>

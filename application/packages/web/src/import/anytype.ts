@@ -19,53 +19,10 @@ import { num, splitFrontMatter, str } from './importHelpers';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:anytype.${key}`, options);
 
 /**
- * Anytype importer.
- *
- * Reads the whole-space export Anytype writes from space settings > Export
- * (File > Export), in two of its formats:
- *
- *   Any-Block v1, JSON (the primary input): `objects/<id>.pb.json` per page,
- *   with `types/`, `relations/`, `relationsOptions/`, `templates/`,
- *   `filesObjects/` and `files/` beside it. The writer is
- *   `core/block/export/export.go` in anytype-heart; the snapshot shape is
- *   `pb/protos/snapshot.proto` and `pkg/lib/pb/model/protos/models.proto`.
- *   Enums are written as names. A Windows export names its entries with
- *   BACKSLASHES (`objects\<id>.pb.json`); both separators are read.
- *
- *   Markdown (the second input): `<slug>.md` with YAML front matter keyed by
- *   display name, plus `files/` and `schemas/`. It has already lost
- *   underline, colors, callouts, alignment, code languages and collections,
- *   and the import says so.
- *
- * The binary Any-Block (`.pb`) is refused with a plain message asking for
- * the JSON export. Format facts: the importer lab's app file for Anytype.
- *
- * Mapping of the JSON export:
- *   Page, Task, Note and Bookmark objects -> notes; types, properties,
- *     templates, sets, files, space members and widgets are not notes
- *   details.name                  -> title (a Note, or an empty name: the
- *                                    first line of the text)
- *   the block tree (childrenIds)  -> the body, in order and nesting
- *   text styles and marks         -> Markdown; marks are UTF-16 ranges and
- *                                    nest by start, then length
- *   TextColor / BackgroundColor   -> a palette `<span style>` / highlight
- *   Toggle, ToggleHeader1-3       -> a Fold callout, folded (Anytype keeps
- *                                    the open state on the device only)
- *   Callout                       -> a callout whose type follows its color
- *   Code (fields.lang)            -> fenced code with its language
- *   latex Latex / Mermaid         -> $$math$$ / fenced mermaid
- *   latex embeds (YouTube, ...)   -> a link, or fenced code for an embed
- *                                    that is code, not a URL
- *   table                         -> a pipe table, first header row as header
- *   link block, Mention, Object   -> a note-link to the target's title
- *   bookmark block                -> [title](url)
- *   file blocks                   -> imported images and files
- *   tag                           -> tags
- *   isArchived / isFavorite       -> trashed (Anytype's Bin) / starred
- *   Task done                     -> a checkbox line on top, task type
- *   custom properties             -> a short list at the top of the note
- *   collections                   -> a folder named after the collection
- *   icon, cover                   -> dropped, with a warning
+ * Anytype importer: Any-Block v1 JSON (primary; entries use `/` or, from
+ * Windows, `\`; shape in anytype-heart `pb/protos/snapshot.proto`) or the
+ * lossy Markdown export. Toggles import folded: Anytype keeps the open state
+ * on the device only.
  */
 
 /* ------------------------------------------------------------------ */
@@ -143,7 +100,7 @@ function paletteName(color: string): string | null {
   return Object.hasOwn(ANYTYPE_COLOR, key) ? ANYTYPE_COLOR[key]! : null;
 }
 
-/** The callout type a colored Anytype callout lands on (docs/contrib/callouts.md). */
+/** The callout type a colored Anytype callout lands on. */
 const CALLOUT_BY_COLOR = new Map([
   ['Gray', 'note'], ['Yellow', 'idea'], ['Orange', 'warning'], ['Red', 'danger'], ['Pink', 'caution'],
   ['Purple', 'important'], ['Blue', 'info'], ['Teal', 'tip'], ['Green', 'success'],
@@ -1032,7 +989,7 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
     });
   }
 
-  for (const [key] of [...blobs]) {
+  for (const [key] of blobs) {
     if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
   }
 
@@ -1106,11 +1063,10 @@ function fileObjectOf(d: Json, root: string): FileObject {
 const MD_SYSTEM_KEYS = new Set(['Object type', 'Backlinks', 'Links', 'Created by', 'Last modified by', 'Last opened date', 'id', 'Creation date', 'Last modified date', 'Tag', 'Done', 'Cover image or color', 'Description', 'Name', 'Emoji', 'Image', 'Source']);
 
 /**
- * Anytype ends every block with three spaces and puts no blank line between
- * blocks, so a run of them reads as one paragraph with hard breaks. Each
- * block end becomes a blank line, except between the items of one list and
- * the rows of one table. A child block it indents by four spaces under a
- * block that is not a list item would read as code, so it is outdented.
+ * Anytype ends every block with three spaces and no blank line, so a run of
+ * blocks reads as one paragraph with hard breaks. Each block end becomes a
+ * blank line, except inside one list or table. A child it indents by four
+ * spaces under a non-list block would read as code, so it is outdented.
  */
 function anytypeBlocks(body: string): string {
   const out: string[] = [];
@@ -1189,7 +1145,7 @@ async function parseAnytypeMarkdown(entries: Map<string, JSZip.JSZipObject>, fil
   onProgress?.(i18n.t('importLog:shared.buildingNotes'));
   const counts = newCounts();
   const notes: ImportedNote[] = [];
-  // A file a page links to gets a fixed-width key (fileRefs.ts, beta #152).
+  // A file a page links to gets a fixed-width key (fileRefs.ts).
   const files = new Map([...entries].filter(([path]) => !/\.md$/i.test(path) && !path.startsWith('schemas/')));
   const resolve = fileResolver(files.keys());
   const keys = new FileKeys('atfile');

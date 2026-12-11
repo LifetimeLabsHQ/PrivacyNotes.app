@@ -654,6 +654,8 @@
     "appLockOff": "Lås appen är avstängt - slå på det i <tab>fliken Lås</tab> så att låsskärmen visas när appen öppnas.",
     "biometricWarningTitle": "Inaktivera biometrisk upplåsning för verkligt skydd med nöd-PIN",
     "biometricWarningTitlePasscode": "Inaktivera biometrisk upplåsning för verkligt skydd med nödlösenkod",
+    "biometricEnableTitle": "Biometrisk upplåsning kringgår din nöd-PIN",
+    "biometricEnableTitlePasscode": "Biometrisk upplåsning kringgår din nödlösenkod",
     "biometricWarning": "Med biometrisk upplåsning på kan någon rikta din enhet mot ditt ansikte eller trycka dit ditt finger för att låsa upp PrivacyNotes utan att någonsin nå din nöd-PIN.",
     "biometricWarningPasscode": "Med biometrisk upplåsning på kan någon rikta din enhet mot ditt ansikte eller trycka dit ditt finger för att låsa upp PrivacyNotes utan att någonsin nå din nödlösenkod.",
     "disableBiometrics": "Inaktivera biometri",

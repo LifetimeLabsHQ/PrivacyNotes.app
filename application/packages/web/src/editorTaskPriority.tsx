@@ -16,11 +16,10 @@ import {
 } from './taskPrioritySyntax';
 
 /**
- * Inline TipTap atom node for per-checkbox priority: `:p[1]`, `:p[2]`, `:p[3]`.
- *
- * Sibling of `TaskReminderNode` (`editorTaskReminder.tsx`): round-trips cleanly
- * through `tiptap-markdown`, travels with the task on drag, indent, copy/paste,
- * sync, and Markdown export, and renders as a clickable priority chip.
+ * Inline atom for per-checkbox priority: `:p[1]`, `:p[2]`, `:p[3]`. Like
+ * `TaskReminderNode` it round-trips through `tiptap-markdown`, travels with the
+ * task on drag, indent, copy/paste, sync and Markdown export, and renders as a
+ * clickable priority chip.
  */
 
 interface PriorityParseState {

@@ -43,6 +43,10 @@
   "configTitle": "Compilazione automatica PrivacyNotes",
   "configBody": "Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes > Impostazioni > Compilazione automatica sul telefono.",
   "biometricPromptReason": "Sblocca PrivacyNotes per compilare le tue credenziali",
+  "cxpExportAccountSub": "Accessi e passkey salvati",
+  "cxpExportTitle": "Esportare in {{app}}?",
+  "cxpExportBody": "Sblocca PrivacyNotes per inviare i tuoi accessi e le tue passkey salvati a {{app}} ({{packageName}}).",
+  "cxpExportAction": "Sblocca ed esporta",
   "wrongPasscodeRemaining_one": "Codice di sblocco errato - {{count}} tentativo rimasto",
   "wrongPinRemaining_one": "PIN errato - {{count}} tentativo rimasto"
 }

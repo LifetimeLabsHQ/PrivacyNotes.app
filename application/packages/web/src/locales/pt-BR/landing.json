@@ -531,7 +531,7 @@
     "usKicker": "Tudo isso em um só app, criptografado no seu dispositivo.",
     "usFreeBig": "grátis para sempre",
     "usProOnce": "uma vez, seu para sempre",
-    "usProLine": "Todos os dispositivos, até 6 espaços personalizáveis, 50 versões de cada nota, notas bloqueadas com PIN, análises de bem-estar e 1 GB de armazenamento (20x o gratuito). Mais espaço a partir de US$ {{price}} por ano, a única coisa que cobramos anualmente."
+    "usProLine": "Todos os dispositivos, até 6 espaços personalizáveis, 50 versões de cada nota, notas bloqueadas com PIN, análises de bem-estar, 1 GB de armazenamento (20x o gratuito) e arquivos de até 5 GB nos apps (2 GB na web). Mais espaço a partir de US$ {{price}} por ano, a única coisa que cobramos anualmente."
   },
   "extras": {
     "kicker": "E também",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "Sobre",
       "hotkeys": "Atalhos",
-      "rating": "Avaliação"
+      "rating": "Avaliar ou compartilhar"
     },
     "intro": "O <brand/> reúne suas notas, tarefas, senhas, diário, arquivos, calendário, contatos e marcadores em um só lugar, com controle de humor e medicação. Tudo é criptografado no seu dispositivo com uma chave criada a partir da sua frase de recuperação, e continua criptografado nos nossos servidores na <nowrap>Suíça</nowrap> e na UE. Funciona offline, e o app é open source.",
     "versionHeading": "Versão",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Retribuir",
-    "intro": "A maioria das pessoas nunca nos paga nada, e isso é intencional. Uma avaliação é um jeito bonito de dizer obrigado.",
+    "intro": "A maioria das pessoas nunca nos paga nada, e isso é intencional. Uma avaliação ou uma indicação a um amigo é um jeito bonito de dizer obrigado.",
     "outro": "Lemos todas as avaliações, e algumas palavras de quem usa o app todo dia são o que nos mantém firmes.",
+    "shareHeading": "Conte a um amigo",
+    "copyMessage": "Copiar mensagem",
+    "ratingsHeading": "Ou deixe uma avaliação",
     "descGithub": "Dê uma estrela no GitHub",
     "descAppStore": "Avalie o PrivacyNotes na App Store",
     "descPlay": "Avalie o PrivacyNotes no Google Play",

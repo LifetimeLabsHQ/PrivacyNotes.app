@@ -92,7 +92,7 @@
     "event": "Esdeveniment"
   },
   "vaultFilter": {
-    "label": "Filtra la caixa forta per tipus",
+    "label": "Filtra la Caixa forta per tipus",
     "all": "Tot",
     "logins": "Accessos",
     "passkeys": "Claus d'accés",
@@ -100,7 +100,10 @@
     "personas": "Personatges",
     "identities": "Identitats",
     "keys": "Claus",
-    "wifi": "Xarxes Wi-Fi"
+    "wifi": "Xarxes Wi-Fi",
+    "weak": "Contrasenyes febles",
+    "leaked": "Contrasenyes filtrades",
+    "reused": "Contrasenyes reutilitzades"
   },
   "journal": {
     "newEntry": "Entrada de diari nova"
@@ -124,7 +127,9 @@
     "placeholderVault": "Cerca a la caixa forta…",
     "placeholderNotes": "Cerca notes…",
     "placeholderEvents": "Cerca esdeveniments…",
-    "placeholderDrawings": "Cerca al llenç…"
+    "placeholderDrawings": "Cerca al llenç…",
+    "resultCount_other": "{{formatted}} resultats",
+    "resultCount_one": "{{formatted}} resultat"
   },
   "selection": {
     "countOf": "{{selected}} de {{total}} seleccionats",
@@ -561,6 +566,7 @@
     "statAvgSpeed": "Velocitat mitjana",
     "statMax": "Màx. {{value}}",
     "statAscentDescent": "Ascens / Descens",
+    "statHeartRate": "Freqüència cardíaca",
     "statPower": "Potència",
     "statPowerCadence": "Potència · Cadència",
     "statCadence": "Cadència",

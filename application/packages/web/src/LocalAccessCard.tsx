@@ -1,15 +1,7 @@
 /**
- * Settings > CLI local desktop access card (GitHub #1035).
- *
- * Manages per-computer sealed settings (`bridgeStore.ts`), scope (Agent folder
- * locked in, notes outside folders, extra folders, or all notes), per-action
- * switches (Read, Add notes, Organize, Pictures, Edit notes, Move to trash),
- * the three plain safety lines, the tray hint, and the newest 50 activity rows.
- *
- * Shown only when `localAccessShown()` and never in demo mode (L12, L16).
- * Works on local-only vaults without needing a server connection.
- *
- * Spec: docs/internal/specs/cli-local-access.md (sections 5.1, 5.7, 6)
+ * Settings > CLI local desktop access card: per-computer sealed settings
+ * (`bridgeStore.ts`), scope, per-action switches and the newest 50 activity
+ * rows. Shown only when `localAccessShown()`, never in demo mode.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +72,8 @@ export interface LocalAccessCardProps {
   };
   cli?: ReturnType<typeof useCliInstall>;
   onOpenSystem?: () => void;
+  /** Reports whether local access is currently enabled on this computer. */
+  onEnabledChange?: (enabled: boolean) => void;
 }
 
 const METHOD_LABEL: Record<string, string> = {
@@ -113,6 +107,7 @@ export function LocalAccessCard({
   bridgeState,
   cli,
   onOpenSystem,
+  onEnabledChange,
 }: LocalAccessCardProps) {
   const { t } = useTranslation('shell');
   const unlocked = proUnlocked(isPro);
@@ -143,6 +138,10 @@ export function LocalAccessCard({
     () => effectiveBridgeSettings(stored, settings.folders),
     [stored, settings.folders],
   );
+
+  useEffect(() => {
+    onEnabledChange?.(effective.on);
+  }, [effective.on, onEnabledChange]);
 
   const noteTitles = useMemo(() => {
     const map = new Map<string, string>();
@@ -249,7 +248,7 @@ export function LocalAccessCard({
   const recentLog = capBridgeLog(log, BRIDGE_UI_LOG_LIMIT, BRIDGE_UI_LOG_WRITE_SHARE);
 
   return (
-    <section className="mx-auto max-w-3xl space-y-4 rounded-xl border border-divider bg-surface-2 p-4">
+    <section className="mx-auto min-w-0 max-w-3xl space-y-4 rounded-xl border border-divider bg-surface-2 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <IconTile><Laptop /></IconTile>
         <div className="min-w-0 flex-1 space-y-1">

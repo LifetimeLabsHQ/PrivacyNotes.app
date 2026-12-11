@@ -10,38 +10,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:simplenote.${key}`, options);
 
 /**
- * Simplenote import adapter.
- *
- * Reads the official Simplenote export (.zip from Settings > Export).
- * The zip contains:
- *   source/notes.json  - authoritative JSON with all metadata
- *   *.txt              - flat text mirrors of active notes (ignored)
- *   trash/*.txt        - flat text mirrors of trashed notes (ignored)
- *
- * notes.json schema:
- *   {
- *     activeNotes:  [ NoteObject, … ],
- *     trashedNotes: [ NoteObject, … ]
- *   }
- *
- * NoteObject (active):
- *   id:                 string (UUID)
- *   content:            string (first line is displayed as title in the app)
- *   creationDate:       string (ISO 8601)
- *   lastModified:       string (ISO 8601)
- *   pinned:             boolean
- *   markdown:           boolean (per-note markdown toggle)
- *   tags:               string[]
- *   collaboratorEmails: string[] (shared-with addresses)
- *
- * Trashed notes have the same core fields but may lack pinned/markdown/
- * collaboratorEmails (stripped on trash in some export versions).
- *
- * Title extraction: Simplenote has no separate title field - the first
- * line of `content` serves as the visible title in their UI. We split on
- * the first newline: line 1 → title, remainder → body. This matches what
- * the user saw in Simplenote and gives PrivacyNotes a real title field
- * rather than relying on first-line derivation for every note.
+ * Simplenote import adapter for the official export .zip. `source/notes.json` ({ activeNotes,
+ * trashedNotes }) is the authority; the flat .txt mirrors are ignored. Trashed notes may lack
+ * pinned, markdown and collaboratorEmails. Simplenote has no title field: the first line of
+ * `content` is the title and the rest the body, so every note gets a real title.
  */
 
 interface SnNote {
@@ -136,21 +108,12 @@ const simplenoteImporterBase: Importer = {
       if (isMarkdown) markdownCount++;
       if (collabs.length > 0) collaboratorCount++;
 
-      // Simplenote is a plain-text editor - every \n is a real line
-      // break the user sees. TipTap's markdown parser collapses single
-      // \n into spaces (only \n\n creates paragraph breaks). Insert
-      // <br> tags for single newlines so tiptap-markdown (html: true)
-      // creates hardBreak nodes within the same paragraph - giving
-      // tight line spacing that matches Simplenote's rendering.
-      // Double+ newlines (paragraph breaks) are left untouched.
-      // Skip lines that start markdown block syntax (lists, headings,
-      // blockquotes, code fences) - <br> before those breaks parsing.
-      // A fence is left as it is (a <br> there is shown as text), and so is
-      // a table: a <br> at the end of a row joins it to the next one. The end
-      // of a prose part is followed by a fence or by nothing, and a break at
-      // its very start is the blank line after a fence, so no <br> at either
-      // (beta #199 item 1). Inline code holds no line break, so it is not cut
-      // out: a line that starts with one keeps the <br> before it.
+      // Simplenote is plain text: every \n is a real line break, but TipTap's markdown
+      // parser collapses a single \n into a space. A <br> per single newline (a hardBreak in
+      // tiptap-markdown, html: true) keeps the tight spacing; paragraph breaks are untouched.
+      // Lines that start block syntax (lists, headings, quotes), fences and tables get none: a
+      // <br> breaks parsing or shows as text. A prose part's start (the blank line after a fence)
+      // and end (a fence or nothing) get none either. A line starting with inline code keeps its <br>.
       const hardBroken = mapOutsideFences(rawBody, (prose) => prose.replace(
         /(?<!\n)\n(?!\n)/g,
         (_, offset: number) => {

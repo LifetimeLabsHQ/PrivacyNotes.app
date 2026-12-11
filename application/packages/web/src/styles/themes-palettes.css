@@ -1,0 +1,276 @@
+@layer utilities {
+  /* ------------------------------------------------------------------
+ * Color theme custom properties.
+ *
+ * Values are space-separated RGB channels (e.g. "30 64 175") so
+ * Tailwind's /opacity shorthand works: bg-accent/10 compiles to
+ * rgb(var(--pn-accent) / 0.1).
+ *
+ * surface-0/1/2 = sidebar / notes list / editor (darkest→lightest
+ * in dark mode, reversed in light). Used by BOTH light and dark -
+ * the dark: Tailwind prefix is NOT needed for surface classes.
+ *
+ * track = the recessed well behind inset controls (segmented control
+ * tracks, search fields, inputs). It is NOT surface-0: each theme's
+ * surface ramp has its own steepness, so the well needs its own value
+ * to read as recessed without turning into a slab. Never reach for a
+ * raw neutral here - that is what broke the cream theme.
+ *
+ * Light/dark axis: Tailwind `darkMode: 'class'` (toggles `dark`).
+ * Color themes: `theme-<name>` class on <html>.
+ * ------------------------------------------------------------------ */
+
+  /* The writing area: the editor pane's ground. A theme code's `paper` sets
+     it; without one it is the background. */
+  :root {
+    --pn-paper: var(--pn-surface-2);
+  }
+
+  /* === Default light: neutral white ================================= */
+  :root {
+    /* The wordmark's "Notes" half, and the ONLY thing that reads it. It exists
+       because the mark must never inherit a muted paragraph color: on a
+       --pn-text-soft paragraph the blue half stayed full strength while the
+       ink half went grey, and the mark came apart. Every theme moves it with
+       --pn-text; `.pn-washi` (LandingPage.tsx) points it at the washi ink. */
+    --brand-ink: rgb(var(--pn-text));
+    --pn-accent: 30 64 175;
+    --pn-accent-hover: 30 58 138;
+    /* A filled control with white content. Light palettes fill with the
+       accent itself; dark palettes set a deeper blue, because a light accent
+       that reads well as text is too light under white. */
+    --pn-accent-fill: var(--pn-accent);
+    --pn-accent-fill-hover: var(--pn-accent-hover);
+    /* Status text. One step darker than the usual 600 shades, because those
+       fall under 4.5:1 on the Cream and Slate sidebars. */
+    --pn-danger: 193 0 7; /* #C10007 - red-700 */
+    --pn-warning: 151 60 0; /* #973C00 - amber-800 */
+    --pn-success: 0 96 69; /* #006045 - emerald-800 */
+    --pn-surface-0: 245 245 245; /* #F5F5F5 - sidebar */
+    --pn-surface-1: 250 250 249; /* #FAFAF9 - list */
+    --pn-surface-2: 255 255 255; /* #FFFFFF - editor */
+    --pn-divider: 229 229 229; /* #E5E5E5 */
+    --pn-track: 245 245 245;
+    --pn-text-soft: 64 64 64; /* #404040 - secondary text */
+    --pn-text: 10 10 10; /* #0A0A0A */
+    --pn-text-muted: 106 106 106; /* #6A6A6A */
+    /* The Pro rocket, LIGHT default. Burnt amber, and every light theme
+       inherits it: gold is a light colour, so it needs a dark ground.
+       Measured on white gold is 1.63:1 and on slate 1.24:1, which is
+       invisible, not subtle. Burnt amber is 5.02:1 on white, 3.83:1 on
+       slate's sidebar and 3.18:1 on warm-cream's, so it clears 3:1 on
+       every light ground. It replaced bronze #9C6B1F, which cleared the
+       first two but not warm-cream (2.93:1) and, being far less
+       saturated, read as brown rather than as a metal at 11px. Dark
+       themes take gold from the :root.dark block below. */
+    --pn-pro: 180 83 9; /* #B45309 - burnt amber */
+    /* The ink of a folder or tag with no color of its own (`text-label`) and
+       of the Jump to hover: the accent, in every palette, as resolveTheme
+       gives a code without `label=`. A custom theme sets its own value. */
+    --pn-label: var(--pn-accent);
+    /* Folder and tag colors, keyed to MODE like the Pro mark: every light theme
+       shares these. `ink` draws a glyph on any surface (3:1 or better, gray
+       on the cream sidebar the worst at 4.43); `tint` is an open note's background, light
+       enough that body and secondary text keep 4.5:1 and dates 3:1 on every
+       theme. */
+    --pn-label-gray-ink: #5a6168;
+    --pn-label-red-ink: #ba1c1c;
+    --pn-label-orange-ink: #c24700;
+    --pn-label-yellow-ink: #986500;
+    --pn-label-green-ink: #206d2f;
+    --pn-label-teal-ink: #096878;
+    --pn-label-blue-ink: #1661a7;
+    --pn-label-purple-ink: #653ae6;
+    --pn-label-pink-ink: #b52356;
+    --pn-label-lime-ink: #4d7c0f;
+    --pn-label-indigo-ink: #3b4cc0;
+    --pn-label-grape-ink: #8e2aa8;
+    --pn-label-gray-tint: rgb(134 142 150 / 0.18);
+    --pn-label-red-tint: rgb(255 107 107 / 0.18);
+    --pn-label-orange-tint: rgb(255 146 43 / 0.18);
+    --pn-label-yellow-tint: rgb(250 204 21 / 0.18);
+    --pn-label-green-tint: rgb(46 184 82 / 0.18);
+    --pn-label-teal-tint: rgb(12 184 192 / 0.18);
+    --pn-label-blue-tint: rgb(51 154 240 / 0.18);
+    --pn-label-purple-tint: rgb(151 117 250 / 0.18);
+    --pn-label-pink-tint: rgb(240 101 149 / 0.18);
+    --pn-label-lime-tint: rgb(164 222 34 / 0.18);
+    --pn-label-indigo-tint: rgb(92 124 250 / 0.18);
+    --pn-label-grape-tint: rgb(204 93 232 / 0.18);
+  }
+
+  /* === Default dark: warm-charcoal =================================== */
+  :root.dark {
+    /* Gold, and every dark theme inherits it: 11.17:1 on this sidebar and
+       9.85:1 on the editor, against burnt amber's 3.62 and 3.20. The pair is
+       keyed to MODE, not to a theme id, so a new palette is right by
+       default and only needs a --pn-pro line if it is unusually light or
+       dark for its mode. */
+    --pn-pro: 245 197 24; /* #F5C518 - gold */
+    /* Folder and tag colors for every dark theme. A tint lightens a dark
+       surface, so it is weaker here, and yellow/lime the weakest so dates
+       and body text keep their contrast floors on Soft dark. */
+    --pn-label-gray-ink: #8e969d;
+    --pn-label-red-ink: #ea7171;
+    --pn-label-orange-ink: #f46d24;
+    --pn-label-yellow-ink: #fab005;
+    --pn-label-green-ink: #33aa49;
+    --pn-label-teal-ink: #0fa4bc;
+    --pn-label-blue-ink: #469ae7;
+    --pn-label-purple-ink: #a085f0;
+    --pn-label-pink-ink: #e36f98;
+    --pn-label-lime-ink: #82c91e;
+    --pn-label-indigo-ink: #7c8ff5;
+    --pn-label-grape-ink: #d67bf0;
+    --pn-label-gray-tint: rgb(134 142 150 / 0.15);
+    --pn-label-red-tint: rgb(255 107 107 / 0.15);
+    --pn-label-orange-tint: rgb(255 146 43 / 0.15);
+    --pn-label-yellow-tint: rgb(250 204 21 / 0.13);
+    --pn-label-green-tint: rgb(46 184 82 / 0.15);
+    --pn-label-teal-tint: rgb(12 184 192 / 0.15);
+    --pn-label-blue-tint: rgb(51 154 240 / 0.15);
+    --pn-label-purple-tint: rgb(151 117 250 / 0.15);
+    --pn-label-pink-tint: rgb(240 101 149 / 0.15);
+    --pn-label-lime-tint: rgb(164 222 34 / 0.13);
+    --pn-label-indigo-tint: rgb(92 124 250 / 0.15);
+    --pn-label-grape-tint: rgb(204 93 232 / 0.15);
+    --pn-accent: 74 144 217;
+    --pn-accent-hover: 116 170 226; /* #74AAE2 - lighter, so link hover and text-accent-strong keep 4.5:1, on a tint too */
+    --pn-accent-fill: 61 120 180; /* #3D78B4 */
+    --pn-accent-fill-hover: 52 103 155; /* #34679B */
+    --pn-danger: 255 100 103; /* #FF6467 - red-400 */
+    --pn-warning: 255 185 0; /* #FFB900 - amber-400 */
+    --pn-success: 0 212 146; /* #00D492 - emerald-400 */
+    --pn-surface-0: 23 21 20; /* #171514 - sidebar */
+    --pn-surface-1: 29 27 25; /* #1D1B19 - list */
+    --pn-surface-2: 35 33 30; /* #23211E - editor */
+    --pn-divider: 48 45 41; /* #302D29 */
+    --pn-track: 26 24 22; /* #1A1816 - recessed well */
+    --pn-text-soft: 189 182 172; /* #BDB6AC - secondary text */
+    --pn-text: 217 212 204; /* #D9D4CC */
+    --pn-text-muted: 149 142 132; /* #958E84 */
+  }
+
+  /* === Light: warm-cream (parchment) ================================ */
+  :root:not(.dark).theme-warm-cream {
+    --pn-danger: 184 0 7; /* #B80007 - the shared red is 4.53:1 on this sidebar; this is 4.87 */
+    --pn-accent: 24 64 177; /* #1840B1 */
+    --pn-accent-hover: 30 58 138; /* #1E3A8A */
+    --pn-surface-0: 225 216 196; /* #E1D8C4 - sidebar */
+    --pn-surface-1: 228 220 202; /* #E4DCCA - list */
+    --pn-surface-2: 240 235 222; /* #F0EBDE - editor */
+    --pn-divider: 203 193 168; /* #CBC1A8 */
+    --pn-track: 220 211 191; /* #DCD3BF - recessed well */
+    --pn-text-soft: 87 75 56; /* #574B38 - secondary text */
+    --pn-text: 45 36 22; /* #2D2416 */
+    --pn-text-muted: 100 89 68; /* #645944 */
+  }
+
+  /* === Light: slate (blue-gray + indigo) ============================== */
+  :root:not(.dark).theme-slate {
+    --pn-accent: 67 56 202; /* #4338CA - indigo */
+    --pn-accent-hover: 55 48 163; /* #3730A3 */
+    --pn-surface-0: 221 225 232; /* #DDE1E8 - sidebar */
+    --pn-surface-1: 233 236 241; /* #E9ECF1 - list */
+    --pn-surface-2: 240 242 245; /* #F0F2F5 - editor */
+    --pn-divider: 192 198 209; /* #C0C6D1 */
+    --pn-track: 226 230 237; /* #E2E6ED - recessed well */
+    --pn-text-soft: 61 67 86; /* #3D4356 - secondary text */
+    --pn-text: 18 21 36; /* #121524 */
+    --pn-text-muted: 89 94 113; /* #595E71 */
+  }
+
+  /* === Dark: soft-dark =============================================== */
+  :root.dark.theme-soft-dark {
+    --pn-accent: 137 183 230; /* #89B7E6 */
+    --pn-accent-hover: 158 196 235; /* #9EC4EB */
+    --pn-accent-fill: 61 120 180; /* #3D78B4 */
+    --pn-accent-fill-hover: 52 103 155; /* #34679B */
+    --pn-surface-0: 28 31 38; /* #1C1F26 */
+    --pn-surface-1: 34 38 46; /* #22262E */
+    --pn-surface-2: 40 45 54; /* #282D36 */
+    --pn-divider: 54 60 72; /* #363C48 */
+    --pn-track: 24 27 33; /* #181B21 - recessed well */
+    --pn-text-soft: 166 174 189; /* #A6AEBD - secondary text */
+    --pn-text: 205 211 222; /* #CDD3DE */
+    --pn-text-muted: 146 154 170; /* #929AAA */
+  }
+
+  /* === Dark: navy-depths ============================================= */
+  :root.dark.theme-navy-depths {
+    --pn-accent: 131 164 248; /* #83A4F8 */
+    --pn-accent-hover: 153 180 249; /* #99B4F9 */
+    --pn-accent-fill: 68 111 221; /* #446FDD */
+    --pn-accent-fill-hover: 58 95 190; /* #3A5FBE */
+    --pn-surface-0: 13 19 33; /* #0D1321 */
+    --pn-surface-1: 18 26 46; /* #121A2E */
+    --pn-surface-2: 22 31 53; /* #161F35 */
+    --pn-divider: 30 42 69; /* #1E2A45 */
+    --pn-track: 10 15 27; /* #0A0F1B - recessed well */
+    --pn-text-soft: 174 183 201; /* #AEB7C9 - secondary text */
+    --pn-text: 212 218 231; /* #D4DAE7 */
+    --pn-text-muted: 136 146 168; /* #8892A8 */
+  }
+
+  /* === Light: sage (green tint + forest accent) ===================== */
+  :root:not(.dark).theme-sage {
+    --pn-accent: 43 106 77; /* #2B6A4D - forest green */
+    --pn-accent-hover: 31 83 59; /* #1F533B */
+    --pn-surface-0: 225 231 222; /* #E1E7DE - sidebar */
+    --pn-surface-1: 235 240 232; /* #EBF0E8 - list */
+    --pn-surface-2: 246 248 243; /* #F6F8F3 - editor */
+    --pn-divider: 204 214 199; /* #CCD6C7 */
+    --pn-track: 228 234 224; /* #E4EAE0 - recessed well */
+    --pn-text-soft: 56 70 59; /* #38463B - secondary text */
+    --pn-text: 23 32 26; /* #17201A */
+    --pn-text-muted: 85 102 90; /* #55665A */
+  }
+
+  /* === Dark: OLED (true black) ======================================== */
+  /* Every surface is black, so a pixel that shows no content is off on an
+     OLED screen; the panes are told apart by their dividers. The search
+     field and other wells keep a near-black of their own, because a well
+     computed from black would be black too. The accent is the brand blue,
+     inherited with its fill from :root.dark. */
+  :root.dark.theme-oled {
+    --pn-surface-0: 0 0 0; /* #000000 - sidebar */
+    --pn-surface-1: 0 0 0; /* #000000 - list */
+    --pn-surface-2: 0 0 0; /* #000000 - editor */
+    --pn-divider: 38 38 38; /* #262626 */
+    --pn-track: 22 22 22; /* #161616 - recessed well */
+    --pn-text-soft: 189 189 189; /* #BDBDBD - secondary text */
+    --pn-text: 232 232 232; /* #E8E8E8 */
+    --pn-text-muted: 143 143 143; /* #8F8F8F */
+  }
+  /* The search fields paint a surface color, black here, so they take the
+     well instead. */
+  :root.dark.theme-oled .pn-search-well {
+    background-color: rgb(var(--pn-track));
+  }
+
+  /* Muted text on a tinted background (a selected row, the active sidebar
+     item) reads at the soft level: the tint lifts the background toward the
+     muted color and takes it under 4.5:1. The element that paints the tint
+     carries pn-on-tint. */
+  .pn-on-tint .text-pn-muted {
+    color: rgb(var(--pn-text-soft));
+  }
+  /* A count on the strongest tint (the active sidebar item) still falls just
+     short at the soft level; a short number takes the full text color. */
+  .pn-on-tint .text-pn-muted.tabular-nums {
+    color: rgb(var(--pn-text));
+  }
+
+  /* The gold rating star (RatingStar.tsx). The gold measures
+     1.7:1 on white, so a light palette keeps the fill and draws an amber-700
+     edge, 5:1 on white. A dark palette shows the plain fill. */
+  :root:not(.dark) .pn-rating-star {
+    overflow: visible;
+  }
+  :root:not(.dark) .pn-rating-star path {
+    stroke: #bb4d00;
+    stroke-width: 1px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+}

@@ -4,19 +4,9 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 /**
  * The comparison Note history draws between a saved version and the current
- * note. It works on the two parsed documents, never on the markdown, so a
- * reader sees the note as the editor shows it and the syntax never shows up
- * as a change.
- *
- * Top-level blocks are matched first, by their whole structure. A removed
- * block and an added block at the same place are compared word by word when
- * they share enough text, and are shown as one removed and one added block
- * when they do not. Two blocks with the same words but a different shape (a
- * bold word, a paragraph made a heading, a note-link that points elsewhere)
- * are marked as a formatting change, never as replaced words.
- *
- * Each side gets its own decorations: removed text on the older version,
- * added text on the current note. Nothing is inserted into either document.
+ * note, on the parsed documents, never the markdown, so syntax never shows
+ * as a change. Same words in a different shape (a bold word, a heading) are
+ * a formatting change, not replaced words.
  */
 
 export type NoteDiff = {

@@ -1,15 +1,7 @@
 /**
- * Phone Autofill & Passkeys lifecycle, local encrypted copy refresh, and
- * hardware-bound wrap orchestration (iOS + Android).
- *
- * Security invariants:
- * - Raw `localDataKey` and `fillAppSubkey` NEVER cross Tauri IPC. JS derives
- *   `fillAppSubkey = HKDF(localDataKey, "privacynotes-phone-fill-app-key-v1")`
- *   and seals/opens `app.wrap` using the hardware-derived secret `D_app`
- *   returned by `fill_device_derive`.
- * - Never imported from `pin.ts` so desktop AboutWindow / NinjaWindow bundles
- *   never pull `fill_*` commands into their module graph.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 3 & 4.1)
+ * Raw `localDataKey` and `fillAppSubkey` never cross Tauri IPC: JS derives the
+ * subkey and seals/opens `app.wrap` with `D_app` from `fill_device_derive`.
+ * Never imported from `pin.ts` (keeps `fill_*` out of AboutWindow bundles).
  */
 import { isAppBoundLogin, type LoginCopyEntry } from '@notes/shared/extension';
 import { bytesToBase64, base64ToBytes, phraseToSeed } from '@notes/shared';
@@ -241,7 +233,7 @@ export function buildQuickTypeIdentities(
           username: entry.username,
         });
       }
-      // Built-in 2FA codes are free on every tier (owner 2026-12-05).
+      // Built-in 2FA codes are free on every tier.
       if (entry.totp.trim()) {
         out.push({
           kind: 'totp',
@@ -994,13 +986,10 @@ export async function suspendPhoneAutofillForPhraseChange(account: string): Prom
 }
 
 /**
- * Clears Phone autofill state on this device.
- * - `mode: 'all'` wipes everything including `VaultInbox/`. Pass `drainFirst`
- *   on voluntary disable, voluntary sign-out, or local PIN removal.
- * - `mode: 'keep-outbox'` wipes fill copy, wraps, and QuickType while keeping
- *   `VaultInbox/` (forced sign-out with `keepUnsyncedNotes`).
- * Backed by `privacynotes.phoneFillClearPending` so background/locked failures
- * retry before any vault opens on next launch.
+ * Clears Phone autofill state. `mode: 'all'` also wipes `VaultInbox/` (pass
+ * `drainFirst` on voluntary disable, sign-out or local PIN removal);
+ * 'keep-outbox' keeps it (forced sign-out with `keepUnsyncedNotes`). Failures
+ * retry via `privacynotes.phoneFillClearPending` before any vault opens.
  */
 export async function clearPhoneAutofill(opts: {
   mode: PhoneFillClearMode;

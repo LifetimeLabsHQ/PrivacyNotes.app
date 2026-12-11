@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Importar",
     "downloads": "Transferências",
-    "rate": "Avaliar",
     "markdown": "Markdown",
     "markdownTip": "Não encriptado",
     "bookmarks": "Marcadores",
@@ -327,6 +326,8 @@
     "aboveList": "Acima da lista",
     "chipIcon": "Ícone",
     "chipLongPreview": "Pré-visualização longa",
+    "chipCover": "Capa",
+    "chipLargeCover": "Capa grande",
     "chipSize": "Tamanho do ficheiro",
     "chipTags": "Pasta e etiquetas",
     "chipStatus": "Ícones de estado",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON à saída",
     "chipMcp": "MCP para apps de IA",
     "factAddTitle": "Só adiciona",
-    "factAddSub": "O comando não consegue abrir, alterar nem eliminar as tuas notas",
+    "factCloudAddTitle": "A caixa de entrada na nuvem só adiciona",
+    "factAddSub": "Para ler ou editar, ativa o acesso local abaixo",
     "factEncTitle": "Encriptado no teu computador",
     "factEncSub": "Como todas as notas do teu cofre",
     "tagline": "Do teu terminal para todos os dispositivos",
@@ -1253,7 +1255,12 @@
     "stepSave": "Guardar a tua primeira nota",
     "mcpTitle": "Usa-o a partir de uma app de IA",
     "mcpGuide": "Guia de configuração do MCP",
-    "mcpHint": "Adiciona isto aos servidores MCP de uma app de IA. Ela passa a poder guardar notas a partir de qualquer chat, pela mesma ligação.",
+    "mcpHint": "Adiciona isto aos servidores MCP de uma app de IA para que possa guardar notas, ou lê-las e geri-las quando o acesso local estiver ligado.",
+    "aiSetupTitle": "Não sabes por onde começar? Deixa a tua IA configurar isto.",
+    "aiSetupSub": "Copia este prompt e cola-o na tua app de IA ou no teu agente de programação. Ele lê a nossa documentação e guia-te em cada passo - ou configura tudo por ti.",
+    "aiSetupCopy": "Copiar prompt de configuração",
+    "aiSetupPreview": "Pré-visualizar prompt",
+    "aiSetupPrivacy": "Sem ID da conta, nomes de pastas nem caminhos pessoais",
     "statusConnected_other": "{{count}} computadores ligados",
     "statusNone": "Ainda não ligado",
     "whereHeading": "Para onde vão as notas",
@@ -1509,6 +1516,10 @@
       },
       "storage": {
         "help": "O teu anel de armazenamento encriptado, com recontagem"
+      },
+      "vaultScore": {
+        "name": "Pontuação do Cofre",
+        "help": "Quão fortes são as tuas palavras-passe guardadas, numa escala até 100"
       }
     },
     "empty": {
@@ -1530,6 +1541,12 @@
       "birthdays": "Nenhum aniversário nos próximos 30 dias",
       "tracker": "Ainda nada registado",
       "milestone": "Todos os marcos alcançados"
+    },
+    "vaultScore": {
+      "empty": "Ainda não há palavras-passe guardadas",
+      "leaked": "Expostas",
+      "reused": "Reutilizadas",
+      "aria": "Pontuação do Cofre {{score}} em 100. Abrir o Cofre"
     },
     "headerTasks_one": "{{formatted}} tarefa por fazer",
     "headerEvents_one": "{{formatted}} evento hoje"

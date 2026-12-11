@@ -2,7 +2,6 @@
  * What travels between the background and the fill script in a page. A
  * report and a result carry codes and counts, never a value of the page or
  * of the login.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.2, 3.3 and 5)
  */
 
 /** What a frame can do for a login right now. */

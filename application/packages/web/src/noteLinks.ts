@@ -1,39 +1,15 @@
 /**
- * The `[[note-link]]` syntax, in one place: what a target may contain, how a
- * target resolves to a note, and how a rename carries every link with it.
- *
- * A note-link stores its target as the target note's TITLE, not its id,
- * because the title is the portable form: `[[Some note]]` is what an Obsidian
- * vault writes, what our markdown export prints, and what a markdown folder
- * holds on disk. Storing ids instead would break that round trip with every
- * other app, so a rename rewrites the links rather than the format (#238).
- *
- * Three call sites share this module and MUST stay in agreement, because the
- * failure when they drift is a link that looks right and goes nowhere:
- *   - the importers write targets with `noteLinkTarget`;
- *   - navigation resolves a target to a note with `noteLinkKey`;
- *   - a rename moves the links with `retargetNoteLinks`, which matches with
- *     that same key, so it moves exactly the links a click would have followed.
- *
- * A target can also name a HEADING in its note, `[[Note#Heading]]`, or in the
- * note that holds the link, `[[#Heading]]`: the Obsidian form, which the
- * parse rules already accept. `parseNoteLinkTarget` splits the two parts.
- *
- * Pure: no DOM, no I/O, one string in and one string out. `useNoteEditing.ts`
- * owns the rename call site and the rules about WHICH notes are rewritten.
- * The edge cases are pinned by `tests/noteLinks.test.ts`.
+ * The `[[note-link]]` syntax. A target is the note's TITLE, not its id: the
+ * portable form Obsidian writes and our export prints. Importers
+ * (`noteLinkTarget`), navigation (`noteLinkKey`) and rename (`retargetNoteLinks`,
+ * same key) must agree or a link goes nowhere.
  */
 
 /**
- * What counts as a note-link. Mirrors the paste rule in `NoteLink.tsx`, and
- * the two must agree: a shape the editor turns into a link but this pass does
- * not recognise is a link that silently stops following its target.
- *
- * The last branch is no link: it steps over a `[[` that opens none, up to the
- * next `]`, because a link opening at a later bracket before that `]` would
- * fail the same way. Without it a long run of `[` was rescanned from every
- * bracket (external report, 2026-10-24, bug report 23.1). A match from it has
- * no groups, and the loops below skip it.
+ * What counts as a note-link. Mirrors the paste rule in `NoteLink.tsx`; the
+ * two must agree or a link silently stops following its target. The last
+ * branch is no link: it steps over a `[[` that opens none, up to the next
+ * `]`, so a long run of `[` is not rescanned. Its match has no groups.
  */
 const NOTE_LINK_RE = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]|\[\[[^\]|][^\]]*/g;
 
@@ -45,11 +21,9 @@ const NOTE_LINK_RE = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]|\[\[[^\]|][^\]]*/g;
 export const SUGGESTED_LINK_MARKER = '<!--suggested-->';
 
 /**
- * Regions markdown treats as code, where `[[x]]` is literal text the editor
- * never renders as a link. Rewriting inside one would edit the user's content.
- * Same set and same reasoning as `linkify.ts`, including its known gap: an
- * INDENTED code block is not detected, because four spaces after a list item
- * is list continuation rather than code.
+ * Regions markdown treats as code, where `[[x]]` is literal text; rewriting
+ * inside one would edit the user's content. Same set as `linkify.ts`,
+ * including its gap: an INDENTED code block is not detected.
  */
 const CODE_RE: RegExp[] = [
   /```[\s\S]*?```/g,
@@ -58,50 +32,29 @@ const CODE_RE: RegExp[] = [
 ];
 
 /**
- * Turn a note title into a target that survives `[[...]]`.
- *
- * Every importer that writes a note-link runs its target through this. A title
- * really can hold a pipe ("Recipes | 2024" is an ordinary Evernote title), and
- * writing it raw produces `[[Recipes | 2024]]`, which the editor parses as a
- * link to "Recipes" displayed as "2024" - wrong target AND wrong text.
- *
- * The sanitized target no longer equals the note's title, which is why
- * `noteLinkKey` exists: resolution compares the two through the same rule, so
- * the link still finds its note and the note keeps the title the user gave it.
- * Change one of these two functions and you must change the other.
+ * Turn a note title into a target that survives `[[...]]`: a pipe in
+ * "Recipes | 2024" would parse as a link to "Recipes" shown as "2024".
+ * The result no longer equals the title, so `noteLinkKey` compares both
+ * through the same rule; change one function and you must change the other.
  */
 export function noteLinkTarget(title: string): string {
   return title.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
- * The key a target and a title are compared on. Case-insensitive, because
- * `[[recipes]]` has always found the note titled "Recipes", and through
+ * The key a target and a title are compared on: case-insensitive, through
  * `noteLinkTarget` so a title the syntax cannot hold still resolves.
- *
- * Callers match on the exact title FIRST and fall back to this, so a note
- * whose real title is written out beats a near-miss.
+ * Callers match the exact title FIRST, so a real title beats a near-miss.
  */
 export function noteLinkKey(value: string): string {
   return noteLinkTarget(value).toLowerCase();
 }
 
 /**
- * Every live note a `[[link]]` could mean, in the order they were given.
- *
- * It returns a list rather than a note because the resolver must not choose
- * between two notes that carry the same title. It used to take the first
- * match from a newest-first list, and an import is how a stranger gets a
- * note into somebody's account: imported notes keep the timestamp their file
- * declares, and the starter notes ship fixed, published titles that link to
- * one another. No sort order fixes that, because every field the choice
- * could rank on comes out of the same file. The caller discloses the
- * ambiguity instead, which is the answer the rename path already gives to
- * the same question.
- *
- * The two passes are the ones the resolver always ran: the exact title
- * first, so a note whose real title is written out beats a near-miss, then
- * the key, so a title the syntax cannot hold verbatim still resolves.
+ * Every live note a `[[link]]` could mean, exact title first, then the key.
+ * A list, not a note: two notes with one title cannot be ranked safely,
+ * because an import controls every field a ranking could use. The caller
+ * discloses the ambiguity.
  */
 export function resolveNoteLinkMatches<T extends { title: string }>(
   notes: readonly T[],
@@ -116,31 +69,18 @@ export function resolveNoteLinkMatches<T extends { title: string }>(
 }
 
 /**
- * The longest note part `parseNoteLinkTarget` asks `hasNote` about. Each
- * question costs its length, and asking at every `#` of a long run of them was
- * quadratic (external report, 2026-10-24, bug report 23.2). The title field
- * takes 200 characters; a longer part falls to the split from the left.
+ * The longest note part `parseNoteLinkTarget` asks `hasNote` about: each
+ * question costs its length, so asking at every `#` of a long run was
+ * quadratic. The title field takes 200 characters; a longer part falls to
+ * the split from the left.
  */
 const NOTE_PART_MAX = 1000;
 
 /**
- * Split a target into the note it names and the heading inside that note.
- *
- * A title may hold a `#` ("C# tips", "Issue #42") and links to such notes
- * must keep working, so the whole target is tried as a title FIRST. Then
- * each `#` from right to left, so the longest note name wins: `[[C# tips#Setup]]`
- * is "C# tips" at Setup even when a note "C" exists. An empty note part
- * (`[[#Heading]]`) means the note that holds the link. When nothing
- * resolves, or no `hasNote` is given (an export that has no note list), the
- * first split from the left that looks like one is taken: a `#` with no
- * space on either side, or at the very start.
- *
- * `note` is '' for a link into the same note; `heading` is null for a plain
- * note-link.
- *
- * Both walks test a split by index, since `whole` is trimmed: the heading is
- * empty only at the last character, the note only at 0. Building both halves
- * at every `#` of a long run of them was quadratic.
+ * Split a target into note and heading: the whole target as a title FIRST,
+ * then each `#` right to left, so the longest note name wins. `note` is ''
+ * for the same note, `heading` null for a plain link. Splits are tested by
+ * index; building both halves at every `#` was quadratic.
  */
 export function parseNoteLinkTarget(
   target: string,
@@ -297,18 +237,10 @@ export function splitNoteLinkSegments(body: string): NoteLinkSegment[] {
 }
 
 /**
- * Point every `[[oldTitle]]` and `[[oldTitle|label]]` in `body` at `newTitle`.
- * A display label is kept as the user wrote it; a link with no label follows
- * the new title, which is the "the text updates itself" half of #238.
- *
- * A heading link `[[oldTitle#Heading]]` moves too, and keeps its heading.
- * `hasOtherNote` names the OTHER live notes, so `[[C# tips]]` stays put when
- * "C" is renamed and "C# tips" is a note of its own: the same whole-title-
- * first rule a click follows.
- *
- * Returns the rewritten body and how many links moved, or `null` when nothing
- * changed - so the caller can skip the write instead of marking a note dirty
- * for no reason.
+ * Point every `[[oldTitle]]` and `[[oldTitle|label]]` in `body` at `newTitle`,
+ * keeping labels and `#Heading`. `hasOtherNote` names the OTHER live notes,
+ * so `[[C# tips]]` stays put when "C" is renamed: the whole-title-first rule
+ * a click follows. Returns `null` when nothing changed, so no dirty write.
  */
 export function retargetNoteLinks(
   body: string,
@@ -335,9 +267,8 @@ export function retargetNoteLinks(
 /**
  * Rewrite the note-links of `body` one at a time. `rewrite` gets each link's
  * target and label, as written, and returns the whole replacement link, or
- * `null` to leave that link as it is. Code regions and `![[embeds]]` are never
- * touched. Returns the new body and how many links changed, or `null` when
- * none did.
+ * `null` to leave it. Code regions and `![[embeds]]` are never touched.
+ * Returns the new body and count, or `null` when none changed.
  */
 export function mapNoteLinks(
   body: string,
@@ -350,13 +281,10 @@ export function mapNoteLinks(
   let count = 0;
 
   /**
-   * Rewrite one stretch of NON-code body. The scan has to be segmented rather
-   * than filtered afterwards: the target pattern accepts `[` and a backtick,
-   * so a match starting at the `[[` inside a code span runs on and swallows
-   * the real link behind it. Filtering that match out then skips both, which
-   * is exactly how ``type `[[`, try [[Some note]]`` - our own welcome note -
-   * stopped following its target. Walking the gaps is what `linkify.ts` does,
-   * and for the same reason.
+   * Rewrite one stretch of NON-code body. The scan is segmented, not filtered
+   * afterwards: the target pattern accepts `[` and a backtick, so a match at
+   * the `[[` inside a code span swallows the real link behind it, and
+   * filtering it out skips both. `linkify.ts` walks the gaps too.
    */
   function rewriteSegment(text: string, offset: number) {
     NOTE_LINK_RE.lastIndex = 0;

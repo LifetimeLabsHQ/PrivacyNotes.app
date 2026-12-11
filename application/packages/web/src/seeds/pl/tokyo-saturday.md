@@ -3,9 +3,9 @@ id: 7f22
 title: "Sobota: góra Fudżi"
 ---
 
-Z hotelu o piątej. Dwie godziny pociągiem i miasta po prostu nie było.
+![Góra Fudżi ze śniegiem na szczycie, w ramie z kwiatów wiśni.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Góra Fudżi ze śniegiem na szczycie, w ramie z kwiatów wiśni.](/onboarding/fuji.webp)
+Z hotelu o piątej. Dwie godziny pociągiem i miasta po prostu nie było.
 
 ```map
 35.3606, 138.7274

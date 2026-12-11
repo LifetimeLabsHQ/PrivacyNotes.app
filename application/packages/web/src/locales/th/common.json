@@ -163,7 +163,7 @@
   "quickSwitcher": {
     "label": "Ninja: ค้นหารายการหรือการตั้งค่า เพิ่มอะไรก็ได้ เรียกใช้คำสั่ง",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja พร้อมรับคำสั่ง: พิมพ์ชื่อ + เพื่อเพิ่ม > สำหรับคำสั่ง",
+    "placeholder": "ถาม Ninja: ค้นหา, + เพิ่ม, > เรียกใช้",
     "placeholderCompact": "ค้นหา, + เพิ่ม, > คำสั่ง",
     "recent": "ล่าสุด",
     "empty": "ไม่มีรายการหรือการตั้งค่าที่ใช้ชื่อนี้",
@@ -194,6 +194,7 @@
     "goToFolder": "ไปที่โฟลเดอร์",
     "searchHelp": "ค้นหาความช่วยเหลือ",
     "searchHelpFor": "ค้นหาความช่วยเหลือสำหรับ “{{query}}”",
+    "searchWebFor": "ค้นหาบนเว็บ: “{{query}}”",
     "openHelpCenter": "เปิดศูนย์ช่วยเหลือ",
     "createTag": "สร้างแท็ก #{{name}}",
     "createFolder": "สร้างโฟลเดอร์ “{{name}}”",

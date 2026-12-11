@@ -44,7 +44,7 @@ export type NoteActionGuardDeps = {
  * menu and the header icon make, which verifies first. The form is on screen
  * only while the item's gate is open, so without this the box was a way to
  * take the protection off for good, on every device, with no PIN.
- * Test: tests/protectionBox.test.ts, and the mounts in tests/lockGateWiring.test.ts
+ * Test: a test, and the mounts in a test
  */
 export function protectionFromForm(d: {
   onProtect: (id: string) => void;
@@ -66,14 +66,16 @@ export function protectionFromForm(d: {
  * Every gate here is `proUnlocked`, so the public demo can exercise all
  * four - note history included, via its local demo snapshot path
  * (noteVersions.ts).
- * Spec: docs/internal/pro-features.md (of these four, only history is server-enforced via RLS)
+ * Of these four, only history is server-enforced via RLS.
  */
 export function noteActionGuards(d: NoteActionGuardDeps) {
   const unlocked = proUnlocked(d.isPro);
 
   return {
     toggleLock() {
-      if (!unlocked) {
+      // Turning read-only OFF is free, so an item that arrives read-only from
+      // a Pro backup can still be edited and deleted on Free (#1275).
+      if (!unlocked && d.note.locked !== 1) {
         d.onOpenUpgrade('lock');
         return;
       }
@@ -121,7 +123,6 @@ export function noteActionGuards(d: NoteActionGuardDeps) {
  * Whether Translate notes can read a note: its own Markdown, so not a vault
  * item, a drawing or another item with no text body, and not a read-only or
  * PIN-guarded note.
- * Spec: docs/internal/plans/plugins.md (section 6.5)
  */
 export function canTranslate(n: LocalNote): boolean {
   return traitsOf(n.type).translate && n.locked !== 1 && n.pinProtected !== 1 && n.body.trim() !== '';
@@ -151,14 +152,13 @@ export type BulkActionGuardDeps = {
  * must be able to see at a glance that they ask for the same things in
  * the same order. A selection that could protect or unlock items the
  * single path refuses would be a hole, not a shortcut.
- * Spec: docs/internal/pro-features.md
  */
 export function bulkActionGuards(d: BulkActionGuardDeps) {
   const unlocked = proUnlocked(d.isPro);
 
   return {
     toggleLock() {
-      if (!unlocked) {
+      if (!unlocked && !d.allLocked) {
         d.onOpenUpgrade('lock');
         return;
       }

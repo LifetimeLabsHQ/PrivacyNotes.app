@@ -3,7 +3,7 @@ id: 1e1c
 title: 欢迎使用 PrivacyNotes
 ---
 
-![晨光中，热气球飘在一片开阔的山谷上空。](/onboarding/welcome.webp)
+![晨光中，热气球飘在一片开阔的山谷上空。](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">这是你的私人工作空间</span></h1>
 

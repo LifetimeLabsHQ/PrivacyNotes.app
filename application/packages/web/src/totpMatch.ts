@@ -66,8 +66,6 @@ function matchesIssuer(issuerNorm: string, titleNorm: string, domainNorm: string
  * Rank existing Vault logins as attach targets for a scanned `otpauth://totp/`
  * URI. Excludes deleted, trashed, read-only locked, and non-login notes.
  * Never reads the body of a PIN-gated login while locked.
- *
- * Spec: docs/internal/specs/totp-qr-scanning.md (section 4.4)
  */
 export function rankLoginsForTotp(
   notes: readonly LocalNote[],

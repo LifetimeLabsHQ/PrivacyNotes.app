@@ -48,7 +48,6 @@ class RefArgs {
  * Reached from Rust only; the web view holds no permission for this plugin.
  * Rejections carry one code: `no-destination`, `bad-name`, `gone`, `denied`,
  * `full` or `io`.
- * Spec: docs/internal/plans/auto-backup.md (section 7)
  */
 @TauriPlugin
 class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {

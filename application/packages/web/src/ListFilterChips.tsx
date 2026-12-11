@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { intlLocale } from './languages';
 import { ListEntryCard } from './ListEntryCard';
 import { OverflowTip } from './OverflowTip';
 import { Backspace, Folder, Folders, FunnelSimple, Hash, Prohibit, X } from './icons';
@@ -8,43 +9,19 @@ import { PRIMARY_BTN_SKIN } from './settingsUI';
 import type { FocusAnswer } from './trackerFocusStore';
 
 /**
- * Dismissable "this list is filtered" chips - one per active filter.
- *
- * Rendered directly under the h-14 title row by every pillar list that can be
- * scoped - notes, tasks, files and bookmarks - so the four cannot drift apart.
- * The title above stays a plain view label; these chips carry the (truncating)
- * folder name and tag, and one click clears that one filter. An empty list can
- * therefore never silently be a forgotten selection.
- *
- * The theme's warning colour on purpose (amber in the built-in palettes), the
- * same for both: the chips answer "why am I not seeing everything?", so they
- * must not read as the accent-coloured furniture the rest of the pane is
- * built from. A theme code's `warning=` sets it.
- *
- * The folder, the tag and the open view compose into one combined filter, so
- * two chips can stand side by side. They wrap rather than truncate the band.
- *
- * The band copies the search row below it exactly - `p-3 border-b
- * border-divider` - so the two read as one stack of bands and the chips line
- * up with the funnel button under them. It used to be `px-4 pt-2`, which put
- * the chip 4px right of everything below it.
- *
- * Renders nothing when no filter is active, so callers can mount it
- * unconditionally.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41)
+ * Dismissable "this list is filtered" chips, one per active filter, under the
+ * title row of every scoped pillar list. The theme's warning color on purpose:
+ * they answer "why am I not seeing everything?", not accent furniture.
  */
 
 /**
- * The Subfolders switch beside the folder chip, or null while the open folder
- * has no subfolder (and while no folder is open). A context rather than a
- * prop, because every scoped pillar draws this band and none of them reads
- * the switch itself. `NotesView` provides it around the list panes.
- * Spec: docs/internal/specs/folder-subfolders.md (D3)
+ * The Subfolders switch beside the folder chip, or null while no folder with
+ * subfolders is open. A context because every scoped pillar draws this band
+ * and none reads the switch itself; `NotesView` provides it.
  */
 export const SubfoldersSwitchContext = createContext<{ on: boolean; onToggle: () => void } | null>(null);
 
-/** Sentinel for the "Untagged" bucket - notes carrying no tag at all. */
+/** Sentinel for the "Untagged" bucket - notes carrying no tag the sidebar lists (`isUntagged`). */
 const UNTAGGED = '__untagged__';
 
 const CHIP_CLASS =
@@ -53,7 +30,7 @@ const CHIP_CLASS =
 /**
  * The tracker in focus in Journals, as a third chip: its name and the "x",
  * and beside it the answer of a yes or no tracker (Yes, No, Any answer) or
- * the tag of a tag set. Spec: docs/internal/specs/tracker-focus-771.md (section 4)
+ * the tag of a tag set.
  */
 export interface TrackerChip {
   name: string;
@@ -180,22 +157,9 @@ export function ListFilterChips({
 }
 
 /**
- * The empty state a list shows when its filters hid everything.
- *
- * "No notes yet." on a list that is filtered down to nothing is the single
- * most alarming thing this app can say - it reads as "your notes are gone",
- * and the user has no reason to connect it to a chip at the top of the pane.
- * So the message names the cause, promises nothing was deleted, and offers
- * the one click that undoes it.
- *
- * Renders nothing when no filter is active, so a caller can hand it the same
- * props it hands the chips and let it decide.
- *
- * The caller keeps its own empty state for the unfiltered case, and for an
- * empty search - "No matches." already names its own cause, and the chips
- * above stay visible either way.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41)
+ * The empty state a list shows when its filters hid everything. "No notes yet."
+ * on a filtered list reads as "your notes are gone", so the message names the
+ * cause, says nothing was deleted, and offers the click that undoes it.
  */
 export function FilteredEmpty({
   folderName,
@@ -243,29 +207,9 @@ export function FilteredEmpty({
 }
 
 /**
- * The standing "a filter is on" entry, drawn among a pillar's items whenever a
- * filter is active AND the pane still has something to show.
- *
- * `FilteredEmpty` above answers the alarming case; this one answers the quiet
- * case, which is more common and easier to miss: the list is not empty, it is
- * just SHORT, and a short list reads as the whole collection. The chips at the
- * top of the pane are the other carrier of the same fact, but a person looking
- * at a list of three items is looking at the list, not at the band above it.
- *
- * It wears the import offer's shell on purpose (`ListEntryCard`): a pillar
- * already teaches that the entry after the items is an action rather than an
- * item, so the hint costs no new vocabulary. Amber and the funnel say which
- * kind of action, and the label is the one `FilteredEmpty` already uses, so no
- * locale gains a string.
- *
- * One click clears every active filter at once, exactly like the button in
- * `FilteredEmpty`. There is no dismiss button: the entry describes the pane's
- * own state, and clearing the filter is what removes it.
- *
- * Renders nothing when no filter is active, so a caller can hand it the same
- * props it hands the chips and let it decide.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41)
+ * The standing "a filter is on" entry among a pillar's items: a short list
+ * reads as the whole collection. It wears the import offer's shell, has no
+ * dismiss button (clearing the filter removes it), and one click clears all.
  */
 export function ActiveFilterEntry({
   folderName,
@@ -306,25 +250,9 @@ export function ActiveFilterEntry({
 }
 
 /**
- * `ActiveFilterEntry`'s sibling, for the other thing that narrows a list.
- *
- * It lives in this file rather than beside the search input because the two
- * entries are one idea - "here is why you are seeing less, and here is the
- * click that undoes it" - and they share a slot, a shape and an amber. Split
- * across two files they would drift.
- *
- * It appears ONLY when the search found nothing, which is the asymmetry that
- * matters: a search explains itself, because the text sits in the box the
- * person just typed into, so an entry beside results would be noise. An empty
- * pane is the exception - there is nothing else in it to explain the silence,
- * and the input's own clear button is 40px of easily-missed chrome.
- *
- * The label is `common:actions.clearSearch`, which that clear button already
- * uses, so no locale gains a string.
- *
- * Renders nothing when the search box is empty.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41)
+ * `ActiveFilterEntry`'s sibling for search, here because the two share a slot
+ * and shape. It appears only when the search found nothing: with results the
+ * typed text already explains itself.
  */
 export function ActiveSearchEntry({
   search,
@@ -350,5 +278,32 @@ export function ActiveSearchEntry({
       label={t('actions.clearSearch')}
       onClick={onClearSearch}
     />
+  );
+}
+
+/**
+ * Compact result count strip below a list pane's search row while a query has
+ * at least one match (a 0 count has its own "No matches." empty state). Counts
+ * the full matched set, never the paginated reveal slice. One component for
+ * every pillar list.
+ */
+export function SearchCountStrip({
+  search,
+  count,
+}: {
+  search: string;
+  count: number;
+}) {
+  const { t } = useTranslation('notes');
+  if (!search.trim() || count <= 0) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-search-count=""
+      className="shrink-0 px-4 py-1.5 border-b border-divider text-meta text-pn-muted tabular-nums truncate"
+    >
+      {t('search.resultCount', { count, formatted: count.toLocaleString(intlLocale()) })}
+    </div>
   );
 }

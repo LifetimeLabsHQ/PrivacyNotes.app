@@ -1,28 +1,7 @@
 /**
- * This device's phrase was replaced: the account changed its recovery phrase
- * elsewhere, and this device still holds an earlier one.
- *
- * Four server answers say so, and each one is read where it arrives:
- * - a write the key-epoch gate refused (`key_epoch_gate_ok` raises
- *   `phrase_replaced` with PT403): the notes push in sync.ts and the settings
- *   push in userSettings.ts;
- * - the heartbeat answering `'phrase_replaced'` (devices.ts);
- * - a settings row of a key epoch above this device's (userSettings.ts);
- * - link-pubkey `resolve` answering `retired` at sign-in (identity.ts, and
- *   the refused-password fallback in auth.tsx).
- * Each reports here. auth.tsx listens: it stops sync and shows the screen
- * that asks for the new phrase, and nothing is wiped. A sync pass that meets
- * one throws PhraseReplacedError, so it ends before its next write, and every
- * unsynced edit stays dirty for the pass after the new phrase.
- *
- * A tab that changes the phrase itself holds its reports while it does
- * (holdPhraseReplacedReports), and so does a sign-in between the session it
- * mints and that session's bind (auth.tsx), and so does an account-logins
- * action between its phrase grant and that session's bind (accountLoginsCore.ts).
- *
- * Imports nothing, so devices.ts, sync.ts and userSettings.ts report without
- * a cycle.
- * Spec: docs/internal/plans/phrase-change.md (section 7)
+ * Reports that the account replaced this device's phrase (sync, settings,
+ * heartbeat, sign-in). auth.tsx stops sync and shows the screen asking for the
+ * new phrase; nothing is wiped. Imports nothing, so reporters cannot cycle.
  */
 
 export type PhraseReplacedSource = 'write' | 'heartbeat' | 'settings' | 'sign-in';
@@ -50,7 +29,6 @@ export function onPhraseReplaced(cb: (source: PhraseReplacedSource) => void): ()
 // are this tab's own change, not news of another device's, so nobody hears
 // them until the tab signed in with the new phrase. Other tabs still hear
 // theirs: the count lives in this tab only.
-// Spec: docs/internal/plans/phrase-change.md (6.6)
 let holds = 0;
 
 /** Hold every report in this tab until the answer is called. */
@@ -66,7 +44,7 @@ export function holdPhraseReplacedReports(): () => void {
 
 export function reportPhraseReplaced(source: PhraseReplacedSource): void {
   if (holds > 0) return;
-  for (const cb of [...listeners]) {
+  for (const cb of Array.from(listeners)) {
     try {
       cb(source);
     } catch {

@@ -3,6 +3,7 @@ import { useReopenLastOpen } from './listPlace';
 import type { View } from '../views';
 import { resolveStartView } from '../viewRows';
 import { SidebarFooterRow, type FooterStorage } from './AppFooter';
+import { raiseDockedWindow, SETTINGS_DOCK_PREFIX } from '../ui/dockFront';
 import type { SidebarBrowseData } from '../SidebarBrowse';
 import { fromLockedRead } from '../settingsSeal';
 import { TagsRail } from '../TagsRail';
@@ -148,12 +149,12 @@ export function useSidebarPanels(args: {
 
   // The sidebar's footer row, drawn by the desktop footer under the open
   // sidebar and by the phone drawer at its foot (44px targets there).
-  // Spec: docs/internal/design/ui-patterns.md section 46
   const sidebarFooterRow = (touch: boolean) => (
     <SidebarFooterRow
       touch={touch}
       tabIndex={touch ? mobileTabIndex : undefined}
-      onOpenSettings={() => { setDrawerOpen(false); setShowSettings(true); }}
+      // Already open as a docked panel behind Graph, Settings comes to the front.
+      onOpenSettings={() => { setDrawerOpen(false); setShowSettings(true); raiseDockedWindow(SETTINGS_DOCK_PREFIX); }}
       // The drawer's copy: the bar under it starts with Menu and Ninja, so
       // Design sits here, one tap from the menu. The drawer closes first,
       // or the sheet would open under it.

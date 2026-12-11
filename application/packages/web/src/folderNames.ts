@@ -1,14 +1,7 @@
 /**
- * Folder id -> name, for the folder chip that a list row or a grid tile
- * draws beside its tags (Pro folders).
- *
- * A context rather than a prop because the chip is drawn deep inside
- * `TagChips`: threading a map down would mean adding a prop to every list
- * pane, `NoteRow` and `NoteCard`, none of which read it themselves.
- * `NotesView` owns the folder list and provides the map once, so a rename
- * re-labels every visible chip.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41, per-item folder chip)
+ * Folder id -> name for the folder chip a list row or grid tile draws beside its
+ * tags. A context, not a prop: the chip is drawn deep inside `TagChips`, and
+ * `NotesView` provides the map once, so a rename re-labels every visible chip.
  */
 import { createContext, useContext } from 'react';
 

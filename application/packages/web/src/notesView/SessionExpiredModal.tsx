@@ -5,16 +5,10 @@ import { SignIn, WarningCircle } from '../icons';
 import { Button, Modal, ModalFooter } from '../ui';
 
 /**
- * Hard-block modal shown when the Supabase session has expired or the
- * device has been revoked. The only path forward is signing in again.
- *
- * Deliberately NOT escapable, and its button does NOT sign out
- * directly: `signOut()` erases the stored phrase, the biometric- and
- * PIN-wrapped phrase blobs and the whole local database, so a user who
- * never wrote their phrase down would lose the vault permanently. The
- * caller routes this through the same phrase-backup confirm the
- * voluntary sign-out uses. Escape used to run the wipe on a keypress -
- * removed. Backlog #121.
+ * Hard-block modal for an expired session or revoked device. Not escapable,
+ * and its button does not sign out directly: `signOut()` erases the phrase,
+ * its wrapped blobs and the local database, so a user without a written
+ * phrase would lose the vault. The caller uses the phrase-backup confirm.
  */
 export function SessionExpiredModal({ onSignOut }: { onSignOut: () => void }) {
   const { t } = useTranslation('notesChrome');

@@ -89,7 +89,7 @@
     "event": "活動"
   },
   "vaultFilter": {
-    "label": "依類型篩選保險庫",
+    "label": "按類型篩選保險庫",
     "all": "全部",
     "logins": "登入資訊",
     "passkeys": "密碼金鑰",
@@ -97,7 +97,10 @@
     "personas": "人設",
     "identities": "身分",
     "keys": "金鑰",
-    "wifi": "Wi-Fi 網路"
+    "wifi": "Wi-Fi 網路",
+    "weak": "弱密碼",
+    "leaked": "外洩的密碼",
+    "reused": "重複使用的密碼"
   },
   "journal": {
     "newEntry": "新增日誌"
@@ -121,7 +124,8 @@
     "placeholderVault": "搜尋保險庫…",
     "placeholderNotes": "搜尋筆記…",
     "placeholderEvents": "搜尋活動…",
-    "placeholderDrawings": "搜尋繪圖…"
+    "placeholderDrawings": "搜尋繪圖…",
+    "resultCount_other": "{{formatted}} 個結果"
   },
   "selection": {
     "countOf": "已選取 {{selected}}/{{total}} 項",
@@ -522,6 +526,7 @@
     "statAvgSpeed": "平均速度",
     "statMax": "最高 {{value}}",
     "statAscentDescent": "爬升 / 下降",
+    "statHeartRate": "心率",
     "statPower": "功率",
     "statPowerCadence": "功率 · 步頻／踏頻",
     "statCadence": "步頻／踏頻",

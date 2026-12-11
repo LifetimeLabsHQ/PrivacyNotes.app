@@ -7,12 +7,9 @@ import { formatRelative } from '../intlFormat';
 import { listCopiesOfGoneNotes, REPLACED_COPY_DAYS, restoreCopyAsNote } from '../replacedCopies';
 
 /**
- * The Trash's list of replaced copies whose note no longer exists
- * (replacedCopies.ts, beta #203 item 2): the text a sync replaced on this
- * device, kept 30 days, which the note's History window can no longer show
- * once the note is gone. Restore brings one back as a new note and opens it.
- * Shown only while there is one.
- * Spec: docs/internal/design/ui-patterns.md section 193
+ * The Trash's list of replaced copies whose note is gone (replacedCopies.ts):
+ * text a sync replaced on this device, kept 30 days. Restore brings one back
+ * as a new note and opens it. Shown only while there is one.
  */
 export function TrashReplacedCopies({
   onRestored,

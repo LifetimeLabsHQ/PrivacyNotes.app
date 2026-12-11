@@ -1,9 +1,8 @@
 /**
- * Which side of Settings > Toolbar a gear opens: the note editor's gear opens
- * Typing, the drawing toolbar's opens Drawing. The gear sets it just before
- * it opens Settings; the pane reads it on its first render and clears it
- * once it has switched (a read that cleared would lose it to React's second
- * call of a state initializer in development).
+ * Which side of Settings > Toolbar a gear opens (note editor: Typing, drawing
+ * toolbar: Drawing), set just before Settings opens. The pane clears it once
+ * it has switched, not on read, which React's second call of a state
+ * initializer in development would lose.
  */
 export type ToolbarSettingsTab = 'typing' | 'drawing';
 

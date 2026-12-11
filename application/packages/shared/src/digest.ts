@@ -1,9 +1,6 @@
 /**
- * The SHA-256 of some bytes or text as lower-case hex, through WebCrypto: the
- * one helper for a content hash (the blob stores' dedup keys, the importers,
- * the backups, the model check, the S3 signer and the files Worker). A leaf
- * with no import, so the Worker (`lib: ["ES2022", "WebWorker"]`) and the
- * signer's own subpath take it without the rest of this package.
+ * SHA-256 as lower-case hex through WebCrypto, the one helper for a content hash. A leaf with no import, so the
+ * files Worker (`lib: ["ES2022", "WebWorker"]`) and the S3 signer's subpath take it without the rest of this package.
  */
 
 const utf8 = new TextEncoder();

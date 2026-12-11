@@ -1,19 +1,7 @@
 /**
- * The custom color themes a person made, kept in the encrypted settings blob
- * as `customThemes`: one register per theme id, whose value is the theme's
- * canonical code (themeCode.ts) and null once the theme is deleted. The
- * whole theme is one value, so a merge can never mix the colors of two
- * versions into a palette nobody saved; the later save wins (registers.ts).
- *
- * A value is a string here and nothing more. Whoever paints or shows a theme
- * reads it through `parseThemeCode`, which refuses anything that is not
- * exactly a code, so an entry a later version writes survives the merge and
- * is never painted by this one.
- *
- * Which theme a device shows stays on the device (theme.ts); this list is
- * only the themes on offer.
- *
- * Spec: docs/contrib/color-themes.md (section 6)
+ * Custom color themes in the encrypted settings blob as `customThemes`: one register per id,
+ * the canonical code (themeCode.ts) or null once deleted. A theme is one value, so a merge never
+ * mixes two versions' colors. `parseThemeCode` refuses non-codes, so a later version's entry is never painted.
  */
 import {
   mergeRegisterMaps,

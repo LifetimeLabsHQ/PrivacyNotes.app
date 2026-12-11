@@ -33,11 +33,8 @@ import {
 import { formatTaskRepeatLabel, taskReminderDayLabel } from './taskReminderText';
 
 /**
- * Shared due date, alert & repeat picker for individual checkboxes.
- * Used by both the note editor (`Editor.tsx`) and the Tasks list (`TasksList.tsx`).
- * Shares `OptionsMenu`, `Group`, `ActionItem`, `BackRow`, `MonthGrid`,
- * `TimeInput`, and `RepeatIntervalFields` with `NoteOptionsMenu` / `ScheduleView`.
- *
+ * Shared due date, alert & repeat picker for individual checkboxes, used by
+ * the note editor (`Editor.tsx`) and the Tasks list (`TasksList.tsx`).
  * Date-only due dates (including repeating dates) are free and silent; adding
  * an alert time is Pro and schedules an OS notification.
  */

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { LocalNote } from '../db';
 import { createNote, duplicateNote, getNote, trashNote, updateNote } from '../notesRepo';
-import { makeNewItem, newEventAlerts, newItemBody, newItemDates, newItemTags, newJournalTitle } from '../newItem';
+import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newItemTags, newJournalTitle } from '../newItem';
 import type { UserSettings } from '../userSettings';
 import { noteLookKey, noteOwnColor, noteOwnIcon, setItemLook } from '../itemStyles';
 import { proUnlocked } from '../demo';
@@ -144,13 +144,9 @@ export function resolveInsertTitlePattern(
 }
 
 /**
- * Owns all Template system state, Pro limit gating (3 free active templates,
- * unlimited Pro), template CRUD, explicit/default instantiation, inline
- * insertion, and the transient `{{cursor}}` handoff ref.
- *
- * Keeps `templateEngine.ts` and `editorTemplateInsert.ts` lazily imported so
- * the boot bundle does not pay for templates until used.
- * Spec: docs/internal/specs/templates.md
+ * Owns Template state, Pro limit gating (3 free active templates, unlimited Pro),
+ * CRUD, instantiation, inline insertion and the `{{cursor}}` handoff ref. The
+ * engine and editor-insert modules stay lazily imported, off the boot bundle.
  */
 export function useTemplates(deps: UseTemplatesDeps) {
   const depsRef = useRef(deps);
@@ -243,7 +239,11 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const folderName = folderId
       ? (d.userSettings.folders.find((f) => f.id === folderId)?.name ?? '')
       : '';
-    const fallbackJournalTitle = targetType === 'journal' ? newJournalTitle(referenceDate, d.userSettings) : '';
+    // The title the item gets without the template (Date titles, #1262): a
+    // title the template sets wins over it.
+    const fallbackTitle = targetType === 'journal'
+      ? newJournalTitle(referenceDate, d.userSettings)
+      : newDateTitle(targetType, new Date(), d.userSettings);
 
     const newNoteId = overrides?.reuseJournalEntry ? overrides.reuseJournalEntry.id : crypto.randomUUID();
     const { resolveTemplate } = await import('./templateEngine');
@@ -251,7 +251,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const titlePattern = overrides?.titleOverride?.trim()
       ? undefined
       : (meta.defaultTitle?.trim() || undefined);
-    const baseTitle = overrides?.titleOverride?.trim() || fallbackJournalTitle;
+    const baseTitle = overrides?.titleOverride?.trim() || fallbackTitle;
 
     const resolved = resolveTemplate(
       titlePattern,
@@ -272,7 +272,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
 
     const finalTitle = overrides?.titleOverride?.trim()
       ? overrides.titleOverride.trim()
-      : (resolved.title.trim() || fallbackJournalTitle);
+      : (resolved.title.trim() || fallbackTitle);
     const finalBody = resolved.body === '' ? newItemBody(targetType, d.userSettings.editorMode) : resolved.body;
 
     // Populate an existing empty check-in entry when reusing today/backfilled journal shell.

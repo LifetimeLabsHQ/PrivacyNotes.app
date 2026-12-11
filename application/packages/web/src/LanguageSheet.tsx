@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LOCALES } from './i18n';
-import { LANGUAGE_META as META, Flag, activeLocale, currentLanguageChoice, setLanguage, sortByNative } from './languages';
+import { LANGUAGE_META as META, Flag, currentLanguageChoice, setLanguage, sortByNative } from './languages';
 import { ArrowSquareOut, Bug, CalendarBlank, Check, Clock as ClockIcon, Ruler, TextAUnderline, Translate } from './icons';
 import { HelpChip } from './HelpChip';
 import { Switch } from './Switch';
 import { useTheme } from './theme';
 import { DeviceOnlyTip, EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass, ResetDefaultsButton } from './settingsUI';
 import { JournalTitles, type JournalTitlesProps } from './JournalsSheet';
-import { journalTitle } from './notesViewUtils';
 import { defaultSettings } from './userSettingsShape';
 import { formatInstantWith, type Clock, type DateOrder, type MeasurementUnits } from './intlFormat';
 
@@ -31,7 +30,6 @@ type DateProps = {
 /**
  * The "Language" pane: spell check and the app language, both device-local.
  * The date settings have their own pane, `DateSheet` below.
- * Spec: docs/internal/design/ui-patterns.md section 36 (settings standard)
  */
 export function LanguageSheet({ embedded = false }: Props) {
   const { t } = useTranslation('settings');
@@ -77,9 +75,7 @@ export function LanguageSheet({ embedded = false }: Props) {
           It LEADS the tab because it is the setting nobody comes looking for:
           under the language grid it sat below the fold on every window short
           of full height, so the only people who found it were the ones who
-          already knew it was there.
-          Spec: docs/internal/design-decisions.md (Spell check is the engine's,
-          not ours) */}
+          already knew it was there. */}
       <div data-setting="language.spellCheck" className="border-b border-divider pb-1">
         <Switch
           label={t('appearance.spellCheckTitle')}
@@ -162,9 +158,9 @@ export function LanguageSheet({ embedded = false }: Props) {
 }
 
 /** The "Date" pane: one preview line, then the synced date format and clock,
- *  then the titles new journal entries get, which are written in that format.
+ *  then the date titles new items get, which are written in that format.
  *  The preview is the only place a choice shows its result, so no option
- *  needs an example of its own. Spec: docs/internal/specs/dates.md (section 3.3) */
+ *  needs an example of its own. */
 export function DateSheet({ journal, ...props }: DateProps & { journal: JournalTitlesProps }) {
   const now = new Date();
   const prefs = { order: props.dateOrder, clock: props.clock };
@@ -184,6 +180,7 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
             journal.onFormatChange(d.journalTitleFormat);
             journal.onSuffixChange(d.journalTitleSuffix);
             journal.onPatternChange(d.journalTitlePattern);
+            journal.onTypesChange(d.dateTitleTypes);
           }}
         />
       </div>
@@ -194,7 +191,6 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
 /**
  * "Date format" and "Clock": synced, while Automatic resolves on each device.
  * Each row's help line writes today, or now, in the shape the row picks.
- * Spec: docs/internal/specs/dates.md (section 3.3)
  */
 function DateTimeSection({
   dateOrder,

@@ -1,14 +1,13 @@
 /**
  * The per-field merge of two versions of one note against the version this
  * device last synced, its base. Pure: no database and no network, so
- * tests/noteMerge.test.ts drives every branch directly.
+ * a test drives every branch directly.
  *
  * sync.ts runs it when a push finds that the server row is no longer the
  * generation this device synced, and useSyncOrchestrator.ts runs it again
  * when the person answers the conflict dialog, over the row as it stands
  * then.
  *
- * Spec: docs/contrib/sync-protocol.md (section 2, step 4)
  */
 import type { EncryptedPayload, NoteType } from '@notes/shared';
 import type { LocalNote } from './db';
@@ -79,21 +78,18 @@ export interface SyncBase {
   k?: Record<string, string>;
   /** The `updated_at` of that generation. A conflict read that meets a server
    *  row older than it is meeting a rollback (sync.ts). Absent on a base
-   *  written before the field, or when the stamp is not known.
-   *  Spec: docs/internal/plans/payload-row-binding.md (section 4) */
+   *  written before the field, or when the stamp is not known. */
   a?: string;
   /** The body of that generation, kept only while a text note holds a body
    *  edit not yet synced, so the conflict path can merge the two sides line
    *  by line (bodyMerge.ts). Every sync landing writes a fresh base without
    *  it. Absent on a clean row, over `BASE_BODY_MAX_CHARS`, and on any base
-   *  written before the field. Sealed with the rest of the base at rest.
-   *  Spec: docs/contrib/sync-protocol.md */
+   *  written before the field. Sealed with the rest of the base at rest. */
   b?: string;
 }
 
 /** The longest body kept as `SyncBase.b`, in UTF-16 code units. A longer
- *  body never merges line by line; its conflict opens the dialog.
- *  Spec: docs/contrib/sync-protocol.md */
+ *  body never merges line by line; its conflict opens the dialog. */
 export const BASE_BODY_MAX_CHARS = 256_000;
 
 /**
@@ -411,6 +407,14 @@ export function serverStamp(stamp: string): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(stamp)) return stamp;
   const at = Date.parse(stamp);
   return Number.isFinite(at) ? new Date(at).toISOString() : stamp;
+}
+
+/** The creation stamp a push sends. A year past 9999 (or before 1) has no
+ *  form the server's column accepts, and the note would fail every push; it goes
+ *  as the note's update stamp instead. */
+export function serverCreatedAt(note: { createdAt: string; updatedAt: string }): string {
+  const year = new Date(Date.parse(note.createdAt)).getUTCFullYear();
+  return serverStamp(year > 9999 || year < 1 ? note.updatedAt : note.createdAt);
 }
 
 /** One side of a merge: its payload and the stamps its row carries. */

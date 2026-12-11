@@ -16,7 +16,6 @@
  *   the screen. No text or link layer: a PDF is read here, not clicked
  *   through, so nothing inside one can navigate the app.
  *
- * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -787,7 +786,6 @@ const OCR_SCALE = 2;
  * Pages one run reads: a scanned page is an OCR run of seconds and a drawn
  * page's memory, so a long file stops here and the sheet names the pages
  * read (beta #240 item 12).
- * Spec: docs/internal/plans/plugins.md (section 6.4)
  */
 export const OCR_MAX_PAGES = 50;
 
@@ -795,7 +793,6 @@ export const OCR_MAX_PAGES = 50;
  * Fewer visible characters than this in a page's text layer is a scan with
  * a stamp, a page number or a fax header on it: the page is read as a
  * picture (beta #240 item 11).
- * Spec: docs/internal/plans/plugins.md (section 6.4)
  */
 const OCR_SPARSE_TEXT = 50;
 
@@ -807,7 +804,6 @@ const OCR_MAX_SIDE = 8192;
  * with a text layer gives its text and needs no OCR; a page without one, or
  * with a nearly empty one, is drawn and handed over as a PNG. Each page is
  * let go once read, so a long scan does not hold every page drawn.
- * Spec: docs/internal/plans/plugins.md (section 6.4)
  */
 export async function* readPdfForOcr(bytes: Uint8Array): AsyncGenerator<PdfPageForOcr> {
   const { task, doc } = await openPdf(bytes);

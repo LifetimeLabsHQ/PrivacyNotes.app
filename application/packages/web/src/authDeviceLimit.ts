@@ -1,10 +1,8 @@
-// The device limit of the auth provider: from the `device_limit_reached` state, remove a device
-// or register again after a purchase, and finish the sign-in that parked there.
-// The functions are the provider's own. AuthProvider (auth.tsx) calls buildDeviceLimit on every
-// render and hands in its state, refs and the one auth client, so each function closes over that
-// render. The single-flight promise is the provider's ref (limitRetryInFlight in auth.tsx).
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// The device limit of the auth provider: from `device_limit_reached`, remove a device or
+// register again after a purchase, and finish the sign-in that parked there.
+// AuthProvider (auth.tsx) calls buildDeviceLimit on every render with its state, refs and
+// auth client, so each function closes over that render; the single-flight promise is its
+// ref (limitRetryInFlight). Imported only by auth.tsx and its split modules
 import type { Dispatch, SetStateAction } from 'react';
 import type { SupabaseClient } from '@notes/shared';
 import { resumeSync } from './sync';

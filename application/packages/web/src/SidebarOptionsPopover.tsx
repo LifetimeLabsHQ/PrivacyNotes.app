@@ -29,7 +29,6 @@ export interface SidebarOption {
  * when the popover's own height changes, which happens here on every tick:
  * the rail behind it shortens as rows switch off.
  *
- * Spec: docs/internal/specs/sidebar-views.md
  */
 export function SidebarOptionsPopover({
   title,

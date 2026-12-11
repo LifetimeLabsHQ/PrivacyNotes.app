@@ -2,23 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { NOTE_TOO_LARGE_MSG, type PushHalt } from './sync';
 
 /**
- * The notes the last sync pass could not push, by id.
- *
- * A push failure used to be one dismissable banner counter while the pill
- * kept its green check, so a note the server refuses for size could sit
- * on one device for a day with every surface reading "Synced". This store
- * is the per-note truth behind the pill's "Not backed up" state, the list
- * of affected notes in ID & Sync, the bar inside the note and the badge
- * on its list row and its grid tile.
- *
- * Written once per pass by the orchestrator with that pass's failure
- * list. A pass that reached every dirty row replaces the set, so a pass
- * that pushed clean clears it. A pass whose push halted (SyncResult.halted)
- * stopped short of some notes: it adds what it found and clears nothing,
- * and its halt is the pass-level state the pill and ID & Sync show until
- * a pass reaches every row. A skipped pass never writes: it attempted
- * nothing, so its empty list says nothing about the notes that failed
- * last time. Runtime only - the next pass rebuilds it from scratch.
+ * The notes the last sync pass could not push, by id: the per-note truth behind
+ * the "Not backed up" pill state, the ID & Sync list, the note bar and badges.
+ * Written once per pass. A pass that reached every dirty row replaces the set;
+ * a halted pass (SyncResult.halted) only adds; a skipped pass never writes.
  */
 
 export type PushFailureReason = 'too_large' | 'other';

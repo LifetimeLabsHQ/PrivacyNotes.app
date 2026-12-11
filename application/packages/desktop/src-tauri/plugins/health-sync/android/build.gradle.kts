@@ -7,7 +7,6 @@ plugins {
 
 // Health Connect SDK, permissions, and rationale activities are enabled by
 // default; set PN_ENABLE_HEALTH_SYNC=0 to compile the zero-dep stub instead.
-// Spec: docs/internal/plans/health-sync.md (section 5.1)
 val enableHealthSync = System.getenv("PN_ENABLE_HEALTH_SYNC") != "0"
 
 android {

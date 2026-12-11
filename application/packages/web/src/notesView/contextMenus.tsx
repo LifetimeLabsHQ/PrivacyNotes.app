@@ -23,8 +23,8 @@ import { isUuid } from '../uuid';
 import type { ContextMenuItem } from '../ContextMenu';
 import type { LocalNote } from '../db';
 import {
-  iconBookmark, iconCheckbox, iconCopy, iconDownload, iconEditPencil,
-  iconExternal, iconFlame, iconFolder, iconHome, iconOpenInTab, iconSideBySide,
+  iconBookmark, iconCheckbox, iconCopy, iconEditPencil,
+  iconExternal, iconFolder, iconHome, iconOpenInTab, iconSideBySide,
   iconNewJournal, iconNewLogin, iconNewTask,
   iconArchive, iconNote, iconPin, iconReadOnly, iconRestore, iconSettings, iconTag,
   iconShield, iconSidebar,
@@ -77,8 +77,7 @@ export type ContextMenuDeps = {
   onNewFromTemplate: () => void;
   /** Opens the full New menu where the right-click menu stands. With it the
    *  global menu is short: Quick add, the open view's own New, and one New
-   *  row that opens the rest. Without it the menu lists every type itself.
-   *  Spec: docs/internal/design/ui-patterns.md section 225 */
+   *  row that opens the rest. Without it the menu lists every type itself. */
   onOpenNewMenu?: (beside?: DOMRect) => void;
   /** Closes it again, when the pointer moves on to another row. */
   onCloseNewMenu?: () => void;
@@ -104,15 +103,13 @@ export type ContextMenuDeps = {
   handleSignOutClick: () => void;
 
   /** Open these items as tabs above the editor, or show the tab one already
-   *  has. Absent where the strip is not drawn. Spec: docs/internal/specs/note-tabs.md */
+   *  has. Absent where the strip is not drawn. */
   onOpenInTab?: (ids: string[]) => void;
   /** Two items side by side; absent where it cannot be offered. `offers`
-   *  is false for an item already on screen.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 2) */
+   *  is false for an item already on screen. */
   sideBySide?: { offers: (n: LocalNote) => boolean; open: (n: LocalNote) => void };
   /** Home: whether a note widget shows this item, and the row that adds or
-   *  removes it. Absent while the layout cannot be written.
-   *  Spec: docs/internal/specs/dashboard.md (section 6) */
+   *  removes it. Absent while the layout cannot be written. */
   onHome?: { has: (id: string) => boolean; toggle: (n: LocalNote) => void; offers: (n: LocalNote) => boolean };
 
   // Multi-select (used by buildNoteMenu for Select / Deselect)
@@ -180,7 +177,6 @@ export type ContextMenuDeps = {
  * `ContextMenuItem`; the caller hands them to `ctxMenu.open`. The text
  * editor menu was retired in v0.158.0 - under strategy B (partial
  * suppression) the browser's native menu wins on editable surfaces.
- * Spec: docs/internal/backlog.md #74.
  */
 export function createContextMenuBuilders(deps: ContextMenuDeps): {
   buildGlobalMenu: () => ContextMenuItem[];
@@ -193,7 +189,6 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   // item. handleNew accepts an overrideView so it creates the correct
   // type even though the React re-render from handleSelectView hasn't
   // committed yet (closure's `view` would still be stale).
-  // Fix: docs/internal/backlog.md #94.
   const createInPillar = (target: View) => () => {
     void deps.handleSelectView(target);
     void deps.handleNew(undefined, target);
@@ -203,9 +198,8 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   // menu opens from the keyboard (NEW_MENU_PICKS, same order).
   // Order MUST match the sidebar pillar nav (TagsRail.tsx) and the "New" dropdown
   // (NotesView.tsx allNewOptions): Note, Task, Kanban board, Login, File, Journal, Event, Contact, Bookmark.
-  // Spec: docs/internal/design/ui-patterns.md section 45 (New-menu order invariant)
   // The "New" entry of each section, for the global menu below and for a
-  // sidebar row's own menu (newForView). Spec: docs/internal/specs/section-lock.md (section 4)
+  // sidebar row's own menu (newForView).
   const newEntries = {
     all: {
       label: i18n.t('notes:header.newNote'),
@@ -438,7 +432,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     label: (s: Scope) => ReactNode;
     icon: (s: Scope) => ReactNode;
     checked?: (s: Scope) => boolean;
-    pro?: boolean;
+    pro?: boolean | ((s: Scope) => boolean);
     destructive?: boolean;
     success?: boolean;
     /** A gesture or key that does the same, shown on the right of the row. */
@@ -473,7 +467,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
           label: r.label(s),
           icon: r.icon(s),
           ...(r.checked ? { checked: r.checked(s) } : {}),
-          ...(r.pro ? { pro: true } : {}),
+          ...((typeof r.pro === 'function' ? r.pro(s) : r.pro) ? { pro: true } : {}),
           ...(r.destructive ? { destructive: true } : {}),
           ...(r.success ? { success: true } : {}),
           ...(r.shortcut ? { shortcut: r.shortcut() } : {}),
@@ -634,7 +628,8 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
           ? i18n.t('notes:noteRow.readOnly')
           : deps.selectionAllLocked ? i18n.t('shell:contextMenu.makeEditable') : i18n.t('shell:contextMenu.makeReadOnly'),
         icon: () => iconReadOnly(),
-        pro: !deps.isPro,
+        // Turning it off is free (#1275), so the rocket marks only turning it on.
+        pro: (s) => !deps.isPro && !(s.kind === 'one' ? s.note.locked === 1 : deps.selectionAllLocked),
         checked: (s) => s.kind === 'one' && s.note.locked === 1,
         one: (n) => noteGuards(n).toggleLock(),
         many: () => bulkGuards().toggleLock(),

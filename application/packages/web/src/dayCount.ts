@@ -1,13 +1,9 @@
 import { dayNumber, shiftDay } from './schedule';
 
 /**
- * The calendar's day counter (#815): how many days lie between two days, and
- * the day a typed count lands on. A count is the difference of the two days,
- * as the usual day calculators count: the earlier day counts and the later
- * one does not, so a day to the next one is 1 day. With `both` ("Include the
- * end day") the later day counts too, as for a trip: Monday to Friday is 4
- * days, or 5 with it.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 15)
+ * The calendar's day counter: the earlier day counts and the later one does
+ * not, so a day to the next is 1 day. With `both` the later day counts too:
+ * Monday to Friday is 4 days, or 5 with it.
  */
 
 /** The count the calendar shows: `to` is null until a day is picked; `end`
@@ -66,7 +62,7 @@ export function dayAfterCount(anchor: string, days: number, both: boolean, dir: 
 
 // ── The counter's steps ──────────────────────────────────────────────
 // Each user action is one function from the count before to the count
-// after, so `tests/dayCount.test.ts` checks every step without a browser.
+// after, so a test checks every step without a browser.
 
 /** A count opened with no day picked yet (the tool, "Count days from
  *  here"): the pointer previews the To day. Opened on two days (Ninja, a

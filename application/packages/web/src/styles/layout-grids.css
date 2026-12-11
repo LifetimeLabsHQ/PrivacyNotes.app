@@ -1,0 +1,476 @@
+/* ------------------------------------------------------------------
+ * Mobile: kill iOS Safari's auto-zoom on input focus.
+ *
+ * iOS zooms into any editable element whose computed font-size is
+ * below 16px. The editor body (prose-p: 15px) and the tag chip input
+ * (text-xs: 12px) both tripped this. Combined with Tab-driven focus
+ * movement between title → tags → body, iOS would get stuck in its
+ * "form navigation" mode and leave the viewport half-zoomed when the
+ * keyboard dismissed.
+ *
+ * Holding editable text at 16px or more at ≤640px breaks the zoom
+ * heuristic. The viewport meta in index.html (maximum-scale=1) is the
+ * belt; this is the braces.
+ *
+ * Text size still applies above the floor (GitHub #646): on a phone the
+ * body scales off 16px instead of 15px, so Large and Largest grow the
+ * body, and the smaller sizes stop at 16px. Headings, code and copy
+ * boxes derive from --pn-editor-body and follow it.
+ * ------------------------------------------------------------------ */
+@media (max-width: 640px) {
+  :root {
+    --pn-editor-body: max(16px, calc(16px * var(--pn-text-scale)));
+  }
+  input,
+  textarea:not(.pn-note-title),
+  select,
+  .pn-phrase-mirror,
+  .pn-password-mirror {
+    font-size: max(16px, calc(16px * var(--pn-system-text))) !important; /* type-scale: exempt - iOS zooms into a field under 16px; grows with the iPhone text size */
+  }
+  [contenteditable='true'],
+  [contenteditable='true'] p,
+  [contenteditable='true'] pn-p,
+  [contenteditable='true'] li,
+  [contenteditable='true'] blockquote,
+  .ProseMirror,
+  .ProseMirror p,
+  .ProseMirror pn-p,
+  .ProseMirror li,
+  .ProseMirror blockquote {
+    font-size: var(--pn-editor-body) !important;
+  }
+  /* The Markdown view's field and its marks copy, which sizes the field
+     and must wrap exactly like it: the same 14px base as on desktop,
+     held at the floor. */
+  textarea.pn-source-field,
+  .pn-source-marks {
+    font-size: max(16px, calc(14px * var(--pn-text-scale))) !important;
+  }
+}
+
+/* Notes / files grid columns. Column COUNT tracks the list panel's own width via
+   a container query (the panel is the `.pn-list-panel` query container). This is
+   the one definition that behaves for both the full-width grid AND the narrow
+   docked panel beside an open editor - a viewport media query can't tell those
+   apart. `1fr` columns keep every row gap-free (no trailing empty space); the
+   breakpoints add a column just before tiles would stretch past ~330px, so tiles
+   stay in a comfortable band instead of ballooning. The compact CARD layout below
+   keys off the same container, so count and treatment can't disagree. */
+.pn-list-panel {
+  container-type: inline-size;
+  container-name: pn-list;
+}
+
+/* Phone note and Settings slide transitions: keep the covered list laid out
+   underneath and reveal it purely through an attribute toggle so dragging
+   triggers zero React re-renders or list relayouts. */
+.pn-shell-panes[data-pn-slide='on'] > [data-pane='list'] {
+  visibility: visible !important;
+}
+.pn-shell-panes[data-pn-slide='on'] > [data-pane='list'] > .pn-slide-scrim {
+  display: block;
+}
+.pn-shell-panes[data-pn-slide='on'] > [data-pane='editor'] {
+  z-index: 10;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Off-screen list rows and grid tiles skip style, layout and paint
+   (content-visibility). The list panes are unvirtualized, so at a few
+   thousand notes every pane-resize drag frame paid a full-list relayout:
+   measured 92 ms per width change at ~2.7k rows, 12 ms with this on
+   (backlog #152). The intrinsic block size is only a scrollbar estimate
+   for rows never yet rendered - `auto` pins it to the real height once a
+   row has been on screen. Off-screen rows keep their own box and border,
+   so separators and the scrollbar stay correct. */
+.pn-lazy-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 72px;
+}
+/* A palette change is not a hover: keep off-screen rows from animating colors. */
+.pn-theme-switching,
+.pn-theme-switching *,
+.pn-theme-switching *::before,
+.pn-theme-switching *::after {
+  transition: none !important;
+}
+/* A TILE gets the same treatment only where a grid track reads a skipped
+   item's intrinsic block size. The Linux app's web engine does not: it sizes
+   the row from an item with no contents, so every tile shrinks to its own
+   padding, paints its head row clipped inside a 22px box, and a whole vault
+   crushes into one screen of slivers (GitHub #314, a 321-note grid; the same
+   grid at 54 items was correct, because nothing that short is ever far enough
+   off-screen to be skipped, which is what makes the failure read as a scale
+   bug). Block-layout rows keep their estimate there, so the rule above needs
+   no gate. `main.tsx` sets the attribute, and its absence is the safe state:
+   an engine nobody has measured draws the plain, correct grid. */
+[data-lazy-tiles='on'] .pn-lazy-card {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 180px;
+}
+/* WebKitGTK composites backdrop-filter on the CPU when DMA-BUF is off
+   (NVIDIA, or any software fallback), repainting sticky blur bars on every
+   keystroke and scroll (#806). Keep those bars solid in the Linux desktop app. */
+[data-no-blur='on'] [class*='backdrop-blur'] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-no-blur='on'] .pn-tagrow,
+[data-no-blur='on'] .pn-notice-row {
+  background-color: rgb(var(--pn-surface-1));
+}
+[data-no-blur='on'] .pn-editor-toolbar:not(.pn-toolbar-bottom) {
+  background-color: rgb(var(--pn-surface-2));
+}
+/* Windowed items must measure their contents, not an intrinsic-size estimate. */
+.pn-lazy-row[data-window-item],
+.pn-lazy-card[data-window-item] {
+  content-visibility: visible;
+}
+/* Settings tab strips: SettingsTabStrip in settingsUI.tsx sets data-row when
+   every label fits on one line beside its icon. The gap and padding here are
+   the ROW_GAP and ROW_PAD it measures with. A phone always stacks, so every
+   strip on a phone looks the same. */
+/* data-tight: the longest words of the labels do not fit side by side, so
+   the columns go back to equal shares and a word may break anywhere. */
+.pn-tab-strip > .pn-tip-host { display: flex; min-width: 0; }
+.pn-tab-strip > .pn-tip-host > .pn-tab { width: 100%; }
+.pn-tab-strip .pn-tab-short { display: none; }
+.pn-tab-strip[data-compact] .pn-tab-full { display: none; }
+.pn-tab-strip[data-compact] .pn-tab-short { display: inline; }
+.pn-tab-strip[data-tight] { grid-auto-columns: minmax(0, 1fr); }
+.pn-tab-strip[data-tight] .pn-tab { overflow-wrap: anywhere; hyphens: auto; }
+@media (min-width: 640px) {
+  .pn-tab-strip[data-row] .pn-tab { flex-direction: row; justify-content: center; gap: 6px; padding-inline: 8px; white-space: nowrap; }
+}
+
+/* Fallback for engines without container-query support: fluid auto-fill. */
+.pn-notes-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+/* Two columns from 260px, not 320px: a phone with a large display size or a
+   narrow cover screen reports under 320 CSS px and fell back to one column,
+   which is the list with extra padding (GitHub #257). */
+@container pn-list (min-width: 260px)  { .pn-notes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container pn-list (min-width: 700px)  { .pn-notes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container pn-list (min-width: 1040px) { .pn-notes-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container pn-list (min-width: 1380px) { .pn-notes-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container pn-list (min-width: 1720px) { .pn-notes-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* The calendar card in the grid is one tile, like every other: its days
+   shrink with the tile (MonthGrid caps each at 32px), so seven of them and
+   the short month title fit down to about 170px. Only the two-column grid of
+   a narrow phone list makes tiles smaller than that, and there the card takes
+   the whole row. The sideways clip is the guard for a width no rule foresaw;
+   it is `overflow-x: clip`, never `hidden`, because a hidden overflow makes
+   the card a scroll container and a grid row then shrinks it to its padding. */
+.pn-notes-grid .pn-grid-cal {
+  min-width: 0;
+  overflow-x: clip;
+}
+@container pn-list (max-width: 399px) { .pn-notes-grid .pn-grid-cal { grid-column: 1 / -1; } }
+
+/* The check-in card in the grid is a tile two columns wide, not a band: the
+   calendar and the first notes fill the rest of its row. In the two-column
+   grid it takes the whole row. */
+.pn-notes-grid .pn-grid-checkin { grid-column: 1 / -1; }
+@container pn-list (min-width: 700px) { .pn-notes-grid .pn-grid-checkin { grid-column: span 2; } }
+
+/* Home (dashboard/Dashboard.tsx) is its own grid, not the tile grid above:
+   its columns, its row height and every card's place are inline styles from
+   the packer (packBoxes in dashboard/dashboardLayout.ts). The calendar card
+   does not take the sideways clip it has in the tile grid: no Home column is
+   narrower than the month (HOME_MIN_COL_PX), and with the clip WebKit drew
+   the grip tab on the card's top edge cut in half. */
+.pn-home-grid .pn-grid-cal {
+  min-width: 0;
+}
+/* The check-in card on Home, at rest (CheckInCard.tsx): the question and its
+   scale take the card's whole width, and a card made taller gets taller
+   tiles, up to a square, in place of air above and below them. 4.75rem is
+   the question's row, the words under the ends and the room around them. */
+.pn-home-grid .pn-checkin-rest {
+  container-type: size;
+}
+.pn-home-grid .pn-checkin-rest .pn-scale-tile {
+  max-height: clamp(2.25rem, calc(100cqh - 4.75rem), 4rem);
+}
+@media (hover: none) {
+  .pn-home-grid .pn-checkin-rest .pn-scale-tile {
+    max-height: clamp(2.5rem, calc(100cqh - 4.75rem), 4rem);
+  }
+}
+/* A widget's arranging tools (Dashboard.tsx): the grip tab on the card's
+   top edge and the resize corner. With a mouse they show while the card is
+   hovered or holds focus, and the card being dragged or resized keeps them;
+   on touch the tab always shows, a little larger, and the corner is not
+   drawn (the widget menu resizes). */
+@media (hover: hover) {
+  .pn-home-grid .pn-card-ctl {
+    opacity: 0;
+  }
+  .pn-home-grid > li:hover .pn-card-ctl,
+  .pn-home-grid > li:focus-within .pn-card-ctl,
+  .pn-home-grid > li.ring-accent .pn-card-ctl {
+    opacity: 1;
+  }
+}
+/* The zoom bar of a graph or a map in a Home card (ui/CanvasControlBar.tsx)
+   shows with the card's own tools: in a card one column wide it covered the
+   nodes and the pins it sits over. On a touch screen it is not drawn: it
+   would always show, over a third of a phone's card, and two fingers zoom
+   and move the graph and the map there (Open has every tool). */
+@media (hover: hover) {
+  .pn-home-grid [data-canvas-controls] {
+    opacity: 0;
+  }
+  .pn-home-grid > li:hover [data-canvas-controls],
+  .pn-home-grid > li:focus-within [data-canvas-controls] {
+    opacity: 1;
+  }
+}
+/* A phone's Home (one card a row): the check-in card's one-line states
+   (folded after Done, locked, the Undo line) are one row tall, where the
+   line sat in the middle of a tile twice its height. The tighter padding
+   is what lets the line and its 40px button fit the 60px row. */
+.pn-home-grid.pn-home-narrow .pn-checkin-line { padding-block: 0.5rem; }
+@media (hover: none) {
+  .pn-home-grid [data-canvas-controls] { display: none; }
+  .pn-home-grid .pn-card-resize { display: none; }
+  .pn-home-grid .pn-card-grip { height: 1.5rem; width: 3rem; top: -0.75rem; }
+}
+/* A widget's rows are few, and the fit that hides the rows past a card's
+   bottom (useFitRows in dashboard/widgets.tsx) needs their real height, not
+   the placeholder a lazy row has before it paints. */
+.pn-home-grid .pn-lazy-row {
+  content-visibility: visible;
+}
+/* A widget's rows keep the compact row's padding at every window width, so
+   a small card shows more than one; the last row that shows has no divider,
+   which would stand alone over the card's edge. */
+.pn-home-grid .pn-row {
+  padding-block: 0.25rem;
+}
+.pn-home-grid .pn-row[data-fit-last] {
+  border-bottom-color: transparent;
+}
+/* A widget's row is one line. The chip line a login with a passkey or an
+   item with a priority draws under its title made that row two lines, and
+   the fit hid every row after it in a short card. */
+.pn-home-grid .pn-row [data-slot="tags"] {
+  display: none;
+}
+
+/* A pick on the mood scale, and the check-in's "logged" mark: one short pop,
+   none for people who asked for less motion. */
+@keyframes pn-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pn-pop { animation: pn-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+}
+
+/* The password/passphrase/username/alias preview on Regenerate: a crisp
+   focus-in that never scales past 1.0, so it never overflows the scroll box
+   or flashes a scrollbar. None for people who asked for less motion. */
+@keyframes pn-gen-fresh {
+  0% { opacity: 0.2; filter: blur(1.5px); transform: scale(0.985); }
+  100% { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pn-gen-fresh { animation: pn-gen-fresh 190ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+/* Pane resize strips (sidebar + notes-list dividers, GitHub #211).
+   The 24px collapse strips double as drag handles. Affordance ladder:
+   idle keeps the quiet caret; hover/keyboard-focus fade in two grip-dot
+   clusters plus a faint center hairline and the col-resize cursor; an
+   active drag (data-dragging, set imperatively by usePaneResize.ts)
+   turns the hairline solid. The badge is the fixed-position live-width
+   readout next to the pointer (z-50 overlay tier, ui-patterns section 8).
+   Hover affordances are (hover: hover) gated like HoverLabel tips so
+   touch devices never get a stuck hover state; focus-visible works on
+   every input type. .pn-col-dragging sits on NotesView's root div for
+   the drag's duration: cursor + text-selection guard, and it suppresses
+   the .pn-tip hover pills which would otherwise flicker under the
+   captured pointer. */
+.pn-strip {
+  position: relative;
+  touch-action: none;
+  cursor: col-resize;
+}
+.pn-strip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-accent);
+  opacity: 0;
+}
+/* One 38px grip column of six 3px dots, centered on the hairline: the whole
+   resting affordance now that the caret is gone (it read as a fat arrow the
+   12px strip had no room for). Visible but quiet at rest so the splitter is
+   still discoverable without hovering, brighter on hover/focus/drag. */
+.pn-strip-dots {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 19px);
+  transform: translateX(-50%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    0 7px 0 currentColor, 0 14px 0 currentColor, 0 21px 0 currentColor,
+    0 28px 0 currentColor, 0 35px 0 currentColor;
+  opacity: 0.3;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .pn-strip:hover::after { opacity: 0.35; }
+  .pn-strip:hover .pn-strip-dots { opacity: 0.9; }
+}
+.pn-strip:focus-visible::after { opacity: 0.35; }
+.pn-strip:focus-visible .pn-strip-dots { opacity: 0.9; }
+.pn-strip[data-dragging]::after { opacity: 1; }
+.pn-strip[data-dragging] .pn-strip-dots { opacity: 0.9; }
+/* Past the limit: a release collapses. The badge names it; the line and
+   the dots go faint so the snap reads as "let go and it folds". */
+.pn-strip[data-snap]::after { opacity: 0.35; }
+/* The sidebar's own divider, between Content and the tags or folders
+   (useSidebarSplit.ts): the strip above turned on its side, with the same
+   12px band, borders and surfaces (TagsRail.tsx), one row of grip dots, and
+   the accent line on hover, focus and drag. */
+.pn-hstrip {
+  position: relative;
+  touch-action: none;
+  cursor: row-resize;
+}
+.pn-hstrip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--color-accent);
+  opacity: 0;
+}
+.pn-hstrip-dots {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 19px);
+  transform: translateY(-50%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    7px 0 0 currentColor, 14px 0 0 currentColor, 21px 0 0 currentColor,
+    28px 0 0 currentColor, 35px 0 0 currentColor;
+  opacity: 0.3;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .pn-hstrip:hover::after { opacity: 0.35; }
+  .pn-hstrip:hover .pn-hstrip-dots { opacity: 0.9; }
+}
+.pn-hstrip:focus-visible { outline: none; }
+.pn-hstrip:focus-visible::after { opacity: 0.35; }
+.pn-hstrip:focus-visible .pn-hstrip-dots { opacity: 0.9; }
+.pn-hstrip[data-dragging]::after { opacity: 1; }
+.pn-hstrip[data-dragging] .pn-hstrip-dots { opacity: 0.9; }
+.pn-row-dragging,
+.pn-row-dragging * { cursor: row-resize !important; }
+.pn-row-dragging { user-select: none; }
+.pn-row-dragging .pn-tip { display: none !important; }
+
+/* A list row or tile drags with a mouse or a pen only (onto a folder, a tag
+   or a note). On a touch screen a long press selects rows, and a webview that
+   lifted a draggable row on that press would take the gesture from it. */
+@media (hover: none) {
+  li[data-item-id][draggable='true'],
+  [data-file-drag][draggable='true'] { -webkit-user-drag: none; }
+}
+.pn-drag-badge {
+  position: fixed;
+  z-index: 50;
+  display: none;
+  pointer-events: none;
+  background: var(--color-accent-fill);
+  color: #fff;
+  border-radius: 6px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.pn-drag-badge[data-on] { display: block; }
+.pn-col-dragging,
+.pn-col-dragging * { cursor: col-resize !important; }
+.pn-col-dragging { user-select: none; }
+.pn-col-dragging .pn-tip { display: none !important; }
+
+/* Storage add-on picker (SyncOptionsModal): tier CARDS when the settings pane
+   is wide, growth ROWS when narrow. Like the notes grid above, the PANE's own
+   width decides - the same pane renders in the max-w-4xl desktop shell
+   (~590px content), the max-w-md standalone/mobile modal (~400px), and on
+   phones; a viewport query can't tell those apart. Engines without container
+   queries keep the rows at every width (graceful fallback, same as the grid). */
+.pn-storage-picker {
+  container-type: inline-size;
+  container-name: pn-storage;
+}
+.pn-storage-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pn-storage-cards {
+  display: none;
+}
+@container pn-storage (min-width: 520px) {
+  .pn-storage-rows { display: none; }
+  .pn-storage-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* ── Account ID row (SyncPanel) ──────────────────────────────────────
+   Same reasoning as pn-storage above: the settings pane's width decides,
+   not the viewport. Narrow: the ID code spans the full line and the two
+   buttons split a 2-column row under it (one squeezed line truncated the
+   ID to four characters on phones). Wide: one line, ID flexes. Engines
+   without container queries keep the stacked form - graceful fallback. */
+.pn-account-id {
+  container-type: inline-size;
+  container-name: pn-account-id;
+}
+.pn-account-id-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pn-account-id-row > code {
+  grid-column: 1 / -1;
+}
+@container pn-account-id (min-width: 420px) {
+  .pn-account-id-row {
+    display: flex;
+    align-items: center;
+  }
+  .pn-account-id-row > code {
+    flex: 1;
+  }
+}

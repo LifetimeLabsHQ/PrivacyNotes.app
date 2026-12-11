@@ -43,15 +43,9 @@ import {
 } from './ui';
 
 /**
- * The theme builder: a floating panel over the app while the app itself is the
- * live preview, repainted on every change. Settings is closed while it is open.
- * Nothing is stored until Save; Cancel, Escape and closing put the saved slots
- * back.
- *
- * The panel keeps the colors the app had when it opened, so an experiment that
- * makes the app unreadable never hides Save or Cancel: it sets the resolved
- * `--color-*` values, which every color utility reads, on itself.
- * Spec: docs/contrib/color-themes.md (section 6)
+ * The theme builder: a floating panel over the app, the live preview. Nothing
+ * is stored until Save; Cancel, Escape and closing restore the saved slots.
+ * The panel sets resolved `--color-*` values on itself so it stays readable.
  */
 
 const PINNED = [
@@ -224,7 +218,7 @@ export function ThemeBuilder({
     setIconBusy(true);
     setIconError(null);
     try {
-      const { processCustomIcon, CustomIconError } = await import('./looks/customIconProcess');
+      const { processCustomIcon } = await import('./looks/customIconProcess');
       const dataUrl = await processCustomIcon(file, THEME_ICON_PX);
       setCustomIcon(dataUrl);
     } catch (err) {

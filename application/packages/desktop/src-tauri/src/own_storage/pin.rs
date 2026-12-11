@@ -1,13 +1,8 @@
-//! The pin: the one storage a person confirmed on this device for one account
-//! (own-storage.md, PR 4, rules 3, 5 and 10), and the checks that make two
-//! spellings of the same storage one pin.
-//!
-//! S3 pins the kind, the host, the port, the bucket, the region, the URL
-//! style and the key ID; WebDAV pins the kind, the host, the port, the folder
-//! and the user name; both pin the account (its 64 hex public key). The scheme
-//! is always `https` (O4), so it is not stored. The host is normalised once
-//! (UTS #46 to ASCII by the URL parser, lower case, no trailing dot, no
-//! default port) and the WebDAV folder is brought to one form (rule 5), so a
+//! The pin: the one storage a person confirmed on this device for one account,
+//! and the checks that make two spellings of the same storage one pin. The
+//! scheme is always `https`, so it is not stored. The host is normalized once
+//! (UTS 46 to ASCII by the URL parser, lower case, no trailing dot, no
+//! default port) and the WebDAV folder is brought to one form, so a
 //! comparison of two pins is a comparison of strings.
 
 use std::net::IpAddr;
@@ -454,7 +449,7 @@ mod tests {
         assert_eq!(a, b);
         assert_eq!(a.authority(), "nas.example.net:9000");
         assert_eq!(s3("https://nas.example.net:443").unwrap().port, None);
-        // UTS #46: a Unicode name becomes its punycode form, as the dialog shows it.
+        // UTS 46: a Unicode name becomes its punycode form, as the dialog shows it.
         assert_eq!(s3("https://bücher.example").unwrap().host, "xn--bcher-kva.example");
         assert_eq!(s3("https://[fd12:3456::1]:9000").unwrap().authority(), "[fd12:3456::1]:9000");
     }

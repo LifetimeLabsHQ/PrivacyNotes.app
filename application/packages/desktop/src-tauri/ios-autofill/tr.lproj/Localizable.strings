@@ -42,6 +42,10 @@
 "configTitle" = "PrivacyNotes Otomatik Doldurma";
 "configBody" = "Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes > Ayarlar > Telefonda otomatik doldurma bölümünden yönetin.";
 "biometricPromptReason" = "Kimlik bilgilerinizi doldurmak için PrivacyNotes kilidini açın";
+"cxpExportAccountSub" = "Kayıtlı giriş bilgileri ve geçiş anahtarları";
+"cxpExportTitle" = "{{app}} uygulamasına dışa aktarılsın mı?";
+"cxpExportBody" = "Kayıtlı giriş bilgilerinizi ve geçiş anahtarlarınızı {{app}} ({{packageName}}) uygulamasına göndermek için PrivacyNotes kilidini açın.";
+"cxpExportAction" = "Kilidi aç ve dışa aktar";
 "wrongPasscodeRemaining_one" = "Yanlış geçiş kodu - {{count}} deneme kaldı";
 "wrongPinRemaining_one" = "Yanlış PIN - {{count}} deneme kaldı";
 "title" = "PrivacyNotes";

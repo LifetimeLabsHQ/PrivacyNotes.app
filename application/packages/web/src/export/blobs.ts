@@ -19,22 +19,15 @@ export type ImageStore = Pick<BlobImageStore, 'getImage'>;
 export type AttachmentStore = Pick<BlobAttachmentStore, 'getAttachment'> & Partial<Pick<BlobAttachmentStore, 'openAttachmentStream'>>;
 
 // ─── Image resolution helpers ──────────────────────────────────────────
-//
-// All export paths that output note body content need to resolve
-// `pn:img/<uuid>` references into real images. Two strategies:
-//
-// 1. Data URI - inline `data:image/jpeg;base64,...` for single-file
-//    exports (.md, .html) and JSON.
-// 2. Bundled files - `images/<uuid>.jpg` alongside the note in zip
-//    exports, with the body rewritten to use relative paths.
+// Export paths that output note body content resolve `pn:img/<uuid>` either
+// as inline `data:` URIs (single-file .md, .html, JSON) or as bundled
+// `images/<uuid>.jpg` files in zips, with the body rewritten to relative paths.
 
 /**
- * A picture or file a note refers to that an export could not put in its
- * file. `failed`: the read threw, which for a blob this device never opened
- * means the download failed (offline, a link that drops, a server error).
- * `notFound`: neither this device nor the server has it. `tooLarge`: a
- * format-2 attachment exceeds the 200 MB in-memory buffer limit (`Format2TooLargeError`),
- * so only streaming `.zip` exports can carry it.
+ * Why an export could not carry a blob. `failed`: the read threw (for a blob
+ * never opened here, the download failed). `notFound`: neither this device nor
+ * the server has it. `tooLarge`: a format-2 attachment over the 200 MB buffer
+ * limit (`Format2TooLargeError`); only streaming `.zip` exports carry it.
  */
 export interface MissingBlob {
   id: string;

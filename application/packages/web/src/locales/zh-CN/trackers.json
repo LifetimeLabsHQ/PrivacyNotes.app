@@ -7,7 +7,7 @@
     "mindfulness": "正念",
     "sleep": "睡眠",
     "sleepScore": "睡眠评分",
-    "heartRate": "心率",
+    "heartRate": "静息心率",
     "hrv": "HRV",
     "bloodPressure": "血压",
     "bloodOxygen": "血氧",
@@ -126,7 +126,7 @@
     }
   },
   "heartRate": {
-    "prompt": "平均心率"
+    "prompt": "每日静息心率"
   },
   "hrv": {
     "prompt": "心率变异性"
@@ -305,6 +305,7 @@
       "number": "数字",
       "pair": "两个数字",
       "counter": "计数器",
+      "duration": "时长",
       "yesno": "是 / 否"
     }
   },
@@ -322,7 +323,7 @@
     "medicationCard": "用药卡片",
     "medicationCardHelp": "在此设备上显示“你服药了吗？”，仅在有药物需要服用的日子显示。",
     "customHelp": "你自己命名的追踪项目：量表、数字或“是/否”。最多 {{max}} 个。",
-    "customHelpPair": "你自己命名的追踪项目：量表、数字、两个数字、计数器或“是/否”。最多 {{max}} 个。",
+    "customHelpPair": "你自己命名的追踪项目：量表、数字、两个数字、计数器、时长或“是/否”。最多 {{max}} 个。",
     "yourCustomTrackers": "你的自定义追踪项目",
     "categoryMoodMind": "心情与心理",
     "categoryBodyHealth": "身体与健康",

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- CredentialExportActivity hides other apps' overlays while it is shown (Android 12+). -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <queries>
         <package android:name="com.android.chrome" />
         <package android:name="com.chrome.beta" />
@@ -18,6 +21,7 @@
         <package android:name="com.sec.android.app.sbrowser" />
         <package android:name="org.cromite.cromite" />
         <package android:name="app.vanadium.browser" />
+        <package android:name="com.google.android.gms" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -25,6 +29,14 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
+        <!-- Android 11+ package visibility: a credential provider or autofill
+             service without a launcher icon still resolves as an importer. -->
+        <intent>
+            <action android:name="android.service.credentials.CredentialProviderService" />
+        </intent>
+        <intent>
+            <action android:name="android.service.autofill.AutofillService" />
         </intent>
     </queries>
 
@@ -77,5 +89,29 @@
             android:excludeFromRecents="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:theme="@style/Theme.PrivacyNotes.Translucent" />
+
+        <!-- Credential Exchange: another app imports the saved logins through the
+             system. Exported for the system's transfer flow only; the activity
+             checks the caller, the entry id and the content URI before an unlock. -->
+        <activity
+            android:name=".CredentialExportActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:requireContentUriPermissionFromCaller="write"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:theme="@style/Theme.PrivacyNotes.Translucent"
+            android:enabled="@bool/pn_autofill_enabled">
+            <intent-filter>
+                <action android:name="androidx.identitycredentials.action.IMPORT_CREDENTIALS" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.identitycredentials.action.IMPORT_CREDENTIALS" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

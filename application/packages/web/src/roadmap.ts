@@ -1,14 +1,6 @@
 /**
- * Public-facing product roadmap.
- *
- * Single source of truth: feeds the in-app Roadmap tab (AboutModal) AND
- * the static /roadmap page (roadmap-page.ts Vite plugin). Both renderers
- * read PUBLIC_ROADMAP and map `status` to its label (ROADMAP_STATUS_LABEL)
- * plus their own badge colors.
- *
- * Ordering: items render top to bottom in array order, oldest/most-done
- * first and furthest-out last. Reorder freely whenever the real timeline
- * says so.
+ * Public-facing product roadmap: feeds the in-app Roadmap tab and the static /roadmap page.
+ * Items render in array order, most-done first and furthest-out last.
  */
 
 export type RoadmapStatus = 'shipped' | 'in-progress' | 'in-review' | 'up-next' | 'final';

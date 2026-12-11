@@ -3,7 +3,6 @@
  * when a native Touch ID / Windows Hello sheet takes focus (Bug 2026687), so
  * Firefox runs enrollment and unlock in this small floating popup window,
  * starts the biometric prompt immediately on open, and closes itself on success.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 3)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -13,7 +12,7 @@ import { Fingerprint, IconDefaults } from '@web/icons';
 import { Button } from '@web/ui/Button';
 import { Callout, StatusLine } from '@web/ui/feedback';
 import { startI18n } from '../../src/i18n';
-import { clearBiometricAutoSkip, clearEnrollmentProof, enroll, markBiometricAutoSkip, unlockWithBiometricHere } from '../../src/biometric';
+import { clearBiometricAutoSkip, clearEnrollmentProof, enroll, hasFirefoxRpPermission, markBiometricAutoSkip, requestFirefoxRpPermission, unlockWithBiometricHere } from '../../src/biometric';
 import '../popup/style.css';
 
 document.documentElement.classList.add('pn-window');
@@ -53,7 +52,12 @@ function Page() {
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    void run();
+    // Only auto-start when the Firefox RP permission is already granted; if
+    // ungranted, stay idle so the user's button click carries a user gesture
+    // for `browser.permissions.request`.
+    void hasFirefoxRpPermission().then((has) => {
+      if (has) void run();
+    });
   }, [run]);
 
   useEffect(() => {
@@ -81,7 +85,19 @@ function Page() {
           ) : (
             <>
               {state === 'failed' && <Callout look="card" tone="warning">{t('biometric.failed')}</Callout>}
-              <Button variant="primary" icon={<Fingerprint aria-hidden="true" />} onClick={() => void run()} className="w-full">
+              <Button
+                variant="primary"
+                icon={<Fingerprint aria-hidden="true" />}
+                onClick={() => {
+                  // Call permissions.request synchronously inside the click handler
+                  // before any await drops Firefox's user input gesture.
+                  void requestFirefoxRpPermission().then((granted) => {
+                    if (granted) void run();
+                    else setState('failed');
+                  });
+                }}
+                className="w-full"
+              >
                 {t('logins.useBiometric')}
               </Button>
             </>

@@ -1,17 +1,8 @@
 /**
- * Interactive telemetry panel for an inline GPX/KML/GeoJSON track map.
- * Lazy-loaded only when a track actually carries telemetry, so it adds zero
- * bytes to the boot path or plain single-pin maps.
- *
- * Shows only the stat tiles and chart tabs whose data exists in the file:
- *   - Stats strip: Moving/Elapsed time, Avg pace & speed, Ascent/Descent,
- *     Heart rate, Power/Cadence, Temperature/Calories.
- *   - Chart tabs: Elevation, Pace / Speed (with Pace | Speed toggle),
- *     Heart rate, Power, and per-km / per-mi Splits.
- *
- * Hovering or dragging across any chart scrubs a live marker along the trail
- * in `NoteLocationMap`. Clicking a Splits row highlights that exact segment on
- * the map, and clicking any named waypoint chip jumps straight to it.
+ * Telemetry panel for an inline GPX/KML/GeoJSON track map, with only the stat
+ * tiles and chart tabs whose data exists in the file. Lazy-loaded only when a
+ * track carries telemetry, so the boot path and plain maps pay nothing.
+ * Scrubbing a chart moves a marker in `NoteLocationMap`; a Splits row highlights its segment.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -237,7 +228,7 @@ export default function TrackElevationChart({
     if (track.avgHr !== undefined) {
       tiles.push({
         key: 'hr',
-        label: t('trackers:labels.heartRate'),
+        label: t('location.statHeartRate'),
         value: `${track.avgHr} ${t('trackers:units.bpm')}`,
         ...(track.maxHr !== undefined ? { sub: t('location.statMax', { value: `${track.maxHr} ${t('trackers:units.bpm')}` }) } : {}),
       });
@@ -397,7 +388,7 @@ export default function TrackElevationChart({
   const tabLabel = (id: TelemetryTab): string => {
     if (id === 'elevation') return t('location.tabElevation');
     if (id === 'speed') return t('location.tabPaceSpeed');
-    if (id === 'hr') return t('trackers:labels.heartRate');
+    if (id === 'hr') return t('location.statHeartRate');
     if (id === 'power') return t('location.statPower');
     return t('location.tabSplits');
   };

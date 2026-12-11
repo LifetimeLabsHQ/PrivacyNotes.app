@@ -1,79 +1,7 @@
 /**
- * Local at-rest seal - the Dexie DBCore middleware that encrypts note
- * content in the device's own IndexedDB.
- *
- * Formats, on the raw stored row:
- *  - JSON tables (notes, editorDocCache, replacedCopies):
- *      sv: 1, sealed: { n: <base64 nonce>, ct: <base64 ciphertext>, e?: <key epoch> }
- *    The content fields live inside the ciphertext as one JSON payload.
- *    Base64 STRINGS on purpose: Dexie's liveQuery cache does not
- *    preserve Uint8Array fields.
- *  - The notes side field (the sync base):
- *      syncBaseSealed: { n: <base64 nonce>, ct: <base64 ciphertext> }
- *    Its own envelope beside the blob, under its own AAD, and left
- *    sealed on reads (readSideField). A bundle without the field keeps
- *    the envelope on every write and still opens the row.
- *  - The key epoch `e` (keyRing.ts) sits inside each envelope, beside `n`
- *    and `ct`, never at the top of the row: the update path hands mutate a
- *    merged row with a stale `sv` and no blob, and the blob decides. No `e`
- *    is epoch 1, so an account that never changed its phrase writes every
- *    envelope as before. A reader opens each envelope with the key of its
- *    own epoch, so a row sealed half under one epoch and half under another
- *    (a re-seal cut short) still opens.
- *  - Bytes tables (imageCache, attachmentCache):
- *      sv: 1, sealed: { n: Uint8Array, ct: Uint8Array }
- *    The data bytes seal RAW - a JSON detour would multiply a 50 MB
- *    blob several-fold. The attachment meta seals beside the bytes as
- *    its own small JSON envelope (metaSealed). No liveQuery touches
- *    these tables.
- *  - A late field (`lateFields`, the row `type` of notes and replaced
- *    copies) moved into the payload after the first format. Every reader
- *    takes a payload with or without it, and a plain value beside the blob
- *    wins over the one inside, because only a bundle that writes it plain
- *    leaves both. It goes inside only while `rowTypeSealActive()`.
- * Everything else stays plain: indexes and sync bookkeeping read it.
- * The AAD binds a per-table tag and the row id, so a ciphertext moved
- * onto another row or table fails authentication instead of decrypting.
- *
- * Rules proven by the build spike (tests/localSeal.test.ts pins them):
- *  - The sealed blob decides sealing, never the `sv` marker: the
- *    update/modify path hands mutate the full merged plaintext row
- *    carrying a stale `sv` and no blob.
- *  - A value can arrive as the raw sealed row with plaintext patch
- *    fields beside the blob; the seal step unseals, overlays, re-seals.
- *  - `criteria`/`changeSpec` are STRIPPED after sealing - a lower layer
- *    re-applies them as plaintext otherwise.
- *  - Rows are sealed into copies and unsealed into fresh objects; the
- *    caller's objects and Dexie's frozen cache rows are never mutated.
- *
- * The dirty fence: sealing a notes row maps `dirty: 1` to `dirty: 2`.
- * Every bundle without the seal reader pushes `where('dirty').equals(1)`
- * and therefore cannot see a sealed unsynced row - the mechanism that
- * keeps a stale tab from pushing gutted payloads. Current code reads
- * both values and clears to 0 on push success.
- *
- * The unseal memo: JSON-table reads are memoized per (table, id) and
- * validated by nonce AND ciphertext equality (a tampered ct under a
- * kept nonce must fail like any tamper, never be papered over by a
- * cache), so the recurring full-list reads (tab focus, post-sync
- * refresh) pay crypto only for rows that actually changed. The memo
- * holds plaintext in memory at the same trust level as the React notes
- * state beside it, and dies with the key.
- *
- * Failure policy: sealing has NO plaintext fallback (a write seals or
- * throws). Reading a sealed row with no key registered throws
- * LocalSealKeyMissing - loud, never a silently empty list. A row that
- * fails to open is dropped from list results with a breadcrumb when it
- * is isolated; a failing dirty row, or more than a handful per read,
- * throws instead, because dirty rows exist nowhere else and correlated
- * failure means the key or the format is wrong, not the row.
- *
- * Writes stay plaintext until `setSealedWrites(true)` - the reader
- * release ships with it off, the writer release turns it on at boot
- * (main.tsx). Demo mode bypasses the middleware entirely: the demo
- * phrase is a public constant, and the demo database is throwaway.
- *
- * Spec: docs/internal/specs/local-at-rest.md (sections 3.2 and 3.3)
+ * Local at-rest seal: the Dexie middleware that encrypts note content in
+ * IndexedDB. Indexes and sync bookkeeping stay plain. A write seals or throws,
+ * never falls back to plaintext.
  */
 import type { DBCore, DBCoreSchema, DBCoreTable, Middleware } from 'dexie';
 import {
@@ -92,6 +20,9 @@ import { logAuthEvent } from './authDiag';
 const SEAL_VERSION = 1;
 const AAD_PREFIX = 'pn-local-v1';
 
+// The key epoch `e` sits inside each envelope, never at the top of the row: the
+// update path hands mutate a merged row with a stale `sv` and no blob. Each
+// envelope opens with its own epoch's key, so a re-seal cut short still opens.
 type RawRow = Record<string, unknown> & {
   sv?: number;
   sealed?: { n: unknown; ct: unknown; e?: unknown };
@@ -110,7 +41,8 @@ interface TableSealConfig {
   bytesField?: string;
   /** bytes mode: an optional JSON side field (attachment meta). */
   jsonField?: string;
-  /** notes only: map dirty 1 -> 2 on seal (the stale-bundle fence). */
+  /** notes only: map dirty 1 -> 2 on seal. A bundle without the seal reader
+   *  pushes only dirty 1, so a stale tab never pushes a gutted payload. */
   fenceDirty?: boolean;
   /** json mode: a field sealed in its own envelope, `<field>Sealed`,
    *  and never unsealed by a read. It stays out of `fields` because a
@@ -120,8 +52,7 @@ interface TableSealConfig {
   sideField?: string;
   /** json mode: fields that moved into the payload after the first format.
    *  Read from either place; written inside only while rowTypeSealActive(),
-   *  because a bundle that predates the move refuses such a payload.
-   *  Spec: docs/internal/specs/row-type-seal.md (3.1) */
+   *  because a bundle that predates the move refuses such a payload. */
   lateFields?: readonly string[];
 }
 
@@ -146,7 +77,8 @@ const SEALED_TABLES: Record<string, TableSealConfig> = {
   dayLedger: { pk: 'date', aad: 'ledger', mode: 'json', fields: ['words', 'edits', 'creates', 'hours', 'estimated'] },
 };
 
-/** Thrown when a sealed row is read and no usable key is registered. */
+/** Thrown when a sealed row is read and no usable key is registered: loud,
+ *  never a silently empty list. */
 export class LocalSealKeyMissing extends Error {
   constructor() {
     super('sealed row read with no local data key registered');
@@ -189,7 +121,6 @@ function openLocal<T>(table: string, id: unknown, marker: unknown, open: (key: U
 // sealed under a key the background pass replaces. localSweep.ts listens and
 // starts the re-seal sweep, so old rows that are read re-seal soon (lazy on
 // read), not only at the next session's sweep.
-// Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
 let staleReadListener: (() => void) | null = null;
 
 /** The re-seal sweep's hook for a read that needed a ring key. */
@@ -215,11 +146,9 @@ export class LocalSealReadError extends Error {
 }
 
 /**
- * Whether the shipped app writes sealed rows. main.tsx boots with it and
- * the sync simulator's devices start from it, so the suite runs the mode
- * users run. false is the reader release: sealed rows open, writes land
- * plaintext.
- * Spec: docs/internal/specs/local-at-rest.md (5.1, the two releases)
+ * Whether the shipped app writes sealed rows. main.tsx and the sync
+ * simulator's devices start from it, so the suite runs the mode users run.
+ * false is the reader release: sealed rows open, writes land plaintext.
  */
 export const SEALED_WRITES_IN_PRODUCTION = true;
 
@@ -237,11 +166,9 @@ export function sealedWritesOn(): boolean {
 }
 
 /**
- * Whether a sealed write puts the row type inside the payload (#795 point
- * 8). On in production since 2026-11-23 after the reader release rolled out;
- * when false (in legacy compatibility tests) this bundle writes the plain
- * row-type layout older bundles expect.
- * Spec: docs/internal/specs/row-type-seal.md (3.2, 6)
+ * Whether a sealed write puts the row type inside the payload. When false
+ * (compatibility tests) this bundle writes the plain row-type layout older
+ * bundles expect.
  */
 export const ROW_TYPE_SEALED_IN_PRODUCTION = true;
 
@@ -252,18 +179,15 @@ export function setRowTypeSealed(on: boolean): void {
   rowTypeSealed = on;
 }
 
-// True when the open database has a `type` index on notes. Schema version 19
-// has none; only a bundle that predates it adds it back, when it opens the
-// database (Dexie re-creates a declared index it finds missing). Such a bundle
-// cannot see a row whose type is sealed, so this bundle then stops sealing it.
-// Set from the installed schema each time the app connection opens, and by
-// the sweep from its own connection inside each write transaction, since the
-// sweep's connection can reopen before the app's does.
+// True when the open database has a `type` index on notes: only an older
+// bundle adds it back on open, and it cannot see a row whose type is sealed,
+// so this bundle stops sealing it. The sweep also sets it inside each write
+// transaction, since its connection can reopen before the app's does.
 let olderBundleIndex = false;
 
 /** Read the gate from a connection's installed schema (Dexie rebuilds the
  *  core schema at every open, and no version change lands inside an open
- *  transaction). Spec: docs/internal/specs/row-type-seal.md (3.2) */
+ *  transaction). */
 export function noteInstalledSchema(schema: DBCoreSchema, log = true): void {
   const indexed = !!schema.tables.find((t) => t.name === 'notes')?.indexes.some((i) => i.name === 'type');
   // Once a profile meets an older bundle the move stays off until a schema
@@ -279,19 +203,11 @@ export function rowTypeSealActive(): boolean {
   return rowTypeSealed && !olderBundleIndex;
 }
 
-// ------------------------------------------------------------------
-// Unseal memo - JSON tables only. Bytes tables would pin whole blobs
-// in memory for reads that happen once per open; the recurring cost
-// this memo kills is the full-LIST unseal on tab focus and post-sync
-// refresh, which is a notes-table pattern.
-// ------------------------------------------------------------------
-//
-// Bounded by the ciphertext it holds, not by a row count, and full means
-// "cache no more" rather than "evict the oldest": a full read walks every
-// row in the same order, so evicting the oldest would evict exactly the
-// rows the next read wants first, and a vault over the bound would miss on
-// every row of every read. The payload objects are the ones the app state
-// holds anyway, so the ciphertext copy is what the bound counts.
+// Unseal memo, JSON tables only: it spares the full-list unseal on tab focus
+// and after a sync; bytes tables would pin whole blobs. Bounded by ciphertext,
+// and full means "cache no more": a full read walks rows in the same order, so
+// evicting the oldest would evict exactly the rows the next read wants first.
+// The plaintext sits at the trust level of the React notes state beside it.
 const MEMO_MAX_CT_CHARS = 48 * 1024 * 1024;
 const memo = new Map<string, { n: string; ct: string; payload: Record<string, unknown> }>();
 let memoChars = 0;
@@ -320,7 +236,8 @@ function clearUnsealMemo(): void {
 }
 onLocalDataKeyCleared(clearUnsealMemo);
 
-/** The AAD of one sealed record: the table tag and the record id. Also the
+/** The AAD of one sealed record: the table tag and the record id, so a
+ *  ciphertext moved onto another row or table fails to open. Also the
  *  sealed part of the settings cache (settingsSeal.ts), outside Dexie. */
 export function localAad(tag: string, id: unknown): string {
   return `${AAD_PREFIX}:${tag}:${String(id)}`;
@@ -371,6 +288,8 @@ function sealSideField(cfg: TableSealConfig, row: RawRow): RawRow {
 // JSON mode
 // ------------------------------------------------------------------
 
+// Nonce and ciphertext as base64 strings: Dexie's liveQuery cache does not
+// preserve Uint8Array fields.
 function sealJsonPayload(
   table: string,
   cfg: TableSealConfig,
@@ -439,6 +358,7 @@ function openJsonPayload(table: string, cfg: TableSealConfig, row: RawRow): Reco
 // Bytes mode
 // ------------------------------------------------------------------
 
+// The bytes seal raw: a JSON detour would multiply a large blob several-fold.
 function sealBytesRow(cfg: TableSealConfig, row: RawRow): RawRow {
   const key = requireKey();
   try {
@@ -497,7 +417,8 @@ export function isSealedRow(row: unknown): boolean {
   return !!r && r.sv === SEAL_VERSION && !!r.sealed;
 }
 
-/** Seal one row for storage. Also the sweep's conversion primitive. */
+/** Seal one row for storage into a copy: the caller's object and Dexie's
+ *  frozen cache rows are never mutated. Also the sweep's conversion primitive. */
 export function sealRow(table: string, row: RawRow): RawRow {
   const cfg = SEALED_TABLES[table];
   if (!cfg) return row;
@@ -528,11 +449,9 @@ export function sealRow(table: string, row: RawRow): RawRow {
 }
 
 /**
- * True when the sweep has work on this stored row: it is not sealed, or the
- * move is on and a late field sits beside the blob. A sealed row counts only
- * when this device holds the key of its blob's epoch, so a row it cannot
- * open waits for its key. Reads the markers only, no crypto.
- * Spec: docs/internal/specs/row-type-seal.md (3.4)
+ * True when the sweep has work on this row: not sealed, or the move is on and
+ * a late field sits beside the blob. A row whose epoch key this device lacks
+ * waits for its key. Reads the markers only, no crypto.
  */
 export function sealPending(table: string, row: RawRow): boolean {
   const cfg = SEALED_TABLES[table];
@@ -559,11 +478,9 @@ export function carrySideField(table: string, row: object): Record<string, unkno
 }
 
 /**
- * A row's side field, for the one reader that needs it (sync.ts). Plain
- * when the row was written with sealed writes off, which is also the newer
- * value when a row carries both; opened from its envelope otherwise. An
- * envelope that does not open reads as absent: the field is advisory, and
- * a note never becomes unreadable over it.
+ * A row's side field, for sync.ts. A plain value is the newer one when a row
+ * carries both. An envelope that does not open reads as absent: the field is
+ * advisory, and a note never becomes unreadable over it.
  */
 export function readSideField(table: string, row: object): unknown {
   const cfg = SEALED_TABLES[table];
@@ -602,14 +519,9 @@ export function unsealRow(table: string, row: RawRow): RawRow {
 }
 
 /**
- * A stored row sealed again under the current local key, or null when there
- * is nothing to do: a row that is not sealed, sealed writes off (the reader
- * release), every envelope already of the current epoch, or an envelope of
- * an epoch this device holds no key for, which waits for its key whole. The
- * plain fields stay as they are, so `updatedAt`, `syncedNonce` and the dirty
- * value do not move; the side envelope is opened and sealed again with the
- * rest. Throws what unsealRow throws for a row that does not open.
- * Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
+ * A stored row sealed again under the current local key, or null when there is
+ * nothing to do (see resealPending). Plain fields stay, so `updatedAt`,
+ * `syncedNonce` and the dirty value do not move. Throws what unsealRow throws.
  */
 export function resealRow(table: string, row: RawRow): RawRow | null {
   if (!resealPending(table, row)) return null;
@@ -648,15 +560,10 @@ export function sealedTableNames(): string[] {
 }
 
 /**
- * List policy: open every row; drop an isolated bad row with a
- * breadcrumb; throw when a DIRTY row fails or failures stop looking
- * isolated. Key-missing always throws.
- *
- * `keyed` picks the shape of the answer. A scan returns whatever
- * opened, so a bad row simply leaves. A keyed read answers position
- * for position against the keys it was handed, so a bad row leaves an
- * `undefined` in its own slot: a caller pairing the result with its
- * key list by index would otherwise read every later row off by one.
+ * Drop an isolated bad row with a breadcrumb; throw when a dirty row fails
+ * (it exists nowhere else) or failures correlate (the key or format is wrong).
+ * A keyed read leaves `undefined` in a bad row's slot: a caller pairing results
+ * with its keys by index would otherwise read every later row off by one.
  */
 function unsealList(
   table: string,
@@ -704,6 +611,7 @@ export function localSealMiddleware(): Middleware<DBCore> {
     stack: 'dbcore',
     name: 'localSeal',
     create(down: DBCore): DBCore {
+      // The demo phrase is a public constant and its database is throwaway.
       if (isDemoMode()) return down;
       noteInstalledSchema(down.schema, false);
       return {
@@ -731,17 +639,12 @@ export function localSealMiddleware(): Middleware<DBCore> {
             async openCursor(req) {
               const cursor = await t.openCursor(req);
               if (!cursor) return cursor;
-              // A Proxy with method binding, NOT Object.create: real
-              // browsers brand-check cursor internals, and a method
-              // invoked with a prototype-child as `this` throws
-              // "Illegal invocation" (caught live in Chrome; the fake
-              // IndexedDB in tests never enforces brands). Functions
-              // bind to the original cursor; only `value` is rewritten.
-              // A failing row throws from the value read: scans are the
-              // systemic-read case, and a silently skipped value would
-              // corrupt whatever the scan computes.
+              // A Proxy with method binding, not Object.create: browsers
+              // brand-check cursors and throw "Illegal invocation" (the test
+              // IndexedDB never does). A failing row throws from the value
+              // read: a silently skipped value would corrupt a scan's result.
               return new Proxy(cursor, {
-                get: (target, prop, receiver) => {
+                get: (target, prop) => {
                   if (prop === 'value') {
                     const row = target.value as RawRow;
                     if (!isSealedRow(row)) return row;
@@ -759,6 +662,7 @@ export function localSealMiddleware(): Middleware<DBCore> {
                   ...req,
                   values: (req.values as RawRow[]).map((v) => sealRow(name, v)),
                 } as typeof req & { criteria?: unknown; changeSpec?: unknown };
+                // A lower layer would re-apply these as plaintext.
                 delete sealedReq.criteria;
                 delete sealedReq.changeSpec;
                 return t.mutate(sealedReq);

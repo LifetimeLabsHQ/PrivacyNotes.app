@@ -30,19 +30,10 @@ function firstLineBox(el: HTMLElement): HTMLElement {
 }
 
 /**
- * The line numbers beside a formatted body (the formatted view, the split
- * view's preview): each block shows the Markdown line it starts on
- * (lineNumbers.ts), in the gutter at the start of the text, level with the
- * block's first line. The block that holds the caret shows its number in the
- * accent color: `caretLine` from the Markdown text beside it, or the
- * editor's own caret.
- *
- * `text` is the Markdown the numbers count; `tap` hands in each newer one
- * the save serializes, so the formatted view counts what it saves without a
- * serialization of its own. Pairs are read again only when the text changes;
- * a change of the body's size moves the numbers. A layer of plain spans
+ * `tap` hands in each newer Markdown the save serializes, so the formatted
+ * view counts what it saves without a serialization of its own. Plain spans
  * beside ProseMirror, never in its DOM, so nothing it draws is a document
- * change. Spec: docs/internal/specs/editor-mode-toggle.md (Line numbers)
+ * change.
  */
 export function BlockLineNumbers({ editor, text, tap, caretLine, gap }: {
   editor: TipTapEditor;

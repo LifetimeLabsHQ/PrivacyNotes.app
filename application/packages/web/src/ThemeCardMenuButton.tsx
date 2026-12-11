@@ -18,15 +18,11 @@ export function CardMenuButton({ name, onClick }: { name: string; onClick: (e: M
   );
 }
 
-/** The star on a theme card in Settings > Design: a quick way to add the
- *  theme to the Design menu or take it out. It sits in the middle of the
- *  swatch, and it is the one way to star a theme. A starred card always
- *  shows it; an unstarred one shows it while the card is hovered or the star
- *  has focus, and always on a touch screen, which has no hover. While the card
- *  is hovered the star previews the click: "Add" shows the filled star the
- *  card will get, "Remove" shows the outline it will go back to. Starred is
- *  the Pro mark's yellow, the color a star reads as. A sibling of the card
- *  button, never nested in it. */
+/** The star on a theme card in Settings > Design: the one way to add the
+ *  theme to the Design menu or take it out. A starred card always shows it;
+ *  an unstarred one shows it on hover or focus, and always on touch. While
+ *  hovered it previews the click: "Add" shows the filled star, "Remove" the
+ *  outline. A sibling of the card button, never nested in it. */
 export function QuickStarButton({ name, marked, onToggle }: { name: string; marked: boolean; onToggle: () => void }) {
   const { t } = useTranslation('settings');
   // The filled star shows at rest when starred and on hover when not; the

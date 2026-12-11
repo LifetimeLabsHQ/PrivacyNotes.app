@@ -1,17 +1,9 @@
-//! Raises the iOS software keyboard on the lock screen without a tap (#1103).
-//!
-//! WKWebView ignores JavaScript `.focus()` when no user gesture is on the
-//! stack, and swizzling WebKit's private `_elementDidFocus:...` selector risks
-//! App Store rejection. Instead, while the lock screen waits for a PIN or
-//! passcode, this module attaches an invisible 1x1 `UITextField` subclass
-//! (`PNLockKeyboardField`) to the web view and makes it first responder using
-//! 100% public UIKit APIs.
-//!
-//! Keystrokes are forwarded straight to the page via `pn-lock-key` events and
-//! `shouldChangeCharactersInRange:` always returns NO, so the secret is never
-//! stored in UIKit's text buffer. If the user taps the web input directly,
-//! WKWebView reclaims first responder and `textFieldDidEndEditing:` notifies
-//! the page so there is never double input.
+//! Raises the iOS keyboard on the lock screen without a tap: WKWebView ignores
+//! JS `.focus()` with no user gesture, and swizzling its private selector risks
+//! App Store rejection. So an invisible 1x1 `UITextField` takes first responder
+//! and forwards keys as `pn-lock-key` events; `shouldChangeCharactersInRange:`
+//! returns NO, so the secret never enters UIKit's text buffer. A tap on the web
+//! input reclaims focus and `textFieldDidEndEditing:` tells the page.
 
 use std::sync::atomic::{AtomicPtr, Ordering};
 
@@ -37,6 +29,7 @@ struct Range {
     length: usize,
 }
 
+// SAFETY: Range is #[repr(C)] with two usize fields, matching Objective-C _NSRange on 64-bit iOS.
 unsafe impl Encode for Range {
     const ENCODING: Encoding = Encoding::Struct("_NSRange", &[usize::ENCODING, usize::ENCODING]);
 }
@@ -72,6 +65,7 @@ extern "C" fn point_inside(
 }
 
 extern "C" fn delete_backward(this: *mut AnyObject, _cmd: Sel) {
+    // SAFETY: UIKit invokes deleteBackward on the main thread with a valid PNLockKeyboardField receiver.
     unsafe {
         let webview: *mut AnyObject = msg_send![this, superview];
         dispatch(webview, r#"{"op":"backspace"}"#);
@@ -85,6 +79,7 @@ extern "C" fn should_change_characters(
     _range: Range,
     replacement: *mut AnyObject,
 ) -> Bool {
+    // SAFETY: UIKit invokes this UITextFieldDelegate method on the main thread; replacement if non-null is an NSString.
     unsafe {
         if !replacement.is_null() {
             let text = (&*(replacement as *const NSString)).to_string();
@@ -104,6 +99,7 @@ extern "C" fn should_change_characters(
 }
 
 extern "C" fn should_return(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObject) -> Bool {
+    // SAFETY: UIKit invokes textFieldShouldReturn: on the main thread with a valid UITextField pointer.
     unsafe {
         let webview: *mut AnyObject = msg_send![field, superview];
         dispatch(webview, r#"{"op":"submit"}"#);
@@ -112,6 +108,7 @@ extern "C" fn should_return(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObj
 }
 
 extern "C" fn did_end_editing(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObject) {
+    // SAFETY: UIKit invokes textFieldDidEndEditing: on the main thread with a valid UITextField pointer.
     unsafe {
         let webview: *mut AnyObject = msg_send![field, superview];
         dispatch(webview, r#"{"op":"end"}"#);
@@ -122,6 +119,7 @@ extern "C" fn did_end_editing(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyO
 /// request arrived before the UIWindowScene finished activating (cold launch or
 /// app-switcher return). No-ops if `hide()` already detached the field.
 extern "C" fn retry_focus(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObject) {
+    // SAFETY: performSelector:withObject:afterDelay: runs retryFocus: on the main thread; field is checked non-null.
     unsafe {
         if field.is_null() {
             return;
@@ -307,6 +305,7 @@ unsafe fn hide(webview: *mut AnyObject) {
 /// Raises the lock-screen keyboard on iOS (`kind` is `"pin"` or `"passcode"`).
 pub fn show_in<R: tauri::Runtime>(view: &tauri::Webview<R>, kind: &str) {
     let passcode = kind == "passcode";
+    // SAFETY: with_webview runs on the UI thread and webview.inner() is the live WKWebView pointer.
     let _ = view.with_webview(move |webview| unsafe {
         show(webview.inner() as *mut AnyObject, passcode);
     });
@@ -314,6 +313,7 @@ pub fn show_in<R: tauri::Runtime>(view: &tauri::Webview<R>, kind: &str) {
 
 /// Dismisses and removes the lock-screen keyboard helper on iOS.
 pub fn hide_in<R: tauri::Runtime>(view: &tauri::Webview<R>) {
+    // SAFETY: with_webview runs on the UI thread and webview.inner() is the live WKWebView pointer.
     let _ = view.with_webview(|webview| unsafe {
         hide(webview.inner() as *mut AnyObject);
     });

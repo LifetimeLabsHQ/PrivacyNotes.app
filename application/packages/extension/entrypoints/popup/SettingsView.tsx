@@ -1,19 +1,7 @@
 /**
- * The extension's one Settings page, from the header's gear. Every choice
- * lives here (owner, 2026-11-11: settings spread over the
- * logo menu and this page confused). The page scrolls inside the popup's
- * 600 px viewport (owner, 2026-12-03):
- * - Security: when the vault locks, clipboard clear, biometric unlock (where
- *   the computer has it; on asks the PIN once, with an "Ask on open" sub-row),
- *   Offer passkeys (passkeys.md P29), and Change PIN or passcode (while unlocked).
- * - Keyboard shortcuts, in a card of its own.
- * - Display: the 2FA code lines, their moving countdown bar (calm for a
- *   person who finds it loud), and the website icons, which load through our
- *   favicon proxy as the app's do.
- * - Disconnect extension, last in a card of its own, which asks once more in
- *   its own row.
- * Each display choice stays in this browser.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E17)
+ * The extension's one Settings page, from the header's gear; it scrolls inside
+ * the popup's 600 px viewport. Disconnect extension comes last and asks once
+ * more. Each display choice stays in this browser.
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -23,7 +23,6 @@
 //! bring in, with the "plain" session: the secret crosses the session bus only
 //! to this process, and code that runs as this user could ask the keyring for
 //! it anyway (out of scope in THREAT_MODEL.md).
-//! Spec: docs/internal/plans/device-bound-phrase-key.md (section 3)
 
 use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};

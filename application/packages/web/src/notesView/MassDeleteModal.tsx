@@ -19,7 +19,6 @@ import { Button, Modal, ModalFooter } from '../ui';
  * The notice: a delete with a bad seal was refused and the notes are already
  * back (settleTombstones in sync.ts). Nothing to decide, so it only tells,
  * once, and offers the device list. The question goes first when both wait.
- * Spec: docs/contrib/sync-protocol.md (section 3, sealed deletes)
  */
 export function MassDeleteModal({ onAnswered, onShowDevices, hidden }: { onAnswered: () => void; onShowDevices: () => void; hidden: boolean }) {
   const { t } = useTranslation(['notesChrome', 'shell']);

@@ -1,15 +1,8 @@
 /**
- * Split Markdown into code and prose with one walk over the lines, so an
- * importer can convert dialect syntax without touching code.
- *
- * A regex that pairs fences runs back to the end of the text for every
- * opener it cannot close, which is quadratic on a crafted file (thousands of
- * lines that each open a fence) and freezes the tab. This walk is linear: a
- * fence opens on a line that starts with three or more backticks or tildes
- * and closes on the next line that starts with at least as many of the same
- * character and holds nothing else; an unclosed fence runs to the end, as in
- * CommonMark. Inline code spans are cut out of prose lines with a pattern
- * that cannot cross a line.
+ * Split Markdown into code and prose in one linear walk, so an importer can
+ * convert dialect syntax without touching code. A regex that pairs fences is
+ * quadratic on a crafted file and freezes the tab. An unclosed fence runs to
+ * the end, as in CommonMark.
  */
 
 import { FENCE_LINE } from '../markdownFence';
@@ -63,7 +56,7 @@ export function mapOutsideCode(md: string, fn: (prose: string) => string): strin
 
 /** Run `fn` over everything but the fenced code. A replace of line breaks
  *  needs no more: an inline code span holds none, and a cut at one would end
- *  a prose part in the middle of a line (beta #199 item 1). */
+ *  a prose part in the middle of a line. */
 export function mapOutsideFences(md: string, fn: (prose: string) => string): string {
   return codeSegments(md, false)
     .map((s) => (s.code ? s.text : fn(s.text)))

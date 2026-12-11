@@ -10,6 +10,9 @@ import { compareStamps } from '../noteMerge';
 import { sectionOf } from '../sectionLock';
 import i18n from '../i18n';
 import { PUBKEY_OWNER_KEY } from '../authStorage';
+import { loginHasPasskey, parseLoginBody, serializeLoginBody } from '../loginBody';
+import { loginExtrasOf } from '../loginExtras';
+import { storedVaultKeys } from '../vaultBody';
 import { sha256Hex } from '../sha256Hex';
 import type { ApplyResult, ImportedNote, ParsedImport, StagedBlob } from './types';
 
@@ -18,11 +21,8 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
 /**
  * The id a note of our own backup takes when the vault lacks it: derived from
  * the account and the backup's id, so the same backup restored on two devices
- * before either has uploaded makes one row, not two (beta #197 item 6). The
- * second insert then meets the first on the server and settles on the equal
- * row. Another account derives another id, so a backup from a previous
- * account never collides with a row this one cannot see. A version 4 shape,
- * so it passes every uuid check.
+ * makes one row, not two, and another account's backup never collides with a
+ * row this one cannot see. A version 4 shape, so it passes every uuid check.
  */
 export async function restoredId(account: string, backupId: string): Promise<string> {
   const hex = (await sha256Hex(new TextEncoder().encode(`pn-restore-id-v1:${account}:${backupId}`))).slice(0, 32).split('');
@@ -47,31 +47,26 @@ export function localAccount(): string | null {
  * file does to the vault, and the import preview names the one that applies
  * (PreviewPhase in ImportModal.tsx):
  *
- *   1. OUR OWN backups carry each note's id (ImportedNote.id), and it is
- *      matched first. The newer copy wins, a copy in the local trash comes
- *      back out, and a note the vault lacks is added under a fresh id, which
- *      a second restore of the same file finds again by its content, so a
- *      restore run twice changes nothing. The content match is exact: a note
- *      the first restore added and the user then edited is added again.
- *   2. BOOKMARKS ('link' rows) and CONTACTS ('contact' rows) without our id
- *      are matched as lookalikes, because each carries an identity of its
- *      own: a bookmark by its exact URL against the ones not in the trash, a
- *      contact through the matcher in contactBody.ts (uid first, then name
- *      plus a shared number, then a shared email). A match is counted as
- *      skipped and left alone, never merged. Generalizing this to other
- *      sources is backlog #155.
+ *   1. OUR OWN backups carry each note's id (ImportedNote.id), matched first.
+ *      The newer copy wins, a copy in the local trash comes back out, and a
+ *      note the vault lacks is added under a fresh id, which a second restore
+ *      of the same file finds again by its exact content, so a restore run
+ *      twice changes nothing.
+ *   2. BOOKMARKS ('link') and CONTACTS ('contact') without our id are matched
+ *      as lookalikes: a bookmark by its exact URL against those not in the
+ *      trash, a contact through the matcher in contactBody.ts. A match is
+ *      counted as skipped and left alone, never merged. A LOGIN's passkeys
+ *      match by credential id: one a live login holds is left out of the
+ *      incoming login, which is skipped whole only when it carried nothing
+ *      else.
  *   3. Every other note lands under a fresh UUID and is never matched. Ids
- *      from another app live in another namespace, where reusing them would
- *      risk a collision with a real PrivacyNotes id, so importing the same
- *      file again adds everything again, which the preview warns about
- *      before the user confirms. A backup written before ids were carried
- *      has none, so it falls here too.
+ *      from another app could collide with a real PrivacyNotes id, so
+ *      importing the same file again adds everything again, which the preview
+ *      warns about.
  *
- * We write in one Dexie transaction so the import is atomic - either
- * every note lands, or (on error) the whole thing rolls back and the
- * local DB is unchanged. The pictures and files `importBlobs` staged for
- * these notes are written in the same transaction, so a failed write keeps
- * none of them either (backlog 217).
+ * One Dexie transaction makes the import atomic: every note lands, or the
+ * whole thing rolls back. The pictures and files `importBlobs` staged for
+ * these notes are written in the same transaction.
  */
 export async function applyImport(
   parsed: ParsedImport,
@@ -81,31 +76,23 @@ export async function applyImport(
   const errors: string[] = [];
   const now = new Date().toISOString();
   const nowMs = Date.parse(now);
-  // A timestamp read from a file is a claim about the past, and the one thing
-  // this device can check is that it IS the past. A stamp later than this
-  // clock is a wrong clock on the exporting device or a crafted file, and
-  // either way it must not outrank the copy the vault holds, nor enter the
-  // vault, where a stamp from the far future wins every later merge on every
-  // device. A stamp that does not parse is refused the same way. Both land as
-  // the time the note actually arrived. What this does not decide is a file
-  // that claims a plausible recent time: a restore trusts the file it is
-  // handed, and that is the feature.
+  // A stamp later than this clock is a wrong clock on the exporting device
+  // or a crafted file: it must not outrank the copy the vault holds, since a
+  // far-future stamp wins every later merge on every device. A stamp that
+  // does not parse is refused the same way. Both land as the arrival time.
+  // A plausible recent time is trusted: a restore trusts its file.
   const stampFromPast = (iso: string | undefined): string | null => {
     if (!iso) return null;
     const at = Date.parse(iso);
-    // Stored in the app's own form: sync and the restore check below read
-    // stamps as instants now, but an older client still compares the text,
+    // Stored in the app's own form: an older client still compares the text,
     // where "3 Jan 2024" sorts after every 2026 stamp.
     return Number.isNaN(at) || at > nowMs ? null : new Date(at).toISOString();
   };
 
-  // Every title is stored on one line, whichever importer read it and from
-  // what: the matching below and the stored row both see it that way. See
-  // oneLineTitle for why a line break cannot stay in a title.
-  // A title is text. An importer hands on what the file holds, and a file
-  // can hold a number, a list or an object where a name belongs, while every
-  // reader of a stored title takes it for a string. A number keeps its
-  // digits; anything else that is not text is no title.
+  // Every title is stored on one line (see oneLineTitle). A file can hold a
+  // number, a list or an object where a name belongs, while every reader of
+  // a stored title takes it for a string: a number keeps its digits,
+  // anything else that is not text is no title.
   const titleText = (title: unknown): string =>
     typeof title === 'string' ? title : typeof title === 'number' && Number.isFinite(title) ? String(title) : '';
   let incoming = parsed.notes.map((n) => ({ ...n, title: oneLineTitle(titleText(n.title)) }));
@@ -151,13 +138,11 @@ export async function applyImport(
     });
   }
 
-  // EVENTS from a calendar file carry the UID of the event they came from.
-  // A series whose UID the vault holds is skipped whole, its changed
-  // occurrences with it, so a second import never adds a moved occurrence
-  // while the old day stays live in the series. An event the .ics writer
-  // named after one of this vault's items (`<id>@privacynotes.app`) is that
-  // item. Skipped, never merged, like the two rules above.
-  // Spec: docs/internal/specs/google-calendar-import.md (section 4.10)
+  // EVENTS from a calendar file carry the UID of their source event. A
+  // series whose UID the vault holds is skipped whole, its changed
+  // occurrences too, so a second import never adds a moved occurrence while
+  // the old day stays live. An event named `<id>@privacynotes.app` by the
+  // .ics writer is that vault item. Skipped, never merged.
   if (incoming.some((n) => n.type === 'event' && !ownsId(n) && icsUidOf(n.trackers))) {
     const held = new Set(
       (await db.notes.filter((n) => n.type === 'event' && n.deleted !== 1 && n.trashed !== 1).toArray())
@@ -183,6 +168,34 @@ export async function applyImport(
     });
   }
 
+  // PASSKEYS: a credential id names one passkey on one site, so a login from
+  // a file never brings in a passkey a login already holds, in the Trash too:
+  // two holders of one id would have different PRF secrets. The login still
+  // comes in with what else it carries; one with only such passkeys is
+  // skipped. The first holder wins inside one file too.
+  const bringsPasskey = (n: ImportedNote) => !ownsId(n) && loginHasPasskey(n);
+  if (incoming.some(bringsPasskey)) {
+    const held = new Set(
+      (await db.notes.filter((n) => n.type === 'login' && n.deleted !== 1).toArray())
+        .flatMap((n) => parseLoginBody(n.body).passkeys.map((p) => p.credentialId)),
+    );
+    incoming = incoming.flatMap((n) => {
+      if (!bringsPasskey(n)) return [n];
+      const login = parseLoginBody(n.body);
+      const passkeys = login.passkeys.filter((p) => !held.has(p.credentialId));
+      for (const p of passkeys) held.add(p.credentialId);
+      if (passkeys.length === login.passkeys.length) return [n];
+      const files = storedVaultKeys(n.body).files;
+      const nothingElse = !login.username && !login.password && !login.totp && !login.notes
+        && loginExtrasOf(n.trackers).fields.length === 0 && !(Array.isArray(files) && files.length > 0);
+      if (passkeys.length === 0 && nothingElse) {
+        skippedDuplicates++;
+        return [];
+      }
+      return [{ ...n, body: serializeLoginBody({ ...login, passkeys }, n.body) }];
+    });
+  }
+
   // Our own backup formats carry each note's real id, and matching on it is
   // what makes a restore repair a vault instead of doubling it. Read the
   // local side once, in order, so a note's decision is made against the copy
@@ -199,13 +212,11 @@ export async function applyImport(
     });
   }
   // A note the vault lacked comes in under a fresh id (see below), so a
-  // second restore of the same file cannot find it by the backup's id and
-  // would add it again. Its content still finds it: the same type, creation
-  // time, title and body. A row the file names by its own id is left to
-  // that match. The creation time is compared as an instant: a pulled row
-  // holds the server's spelling (`...T09:00:00+00:00`) and the file the
-  // app's (`...T09:00:00.000Z`) for the same moment; text that does not
-  // parse is compared as text.
+  // second restore cannot find it by the backup's id. Its content still finds
+  // it: same type, creation time, title and body. The creation time is
+  // compared as an instant: a pulled row holds the server's spelling
+  // (`...T09:00:00+00:00`) and the file the app's (`...T09:00:00.000Z`);
+  // text that does not parse is compared as text.
   const contentKey = (n: { type?: string; createdAt: string; title: string; body: string }) => {
     const at = Date.parse(n.createdAt);
     return [n.type || 'note', Number.isFinite(at) ? String(at) : n.createdAt, n.title, n.body].join('\u0000');
@@ -246,8 +257,7 @@ export async function applyImport(
     // One copy in the vault answers for one note in the file. A file that
     // gives a live item a type of another section would move it out of a
     // shut section (a login out of the Vault), and its body would not fit
-    // the live type either: that copy comes in beside it under a fresh id,
-    // and the live row is left alone (beta #199 item 8).
+    // the live type: that copy comes in beside it under a fresh id.
     const byId = n.id ? localById.get(n.id) : undefined;
     const crosses = byId !== undefined && sectionOf({ type: n.type || 'note' }) !== sectionOf(byId);
     const derived = n.id && !byId ? derivedLive(n.id) : undefined;
@@ -256,17 +266,15 @@ export async function applyImport(
       : undefined;
     const stamp = stampFromPast(n.updatedAt);
     const edited = stampFromPast(n.editedAt ?? n.updatedAt);
-    // The note's own id is reused ONLY when a live local row carries it. Two
-    // states make reuse a silent, permanent failure: a tombstone, because the
-    // server drops every write to a deleted note without an error, so a
-    // restored copy under that id sits dirty for ever and never reaches
-    // another device; and a row this account cannot see, which is what a
-    // backup from a previous account looks like after a lost phrase, because
-    // the id is the table's primary key and the insert collides. A fresh id
-    // syncs in both cases. The cost is that a purged note comes back as a
-    // new note rather than as itself. That fresh id is derived from the
-    // account and the backup's id (restoredId), so two devices restoring the
-    // same file make the same row.
+    // A creation time read in the wrong unit lands in a year the server
+    // refuses, so every push of the note fails.
+    const created = stampFromPast(n.createdAt) ?? now;
+    // The note's own id is reused ONLY when a live local row carries it. A
+    // tombstone fails silently: the server drops every write to a deleted
+    // note, so the copy never reaches another device. A row this account
+    // cannot see (a previous account's backup) collides on the primary key.
+    // A fresh id, derived by restoredId so two devices agree, syncs in both;
+    // a purged note comes back as a new note.
     if (mine) {
       // The vault already has this note. Keep whichever copy is newer, which
       // is the same rule sync applies between two devices. A restore is for
@@ -310,32 +318,25 @@ export async function applyImport(
       title: n.title,
       body: n.body,
       tags,
-      createdAt: n.createdAt || now,
-      // A trashed note's updatedAt doubles as "when it was trashed" -
-      // that is the invariant trashNote() establishes, and the auto-purge
-      // (trashPurge.ts, run by useTrashAutoPurge.ts) reads updatedAt to
-      // decide what has outlived the retention window. Imported notes
-      // carry the source app's original
-      // timestamp, which for anything the user deleted a while ago is
-      // already past the window, so honoring it here permanently deletes
-      // every imported trashed note seconds after the import lands (the
-      // purge effect runs on the very next mount). Stamp them as trashed
-      // now: the note entered THIS trash today, so the user gets the full
-      // retention window to rescue anything. createdAt is untouched, so
-      // the note's origin date survives.
+      createdAt: created,
+      // A trashed note's updatedAt is "when it was trashed" (trashNote()),
+      // and the auto-purge (trashPurge.ts) reads it to find what outlived the
+      // retention window. The source app's stamp is usually already past it,
+      // so honoring it would delete every imported trashed note on the next
+      // mount. Stamp them now; createdAt keeps the origin date.
       updatedAt: trashed ? now : (stamp ?? now),
       // The file's own date of the note's last edit, the creation time when
       // it gives none. A trashed note keeps it while `updatedAt` above takes
       // the time it entered this trash. Written in the app's one ISO form,
       // so the lists compare it as a string.
-      editedAt: edited ? new Date(edited).toISOString() : (n.createdAt || now),
+      editedAt: edited ? new Date(edited).toISOString() : created,
       dirty: 1,
       deleted: 0,
       trashed,
       starred: n.starred ? 1 : 0,
       // A file never lowers either flag on a note it replaces: a crafted zip
-      // that names a live note's id would take it out from behind the PIN
-      // (beta #154.1). The stricter of the two copies wins.
+      // that names a live note's id would take it out from behind the PIN.
+      // The stricter of the two copies wins.
       locked: n.locked || mine?.locked === 1 ? 1 : 0,
       pinProtected: n.pinProtected || mine?.pinProtected === 1 ? 1 : 0,
       type: n.type || 'note',

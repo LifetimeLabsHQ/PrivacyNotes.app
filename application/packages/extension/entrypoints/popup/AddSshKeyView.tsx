@@ -1,14 +1,8 @@
 /**
- * Add or edit an SSH key in the browser extension popup: Name, Label,
- * Ed25519 key pair generator, Public key with live SHA256 fingerprint preview,
- * Private key, Passphrase, Custom fields, Notes (Add mode), Folder & tags
- * (Add mode), Pin toggle, and Require PIN to view.
- *
- * Security boundary: the browser copy NEVER holds private keys or passphrases.
- * In Edit mode, Private key and Passphrase start empty with replace-only
- * placeholders and are ONLY included in `sshedit` if the user explicitly
- * enters or generates a replacement, so existing Vault key material is never
- * overwritten.
+ * Add or edit an SSH key in the extension popup. Security boundary: the
+ * browser copy NEVER holds private keys or passphrases. In Edit mode they
+ * start empty and go into `sshedit` ONLY when the user enters or generates a
+ * replacement, so existing Vault key material is never overwritten.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

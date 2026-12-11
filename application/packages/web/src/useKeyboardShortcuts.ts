@@ -21,7 +21,7 @@ export interface KeyboardShortcutHandlers {
   // True when Zen is usable: Pro users, or anyone in the public demo (which
   // unlocks it as a teaser). Gates the Cmd+Shift+F shortcut below.
   zenUnlocked: boolean;
-  // Full-screen reading/presenting mode (free, desktop; GitHub #911)
+  // Full-screen reading/presenting mode (free, desktop)
   fullScreenMode: boolean;
   canFullScreen: boolean;
   toggleFullScreen: () => void;
@@ -71,7 +71,7 @@ export interface KeyboardShortcutHandlers {
   /** Close the open note editor (Escape). */
   closeEditor: () => void;
   /** The last step of Escape: go to Home when Home is the start view and
-   *  another view is open. True when it moved. Spec: docs/internal/specs/dashboard.md (section 2) */
+   *  another view is open. True when it moved. */
   goHome?: () => boolean;
 
   // Search and filters
@@ -94,9 +94,9 @@ export interface KeyboardShortcutHandlers {
   displayNotesRef: React.RefObject<LocalNote[]>;
   handleSelectNote: (id: string) => void;
 
-  // Previous/next note in the list (GitHub #246)
+  // Previous/next note in the list
   navigateList: (direction: 'prev' | 'next') => void;
-  /** Back (-1) or forward (1) through the opened items (GitHub #331). */
+  /** Back (-1) or forward (1) through the opened items. */
   historyStep: (direction: 1 | -1) => void;
 
   // Multi-select
@@ -110,19 +110,15 @@ export interface KeyboardShortcutHandlers {
 }
 
 /**
- * The app's key handler. One listener on `window`, in the bubble phase, so
- * every inner owner acts first: the editor's keymap, a field, a menu, and the
- * Escape stack of the overlays (`useEscapeToClose`, capture phase). A key one
- * of them used arrives with `defaultPrevented`, which `matchesKey` refuses.
- * Each key press runs at most one command.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (sections 4.3 and 4.4)
+ * The app's key handler: one `window` listener, bubble phase, so every inner owner
+ * (editor keymap, field, menu, overlay Escape stack) acts first. A key one of them
+ * used arrives `defaultPrevented`, which `matchesKey` refuses; one command per press.
  */
 export function useKeyboardShortcuts(h: KeyboardShortcutHandlers): PaletteRunner {
   // The listener is added once and reads the latest handlers through a ref,
   // so it never calls a stale closure (a new-note listener with a fixed
   // dependency list keeps the first selectedId and never discards an empty
-  // draft: GitHub #46).
+  // draft).
   const ref = useRef(h);
   ref.current = h;
 
@@ -177,12 +173,9 @@ export const PALETTE_COMMANDS = [
 export type PaletteCommand = (typeof PALETTE_COMMANDS)[number];
 
 /**
- * Each command's row icon in the quick switcher: the glyph its own button
- * already draws (the editor header's back and forward, the footer's Sun and
- * Gear, the outline and find pills, the toolbar's date items, Settings >
- * Hotkeys), so a person meets one picture per feature. A
- * command added to PALETTE_COMMANDS without an icon here fails the type
- * check.
+ * Each command's row icon in the quick switcher: the glyph its own button already
+ * draws, so a person meets one picture per feature. A command added to
+ * PALETTE_COMMANDS without an icon here fails the type check.
  */
 export const PALETTE_ICONS = {
   quickSwitcher: Lightning,
@@ -307,7 +300,6 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // letters and digits (R for a rectangle, 1 to 9 for the tools), and a key
   // it does not use must not step the list or start a command while the
   // focus is in it. Keys it does use never arrive: it cancels them.
-  // Spec: docs/internal/specs/drawing.md (section 3)
   const typing = isEditableTarget(e.target) || (e.target instanceof Element && !!e.target.closest('.excalidraw, .pn-canvas-host, .react-flow, .pn-doodle-item'));
   const is = (id: keyof typeof APP_KEYS) => matchesKey(e, APP_KEYS[id], typing);
 
@@ -364,7 +356,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     h.openNewMenu();
     return true;
   }
-  // Personal and Work, from the editor too. Spec: docs/internal/specs/spaces.md (section 6)
+  // Personal and Work, from the editor too.
   if (is('switchSpace')) {
     if (!behind) h.switchSpace();
     return true;
@@ -374,7 +366,6 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // else the open item. It never closes the window: on a Mac that moves to
   // Shift+Cmd+W. Alt+Shift+W only closes a tab, and is let through when
   // there is none, because on a Mac it types „.
-  // Spec: docs/internal/specs/note-tabs.md (section 3)
   if (is('closeTab')) {
     const altKey = !(e.metaKey || e.ctrlKey);
     if (altKey) return h.closeActiveTab();

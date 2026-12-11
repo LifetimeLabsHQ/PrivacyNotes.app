@@ -1,9 +1,7 @@
 /**
- * A recording as mono float PCM at the rate a plugin needs (16 kHz for
- * Voice to text, 48 kHz for Remove noise). WebAudio decodes it with the
- * formats the platform has (Linux through GStreamer); a format it cannot
- * read throws `audio-format`.
- * Spec: docs/internal/plans/plugins.md (section 6.6)
+ * A recording as mono float PCM at the rate a plugin needs (16 kHz for Voice
+ * to text, 48 kHz for Remove noise). WebAudio decodes the formats the platform
+ * has (Linux through GStreamer); any other throws `audio-format`.
  */
 export async function decodeAudio(bytes: ArrayBuffer, sampleRate: number): Promise<Float32Array> {
   let decoded: AudioBuffer;
@@ -24,8 +22,7 @@ export async function decodeAudio(bytes: ArrayBuffer, sampleRate: number): Promi
 /**
  * The longest recording Voice to text takes, on every engine: the Apple
  * plugin's own limit (`MAX_PCM` in `apple-ml/src/lib.rs`). An hour of 16 kHz
- * mono float is about 230 MB before any copy (beta #240 item 13).
- * Spec: docs/internal/plans/plugins.md (section 6.6)
+ * mono float is about 230 MB before any copy.
  */
 export const MAX_AUDIO_S = 3600;
 

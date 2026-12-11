@@ -1,0 +1,457 @@
+@layer editor {
+  /* A colored note takes the color on the whole pane: the title bar, the tag
+     row, the toolbar and the body. The tint is translucent, so it is laid on
+     the pane and again on every opaque surface inside it: each such surface
+     covers the layer below before it adds its own, and the color comes out
+     the same everywhere. The sticky tag row and toolbar are nearly opaque, so
+     they take the layer too. */
+  /* The editor pane paints the paper. The color utilities read `--color-*`,
+     which <html> computes once from the `--pn-*` channels, so the pane
+     computes the surface ones again from its own. */
+  .pn-editor-pane {
+    --pn-surface-2: var(--pn-paper);
+    --color-surface-2: rgb(var(--pn-surface-2));
+    --color-warm: rgb(var(--pn-surface-2));
+  }
+
+  .pn-editor-pane,
+  .pn-editor-pane .bg-surface-2,
+  .pn-editor-pane .pn-tagrow,
+  .pn-editor-pane .pn-notice-row,
+  .pn-editor-pane .pn-editor-toolbar {
+    background-image: linear-gradient(var(--pn-note-tint, transparent), var(--pn-note-tint, transparent));
+  }
+
+  /* A note color sits on the item's icon at both strengths (an accent puts it
+     there and nowhere else, a background also tints the row): the boxed icon
+     takes the tint and the ink, and an icon drawn from a picture (a favicon,
+     a contact photo) keeps its own tile and takes a ring in the ink.
+     noteLookStyle sets the two variables. */
+  [data-color-style] [data-slot='icon'] > :not(:has(img)) {
+    background-color: var(--pn-accent-tint);
+    color: var(--pn-accent-ink);
+  }
+  [data-color-style] [data-slot='icon'] > :has(img) {
+    box-shadow: 0 0 0 1.5px var(--pn-accent-ink);
+  }
+  [data-color-style] .pn-card-glyph {
+    color: var(--pn-accent-ink);
+  }
+
+  /* Find hits in the Markdown source view (MarkdownSourceEditor.tsx), painted
+     under the transparent textarea, whose own text stays on top. So the
+     active hit is a lighter amber than the rich editor's, which can switch
+     the ink to dark and this one cannot. */
+  .pn-source-marks .pn-search-hit {
+    background: rgb(250 204 21 / 0.45);
+    border-radius: 2px;
+    color: transparent;
+  }
+  .pn-source-marks .pn-search-hit-current {
+    background: rgb(245 158 11 / 0.65);
+  }
+  :root.dark .pn-source-marks .pn-search-hit {
+    background: rgb(250 204 21 / 0.3);
+  }
+  :root.dark .pn-source-marks .pn-search-hit-current {
+    background: rgb(245 158 11 / 0.55);
+  }
+
+  /* Line numbers in the Markdown view (lineNumbers.ts): one row per line in
+     the marks copy, its number in the gutter the field keeps free at its
+     start, level with the row's first wrap. The selection's lines take the
+     accent, as the block numbers beside them do (BlockLineNumbers.tsx). */
+  .pn-source-lines {
+    counter-reset: pn-line;
+  }
+  .pn-source-lines > div {
+    position: relative;
+    counter-increment: pn-line;
+  }
+  .pn-source-lines > div::before {
+    content: counter(pn-line);
+    position: absolute;
+    inset-inline-end: calc(100% + 12px);
+    color: rgb(var(--pn-text-muted) / 0.7);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pn-source-lines > div[data-active]::before {
+    color: rgb(var(--pn-accent));
+  }
+
+  .ProseMirror {
+    /* Placeholder rendering for TipTap's Placeholder extension:
+       - Unfocused empty note keeps its calm document placeholder on line 1.
+       - Focused empty note swaps that first-line placeholder to
+         "Press / to insert blocks" (unless a custom document placeholder such
+         as an event's is active, or the editor is in read-only/preview mode).
+       - Once the note has content, empty lines stay quiet (GitHub #943). */
+    & > :is(p, pn-p).is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      float: inline-start;
+      color: rgb(var(--pn-text-muted));
+      pointer-events: none;
+      height: 0;
+    }
+    &.ProseMirror-focused > :is(p, pn-p).is-editor-empty:first-child::before {
+      content: var(--pn-slash-ph, attr(data-placeholder));
+    }
+    &[data-custom-placeholder].ProseMirror-focused > :is(p, pn-p).is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+    }
+    & .pn-slash-active {
+      background-color: rgb(var(--pn-accent) / 0.12);
+      border-radius: 0.25rem;
+      padding-inline: 0.125rem;
+    }
+    & .pn-slash-hint {
+      color: rgb(var(--pn-text-muted));
+      pointer-events: none;
+      user-select: none;
+      padding-inline-start: 0.25rem;
+    }
+    position: relative;
+    min-height: 60vh;
+    /* Full-pane note editors fill the pane via flex instead of a fixed 60vh
+       floor (which made short notes scroll on compact windows) and keep visual
+       breathing room below the last line so typing at the end of a long note
+       stays clear of the bottom edge (GitHub #1125). */
+    .pn-editor-topgapped & {
+      flex: 1 0 auto;
+      min-height: 0;
+      padding-bottom: clamp(6rem, 25vh, 14rem);
+    }
+    /* Note prose stays selectable inside the select-none editor column, so
+       browser-native "Select all" on a read-only note (contenteditable=false)
+       lands inside the body instead of sweeping up chrome (#901). */
+    user-select: text;
+    -webkit-user-select: text;
+    /* Temporary Android read-only selection host (#901): keep any caret hidden. */
+    &[data-pn-ro-select='1'] {
+      caret-color: transparent;
+    }
+    /* Uniform breathing room between the sticky toolbar and the first
+       block, whatever its type. Block top-margins are zeroed on the
+       first child (see the first-child rule in the rhythm block), so
+       this padding is the single source of the "start of note" gap. */
+    padding-top: 16px;
+    /* A note whose first block has no line above it (an image, a table, a
+       quote) holds the "Add a line at the top" zone in this gap, and its
+       label needs the extra room. Keep in step with h-8 in Editor.tsx.
+       Such a block is a box that cannot wrap beside the closed pills, so
+       the gap also clears them and the spacer below drops to zero height:
+       the box keeps the full width. */
+    .pn-top-line-pad & {
+      padding-top: max(32px, calc(var(--pn-pills-clear, 0px) + 8px));
+    }
+    .pn-top-line-pad &::before {
+      height: max(0px, calc(var(--pn-outline-fh, 0px) - var(--pn-pills-clear, 0px)));
+    }
+    /* With a notice line (Read-only, Archived #712) the line is the gap
+       between the toolbar and the note, and the pills sit beside it. The
+       body keeps a hairline of its own; a note that starts with a box keeps
+       12px, because the "Add a line at the top" zone (-top-3 h-6 in
+       Editor.tsx) also takes the line's empty lower edge. */
+    .pn-editor-noticed & {
+      padding-top: 4px;
+    }
+    .pn-editor-noticed.pn-top-line-pad & {
+      padding-top: 12px;
+    }
+    /* A vault item's Files section (VaultFiles.tsx) is a list of file chips,
+       not a page of writing: no tall minimum, no start-of-note gap, no outline
+       float reserve, and zero height when there are no file chips yet. */
+    .pn-vault-files & {
+      min-height: 0;
+      padding-top: 0;
+    }
+    .pn-vault-files &::before {
+      display: none;
+    }
+    .pn-vault-files &:not(:has(> div)) {
+      font-size: 0;
+      line-height: 0;
+    }
+    /* CAUTION: this is NOT the visible body size. The utilities in
+       Editor.tsx (text-[15px] + prose-p/li/blockquote:text-[15px]) pin
+       body copy to --pn-editor-body and win the cascade. This is the
+       em-BASE for prose-derived internals that scale off the root: pre
+       and table cells (0.875em) and callout titles (inherit). Both
+       vars derive from --pn-text-scale, so they move together - see the
+       type-scale block at the top of this file. */
+    font-size: var(--pn-editor-base);
+    line-height: var(--pn-line-height);
+    /* Wide content (tables, pre blocks) scrolls here, below the
+         sticky toolbar, instead of pushing the outer scroll container
+         and dragging the toolbar off-screen (GitHub #95). */
+    overflow-x: auto;
+    &:focus {
+      outline: none;
+    }
+  
+    /* Override Tailwind prose default underline on links - show on hover only. */
+    & a {
+      text-decoration: none;
+    }
+    & a:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    & a:active {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  
+    /* Inline favicon for external links via CSS custom property.
+       The --fav property is set by the FaviconChips plugin, as an inline
+       decoration over the link's first character - so the element carrying
+       it is a span INSIDE the <a>, and the ::before is part of the link
+       (clicks work, cursor isn't blocked). The plugin only sets it once the
+       icon has downloaded, which is what keeps this tile from rendering as
+       an empty white box on a domain that has no icon. */
+    /* Bare icon, no tile: it used to sit on a light chip (the vault rows'
+       treatment) so dark logos stay visible on dark themes, but inline in
+       prose the chip read as a button glued to the link text - the export
+       renders the bare icon and looks better for it (removed 2026-08-19).
+       The cost, accepted: a dark mark (GitHub, X) is fainter on a dark
+       page. Sized to match the export's 14px icon. */
+    /* The icon and the link's first character stay on one line together.
+       The icon below is its own box, and CSS offers a line break right
+       after a box like that. A pasted URL is one long word, so a column
+       too narrow to hold it takes that break and leaves the icon alone on
+       the line above - a phone hits this on most links, a desktop column
+       on almost none. Gluing the two removes the break point, so the icon
+       always sits beside the text it belongs to. Spec: GitHub #328. */
+    & a [style*='--fav'] {
+      white-space: nowrap;
+    }
+    & a [style*='--fav']::before {
+      content: '';
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background-image: var(--fav);
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+      border-radius: 2px;
+      vertical-align: -2px;
+      margin-inline-end: 5px;
+    }
+  
+    /* Outline jump-to: land headings just below the sticky toolbar, not under
+       it. The vars are the same ones the find/outline slot pins to. Callouts
+       get a larger offset on their node-view wrapper (see the callout block)
+       so the fold button also clears the collapsed outline pill. */
+    & :is(h1, h2, h3, h4, h5, h6) {
+      scroll-margin-top: calc(
+        var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px) + var(--pn-notice-h, 0px) + 12px
+      );
+    }
+    /* Outline reserve. The corner pills are floated as a top-right spacer
+       (width x height) so the first line wraps beside them. The open outline
+       panel reserves only that top row and overlays the note below it. The
+       visible pills and panel sit in their own sticky slot over this float
+       (useEditorPanels.ts sets the two vars from their measured footprint).
+       Callout boxes need display:flow-root to respect this float - see the
+       callout block below. */
+    &::before {
+      content: '';
+      float: right;
+      width: var(--pn-outline-fw, 0px);
+      height: var(--pn-outline-fh, 0px);
+      transition:
+        width 0.15s ease,
+        height 0.15s ease;
+    }
+    /* The note's blocks pin the variables the editor's wrappers set that
+       nothing inside a block reads. A custom property inherits, so a new
+       value above the note used to restyle every element in it: 5 to 7 s
+       in a note of 60,000 elements on WebKitGTK, each time the next note
+       showed a different set of corner pills (#806). Pinned here, a change
+       stops at the top-level blocks. A variable written from script on an
+       editor wrapper is either listed here or named in
+       a test with the reason it may restyle the note. */
+    & > * {
+      --pn-outline-fw: 0px;
+      --pn-outline-fh: 0px;
+      --pn-pills-clear: 0px;
+      --pn-notice-bar-w: 0px;
+      --pn-notice-bar-h: 0px;
+      --pn-phone-bar-h: 0px;
+      --pn-app-h: 0px;
+    }
+    /* A note that opens with a picture drops the spacer, and the panel
+       overlays the picture as it overlays anything it scrolls over. The
+       picture's flex box may not overlap a float, so the spacer pushed it
+       down or squeezed it. */
+    &:has(> .node-image:first-child)::before {
+      display: none;
+    }
+    /* A notice line (the read-only hint) sits beside the pills already, so
+       the text under it needs no room kept for them. */
+    .pn-editor-noticed &::before {
+      display: none;
+    }
+
+    /* ---------------------------------------------------------------
+     * Table styling - clean, minimal, Apple Notes inspired.
+     * TipTap emits <table class="pn-table"> with <tr>, <td>, <th>.
+     * --------------------------------------------------------------- */
+    & table.pn-table {
+      border-collapse: collapse;
+      width: 100%;
+      /* Compact, crisp table typography anchored on body copy with tabular
+         figures so numeric columns line up vertically. */
+      font-size: calc(var(--pn-editor-body) * 0.903);
+      line-height: 1.48;
+      font-variant-numeric: tabular-nums;
+      /* Every column gets an equal share of the width unless someone drags a
+         border, and text wraps inside its cell. Sizing from content instead
+         lets one long sentence swallow the table. A dragged width is a
+         percentage on the table's <col>, written by the node view in
+         tableColumnResize.ts, so the table always fills the note. */
+      table-layout: fixed;
+      overflow: hidden;
+      /* Prose gives <table> its own 2em top/bottom margin, and the table sits
+         inside .tableWrapper which already carries 1em - the two stacked to a
+         ~3em crater above every table. The wrapper owns the spacing; the table
+         itself gets none. */
+      margin: 0;
+    }
+    /* On phones, 16px editable text plus the sort-arrow gutter leaves fixed
+       equal columns breaking words once a table has more than a few columns.
+       Auto layout lets each column obey td/th min-width (80px) and fit its
+       header text while still honoring <col> percentages as targets, and
+       .tableWrapper scrolls wider tables sideways. Cap non-single-column cell
+       blocks so an unbroken URL cannot push a column wider than the screen. */
+    @media (max-width: 640px) {
+      & table.pn-table {
+        table-layout: auto;
+      }
+      & table.pn-table :is(td, th):not(:only-child) > * {
+        max-width: 70vw;
+      }
+    }
+    /* The border a drag would move (tableColumnResize.ts): put the resize
+       cursor only on the hovered cell, never on .ProseMirror (an inherited
+       cursor on the editor root restyled every table cell on WebKitGTK, #806).
+       The visual line and drag guides live fixed on document.body (editor-features.css). */
+    & :is(td, th).pn-col-resize-cell,
+    & :is(td, th).pn-col-resize-cell * {
+      cursor: col-resize;
+    }
+    & .tableWrapper {
+      position: relative;
+    }
+    & table.pn-table td {
+      border: 1px solid rgb(var(--pn-divider));
+      padding: 0.4em 0.6em;
+      vertical-align: top;
+      min-width: 80px;
+      position: relative;
+    }
+    & table.pn-table th {
+      border: 1px solid rgb(var(--pn-divider));
+      padding: 0.4em 0.6em;
+      vertical-align: top;
+      min-width: 80px;
+      position: relative;
+    }
+    & table.pn-table th {
+      font-weight: 600;
+      background: rgb(var(--pn-text) / 0.05);
+    }
+    /* Table formulas (editorTableFormula.ts). The formula text is hidden and
+       a widget paints the number, so the cell shows `1,575` while the note on
+       disk still holds `=SUM(B2:B7)`. Neither rule may change the cell's
+       layout: the caret has to land in the same place it would without them,
+       because clicking is how the source comes back. The dotted underline is
+       the only mark that a number is computed rather than typed. */
+    & .pn-formula-src {
+      display: none;
+    }
+    & .pn-formula-value {
+      border-bottom: 1px dotted rgb(var(--pn-text) / 0.35);
+      cursor: default;
+    }
+
+    /* A colored cell (#616) draws its fill inline, which would hide the
+       selection wash, so a selected one gets an accent ring instead. Dark
+       yellow follows .pn-hl-default; the inline value is the light one. */
+    & table.pn-table :is(td, th)[data-fill].selectedCell {
+      box-shadow: inset 0 0 0 2px rgb(var(--pn-accent) / 0.6);
+    }
+    :root.dark & table.pn-table :is(td, th)[data-fill='yellow'] {
+      background-color: rgb(250 204 21 / 0.24) !important;
+    }
+    /* Sort arrows in a header cell (editorTableSort.ts, #636): faint, so a
+       full cell stays readable, and clear on hover. The cell keeps room for
+       the arrow at its end. */
+    & table.pn-table th.pn-sortable {
+      padding-inline-end: 1.7em;
+    }
+    & .pn-table-sort-host {
+      position: absolute;
+      inset-inline-end: 0.25em;
+      top: 0.45em;
+      display: inline-flex;
+      font-weight: 400;
+    }
+    & .pn-table-sort {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.3em;
+      height: 1.3em;
+      border-radius: 4px;
+      color: rgb(var(--pn-text));
+      opacity: 0.2;
+      cursor: pointer;
+      transition: opacity 0.12s;
+    }
+    & .pn-table-sort.is-sorted {
+      opacity: 0.45;
+    }
+    & th:hover .pn-table-sort {
+      opacity: 0.55;
+    }
+    & .pn-table-sort:hover {
+      opacity: 1;
+      background: rgb(var(--pn-text) / 0.08);
+    }
+    &:is([contenteditable='false'], [data-pn-ro-select='1']) .pn-table-sort-host {
+      display: none;
+    }
+
+    /* Selected cell highlight */
+    & table.pn-table td.selectedCell {
+      background: rgb(var(--pn-accent) / 0.1);
+    }
+    & table.pn-table th.selectedCell {
+      background: rgb(var(--pn-accent) / 0.1);
+    }
+    :root.dark & table.pn-table td.selectedCell {
+      background: rgb(var(--pn-accent) / 0.15);
+    }
+  
+    :root.dark & table.pn-table th.selectedCell {
+      background: rgb(var(--pn-accent) / 0.15);
+    }
+    /* Cell content reset - remove prose margins inside cells and inherit the
+       table's compact size and line height (beating prose-p utilities). Header
+       cells were inheriting the prose <th> padding-bottom on top of their own,
+       which read as the header row floating away from the body. */
+    & table.pn-table td > :is(p, pn-p) {
+      margin: 0;
+      font-size: inherit;
+      line-height: inherit;
+    }
+    & table.pn-table th > :is(p, pn-p) {
+      margin: 0;
+      font-size: inherit;
+      line-height: inherit;
+    }
+  }
+}

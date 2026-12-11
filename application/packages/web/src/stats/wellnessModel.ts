@@ -7,14 +7,12 @@ import { buildRegistry } from '../trackerRegistry';
 import { buildSeries, resolveRange } from '../trackerSeries';
 import type { CompareResult, DaySeries, RangeBounds, RangeId, TrackerDescriptor } from '../wellnessTypes';
 import { intlLocale } from '../languages';
-import { splitSleepHours } from '../trackerExport';
+import { hoursText } from '../trackerExport';
 
 /**
- * The one model every Wellness screen reads: the entries behind the lock
- * predicate, the registry of every tracker, the range, and a series per
- * tracker on the calendar axis. Built once per range change and shared, so
- * the sub-tabs never disagree about a number.
- * Spec: docs/internal/specs/wellness-statistics.md (sections 4, 5)
+ * The one model every Wellness screen reads: entries behind the lock
+ * predicate, the tracker registry, the range, and a series per tracker.
+ * Built once per range change so the sub-tabs never disagree about a number.
  */
 export interface WellnessModel {
   entries: JournalEntry[];
@@ -95,9 +93,9 @@ export function formatNumber(n: number, digits = 1): string {
 
 /** A numeric value with its unit, the way the pills show it. */
 export function formatValue(d: TrackerDescriptor, v: number, t: TFunction, digits = 1): string {
-  // A night reads as a clock length, "7h 37m", as the sleep pill shows it,
-  // never 7.6 hours (GitHub #792, #856).
-  if (d.id === 'sleepHours') return clockHours(v, t);
+  // A night or a duration reads as a clock length, "7h 37m", as its pill
+  // shows it, never 7.6 hours.
+  if (d.clock) return hoursText(v, t);
   // Steps, beats, milliseconds, minutes, mg/dL and millimetres of mercury are whole numbers.
   const whole = d.unit === 'steps' || d.unit === 'bpm' || d.unit === 'ms' || d.unit === 'min' || d.unit === 'mmHg' || d.unit === 'mgdL';
   const n = formatNumber(v, whole ? 0 : digits);
@@ -122,18 +120,10 @@ export function formatValue(d: TrackerDescriptor, v: number, t: TFunction, digit
   }
 }
 
-/** A number with no unit beside it (a low, a high), except a night, which
- *  is never a bare decimal: "3h", not 3. */
+/** A number with no unit beside it (a low, a high), except a length of
+ *  time, which is never a bare decimal: "3h", not 3. */
 export function formatPlain(d: TrackerDescriptor, v: number, t: TFunction): string {
-  return d.id === 'sleepHours' ? clockHours(v, t) : formatNumber(v);
-}
-
-/** Decimal hours as the sleep pill writes them: "7h 37m", "8h", "25m". */
-function clockHours(hours: number, t: TFunction): string {
-  const { h, m } = splitSleepHours(hours);
-  if (m === 0) return `${h}${t('trackers:units.hoursSuffix')}`;
-  if (h === 0) return `${m}${t('trackers:units.minutesSuffix')}`;
-  return t('trackers:units.hoursMinutes', { h, m });
+  return d.clock ? hoursText(v, t) : formatNumber(v);
 }
 
 export { moodColor } from '../moodColors';
@@ -223,7 +213,6 @@ export interface DoseLens {
  * The dose lens: for the start and every dose change of a medication inside
  * the range, the mood average of the two weeks before and after, each side
  * cut at the range, at the day before the next change, and at the deletion.
- * Spec: docs/internal/specs/wellness-statistics.md (section 10)
  */
 export function doseLenses(entries: JournalEntry[], medications: MedicationTemplate[], range: RangeBounds): DoseLens[] {
   const out: DoseLens[] = [];

@@ -44,6 +44,10 @@
 "configTitle" = "Autouzupełnianie PrivacyNotes";
 "configBody" = "Zarządzaj Autouzupełnianiem na telefonie, biometrią i podpowiedziami klawiatury w PrivacyNotes > Ustawienia > Autouzupełnianie na telefonie.";
 "biometricPromptReason" = "Odblokuj PrivacyNotes, aby wypełnić swoje hasła";
+"cxpExportAccountSub" = "Zapisane loginy i passkey";
+"cxpExportTitle" = "Eksportować do {{app}}?";
+"cxpExportBody" = "Odblokuj PrivacyNotes, aby wysłać zapisane loginy i passkey do {{app}} ({{packageName}}).";
+"cxpExportAction" = "Odblokuj i eksportuj";
 "wrongPasscodeRemaining_few" = "Nieprawidłowy kod dostępu - zostały {{count}} próby";
 "wrongPinRemaining_few" = "Nieprawidłowy PIN - zostały {{count}} próby";
 "title" = "PrivacyNotes";

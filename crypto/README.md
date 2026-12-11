@@ -12,7 +12,7 @@ the difference is a bug worth reporting.
 | File | What it does |
 | :--- | :--- |
 | `crypto.ts` | Phrase to seed, key derivation, note encryption and decryption, the signing key. |
-| `blob.ts` | The same encryption applied to attachments and images. |
+| `blob.ts` | The same encryption applied to attachments and images up to 50 MB (format 1). Large uploads over 50 MB use format 2 chunked sealing in [`application/packages/shared/src/chunkedBlob.ts`](../application/packages/shared/src/chunkedBlob.ts). |
 
 [`../VERIFY.md`](../VERIFY.md) walks through what to check here and what a
 backdoor would look like, which is more useful than reading top to bottom.

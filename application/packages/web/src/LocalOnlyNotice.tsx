@@ -33,9 +33,8 @@ const FEATURE_KEYS: Record<LocalOnlyFeature, string> = {
 
 /**
  * Shared notice for server-backed surfaces while a vault is in local-only
- * mode (GitHub #862). Kept off the boot path (imported only by lazy settings
- * panes and modals). Uses the design system's Callout + FeedbackButton.
- * Spec: docs/internal/specs/local-only-862.md (section 8)
+ * mode. Kept off the boot path (imported only by lazy settings panes and
+ * modals).
  */
 export function LocalOnlyNotice({
   feature,

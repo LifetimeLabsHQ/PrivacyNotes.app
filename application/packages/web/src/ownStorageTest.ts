@@ -1,28 +1,8 @@
 /**
- * The test round trip of the setting (docs/contrib/own-storage.md, PR 2a;
- * fig 5 of own-storage-screens.html): six steps, in this order, before the
- * setting can save: upload, read, list, the same upload again (it must be
- * refused, O5), a replace (are old versions kept, O8) and delete (a key that
- * may not delete stops the save, O8). Each step can fail on its own and says
- * why in plain words. After a failure the test still tries to remove its file.
- *
- * Before the steps, a HEAD on the bucket: the bucket's own region
- * (`x-amz-bucket-region`, T7) and whether it answers at this address in the
- * path style. A HEAD has no body, so a 400 that names no region is asked
- * once more as a one-key listing, whose code says whether the key or the
- * clock is the cause (R2 answers a key ID it cannot read with 400
- * `InvalidArgument`); then that is the line. Only when the path style
- * answered that the bucket is not there may the caller switch to the
- * host-name style, once. In the apps that is a new
- * storage to the native side: its window asks again and keeps the secret
- * typed, and it replaces the one storage under test (rule 2). So a host style
- * that does not answer ends the test before any step, and the style that
- * worked is the one the record keeps.
- *
- * It runs on the S3 transport, not the BlobBackend, because the replace step
- * needs the version ID the first upload answered. Every line is a key of
- * locales/en/ownStorage.json (`test`), English only, never translated here
- * (AGENTS.md, sections 3 and 4).
+ * Setting test: upload, read, list,
+ * the same upload again (must be refused), replace, delete (a key that may not
+ * delete stops the save). A HEAD first finds the bucket's region; only a
+ * path-style miss lets the caller try host-name style, once.
  */
 import type { StorageAnswer, StorageOp } from './ownStorageNative';
 import { awsEndpointFor } from './ownStorageForm';
@@ -140,9 +120,8 @@ type Sent = StorageAnswer | { none: { message: Msg; code: string } };
 /**
  * The storage answered that the bucket is not at this address: a redirect, a
  * 400, or no bucket of this name. A region it names that is not the one typed
- * is no miss: that is the line to show. No answer at all is no reason for
- * another name either (a typo, the storage off, no network): the line says it
- * could not be reached, and no second window comes.
+ * is no miss. No answer at all is no reason for another name either (a typo,
+ * the storage off, no network).
  */
 function missedBucket(h: Sent, typedRegion: string): boolean {
   if ('none' in h) return false;
@@ -208,14 +187,12 @@ export async function runStorageTest(transport: S3Transport, opts: TestOptions):
     const why = await send({ kind: 'list', maxKeys: 1 });
     if (!('none' in why) && why.s3Code && KEY_CODES.has(why.s3Code)) return fail(messageOf(why, 'bucket'));
   }
-  // A 403 is the bucket answering (a HEAD has no body: the steps say which
-  // refusal it is), so only a miss tries the host-name style. In the apps that
-  // try replaced the storage under test; when it does not answer, `head` stays
-  // the path style's miss, which is never a passing answer, so the bucket
-  // check below ends the test before any step.
-  // At a regional AWS endpoint, a redirect that names the Region typed is the wrong endpoint, not
-  // the wrong style: the line names the endpoint that serves the bucket, and
-  // no second window comes.
+  // A 403 is the bucket answering (the steps say which refusal), so only a miss
+  // tries the host-name style. If that try does not answer, `head` stays the
+  // path style's miss, which is never a passing answer, so the bucket check
+  // below ends the test. At a regional AWS endpoint, a redirect that names the
+  // typed Region is the wrong endpoint, not the wrong style: the line names the
+  // endpoint that serves the bucket, and no second window comes.
   if (!('none' in head) && (head.status === 301 || head.status === 307) && head.headers['x-amz-bucket-region'] === opts.region) {
     const serves = opts.endpoint ? awsEndpointFor(opts.endpoint, opts.region) : null;
     if (serves) return fail(MESSAGES.endpoint(opts.region, serves));

@@ -1,15 +1,8 @@
 /**
- * Markdown → HTML renderer - single source of truth for all non-editor
- * rendering: Burn-After-Reading viewer, HTML export, and PDF (print).
- *
- * The editor produces a well-known subset (tiptap starter-kit +
- * tiptap-markdown): headings, bold/italic/strike, inline code, fenced
- * code, blockquotes, ul/ol (incl. GFM task lists), hr, links, images,
- * paragraphs. That's what we handle. Unknown syntax falls through as
- * plain paragraph text.
- *
- * Deliberately no new dependency - the subset is small enough that a
- * scoped hand-rolled renderer is less churn than pulling in marked / etc.
+ * Markdown to HTML renderer for all non-editor rendering: Burn-After-Reading
+ * viewer, HTML export, PDF (print). It handles the subset the editor produces
+ * (starter-kit + tiptap-markdown); unknown syntax falls through as paragraph
+ * text. No new dependency: a scoped renderer is less churn than marked.
  */
 
 // The one module every importer of the renderer names. It only re-exports:

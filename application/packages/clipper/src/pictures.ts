@@ -1,11 +1,7 @@
 /**
- * The pictures of a clip: download each one, store it, and put the result
- * into the note text.
- *
- * A clip never keeps a remote picture that loads when the note opens. Each
- * token becomes either a stored picture (`pn:img/<uuid>`) or a plain text
- * link to the original address, which nothing loads.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.3)
+ * The pictures of a clip: download, store, and put the result into the note
+ * text. A clip never keeps a remote picture that loads when the note opens:
+ * each token becomes a stored picture (`pn:img/<uuid>`) or a text link.
  */
 import { IMAGE_TOKEN_SCHEME, escapeAlt, type ClipImage } from './markdown';
 

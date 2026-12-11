@@ -61,7 +61,7 @@ export function useNoteLists(args: {
     [filterSpace, spaceOfFolder]
   );
   // Tag writes leave the items of a shut section alone, and those items count
-  // as "used elsewhere", so the tag's settings stay (beta #138).
+  // as "used elsewhere", so the tag's settings stay.
   const tagScope = useMemo(
     () => (shutViews.size ? (n: LocalNote) => !inSection(n, shutViews) && (!spaceScope || spaceScope(n)) : spaceScope),
     [shutViews, spaceScope]
@@ -101,12 +101,12 @@ export function useNoteLists(args: {
     [userSettings.pinnedTabs, updatePinnedTabs, trashPurgeReady, localTruth],
   );
   // Tabs draw from the list, but prune against the store: a shut section
-  // hides its items' tabs and keeps them, pinned ones too (beta #139).
+  // hides its items' tabs and keeps them, pinned ones too.
   // Pinned tabs sync via userSettings.pinnedTabs; regular open tabs stay per device.
   const openTabs = useOpenTabs(notes, allNotes, syncedPinnedTabs);
   // The strip shows the tabs of the open space only. The stored list keeps
   // every tab, so the other space's tabs come back with it, and a tab
-  // follows its item when the item moves space. GitHub #539.
+  // follows its item when the item moves space.
   const spaceTabList = useMemo(
     () => (spaceScope ? openTabs.tabs.filter((n) => n.type === 'template' || spaceScope(n)) : openTabs.tabs),
     [openTabs.tabs, spaceScope]
@@ -118,7 +118,7 @@ export function useNoteLists(args: {
   const spaceTabs = { ...openTabs, tabs: spaceTabList, tabIds: spaceTabIds };
   // What the lists and the counts show: live and not archived. An archived
   // item appears in the Archive view, and in a search of All, and nowhere
-  // else. Spec: docs/internal/issues/archive/0388.md (section 3, the three groups)
+  // else.
   const listedNotes = useMemo(
     () => activeNotes.filter((n) => n.archived !== 1),
     [activeNotes]

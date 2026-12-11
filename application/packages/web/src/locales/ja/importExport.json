@@ -30,7 +30,9 @@
     "healthDetail": "デバイス上で同期",
     "healthDescIos": "過去の歩数、睡眠、安静時心拍数、血圧、体重、水分、カフェイン、ワークアウトを、このスマートフォンの Apple ヘルスケアから直接読み込みます。",
     "healthDescAndroid": "過去の歩数、睡眠、安静時心拍数、血圧、体重、水分、カフェイン、ワークアウトを、このスマートフォンのヘルスコネクトから直接読み込みます。",
-    "healthOpenAction": "健康データの読み込みを設定"
+    "healthOpenAction": "健康データの読み込みを設定",
+    "transferFromApp": "ほかのアプリから移行",
+    "importCxfFile": ".json ファイルを読み込む"
   },
   "folderImport": {
     "tagLabel": "フォルダ名のタグも付ける",
@@ -132,6 +134,8 @@
     "browserBookmarks": "ブラウザの \"Export bookmarks\" で書き出したブックマークファイル (.html)、または Safari が書き出す .zip です。Chrome、Firefox、Safari、Edge、Opera、Brave、Vivaldi はどれも同じファイルを含みます。フォルダーと日付も一緒に入ります。",
     "vcard": "連絡帳が書き出す .vcf ファイルです。iPhone と Mac は iCloud または連絡先から、Android、Google コンタクトも同様です。写真も含めてすべてのカードが取り込まれ、同じファイルを 2 回読み込んでもすでにいる人はスキップされます。",
     "bitwarden": "Bitwarden の暗号化されていない保管庫の書き出し（Tools > Export vault > .json、または .zip (with attachments)）。ログイン、カード、ID情報、SSH 鍵、セキュアノート、TOTP コード、パスキー、添付ファイルがすべて一緒に読み込まれます。",
+    "cxf": "Credential Exchange ファイル(.json)は、パスワードマネージャー間で保管庫を移すための FIDO Alliance の標準規格です。ログイン情報、パスキー、2FA キー、カード、ID情報、SSH鍵、Wi-Fiネットワークが一緒に読み込まれ、コレクションはフォルダになります。ファイルは暗号化されていないため、読み込みが終わったら削除してください。",
+    "cxfAndroid": "ログイン情報、パスキー、2FA キー、カード、ID情報、SSH鍵、Wi-Fiネットワークを、このスマートフォンのほかのパスワードマネージャーから直接移すか、FIDO Alliance の標準規格である Credential Exchange ファイル(.json)を読み込みます。プレビューを確認するまで何も保存されません。",
     "browserPasswords": "Chrome、Edge、Brave、Opera、Vivaldi、Firefox、Safari のパスワードファイル (.csv)、または Safari が書き出す .zip です。1 行がログイン 1 件になります。終わったらファイルは削除してください。パスワードがそのまま書かれています。",
     "gpx": "Garmin、Komoot、AllTrails、OsmAnd、Apple Watch アプリなどのハイキング、ランニング、サイクリング、ウェイポイントファイル(.gpx、または複数まとめた .zip)を読み込みます。各トラックは、操作できるルート地図、距離、標高、日付付きのノートになります。",
     "strava": "Strava で Settings > My Account > Download or Delete Your Account からアーカイブをリクエストし、.zip をここにドロップするか、単体の .gpx アクティビティをドロップしてください。タイトル、日付、スポーツのタグ、説明、GPX トレイルがそのまま残ります。",
@@ -150,7 +154,8 @@
     "gpx": "GPXトラック",
     "kmlGeoJson": "KMLとGeoJSON",
     "spreadsheets": "スプレッドシート",
-    "documents": "文書ファイル"
+    "documents": "文書ファイル",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "以前に書き出したPrivacyNotesのバックアップを復元します。",
@@ -310,7 +315,12 @@
     "textBackupTitle": "すべてのテキスト(.json)",
     "textBackupDesc": "すべてのテキスト内容とメタデータをプレーンなJSONで。読むためにもスクリプトにも使えます。画像、音声、ファイルは含まれません。暗号化されていないため、安全な場所に保管してください。",
     "vaultExportTitle": "保管庫の項目(.json)",
-    "vaultExportDesc": "ログイン情報、カード、ID情報、SSH鍵、Wi-Fiネットワーク、ペルソナを、ほとんどのパスワードマネージャーで読み込める Bitwarden 形式で。添付ファイルは含まれません。暗号化されていないため、安全な場所に保管してください。",
+    "vaultExportDesc": "ログイン情報、カード、ID情報、SSH鍵、Wi-Fiネットワーク、ペルソナを、そのパスキーとともに書き出します。Bitwarden 形式はほとんどのパスワードマネージャーで読み込めます。Credential Exchange は FIDO Alliance の標準規格です。添付ファイルは含まれません。暗号化されていないため、安全な場所に保管してください。",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "ほかのアプリに移行",
+    "vaultAndroidTransferHint": "このスマートフォンのほかのアプリにログイン情報とパスキーを移すには、ここでスマートフォンの自動入力をオンにしてから、そのアプリで読み込みを始めて PrivacyNotes を選んでください。何かが送られる前に、生体認証またはアプリの PIN かパスコードでロックを解除します。",
+    "cxfDemotedSshKeys_other": "{{count}}件の SSH鍵は、鍵としてではなく、非表示の項目にテキストとしてファイルに含まれています。この形式で秘密鍵を運べるのは、パスフレーズなしの PKCS#8 か OpenSSH Ed25519 鍵の場合だけです。",
     "placesExportTitle": "場所とトラック (.geojson)",
     "placesExportDesc": "場所が設定されたすべてのノートと GPS ルートを標準の GeoJSON 形式で書き出します。QGIS や uMap などの地図ビューアーですぐに使えます。PIN 保護されたアイテムとゴミ箱は含まれません。",
     "bookmarksOnlyHeading": "ブックマークのみ",
@@ -365,10 +375,8 @@
     "summaryFailed": "{{count}}件失敗",
     "typesHint": "画像、文書、音声、動画、zip。最大{{limit}} MB / ファイル。",
     "typesHintSize": "画像、文書、音声、動画、zip。1ファイルあたり最大{{limit}}。",
-    "proPitch": "Proなら上限が1ファイルあたり50 MBになります。",
     "proPitchSize": "Pro では上限が1ファイルあたり{{limit}}になります。",
     "proPitchCta": "アップグレード",
-    "storagePitch": "ストレージプランなら1ファイルあたり100 MBになります。",
     "storagePitchCta": "ストレージを追加",
     "pausedTitle": "アップロードは一時停止中",
     "minimize": "アップロードを最小化",
@@ -492,5 +500,12 @@
     "notToday": "今日はしない",
     "afterExport": "これを意識せずに済ませたいですか?",
     "afterExportAction": "自動でバックアップ"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "この iOS のバージョンでは、パスキーは PRF シークレットなしで移されます。それを使って暗号化データのロックを解除する一部のサイトでは、パスキーの再設定を求められる場合があります。iOS 26.4 以降では一緒に移されます。",
+    "signInToFinish": "ほかのアプリからパスワードとパスキーが送られてきました。読み込むにはサインインしてください。",
+    "noExporterAndroid": "このスマートフォンには、ログイン情報の移行に対応したアプリがまだありません。そのアプリから Credential Exchange ファイル(.json)を書き出し、代わりにそのファイルを読み込んでください。",
+    "failed": "移行が完了しませんでした。もう一度試すか、代わりに Credential Exchange ファイルで項目を移してください。",
+    "tooLarge": "アプリ間の移行で運べる量を超えています。代わりに Credential Exchange ファイル(.json)で項目を移してください。"
   }
 }

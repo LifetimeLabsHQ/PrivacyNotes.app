@@ -9,28 +9,10 @@ import { describeOnlyHere, useOnlyOnThisDevice } from '../neverBackedUp';
 import { Button, Callout, Modal, ModalFooter, Spinner, StatusLine, TextField } from '../ui';
 
 /**
- * The answer a device owes after the dead man's switch wiped its account on
- * the server (dms.ts holds every server write until then). Two separate
- * buttons: a backup never deletes anything, because a cancelled save
- * resolves like a finished one. The delete is the Danger zone's door: it
- * names what exists only on this device and asks for the typed word, then
- * runs the same local wipe, and the reload signs in to the empty account.
- *
- * No close X and no Escape: it must be answered. Hidden while an export runs
- * so its progress window is on top; on the base layer, so a PIN prompt the
- * backup opens for a locked note stacks above it.
- *
- * Own storage step 3, a developer build only (docs/contrib/own-storage.md 8.2,
- * S10): the first device that sees the wipe empties the account's own storage
- * "at once ... Then it asks about its own copy". So the dialog asks the file
- * layer's chooser first (ownStorageUse.ts, `emptyingAfterWipe`) and waits for
- * that emptying: while it runs it says so and offers neither button; once it
- * is done it asks as before; when a pass left something it says the storage
- * still holds encrypted content, and offers Try again beside the two buttons.
- * A device with nothing to empty is asked as before, at once.
- * Spec: docs/internal/specs/dead-mans-switch.md (section 6, the dialog)
+ * The answer a device owes after the dead man's switch wiped its account (dms.ts).
+ * A backup never deletes (a canceled save resolves like a finished one). No close
+ * X, no Escape; hidden during an export, on the base layer so a PIN prompt stacks above.
  */
-/** S10's emptying as the chooser says it (ownStorageUse.ts, `StorageEmptying`). */
 type Emptying = { phase: 'running' | 'left' | 'done'; left: number | null };
 
 export function DmsReturnModal({ onBackup, hidden }: { onBackup: () => void; hidden: boolean }) {

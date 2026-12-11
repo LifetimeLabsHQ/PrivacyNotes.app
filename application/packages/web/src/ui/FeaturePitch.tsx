@@ -18,8 +18,7 @@ export interface PitchFact {
   sub: string;
 }
 
-// `amber` is the Markdown folder's banner as it was drawn before this part
-// existed (owner, 2026-11-09: its look stays); the theme's warning token runs
+// `amber` is the Markdown folder's banner look; the theme's warning token runs
 // to orange-red in the light themes, so it cannot stand in.
 const BANNER = {
   amber: {

@@ -3,7 +3,7 @@ id: 9110
 title: Il trasloco
 ---
 
-![Una strada tranquilla di notte. Una vetrina illuminata, con una lanterna di carta accanto alla porta.](/onboarding/moving-in.webp)
+![Una strada tranquilla di notte. Una vetrina illuminata, con una lanterna di carta accanto alla porta.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Puoi portare qui quattro tipi di cose: note, voci di diario, segnalibri e password.
 

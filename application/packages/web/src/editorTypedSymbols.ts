@@ -2,14 +2,10 @@ import { Extension, InputRule } from '@tiptap/core';
 import { TYPED_SYMBOLS, typedSymbolBlocked } from './typedSymbols';
 
 /**
- * The note body half of typed symbols (#660), one input rule per pair in
- * typedSymbols.ts. TipTap runs no input rule in a code block or next to
- * inline code, and its Backspace takes the last rule back, so both come free.
- * Inline code still being typed has no mark until its closing backtick, so
- * the handler also skips an open backtick, a link and a web address (#12).
- * `enabled` is read at each keystroke, so the setting applies to an editor
- * that is already open; when it is off, the rule changes nothing and the
- * character is typed as it is.
+ * Input rules for typed symbols, one per pair in typedSymbols.ts. TipTap
+ * already skips code and undoes a rule on Backspace; the handler also skips
+ * an open backtick (no code mark yet), a link and a web address. `enabled`
+ * is read at each keystroke, so the setting applies to an open editor.
  */
 export const TypedSymbols = Extension.create<{ enabled: () => boolean }>({
   name: 'typedSymbols',

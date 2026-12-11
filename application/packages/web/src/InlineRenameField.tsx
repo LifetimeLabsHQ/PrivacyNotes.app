@@ -10,11 +10,9 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
 };
 
 /**
- * The rename field of a file chip and a device row. Opens focused; Enter and
- * blur save, Escape cancels, and a key that finishes an IME composition does
- * neither. Other input props pass through, which is how the file chip keeps
- * its drag and pointer stops.
- * Spec: docs/internal/design/ui-patterns.md (inline rename field)
+ * Enter and blur save, Escape cancels, and a key that finishes an IME
+ * composition does neither. Other input props pass through, which is how the
+ * file chip keeps its drag and pointer stops.
  */
 export function InlineRenameField({ value, onValueChange, onCommit, onCancel, ...rest }: Props) {
   return (

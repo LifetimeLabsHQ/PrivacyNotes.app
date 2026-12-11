@@ -35,7 +35,7 @@ export function useTrashActions(args: {
   /** Move to trash (from the 'all' or 'starred' view). */
   async function handleTrash(id: string) {
     // An id the list does not hold is an item of a shut section (the command
-    // list and Ctrl+Backspace pass the selected id): it is not trashed (beta #137).
+    // list and Ctrl+Backspace pass the selected id): it is not trashed.
     // Read-only guards deletion as well as editing. The paths that land
     // here trash without asking first, so a read-only item is routed into
     // the trash modal, which then explains instead of asking.
@@ -43,7 +43,7 @@ export function useTrashActions(args: {
     if (route === 'none') return;
     // A persona that logins use (or may: some are behind the PIN) always asks
     // first, so the question can say what happens to them; Move to Trash then
-    // opens the PIN gate for a gated one. Spec: docs/contrib/personas.md (section 6.4)
+    // opens the PIN gate for a gated one.
     if (route !== 'explain' && askFirst?.(id)) {
       requestTrash([id], true);
       return;
@@ -61,7 +61,7 @@ export function useTrashActions(args: {
       return;
     }
     // The open note leaves with it and the pane stays empty: the
-    // auto-select effect sees it trashed (#823).
+    // auto-select effect sees it trashed.
     await trashNote(id);
     await refresh();
     void runSync();
@@ -119,8 +119,7 @@ export function useEmptyTrash(args: {
   }
 
   /** Empty Trash removes every trashed row, the ones a shut section keeps
-   *  out of sight too, so it asks for the PIN first when such rows exist.
-   *  Spec: docs/internal/specs/section-lock.md (section 8) */
+   *  out of sight too, so it asks for the PIN first when such rows exist. */
   async function confirmEmptyTrash() {
     const hidden = shutViews.size > 0
       && allNotes.some((n) => n.trashed === 1 && n.deleted === 0 && inSection(n, shutViews));

@@ -41,8 +41,7 @@ type Props = {
   firstSeenAt: string | null;
   /** A tracker page to open on: a door from Journals or the Calendar. */
   initialTracker?: string;
-  /** A tracker page's doors back: its days in Journals, and on the Calendar.
-   *  Spec: docs/internal/specs/tracker-focus-771.md (section 5) */
+  /** A tracker page's doors back: its days in Journals, and on the Calendar. */
   onShowEntries?: (id: string) => void;
   onShowInCalendar?: (id: string) => void;
 };
@@ -54,12 +53,11 @@ type Tab = 'overview' | 'wellness' | 'writing' | 'medication' | 'mood';
 /**
  * The Statistics pane: one page of days logged, what stands out, every
  * tracker and the writing numbers; a row opens its own page.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
  */
 export function StatsModal({ notes, isNoteLocked, onClose, medications, isPro, onOpenUpgrade, weekReflection, onWeekReflectionChange, embedded = false, initialTab = 'overview', notesCreated, firstSeenAt, trackerSettings, factors = NO_FACTORS, onOpenDay, onOpenWellnessExport, initialTracker, onShowEntries, onShowInCalendar }: Props) {
   const { t } = useTranslation('stats');
   // The lock predicate is a fresh function each render: the memo keys on
-  // which notes it shuts. A shut note's words are not counted (RFS #215).
+  // which notes it shuts. A shut note's words are not counted.
   const gatedKey = notes.filter(isNoteLocked).map((n) => n.id).join(' ');
   const stats = useMemo(() => {
     const gated = new Set(gatedKey.split(' '));

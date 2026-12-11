@@ -163,7 +163,7 @@
   "quickSwitcher": {
     "label": "Ninja: 항목이나 설정 찾기, 무엇이든 추가, 명령 실행",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja가 대기 중이에요: 제목 입력, 추가는 +, 명령은 >",
+    "placeholder": "Ninja에게 묻기: 검색, + 추가, > 실행",
     "placeholderCompact": "검색, + 추가, > 명령",
     "recent": "최근",
     "empty": "해당 이름의 항목이나 설정이 없어요",
@@ -194,6 +194,7 @@
     "goToFolder": "폴더로 이동",
     "searchHelp": "도움말 검색",
     "searchHelpFor": "도움말에서 “{{query}}” 검색",
+    "searchWebFor": "웹에서 “{{query}}” 검색",
     "openHelpCenter": "도움말 센터 열기",
     "createTag": "#{{name}} 태그 만들기",
     "createFolder": "“{{name}}” 폴더 만들기",

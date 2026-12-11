@@ -10,7 +10,9 @@ import { SwipeRowActionsContext } from '../swipeRow';
 import { TOUCH_TARGET } from '../touchTarget';
 import { Badge, Button, ButtonRow, CloseButton, EmptyState, IconButton } from '../ui';
 import { keepTabInside, useWindowFocus } from '../ui/Modal';
+import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from '../macTitlebar';
 import { useEscapeToClose } from '../useEscapeToClose';
+import { useSwipeDownDismiss } from '../useSwipeDownDismiss';
 
 /**
  * Phone tab switcher (< 768 px, md): a full-screen tile grid that reuses the
@@ -21,8 +23,6 @@ import { useEscapeToClose } from '../useEscapeToClose';
  * Pinned tabs sit first (synced across devices via `pinnedTabs.ts`) and cannot
  * be closed until unpinned. Escape, Android Back (`useEscapeToClose`), the
  * close X, widening to `md+` or closing the last tab dismisses the sheet.
- * Spec: docs/internal/specs/note-tabs.md (section 9)
- * Pattern: docs/internal/design/patterns/221-230.md (section 221)
  */
 export function MobileTabsSheet({
   open,
@@ -59,13 +59,14 @@ export function MobileTabsSheet({
   const { t } = useTranslation('shell');
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  useEscapeToClose(onClose, open);
+  const onTop = useEscapeToClose(onClose, open);
   useWindowFocus(panelRef, open);
 
   // Always show a compact 2-line preview on tab cards so notes are recognizable
-  // at a glance, like mobile browser tiles, while keeping user sort/tag prefs.
+  // at a glance, like mobile browser tiles, while keeping user sort/tag prefs
+  // and omitting cover images so tab tiles stay compact and uniform.
   const tabCardPrefs = useMemo<ListPrefs>(
-    () => ({ ...listPrefs, showPreview: true, longPreview: false }),
+    () => ({ ...listPrefs, showPreview: true, longPreview: false, showCover: false, largeCover: false }),
     [listPrefs],
   );
 
@@ -75,6 +76,14 @@ export function MobileTabsSheet({
   }, [open, tabs.length, onClose]);
 
   const list = useItemList(['mobile-tabs', open], tabs.length);
+
+  useSwipeDownDismiss({
+    enabled: open,
+    panelRef,
+    scrollRef: list.ref,
+    isBlocked: () => !onTop(),
+    onDismiss: onClose,
+  });
 
   if (!open) return null;
 
@@ -93,7 +102,12 @@ export function MobileTabsSheet({
       onKeyDown={(e) => keepTabInside(e, panelRef.current)}
       className="pn-mobile-tabs md:hidden fixed inset-0 z-30 flex flex-col bg-surface-1 pt-[var(--pn-safe-top)] outline-none"
     >
-      <header className="shrink-0 flex items-center justify-between gap-2 px-4 py-2 border-b border-divider bg-surface-2">
+      {!IS_MAC_TITLEBAR && (
+        <div data-sheet-handle="" className="shrink-0 flex justify-center pt-1.5 bg-surface-2" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-pn/20" />
+        </div>
+      )}
+      <header {...MAC_DRAG_PROPS} data-sheet-handle="" className="pn-mac-full-head shrink-0 flex items-center justify-between gap-2 px-4 py-2 border-b border-divider bg-surface-2">
         <div className="flex items-center gap-2 min-w-0">
           <h2 id={titleId} className="text-title font-semibold text-pn truncate">{t('tabStrip.label')}</h2>
           <Badge><span className="tabular-nums">{tabs.length}</span></Badge>
@@ -164,15 +178,17 @@ export function MobileTabsSheet({
                           </IconButton>
                         )}
                         {!pinned && (
-                          <IconButton
-                            label={t('tabStrip.close', { title })}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onCloseTab(note.id);
-                            }}
-                          >
-                            <X aria-hidden="true" />
-                          </IconButton>
+                          <span className="ms-auto inline-flex">
+                            <IconButton
+                              label={t('tabStrip.close', { title })}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onCloseTab(note.id);
+                              }}
+                            >
+                              <X aria-hidden="true" />
+                            </IconButton>
+                          </span>
                         )}
                       </>
                     }

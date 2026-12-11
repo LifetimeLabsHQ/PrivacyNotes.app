@@ -18,7 +18,6 @@ import type * as ThemeCode from './src/themeCode.ts';
 import type { CommunityTheme } from './src/communityThemes.ts';
 import type { TeamTheme } from './src/teamThemes.ts';
 import type { BUILTIN_THEME_CODES } from './src/builtinThemeCodes.ts';
-import type { COMMUNITY_VOTES } from './src/communityVotes.ts';
 import { THEME_SHOT_DIR, themeShotFile } from './themeShotName.mjs';
 
 // Pre-renders /themes: the community themes from src/communityThemes.ts, then
@@ -40,7 +39,6 @@ import { THEME_SHOT_DIR, themeShotFile } from './themeShotName.mjs';
 // the app, and a pasted copy saved a second entry of it. Every code stays
 // selectable under Show code. The Load more buttons
 // ship hidden too: without JavaScript every card shows.
-// Spec: docs/contrib/color-themes.md (section 6)
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(__dirname, 'src');
@@ -86,7 +84,7 @@ interface ThemeCard {
 }
 
 /** The longest description a card takes. The intake rewrites the author's
- *  text into one house pattern (docs/contrib/community-themes.md, section 3). */
+ *  text into one house pattern. */
 const DESCRIPTION_MAX = 240;
 
 /** The hand-tuned palettes' descriptions, in the same pattern as every other

@@ -9,7 +9,7 @@ import { SETTINGS_HELP, SETTINGS_SELECT } from '../settingsUI';
 import { Popover } from '../ui';
 
 /**
- * One device-font slot (`Sans`, `Serif`, or `Mono`) under Note font (#716, #1099).
+ * One device-font slot (`Sans`, `Serif`, or `Mono`) under Note font.
  * Shows the active face name (or bundled default: Inter / Literata / JetBrains Mono)
  * set in its own typeface and opens the shared searchable `FontNameList` popover.
  */
@@ -68,7 +68,7 @@ function FontSlotPicker({
 /**
  * All three font-family slots (`Sans`, `Serif`, `Mono`) editable in place under
  * `Note font` so a user can customize Serif or Mono without changing their
- * global default (#1099).
+ * global default.
  */
 export function CustomFontField({
   activeFont,

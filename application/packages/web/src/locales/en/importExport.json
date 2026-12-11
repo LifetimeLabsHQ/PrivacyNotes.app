@@ -30,7 +30,9 @@
     "healthDetail": "On-device sync",
     "healthDescIos": "Import your past steps, sleep, resting heart rate, blood pressure, weight, water, caffeine, and workouts from Apple Health directly on this phone.",
     "healthDescAndroid": "Import your past steps, sleep, resting heart rate, blood pressure, weight, water, caffeine, and workouts from Health Connect directly on this phone.",
-    "healthOpenAction": "Set up health import"
+    "healthOpenAction": "Set up health import",
+    "transferFromApp": "Transfer from another app",
+    "importCxfFile": "Import .json file"
   },
   "folderImport": {
     "tagLabel": "Also tag notes by folder",
@@ -136,6 +138,8 @@
     "browserBookmarks": "The bookmarks .html file from your browser’s \"Export bookmarks\", or the .zip Safari writes. Chrome, Firefox, Safari, Edge, Opera, Brave, and Vivaldi all hold the same file. Folders and dates come along.",
     "vcard": "The .vcf file your address book exports: iPhone and Mac through iCloud or Contacts, Android, Google Contacts. Every card comes across, photos included, and importing the same file twice skips the people you already have.",
     "bitwarden": "Unencrypted vault export from Bitwarden (Tools > Export vault > .json, or .zip (with attachments)). Logins, cards, identities, SSH keys, secure notes, TOTP codes, passkeys, and attachments all come along.",
+    "cxf": "A Credential Exchange file (.json) is the FIDO Alliance's standard for moving a vault between password managers. Logins, passkeys, 2FA keys, cards, identities, SSH keys and Wi-Fi networks come along, and collections become folders. The file is not encrypted, so delete it once the import is done.",
+    "cxfAndroid": "Move logins, passkeys, 2FA keys, cards, identities, SSH keys and Wi-Fi networks straight from another password manager on this phone, or import a Credential Exchange file (.json), the FIDO Alliance's standard. Nothing is saved until you check the preview.",
     "browserPasswords": "The passwords .csv from Chrome, Edge, Brave, Opera, Vivaldi, Firefox, or Safari, or the .zip Safari writes. Each row becomes a login. Delete the file when you are done - it holds your passwords in plain text.",
     "gpx": "Import hikes, runs, rides, or waypoint files (.gpx, or several zipped together) from Garmin, Komoot, AllTrails, OsmAnd, or Apple Watch apps. Each track becomes a note with an interactive route map, distance, elevation and date.",
     "strava": "In Strava, request your archive under Settings > My Account > Download or Delete Your Account and drop the .zip here, or drop a single .gpx activity. Keeps titles, dates, sport tags, descriptions and GPX trails.",
@@ -154,7 +158,8 @@
     "gpx": "GPX tracks",
     "kmlGeoJson": "KML & GeoJSON",
     "spreadsheets": "Spreadsheets",
-    "documents": "Document files"
+    "documents": "Document files",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Restore a PrivacyNotes backup you exported earlier.",
@@ -331,7 +336,13 @@
     "textBackupTitle": "All text (.json)",
     "textBackupDesc": "All text content and metadata as plain JSON, for reading or for scripts. Leaves out images, audio and files. Not encrypted, so store it somewhere safe.",
     "vaultExportTitle": "Vault items (.json)",
-    "vaultExportDesc": "Logins, cards, identities, SSH keys, Wi-Fi networks and personas in Bitwarden format, which most password managers import. Leaves out attached files. Not encrypted, so store it somewhere safe.",
+    "vaultExportDesc": "Logins, cards, identities, SSH keys, Wi-Fi networks and personas, with their passkeys. Bitwarden format is the one most password managers import. Credential Exchange is the FIDO Alliance's standard. Leaves out attached files. Not encrypted, so store it somewhere safe.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Transfer to another app",
+    "vaultAndroidTransferHint": "To move your logins and passkeys to another app on this phone, turn on Phone autofill here, then start the import in that app and choose PrivacyNotes. You unlock with biometrics or your app PIN or passcode before anything is sent.",
+    "cxfDemotedSshKeys_one": "{{count}} SSH key is in the file as text in a hidden field, not as a key. This format carries a private key only without a passphrase, as PKCS#8 or as an OpenSSH Ed25519 key.",
+    "cxfDemotedSshKeys_other": "{{count}} SSH keys are in the file as text in hidden fields, not as keys. This format carries a private key only without a passphrase, as PKCS#8 or as an OpenSSH Ed25519 key.",
     "placesExportTitle": "Places & tracks (.geojson)",
     "placesExportDesc": "Every placed note and GPS route in standard GeoJSON format, ready for QGIS, uMap or any map viewer. PIN-protected items and trash are left out.",
     "bookmarksOnlyHeading": "Bookmarks only",
@@ -394,10 +405,8 @@
     "summaryFailed": "{{count}} failed",
     "typesHint": "Images, docs, audio, video, zip. Max {{limit}} MB / file.",
     "typesHintSize": "Images, docs, audio, video, zip. Max {{limit}} / file.",
-    "proPitch": "Pro raises the limit to 50 MB per file.",
     "proPitchSize": "Pro raises the limit to {{limit}} per file.",
     "proPitchCta": "Upgrade",
-    "storagePitch": "A storage plan raises it to 100 MB per file.",
     "storagePitchCta": "Add storage",
     "pausedTitle": "Uploads paused",
     "minimize": "Minimize uploads",
@@ -527,5 +536,12 @@
     "notToday": "Not today",
     "afterExport": "Want this without thinking about it?",
     "afterExportAction": "Back up automatically"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "On this iOS version, passkeys go without their PRF secret. The few sites that use it to unlock encrypted data may ask you to set the passkey up again. iOS 26.4 or later brings it along.",
+    "signInToFinish": "Another app sent you passwords and passkeys. Sign in to import them.",
+    "noExporterAndroid": "No app on this phone offers its logins for transfer yet. Export a Credential Exchange file (.json) from that app and import the file instead.",
+    "failed": "The transfer did not finish. Try again, or move the items with a Credential Exchange file instead.",
+    "tooLarge": "This is more than a transfer between apps can carry. Move the items with a Credential Exchange file (.json) instead."
   }
 }

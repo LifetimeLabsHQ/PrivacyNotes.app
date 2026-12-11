@@ -7,5 +7,9 @@
 -keep class app.privacynotes.phoneautofill.SaveActivity { *; }
 -keep class app.privacynotes.phoneautofill.PnCredentialProviderService { *; }
 -keep class app.privacynotes.phoneautofill.PasskeyActivity { *; }
+-keep class app.privacynotes.phoneautofill.CredentialExportActivity { *; }
+# providerevents finds its Play services provider by class name from manifest
+# metadata and builds it by reflection.
+-keep class androidx.credentials.providerevents.** { *; }
 -keep class com.google.crypto.tink.subtle.** { *; }
 -keep class com.google.crypto.tink.aead.internal.** { *; }

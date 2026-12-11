@@ -173,7 +173,7 @@
   "quickSwitcher": {
     "label": "Ninja: العثور على عنصر أو إعداد، وإضافة أي شيء، وتشغيل أمر",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja في خدمتك: عنوان، أو + للإضافة، أو > للأوامر",
+    "placeholder": "اسأل Ninja: بحث، + إضافة، > تشغيل",
     "placeholderCompact": "بحث، + إضافة، > أوامر",
     "recent": "الأخيرة",
     "empty": "لا يوجد عنصر أو إعداد بهذا الاسم",
@@ -209,6 +209,7 @@
     "goToFolder": "الانتقال إلى مجلد",
     "searchHelp": "البحث في المساعدة",
     "searchHelpFor": "البحث في المساعدة عن «{{query}}»",
+    "searchWebFor": "البحث في الويب عن «{{query}}»",
     "openHelpCenter": "فتح مركز المساعدة",
     "createTag": "إنشاء الوسم #{{name}}",
     "createFolder": "إنشاء المجلد «{{name}}»",

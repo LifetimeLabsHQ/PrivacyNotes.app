@@ -7,19 +7,9 @@ import { isValidPhraseShape } from './PhraseInput';
 import { saveCredential, type UserSettings } from './userSettings';
 
 /**
- * The recovery phrase, offered wherever a forgotten PIN would otherwise be
- * a dead end. Shared by the PIN tab and the protected-note gate, which
- * both run inside an unlocked app and can therefore check the phrase
- * against the one already in memory.
- *
- * Layout-neutral on purpose: no icon and no heading, so the note gate can
- * put its own centred header above and the settings pane can keep its
- * left-aligned column.
- *
- * The lock screen does NOT use this. There the phrase is the sign-in, so
- * recovery rides the phrase screen it already has.
- *
- * Spec: docs/internal/specs/pin-recovery.md
+ * The recovery phrase offered where a forgotten PIN would be a dead end: the PIN
+ * tab and the protected-note gate, both unlocked, so it checks the phrase in memory.
+ * Layout-neutral (no icon or heading). Not on the lock screen: there the phrase is the sign-in.
  */
 export function PinRecoveryForm({
   kind = 'pin',

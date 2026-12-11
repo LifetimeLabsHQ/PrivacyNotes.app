@@ -2,7 +2,6 @@
  * Sandboxed in-field PrivacyNotes icon button (classic IIFE, zero React,
  * origin: null). Renders the PrivacyNotes Fold Blue emblem (or locked padlock)
  * and forwards only trusted clicks + pointer hover state to `inline-shell`.
- * Spec: docs/internal/specs/inline-autofill-menu.md (sections 2.3 and 8.1)
  */
 import { buildBrandSvg, type InlineButtonRender } from '../src/inlineTypes';
 

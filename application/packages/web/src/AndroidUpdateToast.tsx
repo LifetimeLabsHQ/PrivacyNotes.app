@@ -13,34 +13,9 @@ import { installedByStore } from './androidInstaller';
 import { openExternalAsync } from './openExternal';
 
 /**
- * Update prompt for the direct-download Android APK (the off-store channel for
- * users who avoid Play). A sideloaded APK has no store auto-update and Tauri's
- * updater is desktop-only, so this polls a small manifest on R2 and, when a
- * newer APK exists, shows the shared UpdateToast with a Download action that
- * opens the APK URL in the system browser (the user then taps it to install).
- *
- * Severity comes from the RELEASE, not from the channel. The manifest carries
- * `minVersion`, the oldest client we still tolerate, published from the tracked
- * packages/desktop/update-policy.json. This build takes the floor from its
- * own signed file, android/update-policy.json (policySignature.ts), and not
- * from the manifest, which is not signed and keeps its minVersion for older
- * builds. The prompt follows the manifest. Below the floor the toast is what it always
- * was: no dismiss, no changelog, up until the user installs. At or above it the
- * update is ordinary, so it dismisses for 48h (updateSnooze.ts) and links the
- * changelog. Every release used to inherit the protocol-break treatment, which
- * is what issue #224 reported: an unskippable nag on the one platform where
- * updating costs the user mobile data.
- *
- * Only the direct-APK build runs this, gated on VITE_ANDROID_DIST=direct. The
- * Play build (the default, flag unset) auto-updates through the store, so it
- * must never show this. The bundled frontend ships inside the APK, so a UI
- * change needs a new APK, not a page refresh - hence "download", not "reload".
- *
- * The same APK also reaches phones through stores that update it themselves
- * (Zapstore, Obtainium), and those installs get the floor report but no
- * prompt - androidInstaller.ts is what tells them apart.
- *
- * Spec: docs/internal/android-update-check.md
+ * Update prompt for the direct-download APK, which no store updates. The floor
+ * comes from its own signed policy (policySignature.ts), not the unsigned
+ * manifest; below it the toast cannot be dismissed.
  */
 const IS_DIRECT_APK =
   detectPlatform() === 'android' && import.meta.env.VITE_ANDROID_DIST === 'direct';
@@ -143,15 +118,10 @@ export function AndroidUpdateToast() {
         manifestOk = true;
         // Required or not goes by the floor the app holds, not the manifest.
         const m: AndroidManifest = { ...read, version: read.version, url: read.url, minVersion: knownVersionFloor() ?? undefined };
-        // A store that carries this APK owns the update from here on: it
-        // checks in the background and installs in place, because every
-        // release carries the same signing certificate. Prompting anyway
-        // would send its users to a manual browser download, the slower path
-        // to the same build, and below the floor that prompt cannot even be
-        // dismissed. Keep reporting the floor above, because the sync pause
-        // is right either way and SyncStatus carries its explanation
-        // permanently; only this toast and the rail's Downloads dot are
-        // wrong, and both are skipped by returning here.
+        // A store that carries this APK installs updates in place (same signing
+        // certificate), so a prompt would only push its users to a slower
+        // manual download, undismissable below the floor. The floor is still
+        // reported above: the sync pause is right either way.
         if (installedByStore()) return { floorReported, manifestOk };
         if (compareSemver(m.version, VERSION) <= 0) {
           setUpdateAvailable(null);

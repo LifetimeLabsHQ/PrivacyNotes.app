@@ -5,7 +5,6 @@ import { currentSchedule, latestRevision, withRevision } from './medicationDoses
 /**
  * The edits of the medication list, shared by the Meds pill and the
  * Medications tab of Settings > Trackers so both write the same rows.
- * Spec: docs/internal/mood-wellness-tracker.md
  */
 
 // Caps on medication template fields. Long unbroken names/dosages overflow
@@ -60,17 +59,9 @@ function scheduleKey(m: MedicationTemplate): string {
 }
 
 /**
- * The list with one medication's name, strength and plan set, and a refill
- * when `refill` is a count. A dose change appends to `dosageHistory`. A
- * schedule change appends a whole revision to `scheduleHistory`, effective
- * today (a second change on one day replaces this device's revision of that
- * day), so the days before keep the doses, times and amounts that held on
- * them; the first change of a template from before schedules also records
- * the schedule it had as a baseline at its start. Only a change of a plain field (name, strength, form,
- * color, start) stamps `updatedAt`: the schedule resolves by its revisions
- * and the refills by their ids, so neither must make a stale copy of the
- * other fields win on another device.
- * Spec: docs/internal/mood-wellness-tracker.md section 6.7
+ * A schedule change appends a `scheduleHistory` revision effective today, so
+ * earlier days keep their doses. Only a plain field stamps `updatedAt`:
+ * schedules and refills resolve on their own, so a stale copy must not win.
  */
 export function saveMedication(
   list: readonly MedicationTemplate[],

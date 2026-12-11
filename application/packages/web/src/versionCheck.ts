@@ -1,12 +1,8 @@
 /**
- * Polls /version.json on the server and detects when a newer build has
- * been deployed than the one currently running in the browser. Lets us
- * surface a "refresh to update" banner instead of leaving stale clients
- * running indefinitely (which is how beta testers end up reporting
- * "the app crashed" when really it's just months out of date).
- *
- * Skipped in Tauri builds - desktop apps bundle their own version and
- * shouldn't compare against the web deployment.
+ * Polls /version.json on the server and detects when a newer build has been
+ * deployed than the one running in the browser, so a "refresh to update" banner
+ * can replace stale clients. Skipped in Tauri builds: desktop apps bundle their
+ * own version and must not compare against the web deployment.
  */
 
 import { VERSION } from './version';
@@ -58,12 +54,10 @@ async function fetchServerVersion(): Promise<string | null> {
 }
 
 /**
- * Start polling the server for newer versions. Calls `onNewer` with the
- * server version string whenever a newer build is detected. Returns a
- * cleanup function that stops polling and removes listeners.
- *
- * The demo polls nothing. It promises its visitor that nothing leaves the
- * browser, and a stale demo tab risks nothing, because it syncs nothing.
+ * Start polling the server for newer versions. Calls `onNewer` with the server
+ * version string whenever a newer build is detected. Returns a cleanup function
+ * that stops polling and removes listeners. The demo polls nothing: it promises
+ * that nothing leaves the browser, and a stale demo tab syncs nothing.
  */
 export function startVersionPolling(onNewer: (serverVersion: string) => void): () => void {
   if (isDemoMode()) return () => {};

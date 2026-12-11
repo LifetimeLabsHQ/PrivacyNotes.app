@@ -1,28 +1,18 @@
 /**
- * Ninja from any app (GitHub #694), the main window's half. The global key
- * shows the small `ninja` window (ninja.rs), and Rust tells this window
- * (`pn-ninja-open`). NotesView then opens its own Ninja with `remote`: the
- * overlay is invisible and its dialog comes here. Every change of that dialog
- * goes to the box as markup (`pn-ninja-frame`), and what the person does in
- * the box comes back: the field's value, the keys Ninja reads, a click or a
- * pointer move. Ninja runs here unchanged, with the notes it already has; the
- * box holds no note and no key.
- *
- * Only the keys Ninja itself reads are applied, so no app shortcut runs in a
- * window nobody sees. A close that comes from Escape or from the box's close
- * button is a dismiss, and the app in front gets the focus back; any other
- * close is a row that ran, and the main window comes forward.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 3)
+ * Main window's half of Ninja from any app: it sends its dialog to the box as
+ * markup (`pn-ninja-frame`); the box holds no note and no key. Only keys Ninja
+ * reads are applied, so no app shortcut runs in a window nobody sees.
  */
 
 import { nodeAt } from './ninjaMorph';
 import type { QuickNoteAnswer, QuickNoteInput } from './quickNoteQueue';
+import { APP_KEYS, KEY_OS, matchesKey, type KeyPress } from './shortcutMatch';
 
 export interface NinjaFrame {
   /** No Ninja here to show: the lock screen, sign-in, or a start not done. */
   locked?: boolean;
   /** Locked, and a quick note can still be sealed for the next unlock: the
-   *  box opens in note mode. Spec: docs/internal/specs/quick-note-694.md (section 5.2 step 2) */
+   *  box opens in note mode. */
   queue?: boolean;
   /** True only on a duress wipe: drops any held quick-note draft in addition to locking. */
   wipe?: boolean;
@@ -34,7 +24,7 @@ export interface NinjaFrame {
   ack?: number;
 }
 export interface NinjaInput { value: string; start: number; end: number; seq: number }
-export interface NinjaKey { key: string; code: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; start: number; end: number }
+export interface NinjaKey { key: string; code: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; start: number; end: number; up?: boolean }
 export interface NinjaPointer { kind: 'click' | 'move'; path: number[]; x: number; y: number; altKey: boolean; shiftKey: boolean }
 /** A note from the box's note mode, and the answer: never a note back. */
 export interface NinjaNote extends QuickNoteInput { seq: number }
@@ -44,14 +34,30 @@ export interface NinjaNoteResult { seq: number; status: QuickNoteAnswer }
  * Whether a press here moves Ninja: anything that is not a control. One rule
  * for the switcher in the app (QuickSwitcher.tsx) and the box above other apps
  * (NinjaWindow.tsx); neither keeps the place for the next open.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (N14)
  */
 export function isNinjaDragHandle(target: EventTarget | null): boolean {
   return target instanceof Element && !target.closest('input, button, a, [role="option"]');
 }
 
-/** The keys the box sends. Spec: docs/internal/plans/ninja-anywhere-694.md (section 3) */
-export const NINJA_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Escape', 'Backspace']);
+/** The keys the box sends. */
+const NINJA_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Escape', 'Backspace']);
+
+/** The key that, held, shows the pick keys: Cmd on Apple, Ctrl elsewhere. */
+export const NINJA_PICK_MOD = KEY_OS === 'mac' ? 'Meta' : 'Control';
+
+/**
+ * Mod+1 to 9 opens the nth row: its index, or -1. The sidebar's section keys
+ * wait while Ninja is open, so they work in the desktop app only (a browser
+ * keeps them for its tabs). The box sends them and the Mod key too.
+ */
+export function ninjaPickIndex(e: KeyPress, apple?: boolean, desktop?: boolean): number {
+  return APP_KEYS.goToSection.findIndex((b) => matchesKey(e, [b], true, apple, desktop));
+}
+
+/** Whether the box sends this key to the app (NINJA_KEYS, the pick keys and their Mod). */
+export function isNinjaKey(e: KeyPress): boolean {
+  return NINJA_KEYS.has(e.key) || e.key === NINJA_PICK_MOD || ninjaPickIndex(e) >= 0;
+}
 
 interface Host {
   /** Open Ninja in remote mode. */
@@ -154,7 +160,7 @@ export function remoteNinjaClosed(): void {
 
 /**
  * "Write a note" ran in the hidden Ninja: the box changes to its note mode
- * with the text typed, and stays on screen. Spec: docs/internal/specs/quick-note-694.md (section 5.2 step 1)
+ * with the text typed, and stays on screen.
  */
 export function openBoxNoteMode(title: string): void {
   handingOff = true;
@@ -192,11 +198,11 @@ function applyInput({ value, start, end, seq }: NinjaInput): void {
 
 function applyKey(k: NinjaKey): void {
   const input = field();
-  if (!input || !NINJA_KEYS.has(k.key)) return;
+  if (!input || !isNinjaKey(k)) return;
   input.setSelectionRange(k.start, k.end);
   dismissing = k.key === 'Escape';
   try {
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: k.key, code: k.code, shiftKey: k.shiftKey, altKey: k.altKey, ctrlKey: k.ctrlKey, metaKey: k.metaKey, bubbles: true, cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent(k.up ? 'keyup' : 'keydown', { key: k.key, code: k.code, shiftKey: k.shiftKey, altKey: k.altKey, ctrlKey: k.ctrlKey, metaKey: k.metaKey, bubbles: true, cancelable: true }));
   } finally {
     dismissing = false;
   }

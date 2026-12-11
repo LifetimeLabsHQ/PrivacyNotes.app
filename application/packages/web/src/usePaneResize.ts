@@ -1,89 +1,32 @@
 /**
- * Drag-to-resize for the sidebar and notes-list panes (GitHub #211).
- *
- * The EXPANDED collapse strips double as drag handles: pointer down and
- * release with movement under the threshold is a click (collapse, exactly
- * the behaviour the strips always had), movement past it is a resize that
- * clamps to [min, max] - dragging below the minimum just pins at min.
- * Arrow keys resize in 16px steps when the strip is focused, Enter/Space
- * collapses, Escape cancels an in-flight drag (width snaps back). A drag
- * that carries the pointer well past the limit on the collapsing side is
- * magnetic: the badge names the collapse, and a RELEASE there collapses the
- * pane. The width never jumps during the drag, it stays at the limit, so
- * the snap only happens once and on release; the sidebar divider between
- * Content and the tags works the same way (useSidebarSplit.ts). The COLLAPSED expand
- * strips stay plain click-to-expand buttons with no resize affordance: a
- * drag there would act on an unmounted pane with no visual feedback, so
- * advertising it would mislead (design call, #211).
- *
- * A drag ALWAYS terminates. The strip's own pointerup is only one of four
- * finishers: window-level capture-phase pointerup/pointercancel listeners
- * (attached for the drag's duration) catch a release the strip never
- * receives, lostpointercapture catches the capture dying for any reason
- * (e.g. the strip unmounting mid-drag - Cmd+Shift+F zen during a drag),
- * and Escape cancels. Without this, one missed pointerup left the global
- * col-resize cursor stuck until the next strip click (first-round bug).
- * The four are not equal, though: only a RELEASE can collapse. A pointer
- * the platform cancels or a capture that dies ends the drag and leaves
- * the pane alone, because neither is a click - a touch device cancels
- * the finger resting on the strip every time it rotates, and a collapse
- * there is both unasked for and persisted.
- *
- * Perf contract: during a drag the width is written imperatively as a CSS
- * variable on NotesView's root div (one style write per move) plus the
- * fixed-position badge next to the pointer. React state commits ONCE on
- * release, so NotesView never re-renders mid-drag. The rendered width is
- * `min(var(--pn-*-w), <max>px, <vw cap>)` in the pane's className, so
- * viewport shrink clamps declaratively with no resize listeners (the
- * stored width survives and comes back when the window grows).
- *
- * Collapse stays a separate axis: this hook never persists a collapse
- * boolean and the collapse code never rewrites a width. sidebarCollapsed
- * keeps its session-only xl reseed; the stored width simply applies
- * whenever the pane is expanded.
- *
- * Spec: docs/internal/design-decisions.md (pane resize), docs/internal/design/ui-patterns.md section 56
+ * Drag-to-resize for the sidebar and notes-list panes: the expanded collapse strips
+ * double as drag handles. The width is written as a CSS variable during a drag and
+ * committed to state once, on release. A drag always ends; only a RELEASE collapses.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 import { closeTopAnchoredOverlay } from './useEscapeToClose';
 
-// Clamps. The sidebar narrows to 200: below 230 the `pn-sb-wide` extras (the
-// version badge, the Jump to shortcut, the tab icons) leave through a
-// container query in index.css, so every label keeps its words. The vw caps
-// guarantee the editor keeps a usable column at every window size; they are
-// duplicated in the pane className strings in NotesView
+// Clamps. The sidebar floor is 200: below 230 the `pn-sb-wide` extras leave through a
+// container query in index.css, so every label keeps its words. The vw caps keep the
+// editor a usable column; they are duplicated in NotesView's pane classNames
 // (min(var(...), 420px, 30vw) / min(var(...), 620px, 40vw)).
-// Spec: docs/internal/design-decisions.md (pane resize clamps)
 export const SIDEBAR_WIDTH_DEFAULT = 240;
 export const SIDEBAR_WIDTH_MIN = 200;
 export const SIDEBAR_WIDTH_MAX = 420;
 export const SIDEBAR_VIEWPORT_CAP = 0.3;
 export const LIST_WIDTH_DEFAULT = 288;
 // The list floor is the narrowest row that still reads: a title of a few
-// words, one line of preview, the date. The SelectionToolbar no longer sets
-// it: its actions fold into a "more" menu as the pane narrows, and at 200 the
-// row holds the exit X, the menu, Move and Delete.
+// words, one line of preview, the date. The SelectionToolbar does not set it:
+// its actions fold into a "more" menu as the pane narrows, and at 200 the row
+// holds the exit X, the menu, Move and Delete.
 export const LIST_WIDTH_MIN = 200;
 export const LIST_WIDTH_MAX = 620;
 export const LIST_VIEWPORT_CAP = 0.4;
-// Docked grid mode (>=1400px with a note open) inverts the flex roles:
-// the editor is the fixed pane and the GRID takes the remainder, so the
-// grid needs its own floor and the divider drag sizes the editor column.
-// The DEFAULT stays 830 (the TipTap toolbar fully visible, ui-patterns
-// section 32) but the MINIMUM is 480: the toolbar's overflow menu and the
-// compact header (<560px) degrade a narrow editor gracefully, and list
-// mode already ships ~456px editors at the md breakpoint - the old 830
-// floor made the divider barely draggable. GRID_DOCK_MIN is 320 so two
-// tiles sit side by side (the pn-list container query flips to 2 columns
-// at 320); 200 + 24 + 320 + 480 = 1024 < 1400, so the full floor holds at
-// every docked window (the min() formula in --pn-grid-min stays as a
-// guard for future constant changes). The system is closed: the sidebar's
-// docked cap subtracts the editor MINIMUM and the full grid floor, while
-// the editor's cap subtracts the grid floor and the sidebar's ACTUAL
-// rendered width - so the grid remainder can never fall below the floor
-// no matter which caps bind. The formulas live in the --pn-* render vars
-// on NotesView's root div (reserves derived in NotesView.tsx).
-// Spec: docs/internal/design-decisions.md (pane resize clamps)
+// Docked grid mode (>=1400px with a note open): the editor is the fixed pane and the
+// GRID takes the remainder. Editor DEFAULT 830 shows the TipTap toolbar in full
+// (ui-patterns section 32); GRID_DOCK_MIN 320 seats two tiles (the pn-list query flips
+// at 320). The sidebar's cap subtracts the editor MIN and the grid floor, the editor's
+// the grid floor and the sidebar's ACTUAL width, so the grid never falls below its floor.
 export const EDITOR_DOCK_DEFAULT = 830;
 export const EDITOR_DOCK_MIN = 480;
 export const EDITOR_DOCK_STORE_MAX = 1600;
@@ -92,19 +35,16 @@ export const GRID_DOCK_MIN = 320;
 // match the `w-3` on all six strip buttons in NotesView (Tailwind only sees
 // literal class strings, so the number cannot be interpolated there). The
 // docked-grid clamp system reserves TWO of them, hence STRIPS_W.
-// Spec: docs/internal/design-decisions.md (pane resize clamps)
 const STRIP_W = 12;
 export const STRIPS_W = STRIP_W * 2;
 // Derived reserves for the docked-grid clamp system. DOCK_SIDEBAR_RESERVE caps
 // the sidebar (strips + full grid floor + editor min); DOCK_GRID_RESERVE is what
 // the grid-floor formula subtracts (sidebar min + strips + editor min).
-// Spec: docs/internal/design-decisions.md (pane resize clamps)
 export const DOCK_SIDEBAR_RESERVE = STRIPS_W + GRID_DOCK_MIN + EDITOR_DOCK_MIN;
 export const DOCK_GRID_RESERVE = SIDEBAR_WIDTH_MIN + STRIPS_W + EDITOR_DOCK_MIN;
 const DRAG_THRESHOLD_PX = 4;
 const KEY_STEP_PX = 16;
 // How far past the limit the pointer travels before a release collapses.
-// Spec: docs/internal/design/ui-patterns.md section 56
 const SNAP_PX = 56;
 
 type DragState = {
@@ -130,6 +70,7 @@ export type PaneResizeStripProps = {
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
 };
 
+// This hook never persists a collapse boolean, and the collapse code never rewrites a width.
 export function usePaneResize(cfg: {
   /** NotesView's root div - carries the CSS variable and the drag cursor class. */
   rootRef: RefObject<HTMLDivElement | null>;
@@ -158,6 +99,9 @@ export function usePaneResize(cfg: {
 
   const clampWidth = (raw: number) =>
     Math.round(Math.max(cfg.min, Math.min(cfg.getMax(), raw)));
+  // The width is written imperatively on NotesView's root div, so it never re-renders
+  // mid-drag. The rendered width is `min(var(--pn-*-w), <max>px, <vw cap>)` in the pane's
+  // className: a viewport shrink clamps declaratively and the stored width survives it.
   const setVar = (px: number) =>
     cfg.rootRef.current?.style.setProperty(cfg.cssVar, `${px}px`);
 
@@ -282,6 +226,8 @@ export function usePaneResize(cfg: {
     }
     const raw = drag.startWidth + dx;
     const w = clampWidth(raw);
+    // Past the limit by SNAP_PX the badge names the collapse and a release collapses;
+    // the width itself stays at the limit.
     drag.snap = cfg.snapAt === 'min' ? raw < cfg.min - SNAP_PX : raw > cfg.getMax() + SNAP_PX;
     if (drag.snap) drag.el.dataset.snap = '1';
     else delete drag.el.dataset.snap;
@@ -291,6 +237,7 @@ export function usePaneResize(cfg: {
   };
 
   const onRelease = () => finishDrag(true);
+  // The capture can die for any reason, e.g. the strip unmounting mid-drag (zen).
   const onAbandon = () => finishDrag(false);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
@@ -318,11 +265,9 @@ export function usePaneResize(cfg: {
 }
 
 /**
- * A collapsed pane's strip: a click expands it, and so does a drag outward
- * past the snap distance, released. The pane is not mounted, so there is no
- * width to show during the drag; the strip's accent line says "let go and it
- * opens", and the pane opens at its stored width.
- * Spec: docs/internal/design/ui-patterns.md section 56
+ * A collapsed pane's strip: a click expands it, and so does a drag outward past the
+ * snap distance, released. The pane is not mounted, so the strip's accent line says
+ * "let go and it opens"; it opens at its stored width.
  */
 export function useExpandDrag(onExpand: () => void, direction: 1 | -1) {
   const drag = useRef<{ pointerId: number; startX: number; el: HTMLElement; ready: boolean } | null>(null);

@@ -22,7 +22,6 @@
  * build that rebuilt the body from the keys it knew erased a newer field on
  * any URL edit.
  *
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 2)
  */
 
 import { domainFromUrlString } from './favicon';
@@ -56,7 +55,6 @@ function linkBodyObject(body: string): Record<string, unknown> {
 /**
  * The body with `patch` applied and every other key kept as stored. An empty
  * `notes` is removed, so a bookmark without notes keeps its old `{ url }`.
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 10)
  */
 export function updateLinkBody(body: string, patch: { url?: string; notes?: string }): string {
   const data = { ...linkBodyObject(body), ...patch };

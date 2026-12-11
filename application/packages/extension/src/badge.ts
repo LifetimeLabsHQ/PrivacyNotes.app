@@ -9,7 +9,6 @@
  * is written on the tab in front too, and that tab gets its count back after
  * the mark's three seconds. The browser keeps a tab's text when the
  * background restarts, so nothing here depends on memory.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, the badge)
  */
 import { browser } from 'wxt/browser';
 import { activeTab } from './tabs';

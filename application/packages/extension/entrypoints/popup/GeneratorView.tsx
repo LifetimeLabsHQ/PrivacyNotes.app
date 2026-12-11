@@ -1,15 +1,11 @@
 /**
- * The generator: the app's own generator (password and passphrase, length,
- * letters, exact digits and symbols, strength in bits), with this browser's
- * remembered options. It needs no unlock: nothing it makes is stored. Copy
- * says Copied and the footer counts down to the clipboard clear after 30
- * seconds (pattern 177); inside Add login it fills the field.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, generator)
+ * The generator, with this browser's remembered options. It needs no unlock:
+ * nothing it makes is stored. Inside Add login it fills the field.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { PasswordGenerator } from '@web/PasswordGeneratorPanel';
+import { PasswordGenerator, type GeneratorTabs } from '@web/PasswordGeneratorPanel';
 import type { GeneratorTab, PwGen } from '@web/passwordGen';
 import { APP_URL } from '../../src/config';
 import { copyAndClear, copyPlain } from '../../src/copy';
@@ -18,9 +14,10 @@ import { readPrefs, writePrefs } from '../../src/prefs';
 import { useNotify } from './Footer';
 import { useViewPrefs } from './SettingsView';
 
-export function GeneratorView({ onGenerate, initialMode, siteHint, syncedAlias, pro: proProp, onTabChange }: {
+export function GeneratorView({ onGenerate, initialMode, tabs, siteHint, syncedAlias, pro: proProp, onTabChange }: {
   onGenerate?: (value: string, kind: 'password' | 'username') => void;
   initialMode?: GeneratorTab;
+  tabs?: GeneratorTabs;
   siteHint?: string;
   syncedAlias?: { email?: string; domain?: string };
   /** Known Pro state from the parent popup; falls back to live session / stored proHint. */
@@ -64,6 +61,7 @@ export function GeneratorView({ onGenerate, initialMode, siteHint, syncedAlias, 
           onGenerate={onGenerate}
           initial={ready.pwGen}
           initialMode={initialMode}
+          tabs={tabs}
           siteHint={siteHint}
           locale={browser.i18n?.getUILanguage?.()}
           onTabChange={onTabChange}

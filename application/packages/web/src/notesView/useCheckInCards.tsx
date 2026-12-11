@@ -52,12 +52,11 @@ export function useCheckInCards(args: {
   // The check-in card: Journals, and All while Journals is shown there (the
   // one switch is the card's; All follows its Journals row), never over a
   // search, a selection, a tag or folder filter, or Trash.
-  // Spec: docs/internal/issues/0439.md (Spec)
   const cardPlace = view === 'journal' || (view === 'home' && isShownInAll(userSettings, 'journal'));
   // A tracker in focus narrows Journals like a tag does, so the cards step aside.
   const listPlain = !search.trim() && !selectionMode && !selectedTag && !selectedFolder && !listFocus;
   const cardsFit = cardPlace && listPlain;
-  // The medication card (GitHub #649): under the check-in, on its own switch,
+  // The medication card: under the check-in, on its own switch,
   // only while the medication tracker is on and a medication is set up. The
   // card itself stays away on a day that asks about none. A reminder, not an
   // entry: All shows it even while Journals is hidden from All.

@@ -3,21 +3,10 @@ import { APPEND_MARK, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX, typ
 import type { PaletteCommand } from './useKeyboardShortcuts';
 
 /**
- * Single source of truth for the three Ninja settings tabs:
- * - Settings > Tasks > Quick tasks (`NinjaGuideTab` in `NinjaGuideTab.tsx`):
- *   interactive quick-add playground, `>>` list capture, dates/repeats/filing,
- *   and external app shorthand syntax.
- * - Settings > Calendar > Quick events (`NinjaEventsTab` in `NinjaGuideTab.tsx`):
- *   interactive event playground, calendar day jumps and day-span counts,
- *   dates/times/ranges/repeats, and timed reminders.
- * - Settings > Hotkeys > Ninja (`NinjaActionsTab` in `NinjaGuideTab.tsx`):
- *   every keyboard key, mode, live `NINJA_DOORS` feature, and live
- *   `PALETTE_COMMANDS` action Ninja can run.
- *
- * Every prefix comes directly from `switcherQuery.ts` / `commandPalette.ts`,
- * features and commands render straight from `NINJA_DOORS` and
- * `PALETTE_COMMANDS`, and `tests/ninjaGuide.test.ts` runs every example and
- * token here through the live parsers so none of the tabs can ever drift.
+ * Single source of truth for the three Ninja settings tabs: Quick tasks,
+ * Quick events and Hotkeys > Ninja (`NinjaGuideTab.tsx`). Prefixes come from
+ * `switcherQuery.ts` and `commandPalette.ts`; A test runs
+ * every example and token through the live parsers so no tab can drift.
  */
 
 type NinjaDemoId = 'list' | 'plain' | 'shorthand' | 'jump';
@@ -186,6 +175,8 @@ export const NINJA_ACTION_KEYS: readonly NinjaKeyRow[] = [
   { id: 'quickNote', labelKey: 'settings:ninjaGuide.actions.keys.quickNote', desktopOnly: true, mac: [['⌘', 'N']], other: [['Ctrl', 'N']] },
   { id: 'move', labelKey: 'settings:ninjaGuide.actions.keys.move', mac: [['↑'], ['↓']], other: [['↑'], ['↓']] },
   { id: 'run', labelKey: 'settings:ninjaGuide.actions.keys.run', mac: [['↵']], other: [['Enter']] },
+  // Hold the key to see each row's number (ninjaPickIndex in ninjaHost.ts).
+  { id: 'pickRow', labelKey: 'settings:ninjaGuide.actions.keys.pickRow', desktopOnly: true, mac: [['⌘', '1–9']], other: [['Ctrl', '1–9']] },
   { id: 'openTab', labelKey: 'settings:ninjaGuide.actions.keys.openTab', mac: [['⌥', '↵']], other: [['Alt', 'Enter']] },
   { id: 'itemMenu', labelKey: 'settings:ninjaGuide.actions.keys.itemMenu', mac: [['Tab']], other: [['Tab']] },
   { id: 'itemMenuBack', labelKey: 'settings:ninjaGuide.actions.keys.itemMenuBack', mac: [['⇧', 'Tab']], other: [['Shift', 'Tab']] },

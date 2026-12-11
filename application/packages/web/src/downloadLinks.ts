@@ -8,23 +8,23 @@ import { isDemoMode } from './demo';
  * (`DownloadsPane.tsx`) so links never drift.
  */
 
-/** Universal .dmg (Intel + Apple Silicon). Spec: docs/internal/macos-ios-setup.md */
+/** Universal .dmg (Intel + Apple Silicon). */
 export const MAC_DMG_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_universal.dmg';
 
-/** NSIS Windows installer (x86_64). Spec: docs/internal/windows-release.md */
+/** NSIS Windows installer (x86_64). */
 export const WINDOWS_SETUP_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_x64-setup.exe';
 
-/** Direct Android APK (sideload channel). Spec: docs/internal/android-setup.md */
+/** Direct Android APK (sideload channel). */
 export const ANDROID_APK_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes.apk';
 
 /** All-platform release archive on the public GitHub repo, signed builds. */
 export const GITHUB_RELEASES_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/releases';
 
-/** Zapstore listing and homepage. Spec: docs/internal/android-setup.md */
+/** Zapstore listing and homepage. */
 export const ZAPSTORE_LISTING_URL = 'https://zapstore.dev/apps/app.privacynotes';
 export const ZAPSTORE_SITE_URL = 'https://zapstore.dev';
 
-/** Obtainium repo root, homepage, and one-tap deep link. Spec: docs/internal/packaging/obtainium/README.md */
+/** Obtainium repo root, homepage, and one-tap deep link. */
 export const OBTAINIUM_SOURCE_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app';
 export const OBTAINIUM_SITE_URL = 'https://obtainium.imranr.dev/';
 export const OBTAINIUM_ADD_URL = `https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/${encodeURIComponent(
@@ -34,7 +34,7 @@ export const OBTAINIUM_ADD_URL = `https://apps.obtainium.imranr.dev/redirect?r=o
 export const HOMEBREW_CMD = 'brew install privacynotes';
 export const WINGET_CMD = 'winget install LifetimeLabs.PrivacyNotes';
 
-/** Linux x86_64 and ARM64 builds. Spec: docs/internal/linux-release.md */
+/** Linux x86_64 and ARM64 builds. */
 const LINUX_APPIMAGE_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_x86_64.AppImage';
 const LINUX_DEB_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_amd64.deb';
 const LINUX_APPIMAGE_ARM64_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_aarch64.AppImage';
@@ -61,8 +61,7 @@ export const LINUX_BUILDS: Record<LinuxArch, { appimage: string; deb: string; de
 
 /**
  * Per-platform "latest release" manifests. Platform versions drift on purpose,
- * so each tile reads its own manifest. Spec: docs/internal/macos-ios-setup.md,
- * docs/internal/linux-release.md, docs/internal/windows-release.md
+ * so each tile reads its own manifest.
  */
 const VERSION_MANIFEST_URLS = {
   macOS: 'https://releases.privacynotes.app/u/darwin-aarch64/latest.json',

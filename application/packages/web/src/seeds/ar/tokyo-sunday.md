@@ -3,7 +3,7 @@ id: 7f23
 title: "الأحد: بلا خطة"
 ---
 
-![تقاطع شيبويا ليلًا، تحت الشاشات.](/onboarding/shibuya.webp)
+![تقاطع شيبويا ليلًا، تحت الشاشات.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*بلا خطة اليوم. أفضل الأيام الثلاثة.*</span>
 

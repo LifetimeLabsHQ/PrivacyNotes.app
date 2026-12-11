@@ -5,16 +5,10 @@ import { zipEntryMedia } from './zipEntry';
 import type { ImportBlob, ImportedNote } from './types';
 
 /**
- * The pictures and files of an import whose notes name them by PATH: the
- * Markdown folder, Obsidian, Apple Notes, Anytype's Markdown export and
- * SiYuan. Each importer resolves a note's reference to one file of the
- * export when it reads the note and writes a fixed-width key in its place
- * (`mdfile:000001`), as Bear and Joplin do. A path as the key failed three
- * ways (beta #152): `icon.png` is inside `favicon.png`, so the swap for one
- * cut the other's reference in half; plain text holding a file name was
- * rewritten; and two folders that each hold `logo.png` shared one picture.
- * A fixed-width key is no other key's prefix, and it only ever stands in a
- * link target this module wrote.
+ * The pictures and files of an import whose notes name them by PATH. Each importer writes a
+ * fixed-width key (`mdfile:000001`) in place of the reference. A path as the key breaks: `icon.png`
+ * is inside `favicon.png`, plain text holding a file name is rewritten, and two folders that each
+ * hold `logo.png` share one picture. A fixed-width key is no other key's prefix.
  */
 
 /** Fixed-width keys handed out per file path, in the order notes name them. */
@@ -78,11 +72,9 @@ function spellings(target: string): string[] {
 }
 
 /**
- * Resolves a link target in a note to one path of `paths`: relative to the
- * note's own folder first, then from the root of the export, then, as the
- * last resort, any file whose path ends with the target (`logo.png` or
- * `media/logo.png`), the one nearest the note winning and, at a tie, the
- * first in the export. A web address or an anchor resolves to nothing.
+ * Resolves a link target to one path of `paths`: relative to the note's folder, then from the
+ * export root, then any file whose path ends with the target (`logo.png` or `media/logo.png`), the
+ * one nearest the note winning and, at a tie, the first in the export.
  */
 export function fileResolver(paths: Iterable<string>): (target: string, noteDir: string) => string | null {
   const all = new Set(paths);

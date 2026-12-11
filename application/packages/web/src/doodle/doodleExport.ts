@@ -1,5 +1,5 @@
 /**
- * A doodle block as HTML for an export, a print or a burn note (issue #736).
+ * A doodle block as HTML for an export, a print or a burn note.
  * Loaded by `prepareRender` in markdownRender.ts only for a body that holds
  * a doodle, so the stroke engine stays off the boot path.
  */

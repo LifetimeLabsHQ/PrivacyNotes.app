@@ -4,6 +4,7 @@ import { Globe, ShieldCheck, Terminal } from '../icons';
 import { useAuth } from '../auth';
 import { useAccountLogins } from '../accountLogins';
 import { isDemoMode } from '../demo';
+import { holdLockReload } from '../lockReload';
 import { getPinLockoutState, pinIsPasscode } from '../pin';
 import { SecretInput } from '../PasscodeInput';
 import { secretReady } from '../secretKind';
@@ -35,14 +36,9 @@ const PROVIDER = { google: 'Google', apple: 'Apple', github: 'GitHub' } as const
 
 
 /**
- * The phrase change, in one window over Settings: what happens and what the
- * person keeps, the PIN or passcode typed fresh (only when the account holds
- * a PIN wrap), the new phrase shown once, the check of three of its words,
- * then the change itself and its result. The length is fixed when the window
- * opens: the length cards and the "Change phrase" row of the Phrase tab
- * preset it. The demo walks the same steps with sample data, and its last
- * button stays disabled.
- * Spec: docs/internal/plans/phrase-change.md (section 2.3)
+ * The phrase change in one window: the PIN typed fresh (only with a PIN wrap),
+ * the new phrase shown once, a three-word check, then the change. The length is
+ * fixed when the window opens. In the demo the last button stays disabled.
  */
 export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: {
   words: 12 | 24;
@@ -75,7 +71,7 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
   const sent = useRef(false);
   const attempted = useRef(false);
   // The last refusal was "the settings moved": the person's retry then
-  // replaces them (signed in the change, #181 item 1). Never set otherwise.
+  // replaces them (signed in the change). Never set otherwise.
   const settingsMoved = useRef(false);
   const alive = useRef(true);
   const check = usePhraseCheck(newPhrase);
@@ -135,7 +131,7 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
       alive.current = false;
       discardUnsent();
       // A change left waiting (an idle re-lock unmounts the wizard too) must
-      // not keep this tab held and its sync stopped (phrase-change-reviews.md 14.5, finding 12).
+      // not keep this tab held and its sync stopped.
       auth.leavePhraseChange();
     };
     // Once per window: the new phrase and the account state belong to it.
@@ -155,6 +151,7 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
     setFailure(null);
     setStage('prepare');
     setStep('running');
+    const releaseLockReload = holdLockReload();
     try {
       const actor = await auth.phraseChangeActor();
       if (!actor) throw new m.PhraseChangeError('account_auth_required');
@@ -182,6 +179,8 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
       settle(outcome);
     } catch (err) {
       if (alive.current) fail(err instanceof m.PhraseChangeError ? err.code : err instanceof Error ? err.message : '');
+    } finally {
+      releaseLockReload();
     }
   }
 
@@ -215,11 +214,16 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
     if (!m || !prepared.current) return;
     setStage('send');
     setStep('running');
-    const outcome = await auth.continuePhraseChange(prepared.current);
-    if (!alive.current) return;
-    // A refusal now means the change did not land after all.
-    if (!outcome.ok && outcome.reason === 'refused') sent.current = false;
-    settle(outcome);
+    const releaseLockReload = holdLockReload();
+    try {
+      const outcome = await auth.continuePhraseChange(prepared.current);
+      if (!alive.current) return;
+      // A refusal now means the change did not land after all.
+      if (!outcome.ok && outcome.reason === 'refused') sent.current = false;
+      settle(outcome);
+    } finally {
+      releaseLockReload();
+    }
   }
 
   // A running change, and a change whose result is not known, must be

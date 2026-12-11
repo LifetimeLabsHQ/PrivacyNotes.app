@@ -1,16 +1,7 @@
 /**
- * Safari's "Export Browsing Data to File" writes a ZIP, never a bare
- * file, and one archive can hold every switch left on in that dialog:
- * `Safari-export/Bookmarks.html`, `Safari-export/Passwords.csv`,
- * `History.html`, and so on. Two importers read out of the same archive
- * shape, so the picking rule lives here rather than in each of them.
- *
- * The rule is BY NAME first. Taking "the only file with the right
- * extension" would let a `History.html` sitting next to the bookmarks
- * import as bookmarks, which is how a user ends up with every site they
- * have ever opened. Measured against a real Safari 26 export, 2026-08-25.
- *
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 9.2)
+ * Safari's "Export Browsing Data to File" writes a ZIP that can hold `Bookmarks.html`,
+ * `Passwords.csv`, `History.html` and more. Files are picked BY NAME: "the only file with the
+ * right extension" would import a neighboring `History.html` as bookmarks.
  */
 
 import i18n from '../i18n';

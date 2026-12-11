@@ -1,13 +1,6 @@
 /**
- * The extension's connection to an account, kept in the browser's extension
- * storage: the token it made at pairing, the account's inbox public key and,
- * with logins on, the browser's half of the logins key and the salt of its
- * PIN or passcode proof. Nothing here opens a note, a clip or a login on its
- * own: the inbox key only seals, and Kext needs the server's half. A
- * connection made with a version 2 code also holds its own sender seed and
- * the account's ML-KEM public key, and seals every row signed (`sealRow`).
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.2 and 5);
- * docs/internal/plans/inbox-signed-hybrid.md (section 5.3)
+ * The account connection, in extension storage. Nothing here opens a note or
+ * login on its own: the inbox key only seals, and Kext needs the server's half.
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from '@notes/shared';
@@ -36,12 +29,12 @@ export interface Connection {
   secretKind: SecretKind | null;
   /** A new PIN or passcode sent with no answer back yet: its salt and kind,
    *  stored before the call (changeSecret.ts), since the server may hold its
-   *  checker while this browser never heard (beta #184, item 4). */
+   *  checker while this browser never heard. */
   pendingSalt?: string;
   pendingKind?: SecretKind;
   /** A fresh browser half made after the apps changed the logins key, kept
    *  before it is sent sealed to the apps; it becomes `kext` once the server
-   *  half for it arrives, named by `half_id` (beta #205 item 1). */
+   *  half for it arrives, named by `half_id`. */
   kextNext?: string;
   /** A version 2 code's sender seed and the account's checked ML-KEM public
    *  key, base64. With them every row is signed; absent for a version 1 code. */
@@ -142,10 +135,9 @@ async function readAttempt(code: string): Promise<{ token: Uint8Array; salt: Uin
 
 /**
  * Redeem the code: a fresh token, and with logins the checker of the PIN or
- * passcode, sent once. The server deletes the code in the same statement.
- * A try again with the same code sends the same token and salt, so the same
- * PIN gives the same checker: the server answers that repeat as it did the
- * first time, where a fresh token would find the code used (beta #184, item 6).
+ * passcode, sent once. A retry with the same code sends the same token and
+ * salt, so the server answers it as the first time: a fresh token would find
+ * the code used.
  */
 export async function redeem(text: string, secret?: { value: string; kind: SecretKind }): Promise<RedeemResult> {
   const code = decodePairingCode(text);
@@ -171,8 +163,7 @@ export async function redeem(text: string, secret?: { value: string; kind: Secre
     label: browserLabel(),
     version: browser.runtime.getManifest().version,
     // Named, so the server refuses a command line's code here; a redeem that
-    // names none is refused once the release floor passes this build (beta
-    // #202 item 4).
+    // names none is refused once the release floor passes this build.
     client: 'browser',
     ...(checker ? { checker } : {}),
     ...(code.signed ? { kem: true } : {}),

@@ -1,28 +1,8 @@
 /**
- * Finishing a sign-out or a wipe that did not end (beta.privacynotes.app
- * #211).
- *
- * A sign-out removes the phrase first and the session last, and a wipe asks
- * the auth server before it removes the database. A page that ends in
- * between (the tab closed, the browser quit, a reload) left the session, the
- * fast-boot flags, the registration marker, the settings cache and the
- * database on disk, and nothing at the next start finished the job: a
- * provider login whose phrase the server keeps then signed itself back in
- * with nobody typing anything. Both write a mark with their first removal
- * and remove it as their last step (liveSignIn.ts), and a start that finds
- * it runs this before anything reads a session.
- *
- * An interrupted `wipe.*` mark finishes as `wipeThisDevice` does: device
- * leftovers, the entire local database, and every app and auth storage key go.
- * An interrupted `signout.*` mark on an unsynced local vault (`localOnly`, or
- * `neverSynced` with sync paused) clears all local rows and settings
- * permanently, matching its Delete & sign out confirmation; on a
- * synced account it finishes as a forced sign-out does, keeping rows the
- * server has not confirmed and any unsent settings change without PIN fields.
- * The credential part is synchronous, so the auth library and the lock screen
- * find nothing; the database follows, and the mark goes once it is done, so a
- * start that ends again finishes again. A sign-in that goes live meanwhile
- * owns the storage and removes the mark (adoptLiveSignIn).
+ * Finishes a sign-out or wipe a closed tab or reload cut short: otherwise the
+ * session and database stay, and a provider login whose phrase the server
+ * keeps signs itself back in. Both write a mark first and drop it last
+ * (liveSignIn.ts); a sign-in that goes live meanwhile removes it.
  */
 import { credentialKey, isDemoMode, isDemoOwnedKey } from './demo';
 import { settingsLocalKey } from './settingsLocalKey';
@@ -87,12 +67,10 @@ interface DeviceLeftoverCleaners {
 }
 
 /**
- * The parts of this device's state that live outside the app's database and
- * outside the `privacynotes.` keys, which a full wipe takes too. Not in the
- * demo: the folder and backup records have demo buckets of their own, and
- * the caches are the real install's. The decrypted temp files of browser
- * saves (saveFile.ts) go too; the demo shares that store with a real
- * install, so there only the files of no running save go.
+ * This device's state outside the database and the `privacynotes.` keys,
+ * which a full wipe takes too, with the decrypted temp files of browser saves.
+ * The demo keeps the rest (the folder and backup records have demo buckets,
+ * the caches are the real install's) and takes only temps no running save holds.
  */
 export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): Promise<boolean> {
   // Runs beside the cleaners below, so a slow file store holds none of them up.
@@ -114,6 +92,8 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
   } catch {
     phoneFillCleared = false;
   }
+  // A Credential Exchange import still waiting for a sign-in (RAM only).
+  await clearCxpPendingImport();
   try {
     const { forgetFolder } = cleaners ?? (await import('./markdownFolder/folderMemory'));
     await forgetFolder();
@@ -146,10 +126,8 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
 }
 
 /**
- * The display preferences a wipe keeps because a sign-out keeps them too:
- * light or dark per space, the color theme, theme icons on or off, the
- * language, and a dismissed language suggestion. A color theme that names a
- * custom theme goes, and so does every other key.
+ * The display preferences a wipe keeps because a sign-out keeps them too.
+ * A color theme that names a custom theme goes, and so does every other key.
  * Spec: docs/public/THREAT_MODEL.md (Duress PIN)
  */
 function isKeptDisplayPref(k: string, store: Pick<Storage, 'getItem'>): boolean {
@@ -162,17 +140,10 @@ function isKeptDisplayPref(k: string, store: Pick<Storage, 'getItem'>): boolean 
 }
 
 /**
- * Wipe this session's keys from localStorage, from the tab's own memory
- * (a tab that is not trusted, trustStorage.ts) and from sessionStorage.
- * Catches per-key to avoid one bad key blocking the rest.
- *
- * The demo runs on the SAME origin as a real install whenever the URL
- * carries `?demo=1`, and it renders DangerZone with the local half
- * already ticked. In demo the sweep is restricted to the demo bucket plus
- * the demo settings key so a real account's credentials are untouched.
- *
- * The theme and the language stay, as they do across a sign-out, so a wiped
- * device does not open in a look a sign-out never leaves (`isKeptDisplayPref`).
+ * Wipes this session's keys from localStorage, the untrusted tab's own memory
+ * (trustStorage.ts) and sessionStorage. `?demo=1` shares the origin of a real
+ * install, so the demo takes only its own keys and a real account's
+ * credentials stay. Display preferences stay (`isKeptDisplayPref`).
  */
 export function clearAllStorageKeys(keepKey?: string): void {
   const demo = isDemoMode();
@@ -287,6 +258,14 @@ async function clearPhoneAutofillSafe(mode: 'keep-outbox' | 'all'): Promise<bool
   }
 }
 
+/** Drops a Credential Exchange import token another app handed over: it must
+ *  not open in the next account's vault. Not part of `fill_clear`, which a
+ *  sign-in runs before the notes view picks the token up. */
+export async function clearCxpPendingImport(): Promise<void> {
+  if (detectPlatform() !== 'ios') return;
+  await import('./credentialExchange').then((m) => m.clearCxpPendingImportSafe()).catch(() => {});
+}
+
 async function flushPendingPhoneFillSafe(): Promise<boolean> {
   const platform = detectPlatform();
   if (platform !== 'ios' && platform !== 'android') return true;
@@ -309,9 +288,10 @@ function hasPhoneFillClearPendingFlag(): boolean {
 }
 
 /**
- * At start, before anything reads a session: finish a sign-out or a wipe
- * this browser began and did not end. Answers whether there was one; the
- * database part runs on, and `signOutFinishSettled` waits for it.
+ * At start, before anything reads a session: a wipe mark finishes as
+ * `wipeThisDevice` does, a sign-out mark as a forced sign-out (an unsynced
+ * local vault goes whole). Answers whether there was one; the database part
+ * runs on, and `signOutFinishSettled` waits for it.
  */
 export function finishInterruptedSignOut(): boolean {
   if (isDemoMode()) return false;
@@ -370,6 +350,7 @@ export function finishInterruptedSignOut(): boolean {
         clearLocalDatabase({ keepUnsyncedNotes: !fullLocalOnlyWipe, chosen: signOutMarkChosen(mark) }),
         clearPhoneShareInbox(),
         clearPhoneAutofillSafe(fullLocalOnlyWipe ? 'all' : 'keep-outbox'),
+        clearCxpPendingImport(),
       ]);
       if (!shareInboxCleared) markPhoneShareInboxPending();
       // Only now: a start that ends during the wipe finishes it again.

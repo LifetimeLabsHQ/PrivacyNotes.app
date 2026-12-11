@@ -43,6 +43,10 @@
   "configTitle": "Emplenament automàtic de PrivacyNotes",
   "configBody": "Gestiona l'emplenament automàtic al telèfon, la biometria i els suggeriments del teclat dins de PrivacyNotes > Configuració > Emplenament automàtic al telèfon.",
   "biometricPromptReason": "Desbloqueja PrivacyNotes per emplenar les teves credencials",
+  "cxpExportAccountSub": "Inicis de sessió i claus d'accés desats",
+  "cxpExportTitle": "Vols exportar a {{app}}?",
+  "cxpExportBody": "Desbloqueja PrivacyNotes per enviar els teus inicis de sessió i claus d'accés desats a {{app}} ({{packageName}}).",
+  "cxpExportAction": "Desbloqueja i exporta",
   "wrongPasscodeRemaining_one": "Codi d'accés incorrecte - queda {{count}} intent",
   "wrongPinRemaining_one": "PIN incorrecte - queda {{count}} intent"
 }

@@ -22,13 +22,12 @@
  * What ProseMirror copied itself (`data-pm-slice`) is never touched: it is the
  * exact document, and a copy inside the app must paste back unchanged.
  *
- * Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
  */
 import { Extension, type Editor } from '@tiptap/core';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { paragraphGapCss, readLineSpacing, readPasteFormat, withCopyFormat, type CopyFormat } from './theme';
+import { paragraphGapCss, readLineSpacing, readPasteFormat, withCopyFormat, withPasteFormat, type CopyFormat, type PasteFormat } from './theme';
 import { END_BREAK_ATTR, LINES_ATTR, LINE_BREAK_ATTR, joinParagraphLines } from './paragraphLines';
 import { keepPaletteStyles } from './pasteStyles';
 import { keepWindowsPathBackslashes } from './pastedPaths';
@@ -561,7 +560,6 @@ const plainPasteRunning = new WeakMap<EditorView, boolean>();
  * also holds the text the picture shows (a spreadsheet's cells), which the
  * picture handler leaves to the formatted paste. No event is passed on, so
  * those handlers never see the clipboard of a paste that became text.
- * Spec: docs/internal/issues/0508.md (Spec)
  */
 function pasteAsPlainText(view: EditorView, event: ClipboardEvent): boolean {
   if (readPasteFormat() !== 'plain') return false;
@@ -642,7 +640,6 @@ const PlainPastePlacement = Extension.create({
  * that does not. The text comes from the editor's own text serializer, so it
  * is exactly what Copy writes under that Copied text setting. A press with
  * nothing selected copies the whole note, and the caret goes back where it was.
- * Spec: docs/internal/issues/0546.md (Spec)
  */
 export function copySelectionAs(ed: Editor, format: CopyFormat): void {
   const before = ed.state.selection;
@@ -669,6 +666,55 @@ export function copySelectionAs(ed: Editor, format: CopyFormat): void {
   }
   // Select all leaves the document as it was, so the old caret still fits.
   if (before.empty) view.dispatch(view.state.tr.setSelection(before));
+}
+
+/** The HTML and the text on the clipboard, or null when the browser refuses
+ *  the read or has no way to make one. */
+async function readClipboard(): Promise<{ html: string; text: string } | null> {
+  const clipboard: Partial<Clipboard> | undefined = navigator.clipboard;
+  try {
+    if (!clipboard?.read) return clipboard?.readText ? { html: '', text: await clipboard.readText() } : null;
+    const clip = { html: '', text: '' };
+    for (const item of await clipboard.read()) {
+      if (!clip.html && item.types.includes('text/html')) clip.html = await (await item.getType('text/html')).text();
+      if (!clip.text && item.types.includes('text/plain')) clip.text = await (await item.getType('text/plain')).text();
+    }
+    return clip;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * "Paste" in the selection menu, and the row beside it: the clipboard is read
+ * and handed to the editor's own paste path, so a row pastes what the keys
+ * paste. With no format it is Cmd/Ctrl+V, Pasted text deciding; 'formatted'
+ * is Cmd/Ctrl+V on Pasted text: Formatted. 'plain' is Cmd/Ctrl+Shift+V, the
+ * text alone: a click sets none of the key state ProseMirror reads Shift
+ * from, so the editor's paste handlers run here and the text goes in as a
+ * paste with Shift held. A browser that refuses the read, or cannot make one,
+ * pastes nothing and says nothing, as Copy in the link menu does. The apps
+ * never call this: a page there never reads the clipboard (the desktop
+ * `lib.rs`, `on_permission_request`).
+ * Spec: GitHub #1223
+ */
+export async function pasteFromClipboard(ed: Editor, format?: PasteFormat): Promise<void> {
+  ed.commands.focus();
+  const clip = await readClipboard();
+  if (!clip || ed.isDestroyed || !ed.view.editable) return;
+  const view = ed.view;
+  const html = format === 'plain' ? '' : clip.html;
+  if (!clip.text && !html) return;
+  const data = new DataTransfer();
+  if (html) data.setData('text/html', html);
+  if (clip.text) data.setData('text/plain', clip.text);
+  const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+  if (format !== 'plain') {
+    withPasteFormat(format ?? readPasteFormat(), () => view.dom.dispatchEvent(event));
+    return;
+  }
+  const taken = view.someProp('handleDOMEvents', (on) => (on.paste ? on.paste(view, event) || event.defaultPrevented : false));
+  if (!taken) view.pasteText(clip.text, event);
 }
 
 /**

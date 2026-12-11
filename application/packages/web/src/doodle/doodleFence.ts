@@ -1,5 +1,5 @@
 /**
- * The doodle block's fence (issue #736), for code that must not load the
+ * The doodle block's fence, for code that must not load the
  * drawing code: the note previews, search and the word count. A doodle's
  * text is stroke data, never words.
  */

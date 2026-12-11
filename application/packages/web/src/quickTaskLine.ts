@@ -7,11 +7,10 @@ import { taskPriorityMarkdown, type TaskPriority } from './taskPrioritySyntax';
 import { taskReminderMarkdown, type TaskReminder, type TaskRepeat } from './taskReminderSyntax';
 
 /**
- * Pure + lazy-loadable helpers that turn a single typed quick-task line
- * (Tasks quick-add bar, Home Tasks widget, Ninja `>>` into a task list) into
- * safe Markdown carrying `:p[1..3]` priority and `:remind[...]` reminder tokens.
- *
- * Kept out of `tasks.ts` so `quickAdd.ts` stays off the app's boot path.
+ * Pure, lazy-loadable helpers that turn a typed quick-task line (Tasks quick-add
+ * bar, Home Tasks widget, Ninja `>>`) into safe Markdown carrying `:p[1..3]`
+ * priority and `:remind[...]` tokens. Kept out of `tasks.ts` so `quickAdd.ts`
+ * stays off the app's boot path.
  */
 
 export function quickAddToTaskReminder(

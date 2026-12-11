@@ -1,9 +1,7 @@
 /**
- * Lazy-loaded TipTap NodeView for ABC music notation blocks (` ```abc `, #541).
- * Renders theme-adaptive SVG sheet music via `abcjs`, supports optional guitar
- * tablature (` ```abc tab `), offline Web Audio playback with live note
- * highlighting, transpose, tempo speed, loop, MIDI export, and inline
- * click-to-edit source with live preview.
+ * Lazy-loaded TipTap NodeView for ABC music notation blocks (` ```abc `): theme-adaptive
+ * SVG sheet music via `abcjs`, optional guitar tab (` ```abc tab `), offline playback with
+ * note highlighting, transpose, tempo, loop, MIDI export and click-to-edit source.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';

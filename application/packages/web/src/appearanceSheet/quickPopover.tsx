@@ -17,10 +17,8 @@ import { SeasonalChipIcon, SeasonalEffectPill } from './seasonalChips';
 /**
  * The footer's Design popover: text size, line spacing, editor width, the
  * favorite themes of the mode on screen, Mode, and a door to each pane.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function quickPopover({ t, isPro, isPhone = false, onOpenAll, themeApi, guard, gallery, segments, seasonal, anchor }: {
   t: SheetT;

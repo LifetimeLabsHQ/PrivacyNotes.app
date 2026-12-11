@@ -1,11 +1,8 @@
 /**
- * Single-note raster export (`.png` / `.jpg`) from the same standalone HTML
- * document used by HTML and Print/PDF export (`export.ts`).
- *
- * Lazy-only module: imported dynamically from `exportSingleImage` in
- * `export.ts` so `@zumer/snapdom` stays completely off the boot path and off
- * the regular export chunk. Uses only SnapDOM's public API with zero patches
- * so the dependency can be updated cleanly.
+ * Single-note raster export (`.png` / `.jpg`) from the standalone HTML document
+ * of `export.ts`. Imported dynamically by `exportSingleImage` so
+ * `@zumer/snapdom` stays off the boot path and the regular export chunk; only
+ * its public API is used, so the dependency updates cleanly.
  */
 import { snapdom } from '@zumer/snapdom';
 import { detectPlatform } from './devices';

@@ -1,16 +1,12 @@
 /**
- * The text of an SSH key as a file that `ssh` accepts, and what `ssh-keygen`
- * says about a public key line: its type and its fingerprint.
- *
- * OpenSSH reads an Ed25519 private key only in its own format on every build:
- * the LibreSSL build macOS ships refuses a PKCS#8 "BEGIN PRIVATE KEY" file as
- * "invalid format". So the generator writes the OpenSSH format, and a stored
- * PKCS#8 Ed25519 key is converted when it is downloaded. Any other key is
- * written as stored, with LF line ends and the final newline OpenSSH needs.
+ * The text of an SSH key as a file `ssh` accepts, plus the type and
+ * fingerprint of a public key line. The LibreSSL build macOS ships refuses a
+ * PKCS#8 Ed25519 file ("invalid format"), so a stored one is converted on
+ * download. Other keys keep their text, with LF ends and the final newline.
  */
 
 import { saveBlob, type SaveResult } from './saveFile';
-import { ed25519SeedFromPkcs8, openSshEd25519PrivateKey } from './sshKeyGen';
+import { ed25519Pkcs8, ed25519SeedFromPkcs8, openSshEd25519Parts, openSshEd25519PrivateKey } from './sshKeyGen';
 
 const enc = new TextEncoder();
 
@@ -39,6 +35,35 @@ function ed25519PublicFromLine(line: string): Uint8Array | null {
   }
 }
 
+const PKCS8_BEGIN = '-----BEGIN PRIVATE KEY-----';
+const PKCS8_END = '-----END PRIVATE KEY-----';
+
+/** PKCS#8 DER as the text of an unencrypted "BEGIN PRIVATE KEY" file. */
+export function pkcs8Pem(der: Uint8Array): string {
+  let binary = '';
+  for (const b of der) binary += String.fromCharCode(b);
+  return `${PKCS8_BEGIN}\n${(btoa(binary).match(/.{1,64}/g) ?? []).join('\n')}\n${PKCS8_END}\n`;
+}
+
+/**
+ * A stored private key as unencrypted PKCS#8 DER, the one form a Credential
+ * Exchange file carries. Null for every key with no PKCS#8 form this app can
+ * write (a passphrase, OpenSSH RSA or ECDSA, PKCS#1, SEC1).
+ */
+export function pkcs8DerOf(privateKey: string): Uint8Array | null {
+  const text = privateKey.replace(/\r\n?/g, '\n').trim();
+  if (text.startsWith(PKCS8_BEGIN) && text.endsWith(PKCS8_END)) {
+    try {
+      const der = fromBase64(text.slice(PKCS8_BEGIN.length, -PKCS8_END.length).replace(/\s+/g, ''));
+      return der.length > 0 && der[0] === 0x30 ? der : null;
+    } catch {
+      return null;
+    }
+  }
+  const openSsh = openSshEd25519Parts(text);
+  return openSsh ? ed25519Pkcs8(openSsh.seed) : null;
+}
+
 async function pkcs8ToOpenSsh(pem: string, comment: string, publicLine: string): Promise<string | null> {
   const der = fromBase64(pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
   const seed = ed25519SeedFromPkcs8(der);
@@ -58,7 +83,7 @@ async function pkcs8ToOpenSsh(pem: string, comment: string, publicLine: string):
 
 export async function privateKeyFileText(privateKey: string, comment: string, publicLine = ''): Promise<string> {
   const text = privateKey.replace(/\r\n?/g, '\n').trim();
-  if (text.startsWith('-----BEGIN PRIVATE KEY-----')) {
+  if (text.startsWith(PKCS8_BEGIN)) {
     try {
       const converted = await pkcs8ToOpenSsh(text, comment, publicLine);
       if (converted) return converted;

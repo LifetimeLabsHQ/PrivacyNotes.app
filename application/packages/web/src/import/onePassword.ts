@@ -9,31 +9,9 @@ import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
 
 /**
- * 1Password import, from the real exports the lab made in 1Password 8.12 for
- * Windows (2026-11-12, seeded through 1Password's own LastPass import):
- *
- *   .1pux   a zip with `export.attributes` (version 3) and `export.data`:
- *           accounts[].vaults[].items[]. An item has `categoryUuid` (001
- *           login, 002 card, 003 secure note, 004 identity, 005 password,
- *           others such as documents and licences), `state` ("active" or
- *           "archived"), `favIndex` (above 0 is a favorite), `createdAt` and
- *           `updatedAt` in epoch seconds, `overview` (title, url, urls[],
- *           tags with "/" for nesting) and `details` (loginFields with a
- *           `designation`, notesPlain, sections[].fields[]). A field's value
- *           is an object with one key that says its kind: string, concealed,
- *           url, email {email_address}, phone, totp, date, monthYear
- *           (YYYYMM), address {street, city, state, zip, country},
- *           creditCardType, creditCardNumber, menu, and sshKey {privateKey,
- *           metadata {privateKey, publicKey, fingerprint, keyType}} on an SSH
- *           key item (1Password's published format, not seen in a real export
- *           yet). A 2FA key is a `totp`
- *           field in a section, the bare base32 key as it was imported.
- *           The trash is not in the export. Every account's own vault holds
- *           a "1Password Account" login and an identity from its Starter Kit.
- *   .csv    Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes:
- *           logins only; tags split by ";".
- *
- * Spec: docs/internal/plans/password-manager-importers.md (section 4)
+ * 1Password import: `.1pux` (a zip whose `export.data` holds accounts[].vaults[].items[], each field
+ * value keyed by its kind; the trash is not exported) and `.csv` (logins only, tags split by ";").
+ * The sshKey field shape is 1Password's published format, not seen in a real export.
  */
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:onePassword.${key}`, options);

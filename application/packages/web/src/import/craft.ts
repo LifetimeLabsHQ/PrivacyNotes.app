@@ -63,7 +63,7 @@ import { openZip } from './zipOpen';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:craft.${key}`, options);
 
-/** Leading callout emoji -> PrivacyNotes callout keyword (`docs/contrib/callouts.md`). */
+/** Leading callout emoji -> PrivacyNotes callout keyword. */
 const CALLOUT_EMOJI: readonly [string, string][] = [
   ['💡', 'tip'],
   ['⚠️', 'warning'],
@@ -747,7 +747,7 @@ async function buildCraftResult(
   const { blobs, tooLarge } = entries.size > 0
     ? await readKeyedFiles(keys, entries, notes)
     : { blobs: new Map(), tooLarge: 0 };
-  for (const key of [...blobs.keys()]) {
+  for (const key of blobs.keys()) {
     if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
   }
 

@@ -5,7 +5,6 @@ import react from '@vitejs/plugin-react';
 import { BORROWED_KEYS } from './catalog-keys';
 
 // One version for every port, the extension included.
-// Spec: docs/internal/agent-rules.md (rule A)
 const VERSION = /VERSION = '([0-9.]+)'/.exec(
   readFileSync(resolve(__dirname, '../web/src/version.ts'), 'utf8'),
 )?.[1];
@@ -25,6 +24,7 @@ const WEB_SOURCES = [
   'packages/web/src/version.ts',
   'packages/web/src/i18n.ts',
   'packages/web/src/index.css',
+  'packages/web/src/styles/**',
   'packages/web/src/fonts.css',
   'packages/web/src/fonts/**',
   'packages/web/src/typeScale.css',
@@ -99,7 +99,6 @@ function catalogs(): NonNullable<WxtViteConfig['plugins']>[number] {
   };
 }
 
-// Spec: docs/internal/plans/browser-extension-build.md (section 5, permissions)
 export default defineConfig({
   entrypointsDir: 'entrypoints',
   publicDir: 'public',
@@ -188,7 +187,6 @@ export default defineConfig({
     // filling autofocused forms and cycling after fill focuses the password
     // field; Command+Shift+L clashes with Bitwarden and is dropped by Chromium.
     // MacCtrl+Shift (⌃⇧) never types into inputs and clashes with neither.
-    // Spec: docs/internal/plans/browser-extension-build.md (section 3.5)
     commands: {
       _execute_action: {
         ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+S', mac: 'MacCtrl+Shift+S' } } : {}),
@@ -218,7 +216,6 @@ export default defineConfig({
         ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+T', mac: 'MacCtrl+Shift+T' } } : {}),
         description: '__MSG_commandSaveTabs__',
       },
-      // Spec: docs/internal/specs/quick-note-694.md (section 4.1)
       'new-note': {
         ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+N', mac: 'MacCtrl+Shift+N' } } : {}),
         description: '__MSG_commandNewNote__',
@@ -232,7 +229,6 @@ export default defineConfig({
     omnibox: { keyword: 'pn' },
     // Scoped strictly to the inline autofill overlay frames; popup, biometric,
     // offscreen, fill.js, and passkey scripts stay private.
-    // Spec: docs/internal/specs/inline-autofill-menu.md (section 2.3)
     web_accessible_resources: [
       {
         resources: ['inline-shell.html'],

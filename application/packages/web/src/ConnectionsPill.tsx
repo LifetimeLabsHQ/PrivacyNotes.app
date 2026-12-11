@@ -25,12 +25,8 @@ const ConnectionsPanel = lazy(() => import('./ConnectionsPanel').then((m) => ({ 
 
 /**
  * The Connections pill in the editor's corner slot: the notes that link to
- * the open item, the items it links to, and the notes related to it
- * (relatedNotes.ts). Like every pill in that slot it
- * takes itself away when it has nothing to say, so a note with no links
- * shows nothing. Open, it becomes the panel in the same place, as the outline
- * does; the editor keeps one panel open at a time.
- * Spec: docs/internal/issues/0351.md (Spec)
+ * the open item, the items it links to, and related notes (relatedNotes.ts).
+ * It hides when it has nothing to say; open, it becomes the panel in place.
  */
 export function ConnectionsPill({
   note,
@@ -63,7 +59,7 @@ export function ConnectionsPill({
   notes: readonly LocalNote[];
   index: LinkIndex;
   /**
-   * For a file item, the notes that use it (#852): those that hold its file
+   * For a file item, the notes that use it: those that hold its file
    * and those that link to it. The panel lists them as "Used in".
    */
   fileUse?: FileUse;
@@ -99,7 +95,7 @@ export function ConnectionsPill({
   onOpenChange: (open: boolean) => void;
   tabIndex?: number;
   /** The other side of two items side by side: the key stays with the
-   *  focused side. Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
+   *  focused side. */
   idle?: boolean;
 }) {
   const { t } = useTranslation('notes');
@@ -114,7 +110,6 @@ export function ConnectionsPill({
   // The items a note can suggest by name (mentions.ts): every item that is
   // not markdown (a contact, a bookmark, a vault item, a drawing), never one
   // behind a PIN. Only the name is read.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- isNoteLocked changes identity every render; gatedKey carries what it reads.
   const mentionIndex = useMemo(() => buildMentionIndex(
     notes
       .filter((n) => hasStructuredBody(n.type) && n.pinProtected !== 1 && !isNoteLocked(n))

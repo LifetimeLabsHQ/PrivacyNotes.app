@@ -6,9 +6,9 @@ folder: PrivacyNotes
 order: 30
 ---
 
-Bifana je portugalský sendvič s bravčovým mäsom. Tenké plátky bravčového dusené v cesnaku, víne a pive, naložené do pečiva, ktoré nasiakne omáčkou. Je to vlastný recept zakladateľa PrivacyNotes a jeho najobľúbenejšie jedlo, konečne zapísané, aby sa nestratilo.
+![Bifana v chrumkavej žemli, omáčka sa rozlieva po tanieri.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Bifana v chrumkavej žemli, omáčka sa rozlieva po tanieri.](/onboarding/bifana.webp)
+Bifana je portugalský sendvič s bravčovým mäsom. Tenké plátky bravčového dusené v cesnaku, víne a pive, naložené do pečiva, ktoré nasiakne omáčkou. Je to vlastný recept zakladateľa PrivacyNotes a jeho najobľúbenejšie jedlo, konečne zapísané, aby sa nestratilo.
 
 <p style="text-align: center"><strong>Jeden hrniec. Zhruba pol hodiny. Nasýti štyroch hladných ľudí.</strong></p>
 

@@ -38,7 +38,6 @@ const UNDER_BARS = 'var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px)';
  * the text: find opens the Markdown view's own bar, the outline's jump moves
  * the text (the preview follows), Connections is the same panel. `preview`
  * mode draws no corner of its own, so these come from here.
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2)
  */
 export function SourcePreviewPane({
   text,

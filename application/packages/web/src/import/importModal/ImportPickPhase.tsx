@@ -1,9 +1,10 @@
 import { Fragment, useMemo, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { buildPickerGroups, filterPickerCards, sourceLabel, type PickerCard, type PickerCardKey, type PickerSectionKey } from '../registry';
-import type { ImporterEntry } from '../types';
-import { Heartbeat, BookmarkSimple, BookOpenText, CalendarDots, FileArrowDown, Globe, Key, MapPin, Note, AddressBook, NEW_GLYPHS, PILLAR_GLYPHS } from '../../icons';
+import { buildPickerGroups, filterPickerCards, type PickerCard, type PickerCardKey, type PickerSectionKey } from '../picker';
+import { sourceLabel } from '../registry';
+import type { ImporterEntry, ImporterIcon } from '../types';
+import { Heartbeat, BookmarkSimple, BookOpenText, CalendarDots, FileArrowDown, Fingerprint, Globe, Key, MapPin, Note, AddressBook, NEW_GLYPHS, PILLAR_GLYPHS } from '../../icons';
 import { useEscapeToClose } from '../../useEscapeToClose';
 import { SETTINGS_BTN, type SectionEyebrow, SettingsCardIcon as RowIcon } from '../../settingsUI';
 import { Button, ListSearchInput } from '../../ui';
@@ -15,17 +16,19 @@ import { canUseHealthSync, healthSyncPlatform } from '../../healthSyncRelease';
 import { textMatcher } from '../../textMatch';
 import { SourceTile, SourcePanel, SourceGroup } from './cards';
 import { CalendarFeedForm } from './CalendarFeedForm';
+import { CxpTransferActions, useAndroidCxpImport } from './CxpTransferActions';
 
 /** The glyphs a card can carry instead of a brand's mark (`ImporterIcon`). */
-const CARD_GLYPH: ReadonlyMap<'address-book' | 'drawing', ReactNode> = new Map<
-  'address-book' | 'drawing',
-  ReactNode
->([
+type CardGlyph = Extract<ImporterIcon, { glyph: string }>['glyph'];
+const CARD_GLYPH: ReadonlyMap<CardGlyph, ReactNode> = new Map<CardGlyph, ReactNode>([
   // The address book, matching the Contacts pillar: every phone writes the
   // same .vcf, so no vendor's logo fits.
   ['address-book', <AddressBook key="address-book" size={20} aria-hidden="true" />],
   // The drawing glyph the app draws everywhere, for a format two apps write.
   ['drawing', <NEW_GLYPHS.drawing key="drawing" size={20} aria-hidden="true" />],
+  // The passkey mark the Vault draws: a Credential Exchange file is a
+  // standard many apps write, so no vendor's logo fits.
+  ['passkey', <Fingerprint key="passkey" size={20} aria-hidden="true" />],
 ]);
 
 /** The panel actions of one importer: Import opens the file picker, Guide
@@ -68,12 +71,13 @@ const GROUP_ICON: ReadonlyMap<PickerSectionKey, ComponentProps<typeof SectionEye
 
 /** Import tab: a search field over source cards grouped by destination pillar.
  *  Search matches card labels, file extensions, and section titles, so ".enex"
- *  finds Evernote and "bookmarks" retains every browser card in Bookmarks.
- *  Spec: docs/internal/design/patterns/151-160.md (section 157) */
+ *  finds Evernote and "bookmarks" retains every browser card in Bookmarks. */
 const HEALTH_SEARCH_TERMS = 'apple health healthkit health connect fitness watch garmin oura fitbit samsung steps sleep heart rate hrv blood pressure blood oxygen spo2 respiratory rate blood glucose sugar weight body fat water caffeine mindfulness meditation workouts';
 
-export function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds, onOpenHealthSync }: { onPick: (imp: ImporterEntry) => void; onCalendarFeed: (file: File) => void; calendarFeeds?: FeedsControl; onOpenHealthSync?: () => void }) {
+export function ImportPickPhase({ onPick, onPickFile, onCalendarFeed, calendarFeeds, onOpenHealthSync }: { onPick: (imp: ImporterEntry) => void; onPickFile?: (imp: ImporterEntry, file: File) => void; onCalendarFeed: (file: File) => void; calendarFeeds?: FeedsControl; onOpenHealthSync?: () => void }) {
   const { t } = useTranslation('importExport');
+  // Android: the Credential Exchange card can also import straight from another app.
+  const androidCxp = useAndroidCxpImport() && Boolean(onPickFile);
   const [openCard, setOpenCard] = useState<PickerCardKey | null>(null);
   const [healthOpen, setHealthOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -146,6 +150,7 @@ export function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds, onOpenH
       );
     }
     const imp = card.importer;
+    const transfer = androidCxp && imp.id === 'cxf' && onPickFile;
     return (
       <Fragment key={reactKey}>
         <SourceTile
@@ -170,8 +175,10 @@ export function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds, onOpenH
           onToggle={() => toggle(card)}
         />
         {open && (
-          <SourcePanel id={panelId} label={card.label} desc={card.desc}>
-            <ImporterActions imp={card.pickImporter} onPick={onPick} guide={card.guide} />
+          <SourcePanel id={panelId} label={card.label} desc={transfer ? t('sourceDesc.cxfAndroid') : card.desc}>
+            {transfer
+              ? <CxpTransferActions imp={card.pickImporter} onPick={onPick} onPickFile={transfer} />
+              : <ImporterActions imp={card.pickImporter} onPick={onPick} guide={card.guide} />}
           </SourcePanel>
         )}
       </Fragment>

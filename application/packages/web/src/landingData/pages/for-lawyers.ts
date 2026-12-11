@@ -9,7 +9,6 @@
  * Claims discipline: never a compliance certification (no HIPAA/GDPR seals,
  * no "privileged" guarantees), never legal advice. Claim architecture,
  * invite verification. The honesty box is load-bearing, keep it.
- * Spec: docs/internal/plans/marketing-pages.md (these landing pages are English only, permanently)
  */
 export default {
   kind: 'for',

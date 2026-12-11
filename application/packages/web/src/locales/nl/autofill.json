@@ -43,6 +43,10 @@
   "configTitle": "PrivacyNotes Automatisch invullen",
   "configBody": "Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes > Instellingen > Automatisch invullen op telefoon.",
   "biometricPromptReason": "Ontgrendel PrivacyNotes om je gegevens in te vullen",
+  "cxpExportAccountSub": "Opgeslagen logins en passkeys",
+  "cxpExportTitle": "Exporteren naar {{app}}?",
+  "cxpExportBody": "Ontgrendel PrivacyNotes om je opgeslagen logins en passkeys naar {{app}} ({{packageName}}) te sturen.",
+  "cxpExportAction": "Ontgrendelen en exporteren",
   "wrongPasscodeRemaining_one": "Onjuiste toegangscode - nog {{count}} poging",
   "wrongPinRemaining_one": "Onjuiste PIN - nog {{count}} poging"
 }

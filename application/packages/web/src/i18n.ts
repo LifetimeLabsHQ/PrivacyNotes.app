@@ -1,21 +1,7 @@
-// i18next initialization. English is the source of truth and is always
-// bundled as the fallback. Target-locale catalogs are added under
-// locales/<lng>/ as they land from the translation pipeline;
-// SUPPORTED_LOCALES below is the only list of which ones exist (it used to be
-// duplicated here as prose and went stale twice).
-//
-// Namespaces are auto-discovered from locales/<lng>/*.json via import.meta.glob,
-// so adding an area is just dropping a JSON file - no edit to this file and no
-// shared registry for parallel work to collide on. Components call
-// useTranslation('<namespace>') then t('key').
-//
-// BUILD_ONLY_NAMESPACES is the one exception: catalogs that exist purely to
-// feed the static /help site. help-page.ts reads those JSON files off disk
-// itself at build time, so shipping them to the browser too is dead weight -
-// faq is the single biggest catalog we have. Keep them out of both globs.
-//
-// Spec: docs/contrib/i18n-spec.md, docs/contrib/i18n-extraction-guide.md,
-// docs/contrib/bundle-size.md (build-only catalogs)
+// i18next initialization. English is always bundled as the fallback;
+// SUPPORTED_LOCALES below is the only list of locales. Namespaces are
+// auto-discovered from locales/<lng>/*.json, so a new area needs no edit here.
+// BUILD_ONLY_NAMESPACES feed only the static /help site: keep them out of both globs.
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
@@ -47,23 +33,11 @@ export const SUPPORTED_LOCALES = [
 ] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
-// English is EAGER; every other locale is LAZY.
-//
-// Every catalog used to be bundled eagerly, which put ~2.6 MB of JSON
-// (every locale x 16 namespaces) into the entry chunk - about 93% of it -
-// and every visitor downloaded all of it before the homepage could paint,
-// to use exactly one locale. English stays eager because it is the
-// guaranteed fallback for every other locale and what most visitors need
-// anyway; the rest is fetched per-locale, on demand.
-// Path shape: ./locales/<lng>/<namespace>.json
-//
-// `faq` and `guides` are build-only (see the header): help-page.ts renders
-// them into the static /help pages and no component calls
-// useTranslation('faq') or ('guides') any more. They are also the two
-// largest catalogs, so excluding them takes ~64 KB off the eager English
-// load and drops fourteen lazy chunks entirely. `extension` is the browser
-// extension's catalog (packages/extension bundles it); the app never reads it.
-// Spec: docs/contrib/bundle-size.md (build-only catalogs)
+// English is EAGER (the fallback for every locale); every other locale is LAZY,
+// fetched on demand, so a visitor does not download all catalogs before the
+// homepage paints. Path shape: ./locales/<lng>/<namespace>.json
+// `faq` and `guides` are build-only (the two largest catalogs); `extension` is
+// the browser extension's catalog (packages/extension bundles it).
 const enModules = import.meta.glob<{ default: Record<string, unknown> }>(
   ['./locales/en/*.json', '!./locales/en/faq.json', '!./locales/en/guides.json', '!./locales/en/looks.json', '!./locales/en/settingsSearch.json', '!./locales/en/importLog.json', '!./locales/en/extension.json', '!./locales/en/autofill.json', '!./locales/en/ownStorage.json'],
   { eager: true },
@@ -83,7 +57,6 @@ const localeModules = import.meta.glob<{ default: Record<string, unknown> }>([
 // `looks` is the one namespace that loads on its own, English included: the
 // folder and tag look picker is its only reader, and its icon names have no
 // business in any boot. ensureLooksLoaded() fetches it.
-// Spec: docs/internal/specs/folder-tag-icons.md (section 10)
 const looksModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/looks.json');
 const looksLoaded = new Set<string>();
 // `settingsSearch` loads the same way: its keywords and result lines are
@@ -93,13 +66,11 @@ const settingsSearchLoaded = new Set<string>();
 // `importLog` loads the same way: the importers' progress lines, warnings and
 // errors (about 13 kB gzipped of English) are read only while an import runs.
 // Every path that runs an importer awaits ensureImportLogLoaded() first.
-// Spec: docs/contrib/bundle-size.md (late namespaces)
 const importLogModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/importLog.json');
 const importLogLoaded = new Set<string>();
 // `ownStorage` loads the same way: the lines of Settings > Storage > Own
 // storage, read only once that tab opens (OwnStorageTab.tsx awaits
 // ensureOwnStorageLoaded()). The tab's name and its row stay in `settings`.
-// Spec: docs/contrib/bundle-size.md (late namespaces)
 const ownStorageModules: Record<string, () => Promise<{ default: Record<string, unknown> }>> =
   import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/ownStorage.json');
 const ownStorageLoaded = new Set<string>();
@@ -153,19 +124,9 @@ function resolveInitialLocale(): Locale {
 }
 
 /**
- * The locale on screen right now.
- *
- * The ONE accessor for "which language is the UI in". It lives here rather
- * than beside the language menu because it is built from `normalizeLocale`,
- * and a second normalizer is how this went wrong: three functions used to
- * answer this question, each with its own hand-rolled matching, and the
- * weakest of them resolved zh-HK to English while normalizeLocale resolved it
- * to zh-TW. Read this, never `i18n.resolvedLanguage` or `i18n.language`.
- *
- * `resolvedLanguage` follows i18next's fallback chain, so a zh-HK request that
- * landed on the zh-TW catalog already reports zh-TW; normalizing again is
- * belt-and-braces for the window before init resolves anything, where only the
- * raw requested tag exists.
+ * The locale on screen right now: the ONE accessor for "which language is the
+ * UI in". Read this, never `i18n.resolvedLanguage` or `i18n.language`, so every
+ * tag goes through `normalizeLocale`, also before init resolves anything.
  */
 export function activeLocale(): Locale {
   return normalizeLocale(i18n.resolvedLanguage || i18n.language);
@@ -193,36 +154,16 @@ async function catalogsFor(lng: string): Promise<Catalogs> {
   return out;
 }
 
-// i18next initializes with English only; the boot locale (if any) is added
-// by `i18nReady` below, which main.tsx waits on before the first render, so
-// a non-English visitor never sees an untranslated frame.
 /**
- * Where a language looks BEFORE English, for the few that have somewhere to
- * look. English is not written here: `withEnglish` appends it, and that is the
- * point of the indirection.
- *
- * i18next's `default` entry applies ONLY to a language that has no entry of its
- * own, so a hand-written `pt: ['pt-PT']` is the WHOLE chain for Portuguese, not
- * a prefix to the default. It resolved pt-BR to ["pt-BR", "pt", "pt-PT"], and a
- * key that existed only in `en` rendered its own NAME on screen inside a
- * Portuguese app. Every Portuguese tag was affected; on the Chinese side only
- * the three named here were, because zh-TW strips to a bare `zh` with no entry
- * and so reached the default. Locale parity could never catch it: every key is
- * in every catalog, so nothing reaches the end of a chain until a key is
- * English-only, which is exactly the window between approving English copy and
- * writing the batch.
- *
- * Write the real fallbacks here and nothing else. Adding an entry cannot drop
- * the English tail, because no entry states it.
+ * Where a language looks BEFORE English; `withEnglish` appends English. The
+ * `default` entry applies ONLY to a language with no entry of its own, so a
+ * hand-written `pt: ['pt-PT']` would be the WHOLE chain and an English-only
+ * key would render its own name.
  */
 const FALLBACK_BEFORE_ENGLISH: Record<string, string[]> = {
-  // Portuguese is the one language with no bare catalog: we ship pt-PT and
-  // pt-BR, not pt. i18next strips the region before falling back, so without
-  // this every Lusophone region except those two (pt-AO, pt-MZ, pt-CV, pt-TL,
-  // pt-MO, and a bare `pt`) would land straight on English. They all follow the
-  // European norm, so `pt` resolves there. de-AT still falls to de by itself
-  // because a bare `de` catalog exists; Portuguese has no such catalog.
-  // Matches the generic-`pt` hreflang alias in seo.ts.
+  // No bare `pt` catalog (only pt-PT and pt-BR), and i18next strips the region
+  // before falling back, so without this pt-AO, pt-MZ and a bare `pt` would land
+  // straight on English. They follow the European norm. Matches seo.ts.
   pt: ['pt-PT'],
   // Chinese ships both scripts (zh-CN Simplified, zh-TW Traditional). Hong
   // Kong, Macau and zh-Hant resolve to zh-TW; Singapore, Malaysia, zh-Hans
@@ -249,7 +190,7 @@ const FALLBACK_BEFORE_ENGLISH: Record<string, string[]> = {
 /**
  * The map i18next receives: every chain above, with English appended, plus the
  * default for every language that named none. Pinned by
- * `tests/localeResolution.test.ts` against the chain i18next actually walks, so
+ * a test against the chain i18next actually walks, so
  * composing the object by hand again would fail rather than ship quietly.
  */
 const FALLBACK_LNG: Record<string, string[]> = {
@@ -277,9 +218,9 @@ void i18n
     // No supportedLngs filter: i18next resolves by what is loaded (pt-BR matches
     // pt-BR; de-AT falls to de via load:'all'; anything unknown falls back to en).
     // A supportedLngs filter rejected the region code pt-BR and dropped Brazilian
-    // users to English. Since v0.263.2 only English plus the boot locale are
-    // loaded at init - `normalizeLocale` above mirrors this table so the catalog
-    // we fetch is the one i18next would have resolved to.
+    // users to English. Only English plus the boot locale are loaded at init;
+    // `normalizeLocale` above mirrors this table so the catalog we fetch is the
+    // one i18next would have resolved to.
     ns: namespaces.length ? namespaces : ['common'],
     defaultNS: 'common',
     interpolation: { escapeValue: false }, // React already escapes
@@ -384,11 +325,9 @@ export async function ensureImportLogLoaded(): Promise<void> {
 }
 
 /**
- * Resolves once the boot locale is loaded and applied. main.tsx gates the
- * first render on this, so a non-English visitor never sees an English frame
- * before their catalog lands. Never rejects: if the fetch fails (offline, CDN
- * hiccup) we boot in English, which is a complete catalog and the fallback for
- * every string anyway.
+ * Resolves once the boot locale is loaded and applied; main.tsx gates the
+ * first render on it. Never rejects: if the fetch fails (offline, CDN hiccup)
+ * we boot in English, a complete catalog.
  */
 export const i18nReady: Promise<void> = (async () => {
   const target = resolveInitialLocale();

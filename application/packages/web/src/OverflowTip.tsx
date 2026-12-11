@@ -4,18 +4,10 @@ import { usePointMenuPosition } from './usePopoverPosition';
 import { TIP_SKIN } from './HoverLabel';
 
 /**
- * Truncation-gated tooltip: reveals the full `text` only when the wrapped
- * content's `.truncate` element actually overflows - names that fit never
- * get tooltip noise. Shows after a 500ms mouse hover, or instantly on
- * keyboard focus. The tip is fixed-positioned and viewport-clamped (via
- * usePointMenuPosition) so overflow-hidden scroll containers like the
- * sidebar can't clip it; like the row menus, it dismisses on scroll and
- * resize instead of floating detached. Touch taps never trigger it (they
- * select the row).
- *
- * Wrap the smallest element that CONTAINS the truncating node, e.g. a
- * tree row's name button. Complements HoverLabel (section 18), which is
- * CSS-only and unconditional.
+ * Truncation-gated tooltip: shows the full `text` only when the wrapped
+ * `.truncate` element overflows, after a 500ms mouse hover or at once on focus.
+ * Viewport-clamped (usePointMenuPosition) so overflow-hidden containers cannot
+ * clip it. Wrap the smallest element that CONTAINS the truncating node.
  */
 
 const HOVER_DELAY_MS = 500;

@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.959.4</string>
+	<string>0.989.3</string>
 	<key>CFBundleVersion</key>
-	<string>0.959.4</string>
+	<string>0.989.3</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -46,6 +46,24 @@
 	<string>PrivacyNotes reads the health metrics you choose to fill your daily journal trackers. Your health data is encrypted on your device and is never shared.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>PrivacyNotes only reads the health metrics you choose to fill your daily journal trackers and does not write data to Apple Health. Your health data is encrypted on your device and is never shared.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>ASCredentialExchangeActivity</string>
+		<string>ASCredentialExchangeActivityType</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>app.privacynotes.otpauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>otpauth</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>PrivacyNotes uses the camera to scan sign-in and 2FA QR codes and pages.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -90,18 +108,5 @@
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>PrivacyNotes uses your location when you tap Use my current location, or for each new note if you turn on Automatically add my location, to add that place to the note.</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>app.privacynotes.otpauth</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>otpauth</string>
-			</array>
-		</dict>
-	</array>
 </dict>
 </plist>

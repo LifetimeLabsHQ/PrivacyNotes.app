@@ -1,14 +1,8 @@
-//! The in-app OAuth sheet for iOS.
-//!
-//! Sign-in runs in an ASWebAuthenticationSession, because App Review guideline
-//! 4 rejects sign-in that bounces through the external browser. The sheet
-//! completes on an https return address that iOS hands only to the app that
-//! proves it owns the host through its associated-domains entitlement
-//! (`webcredentials:`), and the command resolves with that URL. A custom URL
-//! scheme is never offered as the return address: any app can claim one.
-//!
+//! The in-app OAuth sheet for iOS, an ASWebAuthenticationSession: App Review
+//! guideline 4 rejects sign-in through the external browser. It completes on an
+//! https return address that iOS hands only to the app that owns the host
+//! (`webcredentials:`). A custom URL scheme is never offered: any app can claim one.
 //! Forked from tauri-plugin-auth-session 0.2.2; README.md lists the changes.
-//! Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
 
 use tauri::{
     plugin::{Builder, TauriPlugin},

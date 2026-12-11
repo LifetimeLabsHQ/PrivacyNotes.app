@@ -5,20 +5,11 @@ import { isServerWriteBlocked } from '../syncPause';
 import { syncState, type PassCtx } from './state';
 
 // ── 2. PUSH (batched) ───────────────────────────────────────────
-// The claim gate above ran ONCE, when this pass started. An account
-// switch can land mid-pass: a same-tab authenticate over a different
-// phrase swaps the supabase session and bumps the generation, and
-// another tab's authenticate flips the owner marker in the shared
-// localStorage. A push loop that keeps going after that writes one
-// account's rows against another account's token - server RLS refuses
-// each row, and that refusal is the ONLY backstop. So every write
-// boundary below re-checks all three ownership signals and ends the
-// push phase quietly: no error, rows stay dirty, and the storage's
-// rightful owner decides what happens to them (the switch wipe).
-// The release floor and the user's pause are checked at every boundary
-// too, not only when the pass started: a floor can arrive while the pull
-// is in flight, and every write after that moment must wait for the
-// update like the rest of this client's writes.
+// An account switch can land mid-pass, after the claim gate ran. A push that
+// keeps going then writes one account's rows against another account's token,
+// and server RLS refusing each row is the only backstop. So every write
+// boundary re-checks all three ownership signals and the release floor and
+// pause, and ends the push phase quietly: no error, rows stay dirty.
 export const pushOwnershipLost = async (ctx: PassCtx): Promise<boolean> => {
   const { supabase, pubkey, generation, passEpoch } = ctx.inputs;
   if (isServerWriteBlocked()) {

@@ -3,7 +3,7 @@ id: 7f23
 title: "일요일: 아무 계획 없음"
 ---
 
-![밤의 시부야 교차로, 화면들 아래에서.](/onboarding/shibuya.webp)
+![밤의 시부야 교차로, 화면들 아래에서.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*오늘은 계획이 없어요. 사흘 중 가장 좋은 날이었어요.*</span>
 

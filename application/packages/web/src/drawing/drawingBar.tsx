@@ -1,15 +1,7 @@
 /**
- * The drawing canvas's toolbar as an arrangeable bar: the same rules as the
- * format bar (`createBarModel` in formatBar.ts), over its own items. It has
- * no menus, so an item lives on the bar, at its end (which always stays
- * visible), or hidden; a hidden tool still works by its key. The style
- * button of Excalidraw's phone layout is no item: it shows only while a
- * style applies, first in the end zone.
- *
- * Each item names its icon and label for the Settings board, and for the
- * toolbar the key Excalidraw reads for it, the tool it lights up and its row
- * in the drawing hotkey list.
- * Spec: docs/internal/specs/drawing.md (section 0)
+ * Arrangeable drawing toolbar, the format bar's rules (`createBarModel`): an
+ * item is on the bar, at its end or hidden; a hidden tool works by its key.
+ * The phone style button is no item: it shows only while a style applies.
  */
 import type { Icon } from '../icons';
 import {

@@ -52,5 +52,9 @@
   "pinAppConfirmButton": "تعبئة وربط التطبيق",
   "configTitle": "التعبئة التلقائية لـ PrivacyNotes",
   "configBody": "أدر التعبئة التلقائية على الهاتف والفتح البيومتري واقتراحات لوحة المفاتيح من داخل PrivacyNotes > «الإعدادات» > «التعبئة التلقائية على الهاتف».",
-  "biometricPromptReason": "افتح قفل PrivacyNotes لتعبئة بيانات الاعتماد"
+  "biometricPromptReason": "افتح قفل PrivacyNotes لتعبئة بيانات الاعتماد",
+  "cxpExportAccountSub": "بيانات تسجيل الدخول ومفاتيح المرور المحفوظة",
+  "cxpExportTitle": "التصدير إلى {{app}}؟",
+  "cxpExportBody": "افتح قفل PrivacyNotes لإرسال بيانات تسجيل الدخول ومفاتيح المرور المحفوظة إلى {{app}} ({{packageName}}).",
+  "cxpExportAction": "فتح القفل والتصدير"
 }

@@ -61,6 +61,15 @@ export interface CanvasCallbacksValue {
   storePicture?: (file: File) => Promise<string | null>;
 }
 
+/**
+ * How the whole board fits the view: on open (the `fitViewOptions` prop) and
+ * from the toolbar. One stable object, because xyflow copies a new prop
+ * object into its store over the options of a fit `rf.fitView` queued, and an
+ * inline one turned the zoom onto an edited card into a fit of the whole
+ * board (#1255).
+ */
+export const BOARD_FIT = { padding: '14%', maxZoom: 1.15 } as const;
+
 const noop = () => {};
 const noopAsyncNull = async () => null;
 

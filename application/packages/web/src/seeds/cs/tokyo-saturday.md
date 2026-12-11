@@ -3,9 +3,9 @@ id: 7f22
 title: "Sobota: hora Fudži"
 ---
 
-Z hotelu v pět. Dvě hodiny vlakem a město bylo prostě pryč.
+![Hora Fudži se sněhem na vrcholu, orámovaná třešňovými květy.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Hora Fudži se sněhem na vrcholu, orámovaná třešňovými květy.](/onboarding/fuji.webp)
+Z hotelu v pět. Dvě hodiny vlakem a město bylo prostě pryč.
 
 ```map
 35.3606, 138.7274

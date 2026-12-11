@@ -1,13 +1,7 @@
 /**
- * The fill script. The background puts it into a tab only when the person
- * chooses Fill or presses the login key; it is declared for no page and no
- * page can load it. It runs in the extension's isolated world and puts two
- * functions there for the background's next calls: `probe`, which says what
- * this frame could fill, and `fill`, which writes one login.
- *
- * A fill is taken only for the run that was just probed in this very
- * document, once.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.1 and 3.2)
+ * The fill script. The background injects it only when the person chooses Fill
+ * or presses the login key; no page can load it. It runs in the isolated world
+ * and exposes `probe` and `fill`; a fill is taken only for the run just probed.
  */
 import { browser } from 'wxt/browser';
 import { fill, fillIdentity, fillNewPassword, probe, probeIdentity } from '../src/fill/engine';

@@ -13,18 +13,9 @@ import { BELL_ICON_PATH, CALENDAR_ICON_PATH, CHECK_CIRCLE_ICON_PATH, FLAG_ICON_P
 import { firstLetterOfHtml, dirAttr } from './direction';
 
 /**
- * The editor's checkbox, restated as inline styles for the export and the
- * burn viewer: an appearance:none rounded box (the editor's 1.45em /
- * 0.33em / 1.5px proportions), filled with the brand accent and a white
- * check when checked. The box centres on the first line of text, as the
- * editor's label does (1lh is the line height it inherits through
- * `font:inherit`); a baseline nudge put it a third of a line too high.
- * The editor fills with the active theme's accent; a
- * standalone exported file has no theme, so it gets the brand default.
- * Checked task TEXT dims and strikes through exactly as in the editor -
- * on an inner span only, so a nested sub-list under a checked task does
- * not inherit the strike (the editor scopes it the same way).
- * Spec: docs/internal/design-decisions.md (brand accent)
+ * The editor's checkbox as inline styles for export and the burn viewer,
+ * centered on the first line via 1lh; the fill is the brand accent (a standalone
+ * file has no theme). Checked text dims on an inner span, so a sub-list keeps no strike.
  */
 const TASK_CHECK_SVG =
   "url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><path d=%22M3.5 8.5l3 3 6-7%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>')";
@@ -76,14 +67,10 @@ export function taskTextHtml(checked: boolean, body: string, subHtml: string): s
 }
 
 /**
- * Re-render an aligned task list into the same inline-styled markup the
- * markdown path produces for `- [ ] item`.
- *
- * A task list with an aligned item is stored as one HTML block (see
- * TaskListWithMarkdown in editorTasks.ts). Passing that through raw
- * would export a checklist that only looks right with the app's own CSS
- * loaded - a bullet, a checkbox and the text on separate lines. Returns
- * null for any other list, which then takes the ordinary path.
+ * Re-render an aligned task list into the inline-styled markup the markdown
+ * path produces for `- [ ] item`. An aligned list is stored as one HTML block
+ * (TaskListWithMarkdown in editorTasks.ts); exported raw it needs the app's
+ * CSS to look right. Returns null for any other list.
  */
 export function renderTaskListHtml(block: string): string | null {
   const doc = new DOMParser().parseFromString(`<body>${block}</body>`, 'text/html');

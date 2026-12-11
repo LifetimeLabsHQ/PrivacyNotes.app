@@ -1,9 +1,7 @@
 /**
  * Dynamic registration for the inline autofill content script.
  * Registered only when the browser is connected with logins AND
- * `prefs.inlineMenu !== 'off'`, so idle browsers or users who opt out pay
- * zero JS/DOM cost on web pages.
- * Spec: docs/internal/specs/inline-autofill-menu.md (section 3.1, decision E18)
+ * `prefs.inlineMenu !== 'off'`, so idle or opted-out browsers pay no page cost.
  */
 import { browser } from 'wxt/browser';
 import { clippable } from './clipping';

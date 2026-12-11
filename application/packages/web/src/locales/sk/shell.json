@@ -197,7 +197,6 @@
     "feedback": "Spätná väzba",
     "import": "Import",
     "downloads": "Na stiahnutie",
-    "rate": "Ohodnotiť",
     "markdown": "Markdown",
     "markdownTip": "Nešifrované",
     "bookmarks": "Záložky",
@@ -335,6 +334,8 @@
     "aboveList": "Nad zoznamom",
     "chipIcon": "Ikona",
     "chipLongPreview": "Dlhý náhľad",
+    "chipCover": "Obálka",
+    "chipLargeCover": "Veľká obálka",
     "chipSize": "Veľkosť súboru",
     "chipTags": "Priečinok a značky",
     "chipStatus": "Ikony stavu",
@@ -1324,7 +1325,8 @@
     "chipJson": "JSON von",
     "chipMcp": "MCP pre AI aplikácie",
     "factAddTitle": "Iba pridávanie",
-    "factAddSub": "Príkaz nemôže otvoriť, zmeniť ani odstrániť tvoje poznámky",
+    "factCloudAddTitle": "Cloudová schránka iba na pridávanie",
+    "factAddSub": "Na čítanie alebo úpravy zapni nižšie „Lokálny prístup“",
     "factEncTitle": "Šifrované na tvojom počítači",
     "factEncSub": "Ako každá poznámka v tvojom trezore",
     "tagline": "Z tvojho terminálu na každé zariadenie",
@@ -1334,7 +1336,12 @@
     "stepSave": "Ulož svoju prvú poznámku",
     "mcpTitle": "Používaj ho z AI aplikácie",
     "mcpGuide": "Návod na nastavenie MCP",
-    "mcpHint": "Pridaj toto medzi servery MCP v AI aplikácii. Potom bude môcť ukladať poznámky z ľubovoľného chatu, cez to isté pripojenie.",
+    "mcpHint": "Pridaj toto medzi servery MCP v AI aplikácii, aby mohla ukladať poznámky, alebo ich aj čítať a spravovať, keď je zapnutý „Lokálny prístup“.",
+    "aiSetupTitle": "Nevieš, ako začať? Nechaj to nastaviť svoju AI.",
+    "aiSetupSub": "Skopíruj túto výzvu a vlož ju do svojej AI aplikácie alebo AI agenta na programovanie. Prečíta si našu dokumentáciu a prevedie ťa každým krokom - alebo to nastaví za teba.",
+    "aiSetupCopy": "Kopírovať výzvu na nastavenie",
+    "aiSetupPreview": "Zobraziť náhľad výzvy",
+    "aiSetupPrivacy": "Neobsahuje ID účtu, názvy priečinkov ani osobné cesty",
     "statusConnected_one": "{{count}} pripojený počítač",
     "statusConnected_few": "{{count}} pripojené počítače",
     "statusConnected_other": "{{count}} pripojených počítačov",
@@ -1598,6 +1605,10 @@
       },
       "storage": {
         "help": "Kruh tvojho šifrovaného úložiska s prepočítaním"
+      },
+      "vaultScore": {
+        "name": "Skóre trezora",
+        "help": "Aké silné sú tvoje uložené heslá, zo 100"
       }
     },
     "empty": {
@@ -1619,6 +1630,12 @@
       "birthdays": "V nasledujúcich 30 dňoch žiadne narodeniny",
       "tracker": "Zatiaľ nič zaznamenané",
       "milestone": "Všetky míľniky dosiahnuté"
+    },
+    "vaultScore": {
+      "empty": "Zatiaľ žiadne uložené heslá",
+      "leaked": "Uniknuté",
+      "reused": "Opakované",
+      "aria": "Skóre trezora {{score}} zo 100. Otvoriť Trezor"
     }
   }
 }

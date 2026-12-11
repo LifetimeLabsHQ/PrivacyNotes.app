@@ -1,25 +1,7 @@
 /**
- * The community themes: themes people sent in through the theme form in the
- * Themes category of the public repository's Discussions. The app's galleries ship the list as it is at
- * build time, and privacynotes.app/themes shows it with each credit, so a
- * theme newer than an install still reaches it through Copy code and Paste
- * theme code. The team's own themes are in teamThemes.ts.
- *
- * An entry is a permanent id (twelve lower-case letters and digits) and a
- * theme code as the app copies it, which ends in `by=` and the GitHub
- * username of the person who made it, from their submission. The code
- * carries the credit, so it stays with the theme in the app. The team reviews each one and may adjust a color
- * before it lands here; `pnpm theme:check "<code>"` prints every check and a
- * fixed code. The build refuses an entry whose code does not parse or fails a
- * check, that credits nobody, or whose id another entry has, here or in the
- * team list, or whose name another theme of the same mode has.
- *
- * A credit carries the username the person gave in a public issue, with
- * their consent in that form to show it in the app and on the page, and
- * nothing else about them.
- *
- * Import-free: themes-page.ts loads this file on its own.
- * Spec: docs/contrib/color-themes.md (section 6)
+ * Themes people sent in through the public repository's theme form; the build
+ * ships the list. An entry is a permanent id and a theme code ending in
+ * `by=<GitHub username>`, the credit. Import-free: themes-page.ts loads it alone.
  */
 export interface CommunityTheme {
   id: string;
@@ -34,7 +16,7 @@ export interface CommunityTheme {
   /** What the author wrote about the theme in the form's "Anything we should
    *  know" field, rewritten into the house pattern (inspiration, colon,
    *  colors) with the same content: plain text on one line, at most 240
-   *  characters (docs/contrib/community-themes.md, section 3). /themes shows it on
+   *  characters. /themes shows it on
    *  the card and in the viewer; the app does not show it. */
   description?: string;
 }
@@ -44,6 +26,18 @@ export interface CommunityTheme {
 export const THEME_DISCUSSIONS_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/discussions';
 
 export const COMMUNITY_THEMES: CommunityTheme[] = [
+  { id: 'hhm000000000', code: 'pn1:HHM:15224A,0D1636,364E94,EDF2FF,99ACDB,66A8FF:list=111C40,well=0A112B,hover=FFB84D,fill=2647A8,fillhover=1D3785,danger=FF707A,warning=FFB84D,success=5CE0A8,by=privacytoolsIO', added: '2026-12-08', discussion: 1210, description: "Better Call Saul: Hamlin, Hamlin & McGill Hamlindigo royal blue surfaces, crisp platinum-suit text, and amber tie hover." },
+  { id: 'bettercallno', code: 'pn1:Better Call Notes:FCF4EE,F3CFC8,DDA69C,26171C,6B4A52,184E9E:list=F8E6DF,well=F3DDD5,hover=9C1930,fill=184E9E,fillhover=123E7E,danger=B61D2C,warning=854B00,success=1B6A45,by=privacytoolsIO', added: '2026-12-08', discussion: 1209, description: "Better Call Saul: Albuquerque sandstone paper, Saul pastel coral suit sidebar, courtroom cobalt buttons, and billboard crimson hover." },
+  { id: 'breakingbad0', code: 'pn1:Breaking Bad:102018,09140E,234235,E6F4EC,85A898,38C9FF:list=0C1A13,well=07110C,hover=F5CC36,fill=096E9E,fillhover=07577E,danger=FF6B6B,warning=F5CC36,success=4EE08A,by=privacytoolsIO', added: '2026-12-08', discussion: 1208, description: "Breaking Bad: Heisenberg superlab chemical-green slate, crystal Blue Sky cyan accent, and hazmat-yellow hover." },
+  { id: 'thegentlemen', code: 'pn1:The Gentlemen:0E261C,2E0E17,572630,F2ECE2,B8ABA0,F0BC4E:list=1C1A1A,well=091A13,hover=66DE9D,fill=8F1D2C,fillhover=731622,danger=FF7272,warning=F0BC4E,success=66DE9D,by=privacytoolsIO', added: '2026-12-08', discussion: 1207, description: "Guy Ritchie, The Gentlemen: Savile Row British Racing Green, Chesterfield oxblood sidebar, cognac brass gold, and emerald baize hover." },
+  { id: 'backrooms000', code: 'pn1:Backrooms:F2EED4,DCD18E,B5AA68,1D1C14,575338,2B291C:list=E7DFAD,well=E0D7A0,hover=8D1B14,fill=2B291C,fillhover=1D1C14,danger=A61C1C,warning=6E5200,success=215E34,by=privacytoolsIO', added: '2026-12-08', discussion: 1206, description: "The Backrooms: humming fluorescent mono-yellow wallpaper, damp carpet list, shadow-doorway charcoal buttons, and VHS red hover." },
+  { id: 'darkside0000', code: 'pn1:Dark Side:0E0E14,07070C,462B6E,F4F5FA,A6A3BA,E06EFF:list=0B0B10,well=050508,hover=4CE8FF,fill=6E2CB8,fillhover=562094,danger=FF6B7A,warning=F5CC47,success=5CE89A,by=privacytoolsIO', added: '2026-12-08', discussion: 1205, description: "Pink Floyd: matte vinyl record charcoal, pitch sleeve sidebar, refracted prism violet-magenta accent, and electric cyan beam hover." },
+  { id: 'dune00000000', code: 'pn1:Dune:FAF1E6,E8C5A0,C99563,2D190C,6E482E,085896:list=F2DFC9,well=ECD3B6,hover=7C3207,fill=0960A3,fillhover=074C82,danger=A81D22,warning=814800,success=1A623D,by=privacytoolsIO', added: '2026-12-08', discussion: 1204, description: "Dune, Arrakis: sun-bleached desert sand paper, warm spice-dune sidebar, glowing Fremen Eyes of Ibad blue, and cinnamon hover." },
+  { id: 'gotham000000', code: 'pn1:Gotham:18151F,292238,5C4E7D,F5F2FA,ABA2BD,FFD426:list=201B2B,well=100E17,hover=66F075,fill=6635B8,fillhover=502794,danger=FF6B7A,warning=FFD426,success=66F075,by=privacytoolsIO', added: '2026-12-08', discussion: 1203, description: "Batman 1989: gothic gargoyle slate-plum surfaces, glowing Bat-Signal yellow accent, purple buttons, and Joker venom-green hover." },
+  { id: 'hallownest00', code: 'pn1:Hallownest:0D111C,162138,374B73,ECF2FF,93A4C4,D6E4FF:list=11192B,well=080B12,hover=FF9F54,fill=2C4D8C,fillhover=213B6E,danger=FF707A,warning=FF9847,success=66DEAE,by=privacytoolsIO', added: '2026-12-08', discussion: 1202, description: "Hollow Knight: Void abyss indigo, City of Tears rain-blue sidebar, Pale Nail silver-white accent, and Infection orange hover." },
+  { id: 'feelgoodinc0', code: 'pn1:Feel Good Inc.:FAF6EE,BCCEF2,7C9AD4,182033,495876,A22C16:list=DEE7F5,well=CFE0F2,hover=165430,fill=B03018,fillhover=8C2410,danger=AC1B22,warning=7D4900,success=1A6338,by=privacytoolsIO', added: '2026-12-08', discussion: 1200, description: "Gorillaz, Feel Good Inc.: sunlit floating-windmill cloud cream, sky-periwinkle sidebar, windmill terracotta red, and hilltop green hover." },
+  { id: 'terracotta00', code: 'pn1:Terracotta:FBF5EE,F2C7AF,C97F59,291810,6E4B3A,206132:list=F7DFD0,well=F4D2BE,hover=882E10,fill=A63A14,fillhover=852C0D,danger=AE1C22,warning=7D4900,success=206132,by=privacytoolsIO', added: '2026-12-08', discussion: 1199, description: "Tuscan villa: warm lime-plaster paper, kiln-baked terracotta clay sidebar, olive-grove green links, and burnt sienna buttons." },
+  { id: 'bauhaus19190', code: 'pn1:Bauhaus 1919:FAF7EE,E8DFC5,2E5FA8,141821,4B5466,BD1F1A:list=F2ECD9,well=EAE2CB,hover=13489E,fill=13489E,fillhover=0D387D,danger=BD1F1A,warning=7D5200,success=1B633C,by=privacytoolsIO', added: '2026-12-08', discussion: 1198, description: "Bauhaus Dessau 1919: drafting-board ivory paper, warm sand sidebar, cobalt blueprint borders, and Kandinsky vermilion red accents." },
   { id: 'dracula00000', code: 'pn1:Dracula:1C1C1C,21222C,44475A,F8F8F2,BFC3D9,BD93F9:list=1C1C1C,well=343746,hover=FFA0D7,fill=8668B1,fillhover=8864C0,danger=FF7575,warning=F1FA8C,success=50FA7B,by=hall9989', added: '2026-12-03', discussion: 1115, description: "Dracula: near-black and deep charcoal surfaces with muted blue-gray borders, vibrant purple accents, soft pink highlights, and crisp off-white text." },
   { id: 'carboncyan00', code: 'pn1:Carbon Cyan:0B0D10,15191F,2A313A,E8ECEF,868D94,0AC8DC:logo=original,by=AstroByteOne', added: '2026-12-01', discussion: 1024, description: "Harmonic neon cyan on deep carbon black and dark slate, with crisp contrast and the original brand colors." },
   { id: 'deloreandmc1', code: 'pn1:DeLorean DMC-12:F3F6F9,CFD8E2,429AC4,11161D,465363,006394:list=E6EBF1,well=DCE3EB,hover=9B230D,fill=C73216,fillhover=A62811,danger=B51D23,warning=874A00,success=0E6B3C,by=privacytoolsIO', added: '2026-11-29', discussion: 1023, description: "Back to the Future: brushed stainless-steel DeLorean panels with glowing cyan flux coils and 88 MPH speedometer red-orange." },

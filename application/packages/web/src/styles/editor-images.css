@@ -1,0 +1,733 @@
+@layer editor {
+  .pn-image-node {
+    /* ---------------------------------------------------------------
+     * Image node - container + floating toolbar + optional caption.
+     * The toolbar rests on .pn-image-frame (the photo itself) so it
+     * never overlaps the caption below.
+     * --------------------------------------------------------------- */
+    margin: 0.5em 0;
+    &.pn-image-has-caption {
+      margin-bottom: 0.75em;
+    }
+    /* In a note nobody can edit, a click on a picture opens the viewer
+       (EncryptedImage.tsx, handleSelect). Read off the live attribute, so a
+       note locked while open changes cursor without a re-render. */
+    .ProseMirror:is([contenteditable='false'], [data-pn-ro-select='1']) & img {
+      cursor: zoom-in;
+    }
+  }
+}
+
+@layer editor {
+  .pn-image-container {
+    display: block;
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    /* Block display kills the inline baseline gap below <img> so the
+       toolbar sits flush against the image bottom. Also zero out the
+       Tailwind Typography img margins (2em top+bottom by default)
+       because spacing is handled by the outer .pn-image-node wrapper. */
+    & img {
+      display: block;
+      margin: 0;
+      /* width:auto + height:auto lets the browser's replaced-element
+         constraint resolver keep the aspect ratio when EITHER max-width
+         or max-height binds. An explicit width:100% would lock the width
+         so the max-height clamp could only squash the height - stretching
+         the image (a square rendered as a wide rectangle). The frame
+         carries the 25/50/75/100% size preset, so max-width still scales
+         the image to the chosen column width. */
+      width: auto;
+      max-width: 100%;
+      /* Cap height so a tall (portrait) image can't grow past the visible
+         viewport and slide under fixed mobile browser chrome. With width:auto
+         the clamp shrinks BOTH dimensions proportionally, preserving the
+         ratio. Fix: GitHub image-overflows-viewport report.
+
+         The cap reads --pn-stable-vh (useKeyboardOpen.ts), the viewport
+         height with no keyboard in the way, and NOT a viewport unit. Android
+         resizes the layout viewport when the keyboard opens, so every unit
+         including svh shrinks with it, and the clamp re-ran mid-sentence: a
+         portrait photo the reader had set to full width redrew at about two
+         thirds the moment they started typing, then jumped back on dismiss.
+         The cap is about the screen a picture is read on, not about how much
+         room is left over the keyboard. The fallback is the old value, for a
+         viewport with no visualViewport API to measure. */
+      height: auto;
+      max-height: 70vh;
+      max-height: calc(var(--pn-stable-vh, 100svh) * 0.7);
+    }
+  }
+
+  .pn-image-frame {
+    position: relative;
+    /* Hug the image: shrink to the rendered image width (which may be
+       narrower than the size preset when the max-height cap shrinks a
+       tall/square image) so the selection ring and toolbar match the
+       image edges instead of leaving empty space. The size preset is
+       applied as max-width via inline style, so the frame never exceeds
+       the chosen column fraction. */
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 8px;
+    line-height: 0;
+    transition: max-width 0.15s ease;
+  }
+
+  .pn-image-link-badge-wrap {
+    position: absolute;
+    top: 6px;
+    inset-inline-start: 6px;
+    z-index: 11;
+    line-height: 1;
+    /* A right-aligned picture moves its resize handle to the left corner, so
+       the link button shifts to the right corner to stay clear of it. */
+    &.pn-image-link-badge-right {
+      inset-inline-start: auto;
+      right: 6px; /* rtl-ok: matches .pn-image-resize-left */
+    }
+  }
+
+  .pn-image-link-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid rgb(var(--pn-divider));
+    background: rgb(var(--pn-track) / 0.92);
+    color: rgb(var(--pn-accent));
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
+    &:hover {
+      background: rgb(var(--pn-track));
+      border-color: rgb(var(--pn-accent) / 0.6);
+    }
+  }
+}
+
+@layer editor {
+  .ProseMirror-selectednode {
+    /* Selection ring wraps the photo frame + floating toolbar as one unit,
+       leaving the caption below clear. Inset outline so it isn't clipped by
+       the editor's overflow-x-hidden on mobile (iOS Safari) or desktop.
+       Fix: GitHub #100 */
+    &.pn-image-node .pn-image-frame {
+      outline: 2px solid rgb(var(--pn-accent));
+      outline-offset: -2px;
+    }
+  }
+
+  /* A click on a divider's line selects it (the gaps around it add a line,
+     editorAddLine.ts); the accent shows that Delete will remove it. */
+  .ProseMirror hr.ProseMirror-selectednode {
+    border-color: rgb(var(--pn-accent));
+  }
+}
+
+@layer editor {
+  /* ---------------------------------------------------------------
+   * An unfocused editor must not show an editing affordance.
+   *
+   * ProseMirror seeds the initial selection with `Selection.atStart()`.
+   * An image is a leaf with no text position before it, so a note that
+   * OPENS with an image gets a NodeSelection on that image before anyone
+   * has clicked anything: toolbar up and selection ring on, on an editor
+   * that does not even hold focus. The same state survives clicking away
+   * from a selected image.
+   *
+   * This rule hides the affordance; it does not make the affordance free.
+   * Revealing it on focus used to reflow the document under the pointer and
+   * eat the click that caused the focus - see .pn-image-toolbar below, which
+   * is why that bar no longer takes part in the layout at all.
+   *
+   * Fixed here rather than in EncryptedImage.tsx because that component
+   * is wrapped in React.memo whose comparator ends at `prev.selected ===
+   * next.selected`. Focus is not part of that comparison, so a React fix
+   * needs extra plumbing to re-render on focus and blur. The toolbar
+   * lives inside .ProseMirror, so :focus-within stays true while its own
+   * buttons are being clicked.
+   * --------------------------------------------------------------- */
+  .ProseMirror:not(:focus-within) {
+    & .pn-image-node:not(.pn-image-tapped):not(.pn-image-toolbar-focus) .pn-image-resize {
+      display: none;
+    }
+    & .pn-image-node:not(.pn-image-tapped):not(.pn-image-toolbar-focus).ProseMirror-selectednode .pn-image-frame {
+      outline: none;
+    }
+  }
+}
+
+@layer editor {
+  .pn-image-toolbar {
+    /* Two-row floating dock portaled into [data-pn-editor-root] (below sticky
+       z-10 editor chrome, above all blocks) and placed below the image/caption,
+       flipped above when tight, or viewport-pinned on tall photos. Horizontally
+       aligned to the image and clamped inside the visible editor pane so small,
+       right-aligned, or column-nested images never clip (#1159). */
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 6px;
+    border-radius: 10px;
+    background: rgb(var(--pn-track));
+    border: 1px solid rgb(var(--pn-divider));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+    user-select: none;
+    z-index: 9;
+    animation: pn-toolbar-in 0.1s ease-out;
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+    @media (max-width: 480px) {
+      padding: 4px 5px;
+      & .pn-image-toolbar-divider,
+      & .pn-image-toolbar-btn-text {
+        display: none;
+      }
+      & .pn-image-toolbar-row-layout {
+        flex-wrap: nowrap;
+        gap: 4px;
+      }
+      & .pn-image-toolbar-row-actions {
+        justify-content: space-between;
+      }
+      & .pn-image-toolbar-sizes {
+        gap: 1px;
+      }
+      & .pn-image-toolbar-size {
+        min-width: 26px;
+        min-height: 40px;
+        padding: 0 5px;
+      }
+      & .pn-image-toolbar-width {
+        gap: 2px;
+        & input {
+          width: 2.75rem;
+          min-height: 40px;
+        }
+      }
+      & .pn-image-toolbar-align {
+        gap: 1px;
+        & button {
+          min-width: 36px;
+          min-height: 40px;
+        }
+      }
+      & .pn-image-toolbar-row-actions button,
+      & .pn-image-toolbar-btn {
+        min-width: 40px;
+        min-height: 40px;
+      }
+      & .pn-image-toolbar-btn {
+        padding: 0;
+      }
+    }
+  }
+
+  .pn-image-toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+
+  .pn-image-toolbar-row-layout {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .pn-image-toolbar-row-divider {
+    height: 1px;
+    background: rgb(var(--pn-divider));
+    margin: 1px 2px;
+  }
+
+  .pn-image-toolbar-sizes,
+  .pn-image-toolbar-align {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+}
+
+@layer editor {
+  /* The percent field after the presets (EncryptedImage.tsx, WidthField). */
+  .pn-image-toolbar-width {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--fs-small);
+    color: rgb(var(--pn-text-muted));
+    /* No spin arrows: they covered the digits, and the presets and the
+       keyboard arrows already step the value. */
+    & input {
+      width: 3.25rem;
+      height: 32px;
+      padding: 0 4px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      appearance: textfield;
+      -moz-appearance: textfield;
+      @media (hover: none) {
+        min-height: 40px;
+      }
+    }
+    & input::-webkit-inner-spin-button,
+    & input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  }
+}
+
+@layer editor {
+  /* The corner handle that resizes a selected picture, at the top corner so
+     it never sits under the size bar on the bottom edge. It takes the whole
+     press: touch-action keeps a finger drag from scrolling the note. */
+  .pn-image-resize {
+    position: absolute;
+    top: 4px;
+    inset-inline-end: 4px;
+    z-index: 11;
+    /* A picture aligned right keeps its right edge; the handle moves to the
+       left one. rtl-ok: alignment is the stored physical value, as the
+       auto margins in EncryptedImage.tsx are. */
+    &.pn-image-resize-left {
+      inset-inline-end: auto;
+      left: 4px; /* rtl-ok: see above */
+    }
+  }
+  /* The plate of every corner resize handle: a picture's, a Home card's.
+     Phosphor `Notches` on it points at the bottom end corner as drawn; a
+     handle in another corner turns the glyph to point at its own. */
+  .pn-resize-plate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid rgb(var(--pn-divider));
+    background: rgb(var(--pn-track));
+    color: rgb(var(--pn-text-muted));
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    &:hover {
+      color: rgb(var(--pn-text));
+    }
+    /* A larger target for a finger, with the same glyph. */
+    @media (pointer: coarse) {
+      width: 36px;
+      height: 36px;
+    }
+  }
+  .pn-image-resize-button {
+    cursor: nesw-resize;
+    /* The glyph's notches point at the corner the handle sits in. */
+    & svg {
+      transform: scaleY(-1);
+    }
+    &:dir(rtl),
+    .pn-image-resize-left & {
+      cursor: nwse-resize;
+      & svg {
+        transform: scale(-1, -1);
+      }
+    }
+  }
+
+  /* The percent while the handle drags, beside the handle. */
+  .pn-image-resize-value {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 40px;
+    z-index: 11;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgb(var(--pn-track));
+    border: 1px solid rgb(var(--pn-divider));
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--pn-text));
+    pointer-events: none;
+    &.pn-image-resize-left {
+      inset-inline-end: auto;
+      left: 40px; /* rtl-ok: see .pn-image-resize-left */
+    }
+    @media (pointer: coarse) {
+      top: 12px;
+      inset-inline-end: 48px;
+      &.pn-image-resize-left {
+        left: 48px; /* rtl-ok: see .pn-image-resize-left */
+      }
+    }
+  }
+
+  /* The width follows the pointer with no easing while the handle drags. */
+  .pn-image-frame.pn-image-resizing {
+    transition: none;
+  }
+
+  /* A map's corner handle in a note (PlaceMapNode.tsx): the bottom end
+     corner, above the credit line. Shown on hover and while the map is
+     selected; always on a touch screen, which has no hover. */
+  .pn-map-resize {
+    position: absolute;
+    bottom: 24px;
+    inset-inline-end: 6px;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 120ms;
+    .pn-place-map:hover &,
+    .pn-place-map.ProseMirror-selectednode &,
+    .pn-place-map:focus-within & {
+      opacity: 1;
+    }
+    @media (pointer: coarse) {
+      opacity: 1;
+    }
+  }
+  /* The width while the handle drags, beside it. */
+  .pn-map-resize-value {
+    position: absolute;
+    bottom: 28px;
+    inset-inline-end: 44px;
+    z-index: 2;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgb(var(--pn-track));
+    border: 1px solid rgb(var(--pn-divider));
+    font-size: var(--fs-small);
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--pn-text));
+    pointer-events: none;
+  }
+}
+
+@layer editor {
+  .pn-image-toolbar-size {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    min-width: 28px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    color: rgb(var(--pn-text-muted));
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    line-height: 1;
+    &:hover {
+      background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+    @media (hover: none) {
+      min-height: 40px;
+      min-width: 30px;
+    }
+  }
+}
+
+@layer editor {
+  .active {
+    &.pn-image-toolbar-size {
+      background: rgb(var(--pn-accent-fill));
+      color: white;
+    }
+    :root:not(.dark) &.pn-image-toolbar-size {
+      background: rgb(var(--pn-accent-fill));
+      color: white;
+    }
+  }
+}
+
+@layer editor {
+  .pn-image-toolbar-divider {
+    width: 1px;
+    height: 16px;
+    background: rgb(var(--pn-divider));
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
+
+  .pn-image-toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: rgb(var(--pn-text-muted));
+    font-size: var(--fs-small);
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    &:hover {
+      background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+    &.active {
+      background: rgb(var(--pn-accent) / 0.14);
+      color: rgb(var(--pn-accent));
+    }
+    @media (hover: none) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+
+  /* Image caption (#969): matches the rendered photo width (--pn-frame-w) on
+     normal/wide photos, and expands up to a 360px floor (capped at 100% of the
+     note column) on small images so captions never wrap into a tall narrow
+     column. Start-aligned (left in LTR) by default; user can switch to center
+     or right inside the caption editor bar. */
+  .pn-image-caption,
+  .pn-image-caption-editor {
+    width: max(var(--pn-frame-w, var(--pn-img-w, 100%)), min(360px, 100%));
+    max-width: 100%;
+    margin-top: 6px;
+  }
+
+  .pn-image-caption {
+    margin-bottom: 0;
+    text-align: start;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: rgb(var(--pn-text-muted));
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    border-radius: 5px;
+    padding: 2px 3px;
+    &.pn-image-caption-editable {
+      cursor: text;
+      &:hover {
+        background: rgb(var(--pn-text) / 0.05);
+        color: rgb(var(--pn-text));
+      }
+    }
+  }
+
+  .pn-image-caption-editor {
+    background: rgb(var(--pn-surface-2));
+    border: 1px solid rgb(var(--pn-accent));
+    border-radius: 8px;
+  }
+
+  .pn-image-caption-field {
+    position: relative;
+    width: 100%;
+  }
+
+  .pn-image-caption-input {
+    display: block;
+    width: 100%;
+    text-align: start;
+    font-family: inherit;
+    font-size: var(--fs-small);
+    line-height: 1.45;
+    color: rgb(var(--pn-text));
+    background: transparent;
+    border: none;
+    border-radius: 7px 7px 0 0;
+    padding: 7px 10px;
+    resize: none;
+    outline: none;
+    overflow: hidden;
+    &.has-clear {
+      padding-inline: 10px 32px;
+    }
+    &.is-centered {
+      padding-inline: 32px;
+    }
+    &::placeholder {
+      color: rgb(var(--pn-text-muted));
+    }
+  }
+
+  .pn-image-caption-clear {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: rgb(var(--pn-text-muted));
+    cursor: pointer;
+    &:hover {
+      background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+  }
+
+  .pn-image-caption-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 6px;
+    border-top: 1px solid rgb(var(--pn-divider));
+    background: rgb(var(--pn-track) / 0.65);
+    border-radius: 0 0 7px 7px;
+  }
+
+  .pn-image-caption-align {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .pn-image-caption-align-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: rgb(var(--pn-text-muted));
+    cursor: pointer;
+    &:hover {
+      background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+    &.active {
+      background: rgb(var(--pn-accent) / 0.14);
+      color: rgb(var(--pn-accent));
+    }
+  }
+
+  .pn-image-caption-hint {
+    font-size: var(--fs-meta);
+    color: rgb(var(--pn-text-muted));
+    user-select: none;
+    @media (pointer: coarse), (max-width: 480px) {
+      display: none;
+    }
+  }
+}
+
+@layer editor {
+  /* ---------------------------------------------------------------
+   * The note's cover (image/CoverFrame.tsx): the first picture, drawn
+   * edge to edge across the pane, under the toolbar. The node keeps an
+   * empty space in the text and the picture is drawn over it from the
+   * editor root, because nothing inside .ProseMirror can reach past its
+   * sides (overflow-x: auto, GitHub #95).
+   * --------------------------------------------------------------- */
+  .pn-image-node.pn-image-cover {
+    margin: 0 0 1.25em;
+    /* The banner's height reads the text column's width (cqi). */
+    & .pn-image-container {
+      container-type: inline-size;
+    }
+  }
+  /* The cover starts the note: the gap above it clears the corner pills, as
+     the gap above any box that opens a note does (pn-top-line-pad in
+     editor-core.css), without the "Add a line at the top" zone, which would
+     take the cover's place. */
+  .ProseMirror:has(> .node-image:first-child .pn-cover) {
+    padding-top: max(32px, calc(var(--pn-pills-clear, 0px) + 8px));
+    &::before {
+      height: max(0px, calc(var(--pn-outline-fh, 0px) - var(--pn-pills-clear, 0px)));
+    }
+  }
+  .pn-cover {
+    position: relative;
+    height: clamp(120px, 26cqi, 260px);
+    overflow: hidden;
+    line-height: 0;
+    border-radius: 8px;
+    background: rgb(var(--pn-track));
+    user-select: none;
+    & > img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+    &[data-editable] > img {
+      cursor: default;
+    }
+    /* The Reposition step (CoverFrame.tsx): the picture takes the drag, a
+       finger's too, and nothing else on the page does. */
+    &.pn-cover--positioning > img {
+      cursor: grab;
+      touch-action: none;
+    }
+    &.pn-cover--moving > img {
+      cursor: grabbing;
+    }
+    &.pn-cover--positioning {
+      outline: 2px solid rgb(var(--pn-accent));
+      outline-offset: -2px;
+    }
+    &.pn-cover--on {
+      outline: 2px solid rgb(var(--pn-accent));
+      outline-offset: -2px;
+    }
+  }
+  .pn-cover-tools {
+    position: absolute;
+    inset-inline-end: 10px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: rgb(var(--pn-track));
+    border: 1px solid rgb(var(--pn-divider));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+    line-height: normal;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .pn-cover:hover .pn-cover-tools,
+  .pn-cover--on .pn-cover-tools,
+  .pn-cover--positioning .pn-cover-tools,
+  .pn-cover-tools:focus-within {
+    opacity: 1;
+  }
+  .pn-cover--moving .pn-cover-tools {
+    opacity: 0;
+  }
+  /* A touch screen has no hover: the tools come with the selection. */
+  @media (hover: none) {
+    .pn-cover:not(.pn-cover--on, .pn-cover--positioning) .pn-cover-tools {
+      display: none;
+    }
+  }
+  /* What the Reposition step asks for, over the middle of the picture. */
+  .pn-cover-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%; /* rtl-ok: centered both ways */
+    transform: translate(-50%, -50%);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(var(--pn-text) / 0.78);
+    color: rgb(var(--pn-surface-2));
+    line-height: normal;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}

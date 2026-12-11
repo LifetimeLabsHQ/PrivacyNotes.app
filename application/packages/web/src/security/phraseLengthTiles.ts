@@ -5,11 +5,9 @@ import type { CompareTile } from '../ui';
 export type PhraseWordCount = 12 | 24;
 
 /**
- * The 12 and 24 word tiles, the one source of their words for every screen
- * that offers the choice: the Phrase tab, onboarding and the OAuth sign-up.
- * Both rows ("To write down" and "Security") stay the same everywhere; when
- * `current` is passed (Settings), the active length gets the "Current" badge.
- * Spec: docs/internal/plans/phrase-change.md (sections 2.1 and 2.2)
+ * The 12 and 24 word tiles, one source for every screen that offers the
+ * choice, so their words stay the same everywhere. With `current`
+ * (Settings), the active length gets the "Current" badge.
  */
 export function usePhraseLengthTiles(opts: { current?: PhraseWordCount | null } = {}): CompareTile<'12' | '24'>[] {
   const { t } = useTranslation('security');

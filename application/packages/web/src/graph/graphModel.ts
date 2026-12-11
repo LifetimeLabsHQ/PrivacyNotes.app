@@ -1,11 +1,7 @@
 /**
- * Pure data models, privacy filtering, contact town matching, Explore inbox
- * builder, and layout storage for the Graph and Places workspace (#177).
- *
- * Every function here is pure (apart from the bounded localStorage layout store)
- * and makes zero network or database calls.
- *
- * Spec: docs/internal/specs/graph-view.md (sections 3, 4.1)
+ * Data models, privacy filtering, contact town matching, Explore inbox builder
+ * and layout storage for the Graph and Places workspace. Pure apart from the
+ * bounded localStorage layout store; no network or database calls.
  */
 
 import type { LocalNote } from '../db';
@@ -249,11 +245,8 @@ export interface SavedNodePosition {
 
 export type SavedGraphLayout = Record<string, SavedNodePosition>;
 
-// Spec: docs/internal/specs/graph-view.md (section 3)
 export const GRAPH_LAYOUT_STORAGE_KEY = 'privacynotes.graph.layout';
-// Spec: docs/internal/specs/graph-view.md (section 3)
 const MAX_SAVED_LAYOUT_ENTRIES = 3000;
-// Spec: docs/internal/specs/graph-view.md (section 3)
 const LAYOUT_UUID_KEY_RE = /^[0-9a-f]{8}-[0-9a-f-]{9,60}$/i;
 
 function activeLayoutStorageKey(): string {
@@ -345,8 +338,6 @@ export function clearSavedGraphLayout(): void {
 // Shared privacy and item helpers
 // ------------------------------------------------------------------
 
-// Spec: docs/internal/specs/graph-view.md (section 3)
-// Spec: docs/contrib/personas.md (section 9.4)
 const EXCLUDED_VAULT_TYPES = new Set<string>(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 
 const KIND_BY_NOTE_TYPE: Record<string, GraphNodeKind> = {
@@ -509,7 +500,6 @@ const MAX_INBOX_HUBS = 20;
 /**
  * Build the filtered graph nodes, edges, time bounds, and protected-incoming
  * count from live vault state in a single pass.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
  */
 export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
   const { notes, linkIndex, isNoteLocked, itemStyles, folders, suggestedEdges = [], filters } = input;
@@ -752,7 +742,7 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
       }
       frontier = next;
     }
-    for (const id of [...displayNodes.keys()]) {
+    for (const id of displayNodes.keys()) {
       if (!visited.has(id)) displayNodes.delete(id);
     }
     displayEdges = displayEdges.filter((e) => visited.has(e.source) && visited.has(e.target));
@@ -761,10 +751,10 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
   // Search filter.
   if (filters.searchQuery.trim()) {
     const matches = queryMatchesFields(filters.searchQuery);
-    for (const [id, node] of [...displayNodes]) {
-      const hit = matches([node.title, node.snippet, ...node.tags]);
-      if (!hit) displayNodes.delete(id);
-    }
+    const hit = (n?: GraphNode) => !!n && matches([n.title, n.snippet, ...n.tags]);
+    // A folder hub stays when an item collapsed into it matches the search.
+    const matchedHubs = new Set([...collapsedTo].filter(([member]) => hit(realNodes.get(member))).map(([, hub]) => hub));
+    for (const [id, node] of displayNodes) if (!matchedHubs.has(id) && !hit(node)) displayNodes.delete(id);
     displayEdges = displayEdges.filter((e) => displayNodes.has(e.source) && displayNodes.has(e.target));
   }
 
@@ -773,7 +763,7 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
 
   // Orphan filter: hide nodes with zero link degree (except the active focus node).
   if (!filters.showOrphans) {
-    for (const [id, node] of [...displayNodes]) {
+    for (const [id, node] of displayNodes) {
       if (node.degree === 0 && id !== resolvedFocusId) displayNodes.delete(id);
     }
     displayEdges = displayEdges.filter((e) => displayNodes.has(e.source) && displayNodes.has(e.target));
@@ -792,7 +782,6 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
  * Build the Explore inbox lists (Suggested bridges, Missing note-links,
  * Unconnected items, and Top hubs) across all eligible items, independent of
  * Graph canvas toggles and chronological replay bounds.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
  */
 export function buildExploreInbox(input: BuildExploreInboxInput): GraphInbox {
   const { notes, linkIndex, isNoteLocked, itemStyles, suggestedEdges = [] } = input;
@@ -968,7 +957,6 @@ function reasonToWhyData(reason: RelatedReason, titleOf: (id: string) => string)
  * Collect up to 36 top deduplicated suggested bridges across up to 60 of the
  * most-connected and most-recent eligible markdown notes using the in-memory
  * related-notes index (and optional offline meaning vectors).
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
  */
 export function computeGraphSuggestions(
   notes: readonly LocalNote[],
@@ -1073,7 +1061,6 @@ export function computeGraphSuggestions(
  * Build the compact 1-hop or 2-hop neighborhood around `centerId`, including
  * incoming links, outgoing links, hop-1 missing targets, and hop-1 suggested
  * connections for the center note.
- * Spec: docs/internal/specs/graph-view.md (section 4.5)
  */
 export function buildLocalGraph(
   centerId: string,
@@ -1222,7 +1209,6 @@ function allowedByPlacesFilter(kind: PlacePinKind, filters: PlacesFilterState): 
  * Resolve every visible item with a place (exact `trackers.location` or offline
  * town-matched contact address) plus contacts with an address that did not
  * match any row in the loaded `placeRows`.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
  */
 export function resolvePlacedItems(
   notes: readonly LocalNote[],

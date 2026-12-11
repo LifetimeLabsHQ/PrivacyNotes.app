@@ -1,13 +1,7 @@
-/**
- * Cryptographic wire formats for Phone Autofill & Passkeys (iOS & Android).
- *
- * Shared by the web app (`phoneFillCopy.ts`, `useFillOutbox.ts`) and the
- * cross-platform KAT generator (`tools/crypto-kat.mjs` -> `tests/fixtures/phone-fill-kat.json`).
- * Native Swift (`ios-autofill/Core`) and Kotlin (`plugins/phone-autofill/android`)
- * pin their implementations byte-for-byte against that fixture.
- *
- * Spec: docs/internal/plans/mobile-password-manager.md (section 3)
- */
+/** Cryptographic wire formats for Phone Autofill & Passkeys (iOS & Android),
+ *  shared by the web app and the KAT generator (`tools/crypto-kat.mjs` ->
+ *  `tests/fixtures/phone-fill-kat.json`). Native Swift (`ios-autofill/Core`) and
+ *  Kotlin (`plugins/phone-autofill/android`) pin their code byte for byte to it. */
 
 import { gcm } from '@noble/ciphers/aes.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
@@ -22,7 +16,6 @@ export { isAndroidAppUrl };
 const utf8 = new TextEncoder();
 const utf8Decoder = new TextDecoder();
 
-// Spec: docs/internal/plans/mobile-password-manager.md (section 3.3)
 export const PHONE_FILL_MAGIC = new Uint8Array([0x50, 0x4e, 0x46, 0x43]); // "PNFC"
 export const PHONE_FILL_VERSION = 1;
 export const PHONE_FILL_PAD = 4096;
@@ -106,7 +99,6 @@ export function fillSecretWrapAad(account: string): Uint8Array {
 /**
  * Derive the JS-only subkey for `app.wrap` from `localDataKey`.
  * Raw `localDataKey` never crosses Tauri IPC into native code.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 3.1)
  */
 export function deriveFillAppSubkey(localDataKey: Uint8Array): Uint8Array {
   if (localDataKey.length !== 32) throw new Error('localDataKey must be 32 bytes');
@@ -410,7 +402,6 @@ export function canonicalJson(value: unknown): string {
  * Compute the `F`-keyed `phoneProof` authenticating a local `loginedit` outbox row.
  * Prevents a compromised sibling extension sharing `group.app.privacynotes` (such as
  * `ShareExtension`) from forging or modifying edits against existing Vault logins.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4, D7)
  */
 export function phoneLoginEditProof(
   fillKey: Uint8Array,

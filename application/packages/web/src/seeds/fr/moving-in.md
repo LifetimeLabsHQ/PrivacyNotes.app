@@ -3,7 +3,7 @@ id: 9110
 title: L'emménagement
 ---
 
-![Une rue calme la nuit. Une devanture éclairée, avec une lanterne en papier près de la porte.](/onboarding/moving-in.webp)
+![Une rue calme la nuit. Une devanture éclairée, avec une lanterne en papier près de la porte.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Tu peux faire venir quatre sortes de choses : des notes, des entrées de journal, des signets et des mots de passe.
 

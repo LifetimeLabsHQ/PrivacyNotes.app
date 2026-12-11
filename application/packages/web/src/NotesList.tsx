@@ -1,9 +1,9 @@
 import { TOUCH_TARGET } from './touchTarget';
 import { MAC_DRAG_PROPS } from './macTitlebar';
-import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
-import type { ScopedListPrefsStore, ListPrefs, ListPrefsStore } from './listPrefs';
+import type { ScopedListPrefsStore } from './listPrefs';
 import type { ContextMenuItem } from './ContextMenu';
 import { SelectionToolbar } from './SelectionToolbar';
 import { SelectionCountStrip } from './SelectionCountStrip';
@@ -14,14 +14,14 @@ import { itemDragSelection } from './NoteRow';
 import { WindowedNoteRow, WindowedNoteCard } from './WindowedNoteItem';
 import { StorageBar } from './StorageBar';
 import { HoverLabel } from './HoverLabel';
-import { OverflowTip } from './OverflowTip';
 import { TodayRow, useTodayOpen, type TodayCards } from './TodayRow';
 import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras, type DayWellnessInfo } from './JournalCalendar';
 import { EmptyState, KindPicker } from './ui';
 import { TrashReplacedCopies } from './notesView/TrashReplacedCopies';
-import { Key, CreditCard, EnvelopeSimple, Fingerprint, IdentificationCard, Lock, NotePencil, Password, Quotes, Scan, Terminal, Trash, TrashSimple, SquaresFour, Book, Shield, ShieldPlus, PushPin, FileText, FunnelSimple, Note, CheckSquare, Upload, User, WifiHigh, BookmarkSimple, Plus, Notebook, ChartBar, LockSimple, PILLAR_GLYPHS, UserCircleDashed } from './icons';
+import { Key, CreditCard, EnvelopeSimple, IdentificationCard, Password, Quotes, Scan, Terminal, TrashSimple, FunnelSimple, Upload, User, WifiHigh, ChartBar, LockSimple, PILLAR_GLYPHS, UserCircleDashed } from './icons';
+import { VaultKindChips } from './VaultKindPicker';
 import type { GeneratorTab } from './passwordGen';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, type TrackerChip } from './ListFilterChips';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip, type TrackerChip } from './ListFilterChips';
 import { ListEntryCard } from './ListEntryCard';
 import { BookmarkRowActions } from './BookmarkRowActions';
 import { ListSearchInput } from './ListSearchInput';
@@ -32,7 +32,7 @@ import { keyText } from './shortcutMatch';
 import { type CanvasFilter, type VaultFilter, type View } from './views';
 import { CANVAS_KIND_META, CANVAS_KINDS_ORDER } from './canvas/meta';
 import { ListNav } from './notesView/ListNav';
-import { ItemList, useContextTarget, useItemList } from './itemList';
+import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer, type ImportPromptKind } from './ImportPrompt';
 import { useListKeys } from './listKeys';
 import { useListGroups, type ListEntry } from './ListGroupHeader';
@@ -43,15 +43,12 @@ import { daysApart } from './localDate';
 import { relativeDayName } from './intlFormat';
 import type { PillTone } from './trackerTone';
 import { toLocalIso } from './intlFormat';
-import { activeLocale } from './languages';
-import { PERSONAS_OFFERED, personaChipShown } from './personaLaunch';
-import { passkeysReleased } from './passkeysRelease';
+import { PERSONAS_OFFERED } from './personaLaunch';
 
 
 /**
  * The tracker in focus in Journals, as the list draws it: the chip, the
  * value on each row, the summary line and the calendar card's dots.
- * Spec: docs/internal/specs/tracker-focus-771.md (section 4)
  */
 export interface ListTrackerFocus {
   chip: TrackerChip;
@@ -104,34 +101,21 @@ export function notesListSearchPlaceholderKey(view: string):
   }
 }
 
-export interface NotesListProps {
-  /** The view and space this list draws, so a return lands where it was;
-   *  null under a search. Spec: docs/internal/specs/keep-my-place.md */
-  place?: string | null;
+export interface NotesListProps extends PillarListProps {
   view: string;
   displayNotes: LocalNote[];
   selectedId: string | null;
   selectedTag: string | null;
-  /** Pro folders: active folder filter, rendered as a dismissable chip
-   *  under the title row so users can't miss why the list is scoped.
-   *  `selectedTag` gets a chip of its own beside it. */
-  activeFolderName: string | null;
   /** The one folder or tag whose list settings the menu can remember
    *  (`ListPrefsPopover` `prefsScope`), or null. */
   prefsScope: string | null;
   scopedListPrefs: ScopedListPrefsStore;
   onScopedListPrefsChange: (next: ScopedListPrefsStore) => void;
-  onClearFolder: () => void;
-  onClearTag: () => void;
   /** Bookmark row actions, for the link rows this list shows in All and
    *  Pinned. The Bookmarks pillar draws the same pair. */
   onOpenBookmark: (note: LocalNote) => void;
   onTrashBookmark: (note: LocalNote) => void;
   listHeaderLabel: string;
-  /** Pillar switcher + drawer button, folded into this pane's title row. */
-  onSelectView: (next: View) => void;
-  /** Passed straight to ListNav; see userSettings.hiddenViews. */
-  hiddenViews?: import('./views').View[] | undefined;
   /** The synced import-offer dismissal; see ImportPrompt.tsx. */
   importOffer: ImportOffer;
   /**
@@ -140,52 +124,20 @@ export interface NotesListProps {
    * entry that opens the Markdown section with the same filter.
    */
   markdownBridge?: { count: number; onOpen: () => void };
-  onOpenDrawer: () => void;
-  search: string;
-  setSearch: (v: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  mobileTabIndex: number | undefined;
 
-  // List prefs
-  listPrefs: ListPrefs;
-  /** Global layout: narrow rows ('list') or full-width tiles ('grid'). */
-  viewMode: 'list' | 'grid';
-  listPrefsStore: ListPrefsStore;
-  onListPrefsChange: (next: ListPrefsStore) => void;
-
-  // Selection
-  selectionMode: boolean;
-  selectedIds: Set<string>;
-  selectionAllStarred: boolean;
-  selectionAllArchived: boolean;
-  onClearSelection: () => void;
+  // Selection & bulk actions specific to NotesList
   onDeselectAll: () => void;
-  onSelectAllVisible: () => void;
-  onToggleSelected: (id: string) => void;
-  onRangeSelect: (id: string) => void;
-
-  // Bulk actions
-  onBulkFavorite: () => void;
-  onBulkArchive: () => void;
-  onBulkTag: () => void;
-  onBulkMoveToFolder: () => void;
-  foldersUnlocked: boolean;
-  onBulkExport: () => void;
-  onBulkTrash: () => void;
   onBulkRestore: () => void;
   onBulkDeleteForever: () => void;
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
 
   // Row handlers
-  onRowClick: (e: React.MouseEvent, id: string) => void;
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   /** Opens a menu from a tap on a row's own button. The context-menu path
    *  above swallows touch on purpose, because a long press selects. */
   onOpenMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   buildNoteMenu: (n: LocalNote) => ContextMenuItem[];
-  onLongPressStart: (id: string) => void;
-  onLongPressEnd: () => void;
   isNoteLocked: (n: LocalNote) => boolean;
 
   // Actions
@@ -217,7 +169,7 @@ export interface NotesListProps {
   /** The Calendar pillar's agenda, drawn in place of the item list. */
   calendarBody?: ReactNode;
   /** Home: its widgets, drawn in place of the item list, and the edit mode
-   *  the Customize button turns on. Spec: docs/internal/specs/dashboard.md */
+   *  the Customize button turns on. */
   dashboard?: { body: ReactNode };
   /** Creates a note or a task list on a day picked in a calendar. */
   onCreateDated: (type: 'note' | 'task', isoDate: string) => void;
@@ -433,7 +385,7 @@ export function NotesList({
 
 
   /* Group headers (#448, #875, #896): decoupled Group by dropdown + universal
-   * Pinned fold on mixed lists. Spec: docs/internal/specs/list-groups.md */
+   * Pinned fold on mixed lists. */
   const listView = view as View;
   const grouping = useListGroups({
     notes: displayNotes,
@@ -448,7 +400,6 @@ export function NotesList({
   });
   // While a tracker is in focus and the list runs by entry day, a line
   // between two entries says how many days lie between them.
-  // Spec: docs/internal/specs/tracker-focus-771.md (section 4)
   const activeGroup = effectiveGroupByForView(resolveGroupBy(listPrefs), listView);
   const gapsOn =
     !!trackerFocus &&
@@ -574,7 +525,6 @@ export function NotesList({
     { key: 'identity', column: 0, label: t('shell:vaultItem.badgeIdentity'), icon: <IdentificationCard />, onSelect: () => onNew('identity') },
     { key: 'ssh-key', column: 0, label: t('vaultNew.sshKey', exemptOpts('notes:vaultNew.sshKey')), icon: <Terminal />, onSelect: () => onNew('ssh-key') },
     { key: 'wifi', column: 0, label: t('shell:vaultItem.badgeWifi'), icon: <WifiHigh />, onSelect: () => onNew('wifi') },
-    // Spec: docs/contrib/personas.md (decision 2, decision 12) - rocket signals Pro like Passphrase, opens form to try, Pro gates Save.
     ...(PERSONAS_OFFERED ? [{ key: 'persona', column: 0 as const, label: t('shell:vaultItem.badgePersona'), icon: <UserCircleDashed />, onSelect: () => onNew('persona'), pro: !isPro }] : []),
     ...(onUploadTotp ? [{ key: 'upload-totp', column: 1 as const, sectionBefore: t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.uploadQr'), icon: <Upload />, onSelect: onUploadTotp }] : []),
     ...(onScanTotp ? [{ key: 'scan-totp', column: 1 as const, sectionBefore: onUploadTotp ? undefined : t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.scanQr'), icon: <Scan />, onSelect: onScanTotp }] : []),
@@ -800,7 +750,7 @@ export function NotesList({
           />
           {/* Statistics, one tap from the entries it reads: on the page of
               the tracker in focus. In the search row, so the title row keeps
-              its two controls. Spec: docs/internal/specs/tracker-focus-771.md (section 5) */}
+              its two controls. */}
           {onOpenStats && view === 'journal' && (
             <HoverLabel label={t('settings.statsLabel')} position="above-end">
               <button
@@ -854,11 +804,9 @@ export function NotesList({
           />
         )}
       </div>
-      {/* Vault & Canvas kind filters: below the search row so every pillar aligns its search bar.
-          Spec: docs/contrib/passkeys.md (section 7), docs/internal/design/ui-patterns.md sections 190 & 220. */}
-      {view === 'vault' && (
-        <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />
-      )}
+      {view !== 'calendar' && view !== 'dashboard' && <SearchCountStrip search={search} count={displayNotes.length} />}
+      {/* Vault & Canvas kind filters. */}
+      {view === 'vault' && <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />}
       {view === 'drawings' && onCanvasFilterChange && (
         <CanvasKindFilter
           filter={canvasFilter}
@@ -869,8 +817,7 @@ export function NotesList({
       )}
       {/* One switch under the search for the entries the list leaves out,
           kept in its own row here as the pillar's own (ui-patterns.md
-          section 220). Journals only: All follows it.
-          Spec: docs/internal/issues/0439.md (Spec) */}
+          section 220). Journals only: All follows it. */}
       {checkInToggle && view === 'journal' && (
         <div className="shrink-0 px-4 py-2 border-b border-divider">
           <Switch
@@ -904,7 +851,7 @@ export function NotesList({
         )}
         {/* Notes and All draw the same card once they hold a dated item. A day
             makes a note in Notes and a journal entry in All, where a date
-            reads as a journal day. Spec: docs/internal/specs/note-date.md (section 4) */}
+            reads as a journal day. */}
         {calendarHere && (!todayHere || todayOpen) && (
           <JournalCalendarCard
             grid={viewMode === 'grid'}
@@ -948,7 +895,7 @@ export function NotesList({
               </p>
             ) : view === 'drawings' && !search.trim() ? (
               /* The one sentence that says what a drawing cannot do: it links
-                 to notes but never shows them. Spec: docs/internal/specs/drawing.md (section 5) */
+                 to notes but never shows them. */
               <EmptyState icon={<PILLAR_GLYPHS.drawings aria-hidden="true" />} title={t('empty.drawings')}>
                 {t('empty.drawingsLine')}
               </EmptyState>
@@ -1095,43 +1042,6 @@ export function NotesList({
   );
 }
 
-/** The Vault's kinds in chip order, each with the glyph its rows wear (a
- *  login's Lock, as in the mini grid; a card's CreditCard; a key's Key) and
- *  Fingerprint for the logins that hold a passkey. All has no glyph: its
- *  label always shows. Spec: docs/contrib/passkeys.md (section 7) */
-const VAULT_KINDS: { key: VaultFilter; label: string; Icon: typeof Lock | null }[] = [
-  { key: 'all', label: 'vaultFilter.all', Icon: null },
-  { key: 'login', label: 'vaultFilter.logins', Icon: Key },
-  { key: 'passkey', label: 'vaultFilter.passkeys', Icon: Fingerprint },
-  { key: 'card', label: 'vaultFilter.cards', Icon: CreditCard },
-  { key: 'identity', label: 'vaultFilter.identities', Icon: IdentificationCard },
-  { key: 'ssh-key', label: 'vaultFilter.keys', Icon: Terminal },
-  { key: 'wifi', label: 'vaultFilter.wifi', Icon: WifiHigh },
-  // Spec: docs/contrib/personas.md (decision 12)
-  { key: 'persona', label: 'vaultFilter.personas', Icon: UserCircleDashed },
-];
-
-/**
- * The kind chips below the Vault search row (`KindChips`, ui-patterns.md sections 190 & 220).
- * The Passkeys chip waits for the release switch; the other four stay.
- * Spec: docs/contrib/passkeys.md (section 9, P27)
- */
-function VaultKindChips({ filter, counts, onChange, tabIndex }: {
-  filter: VaultFilter;
-  counts: Record<VaultFilter, number> | null;
-  onChange: (f: VaultFilter) => void;
-  tabIndex?: number;
-}) {
-  const { t } = useTranslation('notes');
-  const kinds = VAULT_KINDS.filter((k) => (k.key !== 'passkey' || passkeysReleased()) && (k.key !== 'persona' || personaChipShown(counts?.persona ?? 0))).map((k) => ({
-    key: k.key,
-    label: t(k.label, k.key === 'ssh-key' ? exemptOpts('notes:vaultFilter.keys') : {}),
-    Icon: k.Icon,
-    count: counts?.[k.key],
-  }));
-  return <KindPicker label={t('vaultFilter.label')} kinds={kinds} value={filter} onChange={onChange} tabIndex={tabIndex} />;
-}
-
 /** The search row's square tools (the list options, Statistics): bordered, accent while open. */
 function listToolClass(on: boolean): string {
   return `shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${TOUCH_TARGET} ${
@@ -1143,7 +1053,6 @@ function listToolClass(on: boolean): string {
  * A gap line between two entries of different days, the widest one marked.
  * A group header breaks the run, and so does the edge of the pinned entries,
  * which sort first out of day order: no line crosses either.
- * Spec: docs/internal/specs/tracker-focus-771.md (section 4)
  */
 function withDayGaps(base: readonly ListEntry[]): ListEntry[] {
   const out: ListEntry[] = [];

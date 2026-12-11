@@ -3,7 +3,7 @@ id: 9110
 title: A mudança
 ---
 
-![Uma rua tranquila à noite. Uma loja acesa, com uma lanterna de papel ao lado da porta.](/onboarding/moving-in.webp)
+![Uma rua tranquila à noite. Uma loja acesa, com uma lanterna de papel ao lado da porta.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Você pode trazer quatro tipos de coisa: notas, entradas de diário, favoritos e senhas.
 

@@ -1,12 +1,9 @@
 /**
- * The parts of Whisper that are plain arithmetic, shared by the voice engine
- * in the plugin worker and its tests: the log-mel input, the timestamp rules
- * of the decoder loop, where a window ends, and the byte-level decode of the
- * vocabulary. No onnxruntime here.
- * Spec: docs/internal/plans/plugins.md (section 6.6), docs/internal/specs/plugins-files.md (section 1.4)
+ * Plain arithmetic of Whisper, shared by the voice engine in the plugin worker
+ * and its tests: log-mel input, decoder timestamp rules, where a window ends,
+ * byte-level vocabulary decode. No onnxruntime here.
  */
 
-// Spec: docs/internal/specs/plugins-files.md (section 1.4): preprocessor_config.json of whisper-small
 export const SAMPLE_RATE = 16_000;
 const N_FFT = 400;
 const HOP = 160;
@@ -64,10 +61,9 @@ function tables() {
 
 /**
  * Whisper's input for one 30-second window: 80 log-mel bins by 3000 frames,
- * as `WhisperFeatureExtractor` makes it (centered STFT with reflect padding,
- * a periodic Hann window, power spectrum, the last frame dropped, log10,
- * clamped 8 below the peak, scaled to about -1 to 1). Shorter audio is
- * padded with silence.
+ * matching `WhisperFeatureExtractor` (centered STFT with reflect padding,
+ * periodic Hann window, last frame dropped, log10, clamped 8 below the peak,
+ * scaled to about -1 to 1). Shorter audio is padded with silence.
  */
 export function logMel(audio: Float32Array): Float32Array {
   const { filters: fb, cos: c, sin: s, hann: h } = tables();

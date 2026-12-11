@@ -198,7 +198,7 @@ function loadGuides(locale: HelpLocale, en: GuidesCatalog | null): GuidesCatalog
         ? cand
         : enGuide;
   }
-  return { page: { ...en.page, ...(loc.page ?? {}) }, guides };
+  return { page: { ...en.page, ...loc.page }, guides };
 }
 
 /**
@@ -217,8 +217,8 @@ function loadCatalog(locale: HelpLocale, en: FaqCatalog): FaqCatalog {
       cand && cand.q && Array.isArray(cand.a) && cand.a.length > 0 ? cand : enEntry;
   }
   return {
-    page: { ...en.page, ...(loc.page ?? {}) },
-    groups: { ...en.groups, ...(loc.groups ?? {}) },
+    page: { ...en.page, ...loc.page },
+    groups: { ...en.groups, ...loc.groups },
     entries,
   };
 }
@@ -335,7 +335,6 @@ const CODE_PARA = /^`([^`]+)`$/;
  * The .md twins and the llms text layer carry the dashes through untouched,
  * where they already mean a list, and stripMd drops the markers for the text
  * surfaces (JSON-LD, meta descriptions, the search haystack).
- * // Spec: docs/contrib/help-center.md (the template)
  */
 
 /**
@@ -358,7 +357,6 @@ const BADGE_PARA = /^\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)$/;
  * and a reader on a slow connection still gets the box reserved before the
  * image lands. A second badge of another shape is the moment to widen the
  * markup, not the moment to guess.
- * // Spec: docs/internal/packaging/obtainium/README.md (the badge)
  */
 const BADGE_W = 161;
 const BADGE_H = 48;
@@ -377,7 +375,6 @@ const BADGE_H = 48;
  * paragraph (a `/help/<id>` pointer) out of it. Standard markdown on
  * purpose, like the other rows, so the .md twins and llms-full.txt carry it
  * through as a link and `stripMd` reduces it to its label.
- * // Spec: docs/contrib/help-center.md (the template)
  */
 const DOWNLOAD_PARA = /^\[([^\]]+)\]\((\/[^)\s]+\.[a-z0-9]{2,4})\)$/;
 
@@ -934,114 +931,111 @@ function feedbackBlock(prompt: string): string {
  * Keys are FAQ entry ids and guide ids. They share one map because no id
  * appears in both catalogs. Never write a future date and never bump one for
  * a typo: the whole value of the signal is that it is true.
- * // Spec: docs/contrib/help-center.md (freshness dates)
  */
 const CONTENT_BASELINE = '2026-08-26';
 const CONTENT_UPDATED: Record<string, string> = {
-  'export': '2026-12-05',
+  'date-format': '2026-12-11',
+  'templates': '2026-12-11', 'connections': '2026-12-11', 'copy-paste-format': '2026-12-11', 'spell-check': '2026-12-11', 'canvas': '2026-12-11', 'image-toolbar': '2026-12-11', 'edit-pdf': '2026-12-11', 'home-widgets': '2026-12-11', 'search-notes': '2026-12-11', 'sort-and-group': '2026-12-11', 'tabs': '2026-12-11', 'graph-view': '2026-12-11', 'restore-from-trash': '2026-12-11', 'app-icon': '2026-12-11', 'task-due-dates': '2026-12-11', 'repeating-tasks': '2026-12-11', 'kanban': '2026-12-11', 'reminder-not-ringing': '2026-12-11', 'credential-exchange': '2026-12-11', 'phone-autofill': '2026-12-11', 'autofill-chrome-android': '2026-12-11', 'save-new-logins': '2026-12-11', 'password-generator': '2026-12-11', 'clear-clipboard': '2026-12-11', 'sync-status': '2026-12-11', 'app-lock': '2026-12-11', 'duress-pin': '2026-12-11',
+  'sign-out': '2026-12-11', 'pro-price': '2026-12-11', 'import-documents': '2026-12-11', 'import-spreadsheets': '2026-12-11', 'contact-support': '2026-12-11', 'print': '2026-12-11', 'protect-section': '2026-12-11', 'markdown-support': '2026-12-11', 'spaces': '2026-12-11', 'reminders': '2026-12-11', 'calendar-subscribe': '2026-12-11', 'restore-new-device': '2026-12-11', 'lost-2fa': '2026-12-11', 'backup-without-phrase': '2026-12-11', 'backup-lost-phrase': '2026-12-11', 'clear-browser-data': '2026-12-11', 'shared-computer': '2026-12-11', 'obtainium': '2026-12-11', 'discounts': '2026-12-11', '1password': '2026-12-11', 'enpass': '2026-12-11', 'msecure': '2026-12-11', 'nordpass': '2026-12-11', 'proton-pass': '2026-12-11', 'dashlane': '2026-12-11', 'lastpass': '2026-12-11',
+  'scan-documents': '2026-12-10', 'ocr': '2026-12-11', 'health-sync': '2026-12-09', 'tracker-privacy': '2026-12-09', 'journal': '2026-12-09', 'pro-offline': '2026-12-09', 'shutdown': '2026-12-09', 'pause-sync': '2026-12-09',
+  'export': '2026-12-11',
   'post-quantum': '2026-12-03',
-  'pin-lockout': '2026-12-03',
-  'ninja-dates': '2026-11-29',
-  'ninja-short-syntax': '2026-11-29',
-  'ninja-add-to-list': '2026-11-29',
+  'pin-lockout': '2026-12-11',
+  'ninja-dates': '2026-12-11',
+  'ninja-short-syntax': '2026-12-11',
+  'ninja-add-to-list': '2026-12-11',
   'ninja-quick-add': '2026-11-27',
-  'tasks': '2026-11-27',
-  'slash-commands': '2026-11-25',
+  'tasks': '2026-12-11',
+  'slash-commands': '2026-12-11',
   'paste-screenshots': '2026-11-25',
   'image-quality': '2026-11-24',
   'local-only': '2026-11-24',
-  'lock-reload': '2026-11-19',
+  'lock-reload': '2026-12-11',
   'phrase-not-saved': '2026-11-19',
   'session-expired': '2026-11-19',
   'add-second-device': '2026-11-19',
-  'replace-password-manager': '2026-11-15',
-  'vibe-coded': '2026-11-15',
-  'feature-requests': '2026-11-15',
-  'backup-strategy': '2026-11-11',
+  'replace-password-manager': '2026-12-11',
+  'how-we-build': '2026-11-15',
+  'feature-requests': '2026-12-11',
+  'backup-strategy': '2026-12-11',
   'trackers-in-backup': '2026-11-11',
-  'ninja': '2026-10-23',
-  'no-ai': '2026-10-23',
+  'ninja': '2026-12-11',
+  'no-ai': '2026-12-11',
   'search-local': '2026-10-23',
   'offline': '2026-10-23',
-  'calendar': '2026-10-23',
+  'calendar': '2026-12-11',
   'bookmarks': '2026-10-31',
   'save-page-as-note': '2026-10-31',
-  'browser-extension': '2026-11-10',
+  'browser-extension': '2026-12-11',
   'quick-note-shortcut': '2026-11-10',
-  'browser-extension-security': '2026-10-31',
-  'custom-themes': '2026-10-23',
+  'browser-extension-security': '2026-12-11',
+  'custom-themes': '2026-12-11',
   'keyboard-shortcuts': '2026-10-23',
   'us-company': '2026-10-23',
-  'app-privacy-label': '2026-10-09',
-  'appearance': '2026-10-09',
+  'app-privacy-label': '2026-12-09',
+  'appearance': '2026-12-11',
   'spoiler-text': '2026-10-08',
   'copy-box': '2026-10-08',
   'footnotes': '2026-10-08',
   'statistics': '2026-10-08',
   'drag-to-folder': '2026-10-08',
-  'format-bar': '2026-10-08',
-  'window-zoom': '2026-10-08',
+  'format-bar': '2026-12-11',
+  'window-zoom': '2026-12-11',
   'zen-mode': '2026-10-08',
-  'date-format': '2026-10-08',
   'checklists': '2026-10-08',
-  'find-in-note': '2026-10-08',
+  'find-in-note': '2026-12-11',
   'screen-capture': '2026-10-08',
   'connected-logins': '2026-10-08',
   'archive': '2026-10-09',
   'share-into-app': '2026-10-08',
   'desktop-updates': '2026-10-08',
-  'note-links': '2026-10-07',
+  'note-links': '2026-12-11',
   'guess-phrase': '2026-09-26',
   'need-email': '2026-09-25',
   'phrase-vs-password': '2026-09-25',
   'lost-phrase': '2026-09-25',
-  'vault': '2026-09-25',
-  'free-vs-pro': '2026-09-25',
+  'vault': '2026-12-11',
+  'free-vs-pro': '2026-12-11',
   'one-time-pricing': '2026-09-25',
   'paddle-privacy': '2026-09-25',
   'buy-pro-anonymously': '2026-09-25',
   'platforms': '2026-09-25',
-  'markdown-syntax': '2026-09-25',
-  'trash-auto-delete': '2026-09-25',
+  'markdown-syntax': '2026-12-11',
+  'trash-auto-delete': '2026-12-11',
   'referral-links': '2026-09-25',
   'signup-options': '2026-09-27',
   'sync-conflicts': '2026-09-25',
   'what-can-you-see': '2026-09-27',
   'data-location': '2026-09-24',
-  'shutdown': '2026-09-25',
   'attachment-limits': '2026-09-23',
   'languages': '2026-09-23',
   'hotkey-cheat-sheet': '2026-10-06',
   'store-purchases': '2026-09-23',
   'markdown-folder-mobile': '2026-09-14',
-  'image-quality': '2026-09-08',
   'data-on-disk': '2026-09-25',
   'open-source': '2026-08-30',
   'report-vulnerability': '2026-08-31',
   'bip39-wordlist': '2026-08-30',
-  'leaving': '2026-08-30',
+  'leaving': '2026-12-11',
   'android-backup': '2026-09-25',
   'try-before-signup': '2026-08-31',
   'threat-model-levels': '2026-09-27',
   'twelve-word-phrase': '2026-08-31',
   'enable-2fa': '2026-09-27',
   'remove-device': '2026-08-31',
-  'note-size-limit': '2026-08-31',
-  'feature-requests': '2026-08-31',
-  'android-updates': '2026-08-31',
+  'note-size-limit': '2026-12-11',
+  'android-updates': '2026-12-11',
   'translation-quality': '2026-09-25',
   'ask-an-ai': '2026-08-31',
   'locked-vs-protected': '2026-09-25',
   'phrase-compromised': '2026-08-31',
-  'lost-device': '2026-08-31',
+  'lost-device': '2026-12-11',
   'device-limit': '2026-08-31',
-  'backup-strategy': '2026-08-31',
-  'restore-backup': '2026-09-25',
+  'restore-backup': '2026-12-11',
   'upload-failed': '2026-09-25',
   'manage-storage-addon': '2026-09-24',
-  'play-vs-apk': '2026-08-31',
+  'play-vs-apk': '2026-12-11',
   'markdown-folder': '2026-08-31',
-  'note-links': '2026-08-31',
   'share-with-someone': '2026-08-31',
   'wifi-only': '2026-08-31',
   'note-history': '2026-08-31',
@@ -1050,14 +1044,14 @@ const CONTENT_UPDATED: Record<string, string> = {
   'family-sharing': '2026-08-31',
   'business-use': '2026-08-31',
   'samsung-notes': '2026-08-31',
-  'bitwarden': '2026-08-31',
+  'bitwarden': '2026-12-11',
   'upnote': '2026-08-31',
   'browser-passwords': '2026-08-31',
   'nextcloud-notes': '2026-08-31',
   'standard-notes': '2026-10-16',
   'joplin': '2026-10-16',
   'bear': '2026-10-16',
-  'import-from-other-apps': '2026-10-16',
+  'import-from-other-apps': '2026-12-11',
   'import-bear': '2026-10-16',
   'import-joplin': '2026-10-16',
 };
@@ -1344,8 +1338,7 @@ details[open] .chev{transform:rotate(-135deg);margin-top:4px}
 /* Inline code and menu paths inside prose. Code is a literal the reader
    types or pastes, so it reads as a monospace chip; a menu path is a place
    to click, so it reads as the app's own labels in a breadcrumb, never as
-   code (help-center.md rule 12). Both clone their box across a line break.
-   Spec: docs/internal/design/patterns/ (inline code and menu path) */
+   code (help-center.md rule 12). Both clone their box across a line break. */
 :is(.a,.leaf-body,.guide-body) :is(p,li) code:not([class]){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;color:var(--fg);background:var(--chip);border-radius:5px;padding:.12em .4em;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone;direction:ltr;unicode-bidi:isolate}
 ${MENU_PATH_CSS}
 /* The answer's own page and its link, always visible under an open answer.
@@ -1374,8 +1367,7 @@ ${MENU_PATH_CSS}
 .head-txt{min-width:0}
 /* float:right plus a dir=rtl mirror, rather than the logical float:inline-end:
    that value is recent enough that a browser which ignores it drops the float
-   altogether, and the pair below costs one line.
-   Spec: docs/internal/design/ui-patterns.md (section 67, icon mirroring) */
+   altogether, and the pair below costs one line. */
 .app-tile{float:right;margin-inline-start:24px;margin-block-end:12px;width:96px;height:96px;background:var(--chip);border-radius:22px;display:flex;align-items:center;justify-content:center}
 [dir=rtl] .app-tile{float:left}
 .app-tile img{width:72px;height:72px;object-fit:contain}
@@ -1405,7 +1397,7 @@ ${MENU_PATH_CSS}
 .sum-lbl{display:inline-flex;align-items:center;gap:8px;padding:0 14px;height:32px;border:1px solid var(--ok);border-radius:8px;font-size:var(--fs-compact);font-weight:600;color:var(--ok)}
 .sum-lbl:hover{background:var(--bg)}
 .sum-lbl::after{content:'';width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-block-start:-4px}
-/* The chevrons here use PHYSICAL borders while every other rule in this block is logical, on purpose: a down-pointing arrow means the same thing in both directions, and border-inline-end turns it sideways under dir=rtl. Spec: docs/internal/design/ui-patterns.md (section 67, icon mirroring) */
+/* The chevrons here use PHYSICAL borders while every other rule in this block is logical, on purpose: a down-pointing arrow means the same thing in both directions, and border-inline-end turns it sideways under dir=rtl. */
 .ask-more[open] .sum-lbl::after{transform:rotate(-135deg);margin-block-start:2px}
 .ask-act{margin:13px 0 0}
 /* One rule for both copy buttons, the compact one on the summary row and the
@@ -1429,7 +1421,7 @@ ${MENU_PATH_CSS}
 .ask .askwarn{display:flex;gap:9px;align-items:flex-start;margin:17px 0 0;padding-block-start:14px;border-block-start:1px solid var(--ok-line);font-size:var(--fs-compact);font-weight:600;line-height:1.5;color:var(--fg)}
 .ask .askwarn svg{flex:0 0 auto;color:var(--ok);margin-block-start:1px}
 .fb-links{display:flex;gap:8px;flex-wrap:wrap}
-/* The published-document rows. A monospace file name is the whole point of the block, so it takes the weight the topic labels take and drops a step in size to stay on one line inside the 208px rail: THREAT_MODEL.md is the longest name we ship and it fits at 12.5px. It carries dir="auto" like every other file name the app renders, and therefore must NOT stretch the way a topic label does: a stretched box under dir=rtl aligns its LTR name to the far edge and leaves a hole beside the icon. Shrink-wrapping puts the name against its mark in both directions. Spec: docs/internal/design/ui-patterns.md (section 67, dir=auto convention) */
+/* The published-document rows. A monospace file name is the whole point of the block, so it takes the weight the topic labels take and drops a step in size to stay on one line inside the 208px rail: THREAT_MODEL.md is the longest name we ship and it fits at 12.5px. It carries dir="auto" like every other file name the app renders, and therefore must NOT stretch the way a topic label does: a stretched box under dir=rtl aligns its LTR name to the far edge and leaves a hole beside the icon. Shrink-wrapping puts the name against its mark in both directions. */
 .rlbl-mono{flex:0 1 auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);font-weight:600}
 /* A topic label wraps to a second line rather than losing its end: a translation runs longer than the English, and a cut topic name is a topic nobody can read. The icon and the count stay on the first line. */
 .ritem.rt{align-items:flex-start}
@@ -1572,7 +1564,7 @@ function renderMarkdownShowcase(label: string, p: Record<string, string>): strin
     ),
     mdDemo(
       p.mdDemoInline ?? 'Inline formatting',
-      '**bold**, *italic*, ~~done~~,\n==marked== and \`inline code\`',
+      '**bold**, *italic*, ~~done~~,\n==marked== and `inline code`',
       '<p class="d-p"><strong>bold</strong>, <em>italic</em>, <s>done</s>, <span class="d-mark">marked</span> and <code class="d-code">inline code</code></p>'
     ),
     mdDemo(
@@ -1597,7 +1589,7 @@ function renderMarkdownShowcase(label: string, p: Record<string, string>): strin
     ),
     mdDemo(
       p.mdDemoCode ?? 'Code block',
-      '\`\`\`js\n// the same phrase makes the same keys\nconst keys = deriveKeys(phrase);\n\`\`\`',
+      '```js\n// the same phrase makes the same keys\nconst keys = deriveKeys(phrase);\n```',
       '<pre class="d-cb"><code><span class="t-c">// the same phrase makes the same keys</span>\n<span class="t-k">const</span> keys = <span class="t-f">deriveKeys</span>(phrase);</code></pre>'
     ),
     mdDemo(
@@ -1804,8 +1796,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Bli
 .s-dots{flex:1 1 0;min-width:8px;overflow:hidden;white-space:nowrap;color:#c9ced4;font-size:var(--fs-meta);line-height:1;letter-spacing:5px;text-align:center}
 .s-dots::before{content:"································································································"}
 /* direction:ltr - a key sequence is a forced-LTR island under RTL, so a
-   combined cap like "1 – ⌥⌘6" cannot reorder. Spec: docs/internal/design/ui-patterns.md
-   (section 67, forced-LTR islands). Each binding stays atomic in .s-k while
+   combined cap like "1 – ⌥⌘6" cannot reorder.
+   Each binding stays atomic in .s-k while
    long multi-shortcut rows wrap cleanly at "/" instead of overflowing. */
 .s-keys{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;flex:0 0 auto;max-width:72%;direction:ltr}
 .s-k{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}

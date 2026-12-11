@@ -60,6 +60,7 @@ export function sanitizeAlign(input: string): string | null {
  * kept in `cleaned` because they are legitimate inside a path.
  */
 export function stripUrlControls(value: string): string {
+  // eslint-disable-next-line no-control-regex -- strip ASCII control characters from URL
   return value.replace(/[\u0000-\u001F\u007F]/g, '');
 }
 

@@ -82,7 +82,6 @@ export function SecurityModal({
   const [paneTab, setTab] = usePaneTab<Tab>('security', defaultTab);
   // Passkeys share the 2FA tab, under it, while their release switch is on:
   // both are what a new device needs to get in.
-  // Spec: docs/contrib/passkeys.md (4.4)
   const passkeysShown = passkeysReleased();
   const tab: Tab = paneTab === 'passkeys' ? 'twoFactor' : paneTab;
   // The Biometric tab sends a user with no credential off to create a PIN,

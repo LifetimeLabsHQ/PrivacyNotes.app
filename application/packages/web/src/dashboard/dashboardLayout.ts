@@ -1,15 +1,7 @@
 /**
- * Home: the widgets a person keeps on it, their order and sizes, and how the
- * layout is stored.
- *
- * The layout is a stamped register in the settings blob (the shared Home,
- * and a space's own Home when a person asks for one), the format bar's
- * rule (formatBar.ts): the later save wins at every sync point, a reset is a
- * stamped null, and a device holding an older blob cannot take a newer
- * layout back. A widget kind this version does not know is kept through a
- * save, with any field it does not know, so an older app never removes what
- * a newer one added.
- * Spec: docs/internal/specs/dashboard.md (sections 5 and 7)
+ * Home's widget layout, a stamped register in the settings blob (the format
+ * bar's rule, formatBar.ts: the later save wins). An unknown kind or field
+ * survives a save, so an older app never removes what a newer one added.
  */
 import {
   mergeRegisterMaps,
@@ -48,7 +40,6 @@ export interface WidgetDef {
 export const HOME_COLS = 4;
 /** Tallest a widget can be, in rows. */
 const MAX_ROWS = 12;
-// Spec: docs/internal/specs/dashboard.md (section 3, the grid)
 export const HOME_ROW_PX = 60;
 export const HOME_GAP_PX = 12;
 /** The narrowest column Home draws: the calendar card's header needs this
@@ -59,7 +50,6 @@ export const HOME_MIN_COL_PX = 244;
  *  streak tile needs 150px, or its last line is cut. */
 const PAIR_MIN_PX = 312;
 
-// Spec: docs/internal/specs/dashboard.md (section 5, the widget list)
 const WIDGET_DEFS = {
   // At rest the card is the question and one row of tiles, which grow with
   // the card up to a square: a fourth row would be air. The open pass asks
@@ -109,6 +99,7 @@ const WIDGET_DEFS = {
   bookmarks: { group: 'keep', w: [1, 1, 4], h: [2, 4, 12] },
   birthdays: { group: 'keep', w: [1, 1, 2], h: [2, 2, 6] },
   storage: { group: 'keep', w: [1, 1, 2], h: [2, 2, 3] },
+  vaultScore: { group: 'keep', w: [1, 2, 2], h: [3, 3, 4], pro: true },
 } as const satisfies Record<string, WidgetDef>;
 
 export type WidgetKind = keyof typeof WIDGET_DEFS;
@@ -172,7 +163,7 @@ const TARGET_MAX = 200;
 export const MAX_WIDGETS = 40;
 // The reader drops a register over this length whole, so the writer refuses
 // a longer list rather than let one device's save read as stock on another.
-// It may only ever grow. Spec: docs/internal/specs/dashboard.md (section 6, the cap)
+// It may only ever grow.
 const JSON_MAX = 16384;
 const KNOWN_FIELDS = new Set(['i', 'k', 's', 'w', 'h', 'r']);
 
@@ -229,7 +220,7 @@ function readList(raw: unknown): Widget[] | null {
 }
 
 function toStored(w: Widget): Record<string, unknown> {
-  return { ...(w.x ?? {}), i: w.i, k: w.k, s: sizeLetter(w.w), w: w.w, h: w.h, ...(w.r !== undefined ? { r: w.r } : {}) };
+  return { ...w.x, i: w.i, k: w.k, s: sizeLetter(w.w), w: w.w, h: w.h, ...(w.r !== undefined ? { r: w.r } : {}) };
 }
 
 // ------------------------------------------------------------------
@@ -245,7 +236,7 @@ const fromSpec = (spec: Spec): Widget[] => spec.map(([i, k, w, h]) => ({ i, k, w
 
 // The ids are fixed, so two devices that both hold a stock layout write the
 // same list. Each fills its rows at four columns with no hole; the packer
-// fills what narrower panes leave. Spec: docs/internal/specs/dashboard.md (section 6, layouts)
+// fills what narrower panes leave.
 const LAYOUTS: Record<LayoutId, Spec> = {
   everyday: [
     ['e1', 'checkIn', 2, 2], ['e2', 'calendar', 1, 5], ['e3', 'upcoming', 1, 5],
@@ -436,7 +427,6 @@ export interface Box {
  *  `narrow` is a pane two such columns do not fit (every phone, 360 to 430
  *  CSS px wide): every widget takes the row except two numbers side by side,
  *  which is what its two columns are for; under PAIR_MIN_PX it has one. */
-// Spec: docs/internal/specs/dashboard.md (Columns)
 export function columnsFor(width: number): { cols: number; narrow: boolean } {
   const fit = Math.floor((width + HOME_GAP_PX) / (HOME_MIN_COL_PX + HOME_GAP_PX));
   if (fit < 2) return { cols: width < PAIR_MIN_PX ? 1 : 2, narrow: true };
@@ -445,10 +435,9 @@ export function columnsFor(width: number): { cols: number; narrow: boolean } {
 
 /**
  * Place boxes on a grid of `cols` columns, in list order: each takes the
- * first free place that fits, row by row, start to end. A later small box
- * fills a hole an earlier large one left, so no row is held open by its
- * tallest card. A box wider than the grid is made as wide as the grid.
- * The result is sorted by row, then column: the reading and Tab order.
+ * first free place that fits, row by row. A later small box fills a hole an
+ * earlier large one left. The result is sorted by row, then column: the
+ * reading and Tab order.
  */
 export function packBoxes(items: readonly { id: string; w: number; h: number }[], cols: number): Box[] {
   const taken: boolean[][] = [];
@@ -481,14 +470,10 @@ export function packBoxes(items: readonly { id: string; w: number; h: number }[]
 }
 
 /**
- * Close the holes packing leaves: each box grows down, a row at a time, while
- * the row under it is free across its whole width and inside the grid's
- * height; then sideways, a column at a time, toward the end and then the
- * start, while that column is free along its whole height. When `limits` is
- * given, no box grows past its own `maxW` or `maxH`, so a compact card (such
- * as a 1x2 counter) never stretches into a tall empty pillar and instead frees
- * the column below it for wider cards to expand sideways. Only how Home draws:
- * the saved size does not change.
+ * Close the holes packing leaves: each box grows down while the row under it
+ * is free across its width and inside the grid's height; then sideways, toward
+ * the end and then the start, while that column is free along its height.
+ * Growth stops at `limits`. Only how Home draws; the saved size is unchanged.
  */
 export function fillHoles(
   boxes: readonly Box[],
@@ -549,7 +534,7 @@ export function fillHoles(
  *  across a tall empty column leaves a giant dead void instead of letting
  *  neighboring wide cards expand sideways. */
 const COMPACT_FILL: ReadonlySet<string> = new Set<WidgetKind>([
-  'checkIn', 'quickCapture', 'streak', 'checkInStreak', 'milestone', 'storage', 'counter', 'week', 'weekRecap',
+  'checkIn', 'quickCapture', 'streak', 'checkInStreak', 'milestone', 'storage', 'vaultScore', 'counter', 'week', 'weekRecap',
 ]);
 
 /** The rows a kind needs at a card width (`heightAt`), 0 when it asks for none. */
@@ -558,23 +543,71 @@ export function rowsAt(k: string, widthPx: number): number {
   return need === undefined ? 0 : Math.ceil((need + HOME_GAP_PX) / (HOME_ROW_PX + HOME_GAP_PX));
 }
 
+/** The numbers short enough for half a phone's width: two of them share a
+ *  row there. The milestone's "3,129 of 5,000" is not. */
+const PAIRS: ReadonlySet<string> = new Set<WidgetKind>(['streak', 'checkInStreak']);
+/** The cards whose content opens in place and can outgrow their rows:
+ *  the check-in card's pass, the medication card's doses, the month card's day. */
+export const GROWS: ReadonlySet<string> = new Set<WidgetKind>(['checkIn', 'medication', 'calendar']);
+/** Minimum rows for a Home calendar card folded to one week (132px holds
+ *  header, weekday labels, one week of day buttons and the card's frame). */
+const CALENDAR_WEEK_ROWS = 2;
+const EMPTY_IDS: ReadonlySet<string> = new Set();
+
+/**
+ * The size each widget shows at a grid width, before packing: held to the
+ * column count; on a phone the whole row except two numbers side by side; as
+ * tall as its width asks (`heightAt`) and as its open content measures
+ * (`grown`, the cards in GROWS).
+ */
+export function sizeWidgets(
+  widgets: readonly Widget[],
+  width: number,
+  resizing: { id: string; w: number; h: number } | null = null,
+  grown: Readonly<Record<string, number>> = {},
+  compact: ReadonlySet<string> = EMPTY_IDS,
+) {
+  const { cols, narrow } = columnsFor(width);
+  // One column and its gap, in pixels.
+  const colStep = (width - (cols - 1) * HOME_GAP_PX) / cols + HOME_GAP_PX;
+  const shown = widgets.filter((w) => isWidgetKind(w.k));
+  const items = shown.map((w, n) => {
+    const live = resizing?.id === w.i ? resizing : w;
+    const paired = PAIRS.has(w.k) && (PAIRS.has(shown[n - 1]?.k ?? '') || PAIRS.has(shown[n + 1]?.k ?? ''));
+    const wide = narrow ? (paired ? 1 : cols) : Math.min(live.w, cols);
+    if (w.k === 'calendar' && compact.has(w.i)) {
+      return { id: w.i, w: wide, h: Math.max(CALENDAR_WEEK_ROWS, grown[w.i] ?? 0) };
+    }
+    let high = Math.max(live.h, rowsAt(w.k, wide * colStep - HOME_GAP_PX));
+    if (GROWS.has(w.k)) high = Math.max(high, grown[w.i] ?? 0);
+    // On a phone nothing sits beside the check-in card, so it is as tall as
+    // what it shows: one row for its folded line, where two left the line
+    // in the middle of an empty tile (the question at rest fills its box
+    // and measures nothing, so it keeps the saved rows).
+    if (narrow && w.k === 'checkIn' && grown[w.i]) high = grown[w.i]!;
+    return { id: w.i, w: wide, h: high };
+  });
+  return { cols, narrow, items };
+}
+
 /**
  * The boxes Home draws for sized cards: packed in list order, then grown
- * into the holes beside them within each kind's own bounds. A compact
- * fixed-height card grows at most one row, and only to close a gap exactly.
- * `packed` is the size each card asked for, before that growth: what a
- * resize starts from.
+ * into the holes beside them within each kind's own bounds. A compact card
+ * grows at most one row, only to close a gap exactly; a `fixedHeight` card
+ * never grows taller. `packed` is the pre-growth size, where a resize starts.
  */
 export function drawBoxes(
   items: readonly { id: string; w: number; h: number }[],
   kindOf: (id: string) => string | undefined,
   cols: number,
+  fixedHeight?: ReadonlySet<string>,
 ): { packed: Box[]; boxes: Box[] } {
   const packed = packBoxes(items, cols);
   const limits = new Map(packed.map((b) => {
     const k = kindOf(b.id);
     const def = k !== undefined && isWidgetKind(k) ? WIDGETS[k] : null;
     if (!def) return [b.id, { maxW: cols, maxH: Infinity }] as const;
+    if (fixedHeight?.has(b.id)) return [b.id, { maxW: def.w[2], maxH: b.h }] as const;
     const compact = COMPACT_FILL.has(k!);
     const maxH = compact ? Math.min(def.h[2], b.h + 1) : def.h[2];
     return [b.id, { maxW: def.w[2], maxH, ...(compact ? { exactOnly: true } : {}) }] as const;
@@ -584,12 +617,9 @@ export function drawBoxes(
 
 /**
  * Where each row goes when a wide card lays its rows out in columns: down
- * the first column, then the next. `tracks` is the rows a column holds. A
- * label (a day's name) never ends a column, so it always has a row under
- * it, and a label whose rows fit one column but not the rest of this one
- * opens the next, so a day is not cut in two with its second half under no
- * name; with one track there is no room for a label at all. A row with no
- * place is `null`. Pure, so it can be tested without a page.
+ * the first column, then the next; `tracks` is the rows a column holds. A
+ * label (a day's name) never ends a column, and a day that fits one column
+ * is not cut in two. With one track there is no room for a label.
  */
 export function placeInColumns(labels: readonly boolean[], cols: number, tracks: number): ([number, number] | null)[] {
   const out: ([number, number] | null)[] = labels.map(() => null);
@@ -620,8 +650,7 @@ export function placeInColumns(labels: readonly boolean[], cols: number, tracks:
 
 /** The settings field: a register map. `layout` is the shared Home (All,
  *  Spaces off, and a space without its own); `personal` and `work`, when they
- *  hold a list, are that space's own Home.
- *  Spec: docs/internal/specs/dashboard.md (section 7) */
+ *  hold a list, are that space's own Home. */
 export type DashboardSetting = RegisterMap;
 export type HomeSpace = 'personal' | 'work';
 export type HomeKey = 'layout' | HomeSpace;

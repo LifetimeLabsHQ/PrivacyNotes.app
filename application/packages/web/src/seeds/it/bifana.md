@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-La bifana è un panino portoghese al maiale. Maiale a fette sottili, cotto piano in aglio, vino e birra, poi infilato nel pane che assorbe il sugo. È la ricetta del fondatore di PrivacyNotes e il suo piatto preferito, finalmente scritta perché non vada persa.
+![Una bifana in un panino croccante, con il sugo che cola nel piatto.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Una bifana in un panino croccante, con il sugo che cola nel piatto.](/onboarding/bifana.webp)
+La bifana è un panino portoghese al maiale. Maiale a fette sottili, cotto piano in aglio, vino e birra, poi infilato nel pane che assorbe il sugo. È la ricetta del fondatore di PrivacyNotes e il suo piatto preferito, finalmente scritta perché non vada persa.
 
 <p style="text-align: center"><strong>Una pentola. Circa mezz'ora. Per quattro persone affamate.</strong></p>
 

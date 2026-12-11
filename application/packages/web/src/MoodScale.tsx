@@ -4,26 +4,9 @@ import { moodColor } from './moodColors';
 import { moodAnchor, moodInk } from './moodMark';
 
 /**
- * One row of numbered tiles for every scale tracker: the mood's 1 to 10, a
- * custom 0 to 10, caffeine's 0 to 5. Every tile is a tap target of the same
- * weight, the columns share the width they are given, so the row fits a
- * phone's list and a wide grid alike, and it is always one row. Arrow keys
- * move along it; Enter or Space picks.
- *
- * `tone` is the one difference between the mood and the other scales: the
- * mood paints every tile in its band's color (`moodColor`, the five colors
- * the month grid paints), the others stay in the accent until picked. A
- * parent may set --pn-tile-shown to paint the unpicked mood tiles one neutral
- * color instead (the check-in card at rest), and unset it to bring the bands
- * back.
- *
- * A tap on the chosen tile clears it when the caller passes `onClear`, as
- * a tap on the current medication status does (GitHub #733).
- *
- * Under a mouse the row is a meter: the tile under the pointer and every tile
- * before it light up (`pn-scale-row` in index.css). It changes color only,
- * so a row squeezed into a narrow list never pushes a tile into its neighbor.
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * One row of numbered tiles for every scale tracker. A parent may set
+ * --pn-tile-shown to paint unpicked mood tiles one neutral color. Hover
+ * (`pn-scale-row`) changes color only, so a narrow row never pushes a tile.
  */
 export function ScaleTiles({ min, max, value, onPick, onClear, label, tone = 'accent', ends, nameOf, className = '' }: {
   min: number;

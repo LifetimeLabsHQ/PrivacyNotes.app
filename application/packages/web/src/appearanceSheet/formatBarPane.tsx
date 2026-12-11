@@ -11,10 +11,8 @@ const FormatBarBoard = lazyPart(() => import('../FormatBarBoard').then((m) => m.
 /**
  * Settings > Toolbar: the board that arranges the note format bar or the
  * drawing toolbar, under the tab that names the bar.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function formatBarPane({ t, isPro, formatBar, barTab, setBarTab }: {
   t: SheetT;
@@ -81,8 +79,7 @@ export function formatBarPane({ t, isPro, formatBar, barTab, setBarTab }: {
           </div>
           {/* A free account's draft: Discard takes the place of Reset, and
               the upgrade door sits in the same row, so the tab does not
-              grow. At rest the row carries one quiet invitation.
-              Spec: docs/internal/specs/format-bar.md (section 5) */}
+              grow. At rest the row carries one quiet invitation. */}
           <div className="px-6 pb-4">
             {board.previewing ? (
               <ButtonRow className="pt-4">

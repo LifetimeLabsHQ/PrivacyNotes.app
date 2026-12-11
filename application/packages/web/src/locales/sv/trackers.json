@@ -7,7 +7,7 @@
     "mindfulness": "Mindfulness",
     "sleep": "Sömn",
     "sleepScore": "Sömnpoäng",
-    "heartRate": "Puls",
+    "heartRate": "Vilopuls",
     "hrv": "HRV",
     "bloodPressure": "Blodtryck",
     "bloodOxygen": "Syremättnad",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Genomsnittlig puls"
+    "prompt": "Daglig vilopuls"
   },
   "hrv": {
     "prompt": "Hjärtfrekvensvariabilitet"
@@ -329,6 +329,7 @@
       "number": "Tal",
       "pair": "Två tal",
       "counter": "Räknare",
+      "duration": "Varaktighet",
       "yesno": "Ja / Nej"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "Medicinkort",
     "medicationCardHelp": "\"Tog du din medicin?\" på den här enheten, bara en dag då en medicin ska tas.",
     "customHelp": "Mätvärden du namnger själv: en skala, ett tal eller ja eller nej. Upp till {{max}}.",
-    "customHelpPair": "Mätvärden du namnger själv: en skala, ett tal, två tal, en räknare eller ja eller nej. Upp till {{max}}.",
+    "customHelpPair": "Mätvärden du namnger själv: en skala, ett tal, två tal, en räknare, en varaktighet eller ja eller nej. Upp till {{max}}.",
     "yourCustomTrackers": "Dina egna mätvärden",
     "categoryMoodMind": "Humör och sinne",
     "categoryBodyHealth": "Kropp och hälsa",

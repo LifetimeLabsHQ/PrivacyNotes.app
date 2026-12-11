@@ -1,14 +1,8 @@
 /**
- * The doodle blocks' shared state, outside React (issue #736): the pen the
- * next stroke takes, the tool, and the block that is open full screen.
- *
- * A sync pass can remount the open editor (a pull from another device:
- * useSyncOrchestrator), which draws every block again. The full-screen
- * window belongs to a block, so it is named here by the block's id, and the
- * block drawn again opens it again. The strokes themselves are in the note.
- *
- * The pen settings, the colours, the paper of a new block and the open
- * panel are kept in this browser for the next doodle.
+ * The doodle blocks' shared state, outside React: pen, tool, and the open
+ * full-screen block. A sync pass can remount the editor and draw every block
+ * again, so the window is named by its block's id and reopens with the block.
+ * The pen, colors, paper and open panel are kept in this browser.
  */
 import { useSyncExternalStore } from 'react';
 import { readStyle } from './doodleFormat';

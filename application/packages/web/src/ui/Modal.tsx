@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useEscapeToClose } from '../useEscapeToClose';
+import { useIsPhoneLayout } from '../useIsMobile';
+import { useSwipeDownDismiss } from '../useSwipeDownDismiss';
 import { keyboardViewportHeightClass } from '../useKeyboardOpen';
 import { HideKeyboardButton } from '../HideKeyboardButton';
 import { needsInAppKeyboardDismiss } from '../softKeyboard';
@@ -50,12 +52,22 @@ export function Modal({
 }) {
   const autoId = useId();
   const titleId = autoId;
+  const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  useEscapeToClose(onClose ?? noop, Boolean(onClose) && escape && !embedded);
+  const isPhoneLayout = useIsPhoneLayout();
+  const dismissible = Boolean(onClose) && escape && !embedded;
+  const onTop = useEscapeToClose(onClose ?? noop, dismissible);
   useWindowFocus(panelRef, !embedded);
+  useSwipeDownDismiss({
+    enabled: dismissible && isPhoneLayout,
+    panelRef,
+    backdropRef,
+    isBlocked: () => !onTop(),
+    onDismiss: onClose ?? noop,
+  });
   if (embedded) return <div {...rest} className={embeddedClassName}>{children}</div>;
   const head = (
-    <div className={`flex items-start justify-between gap-3${header === 'bar' ? ' shrink-0 border-b border-divider px-4 py-3 sm:px-6 sm:py-4' : ''}`}>
+    <div data-sheet-handle="" className={`flex items-start justify-between gap-3${header === 'bar' ? ' shrink-0 border-b border-divider px-4 py-3 sm:px-6 sm:py-4' : ''}`}>
       <div className="min-w-0">
         <h2 id={titleId} className="flex items-center gap-2 text-heading font-semibold text-pn">
           {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
@@ -74,8 +86,9 @@ export function Modal({
   const callerOwnsOverflow = /\b(overflow-hidden|overflow-y-auto|flex-col)\b/.test(className);
   return (
     <div
+      ref={backdropRef}
       {...rest}
-      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-center justify-center pt-[max(1rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(1rem,calc(var(--pn-safe-bottom)+0.5rem))] ps-[max(1rem,calc(var(--pn-safe-left)+0.5rem))] pe-[max(1rem,calc(var(--pn-safe-right)+0.5rem))] sm:pt-[max(1.5rem,calc(var(--pn-safe-top)+0.5rem))] sm:pb-[max(1.5rem,calc(var(--pn-safe-bottom)+0.5rem))] sm:ps-[max(1.5rem,calc(var(--pn-safe-left)+0.5rem))] sm:pe-[max(1.5rem,calc(var(--pn-safe-right)+0.5rem))] ${layer}`}
+      className={`pn-mac-modal-backdrop fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-center justify-center pt-[max(1rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(1rem,calc(var(--pn-safe-bottom)+0.5rem))] ps-[max(1rem,calc(var(--pn-safe-left)+0.5rem))] pe-[max(1rem,calc(var(--pn-safe-right)+0.5rem))] sm:pt-[max(1.5rem,calc(var(--pn-safe-top)+0.5rem))] sm:pb-[max(1.5rem,calc(var(--pn-safe-bottom)+0.5rem))] sm:ps-[max(1.5rem,calc(var(--pn-safe-left)+0.5rem))] sm:pe-[max(1.5rem,calc(var(--pn-safe-right)+0.5rem))] ${layer}`}
       onClick={onClose && closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
     >
       <div

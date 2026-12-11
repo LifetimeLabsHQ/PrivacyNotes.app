@@ -1,39 +1,7 @@
-/**
- * Netscape bookmark file writer - the format every browser imports.
- *
- * The reader lives in `import/browserBookmarks.ts`; this is the same
- * format going the other way, so the two are a round trip and the test
- * asserts exactly that (`tests/importBrowserBookmarks.test.ts`).
- *
- * It lives outside `export.ts` on purpose, the way `noteMarkdown.ts` does:
- * the test drives the string directly, with no browser download in the
- * way. `export.ts` owns the file-saving half.
- *
- * Shape rules, all of them chosen so Chrome, Firefox and Safari read the
- * result without complaint:
- *   - The `<!DOCTYPE NETSCAPE-Bookmark-file-1>` line is the format's only
- *     identity. Browsers refuse a file without it.
- *   - `<DT>` and `<p>` stay unclosed. That is the format, not a bug, and
- *     a well-formed variant is what browsers actually reject.
- *   - ADD_DATE is unix SECONDS, matching what every browser writes.
- *   - Firefox reads TAGS back into its own tag store; every other browser
- *     ignores the attribute. So we always emit it and lose nothing.
- *   - SHORTCUTURL is Firefox's address-bar keyword, carried in the link
- *     body. The import can also turn the keyword into a tag, so a tag equal
- *     to the keyword is left out of TAGS: Firefox kept the two apart, and a
- *     round trip must not add a tag the user never had there. The body's
- *     `keywordTag` says Firefox had that tag too, and then it is written.
- *   - A nameless bookmark is written with its domain as the name, because
- *     an empty <A> is a blank row in every browser's list.
- *   - Only http and https addresses are written (beta #157 part 3). The
- *     editor saves nothing else, but a backup restore carries an address as
- *     the backup wrote it, and the browser that imports this file has no
- *     scheme check of its own. The rest are counted in `report.skipped`.
- *   - The import's own "Bookmarks" root is NOT re-emitted (decided
- *     2026-08-22): re-importing elsewhere would nest everything one level
- *     deeper on every round trip.
- *
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 9)
+/** Netscape bookmark file writer, the reverse of import/browserBookmarks.ts
+ * Browsers
+ * refuse a file without the DOCTYPE line, and `<DT>` and `<p>` stay unclosed
+ * on purpose: a well-formed variant is what they reject.
  */
 
 import type { FolderDef } from './folders';
@@ -50,13 +18,14 @@ export interface ExportableBookmark {
   folderId?: string | null;
 }
 
-/** The addresses a browser may be handed. */
+/** The addresses a browser may be handed: a backup restore can carry other
+ *  schemes, and the importing browser has no scheme check of its own. */
 const WEB_ADDRESS = /^https?:\/\//i;
 
 /** Root folder name the importer creates. Mirrors ROOT_FOLDER there. */
 const IMPORT_ROOT = 'Bookmarks';
 
-/** ISO 8601 to unix seconds. '' when the date is missing or unparseable. */
+/** ISO 8601 to unix seconds, as browsers write ADD_DATE. '' when the date is missing or unparseable. */
 function unixSeconds(iso: string): string {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? '' : String(Math.floor(ms / 1000));
@@ -70,11 +39,10 @@ function attrs(pairs: Array<[string, string]>): string {
 }
 
 /**
- * Build the file. `folders` is the user's whole tree; only the folders
- * that actually hold an exported bookmark are written, so an account with
- * two hundred note folders does not ship two hundred empty bookmark
- * folders to the browser. A bookmark whose address is not http or https
- * is left out and counted in `report.skipped`.
+ * Build the file. `folders` is the user's whole tree; only folders that hold
+ * an exported bookmark are written, so no empty folders reach the browser.
+ * A bookmark whose address is not http or https is left out and counted in
+ * `report.skipped`.
  */
 export function buildBookmarksHtml(
   all: ExportableBookmark[],
@@ -140,6 +108,8 @@ export function buildBookmarksHtml(
     const { url, keyword = '', keywordTag: alsoTag, notes } = parseLinkBody(b.body);
     if (!url) return;
     const name = b.title.trim() || linkDomain(url) || url;
+    // The import can turn the keyword into a tag, so a tag equal to it stays
+    // out of TAGS unless the body says Firefox had that tag too.
     const keywordTag = alsoTag ? '' : normalizeTag(keyword);
     const a = attrs([
       ['HREF', url],

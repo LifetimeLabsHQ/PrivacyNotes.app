@@ -1,9 +1,7 @@
 /**
- * Theme-aware miniature previews for the redesigned Add a widget gallery.
- * Uses only semantic theme tokens (bg-surface-2, bg-track, border-divider,
- * accent, success, danger, warning) and type roles, so every preview adapts
- * cleanly across Warm Cream, Note Boy, Default Dark, and custom themes.
- * Spec: docs/internal/specs/dashboard.md (section 6)
+ * Theme-aware miniature previews for the Add a widget gallery. Uses only
+ * semantic theme tokens and type roles, so every preview adapts across
+ * Warm Cream, Note Boy, Default Dark, and custom themes.
  */
 import type { WidgetKind } from './dashboardLayout';
 
@@ -335,6 +333,21 @@ function PreviewInner({ kind }: { kind: WidgetKind }) {
           <div className="flex flex-1 flex-col gap-1.5">
             <span className="h-2 w-20 rounded-full bg-pn-muted/45" />
             <span className="h-1.5 w-16 rounded-full bg-pn-muted/25" />
+          </div>
+        </div>
+      );
+
+    case 'vaultScore':
+      return (
+        <div className="flex items-center gap-3 px-1">
+          <svg viewBox="0 0 40 40" className="h-10 w-10 shrink-0">
+            <circle cx="20" cy="20" r="15" fill="none" strokeWidth="5" className="stroke-surface-2" />
+            <circle cx="20" cy="20" r="15" fill="none" strokeWidth="5" strokeDasharray="94" strokeDashoffset="17" strokeLinecap="round" transform="rotate(-90 20 20)" className="stroke-success" />
+          </svg>
+          <div className="flex flex-1 flex-col gap-1.5">
+            <span className="h-1.5 w-16 rounded-full bg-success/45" />
+            <span className="h-1.5 w-10 rounded-full bg-warning/45" />
+            <span className="h-1.5 w-6 rounded-full bg-danger/45" />
           </div>
         </div>
       );

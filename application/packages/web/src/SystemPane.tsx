@@ -13,12 +13,9 @@ import { Switch } from './Switch';
 import { setTrayMode, useTrayMode } from './trayMode';
 
 /**
- * Settings > System, in the desktop apps only: how PrivacyNotes runs on this
- * computer. Grouped into Startup & background, Open with PrivacyNotes, and
- * App icon. Every row is a device setting and never syncs; the system keeps
- * the sign-in entry and the file owner, so those two rows read the system and
- * store nothing.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
+ * Settings > System, desktop apps only: how PrivacyNotes runs on this computer.
+ * Every row is a device setting and never syncs; the system keeps the sign-in
+ * entry and the file owner, so those two rows read it and store nothing.
  */
 
 /** Open at login, and the sub-row under it while it is on, Start minimized. */
@@ -79,7 +76,7 @@ export function SystemPane() {
             <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden`}>
               <NinjaKeyRow />
               <OpenAtLoginRow />
-              {/* Close and minimize to the tray. Spec: docs/internal/specs/calendar-pillar-spec.md (section 8) */}
+              {/* Close and minimize to the tray. */}
               <div className="px-3.5 py-3">
                 <Switch
                   setting="appearance.tray"
@@ -96,8 +93,7 @@ export function SystemPane() {
           </section>
         )}
 
-        {/* Which app the system opens a double-clicked file with.
-            Spec: docs/internal/specs/default-app-settings.md */}
+        {/* Which app the system opens a double-clicked file with. */}
         {desktop && markdownDefaultAppSupported() && (
           <section data-setting="appearance.defaultApps" className="space-y-2">
             <SectionEyebrow icon={Files}>{t('appearance.defaultAppsTitle')}</SectionEyebrow>

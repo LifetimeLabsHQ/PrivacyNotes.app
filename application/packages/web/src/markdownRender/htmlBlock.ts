@@ -259,7 +259,7 @@ function cleanEditorHtml(html: string): string {
   // image map, whose `area` is a link that is not an `a`.
   root.querySelectorAll(`${REMOVED_ELEMENTS.join(',')},input[type="image"]`).forEach((el) => el.remove());
   root.querySelectorAll('*').forEach((el) => {
-    for (const attr of [...el.attributes]) {
+    for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
       if (name.startsWith('on') || REMOVED_ATTRS.has(name)) {
         el.removeAttribute(attr.name);

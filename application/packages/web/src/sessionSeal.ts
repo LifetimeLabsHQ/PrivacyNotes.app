@@ -1,32 +1,12 @@
 /**
- * The stored sign-in session, sealed while the app lock is armed (GitHub
- * #795 point 9).
- *
- * A copy of a locked device's storage held the Supabase session in plain
- * JSON, which can delete or overwrite the account's notes on the server, and
- * on a custodial account without two-factor fetch the phrase. With the lock
- * armed the session is stored sealed (XChaCha20-Poly1305) under a key from
- * the phrase (`deriveSessionSealKey`), so a copy opens it exactly when it
- * opens the phrase. Every door of the lock gives the phrase; nothing else
- * gives the key, which lives in this page's memory only.
- *
- * The sealed copy has its own storage name, `<session name>-sealed`, beside
- * the plain name auth-js reads. trustStorage.ts routes the session name
- * through here: a plain copy is read first (what an older version wrote, and
- * the fail-safe), else the sealed copy opened with a key this page holds,
- * else nothing. Nothing that cannot be opened is ever removed.
- *
- * Writes seal only while `SESSION_SEAL_RELEASED` (dev builds on): a tab of
- * an older bundle reads the plain name only, and would meet "Session
- * expired" once a newer tab seals. This release reads sealed copies and
- * writes none; a later one turns the writes on.
- * Spec: docs/internal/specs/session-under-app-lock.md
+ * The stored session, sealed under a key from the phrase while the app lock
+ * is armed, so a storage copy opens it only with the phrase. Plain is read
+ * first, then `<session name>-sealed`; nothing unopenable is removed.
  */
 import { base64ToBytes, bytesToBase64, decryptBytesAad, deriveSessionSealKey, encryptBytesAad } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { logAuthEvent } from './authDiag';
 
-// Spec: docs/internal/specs/session-under-app-lock.md (section 2.6, the release switch)
 const SESSION_SEAL_RELEASED = true;
 const PREFIX = 'pnsess1:';
 // A settle or a reseal rewrites a session only when its access token has
@@ -200,15 +180,10 @@ export function setSessionStore(s: SessionStore): void {
 }
 
 /**
- * Write the stored session again in the form the rules call for: sealed
- * while the lock is armed and a key is held, plain otherwise. Only when the
- * form differs (or `reseal`, a new sealing key), only far from a refresh, in
- * one synchronous read and write, and never through the MFA write guard (the
- * value is the one already stored). The new copy is written before the old
- * one goes: the two hold the same tokens, so neither is stale. `pageEnds`
- * (the lock reload): the key goes with the page, so a reseal waives the
- * margin (a tab without the key reads the sealed copy as nothing and does
- * not refresh it); the seal of a plain copy keeps it.
+ * Rewrite the stored session as the lock rule calls for: sealed when armed
+ * with a key held, else plain; only when the form differs (or `reseal`) and
+ * far from a refresh. `pageEnds` (lock reload) waives the margin on a
+ * reseal: the key goes with the page and a tab without it cannot refresh.
  */
 export function settleStoredSession(reseal = false, pageEnds = false): void {
   if (!store || !sessionName || !sessionSealReleased() || isDemoMode()) return;

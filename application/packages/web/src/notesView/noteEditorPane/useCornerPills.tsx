@@ -38,29 +38,10 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
     session, view, readOnlyText, auth, onOpenOnDeviceAi, onOpenGraph, onRevealNote, idle,
   } = args;
   /**
-   * The only control left in the editor's top-right slot, beside the
-   * collapsed outline pill.
-   *
-   * The slot floats over the note's own text, so a control earns a place in
-   * it by being able to take itself away again. The outline draws nothing on
-   * a note without headings; find draws nothing on a note that fits the
-   * screen, because there is nothing to scroll past and looking for a word
-   * you can already see is not a thing anyone does. On a note short enough,
-   * the corner is empty.
-   *
-   * Two controls that used to sit here have permanent homes elsewhere and
-   * left. The markdown switch is the first row of the "..." menu and the
-   * link under the word count. Invisible characters is a row in Settings >
-   * Appearance and the toggle beside the word count. Neither could hide
-   * itself, and three opaque boxes over the first line of every note is what
-   * GitHub #265 reported.
-   *
-   * Find drives the rich editor's own search plugin through editorRef, so it
-   * has nothing to act on over the markdown textarea and stays away there.
-   * Spec: docs/internal/design/ui-patterns.md (section 80)
+   * The only control left in the top-right slot; it floats over the text, so
+   * it hides on a note that fits the screen. The Markdown view gets it only
+   * with its preview, in the preview's corner, and opens that view's own find.
    */
-  // In the Markdown view with its preview, the pill sits in the preview's
-  // corner and opens the Markdown view's own find, over the text it searches.
   const findPill = (selectedEditorMode !== 'markdown' || split) && bodyOverflows ? (
     <EditorSlotPill
       label={t('common:palette.commands.find')}
@@ -79,7 +60,6 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
   // focus since it opened); "Link as a footnote" puts its number at that
   // cursor, or without one at the end of the last paragraph, and the
   // note-link in the footnote list. The editor saves either like a typed change.
-  // Spec: docs/internal/specs/related-notes.md
   const [cursorNoteId, setCursorNoteId] = useState('');
   const cursorPlaced = cursorNoteId === selected.id;
   const noteLinkNode = (n: LocalNote) => ({ type: 'wikiLink', attrs: { target: noteLinkName(n, isNoteLocked(n)), label: null, suggested: true } });

@@ -1,39 +1,12 @@
 /**
- * Single chokepoint for opening URLs outside the app's WebView - shared by
- * programmatic callers (bookmarks, editor clicks, vault/contact links, Ninja
- * doors, OAuth, billing, update toasts, About window) and the capture-phase
- * anchor interceptor in App.tsx.
- *
- * Web: window.open with noopener, same guarantees as rel="noopener".
- * Tauri (desktop + mobile wrappers): the opener plugin, through the app's
- * `open_url` command (nativeShell.ts), because the WebView swallows
- * window.open the same way it swallows target=_blank.
- * Spec: docs/internal/macos-ios-setup.md (native flows use the same opener plugin)
- * Spec: docs/contrib/gotchas.md (AppImage external links do nothing)
- *
- * iOS target split (GitHub #898):
- * - Default (`browser: false`): http(s) opens in the in-app SFSafariViewController
- *   sheet (`inAppBrowser`), keeping app links (Privacy Policy, Terms of Service,
- *   Settings, Help, About) inside the app per App Review guideline 4.
- * - `browser: true`: opens in the user's default system browser via `openUrl(url)`
- *   so links from user content (notes, bookmarks, contacts, vault items, drawings)
- *   stay open in the browser while the user switches back and forth.
- *
- * Four schemes for ordinary links: http(s) for the web, and tel:, sms: and
- * mailto: for a contact's rows, which the OS hands to the dialer, the
- * messages app and the mail client. `itms-apps://` is accepted only when
- * `allowStoreScheme: true` is passed by the App Store subscription manager.
- * A phone number never opens in the iOS browser sheet; that sheet is for
- * http(s) only. On the web a path of this site is an http(s) link on this
- * origin.
- * Spec: docs/internal/specs/contacts-pillar.md (section 9, tap to call)
+ * Single chokepoint for opening URLs outside the WebView: window.open on web, `open_url` on Tauri.
  */
 
 import { detectPlatform } from './devices';
 import { openNinjaHelpArticle } from './ninjaHelpOpener';
 import { openShortcutInApp } from './noteShortcut';
 
-/** Schemes any link in the app may open; verified against capabilities/*.json in tests/desktopCapabilities.test.ts. */
+/** Schemes any link in the app may open; verified against capabilities/*.json in a test. */
 const OPEN_EXTERNAL_SCHEMES = ['http:', 'https:', 'tel:', 'sms:', 'mailto:'] as const;
 
 const OPENABLE = new RegExp(`^(${OPEN_EXTERNAL_SCHEMES.map((s) => s.slice(0, -1)).join('|')}):`, 'i');
@@ -55,11 +28,9 @@ export interface OpenExternalOptions {
 }
 
 /**
- * True when a clicked anchor belongs to user content and should open in the
- * default browser on iOS rather than the in-app SFSafariViewController sheet:
- * - `.ProseMirror`: note editor, read-only notes, Markdown preview, history, Home note widget
- * - `.pn-detail-notes`: rendered Markdown notes inside vault items and bookmarks
- * - `[data-open-browser]`: explicit user-content anchors such as DetailLink
+ * True when a clicked anchor is user content (a note, history, a rendered vault
+ * item or bookmark, or `[data-open-browser]`) and opens in the default browser
+ * on iOS, not the in-app SFSafariViewController sheet.
  */
 export function anchorOpensInDefaultBrowser(anchor: Element): boolean {
   return anchor.closest('.ProseMirror, .pn-detail-notes, [data-open-browser]') !== null;
@@ -78,7 +49,7 @@ export function isEditableAnchor(anchor: Element): boolean {
  * True for a link the opener plugin's own script would hand to the browser as
  * an address of the app itself: one with no scheme (`?x`, `/a`, `notes.md`)
  * that opens a new window. Kept as defense-in-depth alongside
- * `open_js_links_on_click(false)` in `lib.rs` (beta issue 169).
+ * `open_js_links_on_click(false)` in `lib.rs`.
  */
 export function isAppRelativeNewWindowLink(anchor: Element, href: string): boolean {
   return anchor.getAttribute('target') === '_blank' && !/^[a-z][a-z0-9+.-]*:/i.test(href.trim());
@@ -88,7 +59,7 @@ export function isAppRelativeNewWindowLink(anchor: Element, href: string): boole
  * True when an anchor click would resolve against the app's own scheme and
  * host (`http://tauri.localhost/` on Windows/Android, `tauri://localhost` on
  * macOS/Linux/iOS). Kept as defense-in-depth alongside
- * `open_js_links_on_click(false)` in `lib.rs` (beta issue 200, item 2).
+ * `open_js_links_on_click(false)` in `lib.rs`.
  */
 export function pluginOpensThisApp(anchor: Element, keys: Pick<MouseEvent, 'ctrlKey' | 'shiftKey' | 'metaKey' | 'altKey'>, base = document.baseURI): boolean {
   if (keys.metaKey || keys.altKey) return false;
@@ -128,31 +99,30 @@ export function handleNativeAnchorClick(e: MouseEvent, ctx: NativeAnchorClickCon
     e.preventDefault();
     return;
   }
-  // Trimmed, as the cleaner reads it (beta #200).
+  // Trimmed, as the cleaner reads it.
   const href = anchor?.getAttribute('href')?.trim();
-  // Cancel clicks that resolve to the app's own origin (beta issues 169, 200).
+  // Cancel clicks that resolve to the app's own origin.
   if (anchor && (pluginOpensThisApp(anchor, e) || (href && isAppRelativeNewWindowLink(anchor, href)))) {
     e.preventDefault();
     return;
   }
   // tel: and sms: ride along with mailto:: a contact's number is a handoff to
   // the dialer, which the WebView cannot make on its own.
-  // Spec: docs/internal/specs/contacts-pillar.md (section 9, tap to call)
   if (!href || !OPENABLE.test(href)) return;
   // A mouse click on a link inside a note being written is opened by
   // `editorLinks.ts` (on mouseup, before this click), which also knows a
   // file link from an address. A finger keeps this route. Cancel the click
-  // so the WebView never follows the anchor in place (GitHub #701).
+  // so the WebView never follows the anchor in place.
   if (!ctx.isTouch && anchor && isEditableAnchor(anchor)) {
     e.preventDefault();
     return;
   }
   e.preventDefault();
-  // "Open links with Cmd-click" covers a read-only note too (GitHub #633).
+  // "Open links with Cmd-click" covers a read-only note too.
   if (ctx.linkModifier && !ctx.isTouch && !ctx.isModifier && anchor?.closest('.ProseMirror')) return;
   // Delegate to openExternal so shortcut handling and the iOS split
   // (default browser for user content, in-app SFSafariViewController sheet
-  // for Settings/legal/help/app chrome) live in one place (GitHub #898).
+  // for Settings/legal/help/app chrome) live in one place.
   openExternal(href, { browser: anchor ? anchorOpensInDefaultBrowser(anchor) : false });
 }
 
@@ -166,23 +136,23 @@ function resolveOpenableUrl(raw: string, opts?: OpenExternalOptions): string | n
 }
 
 /**
- * Open an external URL and return a promise that resolves when the OS opener
- * accepts it or rejects on failure. On web, `window.open` runs synchronously
- * before returning a resolved promise so popup blockers preserve the click
- * gesture. Callers that must surface or handle errors (OAuth, billing, update
+ * Open an external URL; resolves when the OS opener accepts it, rejects on
+ * failure. On web, `window.open` runs synchronously so popup blockers keep the
+ * click gesture. Callers that must handle errors (OAuth, billing, update
  * toasts) await this; fire-and-forget UI links use `openExternal`.
  */
 export function openExternalAsync(raw: string, opts?: OpenExternalOptions): Promise<void> {
   const url = resolveOpenableUrl(raw, opts);
   if (!url) return Promise.resolve();
   // A shortcut to an item of this vault opens in place.
-  // Spec: docs/internal/specs/note-shortcuts.md (5.4)
   if (openShortcutInApp(url)) return Promise.resolve();
   const platform = detectPlatform();
+  // The WebView swallows window.open as it does target=_blank, so native
+  // builds go through the opener plugin.
   if (platform !== 'web') {
     // iOS: app-chrome web links stay in the in-app SFSafariViewController sheet
     // (guideline 4), while user-content links (`browser: true`) open in the
-    // user's default browser (GitHub #898). Non-http schemes (tel/sms/mailto/itms-apps)
+    // user's default browser. Non-http schemes (tel/sms/mailto/itms-apps)
     // and Android/desktop always use the plain OS handoff.
     const openWith =
       platform === 'ios' && !opts?.browser && /^https?:/i.test(url)
@@ -196,11 +166,9 @@ export function openExternalAsync(raw: string, opts?: OpenExternalOptions): Prom
         await (openWith ? openUrl(url, openWith) : openUrl(url));
       } catch (err) {
         // Never let a link do nothing. `with` is part of the opener's ACL
-        // check - a scope that does not grant an explicit application
-        // rejects with ForbiddenUrl - and this call had no catch when the
-        // sheet first shipped, so a capability gap silently killed EVERY
-        // external link in the app (2026-08-26). Retry without the sheet:
-        // the system browser is far better than a dead tap.
+        // check: a scope that grants no explicit application rejects with
+        // ForbiddenUrl, which would kill every external link. Retry without
+        // the sheet: the system browser is far better than a dead tap.
         if (openWith) {
           console.warn('[links] in-app sheet refused, using the browser', err);
           await openUrl(url);

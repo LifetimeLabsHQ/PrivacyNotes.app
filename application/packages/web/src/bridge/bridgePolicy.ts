@@ -1,7 +1,6 @@
 /**
- * Pure policy for local CLI/MCP access (GitHub #1035): method table, scope
+ * Pure policy for local CLI/MCP access: method table, scope
  * checks, hard blocks, and permission gates. Zero I/O, fully unit-tested.
- * Spec: docs/internal/specs/cli-local-access.md (sections 2 L5-L6, 5.1, 5.3)
  */
 import type { LocalNote } from '../db';
 import { folderScope, type FolderDef } from '../folders';

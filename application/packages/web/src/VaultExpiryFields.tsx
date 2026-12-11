@@ -24,8 +24,7 @@ export function vaultAlertLeadLabel(days: number, t: TFunction): string {
 }
 
 /**
- * Per-item expiration reminder override selector, shown on LoginForm,
- * SshKeyForm, and CardForm whenever the item has an expiration date.
+ * Per-item expiration reminder override selector (LoginForm, SshKeyForm, CardForm).
  * - `alerts === undefined`: inherit Settings › Calendar default (`defaultAlert`)
  * - `alerts.length === 0`: explicitly muted for this item
  * - `alerts[0]`: custom lead time for this item

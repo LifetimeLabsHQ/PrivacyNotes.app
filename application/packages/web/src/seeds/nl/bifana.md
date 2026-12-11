@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Een bifana is een Portugees varkensbroodje. Dun varkensvlees, zachtjes gestoofd in knoflook, wijn en bier, en daarna in brood dat de saus opzuigt. Dit is het eigen recept van de oprichter van PrivacyNotes en zijn lievelingseten, eindelijk opgeschreven zodat het niet verloren gaat.
+![Een bifana in een knapperig broodje, met de saus op het bord.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Een bifana in een knapperig broodje, met de saus op het bord.](/onboarding/bifana.webp)
+Een bifana is een Portugees varkensbroodje. Dun varkensvlees, zachtjes gestoofd in knoflook, wijn en bier, en daarna in brood dat de saus opzuigt. Dit is het eigen recept van de oprichter van PrivacyNotes en zijn lievelingseten, eindelijk opgeschreven zodat het niet verloren gaat.
 
 <p style="text-align: center"><strong>Eén pan. Ongeveer een half uur. Genoeg voor vier hongerige mensen.</strong></p>
 

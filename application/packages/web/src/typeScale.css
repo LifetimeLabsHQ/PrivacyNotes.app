@@ -3,8 +3,7 @@
 
   Code never writes a size. It names a role (`text-body`, `text-small` ...),
   and the role takes its number from here. To make all text larger, change
-  the numbers below; nothing else needs to move. The roles and when to use
-  each one: docs/contrib/design/type-scale.md.
+  the numbers below; nothing else needs to move.
 
   --fs-<role>  the text size.
   --lh-<role>  its line height, as a ratio. A role without one keeps the
@@ -22,7 +21,6 @@
 
   Plain CSS custom properties on purpose: index.css turns them into utilities,
   and the static pages (static-page-chrome.ts) inline this file as it is.
-  Spec: docs/contrib/design/type-scale.md
 */
 :root {
   /* The icon size outside any role, and an icon's size relative to its text

@@ -21,11 +21,9 @@ import { asNumber } from './trackerCompare';
 import type { TrackerDescriptor, TrackerValue } from './wellnessTypes';
 
 /**
- * One descriptor per tracker a value can belong to: the built-ins, every
- * custom template (stopped and deleted included, so an old value always
- * resolves to a name), and every medication template. The engine never
+ * One descriptor per tracker a value can belong to: the built-ins, every custom template (stopped and deleted
+ * included, so an old value always resolves to a name), and every medication template. The engine never
  * filters; the UI does, through `visibleInUi`.
- * Spec: docs/internal/specs/wellness-statistics.md (section 4)
  */
 
 type NumericField =
@@ -105,7 +103,7 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
     sleep: [
       {
         id: 'sleepHours', source: 'builtin', labelKey: 'stats:wellness.trackers.sleepHours',
-        color: BUILTIN_TRACKER_COLORS.sleep, kind: 'measure', unit: 'h', aggregate: 'avg',
+        color: BUILTIN_TRACKER_COLORS.sleep, kind: 'measure', unit: 'h', clock: true, aggregate: 'avg',
         read: (d) => asNumber(d.sleep?.hours),
       },
       {
@@ -220,6 +218,13 @@ function customDescriptor(t: CustomTrackerTemplate): TrackerDescriptor {
         const v = customValue(d, t.id);
         return typeof v === 'boolean' ? v : undefined;
       },
+    };
+  }
+  if (t.type === 'duration') {
+    // One length of time a day, as the Sleep pill's night: an average, in hours.
+    return {
+      ...base, kind: 'measure', unit: 'h', clock: true, aggregate: 'avg',
+      read: (d) => asNumber(customValue(d, t.id)),
     };
   }
   const range = CUSTOM_RANGE[t.type];

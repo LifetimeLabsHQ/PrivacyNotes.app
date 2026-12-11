@@ -1,12 +1,7 @@
-//! Phone Autofill & Passkeys command surface and sealed outbox reader.
-//!
-//! All 14 `fill_*` commands run on iOS and Android only and refuse any caller
-//! other than the main window (`main_only`). Hardware key derivation, wraps,
-//! and OS credential-store updates delegate to `plugins/phone-autofill` (which
-//! has zero webview capability grants). Outbox reads (`VaultInbox/` on iOS,
-//! `filesDir/fill/outbox/` on Android) enforce UUID filenames, regular-file
-//! checks (never following symlinks, verified by dev/ino), and a 512 KiB cap.
-//! Spec: docs/internal/plans/mobile-password-manager.md (section 3 & 4.1)
+//! Phone Autofill & Passkeys commands and sealed outbox reader. The `fill_*`
+//! commands run on iOS and Android only and refuse any caller but the main
+//! window (`main_only`). Outbox reads need UUID names and regular files
+//! (no symlinks, checked by dev/ino).
 #![cfg_attr(not(mobile), allow(dead_code))]
 
 #[cfg(any(target_os = "ios", test))]
@@ -28,6 +23,8 @@ const APP_GROUP: &str = "group.app.privacynotes";
 #[cfg(any(target_os = "ios", test))]
 const MAX_OUTBOX_BYTES: u64 = 512 * 1024;
 const MAX_OUTBOX_FILES: usize = 500;
+/// The largest Credential Exchange document that crosses IPC either way.
+const MAX_CXP_JSON_BYTES: usize = 8 * 1024 * 1024;
 #[cfg(any(target_os = "ios", test))]
 const STALE_TMP: Duration = Duration::from_secs(60 * 60);
 
@@ -587,6 +584,156 @@ pub async fn fill_open_os_settings(
     })
     .await
     .map_err(|_| "io".to_owned())?
+}
+
+/// Credential Exchange: what this device can do (iOS 26+, or Android 8+ with
+/// a Play services build that carries the transfer).
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_status(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<tauri_plugin_phone_autofill::CxpStatus, String> {
+    main_only(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        app.phone_autofill().cxp_status()
+    })
+    .await
+    .map_err(|_| "io".to_owned())?
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_pending_import(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<tauri_plugin_phone_autofill::CxpPending, String> {
+    main_only(&window)?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        return Ok(tauri_plugin_phone_autofill::CxpPending::default());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        let pending = tauri::async_runtime::spawn_blocking(move || {
+            use tauri_plugin_phone_autofill::PhoneAutofillExt;
+            app.phone_autofill().cxp_pending_import()
+        })
+        .await
+        .map_err(|_| "io".to_owned())??;
+        // Only a well-formed token reaches the web view.
+        Ok(match pending.token {
+            Some(token) if pending.has_pending && is_uuid(&token) => tauri_plugin_phone_autofill::CxpPending {
+                has_pending: true,
+                token: Some(token),
+            },
+            _ => tauri_plugin_phone_autofill::CxpPending::default(),
+        })
+    }
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_consume_import(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    token: String,
+) -> Result<tauri_plugin_phone_autofill::CxpImported, String> {
+    main_only(&window)?;
+    if !is_uuid(&token) {
+        return Err("bad-arg".to_owned());
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        return Err("unsupported".to_owned());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        let imported = app.phone_autofill().cxp_consume_import(&token).await?;
+        if imported.cxf_json.len() > MAX_CXP_JSON_BYTES {
+            return Err("too-large".to_owned());
+        }
+        Ok(imported)
+    }
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_clear_pending(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    main_only(&window)?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        return Ok(());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            use tauri_plugin_phone_autofill::PhoneAutofillExt;
+            app.phone_autofill().cxp_clear_pending()
+        })
+        .await
+        .map_err(|_| "io".to_owned())?
+    }
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_export(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    cxf_json: String,
+) -> Result<tauri_plugin_phone_autofill::CxpExported, String> {
+    main_only(&window)?;
+    if cxf_json.is_empty() {
+        return Err("bad-arg".to_owned());
+    }
+    if cxf_json.len() > MAX_CXP_JSON_BYTES {
+        return Err("too-large".to_owned());
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        return Err("unsupported".to_owned());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        app.phone_autofill().cxp_export(window.as_ref(), &cxf_json).await
+    }
+}
+
+/// The transfer from another app on Android: the system's app picker, then
+/// the chosen app's document, capped like every other one. iOS imports arrive
+/// as a token instead (`fill_cxp_consume_import`), so there it is unsupported.
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn fill_cxp_import(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+) -> Result<tauri_plugin_phone_autofill::CxpImported, String> {
+    main_only(&window)?;
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app;
+        return Err("unsupported".to_owned());
+    }
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        let imported = app.phone_autofill().cxp_import().await?;
+        if imported.cxf_json.len() > MAX_CXP_JSON_BYTES {
+            return Err("too-large".to_owned());
+        }
+        if !imported.cancelled && imported.cxf_json.is_empty() {
+            return Err("bad-format".to_owned());
+        }
+        Ok(imported)
+    }
 }
 
 #[cfg(test)]

@@ -1,9 +1,7 @@
 /**
  * A label that slides open beside an icon while its `group` parent is hovered
  * (a grid column from 0fr to 1fr), and stays shut on a touch screen, where
- * the parent's `aria-label` names it. The sidebar footer actions and the kind
- * bar of the Vault and Files (`KindChips`) use it.
- * Spec: docs/internal/design/ui-patterns.md sections 46 and 190
+ * the parent's `aria-label` names it.
  */
 export function ExpandLabel({ children, open = false, className = '' }: {
   children: string;

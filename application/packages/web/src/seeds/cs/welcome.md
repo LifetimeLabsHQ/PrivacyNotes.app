@@ -3,7 +3,7 @@ id: 1e1c
 title: Vítej v PrivacyNotes
 ---
 
-![Horkovzdušné balony nad širokým údolím v ranním světle.](/onboarding/welcome.webp)
+![Horkovzdušné balony nad širokým údolím v ranním světle.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Tohle je tvůj soukromý prostor</span></h1>
 

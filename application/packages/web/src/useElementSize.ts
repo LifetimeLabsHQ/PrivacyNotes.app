@@ -52,13 +52,10 @@ export function useElementSize(el: HTMLElement | null): { width: number; height:
 }
 
 /**
- * An element's width, renewed only when `stepOf` gives a new key for it: a
- * pane dragged wider draws again at the steps where its layout changes, not
- * at every pixel. The ref holds the live width, for a gesture that needs it
- * between steps. `stepOf` is read fresh at each resize. A step is drawn
- * inside the observer's own callback (`flushSync`), so the frame that has the
- * new width has the new layout too: left to the scheduler, the old layout
- * would be painted once at the new width.
+ * An element's width, renewed only when `stepOf` gives a new key: a dragged
+ * pane redraws at layout steps, not every pixel. The ref holds the live width
+ * between steps. A step is drawn inside the observer callback (`flushSync`),
+ * or the old layout would be painted once at the new width.
  */
 export function useSteppedWidth(el: HTMLElement | null, stepOf: (width: number) => string): [number, RefObject<number>] {
   const [width, setWidth] = useState(0);

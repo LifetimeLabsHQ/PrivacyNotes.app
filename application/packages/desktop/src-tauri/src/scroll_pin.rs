@@ -1,20 +1,9 @@
-//! The iOS page never moves when the keyboard opens (GitHub #767).
-//!
-//! When a field takes focus, WKWebView scrolls its own scroll view to show the
-//! field above the keyboard. The app never scrolls the page, only the columns
-//! inside it, and `useKeyboardOpen.ts` puts the page back at the top on each
-//! viewport scroll. In a short note the editor fills the screen, so WebKit
-//! moves the page while the keyboard rises and the page script moves it back:
-//! the whole view jumps. In a long note the column scrolls instead.
-//!
-//! The web view's scroll view is moved to a subclass made at run time whose
-//! `setContentOffset:`, `setContentOffset:animated:` and `setBounds:` keep the
-//! offset at its rest position (the top-left of the adjusted insets). The page
-//! then has nothing to undo, and `keepCaretVisible` scrolls the note's column.
-//! A zoomed page keeps its offset, so it can still pan.
-//!
-//! Bound with raw `msg_send!` like `keyboard_accessory.rs`. Runs from
-//! `on_page_load` with it; a view already moved is left alone.
+//! The iOS page never moves when the keyboard opens. WKWebView scrolls its own
+//! scroll view to show a focused field; in a short note the editor fills the
+//! screen, so the page jumps while `useKeyboardOpen.ts` puts it back. The scroll
+//! view is moved to a runtime subclass whose `setContentOffset:` variants and
+//! `setBounds:` keep the offset at rest (top-left of the adjusted insets); a
+//! zoomed page keeps its offset, so it can still pan. Bound with `msg_send!`.
 
 use objc2::encode::{Encode, Encoding};
 use objc2::msg_send;
@@ -33,6 +22,7 @@ struct EdgeInsets {
     right: f64,
 }
 
+// SAFETY: EdgeInsets is #[repr(C)] with four f64 fields, matching Objective-C UIEdgeInsets on 64-bit iOS.
 unsafe impl Encode for EdgeInsets {
     const ENCODING: Encoding = Encoding::Struct("UIEdgeInsets", &[f64::ENCODING; 4]);
 }
@@ -55,6 +45,7 @@ unsafe fn rest(this: &AnyObject) -> Option<NSPoint> {
 }
 
 extern "C" fn set_offset(this: &AnyObject, _cmd: Sel, offset: NSPoint) {
+    // SAFETY: UIKit invokes setContentOffset: on the main thread on a PNPinnedScrollView instance whose superclass is verified.
     unsafe {
         let offset = rest(this).unwrap_or(offset);
         let _: () = msg_send![super(this, superclass()), setContentOffset: offset];
@@ -62,6 +53,7 @@ extern "C" fn set_offset(this: &AnyObject, _cmd: Sel, offset: NSPoint) {
 }
 
 extern "C" fn set_offset_animated(this: &AnyObject, _cmd: Sel, offset: NSPoint, animated: Bool) {
+    // SAFETY: UIKit invokes setContentOffset:animated: on the main thread on a PNPinnedScrollView instance whose superclass is verified.
     unsafe {
         let offset = rest(this).unwrap_or(offset);
         let _: () = msg_send![super(this, superclass()), setContentOffset: offset, animated: animated];
@@ -69,6 +61,7 @@ extern "C" fn set_offset_animated(this: &AnyObject, _cmd: Sel, offset: NSPoint, 
 }
 
 extern "C" fn set_bounds(this: &AnyObject, _cmd: Sel, bounds: NSRect) {
+    // SAFETY: UIKit invokes setBounds: on the main thread on a PNPinnedScrollView instance whose superclass is verified.
     unsafe {
         let mut bounds = bounds;
         if let Some(origin) = rest(this) {
@@ -119,6 +112,7 @@ pub unsafe fn pin(webview: *mut AnyObject) {
 
 /// Runs `pin` on a web view of the app.
 pub fn pin_in<R: tauri::Runtime>(view: &tauri::Webview<R>) {
+    // SAFETY: with_webview runs on the UI thread and webview.inner() is the live WKWebView pointer.
     let _ = view.with_webview(|webview| unsafe {
         pin(webview.inner() as *mut AnyObject);
     });

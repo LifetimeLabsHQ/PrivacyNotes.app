@@ -22,7 +22,6 @@ export function useSpacesState(args: {
 }) {
   const { foldersUnlocked, userSettings, t } = args;
   // Spaces: a view filter of the lists, never of sync or export.
-  // Spec: docs/internal/specs/spaces.md
   const spacesOn = foldersUnlocked && userSettings.spaces;
   const [storedSpace, setStoredSpace] = useState<SpaceView>(readActiveSpace);
   const setActiveSpace = useCallback((space: SpaceView) => {

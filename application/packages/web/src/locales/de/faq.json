@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Wie bringe ich meine Notizen aus einer anderen App hierher?",
       "a": [
-        "Öffne Einstellungen > Transfer und wähle deine Quelle. Die Liste deckt die Apps ab, aus denen Leute kommen: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes und Apple Journal. Bitwarden und die gespeicherten Passwörter deines Browsers [landen im Tresor](/de/help/vault), deine Browser-Lesezeichen [kommen als Lesezeichen an](/de/help/bookmarks), und ein [generischer Markdown-Importer](/de/help/import/markdown) nimmt jeden Ordner mit .md-Dateien.",
+        "Öffne Einstellungen > Transfer > Import, suche nach deiner App und wähle sie aus. Die Liste enthält Notiz-Apps wie Apple Notes, Evernote, Notion, OneNote und Obsidian, Tagebuch-Apps wie Day One, Aufgaben-Apps wie Todoist, [die Lesezeichen deines Browsers](/de/help/bookmarks) und Passwortmanager wie Bitwarden und 1Password, deren Logins [im Tresor landen](/de/help/vault). Die meisten Apps dort haben einen Button \"Anleitung\" mit den Export-Schritten, zum Beispiel die [Notion-Anleitung](/de/help/import/notion). [Word-Dokumente](/de/help/import-documents) und [Tabellen](/de/help/import-spreadsheets) haben eigene Zeilen, und wenn deine App nicht dabei ist, nimmt [der Markdown-Importer](/de/help/import/markdown) jeden Ordner mit .md-Dateien.",
         "Importe laufen komplett auf deinem Gerät: Deine Export-Dateien werden lokal gelesen, verschlüsselt und gespeichert, nichts wird zur Verarbeitung hochgeladen. Jede importierte Notiz bekommt ein Tag mit ihrer Quelle, damit du den Stapel danach durchsehen kannst, und Google-Keep-Checklisten werden sogar zu nativen Aufgabenlisten."
+      ]
+    },
+    "import-documents": {
+      "q": "Kann ich Word-Dateien (.docx) oder Google Docs importieren?",
+      "a": [
+        "Ja, kostenlos in jedem Konto. Öffne Einstellungen > Transfer > Import > \"Dokumentdateien\" und ziehe .docx- oder .odt-Dateien oder eine .zip davon aus Word, Google Docs, LibreOffice, OpenOffice oder Apple Pages hinein, auch ein Google-Drive-Takeout-Archiv. Jedes Dokument wird eine Notiz mit dem Namen seiner Datei, samt Überschriften, Formatierung, Listen, Links, Tabellen und Bildern, und die Ordner in einer .zip kommen mit.",
+        "Ein Google-Doc oder ein Pages-Dokument muss zuerst als .docx heruntergeladen oder exportiert werden. Eine alte .doc-Datei oder ein passwortgeschütztes Dokument lässt sich nicht öffnen: Speichere es ohne Passwort als .docx oder .odt und importiere es erneut. Wie [jeder Import](/de/help/import-from-other-apps) läuft er auf deinem Gerät."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Kann ich eine Excel-, Google-Sheets- oder CSV-Tabelle importieren?",
+      "a": [
+        "Ja, kostenlos in jedem Konto. Öffne Einstellungen > Transfer > Import > \"Tabellendateien\" und ziehe .xlsx-, .ods-, .csv- oder .tsv-Dateien oder eine .zip davon aus Excel, Google Sheets, LibreOffice, OpenOffice oder Apple Numbers hinein. Jedes Blatt wird eine Notiz mit einer Tabelle. Eine Arbeitsmappe mit mehreren Blättern wird ein Ordner mit dem Namen der Datei, mit einer Notiz pro Blatt.",
+        "Formeln, die der Editor berechnen kann, bleiben als [Tabellenformeln](/de/help/table-formulas) live, der Rest behält das Ergebnis, das die Tabelle zuletzt gespeichert hat, sodass die Zahlen so aussehen, wie du sie gespeichert hast. Hintergrundfarben von Zellen werden der Palette des Editors zugeordnet. Ein Google Sheet oder eine Numbers-Datei muss zuerst als .xlsx oder .csv heruntergeladen oder exportiert werden. Eine alte .xls-Datei oder eine passwortgeschützte Tabelle lässt sich nicht öffnen: Speichere sie ohne Passwort als .xlsx oder .csv und importiere sie erneut."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Versteht der Editor Markdown?",
       "a": [
         "Ja. [Tippe Markdown und es wird live formatiert](/de/help/markdown-syntax): # Überschriften, **fett**, Listen, - [ ] Aufgaben-Checkboxen, Zitate und Hinweisboxen. [Notizen lassen sich auch als sauberes Markdown exportieren](/de/help/export), dein Text bleibt also portabel.",
-        "Du kannst Notizen außerdem miteinander verbinden: Tippe [[ und eine Autovervollständigung schlägt deine vorhandenen Notizen vor. Ein Notiz-Link öffnet sein Ziel mit einem Klick, und die Gliederung plus die Suche in der Notiz halten auch lange Dokumente übersichtlich."
+        "Du kannst Notizen außerdem miteinander verbinden: Tippe [[ und eine Autovervollständigung schlägt deine vorhandenen Notizen vor. Ein Notiz-Link öffnet sein Ziel mit einem Klick, und die Gliederung plus die Suche in der Notiz halten auch lange Dokumente übersichtlich. Text, den du in eine andere App kopierst, behält sein Markdown, es sei denn, du [stellst das Kopieren auf reinen Text um](/de/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Warum steht im App-Store-Datenschutzetikett, dass meine Daten mit mir verknüpft sind?",
       "a": [
         "Weil Apple ein einziges Etikett verlangt, das alles abdeckt, was unseren Server erreichen kann, auch wenn es verschlüsselt ankommt und auch wenn nur manche Konten es senden. Mit dir verknüpft heißt: einem Konto zugeordnet, und das Konto hinter einer Anmeldung per Phrase ist ein Schlüssel, kein Name. Nichts wird zum Tracking genutzt, und die App enthält keine Werbung, keine Absturzberichte und keine Analyse dessen, was du schreibst. Jede Zeile auf dem Etikett bedeutet eine Sache:",
-        "- **Nutzerinhalte**: deine Notizen und Dateien, verschlüsselt auf deinem Gerät. [Bei Selbstverwahrung](/de/help/threat-model-levels) enthält der Server nichts, was sie öffnet.\n- **Kennungen**: ein öffentlicher Schlüssel, der aus deiner Wiederherstellungsphrase abgeleitet ist, und ein Geräte-Hash, den dein Gerät berechnet und der nur [das Gerätelimit des kostenlosen Tarifs](/de/help/device-limit) durchsetzt.\n- **Kontaktinformationen**: eine E-Mail-Adresse, nur wenn du dich mit Google, Apple oder GitHub anmeldest.\n- **Käufe**: ob dein Konto Pro hat. Apple wickelt die Zahlung ab, und wir sehen deine Karte nie.",
+        "- **Nutzerinhalte**: deine Notizen und Dateien, verschlüsselt auf deinem Gerät. [Bei Selbstverwahrung](/de/help/threat-model-levels) enthält der Server nichts, was sie öffnet.\n- **Kennungen**: ein öffentlicher Schlüssel, der aus deiner Wiederherstellungsphrase abgeleitet ist, und ein Geräte-Hash, den dein Gerät berechnet und der nur [das Gerätelimit des kostenlosen Tarifs](/de/help/device-limit) durchsetzt.\n- **Kontaktinformationen**: eine E-Mail-Adresse, nur wenn du dich mit Google, Apple oder GitHub anmeldest.\n- **Käufe**: ob dein Konto Pro hat. Apple wickelt die Zahlung ab, und wir sehen deine Karte nie.\n- **Gesundheit & Fitness**: optional, schreibgeschützte [Apple-Health-Synchronisierung](/de/help/health-sync) in die Tracker deines täglichen Tagebuchs. Sie ist standardmäßig aus und wird nie angefragt, solange du sie nicht einschaltest; alles, was du synchronisierst, wird wie deine Notizen auf deinem Gerät verschlüsselt.\n- **Standort**: ein optionaler Ort, den du an eine Notiz hängst, wie deine Notizen auf deinem Gerät verschlüsselt. Auf dem Handy wird GPS nur gelesen, wenn du deinen aktuellen Standort hinzufügst oder den automatischen Standort für neue Notizen einschaltest.",
         "Damit diese Liste für dein eigenes Konto so kurz wie möglich bleibt, [registriere dich mit einer Wiederherstellungsphrase](/de/help/signup-options) statt mit einem Google-, Apple- oder GitHub-Login und behalte die Selbstverwahrung. Unter Einstellungen > Konto > Schlüsselverwaltung siehst du deinen aktuellen Modus. [Was PrivacyNotes sehen kann](/de/help/what-can-you-see) erklärt den Rest."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "Ist PrivacyNotes gegen Quantencomputer geschützt (Post-Quanten)?",
       "a": [
-        "Deine Notizen, Dateien und Tresor-Einträge sind schon jetzt gegen Harvest-now-decrypt-later-Angriffe geschützt. Bei [Selbstverwahrung](/de/help/threat-model-levels) ist alles auf deinem Gerät verschlüsselt, mit symmetrischer 256-Bit-Verschlüsselung (XChaCha20-Poly1305), die direkt aus deiner Wiederherstellungsphrase abgeleitet wird, ohne Public-Key-Verpackung, die sich später knacken ließe. Für volle 256 Bit Wurzel-Entropie gegen die Quantensuche wähle bei der Registrierung eine [24-Wort-Wiederherstellungsphrase](/de/help/twelve-word-phrase) oder wechsle unter Einstellungen > Sicherheit > Phrase.",
+        "Deine Notizen, Dateien und Tresor-Einträge sind schon jetzt gegen Harvest-now-decrypt-later-Angriffe geschützt. Bei [Selbstverwahrung](/de/help/threat-model-levels) ist alles auf deinem Gerät mit symmetrischer 256-Bit-Verschlüsselung (XChaCha20-Poly1305) verschlüsselt, die direkt aus deiner Wiederherstellungsphrase abgeleitet wird, ohne Public-Key-Verpackung, die sich später knacken ließe. Beide Phrasenlängen sind gegen Quantencomputer sicher. Ein Quantencomputer könnte nur das Raten deiner Phrase beschleunigen, und selbst damit würde das Raten einer Phrase mit 12 Wörtern viel zu lange dauern. Eine [Wiederherstellungsphrase mit 24 Wörtern](/de/help/twelve-word-phrase) gibt dir zusätzlichen Sicherheitsspielraum; wähle sie bei der Registrierung oder wechsle unter Einstellungen > Sicherheit > Phrase.",
         "Die Public-Key-Signaturen, die Anfragen beglaubigen (Ed25519), verschlüsseln deine Notizen nie und lassen sich nicht umkehren, um an deinen Verschlüsselungsschlüssel zu kommen. Um sie zu brechen, braucht es einen Quantencomputer, der in Echtzeit angreift; aufgezeichneter Datenverkehr reicht dafür nicht. Daher lassen sich Post-Quanten-Signaturen später ergänzen, ohne gespeicherte Daten neu zu verschlüsseln.",
         "Elemente, die über die [Browser-Erweiterung](/de/help/browser-extension-security) oder die [Kommandozeile](/de/help/cli-security) gesendet werden, nutzen einen separaten Posteingangsschlüssel, solange sie darauf warten, dass eine App sie übernimmt. Für diesen Posteingang ist ein hybrides Post-Quanten-Format (X25519 mit ML-KEM-768) gebaut, das aktiv wird, sobald jeder Client es lesen kann."
       ]
@@ -233,10 +247,10 @@
       "q": "Verarbeitet PrivacyNotes meine Notizen mit KI?",
       "a": [
         "Keine KI liest deine Notizen, es sei denn, du schaltest sie ein, und nichts, was du schreibst, geht je an einen KI-Dienst. Es gibt keinen Chatbot, keine KI auf unseren Servern und kein Training mit deinen Inhalten. Ninja und die Suche sind einfacher Code auf deinem Gerät. [Deine Notizen sind immer verschlüsselt, auf deinem Gerät und auf dem Weg zum Server](/de/help/what-can-you-see), und eine Cloud-KI würde sie aus dieser Verschlüsselung herausnehmen, deshalb geht keine Notiz an eine.",
-        "Die Ausnahmen sind optionale Plugins unter Einstellungen > Downloads > Plugins, und sie laufen nur auf deinem Gerät. Intelligente Verknüpfungen finden Notizen mit derselben Bedeutung. Text in Bildern liest den Text in einem Bild, einem Scan oder einem PDF. Notizen übersetzen übersetzt eine Notiz. Sprache zu Text macht aus einer Aufnahme Text. Du schaltest jedes davon selbst ein. Es wird einmal heruntergeladen oder nutzt die Engine, die in dein Gerät eingebaut ist, und funktioniert danach ohne Verbindung; Entfernen nimmt es vom Gerät. Ein Plugin ändert nie von sich aus eine Notiz: Du siehst zuerst sein Ergebnis und entscheidest, ob du es hinzufügst. Nichts, was es über eine Notiz herausfindet, wird gespeichert oder gesendet."
+        "Die Ausnahmen sind optionale Plugins unter Einstellungen > Downloads > Plugins, und sie laufen nur auf deinem Gerät. Intelligente Verknüpfungen finden Notizen mit derselben Bedeutung, Text in Bildern liest den Text in Bildern, Scans und PDFs, Notizen übersetzen übersetzt eine Notiz, Sprache zu Text macht aus einer Aufnahme Text, und Rauschen entfernen bereinigt sie. Sprache zu Text ist kostenlos, die anderen brauchen Pro. Jedes wird einmal heruntergeladen oder nutzt die Engine deines Geräts und funktioniert danach offline. Ein Plugin ändert nie von sich aus eine Notiz: Es läuft, wenn du es startest, und du siehst sein Ergebnis oder machst es rückgängig. Nichts, was es über eine Notiz herausfindet, wird gespeichert oder gesendet."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Wird PrivacyNotes von KI oder von Entwicklern gebaut?",
       "a": [
         "Von Entwicklern. PrivacyNotes wird von Menschen gebaut, die seit den späten 1990er-Jahren für das Web schreiben und seit über einem Jahrzehnt im Datenschutz arbeiten, unter anderem bei [PrivacyTools.io](https://privacytools.io). Sie lesen und genehmigen jede Zeile, bevor sie ausgeliefert wird. KI-Coding-Tools helfen ihnen dabei, so wie sie heute den meisten Entwicklern helfen.",
@@ -245,6 +259,13 @@
         "Jede Änderung geht denselben Weg. Ein Mensch liest sie und genehmigt sie. Dann laufen automatische Prüfungen: Typprüfungen, Tests und Schranken für Regeln, die wir uns selbst gesetzt haben, von den Wörtern, die die App verwendet, bis zu der Menge an Code, die beim Start geladen wird. KI hat bei vielen dieser Prüfungen mitgeschrieben, und sie messen jede Änderung an einem einzigen Maßstab, egal wer sie geschrieben hat. KI liest außerdem jede Änderung ein zweites Mal und weist auf Randfälle hin, die ein müder Prüfer übersehen kann. Dieses zweite Lesen ergänzt die Prüfung durch Menschen und ersetzt sie nie.",
         "Änderungen an Verschlüsselung, Sync und Anmeldung werden am strengsten geprüft, Zeile für Zeile, und müssen vor der Auslieferung dieselben Tests bestehen. Der Aufbau dieses Codes und die Abwägungen, die er trifft, stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), damit du die Entscheidungen beurteilen kannst und nicht nur den Code.",
         "Das alles kannst du selbst prüfen. Der Code der App ist [öffentlich](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), jedes Release ist im [Changelog](/changelog) datiert, und [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) zeigt, wie du unser wichtigstes Sicherheitsversprechen in deinem eigenen Browser nachprüfst. Davon getrennt gilt: Die App schickt deine Notizen nie an eine KI ([Details](/de/help/no-ai)). Diese Frage hören wir oft. Diese Seite ist die Antwort, zu der wir stehen."
+      ]
+    },
+    "app-lock": {
+      "q": "Wie lasse ich PrivacyNotes beim Öffnen nach einer PIN oder einem Fingerabdruck fragen?",
+      "a": [
+        "Schalte die App-Sperre ein. Lege unter Einstellungen > Sicherheit > PIN eine PIN oder einen Passcode fest, öffne dann Einstellungen > Sicherheit > Sperre, schalte \"App sperren\" ein und gib zur Bestätigung einmal deine PIN ein. Ab dann fragt dieses Gerät bei jedem Öffnen von PrivacyNotes danach und noch einmal, wenn es so lange unbenutzt war, wie du unter \"Erneut sperren nach\" wählst. Die App-Sperre ist kostenlos.",
+        "Um mit Fingerabdruck oder Gesicht zu öffnen, wähle im selben Tab \"Biometrische Entsperrung aktivieren\", sofern dein Gerät das unterstützt; in einem Browser [erstellt das einen Passkey](/de/help/passkey-unlock). Die Sperre gehört zu jedem Gerät, schalte sie also dort ein, wo du sie willst, und wähle in der Fußzeile **App sperren**, um sofort zu sperren. Sie setzt \"Diesem Gerät vertrauen\" voraus, was du beim Anmelden ankreuzt. Eine vergessene PIN [setzt du mit deiner Wiederherstellungsphrase zurück](/de/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Füge deinen 2FA-Sicherungsschlüssel in einer beliebigen Authenticator-App hinzu und gib den angezeigten Code ein, wenn PrivacyNotes danach fragt. Der Sicherungsschlüssel ist [der, den du beim Einschalten von 2FA gespeichert hast](/de/help/enable-2fa), und er funktioniert jedes Mal, wenn du ihn brauchst.",
         "Wenn du sowohl deine Authenticator-App als auch den Sicherungsschlüssel verloren hast, setzen wir 2FA nicht zurück, und unser Support kann dabei nicht helfen. Die Notizen, die schon auf deinen Geräten sind, bleiben lesbar.",
-        "Um sie zu behalten, öffne auf einem Gerät, das sie noch hat, Einstellungen > Backup > Manuell und wähle \"Alles, unverschlüsselt (.zip)\": Die verschlüsselten Backups öffnen sich nur in dem Konto, das sie erstellt hat. Erstelle dann einen neuen Tresor und [importiere den Export dort](/de/help/restore-backup)."
+        "Um sie zu behalten, öffne auf einem Gerät, das sie noch hat, Einstellungen > Backup > Manuell. Wähle \"Alles, verschlüsselt (.pnbackupz)\", wenn du deine Wiederherstellungsphrase hast, die dir Einstellungen > Sicherheit > Phrase auf diesem Gerät zeigt, oder \"Alles, unverschlüsselt (.zip)\", wofür du keine Phrase brauchst. Erstelle dann einen neuen Tresor und [spiele die Datei dort zurück](/de/help/restore-backup): Eine verschlüsselte Datei fragt nach deiner alten Wiederherstellungsphrase."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Was passiert nach zu vielen falschen PIN- oder Passcode-Versuchen?",
       "a": [
         "Fünf falsche Versuche hintereinander sperren die Eingabe von PIN oder Passcode für 30 Sekunden, und jeder weitere falsche Versuch verdoppelt die Wartezeit bis zu 1 Stunde. Nach 10 falschen Versuchen auf dem Sperrbildschirm wechselt die App zur Eingabe der Wiederherstellungsphrase, damit du keine langen Wartezeiten aussitzen musst. Der Zähler bleibt über App-Neustarts erhalten, gilt für jede PIN-Abfrage auf diesem Gerät und wird zurückgesetzt, sobald du die richtige PIN oder den richtigen Passcode eingibst.",
-        "Falsche Versuche melden dich nie ab und löschen keine Notizen. Mit deiner Wiederherstellungsphrase kommst du über [PIN vergessen?](/de/help/forgot-pin) immer wieder rein oder hebst die Sperre auf. Wenn du eine Notfall-PIN eingerichtet hast, greift sie nur, wenn du genau diesen Notfall-Code eingibst, und läuft nie, solange die Eingabe gesperrt ist."
+        "Falsche Versuche melden dich nie ab und löschen keine Notizen. Mit deiner Wiederherstellungsphrase kommst du über [PIN vergessen?](/de/help/forgot-pin) immer wieder rein oder hebst die Sperre auf. Wenn du [eine Notfall-PIN](/de/help/duress-pin) eingerichtet hast, greift sie nur, wenn du genau diesen Notfall-Code eingibst, und läuft nie, solange die Eingabe gesperrt ist."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Alles, was du erwarten würdest, und alles davon auf deinem Gerät verschlüsselt: Notizen, Aufgaben, Tagebucheinträge, [dein Tresor](/de/help/vault) und die Dateien darin. Auch deine Einstellungen reisen mit - favorisierte Tags, Sortier- und Ansichtsvorlieben, Farbschema, deine PIN (als gesalzener Hash, nie die PIN selbst), Tracker- und Medikamenten-Setup und [das automatische Leeren des Papierkorbs](/de/help/trash-auto-delete). Einmal einrichten, jedes Gerät übernimmt es.",
         "Ein paar Dinge bleiben bewusst gerätelokal: heller oder dunkler Modus (jedes Gerät folgt seiner eigenen Systemeinstellung), biometrisches Entsperren (an die Hardware jedes Geräts gebunden), die App-Sperre und wie schnell die App und deine PIN erneut fragen (damit ein Handy früher sperren kann als ein Computer zu Hause), [der Bereich, den die Seitenleiste zeigt](/de/help/spaces), und dein Entsperr-Zustand (die App sperrt sich beim Schließen immer wieder). Alles, was synchronisiert wird, speichert der Server immer nur verschlüsselt."
+      ]
+    },
+    "sync-status": {
+      "q": "Warum zeigt PrivacyNotes \"Nicht synchronisiert\" oder \"Nicht gesichert\" an?",
+      "a": [
+        "Weil dieses Gerät und der Server noch nicht übereinstimmen, und die Synchronisierung holt von selbst auf, sobald die Ursache weg ist. Klicke in der Fußzeile auf das Sync-Symbol, um Einstellungen > ID & Sync zu öffnen. Dort listet \"Nicht gesichert\" jede Notiz und Datei auf, die nicht hochgeladen werden konnte, mit dem Grund, und \"Nicht synchronisiert\" heißt, dass dieses Gerät das Herunterladen vom Server noch nicht abgeschlossen hat; \"Jetzt synchronisieren\" versucht es sofort noch einmal.",
+        "- \"Über dem 1-MB-Limit\" bei einer Notiz: [Teile die Notiz auf](/de/help/note-size-limit).\n- \"Konnte nicht hochgeladen werden\" oder \"Passt nicht in deinen Speicher\" bei einer Datei: [Warum ein Upload fehlschlägt](/de/help/upload-failed).\n- \"Speicher voll\": [Schaffe Platz oder füge Speicher hinzu](/de/help/over-quota).\n- \"Wartet auf WLAN\": Dateien warten auf WLAN, Notizen werden trotzdem synchronisiert ([Warum](/de/help/wifi-only)).\n- \"Sync aus\" oder \"Nur lokal\": [Die Synchronisierung ist pausiert](/de/help/pause-sync) oder [der Tresor bleibt auf diesem Gerät](/de/help/local-only).\n- \"Offline\" oder \"Update erforderlich\": Verbinde dich wieder oder aktualisiere die App, dann läuft die Synchronisierung von selbst weiter."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Um deine Notizen auf ein anderes Gerät zu bringen oder eine eigene Kopie zu behalten, nutze **Einstellungen > Backup > Manuell** und wähle \"Alles, verschlüsselt (.pnbackupz)\". Es enthält deine Notizen, Dateien und Einstellungen (der Notizverlauf und die PIN der App-Sperre sind nicht enthalten), ist mit deinem Phrasenschlüssel verschlüsselt und [lässt sich mit deiner Phrase auf jedem Gerät wiederherstellen](/de/help/restore-backup). [Mehr zu Backups](/de/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Wie hole ich eine gelöschte Notiz aus dem Papierkorb zurück?",
+      "a": [
+        "Öffne **Papierkorb** in der Seitenleiste, klicke den Eintrag mit der rechten Maustaste an und wähle **Wiederherstellen**, dann landet er direkt wieder in seiner Liste. Auf dem Handy wischst du die Zeile nach links und tippst auf **Wiederherstellen**. Du kannst den Eintrag auch öffnen und oben auf **Wiederherstellen** klicken oder mehrere Einträge auswählen und sie über die Auswahlleiste gemeinsam wiederherstellen. Das Suchfeld oben in der Papierkorb-Liste findet einen Eintrag über seine Wörter, und das Wiederherstellen ist kostenlos.",
+        "Der Papierkorb behält einen Eintrag 30 Tage und [löscht ihn dann endgültig](/de/help/trash-auto-delete), es sei denn, du schaltest in der Papierkorb-Ansicht **Nach 30 Tagen automatisch löschen** aus. Danach kann ihn nur noch [ein Backup, das du früher gemacht hast](/de/help/restore-backup), zurückbringen. Um etwas ohne diese Frist aus deinen Listen zu nehmen, [archiviere es](/de/help/archive), statt es zu löschen."
+      ]
+    },
     "export": {
       "q": "Kann ich meine Notizen exportieren, oder bin ich eingesperrt?",
       "a": [
         "Du kannst jederzeit alles exportieren, vollständig auf deinem Gerät erzeugt, ganz ohne Lock-in. Portable Exporte findest du unter Einstellungen > Transfer > Export (jede Datei dort ist unverschlüsselt), vollständige Backups zum Wiederherstellen unter Einstellungen > Backup > Manuell. Was jede Option enthält und was sie weglässt:",
-        "- **Nur Notizen (.zip):** Aktuelle Notizen als Markdown-Dateien in ihren Ordnern, mit eingebetteten Bildern und angehängten Dateien. Ohne Aufgaben, Tagebucheinträge, Termine, Tresor-Einträge, Lesezeichen, Kontakte, Zeichnungen, Papierkorb und App-Einstellungen; der Import zurück läuft über Markdown-Dateien, nicht über Wiederherstellung.\n- **HTML-Archiv (.zip):** Eine druckbare Offline-HTML-Seite pro Eintrag (Notizen, Tagebücher, Aufgaben, Termine, Lesezeichen, Kontakte und Tresor-Einträge im Klartext) mit eingebetteten Bildern, dazu `calendar.ics`. Ohne Zeichnungen, Canvases, Kritzeleien, Vorlagen und Dateianhänge, die keine Bilder sind; zum Lesen oder Archivieren, nicht zum Wiederherstellen.\n- **Gesamter Text (.json):** Alle Textinhalte, Metadaten, Ordner und Tags als einfaches JSON. Ohne Bilder, Audio und Dateianhänge.\n- **Tresor-Einträge (.json):** Aktuelle Logins (mit URLs, 2FA-Schlüsseln, Passkeys und eigenen Feldern), Karten, Identitäten, SSH-Schlüssel und WLAN-Netzwerke in Bitwarden-kompatiblem JSON, mit Ordnern und Tags, für Bitwarden, 1Password oder KeePass ([der Tresor](/de/help/vault)). Ohne angehängte Dateien, Bilder, Notizen außerhalb des Tresors und Papierkorb.\n- **Exporte für einzelne Typen:** Lesezeichen (`.html`), Kontakte (`.vcf`, mit Fotos), Kalender (`.ics`), Zeichnungen (`.zip` mit `.excalidraw`-Dateien samt Bildern) und Orte & Tracks (`.geojson`) erscheinen, sobald du solche Einträge hast. Jeder exportiert die aktuellen Einträge seiner Art und lässt den Papierkorb weg; Orte & Tracks lässt außerdem PIN-geschützte Einträge und Tresor-Einträge weg.\n- **Vollständige Backups:** Unter Einstellungen > Backup > Manuell enthalten \"Alles, verschlüsselt (.pnbackupz)\" und \"Alles, unverschlüsselt (.zip)\" jeden Eintragstyp, den Papierkorb, Bilder, Audio, Dateien, Ordner und deine Einrichtung ([was ein vollständiges Backup enthält](/de/help/trackers-in-backup)), ohne deine App-Sperre-PIN, den Notizverlauf und die Geräteliste. \"Nur Text, verschlüsselt (.pnbackup)\" lässt Bilder und Dateien weg.",
-        "Einzelne Notizen lassen sich außerdem über das Notizmenü als Markdown, HTML, PDF oder Bild exportieren. Nur vollständige Backups lassen sich über Einstellungen > Backup > Wiederherstellung zurückspielen ([so funktioniert die Wiederherstellung](/de/help/restore-backup)). Der Import läuft genauso, aus Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden und mehr ([aus einer anderen App umziehen](/de/help/import-from-other-apps))."
+        "- **Nur Notizen (.zip):** Aktuelle Notizen als Markdown-Dateien in ihren Ordnern, mit eingebetteten Bildern und angehängten Dateien. Lässt jede andere Art von Eintrag, den Papierkorb und App-Einstellungen weg; der Import zurück läuft über Markdown-Dateien, nicht über Wiederherstellung.\n- **HTML-Archiv (.zip)** und **Word-Archiv (.zip):** Eine druckbare HTML-Seite oder ein bearbeitbares Word-Dokument (.docx) pro Eintrag, Tresor-Einträge im Klartext, mit eingebetteten Bildern, dazu `calendar.ics`. Lässt Zeichnungen, Canvases, Kritzeleien, Vorlagen und Dateien, die keine Bilder sind, weg; nicht zum Wiederherstellen.\n- **Gesamter Text (.json):** Alle Textinhalte, Metadaten, Ordner und Tags als einfaches JSON. Lässt Bilder, Audio und Dateianhänge weg.\n- **Tresor-Einträge (.json):** Aktuelle [Tresor](/de/help/vault)-Logins (mit URLs, 2FA-Schlüsseln, Passkeys und eigenen Feldern), Karten, Identitäten, Personas, SSH-Schlüssel und WLAN-Netzwerke, als \"Bitwarden (.json)\" für die meisten Passwortmanager oder [\"Credential Exchange (.json)\"](/de/help/credential-exchange); manche iPhones und iPads bieten außerdem \"An eine andere App übertragen\" an. Lässt angehängte Dateien und den Papierkorb weg.\n- **Exporte für einzelne Typen:** Lesezeichen (`.html`), Kontakte (`.vcf`, mit Fotos), Kalender (`.ics`), Zeichnungen (`.zip` mit `.excalidraw`-Dateien samt Bildern) und Orte & Tracks (`.geojson`) erscheinen, sobald du solche Einträge hast. Jeder exportiert die aktuellen Einträge seiner Art und lässt den Papierkorb weg; Orte & Tracks lässt außerdem PIN-geschützte Einträge und Tresor-Einträge weg.\n- **Vollständige Backups:** Unter Einstellungen > Backup > Manuell enthalten \"Alles, verschlüsselt (.pnbackupz)\" und \"Alles, unverschlüsselt (.zip)\" jeden Eintragstyp, den Papierkorb, Bilder, Audio, Dateien, Ordner und deine Einrichtung ([was ein vollständiges Backup enthält](/de/help/trackers-in-backup)), ohne deine App-Sperre-PIN, den Notizverlauf und die Geräteliste. \"Nur Text, verschlüsselt (.pnbackup)\" lässt Bilder und Dateien weg.",
+        "Eine einzelne Notiz lässt sich über ihr Menü Teilen / Exportieren als Markdown, Webseite, Bild, Word-Dokument (.docx) oder über Drucken als PDF exportieren. Nur vollständige Backups lassen sich über Einstellungen > Backup > Wiederherstellung zurückspielen ([so funktioniert die Wiederherstellung](/de/help/restore-backup)). Auch [der Umzug hierher](/de/help/import-from-other-apps) läuft auf deinem Gerät."
       ]
     },
     "attachment-limits": {
       "q": "Welche Dateien kann ich anhängen, und wie groß dürfen sie sein?",
       "a": [
         "[Jeder Dateityp: Bilder](/de/help/image-quality), PDFs, Audio, Archive, was immer du hineinziehst. Jede Datei ist immer verschlüsselt, auf deinem Gerät und auf dem Weg zum Server, genau wie Notiztext, und die Dateien-Ansicht sammelt alle Anhänge an einem Ort.",
-        "Das Limit pro Datei liegt bei 5 MB im kostenlosen Tarif und 50 MB mit Pro. Dateien werden auf deinen gesamten Sync-Speicher angerechnet (50 MB kostenlos, 1 GB mit Pro, [erweiterbar auf 101 GB mit Speicher-Add-ons](/de/help/storage-addons)), und [die Speicherleiste](/de/help/storage-usage) unter Einstellungen > Speicher zeigt dir jederzeit, wo du stehst."
+        "Das Limit pro Datei liegt bei 5 MB im kostenlosen Tarif und mit Pro bei bis zu 5 GB in den Desktop- und Mobil-Apps oder 2 GB im Browser (eigener WebDAV-Speicher ist auf 100 MB pro Datei begrenzt). Dateien werden auf deinen gesamten Sync-Speicher angerechnet (50 MB kostenlos, 1 GB mit Pro, [erweiterbar auf 101 GB mit Speicher-Add-ons](/de/help/storage-addons)), und [die Speicherleiste](/de/help/storage-usage) unter Einstellungen > Speicher zeigt dir jederzeit, wo du stehst."
       ]
     },
     "vault": {
       "q": "Was ist der Tresor?",
       "a": [
-        "Der Tresor ist ein eigener Bereich für strukturierte Geheimnisse: Logins mit Benutzername und Passwort, Kredit- und Debitkarten sowie SSH-Schlüssel. Einträge bekommen richtige Felder statt Freitext, Logins zeigen ein Website-Icon, und alles ist auf deinem Gerät verschlüsselt wie der Rest deiner Daten.",
-        "Er gibt der Handvoll Zugangsdaten, die sonst über Notizen verstreut landen, ein aufgeräumtes, geschütztes Zuhause. [Kombiniere ihn mit App-Sperre und PIN-Schutz](/de/help/locked-vs-protected) für eine zweite Hürde vor deinen sensibelsten Einträgen. [Ein Bitwarden-Import landet automatisch hier](/de/help/import/bitwarden)."
+        "Der Tresor ist der Bereich für strukturierte Geheimnisse: Logins mit ihren Passkeys und 2FA-Schlüsseln, Kredit- und Debitkarten, Identitäten mit deinen Pass- und Führerscheinnummern, SSH-Schlüssel, WLAN-Netzwerke und Personas, ausgedachte Identitäten für Anmeldeformulare. Jeder Eintrag hat richtige Felder statt Freitext, und alles ist auf deinem Gerät verschlüsselt wie der Rest deiner Daten. Der Tresor ist kostenlos; eine neue Persona zu speichern ist Pro.",
+        "Deine Logins werden über die [Browser-Erweiterung](/de/help/browser-extension) in Websites und über [Handy-Autofill](/de/help/phone-autofill) in Apps auf deinem Handy ausgefüllt, und [der Generator](/de/help/password-generator) erzeugt neue Passwörter. Für eine zweite Hürde [schütze den ganzen Tresor mit deiner PIN](/de/help/protect-section). Du kommst von einem anderen Passwortmanager? [So wechselst du](/de/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Kann der Tresor meinen Passwortmanager ersetzen, zum Beispiel Bitwarden?",
       "a": [
-        "Ja. Der Tresor enthält deine Logins, Karten und SSH-Schlüssel, auf deinem Gerät verschlüsselt. Die kostenlose Browser-Erweiterung füllt einen Login nur auf der Seite aus, zu der er gehört. [Ein Bitwarden-Import](/de/help/import/bitwarden) bringt deine Passwörter in einem Schritt hinüber.",
-        "Deine [Wiederherstellungsphrase](/de/help/phrase-vs-password) ist der eigentliche Schlüssel zu deinem Konto, nicht deine PIN. Die PIN oder der Passcode sperrt ein Gerät, auf dem du bereits angemeldet bist, wie der Code auf deinem Handy. Die Erweiterung hat ihre eigene PIN oder ihren eigenen Passcode, getrennt von dem der App. Nach 10 falschen Versuchen innerhalb von 30 Tagen trennt die Erweiterung diesen Browser.",
+        "Ja. Der Tresor enthält deine Logins mit ihren Passkeys und 2FA-Schlüsseln, deine Karten, Identitäten, SSH-Schlüssel und WLAN-Netzwerke, auf deinem Gerät verschlüsselt. Die kostenlose [Browser-Erweiterung](/de/help/browser-extension) bietet einen Login nur auf der Seite an, zu der er gehört, und [Handy-Autofill](/de/help/phone-autofill) füllt Passwörter und Passkeys auf iPhone und Android aus. Bitwarden, 1Password, KeePass und andere Passwortmanager [ziehen mit ihrem Export um](/de/help/import-from-other-apps), und Apple Passwörter [mit Credential Exchange](/de/help/credential-exchange).",
+        "Deine [Wiederherstellungsphrase](/de/help/phrase-vs-password) ist der eigentliche Schlüssel zu deinem Konto, nicht deine PIN. Die PIN oder der Passcode sperrt ein Gerät, auf dem du bereits angemeldet bist. Die Erweiterung hat ihre eigene PIN oder ihren eigenen Passcode, getrennt von dem der App. Nach 10 falschen Versuchen innerhalb von 30 Tagen trennt die Erweiterung diesen Browser.",
         "Für die stärkste Sperre wähle unter Einstellungen > Sicherheit > PIN einen Passcode statt einer vierstelligen PIN, und wähle auch für die Erweiterung einen Passcode. Lass die Festplattenverschlüsselung und die Bildschirmsperre deines Computers eingeschaltet. Die Einzelheiten stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Wie ziehe ich meine Passwörter und Passkeys aus Apple Passwörter um?",
+      "a": [
+        "Auf einem iPhone mit iOS 26 oder neuer schickst du sie direkt per Credential Exchange hinüber, dem Standard, mit dem Passwortmanager einander einen Tresor übergeben. Wähle in der App Passwörter, dass du deine Daten in eine andere App exportieren willst, und tippe auf PrivacyNotes. PrivacyNotes öffnet sich mit einer Vorschau deiner Logins und Passkeys, und nichts wird gespeichert, bevor du es importierst. Das ist kostenlos.",
+        "Auf Android bringt Einstellungen > Transfer > Import > \"Credential Exchange\" > \"Aus einer anderen App übertragen\" sie aus dem Google Password Manager oder einer anderen App auf dem Handy herein. Auf jedem Gerät nimmt dieselbe Zeile auch eine Credential-Exchange-Datei (.json). Auf einem Mac exportiert die App Passwörter eine .csv deiner Passwörter ohne die Passkeys, und die Zeile Apple Passwörter unter Einstellungen > Transfer > Import nimmt sie auf ([so geht's](/de/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Wie fülle ich meine Passwörter auf meinem iPhone oder Android-Handy automatisch aus?",
+      "a": [
+        "Schalte Handy-Autofill in der PrivacyNotes-App auf deinem Handy ein, und deine Tresor-Logins werden dort in anderen Apps und Browsern ausgefüllt: Passwörter, Passkeys und 2FA-Codes. Es ist kostenlos, funktioniert offline, und PIN-geschützte Einträge bleiben außen vor. Auf Android und ab iOS 26.2 [bietet es auch an, neue Logins zu speichern](/de/help/save-new-logins).",
+        "Öffne Einstellungen > Handy-Autofill und schalte \"Automatisch ausfüllen mit PrivacyNotes\" ein; falls du keine PIN hast, bittet es dich, zuerst eine anzulegen. Wähle dann \"iOS-Einstellungen öffnen\" und schalte PrivacyNotes unter Allgemein > AutoFill & Passwörter ein, oder \"Android-Einstellungen öffnen\" und wähle PrivacyNotes als bevorzugten Dienst. \"Face ID verlangen\" oder \"Fingerabdruck verlangen\" fragt vor jedem Ausfüllen nach Biometrie. Chrome auf Android braucht [einen weiteren Schalter](/de/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Warum funktioniert das automatische Ausfüllen von PrivacyNotes in Chrome auf Android nicht?",
+      "a": [
+        "Chrome auf Android blockiert standardmäßig andere Passwortmanager, und Brave und Vivaldi tun dasselbe. Sobald du diesen Browser auf den Autofill-Dienst umstellst, den du in Android gewählt hast, füllt PrivacyNotes dort deine Logins aus wie in jeder anderen App.",
+        "Öffne in der PrivacyNotes-App Einstellungen > Handy-Autofill. Wenn ein Browser es blockiert, nennt ein Hinweis dort den Browser: Wähle \"Chrome-Autofill-Einstellungen öffnen\" (Brave und Vivaldi haben einen eigenen Button) und tippe auf \"Mit anderem Dienst automatisch ausfüllen\". Wenn kein Hinweis erscheint, prüfe, dass \"Automatisch ausfüllen mit PrivacyNotes\" eingeschaltet ist und dass PrivacyNotes in den Android-Einstellungen dein bevorzugter Dienst ist ([Einrichtung](/de/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Bietet PrivacyNotes an, mein Passwort zu speichern, wenn ich mich irgendwo registriere?",
+      "a": [
+        "Ja, kostenlos. Im Browser deines Computers fragt die [Erweiterung](/de/help/browser-extension) \"Diesen Login speichern?\", nachdem du dich mit einem ihr unbekannten Login angemeldet oder registriert hast, und \"Gespeichertes Passwort aktualisieren?\", nachdem du eines geändert hast. Wähle \"Hier nie speichern\", um die Angebote auf einer Website zu beenden, oder schalte in den Einstellungen der Erweiterung \"Fragen, ob Logins gespeichert werden sollen\" oder \"Fragen, ob Passwörter aktualisiert werden sollen\" aus.",
+        "Schalte auf deinem Handy [Handy-Autofill](/de/help/phone-autofill) ein. Android und das iPhone mit iOS 26.2 oder neuer bieten dann an, ein neues oder geändertes Passwort in PrivacyNotes zu speichern. Der Login kommt beim nächsten Öffnen der App in deinen Tresor."
+      ]
+    },
+    "password-generator": {
+      "q": "Wie erzeuge ich ein starkes Passwort oder eine Passphrase?",
+      "a": [
+        "Öffne im Tresor Neu und wähle unter Generator Passwort oder Passphrase. Ein Passwort umfasst 4 bis 128 Zeichen mit den Buchstaben, Ziffern und Symbolen, die du wählst, \"Verwechselbare vermeiden\" lässt Ähnliches wie 0 und O weg, und der PIN-Modus nutzt nur Ziffern. Eine Passphrase reiht 3 bis 20 zufällige Wörter aneinander, mit Trennzeichen, Großbuchstaben, einer Zahl oder einem Symbol, in der Wortsprache, die du wählst.",
+        "Die Anzeige unter jedem zeigt seine Stärke in Bit. Kopiere das Ergebnis oder nutze den Erzeugen-Button neben dem Passwortfeld eines Logins und wähle Anwenden, um ein frisches direkt einzusetzen. Die Generatoren für Passwörter, Benutzernamen und E-Mail-Aliasse sind kostenlos, Passphrasen sind Pro. In der [Browser-Erweiterung](/de/help/browser-extension) erzeugt Control+Shift+G auf dem Mac oder Alt+Shift+G sonst ein Passwort und kopiert es."
       ]
     },
     "note-size-limit": {
       "q": "Wie lang darf eine einzelne Notiz sein, und was bedeuten die Größen-Hinweise?",
       "a": [
-        "Tippe, so viel du willst - bei normalen Notizen spielt Größe nie eine Rolle. Wächst eine einzelne Notiz sehr stark, erscheint darunter ein kleiner Hinweis, der in drei Stufen eskaliert: Bei rund 50.000 Wörtern merkt er an, dass die Notiz lang wird und auf langsameren Geräten haken könnte; bei rund 75.000 Wörtern wird er orange, das Tippen kann anfangen zu stocken; und bei rund 100.000 Wörtern schlägt er vor, die Notiz zu teilen, weil du dich dem Sync-Limit näherst. Das sind Hinweise, keine harten Stopps - nichts hindert dich am Weiterschreiben.",
-        "Dieses Sync-Limit ist die einzige echte Obergrenze. Eine einzelne Notiz fasst verschlüsselt etwa 1 MB Text - sehr grob 120.000 Wörter in typischem Englisch, weniger bei nicht-lateinischer Schrift oder viel Formatierung. Eine Notiz darüber funktioniert weiter und bleibt auf dem Gerät sicher, auf dem du sie geschrieben hast, aber diese eine Notiz wird nicht mehr auf deine anderen Geräte synchronisiert (du siehst einen Hinweis, dass die Notiz nicht synchronisiert werden konnte). Der Rest deiner Notizen ist nicht betroffen: Eine übergroße Notiz blockiert nie etwas anderes.",
-        "Die Lösung ist einfach: Teile eine sehr lange Notiz in ein paar kleinere. Der Inhalt ist identisch, er synchronisiert problemlos, und der Editor bleibt schnell. Eine Live-Wortzählung unter jeder Notiz lässt dich die Größe im Blick behalten."
+        "Tippe, so viel du willst - bei normalen Notizen spielt Größe nie eine Rolle. Wächst eine einzelne Notiz sehr stark, erscheint darunter ein kleiner Hinweis, der in drei Stufen eskaliert: Bei rund 50.000 Wörtern merkt er an, dass die Notiz lang wird und auf langsameren Geräten haken könnte; bei rund 75.000 Wörtern wird er orange, das Tippen kann anfangen zu stocken; und ab etwa 86.000 Wörtern zeigt er, wie viel vom Sync-Limit von 1 MB die Notiz belegt, und bietet **Notiz aufteilen** an. Das sind Richtwerte, keine harten Stopps.",
+        "Dieses Sync-Limit ist die einzige echte Obergrenze. Eine einzelne Notiz fasst verschlüsselt etwa 1 MB Text - sehr grob 120.000 Wörter in typischem Englisch, weniger bei nicht-lateinischer Schrift oder viel Formatierung. Eine Notiz darüber funktioniert weiter und bleibt auf dem Gerät sicher, auf dem du sie geschrieben hast, aber diese eine Notiz wird nicht auf deine anderen Geräte synchronisiert. Eine übergroße Notiz blockiert nie den Rest.",
+        "**Notiz aufteilen** schneidet sie an der nächsten Überschrift über dem Cursor oder am Cursor. Der Rest wird eine neue Notiz im selben Ordner mit denselben Tags, der erste Teil endet mit einem Link \"Fortsetzung in\" dorthin, und Rückgängig stellt beide wieder her. Die Wortzählung unter jeder Notiz zeigt dir die Größe laufend an."
       ]
     },
     "shutdown": {
       "q": "Was passiert mit meinen Notizen, wenn PrivacyNotes dichtmacht?",
       "a": [
-        "Du behältst sie. Deine Notizen, Aufgaben, Tagebucheinträge und Tresor-Einträge liegen auf deinem Gerät, weil die App local-first ist, und [der Export nach Markdown, JSON oder HTML funktioniert offline](/de/help/export). Ein Bild oder eine Datei bleibt auf einem Gerät, sobald du sie dort hinzufügst oder öffnest, und was dieses Gerät nie geöffnet hat, wird beim Öffnen geladen. [Leg dir deshalb ein vollständiges Backup an](/de/help/backup-strategy): Es lädt jedes Bild und jede Datei, die diesem Gerät fehlen, und sagt dir, wenn sich eines davon nicht laden lässt.",
+        "Du behältst sie. Deine Notizen, Aufgaben, Tagebucheinträge und Tresor-Einträge liegen auf deinem Gerät, weil die App local-first ist, und [der Export nach Markdown, JSON oder HTML funktioniert offline](/de/help/export). Ein Bild oder eine Datei bleibt auf einem Gerät, sobald du sie dort hinzufügst oder öffnest, und was dieses Gerät nie geöffnet hat, wird beim Öffnen geladen. [Leg dir deshalb ein vollständiges Backup an](/de/help/backup-strategy): Es lädt jedes Bild und jede Datei, die diesem Gerät fehlen, und sagt dir, wenn sich eines davon nicht laden lässt. Bereits aktivierte Geräte behalten außerdem ihre lokalen Pro-Funktionen [offline](/de/help/pro-offline); nur das Aktivieren von Pro auf einer neuen Installation oder das Wiederherstellen eines Logins mit Verwahrung durch uns braucht unsere Server.",
         "Der Verschlüsselungscode ist ebenfalls [Open Source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) - das Format bleibt also unabhängig lesbar, selbst in einer Welt, in der unsere Server über Nacht verschwinden."
       ]
     },
     "free-vs-pro": {
       "q": "Was ist kostenlos und was ist Pro?",
       "a": [
-        "Kostenlos ist das volle Produkt, kein Appetithappen: Notizen, Aufgaben, Tagebuch und Tresor, alles auf deinem Gerät verschlüsselt, Offline-Nutzung, Import und Export - [auf bis zu 2 Geräten](/de/help/device-limit) mit 50 MB Sync-Speicher.",
-        "[Pro ist ein Einmalkauf](/de/help/one-time-pricing) und ergänzt unbegrenzte Geräte, [1 GB Sync-Speicher (erweiterbar)](/de/help/storage-addons), [Notizverlauf](/de/help/note-history), [größere Dateianhänge](/de/help/attachment-limits), [Notiz-Sperre und PIN-Schutz](/de/help/locked-vs-protected), [erweitertes Wohlbefindens-Tracking](/de/help/statistics), [Zen-Modus](/de/help/zen-mode) und [alle Farbschemata](/de/help/appearance)."
+        "Kostenlos ist die ganze App ohne Zeitlimit: Notizen, Aufgaben, Tagebuch, Kalender, Kontakte, Lesezeichen, Dateien und der Tresor, auf deinem Gerät verschlüsselt, mit Offline-Nutzung, Import und Export, auf [2 Geräten](/de/help/device-limit) mit 50 MB Sync-Speicher; [Pro, einmal zahlen für immer](/de/help/pro-price), ergänzt unbegrenzte Geräte, [1 GB Speicher, den du erweitern kannst](/de/help/storage-addons), [größere Dateien](/de/help/attachment-limits) und mehr synchronisierte Einträge.",
+        "Kostenlose Konten bekommen Tags, das Durchsuchen von Ordnern sowie das Standard- und die Feiertags-Designs; Pro ergänzt das Erstellen von [Ordnern](/de/help/folders) und [Bereichen](/de/help/spaces), Symbole und Farben für Ordner und Tags, [schreibgeschützte und PIN-geschützte Notizen](/de/help/locked-vs-protected), den [Notizverlauf](/de/help/note-history), [jedes andere Farbdesign](/de/help/appearance) und [dein eigenes](/de/help/custom-themes), den [Zen-Modus](/de/help/zen-mode) und das Anordnen der Symbolleiste.",
+        "Aufgaben, Kalender, Tabellen, Boards und Tracker sind kostenlos; Pro ergänzt [Erinnerungen](/de/help/reminders), das Tabellenformel-Menü, Ersetzen in einer Notiz, [PDF-Bearbeitung](/de/help/edit-pdf), mehr [Board-Spalten](/de/help/kanban) und [Vorlagen](/de/help/templates), [eigene Tracker](/de/help/custom-trackers) mit [vollständigen Statistiken](/de/help/statistics), [eigenen Speicher](/de/help/own-storage), [die Kommandozeile](/de/help/command-line), weitere Browser-Erweiterungen, ein paar [Startseiten-Widgets](/de/help/home-widgets), Tresor-Extras wie die [Datenleck-Prüfung](/de/help/leak-check) und jedes Plugin außer dem kostenlosen Sprache zu Text."
+      ]
+    },
+    "pro-price": {
+      "q": "Was kostet PrivacyNotes Pro?",
+      "a": [
+        "Pro ist eine Einmalzahlung für immer, kein Abo: Es verlängert sich nie und läuft nie ab. Den aktuellen Preis findest du immer im [Preisbereich unserer Website](https://privacynotes.app/#price) und im Upgrade-Fenster der App, das sich über Einstellungen > Konto > \"Auf Pro upgraden\" öffnet. Die Builds im App Store und bei Google Play zeigen den Preis ihres jeweiligen Stores.",
+        "Der kostenlose Tarif hat kein Zeitlimit, und eine Pro-Zahlung deckt dein Konto auf jedem Gerät und jeder Plattform ab: unbegrenzte Geräte, 1 GB Sync-Speicher, Ordner, Bereiche, schreibgeschützte und PIN-geschützte Notizen, Notizverlauf, jedes Farbdesign, Zen-Modus und mehr ([was kostenlos ist und was Pro](/de/help/free-vs-pro)). Mehr Speicher ist die einzige optionale jährliche Gebühr ([Speicher-Add-ons](/de/help/storage-addons)).",
+        "Außerhalb der App Stores zahlst du per Karte, PayPal, Apple Pay oder Google Pay oder [mit Krypto](/de/help/pay-with-crypto); Store-Builds rechnen über Apple oder Google ab ([Käufe im Store](/de/help/store-purchases)). Zu einer Kartenzahlung gehört [eine 30-tägige Rückerstattung](/de/help/refunds), eine Krypto-Zahlung ist endgültig."
       ]
     },
     "one-time-pricing": {
@@ -431,8 +510,8 @@
     "discounts": {
       "q": "Kann ich einen Rabatt, einen Gutschein oder ein Black-Friday-Angebot für Pro bekommen?",
       "a": [
-        "Nein. Pro hat für alle einen fairen Preis, und du zahlst ihn einmal: [Pro ist ein Lifetime-Kauf](/de/help/one-time-pricing), kein Abo. Wir verzichten auf Black Friday, Thanksgiving und jede andere Feiertagsaktion und verteilen keine Rabattcodes oder Gutscheine, es gibt also keinen besseren Tag, auf den du warten könntest.",
-        "Bitte schreib uns keine E-Mail und frag nicht auf Reddit, X oder anderswo nach einem Rabatt: Die Antwort ist immer diese Seite, und die Zeit, die solche Anfragen kosten, geht von der Zeit ab, die wir in die App stecken. [Der kostenlose Tarif](/de/help/free-vs-pro) hat kein Zeitlimit, du kannst also zuerst die ganze App damit nutzen und Pro an dem Tag kaufen, an dem du es willst. Bei Zahlung per Kredit- oder Debitkarte oder über einen App Store gilt [eine 30-tägige Rückerstattung](/de/help/refunds)."
+        "Nein. [Pro hat für alle einen fairen Preis](/de/help/pro-price), und du zahlst ihn einmal: [Pro ist ein Lifetime-Kauf](/de/help/one-time-pricing), kein Abo. Wir verzichten auf Black Friday, Thanksgiving und jede andere Feiertagsaktion und verteilen keine Rabattcodes oder Gutscheine, es gibt also keinen besseren Tag, auf den du warten könntest.",
+        "Bitte schreib uns keine E-Mail und frag nicht auf Reddit, X oder anderswo nach einem Rabatt: Die Antwort ist immer diese Seite, und die Zeit, die solche Anfragen kosten, geht von der Zeit ab, die wir in die App stecken. [Der kostenlose Tarif](/de/help/free-vs-pro) hat kein Zeitlimit, du kannst also zuerst die ganze App damit nutzen und Pro an dem Tag kaufen, an dem du es willst. Zu einer Zahlung per Kredit- oder Debitkarte oder über einen App Store gehört [eine 30-tägige Rückerstattung](/de/help/refunds)."
       ]
     },
     "pro-cross-platform": {
@@ -440,6 +519,14 @@
       "a": [
         "Ja. Pro hängt an deinem Konto, [nicht an einem Gerät, einer Plattform oder einem Store](/de/help/store-purchases). Einmal kaufen, mit derselben Phrase (oder demselben Google-, Apple- oder GitHub-Login) irgendwo anmelden, und Pro ist auch dort aktiv.",
         "Das schließt Plattformen ein, die es noch gar nicht gibt: Wenn eine neue App erscheint, ist dein vorhandenes Pro ohne Aufpreis dabei."
+      ]
+    },
+    "pro-offline": {
+      "q": "Funktionieren Pro-Funktionen offline ohne Online-Prüfung weiter?",
+      "a": [
+        "Ja. Sobald Pro auf einem Gerät aktiviert ist, wird dein Pro-Status lokal ohne Ablaufdatum und ohne regelmäßige Online-Prüfung gespeichert. Lokale Pro-Funktionen - Ordner, Designs, Zen-Modus, gesperrte und PIN-geschützte Notizen, eigene Tracker, Kalendererinnerungen, Tabellenformeln, Vorlagen, Suchen und Ersetzen und PDF-Bearbeitung - funktionieren offline und über Neustarts hinweg weiter, solange das Gerät angemeldet bleibt und mindestens eine lokale Notiz hat.",
+        "Funktionen, die von unseren Servern abhängen - der [Notizverlauf](/de/help/note-history) in der Cloud, [Cloud-Speicher](/de/help/storage-addons) und das Koppeln weiterer Browser oder der Kommandozeile - brauchen eine Verbindung. Optionale KI-Plugins auf dem Gerät brauchen einmal eine Verbindung, um ihre Modelldateien herunterzuladen, und laufen danach offline.",
+        "Eine Internetverbindung ist nur einmal pro Gerät nötig, um dich anzumelden und Pro zu aktivieren (oder erneut nach einem Abmelden, einer Neuinstallation oder auf einem neuen Gerät). Solange du online bist, prüft die App im Hintergrund den Kontostatus auf Upgrades und Rückerstattungen; offline zu sein oder unsere Server nicht zu erreichen, entzieht Pro nie."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Ich habe eine Funktion vorgeschlagen oder einen Fehler gemeldet. Wann ist das fertig?",
       "a": [
-        "Oft nur wenige Tage. Kleine Wünsche und Fehlermeldungen landen meist im nächsten Release, und Releases erscheinen fast jede Woche statt ein paar Mal im Jahr. Das [Changelog](/changelog) ist der Beleg: jeder Eintrag ist datiert, in klarer Sprache geschrieben und sagt, was sich geändert hat. Lies einen Monat davon, und du weißt genau, was du von uns erwarten kannst, bevor du der App irgendetwas anvertraust.",
-        "Dieses Tempo kommt daher, wie die Arbeit aufgeteilt ist. Der Verschlüsselungskern, das Sync-Protokoll und die Anmeldung wurden von Menschen geschrieben, neben dem Brotjob, lange bevor die App einen Namen hatte. Als dieses Fundament im Frühjahr 2026 stand, haben wir angefangen, KI-Coding-Tools nach einem festen Protokoll einzusetzen ([so nutzen wir sie](/de/help/vibe-coded)): zuerst für [Übersetzungen](/de/help/translation-quality), dann für Hilfeartikel, dann für Oberflächenfunktionen und unkritische Fehlerbehebungen, wo sie gut darin sind, seltene Randfälle einzukreisen, die sonst Wochen kosten würden, und Testskripte zu schreiben, die mehrere Entwickler auf einen Standard verpflichten. Deshalb lohnt es sich, den Wunsch einer einzelnen Person umzusetzen, statt ihn hinter den obersten Punkten der Liste warten zu lassen.",
+        "Oft nur wenige Tage. Kleine Wünsche und [Fehlermeldungen](/de/help/contact-support) landen meist im nächsten Release, und Releases erscheinen fast jede Woche statt ein paar Mal im Jahr. Das [Changelog](/changelog) ist der Beleg: Jeder Eintrag ist datiert, in klarer Sprache geschrieben und sagt, was sich geändert hat. Lies einen Monat davon, und du weißt genau, was du von uns erwarten kannst, bevor du der App irgendetwas anvertraust.",
+        "Dieses Tempo kommt daher, wie die Arbeit aufgeteilt ist. Der Verschlüsselungskern, das Sync-Protokoll und die Anmeldung wurden von Menschen geschrieben, neben dem Brotjob, lange bevor die App einen Namen hatte. Als dieses Fundament im Frühjahr 2026 stand, haben wir angefangen, KI-Coding-Tools nach einem festen Protokoll einzusetzen ([so nutzen wir sie](/de/help/how-we-build)): zuerst für [Übersetzungen](/de/help/translation-quality), dann für Hilfeartikel, dann für Oberflächenfunktionen und unkritische Fehlerbehebungen, wo sie gut darin sind, seltene Randfälle einzukreisen, die sonst Wochen kosten würden, und Testskripte zu schreiben, die mehrere Entwickler auf einen Standard verpflichten. Deshalb lohnt es sich, den Wunsch einer einzelnen Person umzusetzen, statt ihn hinter den obersten Punkten der Liste warten zu lassen.",
         "Ein Mensch liest und genehmigt jede Zeile, bevor sie ausgeliefert wird, und Änderungen an Verschlüsselung, Sync oder Anmeldung werden am strengsten geprüft. Dieser Code ist [öffentlich](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), damit du ihn lesen kannst, statt uns zu glauben. Mehr über das Team und unsere Arbeitsweise steht auf unserer [Über-uns-Seite](https://lifetimelabs.dev/about).",
-        "Die App selbst gibt deine Notizen nie an eine KI weiter, und die eine KI-Funktion, die sie hat, läuft nur auf deinem Gerät, wenn du sie einschaltest ([Details](/de/help/no-ai)). Dieses Versprechen steht für sich, und daran ändert sich nichts."
+        "Die App selbst gibt deine Notizen nie an eine KI weiter, und ihre optionalen KI-Plugins laufen nur auf deinem Gerät, wenn du sie einschaltest ([Details](/de/help/no-ai)). Dieses Versprechen steht für sich, und daran ändert sich nichts."
       ]
     },
     "android-updates": {
       "q": "Aktualisiert sich die Android-App von selbst?",
       "a": [
-        "Installiere sie mit [Obtainium](/de/help/obtainium), dann ja: Es liest unsere Releases und bietet jede neue Version an, sobald sie erscheint, und genau deshalb empfehlen wir diesen Weg unter Android. [Eine APK direkt von unserer Website](/de/help/play-vs-apk) aktualisiert sich stattdessen auf dein Wort hin, denn Android aktualisiert nur Apps automatisch, die aus einem Store kommen.",
+        "Ja, wenn sie von Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) oder [Obtainium](/de/help/obtainium) kommt: Jedes davon hält sie aktuell, sobald neue Versionen erscheinen. Zapstore ist der Weg, den wir empfehlen, weil es vor jeder Installation unsere Signatur prüft. [Eine APK direkt von unserer Website](/de/help/play-vs-apk) aktualisiert sich nur auf dein Wort hin.",
         "Die Website-APK sagt dir stattdessen Bescheid. Die App prüft, ob eine neuere Version existiert, und zeigt den Hinweis \"Update verfügbar\" mit einer Schaltfläche \"Herunterladen\". Tippe auf Herunterladen und öffne dann die geladene Datei, um sie über die alte Version zu installieren, deine Notizen und Einstellungen bleiben unangetastet. Die Prüfung fragt nur, ob eine neuere Version existiert, sie fasst deine Notizen nie an, die durchgehend verschlüsselt bleiben."
       ]
     },
     "obtainium": {
       "q": "Wie installiere ich die Android-App mit Obtainium?",
       "a": [
-        "Obtainium ist eine kostenlose Open-Source-App für Android, die andere Apps direkt von deren Release-Seiten installiert. Sie ist ab sofort unser empfohlener Weg, PrivacyNotes unter Android zu installieren, denn sie ist der einzige Weg, der sich selbst aktuell hält. Hast du sie schon? Tippe auf das Badge, dann fügt es PrivacyNotes für dich hinzu.",
+        "Obtainium ist eine kostenlose Open-Source-App für Android, die andere Apps direkt von ihren Release-Seiten installiert und aktuell hält. Hast du sie schon? Tippe auf das Badge, dann fügt sie PrivacyNotes für dich hinzu.",
         "[![Bei Obtainium holen](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Noch nicht installiert? Installiere zuerst [Obtainium](https://obtainium.imranr.dev/), füge dann eine App hinzu und trage das hier ein:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium liest unsere Releases, wählt die APK aus und installiert jede neue Version, sobald sie erscheint. Ein Google-Konto ist zu keinem Zeitpunkt beteiligt.",
-        "Obtainium ist nicht unsere App, und Android fragt weiterhin bei jeder Installation nach, ein Update kommt also als Benachrichtigung und ein Tippen, nicht lautlos. Die APK ist derselbe Build wie auf unserer Download-Seite, [mit demselben Schlüssel signiert](/de/help/verify-download), daher übernimmt Obtainium eine App, die du bereits per Sideload installiert hast: nichts zu deinstallieren, nichts neu anzumelden. Ohne Obtainium kann die App dir nur [in der App melden](/de/help/android-updates), dass eine Version bereitsteht."
+        "Obtainium ist nicht unsere App, und Android fragt weiterhin bei jeder Installation nach, ein Update kommt also als Benachrichtigung und ein Tippen, nicht lautlos. Die APK ist derselbe Build, den unsere Download-Seite und Zapstore ausliefern, [mit demselben Schlüssel signiert](/de/help/verify-download), daher übernimmt Obtainium eine App, die du bereits per Sideload installiert hast: nichts zu deinstallieren, nichts neu anzumelden. Ohne Obtainium oder [Zapstore](/de/help/play-vs-apk) kann die APK dir nur [in der App melden](/de/help/android-updates), dass eine Version bereitsteht."
       ]
     },
     "languages": {
@@ -528,32 +615,60 @@
         "Du kannst jede davon verbessern. Wenn ein Satz in deiner Sprache schief klingt, [melde die Übersetzung](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): deine Sprache, der Bildschirm, auf dem sie steht, und was dort stehen sollte. Korrekturen kommen mit der nächsten Version."
       ]
     },
+    "contact-support": {
+      "q": "Wie melde ich einen Fehler oder erreiche den PrivacyNotes-Support?",
+      "a": [
+        "Öffne Hilfe, das Fragezeichen unten in der Seitenleiste, und wähle Feedback. \"Fehler melden\" öffnet einen GitHub-Fehlerbericht mit deiner bereits eingetragenen App-Version, und die GitHub-Zeile nimmt Funktionswünsche und Übersetzungskorrekturen entgegen. Fragen gehören auf [Reddit](https://www.reddit.com/r/PrivacyNotes/). Eine [Sicherheitslücke](/de/help/report-vulnerability) geht stattdessen an den privaten Kontakt, nie in ein öffentliches Issue.",
+        "Wenn Synchronisierung oder Anmeldung Probleme machen, füge einen Supportbericht hinzu: Öffne Einstellungen > ID & Sync und tippe unter Konto-ID auf \"Supportbericht\". Er kopiert einen kurzen Text mit einer gekürzten Konto-ID, deinem Gerät und deiner App-Version, dem, was auf den Upload wartet, und den letzten Sync- und Anmeldeereignissen. Er enthält keine Notiztitel, keinen Text und keine Dateinamen und ist deshalb sicher in ein öffentliches Issue einzufügen. Kleine Korrekturen [landen meist im nächsten Release](/de/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Welche Markdown-Syntax versteht der Editor?",
       "a": [
         "Standard-Markdown formatiert sich live beim Tippen: Überschriften, Betonung, Durchstreichen und Hervorheben, Aufzählungen und nummerierte Listen, [Aufgabenlisten](/de/help/tasks) (Tab und Umschalt+Tab verschachteln jede Liste, auch Aufgabenlisten), Zitate, Trennlinien, Inline-Code und Codeblöcke mit Syntaxhervorhebung, Mathe inline und als Block (KaTeX) und [Notiz-Links zwischen Notizen](/de/help/note-links) mit Autovervollständigung.",
-        "[Die Formatierungsleiste](/de/help/format-bar) und ihr Menü \"Einfügen\" ergänzen den Rest: [Tabellen](/de/help/table-formulas), Hinweisboxen, die sich zuklappen lassen, Unterstreichen, Hoch- und Tiefstellen, Textausrichtung, Text- und Hervorhebungsfarben, Schriftarten, Links, Bilder und Dateianhänge. Alles bleibt vollständig Markdown: \"Markdown anzeigen\" unter jeder Notiz zeigt den Rohtext, und [Exporte sind saubere .md-Dateien](/de/help/export) - nichts, was du schreibst, ist in ein proprietäres Format eingesperrt."
+        "[Die Formatierungsleiste](/de/help/format-bar) und ihr Menü \"Einfügen\" ergänzen den Rest: [Tabellen](/de/help/table-formulas), Hinweisboxen, die sich zuklappen lassen, Unterstreichen, Hoch- und Tiefstellen, Textausrichtung, Text- und Hervorhebungsfarben, Schriftarten, Links, [Bilder](/de/help/image-toolbar) und Dateianhänge. Alles bleibt vollständig Markdown: \"Markdown anzeigen\" unter jeder Notiz zeigt den Rohtext, und [Exporte sind saubere .md-Dateien](/de/help/export) - nichts, was du schreibst, ist in ein proprietäres Format eingesperrt."
       ]
     },
     "slash-commands": {
       "q": "Kann ich /-Slash-Befehle nutzen, um Blöcke einzufügen?",
       "a": [
-        "Ja. Tippe `/` am Anfang einer Zeile oder nach einem Leerzeichen, um das Blockmenü zu öffnen, tippe dann ein Wort wie `/tabelle`, `/h2`, `/kanban` oder `/warn` und drücke Enter. Deine zuletzt gewählten Einträge bleiben oben, und du kannst auch ein [natürliches Datum](/de/help/ninja-dates) wie `/freitag` oder `/morgen`, `/erinnerung` innerhalb einer Aufgabe für eine [Erinnerung](/de/help/reminders) oder `/formel` innerhalb einer Tabellenzelle für [Tabellenformeln](/de/help/table-formulas) eingeben. Das Slash-Menü ist kostenlos; Blöcke, die Pro brauchen, zeigen ein Pro-Badge.",
-        "Das Menü funktioniert neben [Live-Markdown](/de/help/markdown-syntax) und bleibt verfügbar, wenn du Schaltflächen in [der Formatleiste](/de/help/format-bar) ausblendest oder im [Zen-Modus](/de/help/zen-mode) schreibst. Passt nichts im Menü zu dem, was du getippt hast, drücke Enter, um die Suche direkt an [Ninja](/de/help/ninja) weiterzugeben. Ein `/` innerhalb einer Webadresse, eines Datums, eines Bruchs, eines Codeblocks oder in eingefügtem Text bleibt normaler Text und öffnet das Menü nie; drücke Escape oder die Leertaste direkt nach `/`, um es zu schließen."
+        "Ja. Tippe `/` am Anfang einer Zeile oder nach einem Leerzeichen, um das Blockmenü zu öffnen, tippe dann ein Wort wie `/tabelle`, `/h2`, `/kanban` oder `/warn` und drücke Enter. Deine zuletzt gewählten Einträge bleiben oben, und du kannst auch ein [natürliches Datum](/de/help/ninja-dates) wie `/freitag`, den Namen einer [Vorlage](/de/help/templates), `/erinnerung` innerhalb einer Aufgabe für eine [Erinnerung](/de/help/reminders) oder `/formel` innerhalb einer Tabellenzelle für [Tabellenformeln](/de/help/table-formulas) eingeben. Das Slash-Menü ist kostenlos; Blöcke, die Pro brauchen, zeigen ein Pro-Badge.",
+        "Das Menü funktioniert neben [Live-Markdown](/de/help/markdown-syntax) und bleibt verfügbar, wenn du Schaltflächen in [der Formatierungsleiste](/de/help/format-bar) ausblendest oder im [Zen-Modus](/de/help/zen-mode) schreibst. Passt nichts im Menü zu dem, was du getippt hast, drücke Enter, um die Suche direkt an [Ninja](/de/help/ninja) weiterzugeben. Ein `/` innerhalb einer Webadresse, eines Datums, eines Bruchs, eines Codeblocks oder in eingefügtem Text bleibt normaler Text und öffnet das Menü nie; drücke Escape oder die Leertaste direkt nach `/`, um es zu schließen."
+      ]
+    },
+    "templates": {
+      "q": "Wie erstelle ich eine Vorlage, die ich für neue Notizen wiederverwenden kann?",
+      "a": [
+        "Schreibe eine Notiz so, wie jede neue beginnen soll, und wähle dann in ihrem \"...\"-Menü **Als Vorlage speichern**. Zum Verwenden wähle im Menü Neu **Vorlage** und dann deine Vorlage, oder tippe in einer Notiz / und den Namen der Vorlage, um sie am Cursor einzufügen. Kostenlose Konten behalten 3 Vorlagen, mit Pro gibt es keine Grenze.",
+        "Einstellungen > Vorlagen listet deine Vorlagen auf, mit schnellen Startvorlagen, solange du keine hast, und **Neue Vorlage** erstellt eine von Grund auf. Öffne eine Vorlage, um zu wählen, was sie **Erstellt**: eine Notiz, eine Aufgabe, einen Tagebucheintrag oder einen Termin. Ein Schalter daneben macht die Vorlage zur Standardvorlage für diesen Typ, sodass jeder neue Eintrag mit ihr beginnt, und **Platzhalter** fügt Ergänzungen wie das heutige Datum ein oder eine Frage, die sie dir bei jeder Verwendung stellt."
       ]
     },
     "tasks": {
       "q": "Wie funktionieren Aufgaben?",
       "a": [
         "Jede Zeile, die du als - [ ] in einer Notiz schreibst, wird zu einer Aufgabe, und die Aufgaben-Ansicht in der Seitenleiste sammelt sie alle an einem Ort. Hakst du dort eine Aufgabe ab, aktualisiert das die Notiz, in der sie steht, und öffnest du eine Aufgabe, springt die App zu dieser Notiz. Es gibt keine separate Aufgaben-Datenbank zu pflegen: Aufgaben sind einfach Zeilen in deinen Notizen, verschlüsselt wie alles andere.",
-        "Einzelne Checkboxen können eine Priorität (`P1` Hoch, `P2` Mittel, `P3` Niedrig) und eine [Erinnerung oder Wiederholung](/de/help/reminders) tragen. Fahr mit der Maus über eine beliebige Checkbox, um auf ihr Flaggen- oder Glockensymbol zu klicken, nutze `/priority` oder `/remind` oder tippe `p1 `, `!high ` oder `!1 ` direkt in eine Checkbox-Zeile. Ganze Aufgabenlisten können ebenfalls eine Priorität haben, über ihr \"...\"-Menü oder aus [Ninja](/de/help/ninja-quick-add), und unter Aufgaben kannst du nach Priorität filtern, sobald priorisierte Aufgaben vorhanden sind.",
-        "Das Schnell-Hinzufügen-Feld oben in den Aufgaben (und im Aufgaben-Widget der Startseite) hängt an eine Notiz namens Quick Tasks an (beim ersten Verwenden für dich erstellt) und versteht sowohl einfache Wörter als auch [gängige Schnell-Hinzufügen-Kürzel](/de/help/ninja-short-syntax), wobei Daten, Uhrzeiten, Wiederholungen und Prioritäten automatisch als eingebettete Erinnerungs- und Prioritäts-Chips erscheinen. Dieselbe Ansicht bietet Listen- und Raster-Layouts, einen Schalter für erledigte Aufgaben und eine Aufgaben-Suche, und die Schaltfläche + in der Ansicht \"Alle\" kann direkt eine Aufgabennotiz starten. Von überall aus kannst du in Ninja `Milch, Eier >> einkauf` tippen, um [Aufgaben zu einer Liste hinzuzufügen, ohne sie zu öffnen](/de/help/ninja-add-to-list)."
+        "Fahre mit der Maus über eine Aufgabe und klicke auf die Flagge am Ende ihrer Zeile (Priorität festlegen) für `P1` Hoch, `P2` Mittel oder `P3` Niedrig, oder auf den Kalender daneben (Datum festlegen) für [ein Fälligkeitsdatum, eine Wiederholung oder eine Erinnerung](/de/help/task-due-dates). `/priority`, `/remind` oder das Tippen von `p1 `, `!high ` oder `!1 ` in einer Checkbox-Zeile funktionieren ebenfalls. Ganze Aufgabenlisten können über ihr \"...\"-Menü oder aus [Ninja](/de/help/ninja-quick-add) eine Priorität bekommen, und Aufgaben filtert nach Priorität und Datum. Für Spalten aus Karten siehe [Kanban-Boards](/de/help/kanban).",
+        "Das Schnell-hinzufügen-Feld oben in den Aufgaben (und im Aufgaben-Widget der Startseite) hängt an eine Notiz namens Quick Tasks an (beim ersten Verwenden für dich erstellt) und versteht sowohl einfache Wörter als auch [gängige Schnell-hinzufügen-Kürzel](/de/help/ninja-short-syntax), wobei Daten, Wiederholungen und Prioritäten zu Chips an der Aufgabe werden. Dieselbe Ansicht bietet Listen- und Raster-Layouts, einen Schalter für erledigte Aufgaben und eine Aufgabensuche. Von überall aus kannst du in Ninja `Milch, Eier >> einkauf` tippen, um [Aufgaben zu einer Liste hinzuzufügen, ohne sie zu öffnen](/de/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Wie lege ich bei einer Aufgabe ein Fälligkeitsdatum oder Startdatum fest?",
+      "a": [
+        "Fahre mit der Maus über eine Aufgabe und klicke auf das Kalendersymbol am Ende ihrer Zeile (Datum festlegen), das auf einem Touchscreen schwach sichtbar bleibt, oder tippe `/erinnerung` in der Aufgabe. Das Menü Datum & Erinnerungen bietet Heute, Morgen und Nächste Woche mit einem Tippen, dazu Startdatum, Fälligkeitsdatum, Erinnerung und Wiederholen. Mit einem Startdatum erstreckt sich die Aufgabe über diese Tage im [Kalender](/de/help/calendar). Das Datum erscheint als Chip in der Zeile: Klicke darauf, um das Datum zu ändern oder Datum entfernen zu wählen.",
+        "Daten und [Wiederholungen](/de/help/repeating-tasks) sind kostenlos und bleiben still; eine Erinnerungszeit, die [als Erinnerung klingelt](/de/help/reminders), gehört zu Pro. Du kannst das Datum auch mit der Aufgabe eintippen, etwa `Zahnarzt anrufen freitag`, im Schnell-hinzufügen-Feld der Aufgaben oder [in Ninja](/de/help/ninja-add-to-list). Sobald Aufgaben Daten tragen, filtert Aufgaben sie nach Überfällig, Heute und Demnächst, und Überfällig bietet Alle auf heute verschieben an."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Wie funktionieren sich wiederholende Aufgaben?",
+      "a": [
+        "Klicke bei einer Aufgabe auf das Kalendersymbol (Datum festlegen) und wähle Wiederholen: Jeden Tag, Jeden Werktag (Montag bis Freitag), Jede Woche, Jeden Monat, Jedes Jahr oder Eigene. Wenn du eine sich wiederholende Aufgabe abhakst, bleibt sie als erledigte Kopie in der Liste, und eine frische, nicht abgehakte Kopie erscheint mit dem nächsten Datum und nicht abgehakten Unteraufgaben. Die erledigte Kopie behält deinen Verlauf und wiederholt sich nie wieder.",
+        "Unter Eigene hält Nach Zeitplan feste Daten ein, etwa jeden Montag, und springt über verpasste Tage hinweg; Nach Erledigung zählt ab dem Tag, an dem du die Aufgabe abhakst, für eine Pflicht wie Pflanzen gießen alle 3 Tage. Wiederholungen sind kostenlos; eine Erinnerungszeit, die auf jede neue Kopie übergeht, gehört zu Pro. Zum Beenden wähle Keine Wiederholung und räume alte Kopien mit [Abgehakte Einträge löschen](/de/help/checklists) auf."
       ]
     },
     "journal": {
       "q": "Wie funktioniert das Tagebuch, und was kann ich verfolgen?",
       "a": [
-        "Tagebücher ist eine eigene Ansicht für datierte Einträge: Ein Tipp erstellt den heutigen Eintrag, und die Kalender-Schaltfläche daneben [trägt einen verpassten Tag nach](/de/help/log-missed-day). Ein Eintrag ist eine normale Notiz plus optionale Tracker: Stimmung auf einer Skala von 1 bis 10 mit 24 Emotions-Tags, Schlaf, Aktivität, [Medikamente](/de/help/add-medication), Energie, Fokus und mehr. [\"Tracker konfigurieren\" in einem Eintrag schaltet die eingebauten an und aus](/de/help/choose-trackers), und Pro ergänzt [bis zu 20 eigene Tracker](/de/help/custom-trackers) (Skalen, Zahlen, Ja/Nein).",
+        "Tagebücher ist eine eigene Ansicht für datierte Einträge: Ein Tipp erstellt den heutigen Eintrag, und die Kalender-Schaltfläche daneben [trägt einen kürzlich verpassten Tag nach](/de/help/log-missed-day). Ein Eintrag ist eine normale Notiz plus optionale Tracker: Stimmung auf einer Skala von 1 bis 10 mit 24 Emotions-Tags, Schlaf, Aktivität, [Medikamente](/de/help/add-medication), Energie, Fokus und mehr. [\"Tracker konfigurieren\" in einem Eintrag schaltet die eingebauten an und aus](/de/help/choose-trackers), und Pro ergänzt [bis zu 20 eigene Tracker](/de/help/custom-trackers) (Skalen, Zahlen, Ja/Nein). Auf iPhone und Android kannst du außerdem [tägliche Messwerte aus Apple Health oder Health Connect synchronisieren](/de/help/health-sync).",
         "Statistiken (in den Einstellungen oder über das Statistik-Symbol in der Fußzeile) hat drei Tabs. \"Überblick\" fasst den heutigen Tag und deine Woche zusammen; \"Tracker\" zeichnet jeden Tracker, den du erfasst, eigene Tracker eingeschlossen, über einen Zeitraum deiner Wahl, [zeigt, was mit besserer oder schlechterer Stimmung am selben Tag oder am Tag danach einhergeht](/de/help/what-moves-mood), und öffnet mit einem Tipp die eigene Seite eines Trackers; \"Schreiben\" umfasst deine Wörter und Notizen. Ein Medikament öffnet seinen Kalender der Einnahmetreue. Exporte werden auf deinem Gerät erzeugt: \"JSON herunterladen\" ist kostenlos, und Pro ergänzt [ein \"Arzt-PDF\"](/de/help/doctor-pdf) für den Arztbesuch, [einen kopierfertigen KI-Prompt](/de/help/ai-prompt) für den Chatbot deiner Wahl, die Vergleiche und [einen Wochenrückblick](/de/help/week-in-review). Tracker-Daten liegen im verschlüsselten Eintrag, [der Server kann also nichts davon lesen](/de/help/tracker-privacy)."
       ]
     },
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Gibt es eine Browser-Erweiterung für PrivacyNotes?",
       "a": [
-        "Ja, für Chromium- und Firefox-basierte Browser auf dem Computer, und sie ist kostenlos. Sie speichert die Seite, die du liest, als Notiz, mit Haupttext und Bildern, oder als Lesezeichen, sie legt eine neue eigene Notiz an, und sie kann die Logins, Karten, SSH-Schlüssel und Lesezeichen für die aktuelle Website anzeigen. Kopiere einen Wert mit einem Klick, oder wähle Automatisch ausfüllen (oder drücke Control+Shift+L auf dem Mac, anderswo Alt+Shift+L), und die Erweiterung trägt den Login für diese Website in die Seite ein. Formulare füllt sie nie von selbst aus.",
+        "Ja, für Chromium- und Firefox-basierte Browser auf dem Computer, und sie ist kostenlos. Sie speichert die Seite, die du liest, als Notiz oder Lesezeichen, schreibt eine neue eigene Notiz und zeigt die Logins, Karten, Identitäten, SSH-Schlüssel und Lesezeichen für die Website, auf der du bist. Wähle einen Login im Menü am Anmeldefeld, kopiere einen Wert mit einem Klick oder wähle **Automatisch ausfüllen** (Control+Shift+L auf dem Mac, anderswo Alt+Shift+L). \"Beim Laden der Seite automatisch ausfüllen\" in den Einstellungen füllt aus, sobald die Seite sich öffnet; es ist standardmäßig aus.",
         "Öffne Einstellungen > Downloads > Browser-Erweiterung, füge die Erweiterung aus dem Store deines Browsers hinzu, wähle, was sie darf, und wähle dann Code erstellen. Kopiere den einmaligen Code und füge ihn in die Erweiterung ein. Zum Entfernen wähle neben ihr Entfernen unter Browser-Erweiterungen auf derselben Seite. Eine Erweiterung belegt keinen deiner Geräteplätze. Ein kostenloses Konto verbindet einen Browser; Pro verbindet bis zu 10. [So schützt sie deine Notizen](/de/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Kann die Browser-Erweiterung meine Notizen lesen?",
       "a": [
         "Nein. Die Erweiterung hält nie den Schlüssel, der deine Notizen öffnet. Sie verschließt jeden Clip, bevor er deinen Browser verlässt, und eine deiner Apps macht daraus bei der nächsten Synchronisierung eine Notiz.",
-        "Wenn du Logins einschaltest, sieht die Erweiterung deine Logins und die darin gespeicherten Passkeys, deine Karten, die öffentliche Hälfte deiner SSH-Schlüssel, deine Lesezeichen sowie die Namen deiner entsperrten Tags und Ordner (Ordnernamen mit Pro), nie den Text einer Notiz und nie einen privaten SSH-Schlüssel. Sie sind durch eine PIN oder einen Passcode geschützt, den du für die Erweiterung festlegst, getrennt von dem der App. Nach 10 falschen Versuchen innerhalb von 30 Tagen wird der Browser getrennt, damit eine Kopie deines Browsers nicht aufgeraten werden kann. Logins sperren sich, wenn der Computer so lange keine Tastatur- oder Mauseingabe hatte, wie du es in der Erweiterung wählst (15 Minuten, solange du es nicht änderst), spätestens nach 7 Tagen und immer beim Schließen des Browsers. Die Details stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Wenn du Logins einschaltest, sieht die Erweiterung deine Logins und Passkeys, deine Karten, deine Identitäten mit ihren Sozialversicherungs-, Pass- und Führerscheinnummern, die öffentliche Hälfte deiner SSH-Schlüssel, deine Lesezeichen sowie die Namen deiner entsperrten Tags und Ordner (Ordnernamen mit Pro), nie den Text einer Notiz und nie einen privaten SSH-Schlüssel. Eine PIN oder ein Passcode, den du für die Erweiterung festlegst, getrennt von dem der App, schützt sie. Nach 10 falschen Versuchen innerhalb von 30 Tagen wird der Browser getrennt, damit eine Kopie deines Browsers nicht aufgeraten werden kann. Logins sperren sich, wenn der Computer so lange keine Tastatur- oder Mauseingabe hatte, wie du es wählst (15 Minuten, solange du es nicht änderst), spätestens nach 7 Tagen und immer beim Schließen des Browsers. Die Details stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,16 +791,23 @@
     "protect-section": {
       "q": "Kann ich nur den Tresor oder einen anderen Abschnitt mit meiner PIN sperren?",
       "a": [
-        "Ja, und das ist kostenlos. Klick mit der rechten Maustaste auf den Tresor in der Seitenleiste, oder halte ihn auf dem Handy gedrückt, und wähle **Tresor schützen**. Notizen, Aufgaben, Zeichnungen, Dateien, Tagebücher, Kalender, Kontakte, Lesezeichen und Papierkorb funktionieren genauso. Hast du noch keine PIN, bittet dich die App zuerst, eine festzulegen. Du öffnest den Abschnitt mit deiner PIN oder [deinem biometrischen Entsperren](/de/help/biometric-unlock).",
-        "Solange ein Abschnitt gesperrt ist, erscheinen seine Einträge auch nirgends sonst: nicht in Alle, auf der Startseite, in der Suche oder im Papierkorb. Ein Entsperren öffnet alle geschützten Abschnitte und [alle geschützten Notizen](/de/help/locked-vs-protected) für die Dauer, die du unter Einstellungen > Sicherheit > Sperre > \"PIN erneut abfragen nach\" festlegst. Um einen Abschnitt früher zu sperren, klick auf das offene Schloss neben seinem Namen, oder wähle **Jetzt sperren** in seinem Menü.",
-        "Die [Browser-Erweiterung](/de/help/browser-extension-security) hat ihr eigenes Entsperren und füllt deine Logins deshalb weiterhin aus. Einträge, die du aus einem gesperrten Abschnitt löschst, folgen weiterhin [dem automatischen Leeren des Papierkorbs](/de/help/trash-auto-delete), und **Leeren** im Papierkorb fragt zuerst nach deiner PIN."
+        "Ja, und das ist kostenlos. Klicke mit der rechten Maustaste auf den Tresor in der Seitenleiste, oder halte ihn auf dem Handy gedrückt, und wähle **Tresor schützen**. Notizen, Aufgaben, [Canvas](/de/help/canvas), Dateien, Tagebücher, Kalender, Kontakte, Lesezeichen und Papierkorb funktionieren genauso. Hast du noch keine PIN, bittet dich die App zuerst, eine festzulegen. Du öffnest den Abschnitt mit deiner PIN oder [deinem biometrischen Entsperren](/de/help/biometric-unlock).",
+        "Solange ein Abschnitt gesperrt ist, erscheinen seine Einträge auch nirgends sonst: nicht in Alle, auf der Startseite, in der Suche oder im Papierkorb. Ein Entsperren öffnet alle geschützten Abschnitte und [alle geschützten Notizen](/de/help/locked-vs-protected) für die Dauer, die du unter Einstellungen > Sicherheit > Sperre > \"PIN erneut abfragen nach\" festlegst. Um einen Abschnitt früher zu sperren, klicke auf das offene Schloss neben seinem Namen, oder wähle **Jetzt sperren** in seinem Menü.",
+        "Die [Browser-Erweiterung](/de/help/browser-extension-security) hat ihr eigenes Entsperren und füllt deine Logins deshalb weiterhin aus. Einträge, die du aus einem gesperrten Abschnitt löschst, folgen weiterhin dem [automatischen Löschen im Papierkorb](/de/help/trash-auto-delete), und **Leeren** im Papierkorb fragt zuerst nach deiner PIN."
       ]
     },
     "lock-reload": {
       "q": "Warum lädt sich die Seite neu, wenn PrivacyNotes sich sperrt?",
       "a": [
-        "Weil sich eine gesperrte App durch das Neuladen von deinen Notizen löst. Bei aktiver App-Sperre speichert das Sperren deine letzte Änderung und startet die App dann hinter dem Sperrbildschirm neu. So hält die gesperrte App weder deine Wiederherstellungsphrase noch ihre Schlüssel noch die geöffneten Notizen fest. Das passiert, wenn du **App sperren** wählst und wenn sich die App nach der Zeit selbst sperrt, die du unter Einstellungen > Sicherheit > Sperre > \"Erneut sperren nach\" festgelegt hast.",
+        "Weil sich eine gesperrte App durch das Neuladen von deinen Notizen löst. Bei eingeschalteter [App-Sperre](/de/help/app-lock) speichert das Sperren deine letzte Änderung und startet die App dann hinter dem Sperrbildschirm neu. So hält die gesperrte App weder deine Wiederherstellungsphrase noch ihre Schlüssel noch die geöffneten Notizen fest. Das passiert, wenn du **App sperren** wählst und wenn sich die App nach der Zeit selbst sperrt, die du unter Einstellungen > Sicherheit > Sperre > \"Erneut sperren nach\" festgelegt hast.",
         "Entsperre wie gewohnt mit deiner PIN, deinem Passcode oder per [biometrischer Entsperrung](/de/help/biometric-unlock), und die Notiz, die du geöffnet hattest, ist wieder da. Nichts, was du geschrieben hast, geht verloren. [Erinnerungen](/de/help/reminders) klingeln auch bei gesperrter App weiter, als \"Erinnerung\" mit der Uhrzeit."
+      ]
+    },
+    "duress-pin": {
+      "q": "Kann ich eine Notfall-PIN festlegen, die die App löscht, wenn ich zum Entsperren gezwungen werde?",
+      "a": [
+        "Ja. Eine Notfall-PIN ist eine zweite PIN, die du statt deiner echten nennst. Auf dem Sperrbildschirm oder bei einer geschützten Notiz eingegeben, meldet sie dich unbemerkt ab und entfernt die PrivacyNotes-Daten von diesem Gerät. Deine synchronisierten Notizen bleiben auf dem Server und kommen zurück, wenn du dich später mit deiner Wiederherstellungsphrase oder deinem Login anmeldest. Sie ist kostenlos, und mit einem Passcode ist es ein Notfall-Passcode.",
+        "Lege zuerst eine PIN oder einen Passcode fest, öffne dann Einstellungen > Sicherheit > PIN und wähle \"Notfall-PIN einrichten\". Sie gehört zu dem Gerät, auf dem du sie festlegst, und sie braucht eingeschaltete Synchronisierung, damit deine Notizen zurückkommen können, und \"Diesem Gerät vertrauen\" bei der Anmeldung. Schalte unter Einstellungen > Sicherheit > Sperre \"App sperren\" ein, damit [der Sperrbildschirm](/de/help/app-lock) bei jedem Öffnen fragt, und schalte die biometrische Entsperrung aus, denn ein Fingerabdruck oder Gesicht öffnet die App ohne die Notfall-PIN."
       ]
     },
     "passkey-unlock": {
@@ -731,8 +853,8 @@
     "lost-device": {
       "q": "Ich habe ein Gerät verloren. Wie schütze ich meine Notizen?",
       "a": [
-        "Öffne auf einem angemeldeten Gerät Einstellungen > Konto > \"Registrierte Geräte\" und [entferne das verlorene](/de/help/remove-device). Sobald dieses Gerät das nächste Mal online geht, wird es abgemeldet und seine lokalen Daten werden gelöscht, innerhalb von etwa einer Minute nach seiner nächsten Nutzung. Es bleibt 72 Stunden unter \"Kürzlich entfernt\" gelistet, damit du bestätigen kannst, dass es weg ist.",
-        "Aktiviere die App-Sperre (PIN oder Biometrie) auf allem Tragbaren und lass die Bildschirmsperre deines Betriebssystems an. Ein Gerät wird gelöscht, sobald es sich das nächste Mal verbindet, bis dahin stehen also diese lokalen Sperren zwischen einem verlorenen Telefon und deinen Notizen. Der eigentliche Schlüssel ist die Phrase: Wer sie besitzt, kann sich wieder anmelden. Falls du vermutest, dass die Phrase selbst geleakt ist, folge stattdessen dem [Leitfaden zum Phrasen-Leak](/de/help/phrase-compromised)."
+        "Öffne auf einem beliebigen angemeldeten Gerät Einstellungen > Konto > \"Registrierte Geräte\" und [entferne das verlorene](/de/help/remove-device). Sobald dieses Gerät das nächste Mal online geht, wird es abgemeldet und seine lokalen Daten werden gelöscht, innerhalb von etwa einer Minute nach seiner nächsten Nutzung. Es bleibt 72 Stunden unter \"Kürzlich entfernt\" gelistet, damit du bestätigen kannst, dass es weg ist.",
+        "Richte die [App-Sperre](/de/help/app-lock) (PIN oder Biometrie) auf allem Tragbaren ein und lass die Bildschirmsperre deines Betriebssystems an. Ein Gerät wird gelöscht, sobald es sich das nächste Mal verbindet, bis dahin stehen also diese lokalen Sperren zwischen einem verlorenen Telefon und deinen Notizen. Der eigentliche Schlüssel ist die Phrase: Wer sie besitzt, kann sich wieder anmelden. Falls du vermutest, dass die Phrase selbst geleakt ist, folge stattdessen dem [Leitfaden zum Phrasen-Leak](/de/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -761,7 +883,7 @@
       "a": [
         "Schalte unter Einstellungen > Backup > Automatisch die automatischen Backups ein. Wähle einen Ordner und wie oft, und PrivacyNotes schreibt dort von selbst eine frische Datei \"Alles, verschlüsselt (.pnbackupz)\": Notizen, Tagebücher, Tresor-Einträge, Aufgaben, Bilder, Audio und Dateien. Das ist kostenlos, und [so funktioniert es](/de/help/automatic-backups).",
         "Wähle einen Ordner, den dein Cloud-Laufwerk oder NAS synchronisiert, und die Kopie verlässt auch dein Gerät. Die Datei ist mit deinem Phrasenschlüssel verschlüsselt, daher ist [sie in einem Cloud-Ordner sicher](/de/help/backup-cloud-folder). Um eine Kopie von Hand zu erstellen, nutze Einstellungen > Backup > Manuell > \"Alles, verschlüsselt (.pnbackupz)\".",
-        "Behalte auch eine Datei \"Alles, unverschlüsselt (.zip)\", falls du je [zu einer neuen Phrase wechselst](/de/help/phrase-compromised): Sie lässt sich in jeden Tresor wiederherstellen, bewahre sie also an einem Ort auf, dem du vertraust. [Die Synchronisierung ist kein Backup](/de/help/sync-not-backup), denn sie überträgt eine Löschung auf jedes Gerät."
+        "Ein Backup, das du vor dem [Wechsel deiner Phrase](/de/help/phrase-compromised) gemacht hast, lässt sich auch danach wiederherstellen, ohne zusätzlichen Schritt. [Die Synchronisierung ist kein Backup](/de/help/sync-not-backup), denn sie überträgt eine Löschung auf jedes Gerät."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Kann jemand meine Backup-Datei ohne meine Wiederherstellungsphrase öffnen?",
       "a": [
-        "Nein, eine verschlüsselte nicht. Eine Datei \"Alles, verschlüsselt (.pnbackupz)\" oder \"Nur Text, verschlüsselt (.pnbackup)\" ist mit deinem Phrasenschlüssel verschlüsselt und [lässt sich daher nur in deinem Konto öffnen](/de/help/backup-lost-phrase). Wer die Datei findet, sieht ihren Namen, ihre Größe und das Datum, aber nichts darin.",
+        "Nein, ein verschlüsseltes nicht. Eine Datei \"Alles, verschlüsselt (.pnbackupz)\" oder \"Nur Text, verschlüsselt (.pnbackup)\" ist mit deinem Phrasenschlüssel verschlüsselt und [öffnet sich daher nur mit deiner Wiederherstellungsphrase](/de/help/backup-lost-phrase). Wer die Datei findet, sieht ihren Namen, ihre Größe und das Datum, aber nichts darin.",
         "Eine Datei \"Alles, unverschlüsselt (.zip)\" aus Einstellungen > Backup > Manuell ist die Ausnahme: Sie lässt sich auf jedem Computer ohne Phrase öffnen. Automatische Backups erstellen diesen Typ nie ([warum nicht](/de/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Wie stelle ich ein automatisches Backup auf einem neuen Gerät wieder her?",
       "a": [
-        "Melde dich auf dem neuen Gerät mit derselben Wiederherstellungsphrase oder demselben Google-, Apple- oder GitHub-Login an und warte, bis die Fußzeile \"Synchronisiert\" anzeigt. Die meisten deiner Notizen sind dann über die Synchronisierung bereits zurück.",
-        "Öffne dann Einstellungen > Backup > Wiederherstellung, wähle \"Verschlüsseltes Backup (.pnbackup, .pnbackupz)\" und nimm die neueste Datei aus [deinem Backup-Ordner](/de/help/automatic-backups). Die Wiederherstellung fügt hinzu, was dem Konto fehlt, und behält, was schon da ist ([so funktioniert eine Wiederherstellung](/de/help/restore-backup)). Ein verschlüsseltes Backup lässt sich nur in dem Konto öffnen, das es erstellt hat."
+        "Melde dich auf dem neuen Gerät mit derselben Wiederherstellungsphrase oder demselben Google-, Apple- oder GitHub-Login an und warte, bis [die Fußzeile \"Synchronisiert\" anzeigt](/de/help/sync-status). Die meisten deiner Notizen sind dann über die Synchronisierung bereits zurück.",
+        "Öffne dann Einstellungen > Backup > Wiederherstellung, wähle \"Verschlüsseltes Backup (.pnbackup, .pnbackupz)\" und nimm die neueste Datei aus [deinem Backup-Ordner](/de/help/automatic-backups). Die Wiederherstellung fügt hinzu, was dem Konto fehlt, und behält, was schon da ist ([so funktioniert eine Wiederherstellung](/de/help/restore-backup)). Ein Backup aus einem anderen Konto fragt zuerst nach der Wiederherstellungsphrase dieses Kontos."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Ich habe meine Wiederherstellungsphrase verloren. Können mir meine Backups trotzdem helfen?",
       "a": [
         "Nein, nicht, wenn dich niemand mehr anmelden kann. Ein verschlüsseltes Backup lässt sich nur mit deinem Phrasenschlüssel öffnen, daher kann es bei Selbstverwahrung ohne Phrase niemand öffnen, auch wir nicht. Wenn du uns deinen Schlüssel speichern lassen hast, als du dich mit Google, Apple oder GitHub registriert hast, melde dich mit diesem Login an, und deine Backups öffnen sich wie zuvor ([verlorene Phrase](/de/help/lost-phrase)).",
-        "Eine von Hand erstellte Datei \"Alles, unverschlüsselt (.zip)\" ist die eine Datei, die sich in ein neues Konto wiederherstellen lässt, weil sie keine Phrase braucht. Die beste Lösung dauert zehn Sekunden: Bewahre deine Wiederherstellungsphrase noch heute auf Papier oder in einem separaten Passwort-Manager auf."
+        "Eine von Hand erstellte Datei \"Alles, unverschlüsselt (.zip)\" ist die eine Datei, die sich ohne deine Phrase wiederherstellen lässt. Die beste Lösung dauert zehn Sekunden: Bewahre deine Wiederherstellungsphrase noch heute auf Papier oder in einem separaten Passwortmanager auf."
       ]
     },
     "restore-backup": {
       "q": "Wie stelle ich ein Backup wieder her?",
       "a": [
         "Öffne Einstellungen > Backup > Wiederherstellung und wähle das Format, das du hast. \"Vollständiges Backup (.zip)\" liest [den kompletten Export](/de/help/export): Notizen, Tagebücher, Tresor-Einträge, Aufgaben, Bilder, Audio und Dateien. \"Verschlüsseltes Backup (.pnbackup, .pnbackupz)\" liest jeden der beiden verschlüsselten Exporte. Deine Datei wird auf deinem Gerät gelesen und entschlüsselt, und das Wiederherstellen ist in jedem Tarif kostenlos.",
-        "Eine Wiederherstellung ordnet Notizen anhand ihrer ID zu. Eine Notiz, die du schon hast, wird nur aktualisiert, wenn die Fassung im Backup neuer ist, eine Notiz im Papierkorb wird wieder herausgeholt, eine Notiz, die dir fehlt, wird einmal hinzugefügt, und dieselbe Datei erneut wiederherzustellen ändert nichts, außer du hast zwischendurch eine wiederhergestellte Notiz bearbeitet: Dann kommt die ältere Fassung neben deiner Bearbeitung zurück. Eine Datei ohne IDs von uns, aus einer anderen App oder aus einem Backup einer älteren Version dieser App, fügt ihre Notizen jedes Mal als neue hinzu. Beide verschlüsselten Formate öffnen sich nur in dem Konto, das sie erstellt hat, weil sie mit dessen Phrasen-Schlüssel verschlüsselt sind; eine .zip passt in jeden Tresor ([welches Backup du machst](/de/help/backup-strategy))."
+        "Eine Wiederherstellung ordnet Notizen anhand ihrer ID zu. Eine Notiz, die du schon hast, wird nur aktualisiert, wenn die Fassung im Backup neuer ist, eine Notiz im Papierkorb wird wieder herausgeholt, eine Notiz, die dir fehlt, wird einmal hinzugefügt, und dieselbe Datei erneut wiederherzustellen ändert nichts, außer du hast zwischendurch eine wiederhergestellte Notiz bearbeitet: Dann kommt die ältere Fassung neben deiner Bearbeitung zurück. Eine Datei ohne IDs von uns, aus einer anderen App oder aus einem Backup einer älteren Version dieser App, fügt ihre Notizen jedes Mal als neue hinzu. Ein verschlüsseltes Backup aus einem anderen Konto fragt zuerst nach der Wiederherstellungsphrase dieses Kontos, während sich eine .zip ohne Phrase in jeden Tresor wiederherstellen lässt ([welches Backup du machst](/de/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,7 +1030,7 @@
     "upload-failed": {
       "q": "Warum ist mein Datei-Upload fehlgeschlagen?",
       "a": [
-        "Der Fehler nennt dir, welche Obergrenze du erreicht hast. Pro Datei: 5 MB kostenlos, 50 MB mit Pro, [100 MB mit einem Speicher-Add-on](/de/help/storage-addons). Insgesamt: Alles, was du synchronisierst, muss in den Speicher deines Kontos passen (50 MB kostenlos, 1 GB mit Pro, mehr mit Add-ons), ein voller Speicher lässt also einen Upload scheitern, selbst wenn die Datei klein ist. Jeder Dateityp wird akzeptiert.",
+        "Der Fehler nennt dir, welche Obergrenze du erreicht hast. Pro Datei: 5 MB kostenlos, mit Pro bis zu 5 GB in den Desktop- und Mobil-Apps oder 2 GB im Browser (100 MB bei eigenem WebDAV-Speicher). Insgesamt: Alles, was du synchronisierst, muss in den Speicher deines Kontos passen (50 MB kostenlos, 1 GB mit Pro, [mehr mit Add-ons](/de/help/storage-addons)), ein voller Speicher lässt also einen Upload scheitern, selbst wenn die Datei klein ist. Jeder Dateityp wird akzeptiert.",
         "Prüfe die Speicherleiste in der Dateien-Ansicht oder unter Einstellungen > Speicher und wähle dann die günstigste Lösung: [Schaffe Platz](/de/help/storage-usage), führe ein Upgrade durch oder verkleinere die Datei (Handyfotos sind oft mehrere MB große Originale; [ein komprimiertes JPEG](/de/help/image-quality) ist ein Bruchteil davon). Ein Upload, der mangels Verbindung scheitert, bleibt erhalten, statt verloren zu gehen: Die Datei bleibt auf diesem Gerät und wird von selbst hochgeladen, sobald du wieder online bist, und Einstellungen > ID & Sync zählt sie bis dahin als wartend."
       ]
     },
@@ -916,7 +1038,7 @@
       "q": "Warum sind Notizen aus meinem Papierkorb verschwunden?",
       "a": [
         "[Der Papierkorb ist kein Archiv](/de/help/archive): Standardmäßig wird alles darin nach 30 Tagen dauerhaft gelöscht. Der Schalter sitzt in der Papierkorb-Ansicht selbst, beschriftet mit \"Nach 30 Tagen automatisch löschen\" - schalte ihn dort aus, wenn du den Papierkorb für immer behalten willst, und die Einstellung synchronisiert sich auf alle deine Geräte. Die Bereinigung läuft auf deinem Gerät, wenn die App öffnet, weil der Server nicht sehen kann, welche verschlüsselten Notizen im Papierkorb liegen.",
-        "Dauerhaft gelöscht heißt weg: Kein Gerät und niemand auf unserer Seite kann es zurückholen, [nur ein Backup, das du vorher gemacht hast](/de/help/backup-strategy). Wenn du den Papierkorb als Irgendwann-vielleicht-Stapel nutzt, deaktiviere die automatische Löschung oder stelle Notizen vor Tag 30 wieder her. Bis dahin zählen Notizen im Papierkorb weiter zu [deinem Speicher](/de/help/storage-usage) - \"Leeren\" in derselben Ansicht gibt diesen Platz sofort frei."
+        "Dauerhaft gelöscht heißt weg: Kein Gerät und niemand auf unserer Seite kann es zurückholen, [nur ein Backup, das du vorher gemacht hast](/de/help/backup-strategy). Wenn du den Papierkorb als Irgendwann-vielleicht-Stapel nutzt, schalte das automatische Löschen aus oder [stelle Notizen wieder her](/de/help/restore-from-trash), bevor Tag 30 erreicht ist. Bis dahin zählen Notizen im Papierkorb weiter zu [deinem Speicher](/de/help/storage-usage) - \"Leeren\" in derselben Ansicht gibt diesen Platz sofort frei."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Wie verlasse ich PrivacyNotes vollständig?",
       "a": [
-        "[Erst exportieren](/de/help/export), dann löschen - beides in Eigenregie. Zwei Seiten decken jeden Ausstiegsweg ab. Unter Einstellungen > Backup > Manuell findest du \"Alles, unverschlüsselt (.zip)\" für eine vollständige Kopie. Unter Einstellungen > Transfer > Export findest du \"Nur Notizen (.zip)\" in Markdown und das HTML-Archiv für deine nächste Notiz-App und \"Tresor-Einträge (.json)\" im Bitwarden-kompatiblen Format für deinen nächsten Passwort-Manager. Exporte werden auf deinem Gerät erzeugt.",
+        "[Erst exportieren](/de/help/export), dann löschen - beides in Eigenregie. Zwei Seiten decken jeden Ausstiegsweg ab. Unter Einstellungen > Backup > Manuell findest du \"Alles, unverschlüsselt (.zip)\" für eine vollständige Kopie. Unter Einstellungen > Transfer > Export findest du \"Nur Notizen (.zip)\" in Markdown und das HTML-Archiv für deine nächste Notiz-App und \"Tresor-Einträge (.json)\" im Bitwarden- oder Credential-Exchange-Format für deinen nächsten Passwortmanager. Exporte werden auf deinem Gerät erzeugt.",
         "Dann Einstellungen > Konto > \"Konto und Daten löschen...\": Tippe DELETE, und deine synchronisierten Notizen, Dateien, Geräte, Einstellungen und das Konto selbst werden dauerhaft entfernt. Datensätze eines Speicher-Abos und eine minimale Sicherheitskennung bleiben bestehen, vor der Löschung erstellte Backups laufen nach sieben Tagen ab, verschlüsselte Kopien von Dateien nach bis zu 30 Tagen ([Details](/de/help/delete-account)). [Ein aktives Speicher-Add-on muss zuerst gekündigt werden](/de/help/manage-storage-addon), und zwar unter Einstellungen > Speicher. Keine Dark Patterns und keine Rückgewinnungs-E-Mails - deine Daten gehören dir, auch auf dem Weg hinaus."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, direkte APK oder Google Play: welcher Android-Download?",
+      "q": "Google Play, Zapstore, Obtainium oder APK: welcher Android-Download?",
       "a": [
-        "Nimm Google Play, wenn du den üblichen Weg willst: Es installiert und aktualisiert die App wie jede andere, und Käufe in der App rechnet Google ab. Nimm [Obtainium](/de/help/obtainium), wenn die App sich ohne Google-Konto selbst aktuell halten soll, und [die direkte APK](/de/help/android-updates), wenn du dafür lieber keine zweite App laufen lässt. Obtainium und die APK geben dir dieselbe Datei, mit demselben Schlüssel signiert, du kannst also jederzeit zwischen diesen beiden wechseln: Obtainium übernimmt eine bereits per Sideload installierte APK, und die Website-APK installiert sich über eine von Obtainium. Der Play-Build ist mit einem anderen Schlüssel signiert, ein Wechsel zwischen Play und einem der beiden anderen Wege heißt also, die App zuerst zu deinstallieren.",
+        "Wir empfehlen [Zapstore](https://zapstore.dev/apps/app.privacynotes): Es hält die App ohne Google-Konto aktuell und prüft vor jeder Installation unsere Signatur. Nimm Google Play, wenn du den üblichen Weg willst, bei dem Käufe in der App von Google abgerechnet werden. [Obtainium](/de/help/obtainium) hält die App ebenfalls ohne Google aktuell, und [die direkte APK](/de/help/android-updates) passt zu dir, wenn du dafür lieber keine zweite App laufen lässt. Zapstore, Obtainium und die APK geben dir dieselbe Datei, mit demselben Schlüssel signiert, du kannst also jederzeit zwischen diesen dreien wechseln. Der Play-Build ist mit einem anderen Schlüssel signiert, ein Wechsel zwischen Play und einem der drei anderen Wege heißt also, die App zuerst zu deinstallieren.",
         "Du kannst dich später jederzeit umentscheiden. Vor jedem Wechsel, der ein Deinstallieren voraussetzt, prüfe, dass die App \"Synchronisiert\" anzeigt, und halte deine Wiederherstellungsphrase oder [einen Anmelde-QR-Code von einem anderen Gerät](/de/help/add-second-device) bereit, denn das Deinstallieren löscht die lokale Kopie."
       ]
     },
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Wie funktionieren Bereiche?",
       "a": [
-        "Bereiche [teilen deine Bibliothek in getrennte Ansichten](/de/help/organize). Privat und Arbeit sind immer da, und du kannst bis zu vier eigene Bereiche hinzufügen (insgesamt bis zu sechs) und jedem einen eigenen Namen und ein eigenes Symbol geben, unter **Einstellungen > Listen > Bereiche** oder über **+ Neuer Bereich** im Bereichsmenü der Seitenleiste. **Alle Bereiche** zeigt jeden Eintrag, während die Wahl eines Bereichs die Listen, den Kalender, die Tags und den Graph auf diesen Bereich filtert. Jedes Gerät merkt sich seinen eigenen aktiven Bereich und sein optionales Farbdesign pro Bereich, und wenn du einen Link zu einem Eintrag in einem anderen Bereich öffnest, wechselt die Ansicht dorthin. Bereiche sind nur ein Ansichtsfilter: Jeder Eintrag wird weiterhin mit jedem Gerät synchronisiert und landet in jedem Backup.",
+        "Bereiche [teilen deine Bibliothek in getrennte Ansichten](/de/help/organize). Privat und Arbeit sind immer da, und du kannst bis zu vier eigene Bereiche hinzufügen (insgesamt bis zu sechs) und jedem einen eigenen Namen und ein eigenes Symbol geben, unter **Einstellungen > Listen > Bereiche** oder über **+ Neuer Bereich** im Bereichsmenü der Seitenleiste. **Alle Bereiche** zeigt jeden Eintrag, während die Wahl eines Bereichs die Listen, den Kalender, die Tags und den [Graph](/de/help/graph-view) auf diesen Bereich filtert. Jedes Gerät merkt sich seinen eigenen aktiven Bereich und sein optionales Farbdesign pro Bereich, und wenn du einen Link zu einem Eintrag in einem anderen Bereich öffnest, wechselt die Ansicht dorthin. Bereiche sind nur ein Ansichtsfilter: Jeder Eintrag wird weiterhin mit jedem Gerät synchronisiert und landet in jedem Backup.",
         "Ein Ordner der obersten Ebene gehört mit allem darin zu einem Bereich, und im Menü jedes Ordners oder Eintrags kannst du ihn in einen anderen aktiven Bereich verschieben. Ein Eintrag ohne Ordner gehört zu Privat (dem ersten Standardbereich), und alles, was du in Alle Bereiche anlegst, landet ebenfalls in Privat. Du kannst jeden zusätzlichen Bereich in den Einstellungen ausblenden, ohne seine Ordner oder Einträge zu löschen (sie erscheinen unter Privat, bis du den Bereich wieder einschaltest), oder **Bereiche** unter Einstellungen > Listen > Bereiche ausschalten, um wieder alles zusammen zu zeigen. Bereiche brauchen Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Einstellungen > Listen > Seitenleiste und Alle enthält dieselbe Auswahl als Tabelle, plus eine zweite. Die Spalte **Seitenleiste** bestimmt die Bereiche, die die Seitenleiste zeigt, und die Spalte **Alle** bestimmt, welche Arten von Einträgen die Liste Alle enthält, sodass Tagebucheinträge aus Alle verschwinden können, während Tagebücher in der Seitenleiste bleibt. Beide Auswahlen folgen deinem Konto auf deine anderen Geräte, und beide sind kostenlos. Um Tagebücher zu behalten, aber die Karte \"Wie geht es dir heute?\" loszuwerden, blende sie in [den Check-in-Optionen](/de/help/daily-check-in) aus."
       ]
     },
+    "home-widgets": {
+      "q": "Wie richte ich meine Startseite und ihre Widgets ein?",
+      "a": [
+        "Klicke in der Seitenleiste auf **Startseite** und dann auf **Widget hinzufügen**, um Karten aus einer Galerie zu wählen, etwa Offene Aufgaben, Demnächst, Zuletzt bearbeitet, Schnellerfassung, Eine Notiz oder An diesem Tag. **Layouts** tauscht die ganze Seite gegen einen fertigen Satz aus (Alltag, Tagebuch, Planung, Schreiben oder Wohlbefinden), und seine letzte Zeile setzt sie zurück. Jede Änderung wird sofort gespeichert, die Startseite fasst bis zu 40 Widgets, und dein Layout folgt deinem Konto auf deine anderen Geräte.",
+        "Ziehe eine Karte am Griff an ihrer Oberkante, um sie zu verschieben, und ziehe mit der Maus ihre untere Ecke, um die Größe zu ändern. Ein Klick auf den Griff öffnet ihr Menü mit Größen, Verschieben und **Entfernen**, das Rückgängig anbietet. Um eine Notiz, ein Tag oder einen Ordner dort, wo er liegt, auf die Startseite zu bringen, wähle in seinem Menü **Auf der Startseite anzeigen**. Die Startseite und die meisten Widgets sind kostenlos, und die Galerie kennzeichnet die Widgets, die Pro brauchen."
+      ]
+    },
+    "search-notes": {
+      "q": "Wie durchsuche ich alle meine Notizen nach einem Wort oder einer Wendung?",
+      "a": [
+        "Tippe in das Suchfeld oben in der Liste oder drücke /, um dorthin zu springen. Jedes Wort, das du tippst, muss im Titel, Text, in den Tags oder im Ort eines Eintrags stehen, in beliebiger Reihenfolge, und Groß- und Kleinschreibung sowie Akzente spielen keine Rolle. Ein Wort findet auch längere Wörter, die damit beginnen, \"Garten\" findet also \"Gartenarbeit\". Setze Wörter in Anführungszeichen, etwa \"Miete erhöht\", um genau diese Wendung zu finden. In Alle durchsucht die Suche jede Art von Eintrag, in einem Abschnitt, Ordner oder Tag nur diese Liste.",
+        "Die besten Treffer kommen zuerst, und die Notiz, die du öffnest, zeigt deine Wörter in ihrer Suchleiste. Wenn du ein Datum tippst, etwa 2026-10-14, listet die Suche auch die Einträge mit diesem Datum auf. Solange eine [PIN-geschützte Notiz](/de/help/locked-vs-protected) gesperrt ist, findet die Suche sie nur über Titel und Tags. [Die Suche läuft auf deinem Gerät](/de/help/search-local), auch offline, und sie ist kostenlos. Um innerhalb einer geöffneten Notiz zu suchen, nutze [Suchen in der Notiz](/de/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Wie sortiere oder gruppiere ich meine Notizliste?",
+      "a": [
+        "Klicke auf **Sortier- und Ansichtsoptionen**, den Button neben dem Suchfeld oben in der Liste. Wähle unter **Sortieren nach** Erstellungsdatum, Änderungsdatum, Titel oder Größe, und der Button AUF oder AB daneben dreht die Reihenfolge um. **Gruppieren nach** teilt die Liste unter Überschriften nach Datum, Anfangsbuchstabe oder Ordner auf, und manche Listen ergänzen Typ oder Website. Angepinnte Einträge bleiben immer oben, egal wie sortiert wird.",
+        "Klicke auf die Überschrift einer Gruppe, um sie einzuklappen, oder klicke eine Überschrift mit der rechten Maustaste an für **Alle Gruppen einklappen**. **Eine Zeile zeigt** im selben Bereich legt fest, was jede Zeile trägt, etwa die Vorschau, das Datum oder das Titelbild. In einem Ordner oder Tag gibt **Für diesen Ordner merken** oder **Für dieses Tag merken** genau dieser Liste ihre eigene Sortierung, Ansicht und ihr eigenes Layout. Deine Sortierung und Gruppen folgen deinem Konto auf deine anderen Geräte, und alles davon ist kostenlos."
+      ]
+    },
+    "tabs": {
+      "q": "Kann ich mehrere Notizen in Tabs öffnen?",
+      "a": [
+        "Ja. Klicke einen Eintrag in einer Liste mit der rechten Maustaste an und wähle **In Tab öffnen**, oder klicke ihn auf dem Mac mit gedrückter Wahltaste an, unter Windows mit gedrückter Alt-Taste, oder mit der mittleren Maustaste. Auch das Ziehen von Einträgen auf die Tab-Leiste über der geöffneten Notiz funktioniert. Standardmäßig folgt der Tab, auf dem du bist, allem, was du als Nächstes öffnest, wie ein Browser-Tab, und **Tab anpinnen** im Rechtsklick-Menü eines Tabs behält seinen Eintrag. Dasselbe Menü hat **Tab schließen**, **Andere Tabs schließen** und **Alle Tabs schließen**, und angepinnte Tabs folgen deinem Konto auf deine anderen Geräte.",
+        "Um Tabs nur gezielt anzulegen, schalte Einstellungen > Listen > Allgemein > \"Ein geöffnetes Element ersetzt den aktuellen Tab\" aus. Das schließt die Tabs, die nicht angepinnt sind, und von da an erzeugt nur noch **In Tab öffnen** einen neuen. Auf dem Handy zeigt der Tab-Zähler in der unteren Leiste deine Tabs als Karten, mit **Notiz finden** und **Neuer Tab**, um weitere hinzuzufügen. Tabs sind kostenlos."
+      ]
+    },
     "note-links": {
       "q": "Wie verlinke ich eine Notiz mit einer anderen?",
       "a": [
-        "Tipp [[ irgendwo in einer Notiz und beginn, einen Titel zu schreiben. Wähl eine Notiz aus der Liste, und daraus wird ein anklickbarer Notiz-Link. Passt nichts, wähl \"Erstellen\", dann wird die neue Notiz in einem Schritt angelegt und verlinkt. Der Werkzeugleisten-Knopf \"Auf eine andere Notiz verlinken\" macht dasselbe. Um eine Notiz an einem ihrer Abschnitte zu öffnen, tipp # nach dem Titel und wähl die Überschrift. Das Link-Symbol an einer Überschrift in der Gliederung kopiert so einen Link für dich.",
-        "Notiz-Links stecken in der Notiz, sie werden also mitexportiert und überstehen einen Import: [Ein Obsidian-Vault behält seine Links](/de/help/import/obsidian), und [Evernote-Notiz-Links werden beim Import umgewandelt](/de/help/import/evernote). Um zu finden, was auf eine Notiz zeigt, suche nach ihrem Titel: Jede Notiz, die auf sie verlinkt, enthält diese Wörter."
+        "Tippe [[ irgendwo in einer Notiz und beginne, einen Titel zu schreiben. Wähle eine Notiz aus der Liste, und daraus wird ein anklickbarer Notiz-Link. Passt nichts, wähle \"Erstellen\", dann wird die neue Notiz in einem Schritt angelegt und verlinkt. Der Button \"Auf eine andere Notiz verlinken\" in der Symbolleiste macht dasselbe. Um eine Notiz an einem ihrer Abschnitte zu öffnen, tippe # nach dem Titel und wähle die Überschrift. Das Link-Symbol an einer Überschrift in der Gliederung kopiert so einen Link für dich.",
+        "Notiz-Links stecken in der Notiz, sie werden also mitexportiert und überstehen einen Import: [Ein Obsidian-Vault behält seine Links](/de/help/import/obsidian), und [Evernote-Notiz-Links werden beim Import umgewandelt](/de/help/import/evernote). Um zu sehen, was auf eine Notiz zeigt, öffne **Verknüpfungen** in ihrer Ecke oder drücke Cmd+Umschalt+X auf dem Mac bzw. Strg+Umschalt+X unter Windows und Linux: **Verlinkt von** [listet jede Notiz auf, die auf sie verlinkt](/de/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Wie sehe ich, welche Notizen auf diese verlinken (Backlinks)?",
+      "a": [
+        "Klicke in der Ecke einer geöffneten Notiz auf **Verknüpfungen** oder drücke Cmd+Umschalt+X auf dem Mac bzw. Strg+Umschalt+X unter Windows und Linux; es erscheint, sobald die Notiz einen Link oder einen Vorschlag hat. **Verlinkt von** listet jede Notiz auf, die auf diese verlinkt, und **Verlinkt auf** die Notizen, auf die sie verlinkt, auch solche, die noch nicht erstellt sind. Ein kleiner Graph oben zeigt dieselben Nachbarn ein oder zwei Schritte entfernt, und **Vollständiger Graph** öffnet [die ganze Übersicht](/de/help/graph-view). Verknüpfungen sind kostenlos.",
+        "**Vorgeschlagene Verknüpfungen** ergänzt Notizen zum selben Thema, die noch kein Link verbindet, und sagt, warum. Klicke in der Notiz an die Stelle, an die der Link gehört, und wähle dann bei einem Vorschlag **Am Cursor verlinken** oder **Als Fußnote verlinken**; **Kein Zusammenhang** beendet das Vorschlagen dieses Paars. Um nur Links aufzulisten, schalte **Vorgeschlagene Verknüpfungen** unter Einstellungen > Editor > Verhalten aus. Das Plugin [Intelligente Verknüpfungen](/de/help/no-ai), Teil von Pro, findet außerdem Notizen mit derselben Bedeutung."
+      ]
+    },
+    "graph-view": {
+      "q": "Gibt es eine Graph-Ansicht, wie meine Notizen zusammenhängen?",
+      "a": [
+        "Ja, und sie ist kostenlos. Klicke in der Fußzeile auf **Graph** oder drücke Cmd+Wahl+G auf dem Mac bzw. Alt+Umschalt+G unter Windows und Linux. Deine Einträge erscheinen als Punkte und deine [Notiz-Links](/de/help/note-links) als Linien dazwischen: Scrolle zum Zoomen, doppelklicke einen Punkt, um ihn zu öffnen, und halte Wahl oder Alt gedrückt, während du von einem Punkt zum anderen ziehst, um sie zu verlinken. **Ordner einklappen** macht aus jedem Ordner einen Punkt, und **Vorgeschlagen** ergänzt wahrscheinliche Links, die du noch nicht gesetzt hast.",
+        "**Steuerung** färbt die Punkte nach Eigene Farben, Art oder Knotenpunkte und wählt, was enthalten ist, **Ansichten** speichert einen Filter samt Fokus, zu dem du mit einem Tippen zurückkehrst, und **Wiedergabe** spielt ab, wie dein Graph mit der Zeit wächst. Der Tab **Erkunden** listet vorgeschlagene Brücken, fehlende Notiz-Links, unverbundene Einträge und deine wichtigsten Knotenpunkte. Graph und Erkunden sind kostenlos, und der Tab **Orte** daneben, eine Karte deiner Einträge mit Standort, braucht Pro. Jede geöffnete Notiz zeigt außerdem ihren eigenen kleinen Graph unter [Verknüpfungen](/de/help/connections)."
       ]
     },
     "appearance": {
       "q": "Kann ich ändern, wie die App aussieht?",
       "a": [
-        "Ja. Einstellungen > Design bestimmt das Aussehen: **Modus** schaltet zwischen Hell, Dunkel und Auto, das deinem System folgt, und du wählst ein Farbdesign für den hellen und eines für den dunklen Modus. Einstellungen > Editor bestimmt, wie du schreibst: **Textgröße** hat fünf Stufen und skaliert nur deine Schreibfläche, die Oberfläche drumherum bleibt also, wie sie ist, **Notizschrift** wählt Sans, Serif oder Mono, [oder eine Schrift, die auf deinem Computer installiert ist](/de/help/note-font), **Verschachtelte Nummerierung** legt fest, ob eine nummerierte Liste in einer nummerierten Liste 1, 1, 1 oder 1.1.1 zählt, und **Editor** entscheidet, ob Notizen Formatiert oder als reines Markdown öffnen. Einstellungen > Listen ordnet die Einträge als Liste oder Raster an. In den Desktop-Apps **App-Größe** unter Einstellungen > Design [skaliert das ganze Fenster](/de/help/window-zoom). Die Schaltfläche **Design** in der Fußzeile enthält die Einstellungen, die du am häufigsten änderst, mit drei Lieblingsdesigns für jeden Modus.",
-        "Farbdesigns brauchen Pro: Das Standard-Design ist kostenlos, Pro schaltet den Rest frei, hell wie dunkel, dazu [eigene Designs](/de/help/custom-themes). [Der Zen-Modus, der alles außer deinem Text ausblendet](/de/help/zen-mode) (Cmd+Shift+F), ist ebenfalls Pro. Die [Formatleiste](/de/help/format-bar) nach oben oder unten zu verschieben ist kostenlos, ihre Schaltflächen anzuordnen ist Pro. Modus, die Farbthemen, die du wählst, und deine drei Favoriten, Textgröße, Notizschrift, Liste oder Raster und App-Größe bleiben auf dem Gerät, auf dem du sie einstellst. Editormodus, Zeilenabstand, verschachtelte Nummerierung, Notizfarben und deine Listeneinstellungen folgen deinem Konto auf deine anderen Geräte."
+        "Ja. Einstellungen > Design bestimmt das Aussehen: **Modus** schaltet zwischen Hell, Dunkel und Auto, das deinem System folgt, und du wählst ein Farbdesign für den hellen und eines für den dunklen Modus. Einstellungen > Editor bestimmt, wie du schreibst: **Textgröße** hat fünf Stufen und skaliert nur deine Schrift, **Notizschrift** wählt Sans, Serif oder Mono, [oder eine Schrift, die auf deinem Computer installiert ist](/de/help/note-font), **Verschachtelte Nummerierung** legt fest, ob eine nummerierte Liste in einer nummerierten Liste 1, 1, 1 oder 1.1.1 zählt, und **Editor** entscheidet, ob Notizen Formatiert oder als reines Markdown öffnen. Einstellungen > Listen ordnet die Einträge als Liste oder Raster an. In den Desktop- und Handy-Apps [skaliert](/de/help/window-zoom) **App-Größe** unter Einstellungen > Design die ganze App. Die Schaltfläche **Design** in der Fußzeile enthält die Einstellungen, die du am häufigsten änderst, mit drei Lieblingsdesigns für jeden Modus.",
+        "Default, Christmas Light, Christmas Dark und New Year's Eve sind kostenlos, und Pro schaltet jedes andere Farbdesign frei, hell wie dunkel, dazu [eigene Designs](/de/help/custom-themes). [Der Zen-Modus, der alles außer deinem Text ausblendet](/de/help/zen-mode) (Cmd+Umschalt+F), ist ebenfalls Pro. Die [Formatleiste](/de/help/format-bar) nach oben oder unten zu verschieben ist kostenlos, ihre Schaltflächen anzuordnen ist Pro. Modus, die Farbdesigns, die du wählst, und deine drei Favoriten, Textgröße, Notizschrift, Liste oder Raster und App-Größe bleiben auf dem Gerät, auf dem du sie einstellst. Editormodus, Zeilenabstand, verschachtelte Nummerierung, Notizfarben und deine Listeneinstellungen folgen deinem Konto auf deine anderen Geräte."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Ja. Öffne Einstellungen > ID & Sync und drück \"Synchronisierung pausieren\". Dieses Gerät schickt dann nichts mehr an den Server: weder Notizen noch Einstellungen noch Dateien. Du schreibst genau wie vorher weiter, alles sammelt sich lokal, und sobald du fortsetzt, geht alles hoch.",
         "Die Pause gehört allein diesem Gerät. Sie wandert nicht zu deinen anderen Geräten und hebt sich nie von selbst auf, denn ein Schalter, der deine Notizen auf diesem Gerät hält, darf von nichts außer dir rückgängig gemacht werden. Eines läuft mit Absicht weiter: der kleine Heartbeat, über den ein entferntes Gerät erfährt, dass es entfernt wurde. So löscht sich ein [verlorenes Gerät](/de/help/lost-device) trotzdem selbst.",
-        "So startet ein neues Konto, wenn \"Über Geräte hinweg synchronisieren\" bei der Anmeldung ausgeschaltet bleibt, was bei einem nur mit einer Phrase erstellten Konto der Standard ist. Solange du die Synchronisierung nicht einschaltest, existieren deine Notizen nur auf diesem Gerät: Wenn du es verlierst oder seine Browserdaten löschst, bringen weder deine Phrase noch dein Login sie zurück. Exportiere deshalb ab und zu ein Backup."
+        "So startet ein neues Konto, wenn \"Über Geräte hinweg synchronisieren\" bei der Anmeldung ausgeschaltet bleibt, was bei einem nur mit einer Phrase erstellten Konto der Standard ist. Solange du die Synchronisierung nicht einschaltest, existieren deine Notizen nur auf diesem Gerät: Wenn du es verlierst oder seine Browserdaten löschst, bringen weder deine Phrase noch dein Login sie zurück. Exportiere deshalb ab und zu ein Backup. Manuelle Exporte unter Einstellungen > Backup > Manuell funktionieren jederzeit, auch während der Pause, und [automatische Backups](/de/help/automatic-backups) laufen offline weiter, sobald ein Gerät eine erste Synchronisierung abgeschlossen hat; die [Backup-Wiederherstellung](/de/help/restore-backup) in der App wartet in der aktuellen Sitzung auf einen Sync-Abruf, damit sie synchronisierte Notizen nicht doppelt anlegt (nur ein [Tresor nur lokal](/de/help/local-only) lässt sich dauerhaft offline wiederherstellen)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "Was passiert, wenn ich meine Browserdaten oder Cookies lösche?",
       "a": [
         "Die Web-App hält deine Notizen im Speicher deines Browsers. Site-Daten für PrivacyNotes zu löschen wischt also die lokale Kopie weg und meldet dich ab. Alles, was schon synchronisiert war, ist sicher: Melde dich mit deiner Wiederherstellungsphrase an, und es kommt zurück. Was noch nicht synchronisiert war, ist weg, weil wir nie eine Kopie davon hatten.",
-        "Also zwei Dinge. Prüf, ob die Fußzeile \"Synchronisiert\" sagt, bevor du etwas löschst, und bewahr deine Phrase auf Papier oder in einem separaten Passwort-Manager auf, denn ein geleerter Browser kann dich nicht nett danach fragen. [Die Desktop- und Mobil-Apps](/de/help/platforms) sind überhaupt nicht betroffen: [Sie haben ihren eigenen Speicher](/de/help/data-on-disk), den eine Browser-Reinigung nie anfasst."
+        "Also zwei Dinge. Prüfe, ob [die Fußzeile \"Synchronisiert\" anzeigt](/de/help/sync-status), bevor du etwas löschst, und bewahre deine Phrase auf Papier oder in einem separaten Passwortmanager auf, denn ein geleerter Browser kann dich nicht nett danach fragen. [Die Desktop- und Mobil-Apps](/de/help/platforms) sind überhaupt nicht betroffen: [Sie haben ihren eigenen Speicher](/de/help/data-on-disk), den eine Browser-Bereinigung nie anfasst."
+      ]
+    },
+    "sign-out": {
+      "q": "Was passiert mit meinen Notizen, wenn ich mich abmelde?",
+      "a": [
+        "Alles, was synchronisiert war, bleibt auf dem Server und kommt zurück, wenn du dich wieder anmeldest; nur die Kopie auf diesem Gerät verschwindet. Einstellungen > Konto > \"Abmelden\" lädt zuerst die Notizänderungen hoch, die dieses Gerät noch nicht gesendet hat, und entfernt dann deine Notizen und Dateien hier. Halte [deine Wiederherstellungsphrase](/de/help/lost-phrase) oder deinen Login bereit, denn du brauchst sie, um dich wieder anzumelden.",
+        "Bilder und Dateien, die noch nicht fertig hochgeladen sind, werden nicht vorher gesendet: Die Bestätigung nennt sie, und das Abmelden löscht sie, also wähle \"Angemeldet bleiben\" und lass sie fertig werden. Wenn der Upload deiner Notizen nicht abgeschlossen werden kann, zum Beispiel offline, fragt die App \"Einige Änderungen sind noch nicht hochgeladen\", und mit \"Trotzdem abmelden\" gehen diese Änderungen verloren. Ein Tresor, der nie synchronisiert wurde, fragt \"Alles auf diesem Gerät löschen?\", weil der Server keine Kopie hat: Wähle zuerst \"Backup exportieren\"."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Kann ich PrivacyNotes auf einem geteilten oder öffentlichen Computer nutzen?",
       "a": [
         "Ja. Öffne die Web-App unter https://use.privacynotes.app, melde dich mit deiner Wiederherstellungsphrase an und entferne das Häkchen bei **Diesem Gerät vertrauen**, bevor du weitermachst. Der Browser behält die Anmeldung dann nur in diesem Tab: Schließt du den Tab oder das Fenster, bist du abgemeldet, und beim nächsten Besuch wird wieder nach deiner vollständigen Phrase gefragt. Es muss nichts installiert werden, und du musst nichts auf einem USB-Stick mitbringen.",
-        "Deine Notizen sind auf dem Computer verschlüsselt, und die Phrase, die sie öffnet, verschwindet mit dem Tab. App-Sperre und biometrische Entsperrung bleiben dort aus, weil beide eine geschützte Kopie deiner Phrase auf dem Gerät aufbewahren. Das Kästchen erscheint nur, wenn du dich mit [deiner Wiederherstellungsphrase](/de/help/lost-phrase) anmeldest: Eine Anmeldung mit Google, Apple oder GitHub vertraut dem Gerät immer. Wenn du fertig bist, melde dich ab, wodurch auch die verschlüsselte Kopie deiner Notizen aus diesem Browser gelöscht wird. Auf deinen eigenen Geräten lass das Häkchen gesetzt, um angemeldet zu bleiben."
+        "Deine Notizen sind auf dem Computer verschlüsselt, und die Phrase, die sie öffnet, verschwindet mit dem Tab. App-Sperre und biometrische Entsperrung bleiben dort aus, weil beide eine geschützte Kopie deiner Phrase auf dem Gerät aufbewahren. Das Kästchen erscheint nur, wenn du dich mit [deiner Wiederherstellungsphrase](/de/help/lost-phrase) anmeldest: Eine Anmeldung mit Google, Apple oder GitHub vertraut dem Gerät immer. Wenn du fertig bist, [melde dich ab](/de/help/sign-out), wodurch auch die verschlüsselte Kopie deiner Notizen aus diesem Browser gelöscht wird. Auf deinen eigenen Geräten lass das Häkchen gesetzt, um angemeldet zu bleiben."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Kann ich eine Notiz drucken oder als PDF speichern?",
       "a": [
-        "Ja. Klick mit rechts auf eine Notiz oder öffne ihr Teilen-Menü und wähl \"Drucken / Als PDF speichern\". Es öffnet sich dein System-Druckdialog, du kannst die Notiz also an einen Drucker schicken oder von dort ein PDF speichern. Die Seite wird sauber auf Weiß gesetzt, mit deiner Formatierung, egal welches Design du in der App nutzt.",
-        "Es entsteht auf deinem Gerät wie jeder andere [Export](/de/help/export), zum Erzeugen wird also nichts hochgeladen. Für mehrere Notizen auf einmal: markier sie und exportier als HTML, dann bekommst du eine druckbare Seite pro Notiz. [Das \"Arzt-PDF\" unter Statistiken](/de/help/doctor-pdf) ist ein eigener, dafür gebauter Bericht zum Wohlbefinden und braucht Pro."
+        "Ja. Klicke mit der rechten Maustaste auf eine Notiz und wähle Exportieren > \"Drucken / Als PDF speichern\", oder wähle in ihrem Teilen-Menü **Drucken**. Es öffnet sich dein System-Druckdialog, du kannst die Notiz also an einen Drucker schicken oder von dort ein PDF speichern. Die Seite wird in hellen Farben mit deiner Formatierung gedruckt, egal welches Design du in der App nutzt: auf Weiß oder auf einer hellen Fassung der Hintergrundfarbe der Notiz, wenn sie eine hat.",
+        "Es entsteht auf deinem Gerät wie jeder andere [Export](/de/help/export), zum Erzeugen wird also nichts hochgeladen. Für mehrere Notizen auf einmal: Markiere sie und exportiere als HTML, dann bekommst du eine druckbare Seite pro Notiz. [Das \"Arzt-PDF\" unter Statistiken](/de/help/doctor-pdf) ist ein eigener, dafür gebauter Bericht zum Wohlbefinden und braucht Pro."
       ]
     },
     "note-history": {
       "q": "Kann ich eine ältere Version einer Notiz zurückholen?",
       "a": [
-        "Ja, mit Pro. Öffne das \"...\"-Menü der Notiz und wähl \"Verlauf\", um bis zu 50 frühere Versionen durchzusehen, eine davon mit der aktuellen Notiz zu vergleichen und sie wiederherzustellen. Beim Wiederherstellen geht nichts verloren: Der aktuelle Text wird vorher als Version gesichert, du kannst also hin und her springen. Versionen werden wie die Notiz selbst auf deinem Gerät verschlüsselt.",
+        "Ja, mit Pro. Öffne das \"...\"-Menü der Notiz und wähl \"Verlauf\", um bis zu 50 frühere Versionen durchzusehen, eine davon mit der aktuellen Notiz zu vergleichen und sie wiederherzustellen. Beim Wiederherstellen geht nichts verloren: Der aktuelle Text wird vorher als Version gesichert, du kannst also hin und her springen. Die Version eines Tresor-Eintrags markiert die Felder, die sich seit der vorherigen geändert haben. Der Papierkorb neben einer Version löscht sie, und \"Alle löschen\" löscht den gesamten Verlauf dieses Eintrags. Versionen werden wie die Notiz selbst auf deinem Gerät verschlüsselt.",
         "Jede Version ist die Notiz so, wie sie vor einer Bearbeitung war: Eine wird bei deiner ersten Bearbeitung nach fünf Minuten Pause gesichert, eine alle zehn Minuten, solange du weiterschreibst, und eine vor einer Bearbeitung, die mehr als die Hälfte einer Notiz mit 200 oder mehr Zeichen entfernt, außer die letzte Version ist jünger als 30 Sekunden. Der Notizverlauf ist die eine Pro-Funktion, die über den Server läuft, deshalb [behält die Demo stattdessen ihre eigene lokale Kopie](/de/help/try-before-signup). Jeder Tarif hat außerdem den [Papierkorb](/de/help/trash-auto-delete), der eine gelöschte Notiz 30 Tage hält."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Klicke auf eine Zelle, die ein Ergebnis zeigt, und die Formel kommt zurück, bereit zum Ändern. Deine Notiz speichert die Formel selbst, nie das Ergebnis, sodass ein Export und jede andere Markdown-App `=SUM(B2:B10)` genau so zeigen, wie du es geschrieben hast."
       ]
     },
+    "canvas": {
+      "q": "Wie erstelle ich eine Mindmap, ein Flussdiagramm oder ein Whiteboard?",
+      "a": [
+        "Öffne **Canvas** in der Seitenleiste und nutze den Button Neu, oder wähle irgendwo in der App im Menü Neu **Mindmap**, **Frei**, **Zeichnung** oder **Kritzelei**. Eine Mindmap ordnet sich beim Hinzufügen von Ideen selbst an. Ein freies Board ist ein Whiteboard: Platziere Karten, Haftnotizen, Aufgabenlisten, Bilder und Notiz-Einbettungen irgendwo und verbinde sie dann miteinander. **Zeichnung** öffnet eine Excalidraw-Zeichnung, und **Kritzelei** ist zum freihändigen Zeichnen mit dem Stift. Canvas ist in jedem Konto kostenlos.",
+        "Der Button Neu in Canvas startet auch mit fertigen Layouts, etwa Flussdiagramm, Entscheidungsbaum, Organigramm, Zeitleiste und Moodboard. **In Board umwandeln** macht aus einer Mindmap ein freies Board, und Rückgängig schaltet zurück. Drücke ? auf einem Canvas für seine Tastenkürzel. Das Teilen-Menü exportiert einen Canvas als Bild (.png), Vektor (.svg) oder JSON und eine Mindmap auch als Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Kann ich GPS-Tracks, Routen oder GPX-Dateien zu einer Notiz hinzufügen?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes zeichnet die Route auf einer selbst gehosteten Karte (`maps.privacynotes.app`) und zeigt nur die Statistiken und Diagramme an, die in deiner Datei vorhanden sind:",
         "- Distanz, Zeit in Bewegung und Gesamtzeit, durchschnittliches und maximales Tempo bzw. Geschwindigkeit sowie Aufstieg und Abstieg\n- Interaktive Diagramme, über die du fahren oder ziehen kannst, um einen Live-Punkt entlang der Strecke zu bewegen: Höhe, Tempo / Geschwindigkeit, Herzfrequenz und Leistung\n- Kilometer- oder Meilen-Abschnitte, die beim Anklicken den jeweiligen Abschnitt auf der Karte hervorheben\n- Tritt- oder Schrittfrequenz, Umgebungstemperatur, Kalorien und benannte Wegpunkt-Chips, sofern in der Datei vorhanden",
         "Wechsle unter Einstellungen > Kalender > Datum & Uhrzeit zwischen **Metrisch (km, m, °C)** und **Imperial (mi, ft, °F)**. Tracks werden in normalen Markdown-Codeblöcken gespeichert und zusammen mit dem Rest deiner Notiz auf deinem Gerät verschlüsselt, und du kannst jeden Track jederzeit wieder als `.gpx`-Datei exportieren."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Wie ändere ich Größe, Ausrichtung oder Bildunterschrift eines Bilds in einer Notiz?",
+      "a": [
+        "Klicke oder tippe auf das Bild, um seine Leiste zu zeigen. Die Größen-Buttons XS, S, M und L legen seine Breite fest, das Feld daneben nimmt jede Breite von 10 bis 100 Prozent der Textspalte, und du kannst auch an einer Ecke ziehen. Die Ausrichtungs-Buttons setzen das Bild links, mittig oder rechts, und **Bildunterschrift** fügt eine Textzeile darunter hinzu. Der Link-Button macht das Bild zu einem Link, den ein Cmd-Klick auf dem Mac oder Ctrl-Klick unter Windows und Linux öffnet.",
+        "Dieselbe Leiste kopiert das Bild, öffnet es in voller Größe, lädt es herunter oder löscht es. **Text** liest die Wörter im Bild mit [Text in Bildern](/de/help/ocr), das zu Pro gehört, während alles andere in der Leiste kostenlos ist. Auf einem Computer zeigt ein Rechtsklick auf das Bild dieselben Aktionen plus **Als Titelbild verwenden**, was es zum Titelbild der Notiz macht."
+      ]
+    },
+    "scan-documents": {
+      "q": "Kann ich Dokumente mit automatischem Zuschnitt scannen?",
+      "a": [
+        "Ja. PrivacyNotes hat einen eingebauten Dokumentenscanner, der auf deinem Gerät läuft, und das Scannen ist kostenlos. Öffne in einer Notiz in der Symbolleiste das Menü **Anhängen** (Büroklammer) und wähle **Scannen / OCR**, oder tippe `/scan`. Auf iPhone und iPad nutzt er die Dokumentenkamera von Apple, um die Seite zuzuschneiden und zu glätten; anderswo erkennt PrivacyNotes die Seitenkanten im Kamerabild oder in deinem Foto, lässt dich eine Ecke ziehen, um den Zuschnitt anzupassen, und glättet die Seite, wenn du **Seite verwenden** wählst.",
+        "Schalte in der Vorschau **Bereinigen** ein, um ungleichmäßiges Licht herauszufiltern und das Papier weiß aufzuhellen, und wähle dann **Als Bild einfügen** (JPEG), **Als PDF einfügen** (PDF mit einer Seite) oder **Als Text einfügen** (Pro, mit [Text in Bildern](/de/help/ocr)). Ist Text in Bildern eingeschaltet, fügt **Auch den Text hinzufügen** den Scan und seine Wörter zusammen ein. Jeder Scan fügt eine Seite hinzu; unter Einstellungen > Formatleiste kannst du **Scannen / OCR** direkt an die Formatleiste anpinnen."
+      ]
+    },
+    "ocr": {
+      "q": "Kann PrivacyNotes Text aus Bildern, Scans oder PDFs lesen (OCR)?",
+      "a": [
+        "Ja, mit dem optionalen Plugin **Text in Bildern** (Pro). Schalte es unter Einstellungen > Downloads > Plugins ein: Die iOS- und macOS-Apps nutzen Apple Vision, das in dein Gerät eingebaut ist und nichts herunterlädt, und Windows, Linux, Android und die Web-App laden das Offline-OCR-Modell einmal herunter. Alles läuft auf deinem Gerät und funktioniert ohne Verbindung, nichts verlässt also dein Gerät ([so funktionieren Plugins](/de/help/no-ai)).",
+        "Um Text zu extrahieren, klicke in einer Notiz bei einem Bild oder PDF auf **Text** und wähle **Text kopieren** oder **Text zur Notiz hinzufügen**, oder wähle **Als Text einfügen**, während du [ein Dokument scannst](/de/help/scan-documents). Bei PDFs liest PrivacyNotes zuerst den eingebetteten Text und führt OCR auf gescannten Seiten aus, bis zu 50 Seiten pro Durchlauf. Du siehst den erkannten Text zuerst und kannst ihn bearbeiten, bevor du **Kopieren** oder **Text zur Notiz hinzufügen** wählst; gedruckter Text funktioniert am besten. Um ein PDF stattdessen zu drehen, zusammenzuführen oder zu komprimieren, nutze [PDF bearbeiten](/de/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Kann ich ein PDF zusammenführen, teilen, drehen oder komprimieren?",
+      "a": [
+        "Ja. PDFs zu lesen ist in jedem Konto kostenlos, und sie zu bearbeiten gehört zu Pro. Klicke bei einem PDF in einer Notiz auf **Bearbeiten**, im PDF-Betrachter auf **PDF bearbeiten**, oder klicke ein PDF in Dateien mit der rechten Maustaste an und wähle **PDF bearbeiten**. Wähle unter **Seiten** Seiten aus, um sie zu drehen, zu entfernen oder in ein neues PDF zu extrahieren, und **PDF hinzufügen** fügt die Seiten eines anderen hinzu. **Komprimieren** verkleinert die Datei auf Standard, Klein oder Winzig, und **In Bilder** macht aus Seiten JPEG- oder PNG-Bilder.",
+        "Um mehrere PDFs in einem Schritt zusammenzuführen, wähle in Dateien zwei oder mehr aus und wähle **PDF zusammenführen**. Wähle stattdessen zwei oder mehr Bilder aus, und **PDF erstellen** bindet sie in ein PDF. Alles läuft auf deinem Gerät. Wenn du fertig bist, lade das Ergebnis herunter, speichere es als neue Kopie oder ersetze das PDF in der Notiz. Beim Komprimieren werden Seiten als Bilder gespeichert, ihr Text lässt sich danach nicht mehr markieren."
       ]
     },
     "statistics": {
@@ -1289,8 +1495,8 @@
     "custom-themes": {
       "q": "Kann ich ein eigenes Farbdesign erstellen?",
       "a": [
-        "Ja, mit Pro. Öffne Einstellungen > Design und wähl **Neues Design**. Such dir sechs Farben aus (Hintergrund, Seitenleiste, Rahmen, Text, Gedämpfter Text und Akzent), und die App schlägt den Rest vor, während die App hinter dem Fenster dein Design laufend zeigt. Eine Kontrastprüfung markiert schwer lesbaren Text und bietet **Alle korrigieren** an. Speichern wird möglich, sobald jede Prüfung bestanden ist.",
-        "Das Menü auf jeder Design-Karte hat **Code kopieren**, das das Design als kurzen Text-Code kopiert, den du an jeden schicken kannst, und **Design-Code einfügen** fügt einen Code hinzu, den du bekommen hast. [Du wählst ein Design für den hellen und eines für den dunklen Modus](/de/help/appearance), **Favorit** im Menü einer Karte legt bis zu drei Designs pro Modus in die Schaltfläche **Design** in der Fußzeile, und die Designs, die du erstellst, werden auf alle deine Geräte synchronisiert. Mehr findest du auf [der Designs-Seite](https://privacynotes.app/themes), wo du auch dein eigenes einreichen kannst. Tipp den Namen eines Designs, zum Beispiel `frost`, in [Ninja](/de/help/ninja), um dorthin zu wechseln, oder `design`, um alle zu sehen. Das Design Default ist kostenlos, jedes andere braucht Pro."
+        "Ja, mit Pro. Öffne Einstellungen > Design und wähle **Neues Design**. Such dir sechs Farben aus (Hintergrund, Seitenleiste, Rahmen, Text, Gedämpfter Text und Akzent), und die App schlägt den Rest vor, während die App hinter dem Fenster dein Design laufend zeigt. Eine Kontrastprüfung markiert schwer lesbaren Text und bietet **Alle korrigieren** an. Speichern wird möglich, sobald jede Prüfung bestanden ist.",
+        "Das Menü auf jeder Design-Karte hat **Code kopieren**, einen kurzen Text-Code, den du an jeden schicken kannst, und **Design-Code einfügen** fügt einen hinzu, den du bekommen hast. [Du wählst ein Design für den hellen und eines für den dunklen Modus](/de/help/appearance), der Stern auf einer Karte legt bis zu drei Designs pro Modus in die Schaltfläche **Design** in der Fußzeile, und die Designs, die du erstellst, werden auf alle deine Geräte synchronisiert. Mehr findest du auf [der Designs-Seite](https://privacynotes.app/themes), wo du auch dein eigenes einreichen kannst. Tippe den Namen eines Designs, zum Beispiel `frost`, in [Ninja](/de/help/ninja), um dorthin zu wechseln, oder `design`, um alle zu sehen. Default, Christmas Light, Christmas Dark und New Year's Eve sind kostenlos, jedes andere Design braucht Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Kann ich auswählen, welche Schaltflächen in der Formatleiste erscheinen?",
       "a": [
-        "Ja. Klick auf das Zahnrad am Ende der Formatleiste oder öffne Einstellungen > Formatleiste. Jede Schaltfläche hat drei mögliche Plätze: **In der Leiste**, **Im +-Menü** oder **Ausgeblendet**. Zieh eine Schaltfläche, um sie zu verschieben, oder klick sie an, um ihre Optionen zu sehen. Eine ausgeblendete Schaltfläche funktioniert weiter über [ihr Tastenkürzel](/de/help/keyboard-shortcuts) [und ihr Markdown](/de/help/markdown-syntax), durchs Ausblenden geht also nichts verloren.",
-        "Die Leiste nach oben oder unten zu verschieben ist in jedem Konto kostenlos. Ihre Schaltflächen anzuordnen gehört zu Pro: In einem kostenlosen Konto funktioniert Einstellungen > Formatleiste als Vorschau zum Ausprobieren, und deine Anordnung wird gespeichert, sobald du Pro hast. Deine Anordnung folgt deinem Konto auf jedes Gerät, und **Auf Standard zurücksetzen** holt die Standardleiste zurück. Auf einem Touchscreen ist die Leiste eine einzige Zeile, die seitlich scrollt, in jedem Konto, so verschwindet keine Schaltfläche in einer zweiten Zeile."
+        "Ja. Klicke auf das Zahnrad am Ende der Formatleiste oder öffne Einstellungen > Formatleiste, deren Tabs **Tippen** und **Zeichnung** die Notiz-Leiste und die Zeichenleiste anordnen. Eine Schaltfläche sitzt **In der Leiste**, **Im +-Menü**, **Im Anhängen-Menü** (Bild, Datei und Aufnahme) oder **Ausgeblendet**. Ziehe eine Schaltfläche, um sie zu verschieben, oder klicke sie an, um ihre Optionen zu sehen. Eine ausgeblendete Schaltfläche funktioniert weiter über [ihr Tastenkürzel](/de/help/keyboard-shortcuts) [und ihr Markdown](/de/help/markdown-syntax), durchs Ausblenden geht also nichts verloren.",
+        "Die Leiste nach oben oder unten zu verschieben ist in jedem Konto kostenlos. Ihre Schaltflächen anzuordnen gehört zu Pro: In einem kostenlosen Konto funktioniert Einstellungen > Formatleiste als Vorschau zum Ausprobieren, und deine Anordnung wird gespeichert, sobald du Pro hast. Deine Anordnung folgt deinem Konto auf jedes Gerät, und **Auf Standard zurücksetzen** holt die Standardleiste zurück. Auf einem Touchscreen ist die Leiste eine einzige Zeile, die seitlich scrollt, so verschwindet keine Schaltfläche hinter einer zweiten Zeile."
       ]
     },
     "ninja": {
       "q": "Was kann ich mit Ninja, dem Cmd+K-Feld, machen?",
       "a": [
-        "Ninja öffnet jeden Eintrag, legt neue an und führt Befehle aus, alles in einem Feld. Drücke Cmd+K auf dem Mac oder Ctrl+K unter Windows und Linux, K wie Katana (Cmd+P oder Ctrl+P geht auch), oder klicke auf **Ninja** in der Seitenleiste oder in der Kopfzeile der Liste. Tipp einen Teil eines Titels, um Notizen, Aufgaben, Termine, Tagebucheinträge, Tresor-Einträge, Lesezeichen, Kontakte, Dateien, Einstellungen, Tags und Ordner zu finden. Unter den Titeln zeigt **Im Text** die Zeile in einer Notiz, die deine Wörter enthält, oder den Namen ihres Standorts.",
-        "Das erste Zeichen, das du tippst, bestimmt den Modus: `+` [fügt einen Eintrag in einfachen Worten hinzu](/de/help/ninja-quick-add), `>` führt einen Befehl aus, `#` listet deine Tags und `/` deine Ordner, und `>>` nach einem Text [fügt ihn zu einer Liste hinzu, die du schon hast](/de/help/ninja-add-to-list). Drücke Tab auf einer Zeile für das Menü dieses Eintrags, Option+Enter oder Alt+Enter, um ihn in einem Tab zu öffnen, und Q überall, um das Feld mit einem getippten `+` zu öffnen. [Der Abgleich passiert auf deinem Gerät](/de/help/search-local), und Ninja ist kostenlos."
+        "Ninja öffnet jeden Eintrag, legt neue an und führt Befehle aus, alles in einem Feld. Drücke Cmd+K auf dem Mac oder Ctrl+K unter Windows und Linux, K wie Katana (Cmd+P oder Ctrl+P geht auch), oder klicke auf **Ninja** in der Seitenleiste oder in der Kopfzeile der Liste. Tippe einen Teil eines Titels, um Notizen, Aufgaben, Termine, Tagebucheinträge, Tresor-Einträge, Lesezeichen, Kontakte, Dateien, Einstellungen, Tags und Ordner zu finden. Unter den Titeln zeigt **Im Text** die Zeile in einer Notiz, die deine Wörter enthält, oder den Namen ihres Standorts.",
+        "Das erste Zeichen, das du tippst, bestimmt den Modus: `+` [fügt einen Eintrag in einfachen Worten hinzu](/de/help/ninja-quick-add), `>` führt einen Befehl aus, `#` listet deine Tags und `/` deine Ordner, und `>>` nach einem Text [fügt ihn zu einer Liste hinzu, die du schon hast](/de/help/ninja-add-to-list). Drücke Tab auf einer Zeile für das Menü dieses Eintrags, Option+Enter oder Alt+Enter, um ihn [in einem Tab zu öffnen](/de/help/tabs), und Q überall, um das Feld mit einem getippten `+` zu öffnen. [Der Abgleich passiert auf deinem Gerät](/de/help/search-local), und Ninja ist kostenlos."
       ]
     },
     "ninja-quick-add": {
@@ -1326,34 +1532,41 @@
     "ninja-dates": {
       "q": "Welche Daten und Uhrzeiten kann ich in Ninja tippen?",
       "a": [
-        "Ninja liest Daten so, wie du sie einem Menschen sagen würdest. Tipp ein Datum allein, etwa `morgen` oder `31. okt`, und die erste Zeile öffnet den Kalender an diesem Tag. Nach `+` planen dieselben Wörter einen neuen Eintrag ein, und vor `>>` [setzen sie eine eingebettete Erinnerung oder Wiederholung bei einer Aufgabe](/de/help/ninja-add-to-list) (um 9:00 Uhr, wenn du keine Uhrzeit angibst):",
+        "Ninja liest Daten so, wie du sie einem Menschen sagen würdest. Tippe ein Datum allein, etwa `morgen` oder `31. okt`, und die erste Zeile öffnet den Kalender an diesem Tag. Nach `+` planen dieselben Wörter einen neuen Eintrag ein, und vor `>>` [setzen sie ein Datum oder eine Wiederholung bei einer Aufgabe](/de/help/ninja-add-to-list):",
         "- Tage: `heute abend`, `diesen samstag`, `übermorgen`, `in 3 tagen`, `31. okt`, `2026-12-24`\n- Uhrzeiten und Dauern: `mittags`, `15 uhr`, `9-17 uhr`, `15 uhr für 30 minuten`, `für 3 tage`\n- Zeiträume: `fr bis so`, `20.-25. okt`\n- Wiederholungen: `jeden werktag`, `jeden zweiten freitag`, `letzten freitag jeden monat`, `jeden freitag bis 20. dez`, `jeden montag 10 mal`\n- Termin-Erinnerungen: `1 stunde vorher`, `erinnerung 1 tag und 1 stunde`",
-        "Ein Datum in Ziffern folgt **Datumsformat** unter Einstellungen > Kalender > Datum & Uhrzeit, also liest sich `24.12.` mit dem Tag oder dem Monat zuerst, je nachdem, was du einstellst. Ein Jahr bleibt ein Jahr: `31. okt 2027` ist nie 20:27 Uhr. Die Datumswörter folgen der App-Sprache, und das Wort `add` funktioniert wie `+`, auf Englisch, und `hinzufügen` auch in deiner Sprache. Lieber Symbol-Kürzel aus einer anderen App? Sieh dir die [unterstützte Schnell-Hinzufügen-Syntax](/de/help/ninja-short-syntax) an. [Ninja ist kostenlos](/de/help/ninja), und [Erinnerungen klingeln mit Pro](/de/help/reminders)."
+        "Ein Datum in Ziffern folgt dem **Datumsformat** unter Einstellungen > Kalender > Datum & Uhrzeit, also liest sich `24.12.` mit dem Tag oder dem Monat zuerst, je nachdem, was du einstellst. Ein Jahr bleibt ein Jahr: `31. okt 2027` ist nie 20:27 Uhr. Die Datumswörter folgen der App-Sprache, und das Wort `add` funktioniert wie `+`, auf Englisch, und `hinzufügen` auch in deiner Sprache. Lieber Symbol-Kürzel aus einer anderen App? Sieh dir die [unterstützte Schnell-hinzufügen-Syntax](/de/help/ninja-short-syntax) an. [Ninja ist kostenlos](/de/help/ninja), und [Erinnerungen klingeln mit Pro](/de/help/reminders)."
       ]
     },
     "ninja-short-syntax": {
       "q": "Versteht Ninja Schnell-Hinzufügen-Syntax aus Todoist, Super Productivity, TickTick oder anderen Apps?",
       "a": [
-        "Ja - und du musst dir nichts davon merken. Ninja versteht natürliche, einfache Wörter in deiner Sprache, ganz ohne Syntax zum Auswendiglernen. Wenn deine Finger aber schon Kürzel aus einer anderen App gewohnt sind, verstehen Ninja (`Cmd+K` oder `Q`), das Hinzufügen zu Listen mit `>>` und das Schnell-Hinzufügen-Feld in den Aufgaben sie ebenfalls - und blenden dir beim Tippen dezent die Fassung in einfachen Wörtern darunter ein.",
+        "Ja - und du musst dir nichts davon merken. Ninja versteht natürliche, einfache Wörter in deiner Sprache, ganz ohne Syntax zum Auswendiglernen. Wenn deine Finger aber schon Kürzel aus einer anderen App gewohnt sind, verstehen Ninja (`Cmd+K` oder `Q`), das Hinzufügen zu Listen mit `>>` und das Schnell-hinzufügen-Feld in den Aufgaben sie ebenfalls - und blenden dir beim Tippen dezent die Fassung in einfachen Wörtern darunter ein.",
         "`+Anna auf einen Kaffee treffen #freunde @13:00 t60m p1`",
         "Diese Zeile erstellt heute einen Eintrag von 13:00 bis 14:00 Uhr mit dem Tag `#freunde` und hoher Priorität (`P1`) - und Ninja flüstert direkt darunter `Keine Symbole nötig: 13:00 für 60 Min. hohe Priorität`. Klicke auf diesen Vorschlag, um zu einfachen Wörtern zu wechseln, oder klicke auf einen beliebigen Chip, um das Wort stattdessen im Titel zu behalten.",
         "**Unterstützte Syntax nach App:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (Datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (Dauer), `+Ordner`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` oder `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Ordner`, `#tag`, natürliche Daten\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, natürliche Daten und Uhrzeiten\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Ordner`, natürliche Daten und Uhrzeiten\n- **Obsidian Tasks:** `#tag`, Priorität (`🔺` / `⏫` Hoch, `🔼` Mittel, `🔽` Niedrig), Daten (`📅` / `🛫` / `⏳ 2026-12-12`), Wiederholungen (`🔁 every week`)\n- **todo.txt:** vorangestelltes `(A)` / `(B)` / `(C)`, `+Ordner`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-Mail-Adressen (`max@example.com`), Großbuchstaben-Codes (`Fix P1`), Dateitypen (`mp3`) und Satzzeichen (`Fertig!`) bleiben in deinem Titel unangetastet. Alles läuft lokal auf deinem Gerät. [Ninja](/de/help/ninja) und Prioritäten sind kostenlos, und [Aufgabenerinnerungen](/de/help/reminders) gehören zu Pro."
+        "E-Mail-Adressen (`max@example.com`), Großbuchstaben-Codes (`Fix P1`), Dateitypen (`mp3`) und Satzzeichen (`Fertig!`) bleiben in deinem Titel unangetastet. Alles läuft lokal auf deinem Gerät. [Ninja](/de/help/ninja), Prioritäten und Daten sind kostenlos; [Erinnerungszeiten](/de/help/reminders) brauchen Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Wie füge ich Aufgaben zu einer Liste hinzu, ohne sie zu öffnen?",
       "a": [
-        "Tipp in Ninja die Aufgaben, dann `>>` und den Namen der Liste, und drücke Enter: `Milch, Eier >> einkauf` hängt zwei Aufgaben ans Ende deiner Einkaufsliste an, ohne dass du deine Notiz verlässt. Ein paar Buchstaben des Namens reichen, und ein neuer Name legt diese Liste für dich an. In einer Aufgabenliste werden [Daten, Uhrzeiten, Wiederholungen](/de/help/ninja-dates) und Prioritäten (wie `Zahnarzt anrufen morgen 9 Uhr p1 >> Erledigungen`) als eingebettete Erinnerungs- und Prioritäts-Chips in der Vorschau angezeigt und gespeichert (9:00 Uhr, wenn keine Uhrzeit angegeben ist). In eine Notiz oder einen Tagebucheintrag kommt der Text als Absatz.",
-        "Kommas trennen die Aufgaben, und Anführungszeichen behalten ein Komma, also ergibt `\"Socken, warm\", Ladegerät` zwei. Eine Meldung bestätigt, was hinzugefügt wurde, und ist diese Liste geöffnet, nimmt ein einziges Rückgängig es zurück. Ninja schreibt nie in [einen Eintrag hinter deiner PIN](/de/help/locked-vs-protected), einen schreibgeschützten Eintrag oder ein Kanban-Board. [Aufgaben](/de/help/tasks), Prioritäten und Ninja sind kostenlos; [Aufgabenerinnerungen](/de/help/reminders) brauchen Pro."
+        "Tippe in Ninja die Aufgaben, dann `>>` und den Namen der Liste, und drücke Enter: `Milch, Eier >> einkauf` hängt zwei Aufgaben an deine Einkaufsliste an, ohne dass du deine Notiz verlässt. Ein paar Buchstaben des Namens reichen, und ein neuer Name legt diese Liste für dich an. In einer Aufgabenliste werden [Daten, Wiederholungen](/de/help/ninja-dates) und Prioritäten (wie `Zahnarzt anrufen morgen p1 >> Erledigungen`) als Datums- und Prioritäts-Chips an der Aufgabe in der Vorschau angezeigt und gespeichert. In eine Notiz oder einen Tagebucheintrag kommt der Text als Absatz.",
+        "Kommas trennen die Aufgaben, und Anführungszeichen behalten ein Komma, also ergibt `\"Socken, warm\", Ladegerät` zwei. Eine Meldung bestätigt, was hinzugefügt wurde, und ist diese Liste geöffnet, nimmt ein einziges Rückgängig es zurück. Ninja schreibt nie in [einen Eintrag hinter deiner PIN](/de/help/locked-vs-protected), einen schreibgeschützten Eintrag oder ein Kanban-Board. [Aufgaben](/de/help/tasks), Prioritäten, [Daten und Wiederholungen](/de/help/task-due-dates) und Ninja sind kostenlos; eine Uhrzeit wie `9 Uhr` [klingelt mit Pro als Erinnerung](/de/help/reminders) und bleibt ohne Pro einfacher Text."
       ]
     },
     "window-zoom": {
-      "q": "Kann ich die ganze Desktop-App größer oder kleiner machen?",
+      "q": "Kann ich die ganze App größer oder kleiner machen?",
       "a": [
-        "Ja, in den Desktop-Apps für Mac, Windows und Linux. Drück auf dem Mac Cmd und die Plustaste oder unter Windows und Linux Ctrl und die Plustaste, um das ganze Fenster zu vergrößern. Die Minustaste verkleinert es, und 0 setzt es auf die normale Größe zurück. Dieselbe Einstellung heißt **App-Größe** unter Einstellungen > Design, mit Stufen von 80% bis 200%.",
+        "Ja, in den Desktop-Apps für Mac, Windows und Linux und in den iOS- und Android-Apps. Öffne Einstellungen > Design und wähle unter **App-Größe** eine Stufe: von 80 % bis 200 % auf einem Computer und von 100 % bis 150 % auf einem Handy oder Tablet. Auf einem Computer funktionieren auch die Tasten: Cmd und die Plustaste auf dem Mac oder Ctrl und die Plustaste unter Windows und Linux machen sie größer, die Minustaste macht sie kleiner, und 0 stellt die normale Größe wieder her.",
         "App-Größe skaliert alles auf einmal: die Seitenleiste, die Liste, die Menüs und deinen Text. [Um nur dein Geschriebenes zu ändern](/de/help/appearance), nimm **Textgröße** unter Einstellungen > Editor. App-Größe gilt für das Gerät, auf dem du sie einstellst. Im Browser erledigt der Zoom des Browsers dieselbe Aufgabe."
+      ]
+    },
+    "app-icon": {
+      "q": "Kann ich das App-Symbol in etwas Unauffälliges ändern?",
+      "a": [
+        "Ja, in den Apps für Mac, Windows, Linux, iPhone, iPad und Android. Öffne Einstellungen > System > App-Symbol und wähle eines: Neben den PrivacyNotes-Stilen enthält **Unauffällig und neutral** Leere Seite, Minimaler Falz, Tagebuch, Wetter, Dienstprogramme und Kamera, die wie eine gewöhnliche App aussehen. Die Desktop-Apps ergänzen außerdem Design-Symbole. Das Symbol gilt für das Gerät, auf dem du es wählst, und ist kostenlos.",
+        "Auf einem Computer bleibt der Name in der Suche und beim Daraufzeigen PrivacyNotes. Auf Android ändern Tagebuch, Wetter, Dienstprogramme und Kamera auch den Namen unter dem Symbol, während Mitteilungen und Systemeinstellungen weiterhin PrivacyNotes sagen. Ein iPhone oder iPad behält den Namen unter dem Symbol und bittet dich, jede Änderung zu bestätigen, verschiebe die App also ins Dock, um sie ohne Namen zu zeigen. Damit Notizen auch auf dem Bildschirm privat bleiben, [sperre die App](/de/help/app-lock) und [verberge sie vor Bildschirmaufnahmen](/de/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Kann ich das Datumsformat ändern?",
       "a": [
         "Ja, unter Einstellungen > Kalender > Datum & Uhrzeit. **Datumsformat** bietet Automatisch, Tag zuerst, Monat zuerst und Jahr zuerst (ISO), und **Uhrzeit** bietet Automatisch, 24 Stunden und 12 Stunden. Automatisch folgt der Sprache der App und der Region jedes Geräts, und deine Wahl gilt auf allen deinen Geräten.",
-        "[Tagebucheinträge bekommen ihren Titel aus dem Datum](/de/help/journal), und **Tagebuchtitel** an derselben Stelle bietet fertige Formate in deinem Datumsformat oder **Eigenes Muster**, um dir ein eigenes aus Platzhaltern wie `YYYY`, `MMMM` und `ddd` zu bauen, wobei Wörter in eckigen Klammern so bleiben, wie du sie tippst. Ein neues Muster gilt nur für neue Einträge. Um das heutige Datum in eine beliebige Notiz einzufügen, drück Cmd+; auf dem Mac oder Ctrl+; unter Windows und Linux, und nimm Shift dazu, um auch die Uhrzeit einzufügen. All das ist kostenlos."
+        "[Tagebucheinträge bekommen ihren Titel aus dem Datum](/de/help/journal), und **Datumstitel** an derselben Stelle bietet fertige Formate in deinem Datumsformat oder **Eigenes Muster**, um dir ein eigenes aus Platzhaltern wie `YYYY`, `MMMM` und `ddd` zu bauen, wobei Wörter in eckigen Klammern so bleiben, wie du sie tippst. Schalte es unter **Verwenden für** auch für Notizen, Aufgabenlisten, Zeichnungen, Kritzeleien oder Canvases ein: Sie beginnen dann mit dem Datum und der Uhrzeit als Titel. Eine Änderung gilt nur für neue Einträge. Um das heutige Datum in eine beliebige Notiz einzufügen, drücke Cmd+; auf dem Mac oder Ctrl+; unter Windows und Linux, und nimm Umschalt dazu, um auch die Uhrzeit einzufügen. All das ist kostenlos."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Um von Hand umzuordnen, zieh den Griff am Ende eines Eintrags. Eingerückte Einträge wandern mit, und Escape bricht das Ziehen ab. Der Griff erscheint am Computer, wenn du mit der Maus darüberfährst, und bleibt auf einem Touchscreen dezent sichtbar. Ein abgehakter Eintrag rutscht standardmäßig unter die nicht abgehakten in seiner Liste; ändere das unter **Beim Abhaken** in Einstellungen > Aufgaben auf **An Ort und Stelle lassen** oder **Gruppiert** (in einem einzigen einklappbaren Abschnitt \"Erledigt\" am Ende der Notiz). All das ist kostenlos."
       ]
     },
+    "kanban": {
+      "q": "Wie erstelle ich ein Kanban-Board?",
+      "a": [
+        "Wähle im Menü Neu Kanban für ein eigenes Board, oder tippe `/kanban` in einer beliebigen Notiz, um dort eines einzufügen. Ein Board beginnt mit den Spalten Zu erledigen, In Arbeit und Erledigt, und jede Karte ist eine Aufgabenzeile, erscheint also auch in den [Aufgaben](/de/help/tasks). Ziehe eine Karte am Griff in eine andere Spalte, oder tippe auf den Griff und wähle unter Verschieben nach eine Spalte. Klicke auf einen Spaltennamen, um ihn umzubenennen.",
+        "Das \"...\"-Menü des Boards wechselt zwischen 3 Spalten und 4 Spalten und schaltet Checkboxen ein; ist Abgehakte nach Erledigt verschieben an, wandert eine Karte, die du abhakst, in die Spalte Erledigt. Das \"...\"-Menü jeder Spalte legt ihre Farbe und ihr Symbol fest, verschiebt sie nach links oder rechts oder löscht sie, und ihre Karten wandern in die Spalte daneben. Board entfernen macht es wieder zu einfachen Zeilen, ohne dass eine Karte verloren geht. Boards mit 3 oder 4 Spalten sind kostenlos; Spalte hinzufügen, bis zu 6 Spalten, gehört zu Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Wie suche ich ein Wort in einer einzelnen Notiz?",
       "a": [
-        "Drück in einer offenen Notiz Cmd+F auf dem Mac oder Ctrl+F unter Windows und Linux, oder klick in einer langen Notiz auf die Lupe oben in der Ecke. Tipp das Wort ein, dann springt Enter zum nächsten Treffer und Shift+Enter zum vorherigen, während die Leiste die Treffer zählt. Drück dieselben Tasten noch einmal oder klick auf das X, um sie zu schließen. Die Suche funktioniert auch in schreibgeschützten Notizen.",
-        "Mit Pro kannst du auch ersetzen: Drück Option+Cmd+F auf dem Mac oder Ctrl+H unter Windows und Linux, oder wähl **Suchen und ersetzen** im \"...\"-Menü der Notiz. Ersetze einen Treffer oder mit **Alle** alle auf einmal, bei Bedarf mit **Groß-/Kleinschreibung beachten**. Beide Leisten funktionieren auch in **Markdown anzeigen**, wo sie den Rohtext erreichen, etwa die Sprache eines Codeblocks. Um stattdessen alle deine Notizen zu durchsuchen, nimm die Listensuche, die du mit der Taste / erreichst. [Jede Suche läuft auf deinem Gerät](/de/help/search-local)."
+        "Drücke in einer offenen Notiz Cmd+F auf dem Mac oder Ctrl+F unter Windows und Linux, oder klicke in einer langen Notiz auf die Lupe oben in der Ecke. Tippe das Wort ein, dann springt Enter zum nächsten Treffer und Shift+Enter zum vorherigen, während die Leiste die Treffer zählt. Drücke dieselben Tasten noch einmal oder klicke auf das X, um sie zu schließen. Die Suche funktioniert auch in schreibgeschützten Notizen.",
+        "Mit Pro kannst du auch ersetzen: Drücke Option+Cmd+F auf dem Mac oder Ctrl+H unter Windows und Linux, oder wähle **Suchen und ersetzen** im \"...\"-Menü der Notiz. Ersetze einen Treffer oder mit **Alle** alle auf einmal, bei Bedarf mit **Groß-/Kleinschreibung beachten**. Beide Leisten funktionieren auch in **Markdown anzeigen**, wo sie den Rohtext erreichen, etwa die Sprache eines Codeblocks. Um stattdessen alle deine Notizen zu durchsuchen, nimm [die Listensuche](/de/help/search-notes), die du mit der Taste / erreichst. [Jede Suche läuft auf deinem Gerät](/de/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Warum zeigt kopierter Text in anderen Apps ** oder - [ ]?",
+      "a": [
+        "Notizen sind in Markdown geschrieben, also bekommen Apps, die nur reinen Text annehmen, das Markdown hinter dem, was du kopiert hast: Sternchen um fette Wörter und `- [ ]` vor einer Checkbox. Apps, die Formatierung lesen, etwa Mail-Apps und Textverarbeitungen, bekommen weiterhin die Formatierung. Um nur die Wörter zu kopieren, öffne Einstellungen > Editor > Verhalten und stelle **Kopierter Text** auf **Nur Text**, oder klicke eine Auswahl mit der rechten Maustaste an und wähle **Als reinen Text kopieren** für eine einzelne Kopie.",
+        "Das Einfügen hat einen eigenen Schalter. **Eingefügter Text** im selben Tab legt fest, was beim Einfügen aus einer anderen App erhalten bleibt: **Formatiert** behält die Formatierung, und **Nur Text** fügt es als Zeilen aus reinem Text ein. Unter Windows und Linux fügt Ctrl+Umschalt+V einmalig reinen Text ein. Beide Einstellungen sind kostenlos und gelten für das Gerät, auf dem du sie einstellst."
+      ]
+    },
+    "spell-check": {
+      "q": "Wie schalte ich die Rechtschreibprüfung aus oder ändere ihre Sprache?",
+      "a": [
+        "Die Rechtschreibprüfung kommt von deinem Gerät: Dein Browser oder dein Betriebssystem zeichnet die roten Unterstreichungen und wählt ihre Sprache. Um sie auszuschalten, öffne Einstellungen > Sprache und schalte **Rechtschreibprüfung des Geräts** aus. Um sie nur in einer Notiz auszuschalten, schalte im \"...\"-Menü dieser Notiz **Rechtschreibprüfung** aus. Beides ist kostenlos und bleibt auf dem Gerät, auf dem du es einstellst.",
+        "Um eine andere Sprache zu prüfen, füge sie in den Rechtschreib- oder Tastatureinstellungen deines Browsers oder Systems hinzu oder wähle sie dort, denn dort liegt das Wörterbuch. Die Sprache, die du unter Einstellungen > Sprache für die App wählst, ändert ihre Menüs, nicht die Unterstreichungen. Wenn dein Gerät weiter eine Sprache prüft, in der du nicht schreibst, ist das Ausschalten der Rechtschreibprüfung die schnellste Lösung."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Gibt es einen Kalender, und was zeigt er?",
       "a": [
-        "Ja. \"Kalender\" in der Seitenleiste zeigt jeden Eintrag mit einem Datum an einem Ort: Termine, [Tagebucheinträge](/de/help/journal), Notizen und Aufgabenlisten mit Datum und [die Geburtstage und anderen Daten deiner Kontakte](/de/help/contacts). Die Liste daneben ist die Agenda der nächsten Tage, und die große Ansicht wechselt zwischen Tag, Woche und Monat. Klick auf einen leeren Tag oder zieh über leere Stunden, um direkt im Kalender einen Termin hinzuzufügen, klick auf einen Termin, um ihn an Ort und Stelle zu bearbeiten, nutze das Ninja-Symbol für Schnell hinzufügen per Text, oder zieh einen Eintrag auf einen anderen Tag.",
-        "Ein Termin ist eine eigene Art von Eintrag: eine Notiz mit einem Tag, einem letzten Tag, einer Uhrzeit und einer Wiederholung. Tipp eine ganze Zeile in [Ninja](/de/help/ninja-quick-add) nach `+`, zum Beispiel `+Zahnarzt fr 15 uhr 1 stunde vorher`, und er liest den Tag, die Uhrzeit und [die Erinnerung für dich](/de/help/reminders) heraus. Tipp einen Tag allein, etwa `31. okt`, um den Kalender dort zu öffnen. Auch eine Notiz oder eine Aufgabenliste kann einen Tag, eine Uhrzeit und einen letzten Tag tragen, über die Zeile \"Datum & Erinnerungen\" in ihrem Menü \"...\". Der Kalender ist kostenlos."
+        "Ja. \"Kalender\" in der Seitenleiste zeigt jeden Eintrag mit einem Datum an einem Ort: Termine, [Tagebucheinträge](/de/help/journal), Notizen mit Datum, Aufgabenlisten und [einzelne Aufgaben](/de/help/task-due-dates) sowie [die Geburtstage und anderen Daten deiner Kontakte](/de/help/contacts). Die Liste daneben ist die Agenda der nächsten Tage, und die große Ansicht wechselt zwischen Tag, Woche und Monat. Klicke auf einen leeren Tag oder ziehe über leere Stunden, um einen Termin hinzuzufügen, klicke auf einen Termin, um ihn an Ort und Stelle zu bearbeiten, nutze das Ninja-Symbol für Schnell hinzufügen per Text, oder ziehe einen Eintrag auf einen anderen Tag.",
+        "Ein Termin ist eine eigene Art von Eintrag: eine Notiz mit einem Tag, einem letzten Tag, einer Uhrzeit und einer Wiederholung. Tippe eine ganze Zeile in [Ninja](/de/help/ninja-quick-add) nach `+`, zum Beispiel `+Zahnarzt fr 15 uhr 1 stunde vorher`, und er liest den Tag, die Uhrzeit und [die Erinnerung für dich](/de/help/reminders) heraus. Tippe einen Tag allein, etwa `31. okt`, um den Kalender dort zu öffnen. Notizen und Aufgabenlisten bekommen einen Tag, eine Uhrzeit und einen letzten Tag über die Zeile Datum & Erinnerungen in ihrem \"...\"-Menü (Eintragsdatum bei einem Tagebuch). Der Kalender ist kostenlos."
       ]
     },
     "reminders": {
       "q": "Funktionieren Kalender-Erinnerungen, wenn die App geschlossen ist?",
       "a": [
         "Auf einem Handy ja: Bis zu 64 Erinnerungen, bis zu 400 Tage im Voraus, werden an das Handy selbst übergeben, sie melden sich also auch, wenn PrivacyNotes geschlossen ist; wenn du die App öffnest und entsperrst, werden weitere übergeben. In der Desktop-App meldet sich eine Erinnerung, solange die App läuft, und im Browser, solange PrivacyNotes in einem Tab geöffnet ist. Jedes Gerät plant seine Erinnerungen aus den Einträgen, die es hat, also kommt keine Erinnerung vom Server, und Titel, Uhrzeit und Tag eines Eintrags werden nur innerhalb des verschlüsselten Eintrags synchronisiert.",
-        "Füge eine Erinnerung über die Zeile \"Erinnerung\" in der Ansicht \"Zeitplan\" eines Eintrags hinzu, bis zu fünf pro Eintrag, und leg die Standardwerte unter Einstellungen > Kalender fest. Dort liegt auch \"Titel in Erinnerungen anzeigen\" mit Chips für jeden Eintragstyp, sodass du wählen kannst, welche Erinnerungen Namen auf deinem Sperrbildschirm zeigen (Tresor-Einträge und Medikamente bleiben standardmäßig verborgen). [PIN-geschützte Einträge und gesperrte Abschnitte](/de/help/locked-vs-protected) melden sich immer nur als \"Erinnerung\" mit der Uhrzeit. Mitteilungen auf dem Handy liegen außerhalb der App-Sperre, schalte also \"Titel in Erinnerungen anzeigen\" aus, wenn Erinnerungen bei aktiver App-Sperre verborgen bleiben sollen. Erinnerungen gehören zu Pro; [der Kalender selbst ist kostenlos](/de/help/calendar)."
+        "Füge eine Erinnerung über die Zeile Erinnerung in der Ansicht Datum & Erinnerungen eines Eintrags hinzu, bis zu fünf pro Eintrag, und lege die Standardwerte unter Einstellungen > Kalender fest. Dort liegt auch \"Titel in Erinnerungen anzeigen\", mit Chips für jeden Typ, welche Erinnerungen Namen auf [deinem Sperrbildschirm](/de/help/notification-privacy) zeigen; [PIN-geschützte Einträge und gesperrte Abschnitte](/de/help/locked-vs-protected) melden sich immer nur als \"Erinnerung\" mit der Uhrzeit. Mitteilungen auf dem Handy liegen außerhalb der App-Sperre, schalte die Titel also aus, wenn Erinnerungen bei eingeschalteter App-Sperre verborgen bleiben sollen. Bleibt eine still, siehe [warum eine Erinnerung nicht klingelt](/de/help/reminder-not-ringing). Erinnerungen gehören zu Pro; [der Kalender selbst ist kostenlos](/de/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Warum hat meine Erinnerung nicht geklingelt?",
+      "a": [
+        "Prüfe zuerst, ob der Eintrag eine Erinnerung hat: Ein Datum allein bleibt still, und eine abgehakte Aufgabe auch. [Erinnerungen klingeln mit Pro](/de/help/reminders), während ein kostenloses Konto jedes Datum behält und trotzdem [die tägliche Check-in-Erinnerung](/de/help/daily-check-in) bekommt. Öffne dann Einstellungen > Kalender > Allgemein > Erinnerungen auf diesem Gerät, wo steht, wann dieses Gerät klingelt: ein Handy auch bei geschlossenem PrivacyNotes, die Desktop-App, solange sie läuft, und ein Browser, solange PrivacyNotes in einem Tab geöffnet ist.",
+        "Wenn diese Zeile \"Mitteilungen erlauben\" zeigt, klicke darauf. Wenn dort steht, dass Mitteilungen blockiert sind, erlaube sie für PrivacyNotes in den Einstellungen deines Browsers oder Geräts; auf einem Handy führt \"Einstellungen öffnen\" dich dorthin. Jedes Gerät plant Erinnerungen aus den Einträgen, die es hat, eine auf einem anderen Gerät hinzugefügte Erinnerung klingelt also auf einem Handy, sobald PrivacyNotes dort geöffnet und synchronisiert hat. Nach einer Reise siehe [Zeitzonen](/de/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Sind Erinnerungsmitteilungen privat?",
+      "a": [
+        "PrivacyNotes sendet Erinnerungen nie über einen Push-Mitteilungsserver. Jede Erinnerung wird lokal auf deinem Gerät aus den Elementen geplant, die es enthält, und auf dem Handy direkt an den lokalen Planer des Betriebssystems übergeben, damit [Erinnerungen auch klingeln können, während die App geschlossen ist](/de/help/reminders). Standardmäßig zeigen Notizen, Termine, Aufgaben und Geburtstage ihre Titel in der Mitteilung, während Tresor-Einträge und Medikamente als allgemeine Erinnerung verborgen bleiben.",
+        "Weil Handy-Mitteilungen außerhalb der App-Sperre liegen und auf deinem Sperrbildschirm erscheinen können, kannst du sie unter Einstellungen > Kalender > Titel in Erinnerungen anzeigen einschränken - schalte den Schalter entweder ganz aus oder schalte einzelne Kategorien ein oder aus. [PIN-geschützte Elemente und gesperrte Abschnitte](/de/help/locked-vs-protected) klingeln unabhängig von dieser Einstellung immer als \"Erinnerung\" mit der Uhrzeit. Auf dem Desktop und im Browser zeigen Erinnerungen, die bei gesperrter App ausgelöst werden, ebenfalls nur eine allgemeine Bezeichnung und die Uhrzeit.",
+        "Der Server sieht nie deine Erinnerungstitel, Erinnerungszeiten oder wann eine Mitteilung ausgelöst wird - egal, ob Titel angezeigt oder verborgen werden. Alles zu einer Erinnerung bleibt in deinem verschlüsselten Element auf deinem Gerät, und die Einstellung zum Titelschutz steuert nur, was der lokale Mitteilungsplaner deines eigenen Geräts anzeigt."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Kann ich einen Kalender von Google, iCloud oder Nextcloud abonnieren?",
       "a": [
-        "Ja. Klick oben im [Kalender](/de/help/calendar) auf den Globus, füge die Adresse des Kalenders ein und klick auf Abonnieren. Die Adresse bekommst du in deiner Kalender-App: In Google Kalender heißt sie \"Geheime Adresse im iCal-Format\", in iCloud gibst du den Kalender als öffentlichen Kalender frei, und in Nextcloud kopierst du seinen Abo-Link.",
-        "Die Termine erscheinen in deinem Kalender mit einem Globus. Jedes Gerät prüft auf Änderungen, wenn die App geöffnet wird, und danach jede Stunde, solange sie geöffnet ist. Ein verschobener oder abgesagter Termin wird also auch hier aktualisiert. Abonnierte Termine sind schreibgeschützt und haben keine Erinnerungen. Um einen zu ändern, änderst du ihn in dem Kalender, aus dem er kommt. Sie werden nicht als Notizen gespeichert, belegen also keinen Speicher und kommen weder in die Suche noch in Backups. Wenn du Kopien willst, die du bearbeiten kannst, nutze stattdessen Importieren.",
+        "Ja. Öffne Einstellungen > Kalender > Allgemein > Abonnierte Kalender, füge die Adresse des Kalenders ein und klicke auf Abonnieren. Die Adresse bekommst du in deiner Kalender-App: In Google Kalender heißt sie \"Geheime Adresse im iCal-Format\", in iCloud gibst du den Kalender als öffentlichen Kalender frei, und in Nextcloud kopierst du seinen Abo-Link. Die Termine erscheinen in deinem [Kalender](/de/help/calendar), schreibgeschützt und ohne Erinnerungen, und jedes Gerät prüft auf Änderungen, wenn die App geöffnet wird, und danach jede Stunde, solange sie geöffnet ist.",
+        "Um einen Kalender eine Weile auszublenden, schalte seinen Schalter (Kalender pausieren) dort oder unter dem Globus Kalender oben im Kalender aus. Um ihn zu beenden, klicke daneben auf den Papierkorb und bestätige; seine Termine verschwinden von allen deinen Geräten. Abonnierte Termine werden nicht als Notizen gespeichert, belegen also keinen Speicher und kommen weder in die Suche noch in Backups; für Kopien, die du bearbeiten kannst, nutze Einstellungen > Transfer > Import > Webcal. Du kannst bis zu 20 Kalender abonnieren, kostenlos. Deine Adresse liegt in deinen verschlüsselten Einstellungen, und in der Web-App lädt unser Server den Kalender für dich herunter und behält nichts.",
         "Um ein Abo zu beenden, klick im selben Fenster auf Entfernen. Seine Termine verschwinden dann von all deinen Geräten. Du kannst bis zu 20 Kalender abonnieren, und das ist kostenlos. Die Adresse deines Kalenders wird in deinen verschlüsselten Einstellungen gespeichert. In der Web-App lädt unser Server den Kalender für dich herunter und behält nichts."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Öffne Einstellungen > Tracker > Allgemein. Die eingebauten Tracker stehen in drei Gruppen: Stimmung und Geist, Körper und Gesundheit und Lebensstil. Mit einem Tipp schaltest du einen an oder aus. **Tracker auswählen** in [den Check-in-Optionen](/de/help/daily-check-in) öffnet dieselben Schalter. Ein eingeschalteter Tracker erscheint in jedem Tagebucheintrag und ist ein Schritt im Check-in.",
         "Wenn du einen Tracker ausschaltest, verschwindet er aus neuen Einträgen; die Werte, die du schon erfasst hast, bleiben an ihren Tagen. Alle eingebauten Tracker sind kostenlos. Mit Pro kommen Tracker dazu, die du selbst festlegst, siehe [eigene Tracker](/de/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Kann ich Apple Health oder Health Connect mit meinem Tagebuch synchronisieren?",
+      "a": [
+        "Ja. Auf iPhone und Android kann PrivacyNotes tägliche Messwerte aus Apple Health oder Health Connect lesen und deine eingebauten Tagebuch-Tracker für dich ausfüllen, kostenlos in jedem Tarif. Öffne auf deinem Handy Einstellungen > Tracker > Allgemein, schalte \"Gesundheitsdaten automatisch synchronisieren\" ein und wähle die gewünschten Werte: Schritte, Schlaf, Ruhepuls, HRV, Blutdruck, Blutsauerstoff, Atemfrequenz, Blutzucker, Gewicht, Körperfett, Wasser, Koffein, Achtsamkeit und Aktivität. Im selben Bereich kannst du außerdem bis zu 3 Jahre vergangener Tage importieren.",
+        "Der Zugriff ist optional, schreibgeschützt und wird nie beim Start angefragt. Messwerte werden direkt auf deinem Handy ohne Gesundheits-Cloud eines Drittanbieters abgerufen, auf deinem Gerät in deinen Tagebucheinträgen verschlüsselt und wie deine Notizen mit deinen anderen Geräten synchronisiert. PrivacyNotes schreibt nie in Apple Health oder Health Connect zurück, und Werte, die du von Hand einträgst oder löschst, werden nie überschrieben. Siehe [wer Tracker-Daten lesen kann](/de/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Kann ich etwas erfassen, das die App nicht eingebaut hat?",
       "a": [
-        "Ja. Mit Pro kannst du unter Einstellungen > Tracker > Eigene bis zu 20 eigene Tracker erstellen. Gib jedem einen Namen mit bis zu 24 Zeichen, ein Symbol, eine Farbe und einen Typ: eine Skala von 0 bis 10, eine Skala von 0 bis 5, eine Punktzahl von 0 bis 100, eine Zahl oder Ja oder Nein. Eine Vorschau zeigt den Tracker, bevor du auf **Erstellen** tippst.",
+        "Ja. Mit Pro kannst du unter Einstellungen > Tracker > Eigene bis zu 20 eigene Tracker erstellen. Gib jedem einen Namen mit bis zu 24 Zeichen, ein Symbol, eine Farbe und einen Typ: eine Skala von 0 bis 10, eine Skala von 0 bis 5, eine Punktzahl von 0 bis 100, eine Zahl, zwei Zahlen, einen Zähler, eine Dauer oder Ja oder Nein. Eine Dauer besteht aus Stunden und Minuten, wie beim Schlaf-Tracker, für Dinge wie Lesen oder Üben. Eine Vorschau zeigt den Tracker, bevor du auf **Erstellen** tippst.",
         "Ein Zahlen-Tracker kann **Letzten Eintrag merken** einschalten, dann startet jeder Tag mit deinem vorherigen Wert: praktisch für etwas, das sich selten ändert, etwa dein Gewicht. Du kannst einen eigenen Tracker pausieren und später fortsetzen, sein Verlauf bleibt erhalten. Eigene Tracker erscheinen [im Check-in](/de/help/daily-check-in), in den Statistiken und [in den Tracker-Exporten](/de/help/tracker-json-csv) wie die eingebauten."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Wer kann meine Tracker- und Medikamentendaten lesen?",
       "a": [
-        "Deine Tracker-Werte liegen in deinen Tagebucheinträgen, die auf deinem Gerät verschlüsselt sind und beim Synchronisieren verschlüsselt bleiben. Deine Medikamentenliste und eigene Tracker liegen in deinen Einstellungen. Sie werden verschlüsselt synchronisiert wie deine Notizen, und die Kopie, die dieses Gerät behält, ist unter einem Schlüssel aus deiner Phrase versiegelt, ebenso wie deine Notizen. Statistiken, [das Arzt-PDF](/de/help/doctor-pdf), [der KI-Prompt](/de/help/ai-prompt) und beide Downloads werden auf deinem Gerät berechnet.",
+        "Deine Tracker-Werte liegen in deinen Tagebucheinträgen, die auf deinem Gerät verschlüsselt sind und beim Synchronisieren verschlüsselt bleiben. Wenn du auf deinem Handy die [Synchronisierung mit Apple Health oder Health Connect](/de/help/health-sync) einschaltest, werden Messwerte schreibgeschützt auf deinem Gerät ohne Gesundheits-Cloud eines Drittanbieters abgerufen und in denselben verschlüsselten Einträgen gespeichert. Deine Medikamentenliste und eigene Tracker liegen in deinen Einstellungen. Sie werden verschlüsselt synchronisiert wie deine Notizen, und die Kopie, die dieses Gerät behält, ist unter einem Schlüssel aus deiner Phrase versiegelt, ebenso wie deine Notizen. Statistiken, [das Arzt-PDF](/de/help/doctor-pdf), [der KI-Prompt](/de/help/ai-prompt) und beide Downloads werden auf deinem Gerät berechnet.",
         "[Bei Selbstverwahrung](/de/help/threat-model-levels) hat der Server nichts, was sie öffnet. Wenn du dich mit Google, Apple oder GitHub angemeldet und \"Einfach und bequem\" gewählt hast, liegt deine Phrase auf unserem Server unter einem Schlüssel von uns; unter Einstellungen > Konto > Schlüsselverwaltung siehst du deinen Modus und kannst wechseln. Mehr unter [was PrivacyNotes sehen kann](/de/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Alles, was du erstellt hast: Notizen, Tagebucheinträge mit jedem erfassten Wert, Aufgaben, Termine, Tresor-Einträge, Lesezeichen, Kontakte, Zeichnungen, Bilder, Audio und Dateien, auch die im Papierkorb. Es enthält auch, was du von Hand eingerichtet hast: Ordner und ihre Farben, angepinnte Tags, eigene Designs, deine Medikamente, eigene Tracker, Faktoren und Gewohnheitsfragen, die Tracker, die du eingeschaltet hast, und ihre Einheiten, abonnierte Kalender und dein Layout der Startseite.",
         "Nicht enthalten sind die PIN deiner App-Sperre, der Notizverlauf, die Liste deiner Geräte und das Aussehen der App, etwa das Design und die Textgröße. Eine [Wiederherstellung](/de/help/restore-backup) fügt hinzu, was deinem Konto fehlt, und behält deine späteren Änderungen. Eine Notiz, die du nach dem Backup in den Papierkorb verschoben oder gelöscht hast, kommt zurück. Um deine Tracker in einer Datei zu behalten, die du öffnen kannst, nutze **JSON herunterladen** unter Einstellungen > Transfer > Tracker ([Tracker-Dateien](/de/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Sendet die Datenleck-Prüfung mein Passwort?",
+      "a": [
+        "Nein. Dein Gerät macht aus dem Passwort einen SHA-1-Hash und sendet nur dessen erste 5 Zeichen an [Have I Been Pwned](https://haveibeenpwned.com). Der Dienst antwortet mit jedem geleakten Hash, der mit diesen Zeichen beginnt, aufgefüllt mit Lockvögeln, und dein Gerät sucht den Treffer selbst. Have I Been Pwned sieht deine IP-Adresse und diese 5 Zeichen, die sich tausende Passwörter teilen, nie das Passwort oder den Rest seines Hashs. PrivacyNotes sieht nichts, weil die Anfrage direkt von deinem Gerät an den Dienst geht.",
+        "Die Prüfung auf Datenlecks ist Pro. Öffne einen Login und drück unter Passwortstärke auf **Auf Datenlecks prüfen**, oder prüfe alle Logins auf einmal über den Typfilter des Tresors mit **Alle Logins auf Datenlecks prüfen**. Logins hinter der PIN werden übersprungen, und die Demo prüft nie. Unter Einstellungen > Editor > \"Vor einer Datenleck-Prüfung fragen\" holst du das Fenster zurück, das vorher fragt."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Leert PrivacyNotes kopierte Passwörter aus meiner Zwischenablage?",
+      "a": [
+        "Ja, in den Desktop- und Handy-Apps, und es ist kostenlos. Ein Passwort, ein Schlüssel, eine Kartennummer oder ein 2FA-Code, den du kopierst, wird nach 1 Minute geleert, wenn nichts anderes ihn ersetzt hat, und für Zwischenablage-Manager als sensibel markiert. Ändere die Zeit oder schalte es aus unter Einstellungen > Sicherheit > Sperre > \"Kopierte Geheimnisse leeren nach\"; die Wahl gilt nur für dieses Gerät.",
+        "Die [Browser-Erweiterung](/de/help/browser-extension) leert auch das, was du daraus kopierst, nach der Zeit, die in ihren Einstellungen unter \"Zwischenablage leeren\" festgelegt ist (1 Minute, solange du sie nicht änderst). Die Web-App kopiert wie jede andere Webseite, dort bleibt ein Geheimnis also in der Zwischenablage, bis du etwas anderes kopierst."
       ]
     },
     "session-expired": {

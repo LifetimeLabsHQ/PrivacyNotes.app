@@ -31,7 +31,7 @@ interface CollapsedSidebarProps {
   view: View;
   /** View the sidebar logo opens: follows "Show when app opens", falling back to Home when "Reopen where I left off" is on. */
   logoTargetView?: View;
-  /** Right-click menu on the sidebar logo (GitHub #1157). */
+  /** Right-click menu on the sidebar logo. */
   onLogoContextMenu?: (e: React.MouseEvent) => void;
   handleSelectView: (next: View) => void;
   /** The box a list's New button moves into on the rail (see NewButton). */
@@ -44,7 +44,7 @@ interface CollapsedSidebarProps {
   onExpandToTags: () => void;
   /** Expand the sidebar in Folders mode. */
   onExpandToFolders: () => void;
-  /** Shared Tags + Folders data and actions for the anchored flyout (GitHub #1065). */
+  /** Shared Tags + Folders data and actions for the anchored flyout. */
   browse: SidebarBrowseData;
   /** Markdown folder's own flyout content when the Markdown pillar has a folder open,
    *  keeping the encrypted tags/folders unreachable while it is active. */
@@ -55,40 +55,29 @@ interface CollapsedSidebarProps {
   };
   /** Item count per pillar row, for the hover labels. An absent entry draws
    *  no count, which is not a zero: the Markdown pillar scans nothing until a
-   *  folder is chosen.
-   *  Spec: docs/internal/specs/start-view.md (one counts object) */
+   *  folder is chosen. */
   viewCounts: Partial<Record<View, number>>;
   trashedCount: number;
-  /** Section lock state and the row menu. Spec: docs/internal/specs/section-lock.md (section 4) */
+  /** Section lock state and the row menu. */
   sectionLock: SectionLockControls;
   /** Views switched off in the sidebar options menu; the wide rail hides the
-   *  same rows. Spec: docs/internal/specs/sidebar-views.md */
+   *  same rows. */
   hiddenViews: View[];
 }
 
-// Spec: docs/internal/design-decisions.md (sidebar collapsed icon rail)
 
 /**
- * Fit tiers, cheapest first. Each one buys height back: `shed` drops the
- * `.pn-rail-optional` items, `compact` shrinks the buttons and the gaps, and
- * `scroll` is the floor - a scrolling rail cannot paint over the footer below
- * it, whatever it holds. `index.css` carries what each tier does.
- * Spec: docs/internal/design/ui-patterns.md section 40 (rail fit tiers)
+ * Fit tiers, cheapest first: `shed` drops the `.pn-rail-optional` items,
+ * `compact` shrinks the buttons and the gaps, and `scroll` is the floor - a
+ * scrolling rail cannot paint over the footer below it. See `index.css`.
  */
 const RAIL_FIT_TIERS = ['full', 'shed', 'compact', 'scroll'] as const;
 
 /**
  * Escalate the rail through the fit tiers until its content stops overflowing.
- *
- * The rail's height is whatever the shell leaves it (the footer, the demo
- * banner and the footer's own density all subtract), and its CONTENT height is
- * just as variable: a switched-off pillar, an unavailable Markdown pillar and a
- * pinned row that hides at zero move it by a row each. Nothing can compare
- * those two numbers up front, so this measures them.
- *
- * Each tier is applied and then measured. `scrollHeight` is read straight
- * after the write, which flushes it, so the loop reads the layout the tier
- * actually produced rather than the previous one.
+ * The rail's height and its content height both vary, so nothing can compare
+ * them up front. `scrollHeight` is read straight after each tier's write, which
+ * flushes it, so the loop reads the layout that tier produced.
  */
 function useRailFit(ref: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
@@ -157,7 +146,7 @@ export function CollapsedSidebar({
     ? t('tagsRail.showAllItems')
     : (viewRows(t).find((r) => r.key === logoTargetView)?.label ?? t('tagsRail.showAllItems'));
 
-  // Anchored flyout for Tags / Folders (GitHub #1065): lets users browse,
+  // Anchored flyout for Tags / Folders: lets users browse,
   // filter, sort, create, rename and drop items onto tags or folders without
   // expanding the full sidebar.
   const [flyout, setFlyout] = useState<FlyoutMode | null>(null);
@@ -357,8 +346,7 @@ export function CollapsedSidebar({
           header's menu beside it. */}
       {spaces && <SpaceMenu active={spaces.active} onChange={spaces.onChange} locked={spaces.locked} noAll={spaces.noAll} rail />}
 
-      {/* The quick switcher, as the wide rail's "Jump to" row.
-          Spec: docs/internal/specs/keyboard-shortcuts.md (decision D15) */}
+      {/* The quick switcher, as the wide rail's "Jump to" row. */}
       <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`}>
         <button
           type="button"
@@ -372,8 +360,7 @@ export function CollapsedSidebar({
       </HoverLabel>
 
       {/* New: the open list's own button, moved here through NewButtonDock,
-          with the sidebar's stand-in for a view that has none.
-          Spec: docs/internal/design/ui-patterns.md section 215 */}
+          with the sidebar's stand-in for a view that has none. */}
       <div className="pn-new-side contents">
         <div ref={newSlotRef} className="pn-new-slot contents" />
         <div className="pn-new-fallback contents"><SideNewFallback label={t('notes:header.new')} /></div>
@@ -383,8 +370,7 @@ export function CollapsedSidebar({
 
       {/* Views, from the same shared list the wide rail draws. Collapsing the
           sidebar must not change which rows exist or what they are called, so
-          neither surface keeps a list of its own.
-          Spec: docs/internal/specs/start-view.md (one row list, one label namespace) */}
+          neither surface keeps a list of its own. */}
       {viewRows(t)
         // All is never hideable - the logo above goes there too. Pinned and
         // Archive hide at zero, the same rule as the expanded rail.
@@ -393,7 +379,6 @@ export function CollapsedSidebar({
         // NotesView), so the tip numbers them the same way.
         .map((r, i) => {
           // A protected row shows no count, and a lock badge on its icon.
-          // Spec: docs/internal/specs/section-lock.md (section 4)
           const lock = sectionLock.stateOf(r.key);
           const active = view === r.key;
           return (
@@ -490,7 +475,7 @@ export function CollapsedSidebar({
 
       {/* Anchored Tags / Folders flyout beside the collapsed rail (GitHub #1065).
           z-40 keeps the flyout below z-50 HoverLabel rail tooltips and nested
-          popovers/menus. Spec: docs/internal/design/patterns/221-230.md (section 222) */}
+          popovers/menus. */}
       <Popover
         open={flyout !== null}
         anchorRef={flyout === 'folders' ? foldersBtnRef : tagsBtnRef}

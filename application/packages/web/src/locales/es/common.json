@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: encuentra un elemento o un ajuste, añade lo que sea, ejecuta un comando",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja a tu servicio: un título, + para añadir, > para los comandos",
+    "placeholder": "Pregunta a Ninja: busca, + añade, > ejecuta",
     "placeholderCompact": "Buscar, + añadir, > comandos",
     "recent": "Recientes",
     "empty": "Ningún elemento ni ajuste con ese nombre",
@@ -197,6 +197,7 @@
     "goToFolder": "Ir a una carpeta",
     "searchHelp": "Buscar en la ayuda",
     "searchHelpFor": "Buscar «{{query}}» en la ayuda",
+    "searchWebFor": "Buscar «{{query}}» en la web",
     "openHelpCenter": "Abrir el centro de ayuda",
     "createTag": "Crear la etiqueta #{{name}}",
     "createFolder": "Crear la carpeta «{{name}}»",

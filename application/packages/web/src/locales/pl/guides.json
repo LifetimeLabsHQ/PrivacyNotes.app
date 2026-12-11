@@ -33,7 +33,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każdy login staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a dodatkowe strony i pola własne przychodzą razem z nim. Karta staje się kartą, a bezpieczna notatka lub tożsamość notatką. Tagi pozostają tagami, także zagnieżdżone, ulubione przychodzą przypięte, a zarchiwizowane elementy trafiają do archiwum. Załączone pliki nie są importowane: zapisz je z 1Password i dołącz tutaj.",
+            "Każdy login staje się [loginem w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a dodatkowe strony i pola własne przychodzą razem z nim. Karta staje się kartą, tożsamość tożsamością, a router bezprzewodowy siecią Wi-Fi. Bezpieczna notatka albo inny element, na przykład paszport, staje się notatką. Tagi pozostają tagami, także zagnieżdżone, ulubione przychodzą przypięte, a zarchiwizowane elementy trafiają do archiwum. Załączone pliki nie są importowane: zapisz je z 1Password i dołącz tutaj.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Wyeksportuj swój sejf Bitwarden",
       "metaTitle": "Eksport sejfu Bitwarden - PrivacyNotes",
-      "lead": "Bitwarden eksportuje cały twój sejf jako jeden niezaszyfrowany plik .json albo jako .zip z załącznikami, a PrivacyNotes układa każdy wpis tam, gdzie należy: loginy, karty, klucze SSH i bezpieczne notatki.",
+      "lead": "Bitwarden eksportuje cały Twój sejf jako jeden niezaszyfrowany plik .json albo jako .zip z załącznikami, a PrivacyNotes układa każdy element tam, gdzie należy: loginy, karty, tożsamości, klucze SSH i bezpieczne notatki.",
       "sections": [
         {
           "h": "Wyeksportuj sejf z Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Loginy stają się [wpisami typu Login w Sejfie](/pl/help/vault) (razem z ikonami stron), karty stają się wpisami kart, klucze SSH wpisami kluczy SSH, a bezpieczne notatki i tożsamości trafiają jako czytelne notatki. Foldery Bitwarden mapują się na tagi, a ulubione przychodzą z gwiazdką. Klucze uwierzytelniające (TOTP) też jadą z tobą, więc [twoje kody 2FA nadal działają](/pl/help/vault-totp), podobnie jak passkey zapisane w Bitwarden. Z pliku .zip każdy załącznik trafia do swojego wpisu.",
-            "Plik eksportu zawiera Twoje hasła jawnym tekstem, więc zaimportuj go, sprawdź, czy wszystko dotarło, a potem porządnie go usuń. Wewnątrz PrivacyNotes wszystko jest znów zaszyfrowane, na Twoim urządzeniu i w drodze na serwer."
+            "Loginy stają się [loginami w Sejfie](/pl/help/vault) (razem z ikonami stron), karty stają się kartami, tożsamości tożsamościami, klucze SSH kluczami SSH, a bezpieczne notatki trafiają jako czytelne notatki. Foldery Bitwarden mapują się na tagi, a ulubione przychodzą z gwiazdką. Klucze uwierzytelniające (TOTP) też przychodzą, więc [Twoje kody 2FA nadal działają](/pl/help/vault-totp), podobnie jak passkeye zapisane w Bitwarden. Z pliku .zip każdy załącznik trafia do swojego elementu.",
+            "Plik eksportu zawiera Twoje hasła jawnym tekstem, więc zaimportuj go, sprawdź, czy wszystko dotarło, a potem porządnie go usuń. Wewnątrz PrivacyNotes wszystko jest zaszyfrowane, na Twoim urządzeniu i w drodze na serwer."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każdy login staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a dodatkowe strony i pola własne przychodzą razem z nim. Karta staje się kartą, a bezpieczna notatka lub tożsamość notatką. Foldery stają się tagami, także zagnieżdżone, ulubione przychodzą przypięte, a zarchiwizowane elementy trafiają do archiwum. Elementy z kosza Enpass i załączone pliki nie są importowane.",
+            "Każdy login staje się [loginem w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a dodatkowe strony i pola własne przychodzą razem z nim. Karta staje się kartą, tożsamość tożsamością, a bezpieczna notatka lub inny element notatką. Foldery stają się tagami, także zagnieżdżone, ulubione przychodzą przypięte, a zarchiwizowane elementy trafiają do archiwum. Elementy z kosza Enpass i załączone pliki nie są importowane.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Usuń plik eksportu, gdy skończysz: to twoje hasła jawnym tekstem",
           "p": [
-            "W wyeksportowanym .csv nic nie jest zaszyfrowane, niezależnie od tego, czy przychodzi w .zip, czy nie. Kto go otworzy, przeczyta każde zapisane hasło, więc trzymaj go na własnym komputerze, zaimportuj, sprawdź, czy wszystko dotarło, a potem usuń plik i opróżnij kosz. W PrivacyNotes wszystko znów jest zaszyfrowane, na Twoim urządzeniu i w drodze na serwer."
+            "W wyeksportowanym .csv nic nie jest zaszyfrowane, niezależnie od tego, czy przychodzi w .zip, czy nie. Kto go otworzy, przeczyta każde zapisane hasło, więc trzymaj go na własnym komputerze, zaimportuj, sprawdź, czy wszystko dotarło, a potem usuń plik i opróżnij kosz. W PrivacyNotes Twoje loginy są zaszyfrowane na Twoim urządzeniu."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Wyeksportuj swój sejf LastPass",
       "metaTitle": "Jak wyeksportować sejf LastPass - PrivacyNotes",
-      "lead": "LastPass eksportuje Twój sejf jako jeden plik .csv, a PrivacyNotes zamienia jego hasła w loginy, a bezpieczne notatki w notatki albo karty.",
+      "lead": "LastPass eksportuje Twój sejf jako jeden plik .csv, a PrivacyNotes zamienia jego hasła w loginy, a bezpieczne notatki w notatki, karty albo sieci Wi-Fi.",
       "sections": [
         {
           "h": "Wyeksportuj dane z LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każde hasło staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp). Bezpieczna notatka staje się notatką, a notatka z kartą płatniczą staje się kartą. Foldery stają się tagami, także zagnieżdżone, a ulubione przychodzą przypięte. W pliku nie ma dat, więc każdy element dostaje datę importu.",
+            "Każde hasło staje się [loginem w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp). Bezpieczna notatka staje się notatką, notatka z kartą płatniczą kartą, a notatka z hasłem do Wi-Fi siecią Wi-Fi. Foldery stają się tagami, także zagnieżdżone, a ulubione przychodzą przypięte. W pliku nie ma dat, więc każdy element dostaje dzień importu.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Wyeksportuj swój sejf mSecure",
       "metaTitle": "Jak wyeksportować sejf mSecure - PrivacyNotes",
-      "lead": "mSecure eksportuje Twoje rekordy jako jeden plik .csv ze swojej aplikacji na komputer, a PrivacyNotes zamienia je w loginy, karty i notatki w Sejfie, razem z polami własnymi.",
+      "lead": "mSecure eksportuje Twoje rekordy jako jeden plik .csv ze swojej aplikacji na komputer, a PrivacyNotes zamienia je w loginy, karty, tożsamości, sieci Wi-Fi i notatki w Sejfie, razem z polami własnymi.",
       "sections": [
         {
           "h": "Wyeksportuj dane z mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każdy login staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a jego dodatkowe strony i pola własne przychodzą razem ze swoimi nazwami. Tajne pole, takie jak PIN lub kod odzyskiwania, pozostaje ukryte. Karta staje się kartą. Bezpieczna notatka staje się notatką, a inne typy rekordów, takie jak tożsamość lub konto bankowe, stają się notatkami z listą swoich pól, oznaczonymi tagiem z typem rekordu. Twoje tagi zostają tagami. Plik nie zawiera dat ani ulubionych, więc każdy element dostaje dzień importu.",
+            "Każdy login staje się [loginem w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp), a jego dodatkowe strony i pola własne przychodzą razem ze swoimi nazwami. Tajne pole, takie jak PIN lub kod odzyskiwania, pozostaje ukryte. Karta staje się kartą, tożsamość tożsamością, a rekord Wi-Fi lub routera siecią Wi-Fi. Bezpieczna notatka staje się notatką, a inne typy rekordów, takie jak konto bankowe, stają się notatkami z listą swoich pól, oznaczonymi tagiem z typem rekordu. Twoje tagi zostają tagami. Plik nie zawiera dat ani ulubionych, więc każdy element dostaje dzień importu.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każde hasło staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z dodatkowymi stronami i polami własnymi, a ukryte pole pozostaje ukryte. Notatki przychodzą jako notatki, karty jako karty, a dane osobowe jako notatka, w której każdy szczegół ma własną linię. Folder każdego elementu staje się tagiem. Plik podaje tylko folder, w którym element leży, a nie foldery nad nim.",
+            "Każde hasło staje się [loginem w Sejfie](/pl/help/vault) razem z dodatkowymi stronami i polami własnymi, a ukryte pole pozostaje ukryte. Notatki przychodzą jako notatki, karty jako karty, a dane osobowe jako tożsamość. Folder każdego elementu staje się tagiem. Plik podaje tylko folder, w którym element leży, a nie foldery nad nim.",
             "W planie darmowym NordPass nie przechowuje kluczy 2FA, więc w pliku ich nie ma. Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Wybierz ZIP, nie plik zaszyfrowany PGP",
           "p": [
-            "Plik zaszyfrowany PGP jest zablokowany Twoją frazą hasłową, więc PrivacyNotes nie może go odczytać, i import powie to wprost. Plik .csv też działa, ale nie ma pól własnych."
+            "Plik zaszyfrowany PGP jest zablokowany Twoją frazą hasłową, więc PrivacyNotes nie może go odczytać, i import powie to wprost. Plik .csv też działa, ale nie ma pól własnych ani passkeyów."
           ]
         },
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każdy login staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z dodatkowymi stronami, polami własnymi i datami. Jego klucz 2FA też przychodzi, więc [Twoje kody nadal działają](/pl/help/vault-totp). Gdy element ma i adres e-mail, i nazwę użytkownika, nazwa użytkownika wypełnia login, a e-mail staje się polem. Notatki przychodzą jako notatki, karty jako karty, a tożsamości jako notatki, w których każdy szczegół ma własną linię. Każdy alias hide-my-email staje się notatką z adresem, więc zachowujesz listę, który adres trafił do której strony; Proton nadal przekazuje jego pocztę, dopóki Twoje konto Proton jest otwarte. Przy więcej niż jednym sejfie każdy sejf staje się tagiem. Elementy z kosza nie są importowane.",
+            "Każdy login staje się [loginem w Sejfie](/pl/help/vault) razem z dodatkowymi stronami, polami własnymi i datami. Jego klucz 2FA też przychodzi, więc [Twoje kody nadal działają](/pl/help/vault-totp), podobnie jak passkeye zapisane w Proton Pass. Gdy element ma i adres e-mail, i nazwę użytkownika, nazwa użytkownika wypełnia login, a e-mail staje się polem. Notatki przychodzą jako notatki, karty jako karty, tożsamości jako tożsamości, klucze SSH jako klucze SSH, a sieci Wi-Fi jako sieci Wi-Fi. Każdy alias hide-my-email staje się notatką z adresem, więc zachowujesz listę, który adres trafił do której strony; Proton nadal przekazuje jego pocztę, dopóki Twoje konto Proton jest otwarte. Przy więcej niż jednym sejfie każdy sejf staje się tagiem. Elementy z kosza nie są importowane.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Gdzie co trafia",
           "p": [
-            "Każdy login staje się [wpisem typu Login w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp). Bezpieczna notatka staje się notatką, a karta płatnicza kartą. Dokumenty tożsamości i dane osobowe stają się notatkami z ich szczegółami. Kategorie stają się tagami, także zagnieżdżone. Dashlane trzyma jedną stronę na login, więc drugiej strony nie ma w pliku.",
+            "Każdy login staje się [loginem w Sejfie](/pl/help/vault) razem z kluczem 2FA, więc [Twoje kody nadal działają](/pl/help/vault-totp). Bezpieczna notatka staje się notatką, a karta płatnicza kartą. Nazwa w Twoich danych osobowych staje się tożsamością, a dokumenty tożsamości i inne dane osobowe, takie jak adres, stają się notatkami z ich szczegółami. Kategorie stają się tagami, także zagnieżdżone. Dashlane trzyma jedną stronę na login, więc drugiej strony nie ma w pliku.",
             "Eksport zawiera Twoje hasła jawnym tekstem. Zaimportuj go, sprawdź, czy wszystko dotarło, a potem usuń plik."
           ]
         }

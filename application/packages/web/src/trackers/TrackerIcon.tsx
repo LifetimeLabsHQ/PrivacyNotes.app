@@ -7,7 +7,7 @@ import { CustomTrackerGlyph } from './CustomTrackerGlyph';
  * The one icon of a tracker, wherever a tracker is named: the journal pill's
  * glyph for a built-in, the habit square for a habit, the pill for a
  * medicine, and a custom tracker's own look icon (the heartbeat without one).
- * Never a color dot. Spec: docs/internal/specs/tracker-focus-771.md (section 3)
+ * Never a color dot.
  */
 function trackerIconKey(d: Pick<TrackerDescriptor, 'id' | 'source'>): string | null {
   if (d.source === 'medication') return 'medication';

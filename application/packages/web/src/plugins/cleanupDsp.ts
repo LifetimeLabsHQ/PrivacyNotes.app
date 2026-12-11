@@ -1,14 +1,7 @@
 /**
- * Remove noise, the pure half: the model's settings from the ONNX file, the
- * FFT, the short-time transform around the model, and the loudness step.
- * No WebAssembly and no browser API, so tests run it in Node.
- *
- * DPDFNet2 48 kHz takes one spectrum frame at a time (960 samples, a hop of
- * 480, a Vorbis window) with a state that carries over. Its output is two
- * windows late; that delay is cut. The cleaned samples go back into the input
- * array as soon as no later frame reads them, so a 15-minute recording needs
- * one copy of its samples, not two.
- * Spec: docs/internal/specs/plugins-speech-enhancement.md (sections 5, 6 and 8)
+ * Remove noise, the pure half (no WebAssembly or browser API, so tests run it
+ * in Node). The model's output is two windows late; that delay is cut. Cleaned
+ * samples go back into the input once no later frame reads them: one copy, not two.
  */
 
 /** DPDFNet2 48 kHz takes and gives 48 kHz mono. */

@@ -9,12 +9,13 @@
 //! `Startup`. A deny list cannot list those, so the grants carry no static
 //! allow at all and reach only what the user picked (the runtime scope).
 //!
-//! The decision below is the one tauri-plugin-fs 2.6.0 makes in `resolve_path`
-//! (src/commands.rs:1564-1600): the `fs:scope` and command entries merged into
-//! one `Scope`, `is_forbidden` against it and against the runtime scope, then
-//! `is_allowed` on either. `is_forbidden` is private to the plugin, so it is
-//! copied here, and the Cargo.lock check makes a plugin update re-read it.
-//! Spec: docs/internal/plans/desktop-fs-casefold.md (section 4)
+//! The decision below is the one tauri-plugin-fs 2.8.0 makes in `resolve_path`
+//! (src/commands.rs:1638-1746): resolve `real_path` (following symlinks and
+//! canonicalizing the nearest existing ancestor), check `matches_forbidden_pattern`
+//! on both the caller's path and `real_path` against the merged static `Scope`
+//! and the runtime scope, then `is_allowed(&real_path)` on either. Those helpers
+//! are private to the plugin, so they are copied here, and the Cargo.lock check
+//! makes a plugin update re-read them.
 #![cfg(unix)]
 
 use std::path::{Path, PathBuf};
@@ -26,36 +27,65 @@ const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
 const CAPABILITIES: [&str; 2] = ["capabilities/default.json", "capabilities/desktop.json"];
 const NEW_FILE: &str = "sec155-new.txt";
 
-/// tauri-plugin-fs-2.6.0/src/commands.rs:1616-1650, logic unchanged.
-fn is_forbidden(scope: &Scope, path: &Path, require_literal_leading_dot: bool) -> bool {
-    let path = if path.is_symlink() {
-        match std::fs::read_link(path) {
-            Ok(p) => p,
-            Err(_) => return false,
-        }
-    } else {
-        path.to_path_buf()
-    };
-    let path = if !path.exists() {
-        Ok(path)
-    } else {
-        std::fs::canonicalize(path)
-    };
-    if let Ok(path) = path {
-        let path: PathBuf = path.components().collect();
-        scope.forbidden_patterns().iter().any(|p| {
-            p.matches_path_with(
-                &path,
-                glob::MatchOptions {
-                    require_literal_separator: true,
-                    require_literal_leading_dot,
-                    ..Default::default()
-                },
-            )
-        })
-    } else {
-        false
+const MAX_SYMLINK_FOLLOWS: usize = 40;
+
+/// tauri-plugin-fs-2.8.0/src/commands.rs:1682-1725, logic unchanged.
+fn resolve_real_path(path: &Path) -> std::io::Result<PathBuf> {
+    resolve_real_path_inner(path, 0)
+}
+
+fn resolve_real_path_inner(path: &Path, symlinks_followed: usize) -> std::io::Result<PathBuf> {
+    use std::path::Component;
+
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return Ok(canonical);
     }
+
+    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+        if symlinks_followed >= MAX_SYMLINK_FOLLOWS {
+            return Err(std::io::Error::other("too many levels of symbolic links"));
+        }
+        let target = std::fs::read_link(path)?;
+        let target = match path.parent() {
+            Some(parent) if target.is_relative() => parent.join(target),
+            _ => target,
+        };
+        return resolve_real_path_inner(&target, symlinks_followed + 1);
+    }
+
+    let mut components = path.components();
+    let last = components.next_back();
+    let parent = components.as_path();
+    if parent.as_os_str().is_empty() {
+        return Ok(path.to_path_buf());
+    }
+    match last {
+        Some(Component::Normal(name)) => {
+            Ok(resolve_real_path_inner(parent, symlinks_followed)?.join(name))
+        }
+        Some(Component::ParentDir) => {
+            let mut resolved = resolve_real_path_inner(parent, symlinks_followed)?;
+            resolved.pop();
+            Ok(resolved)
+        }
+        Some(Component::CurDir) => resolve_real_path_inner(parent, symlinks_followed),
+        _ => Ok(path.to_path_buf()),
+    }
+}
+
+/// tauri-plugin-fs-2.8.0/src/commands.rs:1728-1746, logic unchanged.
+fn matches_forbidden_pattern(scope: &Scope, path: &Path, require_literal_leading_dot: bool) -> bool {
+    let path: PathBuf = path.components().collect();
+    scope.forbidden_patterns().iter().any(|p| {
+        p.matches_path_with(
+            &path,
+            glob::MatchOptions {
+                require_literal_separator: true,
+                require_literal_leading_dot,
+                ..Default::default()
+            },
+        )
+    })
 }
 
 #[derive(Debug, PartialEq)]
@@ -110,8 +140,8 @@ fn fake_home() -> &'static PathBuf {
 fn setup() -> Setup {
     let lock = std::fs::read_to_string(Path::new(MANIFEST_DIR).join("Cargo.lock")).unwrap();
     assert!(
-        lock.contains("name = \"tauri-plugin-fs\"\nversion = \"2.6.0\"\n"),
-        "tauri-plugin-fs is no longer 2.6.0: re-read resolve_path and is_forbidden in its \
+        lock.contains("name = \"tauri-plugin-fs\"\nversion = \"2.8.0\"\n"),
+        "tauri-plugin-fs is no longer 2.8.0: re-read resolve_path and matches_forbidden_pattern in its \
          src/commands.rs and update the copy and the decision in this test"
     );
     let home = fake_home().clone();
@@ -169,9 +199,16 @@ fn setup() -> Setup {
 }
 
 fn decide(s: &Setup, g: &Grant, path: &Path) -> Decision {
-    if is_forbidden(&s.runtime, path, s.rlld) || is_forbidden(&g.scope, path, s.rlld) {
+    let Ok(real_path) = resolve_real_path(path) else {
+        return Decision::Denied;
+    };
+    let is_forbidden = |scope: &Scope| {
+        matches_forbidden_pattern(scope, path, s.rlld)
+            || matches_forbidden_pattern(scope, &real_path, s.rlld)
+    };
+    if is_forbidden(&s.runtime) || is_forbidden(&g.scope) {
         Decision::Denied
-    } else if s.runtime.is_allowed(path) || g.scope.is_allowed(path) {
+    } else if s.runtime.is_allowed(&real_path) || g.scope.is_allowed(&real_path) {
         Decision::Allowed
     } else {
         Decision::NotAllowed
@@ -302,7 +339,11 @@ fn only_what_the_user_picked_is_reachable() {
     all_are(&notes.join(".trash/a.md"), Decision::NotAllowed);
     // Beside the folder stays out.
     all_are(&s.home.join("Documents/other.md"), Decision::NotAllowed);
-    all_are(&s.home.join("Library/LaunchAgent\u{17f}").join(NEW_FILE), Decision::NotAllowed);
+    // tauri-plugin-fs 2.8+ canonicalizes existing ancestors via resolve_real_path,
+    // so on APFS (once Library/LaunchAgents exists) the folded path hits the deny
+    // list outright (Denied); on a case-sensitive volume it stays NotAllowed.
+    let expected_folded = if folds_unicode_case(&s.home) { Decision::Denied } else { Decision::NotAllowed };
+    all_are(&s.home.join("Library/LaunchAgent\u{17f}").join(NEW_FILE), expected_folded);
 
     // Save As: allow_file(chosen path), that path and nothing beside it.
     let saved = s.home.join("Downloads/backup.zip");

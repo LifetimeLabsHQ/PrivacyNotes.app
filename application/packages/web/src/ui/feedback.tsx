@@ -59,7 +59,7 @@ const GLYPH = { info: Info, warning: Warning, danger: WarningCircle, success: Ch
 
 /**
  * @catalog Callout
- * use: persistent feedback inside a pane, window or form: info for a fact, warning for a risk requiring attention, danger for a failed action with a recovery instruction, success for a confirmed result. Each tone owns its Phosphor icon. Danger announces an alert. Optional title and action (a Button with the matching action icon). Keep form errors beside the actions until corrected; never auto-dismiss them. `look="card"` is the browser extension's look: a raised card, the tone's icon in a small IconTile, no tint (owner 2026-11-11); the app keeps the tinted box.
+ * use: persistent feedback inside a pane, window or form: info for a fact, warning for a risk requiring attention, danger for a failed action with a recovery instruction, success for a confirmed result. Each tone owns its Phosphor icon. Danger announces an alert. Optional title and action (a Button with the matching action icon). Keep form errors beside the actions until corrected; never auto-dismiss them. `look="card"` is the browser extension's look: a raised card, the tone's icon in a small IconTile, no tint; the app keeps the tinted box.
  * never: an amber, red or green box of your own; a red border-red-300 bg-red-50 box; a warning as a grey helper line; `look="card"` in the app.
  */
 export function Callout({ tone = 'info', title, action, look = 'tint', className = '', children }: {

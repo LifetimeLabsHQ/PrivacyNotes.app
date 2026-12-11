@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes 自動填入</string>
     <string name="pn_af_config_body">在「PrivacyNotes &gt; 設定 &gt; 手機自動填入」中管理手機自動填入、生物辨識與鍵盤建議。</string>
     <string name="pn_af_biometric_prompt_reason">解鎖 PrivacyNotes 以填入你的憑證</string>
+    <string name="pn_af_cxp_export_account_sub">已儲存的登入資訊和密碼金鑰</string>
+    <string name="pn_af_cxp_export_title">要匯出到 {{app}} 嗎？</string>
+    <string name="pn_af_cxp_export_body">解鎖 PrivacyNotes，將你已儲存的登入資訊和密碼金鑰傳送到 {{app}}（{{packageName}}）。</string>
+    <string name="pn_af_cxp_export_action">解鎖並匯出</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN 碼錯誤 - 還剩 {{count}} 次機會</string>
     <string name="pn_af_wrong_passcode_remaining_one">通行碼錯誤 - 還剩 {{count}} 次機會</string>
     <string name="pn_af_title">PrivacyNotes</string>

@@ -3,9 +3,9 @@ id: 7f21
 title: "Divendres: aterrat"
 ---
 
-Vaig aterrar al migdia amb tres hores de son.
+![Un carreró estret de Tòquio de nit, amb fanalets de paper vermells penjats.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Un carreró estret de Tòquio de nit, amb fanalets de paper vermells penjats.](/onboarding/tokyo-night.webp)
+Vaig aterrar al migdia amb tres hores de son.
 
 El tren cap a la ciutat va ser el primer que em va sorprendre. Ningú no parlava. Va arribar al segon exacte. A l'andana hi havia una màquina que venia cafè calent en llauna.
 

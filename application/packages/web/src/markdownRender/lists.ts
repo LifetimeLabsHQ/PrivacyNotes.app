@@ -84,7 +84,6 @@ export function parseListBlock(lines: string[], startI: number, baseIndent: numb
   // every two items, so the HTML stays tight; `data-gap` (and `--pn-gap`, the
   // lines past the first) only lets a view whose text a person typed (a vault
   // item's Notes, .pn-detail-notes) keep the space they put before an item.
-  // Spec: docs/internal/issues/0634.md
   let gap = 0;
   let i = startI;
 

@@ -7,7 +7,7 @@
     "mindfulness": "Achtsamkeit",
     "sleep": "Schlaf",
     "sleepScore": "Schlafwert",
-    "heartRate": "Herzfrequenz",
+    "heartRate": "Ruhepuls",
     "hrv": "HRV",
     "bloodPressure": "Blutdruck",
     "bloodOxygen": "Blutsauerstoff",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Durchschnittliche Herzfrequenz"
+    "prompt": "Täglicher Ruhepuls"
   },
   "hrv": {
     "prompt": "Herzfrequenzvariabilität"
@@ -329,6 +329,7 @@
       "number": "Zahl",
       "pair": "Zwei Zahlen",
       "counter": "Zähler",
+      "duration": "Dauer",
       "yesno": "Ja / Nein"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "Medikationskarte",
     "medicationCardHelp": "„Hast du deine Medikamente genommen?“ auf diesem Gerät, nur an einem Tag, an dem ein Medikament fällig ist.",
     "customHelp": "Tracker, die du selbst benennst: eine Skala, eine Zahl oder ja oder nein. Bis zu {{max}}.",
-    "customHelpPair": "Tracker, die du selbst benennst: eine Skala, eine Zahl, zwei Zahlen, ein Zähler oder ja oder nein. Bis zu {{max}}.",
+    "customHelpPair": "Tracker, die du selbst benennst: eine Skala, eine Zahl, zwei Zahlen, ein Zähler, eine Dauer oder ja oder nein. Bis zu {{max}}.",
     "yourCustomTrackers": "Deine eigenen Tracker",
     "categoryMoodMind": "Stimmung und Geist",
     "categoryBodyHealth": "Körper und Gesundheit",

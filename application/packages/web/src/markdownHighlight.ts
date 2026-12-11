@@ -1,19 +1,8 @@
 /**
- * Fence highlighting for markdownRender, loaded on demand.
- *
- * A separate module for one load-bearing reason: markdownRender must reach
- * lowlight through a DYNAMIC import (the burn viewer's chunk cannot carry a
- * highlighter for notes that have no code in them), and dynamically importing
- * the 'lowlight' package itself keeps its entire namespace alive - including
- * `all`, every hljs grammar there is - which quadrupled the lowlight chunk to
- * ~294 kB gz the first time it was tried. The STATIC import below tree-shakes
- * back down to `common` plus codeGrammarsExtra.ts, the exact grammar set the
- * editor's own instance (editorCodeBlock.ts) loads, so this module adds nothing the app
- * was not already carrying.
- *
- * The output is hljs token <span>s, the same classes CodeBlockLowlight emits
- * in the editor, so the burn viewer colors them through the `.prose pre
- * .hljs-*` palette in index.css and the export stylesheet carries a copy.
+ * Fence highlighting for markdownRender, a separate module it imports
+ * dynamically: dynamically importing the 'lowlight' package itself keeps every
+ * grammar (it quadrupled the chunk); the static import below tree-shakes to the
+ * editor's grammar set. Spans are colored by `.prose pre .hljs-*` in index.css.
  */
 import { createCodeLowlight } from './codeGrammars';
 import { EXTRA_GRAMMARS } from './codeGrammarsExtra';

@@ -1,9 +1,7 @@
 /**
- * The parts of the Statistics Overview that Home draws as widgets too: the
- * seven-dot row, the small bars, the change against last week, the day
- * ledger read, the four "This week" tiles, the writing streak and the
- * 26-week rhythm. One copy for both surfaces.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22), docs/internal/specs/dashboard.md (section 5)
+ * The parts of the Statistics Overview that Home draws as widgets too (dot
+ * row, small bars, week change, "This week" tiles, streak, 26-week rhythm).
+ * One copy for both surfaces.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

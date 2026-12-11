@@ -1,9 +1,8 @@
 /**
- * The countries a persona can live in (docs/contrib/personas.md section 16):
+ * The countries a persona can live in:
  * the US with its own lists, and one generated data module per other country
  * (persona/countries/<cc>.ts), each its own lazy chunk, loaded through the
  * app's prefetch guard when its country is chosen or a persona of it is edited.
- * Spec: docs/contrib/personas.md (sections 16.1, 16.7)
  */
 import { prefetchChunk } from '../chunkLoad';
 

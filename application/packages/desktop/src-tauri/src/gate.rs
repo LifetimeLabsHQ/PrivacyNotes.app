@@ -29,7 +29,6 @@
 //! commands. The web view's own `prompt()`, its file pickers, a new window and
 //! a clipboard read are closed where the web view is built (lib.rs).
 //!
-//! Spec: docs/contrib/own-storage.md (section 7, PR 4, rules 13 and 15)
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -200,6 +199,12 @@ fn release<R: Runtime, H: Fn(Invoke<R>) -> bool + Send + Sync + 'static>(handler
 mod tests {
     use super::*;
 
+    const OWN_STORAGE_COMMANDS: &str = concat!(
+        include_str!("own_storage/commands.rs"),
+        "\n",
+        include_str!("own_storage/commands/wire.rs"),
+    );
+
     // One test, so nothing else in this binary moves the gate while it runs.
     #[test]
     fn one_prompt_at_a_time_and_never_beside_a_dialog() {
@@ -244,7 +249,7 @@ mod tests {
     // app command in the own storage commands that takes the gate is on the list.
     #[test]
     fn every_command_that_opens_a_prompt_is_refused_not_held() {
-        let commands = include_str!("own_storage/commands.rs");
+        let commands = OWN_STORAGE_COMMANDS;
         let mut seen = 0;
         for part in commands.split("#[tauri::command]").skip(1) {
             let name = part.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
@@ -354,7 +359,7 @@ mod tests {
         // A held command looks again before it runs.
         assert!(body(include_str!("gate.rs"), "release").contains("if is_open()"));
         // The prompts of adopt and ask_secret record a cancel before the gate goes, and drop it before the check.
-        let commands = include_str!("own_storage/commands.rs");
+        let commands = OWN_STORAGE_COMMANDS;
         for name in ["own_storage_adopt", "own_storage_ask_secret"] {
             let b = body(commands, name);
             let (cancel, drop_at, check_at) = (b.find("flow.cancelled").unwrap(), b.find("drop(prompt)").unwrap(), b.find("check(&app").unwrap());

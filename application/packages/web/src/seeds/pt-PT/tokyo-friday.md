@@ -3,9 +3,9 @@ id: 7f21
 title: "Sexta-feira: aterrei"
 ---
 
-Aterrei ao meio-dia com três horas de sono.
+![Um beco estreito de Tóquio à noite, com lampiões de papel vermelhos pendurados.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Um beco estreito de Tóquio à noite, com lampiões de papel vermelhos pendurados.](/onboarding/tokyo-night.webp)
+Aterrei ao meio-dia com três horas de sono.
 
 O comboio para a cidade foi a primeira coisa que me surpreendeu. Ninguém falava. Chegou ao segundo certo. Na plataforma havia uma máquina a vender café quente em lata.
 

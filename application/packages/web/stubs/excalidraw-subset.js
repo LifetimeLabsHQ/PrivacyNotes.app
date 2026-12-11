@@ -12,7 +12,6 @@
 // main thread without spawning a worker.
 //
 // Swapped in by `pn-excalidraw-no-unused-chunks` in vite.config.ts.
-// Spec: docs/internal/specs/drawing.md (section 7, Bundle)
 
 export const WorkerUrl = '';
 

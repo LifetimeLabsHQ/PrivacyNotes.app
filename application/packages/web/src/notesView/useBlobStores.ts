@@ -36,7 +36,6 @@ export function useBlobStores(args: {
   useEffect(() => {
     // Own storage (a developer build only, decision 8): how this account's
     // files find their store, handed in before any store makes a call
-    // (ownStorageUse.ts; docs/contrib/own-storage.md, PR 2b).
     const ownLoader = ownStorageLoader(supabase, auth.pubkey, () => auth.encryptionKey);
     // After each sync pass the record is checked again: another device may have changed it (T3, T4).
     const recheck = () => { void recheckOwnStorage(auth.pubkey); };
@@ -47,8 +46,7 @@ export function useBlobStores(args: {
       window.addEventListener('privacynotes:sync-complete', recheck);
     }
     // Files of an account in its own storage use none of our room: the
-    // editor's room checks pass, the per-file tier stays (O2;
-    // docs/contrib/own-storage.md, section 5).
+    // editor's room checks pass, the per-file tier stays.
     const getQuota = () => (quotaForFiles(quotaRef.current, auth.pubkey));
     const store = new ImageStore(supabase, auth.encryptionKey, auth.pubkey);
     // A refusal of the person's own storage comes as its code (EntityTooLarge, say): the toast says it in words (fig 9).
@@ -130,7 +128,6 @@ export function useBlobStores(args: {
   }, [supabase, auth.encryptionKey, auth.pubkey, auth.isPro]);
 
   // Mirror the two image switches into the module every image door reads.
-  // Spec: docs/internal/specs/image-quality-handoff.md (section 3)
   useEffect(() => {
     setImagePolicy({
       spaceSaver: userSettings.imageSpaceSaver !== 'off',

@@ -1,12 +1,14 @@
 import { lazyPart } from '../chunkLoad';
+import { LeakCheckAsk, leakCheckAskValue } from '../PasswordHealth';
+import { adoptLeakResults } from '../passwordLeaks';
 import { NotesList } from '../NotesList';
 import { setCheckInCardShown, setMedicationCardShown } from '../checkInCardSwitch';
 import { toLocalIso, type DayIndex, type DayEntry } from '../notesViewUtils';
 import { NinjaIcon } from '../ui';
 import { keyText } from '../shortcutMatch';
-import { Suspense, type JSX, type RefObject } from 'react';
+import { Suspense, useEffect, type JSX, type RefObject } from 'react';
 import { itemDragSelection } from '../NoteRow';
-import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
+import type { ContextMenuAnchorEvent, ContextMenuItem, useContextMenu } from '../ContextMenu';
 import type { LocalNote } from '../db';
 import type { UserSettings, BindSetting } from '../userSettings';
 import type { useTemplates } from '../templates/useTemplates';
@@ -27,7 +29,7 @@ import type { useTrackerFocusList } from './useTrackerFocusList';
 import type { useDisplayNotes } from './useDisplayNotes';
 import type { useCalendarItems } from './useCalendarItems';
 
-// Loaded only when the calendar's Subscribe button is clicked (#619).
+// Loaded only when the calendar's Subscribe button is clicked.
 const CalendarAgendaLazy = lazyPart(() => import('../CalendarAgenda').then((m) => m.default));
 
 /**
@@ -96,9 +98,10 @@ export function useNotesListPane(args: {
   onUploadTotp: () => void;
   onScanTotp: () => void;
   auth: Authed;
+  setShowUpgrade: (next: { trigger: 'leakCheck' }) => void;
   calendarDays: DayIndex;
   calendarExtras: CalendarCardExtras;
-  calendarItemMenu: (e: React.MouseEvent, entry: DayEntry) => void;
+  calendarItemMenu: (e: ContextMenuAnchorEvent, entry: DayEntry) => void;
   tabsShown: boolean;
   handleEmptyTrash: () => void;
   canvasNewOptions: NewMenuOption[];
@@ -114,7 +117,7 @@ export function useNotesListPane(args: {
     selectionAllArchived, clearSelection, deselectAll, selectAllVisible, toggleSelected, rangeSelect, handleBulkFavorite,
     requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked, handleBulkExport, requestBulkTrash,
     handleBulkRestore, requestBulkDelete, handleRowClick, openRowMenu, ctxMenu, buildNoteMenu, beginLongPress, cancelLongPress,
-    handleNew, calendar, buildPillarTemplateOptions, tShell, openQuickAdd, onUploadTotp, onScanTotp, auth, calendarDays,
+    handleNew, calendar, buildPillarTemplateOptions, tShell, openQuickAdd, onUploadTotp, onScanTotp, auth, setShowUpgrade, calendarDays,
     calendarExtras, calendarItemMenu, tabsShown, handleEmptyTrash, canvasNewOptions, displayStorageUsedBytes, openStorageUsage,
     bind,
   } = args;
@@ -133,7 +136,11 @@ export function useNotesListPane(args: {
     checkInCard, medicationCard, cardPlace, checkInCardOn, medicationPlace, medicationSetUp, medicationCardOn,
     journalDayWellness, calendarTrackersProp,
   } = checkInCards;
+  // The Vault picker's "Check all logins for leaks", like a login's own check;
+  // its saved results feed the Leaked passwords filter and Home's Vault score.
+  useEffect(() => adoptLeakResults(userSettings.leakResults), [userSettings.leakResults]);
   const notesList = (
+    <LeakCheckAsk.Provider value={leakCheckAskValue(auth.isPro, userSettings, mutateSettings, setShowUpgrade)}>
     <NotesList
       selectionMore={buildSelectionMore}
       place={placeScope}
@@ -258,6 +265,7 @@ export function useNotesListPane(args: {
             onItemMenu={calendarItemMenu}
             selection={{ mode: selectionMode, ids: selectedIds, toggle: toggleSelected, range: rangeSelect, longPress: beginLongPress, longPressEnd: cancelLongPress }}
             search={search}
+            place={placeScope}
             strip={!tabsShown}
             trackers={calendarTrackersProp}
             weekNumbers={userSettings.calendar.weekNumbers}
@@ -287,6 +295,7 @@ export function useNotesListPane(args: {
       autoDeleteTrashDays={userSettings.autoDeleteTrashDays}
       onAutoDeleteTrashDaysChange={bind('autoDeleteTrashDays').onChange}
     />
+    </LeakCheckAsk.Provider>
   );
   return { notesList };
 }

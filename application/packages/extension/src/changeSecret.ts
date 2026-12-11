@@ -1,14 +1,7 @@
 /**
- * A new PIN or passcode for this browser, while the vault is open. The server
- * checks the proof of the current secret against the same 10 tries as an
- * unlock, then stores the checker of the new one; this browser keeps the new
- * salt. Ksrv and P stay as they are. A fingerprint or face set-up wraps the
- * old proof, so it is forgotten here; the caller offers to set it up again
- * with the new proof.
- * The new salt is stored as pending before the call: an answer lost on the
- * way back leaves the server with the new checker, and unlock (logins.ts)
- * then tries the pending salt once (beta #184, item 4).
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 2)
+ * A new PIN or passcode, while the vault is open: the server checks the current
+ * proof (same 10 tries as an unlock) and stores the new checker. The new salt
+ * is saved as pending first, for a lost answer: unlock (logins.ts) tries it once.
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, bytesToHex } from '@notes/shared';

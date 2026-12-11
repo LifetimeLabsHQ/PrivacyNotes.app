@@ -166,7 +166,7 @@ export const standardNotesImporter: Importer = {
     let backup: SnBackup;
     try {
       backup = JSON.parse(jsonText) as SnBackup;
-    } catch (err) {
+    } catch {
       throw new Error(msg('invalidJson'));
     }
 
@@ -600,7 +600,6 @@ function noteKind(c: SnContent, legacyEditorId: string | undefined): SnNoteKind 
  * blank line becomes an empty paragraph, and leading spaces stay as
  * non-breaking ones. A paragraph carries no gap on the default line spacing,
  * so this draws the note line for line as Standard Notes did.
- * Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
  */
 function plainTextToMarkdown(text: string): { markdown: string; links: number } {
   const out: string[] = [];
@@ -780,7 +779,7 @@ function parseAuthEntries(rawBody: string): AuthEntry[] | null {
 
 /**
  * Convert an SN checklist body into `- [ ]` / `- [x]` markdown, which is
- * what our Tasks pillar parses out of a note body (see tasks.ts).
+ * what our Tasks pillar parses out of a note body (see extractAllTasks in tasks/extract.ts).
  *
  * The checklist editor stores its items as JSON in the note text:
  *   { schemaVersion, groups: [{ name, tasks: [{ description, completed }] }] }

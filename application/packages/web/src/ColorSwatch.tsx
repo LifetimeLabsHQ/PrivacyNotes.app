@@ -4,15 +4,9 @@ import { Prohibit } from './icons';
 import { LOOK_COLORS, type LookColor } from './itemStyles';
 
 /**
- * One round color swatch: the one the editor's text and highlight popovers
- * and the folder and tag look picker all draw, so a color reads the same
- * wherever it is chosen.
- *
- * The look lives here and the events stay with the caller. The editor picks
- * on pointer-down, with the default prevented, so its text selection survives
- * the click. The look picker picks on a click, so a finger that starts a
- * scroll in the phone sheet never picks a color.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.3)
+ * One round color swatch; the events stay with the caller. The editor picks on
+ * pointer-down, default prevented, so its text selection survives the click.
+ * The look picker picks on a click, so a scroll in the phone sheet never picks.
  */
 export function ColorSwatch({
   label,
@@ -73,9 +67,7 @@ export function ColorSwatch({
 /**
  * The one color row: "no color" first, then every palette color through the
  * theme's `--pn-label-<key>-ink` token, finger-sized on a touch screen. The
- * note color, the folder and tag looks and the Kanban columns all draw it,
- * so a color choice looks and behaves the same everywhere.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.3)
+ * note color, the folder and tag looks and the Kanban columns all draw it.
  */
 export function ColorSwatchRow({
   selected,

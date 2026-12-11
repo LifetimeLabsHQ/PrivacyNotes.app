@@ -670,11 +670,9 @@ export function NinjaEventsTab({
 }
 
 /**
- * Settings > Hotkeys > Ninja: complete reference of every action, shortcut,
- * input mode, feature door (`NINJA_DOORS`), and palette command
- * (`PALETTE_COMMANDS`) Ninja can run. Driven directly from the live registries
- * so adding, renaming, or removing any Ninja action updates this tab
- * automatically without duplicating Quick tasks or Quick events.
+ * Settings > Hotkeys > Ninja: reference of every action, shortcut, input mode,
+ * feature door (`NINJA_DOORS`), and palette command (`PALETTE_COMMANDS`).
+ * Driven from the live registries, so a changed Ninja action updates this tab.
  */
 export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd?: () => void; onOpenQuickEvents?: () => void }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes']);

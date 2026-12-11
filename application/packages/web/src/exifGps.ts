@@ -1,10 +1,8 @@
 /**
- * On-device EXIF GPS reader for JPEG, PNG, and WebP images.
- *
- * Loaded dynamically on photo upload so its TIFF/GPS IFD parser never lands on
- * the boot path. Reads WGS84 coordinates strictly before `processImage` strips
- * EXIF metadata from the saved image. Every read is bounds-checked and never
- * throws.
+ * On-device EXIF GPS reader for JPEG, PNG, and WebP images. Loaded dynamically
+ * on photo upload so its TIFF/GPS IFD parser stays off the boot path. Reads
+ * WGS84 coordinates strictly before `processImage` strips EXIF from the saved
+ * image. Every read is bounds-checked and never throws.
  */
 import { extractExif } from './imageMetadata';
 

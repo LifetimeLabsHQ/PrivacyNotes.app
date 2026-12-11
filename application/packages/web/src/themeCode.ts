@@ -1,26 +1,8 @@
 /**
- * Custom color themes: the theme code and the colors a theme resolves to.
- *
- * A person picks six colors. The app suggests the other values a palette
- * needs from those six, and the person can override each suggestion. A
- * theme travels as one line of text, the theme code:
- *
- *   pn1:<name>:<background>,<sidebar>,<border>,<text>,<muted>,<accent>[:<key>=<hex>,...][,logo=original][,by=<username>]
- *
- * Every hex value is exactly six hex digits, and nothing else is accepted,
- * so no pasted text can reach CSS. A well-formed pair with a key this
- * version does not know is kept as text and never painted, so a code from a
- * later version still pastes and its new keys travel on when it is copied. `by` credits the person who made the
- * theme: a GitHub username, shown as text and never as a color.
- * `logo=original` keeps the logo in its original colors; without it the logo
- * takes the accent. The name is plain text that cannot hold
- * ":" or ",". The `pn1` prefix freezes the grammar, the rules that derive
- * the suggested values and the rule that reads the mode: a code pasted in a
- * later version paints the same colors. A change to any of them is `pn2`.
- *
- * Import-free on purpose. The /themes page build loads this file on its own
- * (themes-page.ts), and the app loads it lazily, so it stays off the boot
- * path. Spec: docs/contrib/color-themes.md (section 6)
+ * Custom color themes: the theme code and its colors. Only six-digit hex is
+ * accepted, so no pasted text reaches CSS. `pn1` freezes the grammar and the
+ * rules (a change is `pn2`). Import-free: themes-page.ts loads it alone, off the boot
+ * path.
  */
 
 const PREFIX = 'pn1';
@@ -87,15 +69,12 @@ export interface ResolvedTheme {
 
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 const EXTRA_PAIR = /^[a-z]{1,12}=[0-9A-Za-z-]{1,40}$/;
-// Characters that draw nothing and can disguise a name, so two names that look
-// alike stay different and a name can look empty. Refused: every format
-// character, the letters and marks that draw nothing (the Hangul fillers, the
-// braille blank, the combining grapheme joiner, the Khmer inherent vowels, the
-// Mongolian variation selectors), and every variation selector. Kept where a
-// script or an emoji needs them: a joiner between two letters of a script that
-// is not Latin, or between emoji; the selector of an emoji or a keycap; the
-// ideographic variation selector after an ideograph; and the tag characters of
-// a subdivision flag.
+// Characters that draw nothing and can disguise a name, so two names that
+// look alike stay different and a name can look empty. Refused: format
+// characters, the invisible letters and marks in BLANK, and variation
+// selectors. Kept where a script or emoji needs them: joiners inside a
+// non-Latin script or between emoji, emoji and ideographic selectors, and
+// subdivision-flag tags.
 const FORMAT = /\p{Cf}/u;
 const BLANK = new Set([0x115f, 0x1160, 0x3164, 0xffa0, 0x2800, 0x034f, 0x17b4, 0x17b5, 0x180b, 0x180c, 0x180d, 0x180e, 0x180f]);
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
@@ -557,11 +536,10 @@ export function fixAll(theme: CustomTheme): CustomTheme {
 // ---------------------------------------------------------------- suggest from one color
 
 /**
- * A whole theme from its accent and a mode, for a person with no palette in
- * mind: the five other seeds are near-neutral, each tinted a little toward
- * the accent, muted text and the accent move until they read on every
- * surface, every suggestion is taken as is, and Fix all clears what is left.
- * The name stays; the credit goes, because the colors are new.
+ * A whole theme from its accent and a mode: the five other seeds are
+ * near-neutral, tinted toward the accent, muted text and accent move until
+ * they read on every surface, every suggestion is taken as is, and Fix all
+ * clears the rest. The name stays; the credit goes, because the colors are new.
  */
 export function suggestFromAccent(theme: CustomTheme, mode: ThemeMode): CustomTheme {
   const accent = theme.seeds.accent;

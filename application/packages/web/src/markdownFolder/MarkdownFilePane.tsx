@@ -5,13 +5,13 @@
  * comment somewhere: nothing is written unless the user actually typed, and
  * nothing is written over a file that changed underneath us.
  *
- * Spec: docs/internal/specs/markdown-folder.md (section 7)
  */
-import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { MarkdownSourceEditor } from '../MarkdownSourceEditor';
 import { WordCount } from '../WordCount';
+import { sameSelectionCounts, type SelectionCounts } from '../wordCountUtils';
 import { Editor, type EditorHandle } from '../Editor';
 import { FormatBarContext } from '../formatBarContext';
 import { setWikiLinkNavigator } from '../NoteLink';
@@ -48,7 +48,6 @@ const EMPTY_ASSETS: Map<string, string> = new Map();
 // The pillar is free, all of it, so the editor runs with every feature open:
 // callouts, find and replace. Nothing here prices anything, and no upgrade
 // pitch can open from this pane.
-// Spec: docs/internal/pro-features.md (Markdown folder)
 const SOURCE_SEARCH = { isPro: true };
 const SourcePreviewPane = lazy(() => import('../SourcePreviewPane').then((m) => ({ default: m.SourcePreviewPane })));
 
@@ -61,15 +60,14 @@ function previewText(raw: string): string {
 }
 // The find pill shows only on a file longer than the pane, with a line of
 // slack so it does not blink while a line wraps. The notes pane's value.
-// Spec: docs/internal/design-decisions.md (the editor corner holds only controls that can hide themselves)
+// The editor corner holds only controls that can hide themselves.
 const OVERFLOW_SLACK_PX = 40;
 
 /** The reading column, the same one the encrypted editor uses. `NoteEditorPane`
  *  holds its own copy of this string and importing it from there would drag the
  *  encrypted note editor - and the store behind it - into this module, which the
  *  one-way boundary forbids. Both rows below reference this constant so the
- *  header and the body cannot drift apart.
- *  Spec: docs/internal/design-decisions.md (editor content column max-width) */
+ *  header and the body cannot drift apart. */
 
 /**
  * A buffered edit and the file it was typed into, travelling together.
@@ -148,6 +146,13 @@ export function MarkdownFilePane({
   // file's front matter as prose was never meaningful. Source mode replaces it
   // with the whole file on the first keystroke, which is what that mode shows.
   const [liveBody, setLiveBody] = useState(opened.adapted.body);
+  const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
+  const handleSelectionChange = useCallback((next: SelectionCounts | null) => {
+    setSelectionCounts((prev) => (sameSelectionCounts(prev, next) ? prev : next));
+  }, []);
+  useEffect(() => {
+    setSelectionCounts(null);
+  }, [opened.ref.location, opened.reloadToken, mode]);
   const timer = useRef<number | null>(null);
   const pending = useRef<PendingWrite | null>(null);
   // Saves run one after another, and each file remembers the stamp of this
@@ -226,7 +231,6 @@ export function MarkdownFilePane({
 
   // Links resolve inside this folder and nowhere else: a local file never
   // names an encrypted note, and an encrypted note never names a file.
-  // Spec: docs/internal/specs/markdown-folder.md (section 3, note-links)
   const relPaths = useMemo(() => (dir?.entries ?? []).map((e) => e.relPath), [dir]);
   const linkTitles = useMemo(
     () => relPaths.map((rel) => ({ id: rel, title: noteLinkPathFor(rel) })),
@@ -683,8 +687,7 @@ export function MarkdownFilePane({
           The title is a span rather than that pane's textarea - a filename is
           renamed on disk, not typed over here - so it truncates instead of
           scroll-fading. The only addition is the open padlock, which is the
-          whole point of this pillar.
-          Spec: docs/internal/design/ui-patterns.md (editor header) */}
+          whole point of this pillar. */}
       {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
       <div {...MAC_DRAG_PROPS} data-pn-dock-header className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1.5 px-4 sm:px-6 pn-content-col min-w-0" data-split={split ? '' : undefined}>
@@ -813,6 +816,7 @@ export function MarkdownFilePane({
             // resolves it, so that map is undone first; one merged map would
             // lose a URL whenever both name the same path.
             onChange={(text) => scheduleSave(restoreAssets(text, pastedAssets.current), opened, assets, true)}
+            onSelectionChange={handleSelectionChange}
             hideEncryptedMedia
             // The magnifier beside the outline pill, as on a note.
             bodyControls={bodyOverflows ? (
@@ -837,6 +841,7 @@ export function MarkdownFilePane({
             // Source mode never swapped anything in, so an empty map restores
             // nothing - the text is already exactly what the file says.
             onChange={(text) => scheduleSave(text, opened, EMPTY_ASSETS, false)}
+            onSelectionChange={handleSelectionChange}
             search={SOURCE_SEARCH}
             toolbar={markdownFile ? {
               onShowFormatted: () => setMode('rich'),
@@ -870,11 +875,10 @@ export function MarkdownFilePane({
             mode link on the right, same two strings. It is the app's familiar
             mode control and stays exactly where a reader of notes expects it;
             the header's segmented control is the second affordance on the same
-            `mode` state, for the reason given up there.
-            Spec: docs/internal/specs/editor-mode-toggle.md */}
+            `mode` state, for the reason given up there. */}
         <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
         <div className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 flex items-start justify-between gap-3`}>
-          <WordCount body={liveBody} />
+          <WordCount key={opened.ref.location} body={liveBody} selection={selectionCounts} />
           <div className="shrink-0 flex items-start gap-3">
           <LineNumbersToggle />
           <button

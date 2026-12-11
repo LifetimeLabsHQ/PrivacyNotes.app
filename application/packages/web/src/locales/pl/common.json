@@ -168,7 +168,7 @@
   "quickSwitcher": {
     "label": "Ninja: znajdź element lub ustawienie, dodaj cokolwiek, uruchom polecenie",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja do usług: tytuł, + aby dodać, > dla poleceń",
+    "placeholder": "Zapytaj Ninja: szukaj, + dodaj, > uruchom",
     "placeholderCompact": "Szukaj, + dodaj, > polecenia",
     "recent": "Ostatnie",
     "empty": "Brak elementu ani ustawienia o tej nazwie",
@@ -199,6 +199,7 @@
     "goToFolder": "Przejdź do folderu",
     "searchHelp": "Szukaj w pomocy",
     "searchHelpFor": "Szukaj w pomocy „{{query}}”",
+    "searchWebFor": "Szukaj w internecie „{{query}}”",
     "openHelpCenter": "Otwórz centrum pomocy",
     "createTag": "Utwórz tag #{{name}}",
     "createFolder": "Utwórz folder „{{name}}”",

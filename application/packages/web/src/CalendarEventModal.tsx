@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useSaveHotkey } from './useSaveHotkey';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
@@ -56,15 +57,9 @@ import type { LookColor } from './itemStyles';
 import type { LocalNote } from './db';
 
 /**
- * Compact Google/Apple-style Calendar Event dialog: creates a new Event or
- * opens an existing Event directly in edit mode right over the calendar grid
- * (no extra read-only screen). Reuses `AlertsView` and `CustomRepeat` directly
- * from `ScheduleView.tsx` so Repeat and Alerts stay in 100% parity with
- * `Date & reminders` (presets, Custom repeat with monthly options and end
- * rules, multi-alerts up to 5, custom alert time, specific-date reminders),
- * plus Event Color and Folder. Loaded on demand so the boot chunk does not
- * carry it.
- * Spec: docs/internal/specs/calendar-pillar-spec.md
+ * The Calendar Event dialog. Reuses `AlertsView` and `CustomRepeat` from
+ * `ScheduleView.tsx` so Repeat and Alerts stay in parity with `Date &
+ * reminders`. Loaded on demand so the boot chunk does not carry it.
  */
 
 type CalendarFolderChoice = { id: string; name: string };
@@ -407,6 +402,8 @@ function EventForm({
   const [color, setColor] = useState<LookColor | null>(initialColor);
   const [folderId, setFolderId] = useState<string | null>(item?.folderId ?? null);
   const [saving, setSaving] = useState(false);
+  // Mod+Enter saves, as in the Vault and contact forms.
+  const saveKeys = useSaveHotkey(!saving, () => void save(false), true);
 
   const [picker, setPicker] = useState<'day' | 'end' | 'repeat' | 'alerts' | 'color' | 'folder' | null>(null);
   const [repeatCustom, setRepeatCustom] = useState(false);
@@ -569,6 +566,7 @@ function EventForm({
         }}
         placeholder={t('calendar.titlePlaceholder')}
         aria-label={t('calendar.titlePlaceholder')}
+        dir="auto"
       />
 
       {/* Group 1: When (All day, Starts, Ends) - structured rows matching Date & reminders */}
@@ -745,6 +743,7 @@ function EventForm({
           rows={3}
           placeholder={t('editor:eventPlaceholder')}
           aria-label={t('editor:eventPlaceholder')}
+          dir="auto"
           className={`${FIELD_CLASS} min-h-[4.5rem] resize-none overflow-hidden`}
         />
       ) : (
@@ -790,7 +789,7 @@ function EventForm({
 
       <ModalFooter bar>
         <Button action="cancel" onClick={onClose} />
-        <Button action="save" disabled={saving} onClick={() => void save(false)} />
+        <Button action="save" disabled={saving} onClick={() => void save(false)} keys={saveKeys} />
       </ModalFooter>
 
       {/* Nested date picker popover */}

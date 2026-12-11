@@ -1,5 +1,5 @@
 /**
- * Own storage step 3, S5 (docs/contrib/own-storage.md 8.2; PR 7a, D4): the
+ * Own storage step 3, S5: the
  * notice a device shows in place of the vault when the account's notes are
  * in its own storage and this device cannot reach it (`notesOutOfReach` in
  * ownStorageUse.ts says when). The device keeps its local vault behind the

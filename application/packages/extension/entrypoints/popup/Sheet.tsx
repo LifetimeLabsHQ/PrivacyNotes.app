@@ -120,7 +120,7 @@ export function VaultCustomFields({ fields, onChange, appendOnly, types = EXTENS
   appendOnly?: boolean;
   /** Offered field types (Login adds `'question'`). */
   types?: readonly string[];
-  /** Opens the generator sheet to fill a hidden or security-question field (#1055). */
+  /** Opens the generator sheet to fill a hidden or security-question field. */
   onGenerateField?: (field: LoginField) => void;
   /** Per-field reveal counters incremented when a generated value lands in a field. */
   revealSignals?: Record<string, number>;

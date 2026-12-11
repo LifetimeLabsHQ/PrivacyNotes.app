@@ -1,10 +1,6 @@
 /**
- * While this tab holds the recovery phrase in memory only, a banner says that
- * closing the tab signs out: either the browser could not wrap the phrase, so
- * nothing was stored (and the app lock would keep it on this device), or the
- * person did not trust this device, which keeps its sign-in in memory.
- * Spec: docs/internal/plans/phrase-lock-hardening.md (section 1.2 C)
- * Spec: docs/internal/plans/untrusted-device-memory.md (section 2.3)
+ * Banner for a recovery phrase held in memory only: closing the tab signs out,
+ * because the browser could not wrap the phrase or this device is untrusted.
  */
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';

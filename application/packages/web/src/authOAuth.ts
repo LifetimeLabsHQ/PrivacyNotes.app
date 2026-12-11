@@ -58,7 +58,6 @@ function hasWellFormedStoredPhrase(): boolean {
  * for the key it derives (identity.ts). A value the derivation refuses - the
  * wrong word count throws in phraseToSeed - is not a match either, so
  * anything unprovable answers false.
- * Spec: docs/internal/plans/phrase-change.md (4.6)
  */
 export async function custodialPhraseMatchesAccount(
   phrase: string,
@@ -80,7 +79,6 @@ export async function custodialPhraseMatchesAccount(
  *
  * Every one of these is a return address that no other application can
  * silently receive. No native build asks for the custom scheme.
- * Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8)
  */
 export function nativeOAuthRedirect(platform: Platform): string {
   if (platform === 'desktop') return OAUTH_DESKTOP_RETURN;
@@ -178,7 +176,6 @@ export function useOAuthFlows({
         // start: the event can arrive after a network refresh, when the
         // unlock may already have opened the vault. A native SIGNED_IN
         // belongs to the deep-link handler, as below.
-        // Spec: docs/internal/plans/custodial-release-hardening.md (section 3.2)
         if (session && eligible && hasLockWrap()
           && (event === 'INITIAL_SESSION' || (event === 'SIGNED_IN' && detectPlatform() === 'web'))) {
           handled = true;
@@ -208,7 +205,7 @@ export function useOAuthFlows({
               handled = false;
               // Loud, not silent: falling back to onboarding here made
               // an unexpected hydrate failure look like a signed-out
-              // state. Spec: docs/internal/domain-split.md (pre-cutover gate)
+              // state.
               setAuth({ status: 'oauth_hydrate_failed', trust: true });
             },
           );
@@ -255,7 +252,7 @@ export function useOAuthFlows({
               handled = false;
               // Loud, not silent: falling back to onboarding here made
               // an unexpected hydrate failure look like a signed-out
-              // state. Spec: docs/internal/domain-split.md (pre-cutover gate)
+              // state.
               setAuth({ status: 'oauth_hydrate_failed', trust: true });
             },
           );
@@ -291,7 +288,6 @@ export function useOAuthFlows({
    *       `oauth_custody_choice` state so the onboarding UI can
    *       present the custodial vs self-custody choice.
    *
-   * Spec: docs/contrib/custodial-key-spec.md, docs/internal/specs/oauth-zk-fix.md
    */
   // `byHand`: a provider sign-in the person started on this device. The start
   // with a stored session and the retry after a failed one pass false, so a
@@ -345,7 +341,7 @@ export function useOAuthFlows({
 
     if (existingPubkey && authUid) {
       // Custodial phrases are account data: the MFA gate precedes their
-      // retrieval. Verification rotates the token. tests/mfaIntegration.test.ts.
+      // retrieval. Verification rotates the token.
       try {
         await ensureLevel2(supabase);
         if (superseded()) return;
@@ -361,7 +357,6 @@ export function useOAuthFlows({
         return;
       }
       // --- Branch (a): try custodial phrase retrieval first ---
-      // Spec: docs/contrib/custodial-key-spec.md (custodial to self-custody is one-way, never back)
       //
       // Failure discipline, because the silent fall-through orphaned
       // real accounts: only a SUCCESSFUL `custodial: false`
@@ -418,14 +413,12 @@ export function useOAuthFlows({
         // many new sessions today. Trying again with this session cannot
         // pass; a new sign-in can. The retry screen says so and offers only
         // the way back to the sign-in options.
-        // Spec: docs/internal/plans/custodial-release-hardening.md (section 3.3)
         if (refusal === 'release_needs_sign_in' || refusal === 'release_rate_limited') {
           setAuth({ status: 'oauth_hydrate_failed', trust, reason: refusal === 'release_rate_limited' ? 'release_limit' : 'sign_in_again' });
           return;
         }
         // The account has another device: it allows this sign-in, or the
         // wait the person started runs out, unless a device denies it.
-        // Spec: docs/internal/plans/custodial-release-hardening.md (section 13.2)
         if (refusal === 'release_approval_needed') {
           const code = refusedRequest ? requestCode(refusedRequest) : undefined;
           setAuth(refusedUntil
@@ -536,14 +529,6 @@ export function useOAuthFlows({
         .from('notes')
         .select('*', { count: 'exact', head: true })
         .eq('user_pubkey', existingPubkey);
-      // Fail closed: only take the zombie branch on a SUCCESSFUL count
-      // of zero. A transient error (Cloudflare 503, timeout) makes the
-      // count null, and treating that as zombie routed a returning
-      // self-custody user to "start fresh" - misleading and scary. On
-      // error, fall through to phrase entry: the pubkey claim already
-      // says this user is established, and a genuine zombie landing on
-      // phrase entry is a recoverable dead end (Back button), unlike a
-      // real user landing on custody choice.
       if (countErr) {
         console.warn('[oauth] zombie-check count failed, assuming existing user:', countErr.message);
       }
@@ -551,13 +536,8 @@ export function useOAuthFlows({
         console.info('[oauth] hydrate superseded by manual sign-in, aborting');
         return;
       }
-      // noteCount === null is NOT a successful zero: postgrest-js fills
-      // count only from the content-range header, and a 2xx with that
-      // header missing or mangled (proxy, HEAD-request quirk) yields
-      // {count: null, error: null}. Routing null to the zombie branch
-      // contradicted the fail-closed comment above and sent an EXISTING
-      // self-custody user to the fresh-account screen - the
-      // data-orphaning footgun this block exists to prevent.
+      // Invariant: only a successful count of exactly 0 is a zombie. An error or a null count goes to phrase entry,
+      // because custody choice would offer an existing user a fresh vault.
       if (!verifiedProvider && !countErr && noteCount === 0) {
         // Zombie account: pubkey on file but no data to unlock.
         // Redirect to custody choice so they can start fresh.
@@ -569,25 +549,8 @@ export function useOAuthFlows({
         return;
       }
 
-      // Genuine self-custody user on a new device - route to phrase entry.
-      //
-      // The OAuth session is deliberately KEPT alive here. It used to be
-      // torn down with signOut({scope:'local'}) before handing off, and
-      // that one line littered `auth.users` with orphaned anonymous
-      // rows, many per affected vault: with no session left,
-      // signInWithPhrase fell through to signInAnonymously(),
-      // link-pubkey bound the user's pubkey to a brand new anonymous
-      // row, and the Google row they actually signed in with was
-      // abandoned. Every one of those rows is a live credential for the
-      // same vault, and none of them can reach custodial mode, because
-      // store-custodial-phrase requires a provider. Backlog #115.
-      //
-      // Do not "clean this up" by restoring the signOut. A local
-      // sign-out revokes the session server-side (GoTrue
-      // /logout?scope=local), so the token cannot be captured and
-      // reused either - keeping the session is the only option that
-      // lands the user back on their own account.
-      //
+      // Invariant: the provider session stays until the phrase is entered. A signOut here binds the vault to a new
+      // anonymous user, an orphan row that is a live credential for it.
       // signInWithPhrase reuses this session ONLY when the typed phrase
       // derives the pubkey the session already carries, so a different
       // vault's phrase entered here still takes the anonymous path
@@ -602,7 +565,7 @@ export function useOAuthFlows({
     // --- Branch (c): new OAuth user ---
     // Park in custody choice state. The onboarding UI renders the
     // "Keep it simple" vs "Maximum privacy" choice screen.
-    // Spec: docs/contrib/custodial-key-spec.md (later upgradable to self-custody in settings, never back)
+    // Later upgradable to self-custody in settings, never back.
     if (superseded()) {
       console.info('[oauth] hydrate superseded by manual sign-in, aborting');
       return;
@@ -668,7 +631,6 @@ export function useOAuthFlows({
         // is fresh and unconsumed, so it must exist before the browser or the
         // iOS sheet can send one back. One call covers every platform: the
         // iOS branch below feeds the same handler.
-        // Spec: docs/internal/plans/deep-link-callback-hardening.md (section 2.2)
         markOAuthPending();
         // iOS presents the flow in-app (ASWebAuthenticationSession) instead
         // of bouncing to Safari: App Review guideline 4 rejects the external
@@ -680,7 +642,6 @@ export function useOAuthFlows({
         // read off the address the provider was given, so the two cannot
         // drift. Android and desktop keep the system browser: Custom Tabs is
         // not required there, and desktop has no in-app equivalent.
-        // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
         if (platform === 'ios') {
           const { invoke } = await import('@tauri-apps/api/core');
           const returnTo = new URL(nativeOAuthRedirect(platform));
@@ -710,7 +671,6 @@ export function useOAuthFlows({
         // page and the person carries the code across. Say so, or the
         // sign-in screen sits on "Redirecting..." for ever waiting for a
         // deep link that is never coming.
-        // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
         return { ok: true as const, awaitPastedCode: platform === 'desktop' };
       }
 
@@ -726,7 +686,6 @@ export function useOAuthFlows({
           // otherwise the return mints a session onto the origin we
           // just retired (the auth logs caught exactly that on
           // 2026-08-24, hours after the landing CTAs were redirected).
-          // Spec: docs/internal/domain-split.md (retirement phase)
           redirectTo: isApexHost() ? APP_ORIGIN : window.location.origin,
         },
       });
@@ -760,7 +719,6 @@ export function useOAuthFlows({
   // hang. What both locks protect is the owner-mismatch wipe in
   // authenticateWithPhrase: a URL that installs another account's session
   // would otherwise destroy this device's local data and stored phrase.
-  // Spec: docs/internal/plans/deep-link-callback-hardening.md (sections 2.2 and 3)
   async function handleNativeOAuthCallback(rawUrl: string) {
     // Anything that is not the callback this platform asked for is somebody
     // else's URL, and the marker is worth one acceptance per flow: spending
@@ -780,7 +738,6 @@ export function useOAuthFlows({
     // disk. A session the library ends on its own leaves the phrase behind
     // and lands the person on the sign-in screen, and reading the blob alone
     // refused every provider button there for ever, in silence.
-    // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.8)
     const signedIn = hasWellFormedStoredPhrase() && vaultOpenRef.current;
     if (gate !== 'ok' || signedIn) {
       const reason = signedIn ? 'signed-in' : gate;
@@ -794,7 +751,6 @@ export function useOAuthFlows({
       // `signed-in` and the screen never moved again. A missing marker is
       // the opposite case, a URL this install never asked for, and it stays
       // silent, because an answer hands an unsolicited link an oracle.
-      // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.8)
       // Never over an open vault: the refusal is right, and the retry
       // screen in place of the notes ends the session from its Back button
       // (beta.privacynotes.app #213 item 5).
@@ -936,7 +892,6 @@ export function useOAuthFlows({
    * Errors are returned rather than thrown so the sign-in screen can show
    * them beside the box the person typed into, which is where they are
    * looking.
-   * Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
    */
   async function completeDesktopOAuth(
     rawCode: string,
@@ -1025,7 +980,6 @@ export function useOAuthFlows({
    * session cannot be retried - local sign-out, back to the sign-in
    * options. A dead-but-present session fails hydration again and
    * lands back on oauth_hydrate_failed, honestly.
-   * Spec: docs/internal/domain-split.md (pre-cutover gate)
    */
   async function retryOAuthHydration(trust: boolean, opts: { wait?: boolean } = {}) {
     return withBackendNetworkAllowed(async () => {

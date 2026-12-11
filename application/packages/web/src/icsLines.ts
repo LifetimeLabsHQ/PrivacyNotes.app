@@ -1,17 +1,7 @@
 /**
- * The content-line layer of iCalendar (RFC 5545), both directions, shared by
- * the importer and the writer. Pure.
- *
- * Reading starts from BYTES: a fold is removed before the text is decoded,
- * because a writer that folds at 75 octets can split a UTF-8 sequence across
- * the fold, and decoding first would turn both halves into U+FFFD. Google
- * folds at 75 characters instead and writes longer lines, so no length is
- * assumed. Parameters are split outside double quotes only: Apple writes a
- * quoted address that holds a colon and semicolons.
- *
- * A file is untrusted input, so the parse is linear and bounded: the limits
- * below refuse a file before it can stall the page.
- * Spec: docs/internal/specs/google-calendar-import.md (sections 3 and 4.1)
+ * The iCalendar (RFC 5545) content-line layer, shared by importer and writer.
+ * Reading starts from BYTES: unfold before decoding, or a fold inside a UTF-8
+ * sequence gives U+FFFD. The file is untrusted: the limits below bound it.
  */
 
 export type IcsProp = {

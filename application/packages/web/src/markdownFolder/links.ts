@@ -1,24 +1,6 @@
 /**
- * Which file in the open folder a link in a local file points at.
- *
- * One rule per syntax, and no guessing between files:
- *   - `[[path/name]]` names a path from the TOP of the folder. The extension
- *     is optional, so `[[sub/bar]]` finds `sub/bar.md`. A bare `[[name]]`
- *     with no file of that name at the top opens the ONE file of that name
- *     anywhere in the folder, which is how an Obsidian vault writes links;
- *     two such files and it opens neither.
- *   - `[text](path.md)` is relative to the file that holds it, which is what
- *     every Markdown renderer does with it, GitHub included.
- * Two files called `bar.md` in different folders therefore never compete: the
- * link says which one it means. The `[[` menu inserts the full path, so a link
- * made here always resolves.
- *
- * Lookup runs against the folder's scan and never against the disk, so a
- * `../` that climbs out of the folder simply finds nothing. The text of the
- * link is never rewritten: it is read at click time and the file keeps saying
- * what it said.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 3, note-links)
+ * Which file in the open folder a link in a local file points at. Lookup runs
+ * against the folder's scan, never the disk, and link text is never rewritten.
  */
 import { SUPPORTED_EXTENSIONS } from './adapter';
 
@@ -47,13 +29,9 @@ function normalize(path: string): string | null {
 
 /**
  * The path as the filesystem knows it. Percent-escapes are how a vault writes a
- * filename with a space, so the lookup has to decode - but only the lookup: the
- * map key stays verbatim so the file keeps its own spelling.
- *
- * A malformed escape falls back to the raw text rather than throwing. `%` is a
- * legal filename character, so `100%.png` is far more likely a real name than a
- * truncated escape, and `decodeURI` throws on it - a throw neither the link
- * resolver nor `resolveQuietly` in useAssets.ts can afford.
+ * filename with a space, so the lookup decodes; the map key stays verbatim. A
+ * malformed escape falls back to the raw text: `100%.png` is a real name, and
+ * `decodeURI` throws on it, which neither the resolver nor `resolveQuietly` can afford.
  */
 export function decodePath(path: string): string {
   try {
@@ -84,8 +62,10 @@ function withExtensions(path: string): string[] {
 }
 
 /**
- * The file a `[[target]]` opens. A `#heading` or `#^block` part is dropped:
- * the file opens at its top.
+ * The file a `[[path/name]]` opens, named from the TOP of the folder, extension
+ * optional. A bare `[[name]]` with no file at the top opens the ONE file of that
+ * name anywhere (how an Obsidian vault writes links); two such files, neither.
+ * A `#heading` or `#^block` part is dropped: the file opens at its top.
  */
 export function resolveNoteLinkPath(relPaths: readonly string[], target: string): string | null {
   const path = normalize(target.split('#')[0]!.trim());
@@ -99,8 +79,8 @@ export function resolveNoteLinkPath(relPaths: readonly string[], target: string)
 
 /**
  * The file a relative `[text](href)` opens, read from the folder of
- * `fromRelPath`. Null for a web address, an anchor, or a path with nowhere
- * to go.
+ * `fromRelPath`, as every Markdown renderer does. Null for a web address, an
+ * anchor, or a path with nowhere to go (a `../` out of the folder finds nothing).
  */
 export function resolveRelativeLinkPath(
   relPaths: readonly string[],
@@ -115,8 +95,8 @@ export function resolveRelativeLinkPath(
   return path ? findIn(relPaths, withExtensions(path)) : null;
 }
 
-/** The `[[` menu entry for a file: its path from the top, extension dropped
- *  for markdown so the link reads the way Obsidian writes it. */
+/** The `[[` menu entry for a file: its full path from the top, so the link
+ *  always resolves, extension dropped for markdown the way Obsidian writes it. */
 export function noteLinkPathFor(relPath: string): string {
   return relPath.replace(/\.(md|markdown|mdown|mkd)$/i, '');
 }

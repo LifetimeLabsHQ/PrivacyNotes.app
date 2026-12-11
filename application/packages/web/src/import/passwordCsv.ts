@@ -2,7 +2,7 @@ import { serializeLoginBody } from '../LoginForm';
 import { domainFromUrlString } from '../favicon';
 import i18n from '../i18n';
 import { normalizeTag } from '../notesRepo';
-import { stripBom } from './importHelpers';
+import { epochMs, stripBom } from './importHelpers';
 import { parseKeePassXml } from './keepassXml';
 import { readArchiveEntry } from './safariArchive';
 import type { Importer, ImporterId, ImportedNote, ParsedImport } from './types';
@@ -44,7 +44,6 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * Another password manager that exports CSV is one more alias in COLUMNS
  * and one more `csvImporter` row, not a new adapter: the same parser stands
  * behind every card, each with its own id and source tag.
- * Spec: docs/internal/plans/password-manager-importers.md (section 2)
  */
 
 /** Header cell names each source writes, lowercased and trimmed. */
@@ -396,7 +395,7 @@ function rawCell(row: string[], index: number): string {
 }
 
 /** Firefox writes its timestamps as epoch milliseconds, KeePassXC as ISO
- *  8601 in UTC ("2024-03-01T10:00:00Z"). */
+ *  8601 in UTC ("2024-03-01T10:00:00Z"); other counts go by their size. */
 export function isoFromStamp(raw: string): string | null {
   if (!raw) return null;
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
@@ -406,7 +405,7 @@ export function isoFromStamp(raw: string): string | null {
   if (!/^\d+$/.test(raw)) return null;
   const n = Number.parseInt(raw, 10);
   if (!Number.isFinite(n) || n <= 0) return null;
-  const d = new Date(raw.length <= 10 ? n * 1000 : n);
+  const d = new Date(epochMs(n));
   if (Number.isNaN(d.getTime())) return null;
   return d.toISOString();
 }

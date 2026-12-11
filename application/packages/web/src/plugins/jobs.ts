@@ -13,7 +13,6 @@ import type { PluginId } from './pluginState';
  * PIN-guarded), when the app locks, and when the plugin is turned off or
  * removed. Apple's native engines run in no worker: a stopped call runs on
  * until it settles, and the plugin stays busy until then.
- * Spec: docs/internal/plans/plugins.md (section 3.1)
  */
 
 type JobStatus = 'waiting' | 'running' | 'done' | 'error' | 'canceled';
@@ -196,7 +195,7 @@ export function onJobReady(listener: (job: Job) => void): () => void {
 /**
  * Below 4 GB (where the browser says) a sheet warns before a job of the web
  * engine, and the user can go on: a killed app cannot report, so the warning
- * comes first. Spec: docs/internal/plans/plugins.md (section 3.1)
+ * comes first.
  */
 export function memoryLooksLow(): boolean {
   const gb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;

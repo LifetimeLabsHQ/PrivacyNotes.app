@@ -1,46 +1,7 @@
 /**
- * The phrase change on the device that makes it: what the wizard reads,
- * prepares and sends, the local commit after the server took the change, and
- * the handover record that finishes a change a crash or a reload interrupted.
- *
- * The order (section 5, 6.5, 6.6):
- * 1. `readChangeState`: the account as the server holds it right now: the
- *    connected logins and 2FA factors the person may keep, the browsers and
- *    the CLI that will disconnect, and the settings row, opened (this
- *    device's unsynced settings go up first); and the key record of the
- *    person's own storage when the account has one (ownStorageRecord.ts).
- * 2. `newChangePhrase`: the new phrase, 12 or 24 words, which the wizard
- *    shows and checks before anything else happens.
- * 3. `prepareChange`: every value the server needs, built in memory: the new
- *    keys, the key ring (every earlier epoch's sync, local and inbox key,
- *    sealed under the new sync key), the whole new settings blob built from
- *    the server row (the new PIN wrap in it, no browser keys), the key
- *    record sealed again under the new key, the new
- *    sign-in password; and every door of this device for the new phrase,
- *    proven to open (the PIN wrap with the PIN typed fresh, the biometric
- *    record). Nothing is stored.
- * 4. `sendChange`: a fresh 2FA code from a kept factor when 2FA is on, the
- *    nonce, the two signatures, the handover record (phase `sent`), the
- *    change. A refusal drops the record. No answer asks `resolve` for the new
- *    key: `current` means the change landed, `unknown` that it did not, and
- *    no answer keeps the record for the next try.
- * 5. `commitLocalDoors`: after the answer, the PIN wrap and the biometric
- *    record of the new phrase become this device's (record phase
- *    `committed`). auth.tsx runs it inside the sequence of 6.6 (end the live
- *    sign-in, commit, announce the sign-out to older tabs, sign in with the
- *    new phrase) and drops the record once that sign-in went live.
- *
- * The handover record lives where the phrase does (trust-aware storage),
- * demo-bucketed. It never holds a
- * phrase in the clear: without an armed app lock it holds the new phrase
- * under this device's wrap key (phraseAtRest.ts); under an armed lock only
- * inside the prepared PIN wrap and biometric record, so the phrase is not at
- * rest. `finishPendingPhraseChange` reads it at boot (with the envelope) and
- * at the lock screen (with the PIN).
- *
- * No screen reaches any of this before the wizard (step 7), and the server
- * refuses every account outside its allowlist (migration 0122).
- * Spec: docs/internal/plans/phrase-change.md (section 5, 6.1, 6.5, 6.6)
+ * The phrase change on the device that makes it, and the handover record that
+ * finishes one a crash or reload interrupted. The record never holds a phrase
+ * in the clear (wrap key, or PIN wrap and biometric record under the lock).
  */
 import {
   bytesToBase64,
@@ -113,8 +74,7 @@ export type ChangeState = {
   /** Browsers and the CLI: these disconnect, with no choice. */
   connections: ChangeConnection[];
   /** The sign-in passkeys that still sign in: the change retires every one
-   *  (P16), and the summary says so. 0 when the server gave no answer.
-   *  Spec: docs/contrib/passkeys.md (4.3) */
+   *  (P16), and the summary says so. 0 when the server gave no answer. */
   signInPasskeys: number;
   /** `fromCache`: the row did not open, and `plain` is this device's cache
    *  (readSettingsRowForChange); the change then replaces the row. */
@@ -139,7 +99,7 @@ export type PreparedChange = {
   settingsNonce: string;
   observedSettingsNonce: string | null;
   /** The person's retry after `phrase_change_settings_moved`: the server
-   *  replaces the settings row whatever its nonce (signed, #181 item 1). */
+   *  replaces the settings row whatever its nonce (signed). */
   replaceSettings: boolean;
   /** The key record sealed under the new key, and the nonce of the row read;
    *  null for an account without one, which then sends nothing of it. */
@@ -277,17 +237,10 @@ function wrapOf(plain: Record<string, unknown> | null): PinWrapBlob | null {
 }
 
 /**
- * Build the change in memory. `pin` is the PIN or passcode typed fresh in
- * this flow (never one a gate remembered), needed when the account holds a
- * PIN wrap. `biometric` carries the two strings the native prompt shows,
- * needed when this device holds a biometric record. Throws PhraseChangeError:
- * `phrase_invalid`, `pin_required`, `pin_wrong`, `pin_locked` (the shared
- * PIN lockout runs), `biometric_required` (the
- * fingerprint is the only door, and its prompt was declined),
- * `biometric_cannot_bind` (the fingerprint is the only door, and it is a
- * presence gate that cannot become bound: a PIN or passcode first, #842),
- * `key_ring_incomplete` (this device lacks an earlier epoch's keys, so the
- * next ring would lose them).
+ * Builds the change in memory. `pin` is typed fresh in this flow (never one a
+ * gate remembered), `biometric` carries the native prompt's strings. Throws
+ * PhraseChangeError, among others `biometric_cannot_bind` (the fingerprint is the
+ * only door and cannot be bound) and `key_ring_incomplete` (earlier keys are missing).
  */
 export async function prepareChange(
   actor: ChangeActor,
@@ -379,7 +332,7 @@ export async function prepareChange(
       rowPlain['#settingsObject'] = { nonce: so.nonce, epoch: so.epoch };
       sealed = encryptJson(rowPlain, newSyncKey);
     } else {
-      const objPlain: Record<string, unknown> = { ...(so.plain ?? {}) };
+      const objPlain: Record<string, unknown> = { ...so.plain };
       for (const field of PIN_GROUP_FIELDS) delete objPlain[field];
       delete objPlain['#settingsObject'];
       objPlain.extensionKeys = {};
@@ -394,7 +347,7 @@ export async function prepareChange(
       settingsObject = { ciphertext: objSealed.ciphertext, nonce: objNonce, observedNonce: so.nonce };
     }
   } else {
-    const plain: Record<string, unknown> = { ...(state.settings.plain ?? {}) };
+    const plain: Record<string, unknown> = { ...state.settings.plain };
     const serverRev = typeof plain.settingsRev === 'number' && Number.isFinite(plain.settingsRev) ? Math.floor(plain.settingsRev) : 0;
     if (pinWrap) for (const field of PIN_WRAP_FIELDS) plain[field] = pinWrap[field];
     plain.extensionKeys = {};
@@ -417,7 +370,7 @@ export async function prepareChange(
       : ({ ok: false, reason: 'user_cancelled', message: '' } as const);
     if (made.ok) biometric = made.prepared;
     // A presence gate that cannot become bound gets no record for the new
-    // phrase (#842): with a PIN it goes after the change, and as the only
+    // phrase: with a PIN it goes after the change, and as the only
     // door the change waits for a PIN or passcode.
     else if (onlyDoor) throw new PhraseChangeError(made.reason === 'cannot_bind' ? 'biometric_cannot_bind' : 'biometric_required');
     else biometric = 'remove';
@@ -437,7 +390,7 @@ export async function prepareChange(
     observedSettingsNonce: state.settings.nonce,
     // A row that did not open is replaced by the blob built from this
     // device's cache: guarding on its nonce would only meet a session that
-    // writes it again (beta #201 item 4).
+    // writes it again.
     replaceSettings: input.replaceSettings === true || state.settings.fromCache === true,
     storage,
     ...(settingsObject ? { settingsObject } : {}),
@@ -498,7 +451,7 @@ function payloadOf(prepared: PreparedChange, keep: KeepList) {
 /**
  * The digest the nonce is bound to and both keys sign: the same array, in
  * the same order, as `bodyDigest` in the edge function. An array has no key
- * order to drift. Pinned by tests/rotatePhraseEdge.test.ts.
+ * order to drift.
  */
 export async function rotateBodyDigest(p: Omit<RotatePayload, 'replaceSettings'> & { replaceSettings?: boolean }): Promise<string> {
   const fields = [
@@ -765,7 +718,6 @@ type Handover = {
 // minutes from issue (account_nonces) and is spent only by the commit, and
 // the transaction's lock waits are bounded (lock_timeout 10s, migration 0122),
 // so ten minutes after the send a `resolve` of `unknown` is final.
-// Spec: docs/internal/plans/phrase-change.md (6.6)
 const SETTLE_MS = 10 * 60_000;
 
 function readHandover(): Handover | null {
@@ -790,14 +742,10 @@ function putHandover(rec: Handover): void {
 async function writeHandover(prepared: PreparedChange): Promise<void> {
   const phrase = E().appLockArmed() ? null : await E().sealPhraseForDevice(prepared.newPhrase);
   if (!E().appLockArmed() && phrase === null) throw new PhraseChangeError('handover_unavailable');
-  // The record's PIN wrap holds the new phrase under the PIN: in the apps it
-  // is sealed under the device key like the lock's own copy, so this copy
-  // gives a search nothing without the device's key store.
-  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-1)
-  // A device that keeps no lock copy of the wrap (its lock off, the phrase at
-  // rest) writes none here either: the record's envelope finishes the change,
-  // and a copy under the PIN would give its files a PIN to search.
-  // Spec: docs/internal/plans/derived-keys-design.md (section 5.4, stage 2)
+  // The record's PIN wrap is sealed under the device key in the apps, so its
+  // files give a search nothing without the key store.
+  // A device with no lock copy of the wrap (lock off, phrase at rest) writes
+  // none here either: the envelope finishes it, and a PIN copy aids a search.
   const pinWrap = prepared.localPinWrap ? await sealedHandoverWrap(prepared.pinWrap) : null;
   try {
     putHandover({
@@ -856,14 +804,10 @@ export function discardPendingPhraseChange(): void {
 }
 
 /**
- * Finish a change this device sent and did not finish: a crash, a closed tab
- * or a reload between the server's answer and the new phrase's sign-in.
- * The new phrase comes from the record's envelope (no armed lock) or from
- * the record's PIN wrap opened with `pin` (the lock screen). A change that
- * landed gets its doors committed, once; at boot the stored phrase becomes
- * the new one. Answers the new phrase, or null: no record, a record of
- * another account or of a change that did not land (both dropped), or no
- * answer from the server (kept for the next start).
+ * Finishes a change sent and not finished (crash, closed tab or reload): the
+ * new phrase comes from the record's envelope or its PIN wrap opened with `pin`.
+ * A landed change gets its doors committed, once. Null: no record, another
+ * account's or unlanded record (both dropped), or no answer (kept).
  */
 export async function finishPendingPhraseChange(
   /** The app's client; null asks through the one auth.tsx registered (identity.ts). */
@@ -921,7 +865,6 @@ export async function finishPendingPhraseChange(
   privateKey.fill(0);
   // The change landed: the new phrase signs for the account, and this device
   // keeps that, so an armed lock knows it offline before any sign-in.
-  // Spec: docs/internal/plans/phrase-change.md (4.6)
   await bindNewPhrase(phrase, { accountId: rec.account, signingPubkey: rec.signingPubkey, epoch: rec.toEpoch });
   if (opts.writeStoredPhrase && rec.phrase) {
     try {

@@ -32,22 +32,10 @@ type Props = {
 };
 
 /**
- * Floating find-and-replace bar, the Pro twin of FindBar. Same shell, same
- * slot, same search plugin; the first row is the find bar plus a match-case
- * toggle, the second row holds the replacement and the two replace buttons.
- * Enter in the search row steps to the next match, Enter in the replace row
- * replaces the current one. The parent gates the bar on Pro before it ever
- * mounts, so nothing in here checks.
- *
- * Below the `sm` breakpoint the bar spans the pane instead of hugging the
- * end edge: two rows of input and buttons do not fit in the width the find
- * bar gets away with. `min-w-0` on the bar is load-bearing there: a flex
- * item's minimum width defaults to its content's intrinsic width, and two
- * text inputs are wider than a phone, so without it the bar refused to
- * shrink and hung 28px past the pane's start edge.
- *
- * Esc deliberately does not close it, for the reason FindBar documents:
- * the shortcut that opened it closes it, and the X is the mouse path.
+ * Find-and-replace bar, the Pro twin of FindBar; the parent gates it on Pro,
+ * so nothing here checks. Below `sm` it spans the pane, and `min-w-0` is
+ * load-bearing there: two text inputs are wider than a phone and the bar
+ * would hang past the pane's start edge. Esc does not close it (see FindBar).
  */
 export function ReplaceBar({ editor, focusTick, startQuery, onSwap, swapPro = false, onClose }: Props) {
   const { t } = useTranslation('editor');

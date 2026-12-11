@@ -1,9 +1,7 @@
 /**
  * Lazy-loaded Canvas exporter (`.json`, `.md`, `.svg`, `.png`).
- * Never imports `@xyflow/react`; uses pure vector SVG generation (`./svg`)
- * plus `computeImageExportDpr` for crisp Chromium & WebKit PNG rasterization.
+ * Never imports `@xyflow/react`; uses pure vector SVG generation (`./svg`).
  *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3.1 / 5.2)
  */
 import { detectPlatform } from '../devices';
 import { computeImageExportDpr } from '../exportImage';

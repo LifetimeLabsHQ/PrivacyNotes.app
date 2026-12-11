@@ -34,7 +34,6 @@ const WRITING_GREEN = '#10b981';
  * The Writing tab: how much, when and what a person writes. Tiles that
  * follow the range, two facts for fun, words per day, the writing year,
  * weekday by hour, top tags, note lengths, the longest notes, milestones.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
  */
 export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeenAt }: {
   notes: LocalNote[];
@@ -75,7 +74,8 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
   const words = sumWords(from, today);
   const wordsBefore = sumWords(prevFrom, addDays(from, -1));
 
-  const live = useMemo(() => notes.filter((n) => n.deleted === 0 && n.trashed === 0 && !isNoteLocked(n)), [notes, isNoteLocked]);
+  // Templates stay out, as in stats.ts, so the tags used never outnumber the tags.
+  const live = useMemo(() => notes.filter((n) => n.deleted === 0 && n.trashed === 0 && n.type !== 'template' && !isNoteLocked(n)), [notes, isNoteLocked]);
   const dayOf = (iso: string) => toLocalIso(new Date(iso));
   // A day with writing is a day the ledger saw an edit or a new note; the heatmap keeps only each note's first and last day.
   const ledgerActive = useMemo(() => new Set((ledger ?? []).filter((r) => r.edits + r.creates > 0).map((r) => r.date)), [ledger]);
@@ -107,7 +107,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
     return w > 0 && (!best || w > best.w) ? { d, w } : best;
   }, null), [days, wordsByDay]);
   const bestWeekday = useMemo(() => {
-    const sums = new Array<number>(7).fill(0);
+    const sums = Array.from({ length: 7 }, () => 0);
     for (const d of days) sums[new Date(`${d}T12:00:00`).getDay()]! += wordsByDay.get(d) ?? 0;
     const max = Math.max(...sums);
     return max > 0 ? sums.indexOf(max) : null;
@@ -115,7 +115,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
 
   // Weekday by hour of the edits, from the ledger, Monday first.
   const punch = useMemo(() => {
-    const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+    const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
     for (const r of ledger ?? []) {
       if (r.date < from) continue;
       const wd = (new Date(`${r.date}T12:00:00`).getDay() + 6) % 7;

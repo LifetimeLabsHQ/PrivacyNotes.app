@@ -1,14 +1,7 @@
 /**
  * Callout keywords and colors, with no icons, so the export renderer
- * (markdownRender.ts) reads the same table as the editor without pulling in
- * the icon set. calloutTypes.ts adds the icons and the picker order.
- *
- * Colors reuse the editor's text-color palette (editorColors.ts) so callouts
- * and text color share one legible-on-light-and-dark set of hues. The plain
- * types (Fold, Box, Panel) have no color: they draw in the text color, and
- * the caret is their only control.
- *
- * Spec: docs/contrib/callouts.md (the type table)
+ * (markdownRender.ts) reads the same table as the editor. Colors reuse the
+ * editor's palette (editorColors.ts); the plain types (Fold, Box, Panel) have none.
  */
 
 export type CalloutType =
@@ -200,12 +193,9 @@ export function calloutColorOf(type: CalloutType, meta: string | null | undefine
 }
 
 /**
- * Keyword -> canonical type. Covers Obsidian's aliases, GitHub's five alerts
- * (matched case-insensitively), and the few extra keywords other editors
- * write. Anything unknown falls back to `info` (a neutral box) rather than
- * being dropped; the node keeps the keyword itself, so it saves back as
- * written.
- * Spec: docs/contrib/callouts.md (import alias map)
+ * Keyword -> canonical type: Obsidian's aliases, GitHub's five alerts (matched
+ * case-insensitively) and a few other editors' keywords. Anything unknown falls
+ * back to `info`; the node keeps the keyword, so it saves back as written.
  */
 const CALLOUT_ALIASES: Record<string, CalloutType> = {
   fold: 'fold',

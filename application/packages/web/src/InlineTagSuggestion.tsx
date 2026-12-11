@@ -1,12 +1,8 @@
 /**
- * In-editor `#` inline-tag autocomplete popup.
- *
- * Typing `#` at block start or after whitespace opens the same tag dropdown
- * used by the top tag bar (`TagSuggestionMenu`), positioned at the caret via
- * `placeAtCaret`. Choosing a tag inserts `#tag ` as plain text.
- *
- * Stays out of the way of Markdown headings (`# `, `## `), code blocks, inline
- * code, links, unclosed `[[` note-links, and numeric tokens (`#1`, `#2026`).
+ * In-editor `#` tag autocomplete, opened by `#` at block start or after
+ * whitespace. Stays out of the way of Markdown headings (`# `, `## `), code
+ * blocks, inline code, links, unclosed `[[` note-links, and numeric tokens
+ * (`#1`, `#2026`).
  */
 import { Extension, type Editor } from '@tiptap/core';
 import { ReactRenderer } from '@tiptap/react';
@@ -175,7 +171,7 @@ export function allowInlineTagSuggestion(
   const blockStart = $from.start();
   const before = state.doc.textBetween(blockStart, range.from, '\0', '\0');
   // Must sit at start of block or right after whitespace, `(` or `[`.
-  if (before.length > 0 && !/[\s(\[]$/.test(before)) return false;
+  if (before.length > 0 && !/[\s([]$/.test(before)) return false;
   // Never trigger inside an unclosed `[[` note-link (where `[[#` lists headings).
   const lastOpen = before.lastIndexOf('[[');
   if (lastOpen !== -1 && before.indexOf(']]', lastOpen + 2) === -1) return false;

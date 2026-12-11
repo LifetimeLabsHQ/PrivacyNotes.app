@@ -14,11 +14,9 @@ import { PanelQuestion, chipClass } from './panelUI';
 const STARTER_FACTORS = ['work', 'family', 'travel', 'holiday', 'deadline', 'celebration', 'badWeather', 'sick', 'hangover', 'period', 'jetLag', 'allergies'] as const;
 
 /**
- * The parts of a day, from the person's own list: "family", "work",
- * "travel". A chip is on or off. The list itself is kept in one place, the
- * Factors tab of the tracker setup: the gear link opens it, as the Habits
- * pill's link opens its questions, so the panel stays a row of chips.
- * Spec: docs/internal/issues/0439.md (Spec), docs/internal/plans/mood-tracking-landscape.md (proposal 4)
+ * The parts of a day, from the person's own list ("family", "work"). A chip
+ * is on or off. The list is kept in the Factors tab of the tracker setup,
+ * which the gear link opens, so the panel stays a row of chips.
  */
 export function FactorsPill({
   value,

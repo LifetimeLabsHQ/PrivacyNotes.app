@@ -1,23 +1,9 @@
-/**
- * Standalone settings backup and restore (GitHub #1070).
- *
- * Unlike a full vault backup (which merges content-linked setup additively),
- * a settings backup snapshots both synced account customization and
- * device-local preferences into a portable plain JSON file and OVERWRITES
- * them on restore so users can freely experiment and roll back anytime.
- *
- * Security boundaries:
- *   - Never exports PIN hashes/wraps, biometric/app-lock settings, extension
- *     keys, dead-man's-switch flags, private calendar feed URLs, or section
- *     lock lists (`protectedViews`).
- *   - Never exports account bookkeeping (`settingsRev`, `foldersDeleted`,
- *     milestones, counters) or content/item-id structures (`folders`,
- *     `pinnedTabs`, `agentFolder`, medications, custom trackers, factors).
- *   - Treats imported JSON as untrusted: enforces a byte limit, validates
- *     every key through the canonical `hydrateKnownSettings` and device-axis
- *     validators, strips unknown keys, and enforces Pro theme gating on free
- *     accounts.
- */
+// Settings backup: a plain JSON snapshot of account and device preferences
+// that a restore OVERWRITES. Never exports PIN hashes/wraps, app-lock or
+// biometric settings, extension keys, dead-man's-switch flags, feed URLs,
+// section lock lists, bookkeeping or item-id structures. Imported JSON is
+// untrusted: size limit, every key validated, unknown keys dropped, Pro
+// themes gated on free accounts.
 import i18n, { SUPPORTED_LOCALES } from './i18n';
 import { isDemoMode } from './demo';
 import { isRecord } from './isRecord';
@@ -98,7 +84,7 @@ export function settingsFitSyncedRow(next: UserSettings): boolean {
 }
 
 /** Synced `UserSettings` scalar/object preference keys carried and overwritten
- *  on restore. `tests/settingsBackupInventory.test.ts` holds every key of
+ *  on restore. A test holds every key of
  *  `UserSettings` to this inventory. */
 export const SETTINGS_BACKUP_ACCOUNT_SCALARS = [
   'listPrefs',
@@ -114,6 +100,7 @@ export const SETTINGS_BACKUP_ACCOUNT_SCALARS = [
   'linkSuggestions',
   'confirmTrash',
   'confirmArchive',
+  'confirmLeakCheck',
   'spaces',
   'autoDeleteTrashDays',
   'colorTheme',
@@ -131,6 +118,7 @@ export const SETTINGS_BACKUP_ACCOUNT_SCALARS = [
   'journalTitleFormat',
   'journalTitleSuffix',
   'journalTitlePattern',
+  'dateTitleTypes',
   'dateOrder',
   'clock',
   'weekStart',
@@ -180,7 +168,7 @@ export const SETTINGS_BACKUP_TRACKER_PREFS = [
 ] as const satisfies readonly (keyof TrackerSettings)[];
 
 /** Every `privacynotes.*` device storage key carried by `snapshotDeviceSettings`
- *  and `applyDeviceSettingsBackup`. `tests/settingsBackupInventory.test.ts`
+ *  and `applyDeviceSettingsBackup`.
  *  scans `packages/web/src/` so any new `privacynotes.*` storage key fails
  *  until classified here or explicitly excluded. */
 export const SETTINGS_BACKUP_DEVICE_STORAGE_KEYS = [
@@ -429,13 +417,13 @@ function detectGroups(
     'viewMode' in device
     || 'openInTabs' in device
     || 'reopenLastOpen' in device
-    || hasAny(['viewMode', 'listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'spaceSlots', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'confirmTrash', 'confirmArchive', 'autoDeleteTrashDays'])
+    || hasAny(['viewMode', 'listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'spaceSlots', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'autoDeleteTrashDays'])
   ) {
     groups.push('layout');
   }
   if ('formatBar' in account) groups.push('toolbar');
   if ('dashboard' in account) groups.push('home');
-  if (hasAny(['dateOrder', 'clock', 'weekStart', 'measurementUnits', 'journalTitleFormat', 'journalTitleSuffix', 'journalTitlePattern', 'calendar'])
+  if (hasAny(['dateOrder', 'clock', 'weekStart', 'measurementUnits', 'journalTitleFormat', 'journalTitleSuffix', 'journalTitlePattern', 'dateTitleTypes', 'calendar'])
     || 'journalCalendarShown' in device
     || 'journalCalendarMood' in device
     || 'calendarHiddenKinds' in device
@@ -676,7 +664,7 @@ export async function applyDeviceSettingsBackup(
   const d = parsed.device;
   if (isRecord(d.theme)) {
     // A file may not turn Website icons on in a local-only vault whose icons
-    // are off (#862 default): the lookups would leave the device unasked.
+    // are off: the lookups would leave the device unasked.
     const keepIconsOff = isLocalTruthOnly() && !getFavicons();
     applyThemeSettingsSnapshot(d.theme, opts.allowProThemes);
     if (keepIconsOff) setFavicons(false);
@@ -740,7 +728,7 @@ export async function applyDeviceSettingsBackup(
   }
 }
 
-/** Which preferences "Reset all settings" reverts (GitHub #1091):
+/** Which preferences "Reset all settings" reverts:
  *  - `'device'`: every device-local preference on this install only.
  *  - `'all'`: this device plus synced account preferences across all devices. */
 export type SettingsResetScope = 'device' | 'all';
@@ -783,7 +771,7 @@ export function resetAccountSettings(prev: UserSettings): UserSettings {
  *  PIN/biometric/app-lock state, sync cursors, or automatic backup config. */
 export function resetDeviceSettings(): void {
   resetAppearance();
-  // Local-only vaults default Website icons to off (#862).
+  // Local-only vaults default Website icons to off.
   if (isLocalTruthOnly()) setFavicons(false);
   restoreQuickThemes('light', LIGHT_THEMES.slice(0, QUICK_THEMES_MAX));
   restoreQuickThemes('dark', DARK_THEMES.slice(0, QUICK_THEMES_MAX));

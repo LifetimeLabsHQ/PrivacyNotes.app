@@ -33,6 +33,7 @@ import type { usePaneActions } from './usePaneActions';
 import type { useCornerPills } from './useCornerPills';
 import type { TFunction } from 'i18next';
 import type { FormatBarContextValue } from '../../formatBarContext';
+import type { SelectionCounts } from '../../wordCountUtils';
 
 // Split view loads on demand, off the boot path.
 const SourcePreviewPane = lazy(() => import('../../SourcePreviewPane').then((m) => ({ default: m.SourcePreviewPane })));
@@ -54,7 +55,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     'scrollPage' | 'setScroller' | 'split' | 'noteSpellOff' | 'toggleEditorMode' | 'sourceControls' | 'lineNumbers' | 'paneEl' |
     'previewFirst' | 'canSwitchEditorMode' | 'formattedControls'
   >
-  & Pick<NoteEditorPaneProps['layout'], 'footerVisible' | 'isMobile' | 'mobileEditing' | 'noteJump'>
+  & Pick<NoteEditorPaneProps['layout'], 'footerVisible' | 'barOver' | 'isMobile' | 'mobileEditing' | 'noteJump'>
   & Pick<ReturnType<typeof useTagRow>,
     'tagRowShown' | 'tagRowRef' | 'folderChip' | 'locationOpenFor' | 'setLocationOpenFor' | 'touchHistoryInRow' | 'photoPlaceOffer' |
     'setPhotoPlaceOffer' | 'handlePhotoGps'
@@ -86,10 +87,11 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     showStatusBar: boolean;
     statusBarRow: ReactNode;
     barRow: ReactNode;
+    onSelectionChange: (selection: SelectionCounts | null) => void;
   }) {
   const {
     inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement, setScroller,
-    pinStatusBar, footerVisible, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts, handleTagsChange,
+    pinStatusBar, footerVisible, barOver, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts, handleTagsChange,
     handleSelectTag, focusBody, isTemplate, suggestChipsFor, folderChip, locationOpenFor, setLocationOpenFor, handleTrackersPatch,
     onOpenGraph, auth, traits, touchHistoryInRow, t, isMobile, handleHistory, zenMode, view, photoPlaceOffer, setPhotoPlaceOffer,
     schedule, mobileEditing, session, openScheduleAt, setShowUpgrade, handleTrackersChange, userSettings, mutateSettings,
@@ -97,7 +99,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar, toolbarVisible, toggleEditorMode, barPosition, barSlot, props,
     sourceControls, lineNumbers, paneEl, previewFirst, findPill, connections, editorRef, handlePhotoGps, setEditorFocused,
     setCursorNoteId, handleTitleChange, bodyControls, canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow,
-    barRow,
+    barRow, onSelectionChange,
   } = args;
   return (
     <>
@@ -139,7 +141,10 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
       className={`flex-1 overflow-y-auto overflow-x-hidden select-none ${
         inFullScreen
           ? 'pn-fullscreen-note py-12 sm:py-16'
-          : `pt-0 ${pinStatusBar ? 'pb-0' : footerVisible ? 'pb-2' : 'pb-[max(0.5rem,var(--pn-safe-bottom))]'}`
+          // Under the floating phone bar the column keeps room for the bar at
+          // its end whether the bar is on screen or away, so the bar never
+          // changes its height (ui-patterns.md section 137).
+          : `pt-0 ${pinStatusBar ? 'pb-0' : barOver ? 'pb-[calc(0.5rem+var(--pn-phone-bar-h,3.5rem))]' : footerVisible ? 'pb-2' : 'pb-[max(0.5rem,var(--pn-safe-bottom))]'}`
       }`}
     >
       {/* Tags + tracker pills + week-in-review scroll with the
@@ -193,14 +198,11 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
           )}
           readOnly={selected.locked === 1}
           trailing={touchHistoryInRow ? (
-            // Undo and redo are for the devices with no keyboard to
-            // press, and only where this note shows no format bar to
-            // carry them (barHasHistory). On a pointer device Ctrl+Z and
-            // Ctrl+Shift+Z do the same job without spending a place in
-            // the row. They go through editorRef; in the Markdown view
-            // they fall through to the textarea's own history
-            // (handleHistory in NotesView.tsx).
-            // Spec: docs/internal/design-decisions.md (share holds the header)
+            // Undo and redo are for devices with no keyboard, and only where
+            // this note shows no format bar (barHasHistory); pointer devices
+            // use Ctrl+Z. They go through editorRef; in the Markdown view they
+            // fall through to the textarea's own history (handleHistory in
+            // NotesView.tsx).
             <div className="ml-auto flex items-center gap-0.5 shrink-0">
               <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
                 <button
@@ -315,6 +317,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             value={selected.body}
             noSpellcheck={noteSpellOff}
             onChange={session.onChange}
+            onSelectionChange={onSelectionChange}
             readOnly={view === 'trash' || readOnlyText}
             search={sourceSearch}
             toolbar={(zenMode ? zenToolbar : toolbarVisible) ? {
@@ -347,6 +350,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
                 }}
             onPhotoGps={isTemplate ? undefined : handlePhotoGps}
             onChange={session.onChange}
+            onSelectionChange={onSelectionChange}
             readOnly={inFullScreen || view === 'trash' || readOnlyText}
             onFocusChange={(focused) => {
               setEditorFocused(focused);
@@ -390,7 +394,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
               });
             } : undefined}
             // Read-only, Archived and Unlocked share the notice row, each
-            // when it applies (#712, #723); none shows in the Trash.
+            // when it applies; none shows in the Trash.
             notice={states.length ? <NoteStateRow states={states} place="editor" {...stateActions} /> : undefined}
           />
         )}
@@ -402,8 +406,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             Hidden in zen mode: it is metadata plus a control, and
             zen already drops the app footer (and with it the global
             word count), the tag row and the header actions. Exit zen
-            to reach the mode toggle again.
-            Spec: docs/internal/specs/editor-mode-toggle.md */}
+            to reach the mode toggle again. */}
         {/* The jump a long note offers, on screens with the desktop footer:
             the pill of find and the outline, on the same right edge as they
             are (the text's), in a zero-height sticky strip at the column's
@@ -431,7 +434,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
         )}
         {showStatusBar && !pinStatusBar && (
           // A quiet hairline separates the counts row from the note body so
-          // the two never blend on short screens (GitHub #1031). The spacer
+          // the two never blend on short screens. The spacer
           // above guarantees breathing room after the last paragraph while
           // still pushing the row to the bottom on short notes.
           <>

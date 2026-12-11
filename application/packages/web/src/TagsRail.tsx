@@ -59,8 +59,7 @@ export interface TagsRailProps {
   onJump: () => void;
 
   /** The space switch, and the root folder move while spaces are on. A free
-   *  account gets the switch alone, as the upgrade door.
-   *  Spec: docs/internal/specs/spaces.md */
+   *  account gets the switch alone, as the upgrade door. */
   spaces?: {
     active: SpaceView;
     onChange: (view: SpaceView) => void;
@@ -88,8 +87,7 @@ export interface TagsRailProps {
   /** Item count per pillar row, looked up by view. An absent entry draws no
    *  count at all, which is not the same as a zero: the Markdown pillar scans
    *  nothing until a folder is chosen, and a "0" there would read as an empty
-   *  folder rather than an unconfigured one.
-   *  Spec: docs/internal/specs/start-view.md (one counts object) */
+   *  folder rather than an unconfigured one. */
   viewCounts: Partial<Record<View, number>>;
   trashedCount: number;
 
@@ -107,10 +105,10 @@ export interface TagsRailProps {
   /** Owned by NotesView, because switching off the OPEN view also leaves it -
    *  a decision the rail cannot make on its own. Shared with the Appearance
    *  table so the two surfaces cannot drift.
-   *  Spec: docs/internal/specs/sidebar-views.md (moves the user to All first, so the row leaves at once) */
+   *  Moves the user to All first, so the row leaves at once. */
   onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   /** Section lock: each row's state, "Lock now", and the row menu. Owned by
-   *  NotesView, which holds the gate. Spec: docs/internal/specs/section-lock.md (section 4) */
+   *  NotesView, which holds the gate. */
   sectionLock: SectionLockControls;
 
   // Mobile tab index
@@ -204,7 +202,6 @@ export function TagsRail(props: TagsRailProps) {
   // The two sidebar option menus: the eye beside the Content caption (which
   // rows the rail draws) and the funnel in the All row (which item types the
   // All list holds). One at a time - opening either closes the other.
-  // Spec: docs/internal/specs/sidebar-views.md
   const [viewsMenuOpen, setViewsMenuOpen] = useState(false);
   const [allMenuOpen, setAllMenuOpen] = useState(false);
   const viewsMenuBtnRef = useRef<HTMLButtonElement>(null);
@@ -225,7 +222,7 @@ export function TagsRail(props: TagsRailProps) {
   // no row, like Pinned and Archive, unless it is the open view.
   // Section lock: a protected row shows a lock where its count was. An open
   // one draws "Lock now" as a sibling button over that slot, because a button
-  // inside the row's button is invalid. Spec: docs/internal/specs/section-lock.md (section 4)
+  // inside the row's button is invalid.
   const lockSlot = (key: View, normal: React.ReactNode) => {
     const lock = sectionLock.stateOf(key);
     if (lock === 'shut') {
@@ -367,8 +364,7 @@ export function TagsRail(props: TagsRailProps) {
           header carries Ninja (ListNav) and the phone bar carries New, so the
           drawer repeats neither. New is the open list's own button, moved
           here through NewButtonDock, so it does in every section what it did
-          in the list header; SideNewFallback stands in where a view has none.
-          Spec: docs/internal/specs/keyboard-shortcuts.md (decision D15), docs/internal/design/ui-patterns.md section 215 */}
+          in the list header; SideNewFallback stands in where a view has none. */}
       <div className="pn-side-actions hidden lg:flex items-center gap-1.5 shrink-0 px-3 pt-3">
         {/* Ninja is as wide as its mark and its key, no wider, so New beside
             it has room for its word in every language (the longest today is
@@ -399,7 +395,7 @@ export function TagsRail(props: TagsRailProps) {
           Markdown row inside opens its tip upwards). Inside the box the tip
           survived while the list was long and was cut the moment the list
           folded, because the box then shrank to the caption itself (reported
-          2026-08-22). Spec: docs/internal/specs/sidebar-views.md */}
+          2026-08-22). */}
       <div
         ref={contentSectionRef}
         className={`min-h-0 flex flex-col py-3 ${keyboardUp ? 'hidden' : ''} ${markdownRail ? 'shrink border-b border-divider' : split.folded ? 'flex-1' : `shrink${splitActive && split.height === null ? ' max-h-[54%]' : ''}`}`}
@@ -409,8 +405,7 @@ export function TagsRail(props: TagsRailProps) {
         {/* Caption and eye are SIBLINGS. The caption is a button (it folds the
             list) and a button cannot contain another one. The eye sits outside
             the fold below, so the one control that brings a hidden row back
-            never disappears together with the rows.
-            Spec: docs/internal/specs/sidebar-views.md */}
+            never disappears together with the rows. */}
         <HoverLabel label={t('tagsRail.sidebarOptions')} position="below-end" disabled={viewsMenuOpen} className="w-full flex items-center gap-1 px-2 mb-1">
           <button
             type="button"
@@ -453,8 +448,7 @@ export function TagsRail(props: TagsRailProps) {
         <div ref={viewsListRef} className="min-h-0 overflow-y-auto px-3">
         {/* Source of truth for creatable-pillar ORDER. The two "New" menus
             (NotesView.tsx allNewOptions + contextMenus.tsx buildGlobalMenu) MUST
-            list types in this same order. Reorder all three together, never one.
-            Spec: docs/internal/design/ui-patterns.md section 45 (New-menu order invariant) */}
+            list types in this same order. Reorder all three together, never one. */}
         {viewRows(t).map((r) => {
           if (r.key !== 'home' && !showRow(r.key)) return null;
           if (hiddenAtZero(r.key, viewCounts[r.key], view)) return null;
@@ -658,8 +652,7 @@ export function TagsRail(props: TagsRailProps) {
 
       {/* The footer row of icons. From lg up the desktop footer draws it
           under the sidebar, so this copy shows only in the phone drawer and
-          in a window too short for that footer (pn-sb-foot in index.css).
-          Spec: docs/internal/design/ui-patterns.md section 46 */}
+          in a window too short for that footer (pn-sb-foot in index.css). */}
       <div className="pn-sb-foot shrink-0 border-t border-divider">
         {footer}
       </div>

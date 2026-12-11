@@ -21,7 +21,6 @@ export function tabDedupeKey(url: string): string {
 
 /** How long a fill click is ignored after the window's page changed, so a
  *  click aimed at the old list never fills the new one. */
-// Spec: docs/internal/plans/click-to-fill.md (section 6, the tab)
 export const PAGE_SWAP_SETTLE_MS = 500;
 
 /** The site the window now names when its tab moved from `shown` to `next`:
@@ -60,7 +59,7 @@ export async function activeTab(): Promise<Browser.tabs.Tab | undefined> {
   return tab;
 }
 
-/** One entry in the Save tabs checklist (#998). Identical URLs open twice in
+/** One entry in the Save tabs checklist. Identical URLs open twice in
  *  the same window collapse into one entry while keeping every non-pinned tab
  *  id so "Close saved tabs" closes every copy safely. */
 interface WindowTabItem {
@@ -93,7 +92,7 @@ export interface RawWindowTab {
   windowId?: number;
 }
 
-/** Pure tab-list normalizer for Save tabs (#998): filters to clippable http(s)
+/** Pure tab-list normalizer for Save tabs: filters to clippable http(s)
  *  tabs, optionally narrows to highlighted tabs when 2+ are selected, and
  *  collapses duplicate URLs open in the same window. */
 export function collapseWindowTabs(
@@ -150,7 +149,20 @@ export async function listWindowTabs(onlyHighlighted = false): Promise<WindowTab
   let rawTabs = await browser.tabs.query({ currentWindow: true });
   if (!rawTabs.some((t) => clippable(t.url))) {
     const fallback = await browser.tabs.query({ lastFocusedWindow: true });
-    if (fallback.some((t) => clippable(t.url))) rawTabs = fallback;
+    if (fallback.some((t) => clippable(t.url))) {
+      rawTabs = fallback;
+    } else {
+      // Standalone popup windows (`?window=1`) are both currentWindow and
+      // lastFocusedWindow; pick the most recently used normal browser window.
+      const normal = await browser.tabs.query({ windowType: 'normal' }).catch(() => []);
+      const web = normal
+        .filter((t) => clippable(t.url) && typeof t.windowId === 'number')
+        .sort((a, b) => ((b as { lastAccessed?: number }).lastAccessed ?? 0) - ((a as { lastAccessed?: number }).lastAccessed ?? 0));
+      const targetWin = web[0]?.windowId;
+      if (targetWin !== undefined) {
+        rawTabs = normal.filter((t) => t.windowId === targetWin);
+      }
+    }
   }
   const windowId = rawTabs.find((t) => typeof t.windowId === 'number')?.windowId ?? null;
   const groupTitles = new Map<number, string>();

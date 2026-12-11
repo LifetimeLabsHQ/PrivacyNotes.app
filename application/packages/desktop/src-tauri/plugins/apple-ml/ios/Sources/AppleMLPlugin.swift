@@ -55,9 +55,8 @@ class AppleMLPlugin: Plugin, VNDocumentCameraViewControllerDelegate {
   private var scanQuality: CGFloat = 0.85
 
   /// The plugin manager's view controller stays empty in this app (measured
-  /// 2026-11-18 on iPhone), and every plugin that shows a sheet presents from
-  /// it: the opener's in-app browser did nothing, so no web link opened. The
-  /// web view's own controller fills it, for all plugins.
+  /// on iPhone), and every plugin that shows a sheet presents from it: the
+  /// opener's in-app browser did nothing. The web view's own controller fills it.
   override func load(webview: WKWebView) {
     guard manager.viewController == nil else { return }
     var responder: UIResponder? = webview
@@ -190,7 +189,7 @@ class AppleMLPlugin: Plugin, VNDocumentCameraViewControllerDelegate {
 /// The view to present a system sheet from. Tauri hands its view controller
 /// to the plugin manager when the web view starts, but in the app's build the
 /// manager these plugins see stays empty (`manager.viewController` is nil on
-/// iPhone, measured 2026-11-18), so the key window's root stands in.
+/// iPhone), so the key window's root stands in.
 private func sheetPresenter(_ manager: PluginManager) -> UIViewController? {
   manager.viewController
     ?? UIApplication.shared.connectedScenes

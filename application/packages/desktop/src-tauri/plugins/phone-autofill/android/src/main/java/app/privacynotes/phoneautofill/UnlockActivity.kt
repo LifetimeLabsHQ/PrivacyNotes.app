@@ -9,9 +9,7 @@ import android.service.autofill.Dataset
 import android.service.autofill.Field
 import android.service.autofill.Presentations
 import android.text.Editable
-import android.text.InputFilter
 import android.text.InputType
-import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
@@ -36,14 +34,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
-import java.io.File
 import java.util.concurrent.Executors
 
 /**
  * Translucent, FLAG_SECURE native unlock and credential picker overlay hosted
  * by Android AutofillService. Prompts BIOMETRIC_STRONG with CryptoObject or
  * falls back to the app PIN / passcode (never the Android lockscreen PIN).
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3)
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class UnlockActivity : AppCompatActivity() {
@@ -78,7 +74,7 @@ class UnlockActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        store = FillStore.forApp(this)
         if (!readRequestFromVault()) {
             finishCancelled()
             return
@@ -277,8 +273,7 @@ class UnlockActivity : AppCompatActivity() {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    // User tapped PIN/passcode fallback or cancelled biometrics:
-                    // reveal the fallback form + focus PIN input if available; otherwise dismiss.
+                    // Also fires when the user taps the PIN/passcode fallback or cancels biometrics.
                     if (!hasSecretWrap) {
                         finishCancelled()
                         return
@@ -344,7 +339,7 @@ class UnlockActivity : AppCompatActivity() {
             Button(this).apply {
                 text = getString(R.string.pn_af_done)
                 isAllCaps = false
-                background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                 setTextColor(color(R.color.pn_af_accent_text))
                 setOnClickListener { finishCancelled() }
             }
@@ -368,7 +363,7 @@ class UnlockActivity : AppCompatActivity() {
             val bioBtn = Button(this).apply {
                 text = getString(R.string.pn_af_unlock_with_fingerprint)
                 isAllCaps = false
-                background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                 setTextColor(color(R.color.pn_af_accent_text))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -451,7 +446,7 @@ class UnlockActivity : AppCompatActivity() {
                 val submitBtn = Button(this).apply {
                     text = getString(R.string.pn_af_unlock_title)
                     isAllCaps = false
-                    background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                    background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                     setTextColor(color(R.color.pn_af_accent_text))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -552,7 +547,7 @@ class UnlockActivity : AppCompatActivity() {
                 SiteMatcher.sortedForDisplay(SiteMatcher.matchLogins(fillable, webOrigin!!))
             }
             unpinnedManual = emptyList()
-            // Never auto-fill a registrable-domain fallback without user selection.
+            // Auto-fill without a tap needs exactly one exact-host match.
             canAutoFillSingle = exactHost.size == 1 && siteMatches.size == 1
         } else if (callingPackage.isNotBlank() && !callingCertSha256.isNullOrBlank()) {
             siteMatches = SiteMatcher.sortedForDisplay(
@@ -995,13 +990,6 @@ class UnlockActivity : AppCompatActivity() {
     }
 
     private fun color(resId: Int): Int = ContextCompat.getColor(this, resId)
-
-    private fun roundedFill(fillColor: Int, radiusPx: Int): android.graphics.drawable.GradientDrawable =
-        android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            cornerRadius = radiusPx.toFloat()
-            setColor(fillColor)
-        }
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()

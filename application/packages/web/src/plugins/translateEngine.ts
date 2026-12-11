@@ -1,10 +1,7 @@
 /**
- * Translate notes, the engine inside the plugin worker: Firefox's Bergamot
- * (`bergamot/`), fed the bytes the main thread checked. Every file comes as
- * the `.zst` it was downloaded as; this side unpacks it with fzstd and checks
- * the unpacked bytes against the pin too (plugins.md section 4). A pair with
- * no English side runs through English: de to ja is de to en, then en to ja.
- * Spec: docs/internal/plans/plugins.md (section 6.5), docs/internal/specs/plugins-files.md (section 1.3)
+ * Translate notes in the plugin worker: Firefox's Bergamot (`bergamot/`), fed
+ * the checked bytes as the `.zst` downloaded; fzstd unpacks them and the pin is
+ * checked again. A pair with no English side runs through English.
  */
 import { decompress } from 'fzstd';
 import loadBergamot, { type AlignedMemory, type Bergamot, type TranslationModel } from './bergamot/bergamot-translator.js';

@@ -11,7 +11,7 @@ import {
 } from './engine';
 
 export function playScienceSpaceEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, opts, rowWidth, light, vibrant } = ctx;
+  const { x, y, opts, rowWidth, light } = ctx;
 
   if (id === 'dna') {
     const span = Math.max(28, Math.min(rowWidth - 8, 260));

@@ -2,28 +2,12 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isTouchOnly } from './touchOnly';
 
-// Spec: docs/internal/design/ui-patterns.md (section 18 - instant CSS hover labels)
 
 /*
- * `position` names say WHERE THE TIP LANDS. `above` puts it above the element,
- * `below` below it, `start` before it and `end` after it (both mirror under
- * RTL, which is the desired behavior for a side tip).
- *
- * The `Position` union makes a wrong name a build error.
- *
- * Where a tip lands is decided twice. The class from this map gives its
- * place beside the element; then, as the tip gets a box, `fitTip` measures
- * the tip against every box that would cut it (each ancestor that clips an
- * axis, and the window) and moves it back inside: sideways when it would
- * hang past an edge, to the other side when there is no room above or below.
- * So a button at the end of a clipping row, or one a person moved there on
- * the format bar, needs no rule of its own. A tip that is not showing has no
- * box (`.pn-tip-host` in index.css), so a tip hanging past an edge cannot
- * make a clipping scroller scroll sideways either.
- *
- * Adding a new entry here is for a genuinely new geometry only.
- *
- * Full decision order: docs/internal/design/ui-patterns.md section 18.
+ * `position` names where the tip lands (`start`/`end` mirror under RTL). Add
+ * an entry only for a new geometry: `fitTip` moves a showing tip inside every
+ * box that would clip it, and a hidden tip has no box (`.pn-tip-host`), so it
+ * cannot make a clipping scroller scroll sideways.
  */
 export const positionClasses = {
   end: 'start-full top-1/2 -translate-y-1/2 ms-2',
@@ -45,16 +29,10 @@ export const positionClasses = {
 
 type Position = keyof typeof positionClasses;
 
-/**
- * The look every tip pill wears: its box, its colour, its type size.
- *
- * A tip only ever shows on hover, so on touch it is display:none rather
- * than merely transparent: a transparent tip still has a box, and a box
- * hanging past the screen edge widened the phone shell, after which typing
- * in a field scrolled the whole app sideways.
- */
 /** The look of every tooltip, shared by the fixed tips (OverflowTip, the
- *  list options help) so that one line changes them all. */
+ *  list options help) so that one line changes them all. On touch a tip is
+ *  display:none, not transparent: a transparent tip keeps a box, which past
+ *  the screen edge widens the phone shell and typing scrolls the app sideways. */
 export const TIP_SKIN =
   // theme-ok: a tooltip is a dark pill in every theme
   'px-2 py-[3px] rounded-[5px] bg-neutral-900 dark:bg-neutral-800 border border-neutral-800 dark:border-neutral-700 text-small leading-4 text-neutral-100';
@@ -142,11 +120,10 @@ function narrowForStickyBars(host: HTMLElement, h: DOMRect, box: Box, stickyScop
 }
 
 /**
- * Moves a showing tip that sits above or below `host` back inside the
- * unobstructed visible box: sideways first, then to the other side of the host
- * when it does not fit vertically and the other side does. A side tip (start,
- * end) keeps its place while it fits; with no room beside the host (a narrow
- * window) it drops below it and is fitted like any other.
+ * Moves a showing tip above or below `host` back inside the unobstructed
+ * visible box: sideways first, then to the other side of the host when only
+ * that side fits. A side tip keeps its place while it fits; with no room
+ * beside the host it drops below it and is fitted like any other.
  */
 export function fitTip(tip: HTMLElement, host: HTMLElement) {
   const s = tip.style;
@@ -198,13 +175,10 @@ export function fitTip(tip: HTMLElement, host: HTMLElement) {
 }
 
 /**
- * Where a fixed tip goes for a target that cannot hold a tip of its own: a
- * link in the note text is document content, so no tip element can be hung
- * inside it (`LinkAddressPill.tsx`). It lands under the target's line and
- * after the pointer `x` (bottom right, bottom left in a right-to-left pane),
- * where a native tip would land, so it covers neither the link nor the line
- * being read. Like `fitTip` it goes to the other side, above, when there is
- * no room below, and moves sideways to stay inside `box` (`visibleBox`).
+ * A fixed tip for a target that cannot hold one, such as a link in the note
+ * text (`LinkAddressPill.tsx`). It lands under the line, after the pointer
+ * `x` (before it in RTL), covering neither link nor line. Like `fitTip` it
+ * goes above when below has no room, and moves sideways to stay inside `box`.
  */
 export function placeFixedTip(
   target: Box,
@@ -223,14 +197,10 @@ export function placeFixedTip(
 }
 
 /**
- * Fits a tip the moment it gets a box, whatever showed it. A tip shows on
- * `:hover`, and `:hover` is not an event: a button that appears under a
- * pointer that does not move (the view switch at the end of the format bar
- * swaps itself for its twin) matches `:hover` with no `pointerenter` in some
- * browsers, and a browser can fire `pointerenter` before the tip has a box.
- * A size change is what every one of those has in common: the tip goes from
- * `display: none` to its own width. One observer serves every tip. Moving a
- * tip does not resize it, so the fit never triggers itself.
+ * Fits a tip when it gets a box: `:hover` is not an event, so a button that
+ * appears under a still pointer may match it with no `pointerenter`, which
+ * can also fire before the tip has a box. Moving a tip does not resize it,
+ * so the fit never triggers itself.
  */
 const tipObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
   for (const entry of entries) {
@@ -278,10 +248,8 @@ export function HoverLabel({
   disabled?: boolean;
   /**
    * Hide the tip from `xl` up, for triggers that reveal their own text
-   * label at that width (`hidden xl:inline`). Below xl the button is
-   * icon-only and the tip is the only thing naming it; at xl the word is
-   * right there and the tip is just noise. Pure CSS, so it tracks a
-   * window resize with no listener.
+   * label at that width (`hidden xl:inline`), where the tip only repeats
+   * it. Pure CSS, so it tracks a window resize with no listener.
    */
   hiddenAtXl?: boolean;
   /**
@@ -315,7 +283,7 @@ export function HoverLabel({
       >
         {proOnly ? (
           /* Gold in every theme: the pill is dark in every theme, and the
-             theme's own Pro colour is bronze on a light one. */
+             theme's own Pro color is bronze on a light one. */
           <span /* theme-ok: on the dark tooltip pill */ className="font-semibold text-amber-300">{label}</span>
         ) : (
           <>
@@ -324,7 +292,7 @@ export function HoverLabel({
             {keys && !isTouchOnly() && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
             {count != null && <span /* theme-ok: on the dark tooltip pill */ className="text-neutral-400 tabular-nums">{count}</span>}
             {/* Gold in every theme: the pill is dark in every theme, and the
-                theme's own Pro colour is bronze on a light one. */}
+                theme's own Pro color is bronze on a light one. */}
             {pro && <span /* theme-ok: on the dark tooltip pill */ className="-ms-1 font-semibold text-amber-300">· Pro</span>}
           </>
         )}

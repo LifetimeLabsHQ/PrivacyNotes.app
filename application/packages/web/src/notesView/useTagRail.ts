@@ -37,7 +37,7 @@ export function useTagRail(args: {
 
   // The open section's own items, which the sidebar's tag list and folder
   // counts speak for. null in All, Pinned, Archive and Trash: those keep the
-  // global rail. Spec: docs/internal/issues/archive/0335.md (decisions)
+  // global rail.
   const railNotes = useMemo(() => sectionNotes(
     view,
     listedNotes,
@@ -49,9 +49,15 @@ export function useTagRail(args: {
     () => (railNotes ? countTags(railNotes, tagSortField, tagSortDir, graphIsNoteLocked) : tagCounts),
     [railNotes, tagSortField, tagSortDir, tagCounts, graphIsNoteLocked, gatedIdsKey],
   );
+  // The tags the rail lists, so the list's Untagged filter reads the same
+  // set as the Untagged count (`isUntagged`).
+  const railTagSet = useMemo(
+    () => new Set(railTagCounts.tags.map(([t]) => t)),
+    [railTagCounts.tags],
+  );
 
   // Unfiled count - the folder sibling of tagCounts.untagged. Drives the
-  // muted "Unfiled" row under the folder tree (GitHub #235).
+  // muted "Unfiled" row under the folder tree.
   // Unfiled is a Personal list: outside Personal the row hides, as it does at zero.
   const unfiledCount = useMemo(
     () => (activeSpace !== 'personal' ? 0 : (railNotes ?? allViewNotes).filter((n) => !n.folderId).length),
@@ -116,5 +122,5 @@ export function useTagRail(args: {
       setSelectedFolder(null);
     }
   }, [selectedFolder, unfiledCount]);
-  return { tagCounts, railNotes, railTagCounts, unfiledCount, favoriteTagsList, nonFavoriteTagsList };
+  return { tagCounts, railNotes, railTagCounts, railTagSet, unfiledCount, favoriteTagsList, nonFavoriteTagsList };
 }

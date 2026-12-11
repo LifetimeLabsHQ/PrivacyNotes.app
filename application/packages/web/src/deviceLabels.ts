@@ -1,24 +1,7 @@
 /**
- * Device labels: the name a person gives a registered device, kept in the
- * encrypted settings blob as `deviceLabels`, one register per device id.
- *
- * The label never goes to the server's `device_name` column. That column is
- * plaintext, and `register-device` writes it again from the platform sniff on
- * every registration, so a label kept there would be readable by the server
- * and gone within a day. Here it is encrypted, it syncs to every device, and
- * it merges per device like the folder and tag looks (registers.ts).
- *
- * The map is its own settings field, not a key kind inside `itemStyles`:
- * the looks travel into backups and the JSON export, and a device name has
- * no place in either.
- *
- * Removing a device leaves its label alone. A removed web install that signs
- * in again comes back under the same id and finds its name, and a label for
- * a device that is gone costs a few bytes that nothing shows. Pruning by the
- * server's device list would turn one failed or partial list read into a
- * deletion that travels to every device.
- *
- * Spec: docs/internal/design-decisions.md (device labels live in the settings blob)
+ * Device names a person sets live in the encrypted settings blob, never in the
+ * plaintext `device_name` column, which register-device rewrites on each
+ * registration. Never prune by the server list: one failed read would delete all.
  */
 import {
   mergeRegisterMaps,

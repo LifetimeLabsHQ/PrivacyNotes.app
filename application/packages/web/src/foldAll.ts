@@ -1,18 +1,7 @@
 /**
- * Collapse all and Expand all for one note (GitHub #779): every fold in the
- * note closes or opens in one step. Three kinds of fold count:
- *
- * - callouts (Fold, Box, Panel and the colored types) and code blocks, whose
- *   `folded` attribute is saved in the Markdown, so the change is one undo
- *   step;
- * - heading and list folds (editorFolds.ts, #727), a view state of this
- *   device that never enters the Markdown or the undo history.
- *
- * A Kanban board and its columns never fold, and a copy box never closes
- * (editorCodeBlock.ts), so none of them counts. The long-block fold of a code
- * block (FOLD_MIN_LINES in editorCodeBlock.ts) is a view state of its own
- * and is not touched.
- * Spec: docs/contrib/callouts.md (Fold control)
+ * Collapse all and Expand all for one note. Callouts and code blocks fold via
+ * the saved `folded` attribute (one undo step); heading and list folds are view
+ * state (editorFolds.ts). Kanban, copy boxes and long-block code folds never count.
  */
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';

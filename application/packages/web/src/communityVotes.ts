@@ -5,14 +5,13 @@
  * writes the current counts over the ones /themes was built with
  * (themeVotes.ts). A theme with no row counts as zero. Import-free:
  * themes-page.ts loads this file on its own.
- * Spec: docs/contrib/community-themes.md
  */
 export const COMMUNITY_VOTES: Record<number, number> = {
   459: 3,
   460: 6,
   462: 6,
   463: 5,
-  464: 6,
+  464: 7,
   465: 6,
   466: 1,
   467: 5,
@@ -52,9 +51,21 @@ export const COMMUNITY_VOTES: Record<number, number> = {
   671: 1,
   678: 1,
   724: 2,
-  979: 1,
+  979: 2,
   980: 1,
-  1023: 2,
+  1023: 3,
   1024: 2,
   1115: 1,
+  1198: 1,
+  1199: 1,
+  1200: 1,
+  1202: 1,
+  1203: 1,
+  1204: 1,
+  1205: 1,
+  1206: 1,
+  1207: 1,
+  1208: 1,
+  1209: 1,
+  1210: 1,
 };

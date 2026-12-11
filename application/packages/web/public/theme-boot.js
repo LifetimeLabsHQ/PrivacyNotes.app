@@ -5,8 +5,7 @@
 // (#F5F5F5) while the deferred module entry graph is still loading.
 //
 // CSP allows script-src 'self' with no 'unsafe-inline', so this lives in
-// public/ like theme-toggle.js. Mirrors src/theme.ts (kept in sync by
-// tests/themeBoot.test.ts).
+// public/ like theme-toggle.js. Mirrors src/theme.ts.
 (function () {
   var root = document.documentElement;
   var read = function (key) {

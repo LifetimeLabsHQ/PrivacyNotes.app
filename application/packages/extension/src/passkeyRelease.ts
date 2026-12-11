@@ -1,11 +1,7 @@
 /**
- * The extension's release switch for passkeys. While it is false the page
- * script wraps nothing, the background takes no passkey request, and the
- * Edit button and the "Offer passkeys" setting are hidden. A development
- * build (`wxt` dev mode) shows everything, as the app's switch does.
- * The owner turns it on with the app's `PASSKEYS_RELEASED`, after the
- * server parts are deployed.
- * Spec: docs/contrib/passkeys.md (section 9, P27)
+ * Release switch for passkeys. While false the page script wraps nothing, the
+ * background takes no request, and the Edit button and "Offer passkeys" setting hide
+ * (a dev build shows all). Turn on with the app's `PASSKEYS_RELEASED` after the server deploys.
  */
 const PASSKEYS_RELEASED = true;
 

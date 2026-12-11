@@ -17,7 +17,6 @@ import { setVaultNotesMode, useVaultNotesMode, type VaultNotesMode } from './edi
  * actions as ONE outlined group at the end), one headline over a group, one
  * notes block. A pane composes these and owns nothing of the look, which is
  * what keeps the two panes from drifting apart again.
- * Spec: docs/internal/design/ui-patterns.md (section 99)
  */
 
 /**

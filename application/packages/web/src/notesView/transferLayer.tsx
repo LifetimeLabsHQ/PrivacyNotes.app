@@ -36,6 +36,8 @@ export function renderUploadProgress(args: {
   uploadEntries: FileUploadEntry[] | null;
   auth: Authed;
   viewQuota: QuotaUsage | null;
+  /** The used bytes the footer ring and the Files gauge show (`useStorageUsage`). */
+  displayStorageUsedBytes: number;
   uploadMinimized: boolean;
   setUploadMinimized: Dispatch<SetStateAction<boolean>>;
   handleFilesUpload: () => void;
@@ -48,7 +50,7 @@ export function renderUploadProgress(args: {
   closeUploadWindow: () => void;
 }) {
   const {
-    shell, uploadEntries, auth, viewQuota, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
+    shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
     pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow,
   } = args;
   const { setSelectedId, setView, setShowUpgrade, setSettingsCategory, setShowSettings } = shell;
@@ -58,7 +60,8 @@ export function renderUploadProgress(args: {
         entries={uploadEntries}
         isPro={auth.isPro ?? false}
         hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES}
-        storageUsedBytes={viewQuota ? viewQuota.totalBytes + viewQuota.imageBytes : undefined}
+        // The same figure as the footer ring, not the server read alone, which stays at 0 B in the demo.
+        storageUsedBytes={viewQuota ? displayStorageUsedBytes : undefined}
         storageMaxBytes={viewQuota?.maxTotalBytes}
         minimized={uploadMinimized}
         onMinimize={() => setUploadMinimized(true)}
@@ -275,6 +278,7 @@ export function renderImportModal(args: {
       section={importExportModal.tab === 'restore' ? 'backup' : 'transfer'}
       initialTab={importExportModal.tab}
       initialRestoreFile={importExportModal.file}
+      initialImport={importExportModal.initialImport}
       onOpenHealthSync={() => openTrackerSettings('health')}
       notes={allNotes}
       isNoteLocked={graphIsNoteLocked}
@@ -294,6 +298,8 @@ export function renderImportModal(args: {
       onExportEncryptedZip={(ns) => void freshEncryptedFullBackup(ns)}
       decryptFullBackup={decryptFullBackup}
       onExportVault={gatedExportAll.exportVault}
+      onExportVaultCxf={gatedExportAll.exportVaultCxf}
+      onCxpExport={gatedExportAll.exportVaultCxp}
       onExportBookmarks={gatedExportAll.exportBookmarks}
       onExportContacts={gatedExportAll.exportContacts}
       onExportCalendar={gatedExportAll.exportCalendar}
@@ -309,7 +315,7 @@ export function renderImportModal(args: {
           repaired && (repaired.updated > 0 || repaired.unchanged > 0)
             ? t('toast.restoreSummary', { added: count, updated: repaired.updated, unchanged: repaired.unchanged })
             : skippedDuplicates
-              ? `${t('toast.importedSyncing', { count })} ${t('shell:bookmarks.importSkipped', { count: skippedDuplicates })}`
+              ? [count > 0 ? t('toast.importedSyncing', { count }) : '', t('shell:bookmarks.importSkipped', { count: skippedDuplicates })].filter(Boolean).join(' ')
               : t('toast.importedSyncing', { count })
         );
         // Mission accomplished - kill the sidenav hint so it doesn't

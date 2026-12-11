@@ -6,17 +6,15 @@ import { assemble, fromHtml, fromPlain, planTranslation, plainWords, type Plan }
 import { loadInWorker, runInWorker, unloadInWorker, workerHas } from './workerHost';
 
 /**
- * Translate notes on the main thread: the language of the text (eld, in the
- * worker), the files of a pair handed to the worker, and a note's Markdown
- * through the engine line by line. The translation exists only in memory
- * until the user saves it as a new note (D15, D16).
- * Spec: docs/internal/plans/plugins.md (section 6.5)
+ * Translate notes on the main thread: the text's language (eld, in the worker),
+ * a pair's files handed to the worker, a note's Markdown through the engine line
+ * by line. The translation stays in memory until saved as a new note (D15, D16).
  */
 
 /** Every language the engine reads and writes, as Firefox model codes: English is the bridge. */
 export const TRANSLATE_LANGUAGES: readonly string[] = ['en', ...TRANSLATE_MODELS];
 
-/** The languages switched on on this device, English aside. One whose switch is off is not used (beta #239 item 13). */
+/** The languages switched on on this device, English aside. One whose switch is off is not used. */
 export async function languagesOnDevice(isPro: boolean): Promise<string[]> {
   await checkKeptPlugins(
     TRANSLATE_MODELS.map((m) => `translate.${m}` as PluginKey),
@@ -89,7 +87,7 @@ const STEP = 12;
 /** A translation, and how many lines of it kept their own words because the engine gave back none. */
 export type Translation = { markdown: string; untranslated: number };
 
-/** Whether an answer holds a word outside its tags and parts: an empty one would drop the line's text (beta #239 item 2). */
+/** Whether an answer holds a word outside its tags and parts: an empty one would drop the line's text. */
 const hasWords = (answer: string | undefined) => !!answer && /(?:^|>)[^<]*[\p{L}\p{N}]/u.test(answer.replace(/⟦\s*\d+\s*⟧/g, ''));
 
 /**
@@ -110,8 +108,8 @@ export async function translateMarkdown(md: string, from: string, to: string, si
   for (let at = 0; at < total; at += STEP) {
     signal.throwIfAborted();
     const units = plan.units.slice(at, at + STEP);
-    // The engine's HTML reader can refuse a line and fail the whole call
-    // (beta #239 item 1): then every line of the step goes as plain text.
+    // The engine's HTML reader can refuse a line and fail the whole call: then
+    // every line of the step goes as plain text.
     let first: string[] = [];
     try {
       first = await call(units.map((u) => u.html), true);

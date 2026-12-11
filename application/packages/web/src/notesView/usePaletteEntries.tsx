@@ -116,7 +116,6 @@ export function usePaletteEntries(args: {
       run: () => void handleSelectView(r.key),
     }));
     // With Spaces on, every other live view is a place to go.
-    // Spec: docs/internal/specs/spaces.md (section 6)
     const spaceRow: PaletteEntry[] = spacesOn
       ? [
           ...(viewSpace !== 'all'
@@ -135,7 +134,6 @@ export function usePaletteEntries(args: {
       : [];
     // Ninja's doors to the buried features (ninjaFeatures.ts): each action
     // says here when it is offered and what it runs.
-    // Spec: docs/internal/specs/ninja-features.md
     const signedIn = auth.status === 'authenticated' && !isDemoMode();
     // Home has no list of its own: it picks from what the All list shows.
     // Tasks picks from its items with tasks, the list the J and K keys walk.
@@ -175,7 +173,7 @@ export function usePaletteEntries(args: {
       },
       // Always offered, so it is found: an empty trash says so.
       emptyTrash: { available: true, run: () => (trashedNotes.length ? handleEmptyTrash() : flashToast(t('common:ninja.trashEmpty'))) },
-      // Offered while the list on screen holds another item to open (#801),
+      // Offered while the list on screen holds another item to open,
       // and not while items are being selected: a row click selects there.
       randomItem: {
         available: randomPool.length > 0 && !selectionMode,

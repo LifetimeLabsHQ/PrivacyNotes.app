@@ -25,8 +25,8 @@ type Props = {
   breakdown: VaultStorageBreakdown;
   /**
    * The account's files are in its own storage (a developer build only,
-   * decision 8): they do not count here (docs/contrib/own-storage.md, section
-   * 5), so the headline, the share of the plan and the bar leave them out, as
+   * decision 8): they do not count here
+   * , so the headline, the share of the plan and the bar leave them out, as
    * the rings do, and the Files row says so.
    */
   filesElsewhere?: boolean;

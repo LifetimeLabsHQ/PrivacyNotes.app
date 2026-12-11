@@ -23,7 +23,6 @@ import { DEMO_HREF } from './footerData';
  * and on the dedicated app host; relative on web on the apex.
  */
 export function siteHref(path: string): string {
-  // Spec: docs/contrib/gotchas.md (canonical no-www domain)
   return detectPlatform() !== 'web' || isDemoMode() || isAppHost()
     ? `https://privacynotes.app${path}`
     : path;

@@ -833,7 +833,199 @@ function RgbMadnessMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
+/**
+ * Bauhaus 1919 (`bauhaus19190`, sidebar `#E8DFC5`):
+ * Iconic Dessau primary-shape composition with a cobalt circle, Kandinsky
+ * vermilion square, and golden ochre triangle framed on drafting gridlines.
+ */
+function Bauhaus1919Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  return (
+    <ThemeTile
+      className={className} top="#FAF7EE" mid="#EFE8D4" bottom="#DDD2B4" dir="d" glow="#FFFFFF" glowOpacity={0.5} glowY="36%" rim="#2E5FA8" rimOpacity={0.56} bevel={0.55} shade={0.14} scale={0.96}
+    >
+      {/* Crisp architectural drafting gridlines */}
+      <g stroke="#2E5FA8" strokeOpacity="0.22" strokeWidth="1.4">
+        <line x1="25" y1="6" x2="25" y2="94" />
+        <line x1="50" y1="6" x2="50" y2="94" />
+        <line x1="75" y1="6" x2="75" y2="94" />
+        <line x1="6" y1="25" x2="94" y2="25" />
+        <line x1="6" y1="50" x2="94" y2="50" />
+        <line x1="6" y1="75" x2="94" y2="75" />
+      </g>
+      {/* Primary cobalt circle */}
+      <circle cx="38" cy="39" r="23" fill="#13489E" stroke="#141821" strokeWidth="2.4" />
+      {/* Bold Kandinsky vermilion square */}
+      <rect x="44" y="42" width="38" height="38" fill="#BD1F1A" stroke="#141821" strokeWidth="2.4" />
+      {/* Bauhaus golden-yellow triangle cutting cleanly across both */}
+      <polygon points="46,24 72,72 20,72" fill="#EBB424" stroke="#141821" strokeWidth="2.4" strokeLinejoin="round" />
+      {/* Heavy modernist structural bar & pivot dot */}
+      <rect x="14" y="79" width="72" height="5.5" fill="#141821" />
+      <circle cx="46" cy="54" r="5" fill="#FAF7EE" stroke="#141821" strokeWidth="2" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Terracotta (`terracotta00`, sidebar `#F2C7AF`):
+ * Sun-baked Tuscan villa arched doorway and kiln-fired clay amphora paired
+ * with a crisp olive-grove sprig.
+ */
+function TerracottaMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const clay = `pn-tc-c-${uid}`;
+  const arch = `pn-tc-a-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#FCF6F0" mid="#F4CEB8" bottom="#DF9E7B" dir="v" glow="#FFF9F2" glowOpacity={0.54} glowY="34%" rim="#A63A14" rimOpacity={0.5} bevel={0.54} shade={0.14} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={arch} x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#FAF3EB" />
+            <stop offset="100%" stopColor="#EBD2BE" />
+          </linearGradient>
+          <linearGradient id={clay} x1="20%" y1="10%" x2="80%" y2="90%">
+            <stop offset="0%" stopColor="#DF6A3C" />
+            <stop offset="52%" stopColor="#B8431B" />
+            <stop offset="100%" stopColor="#7A260B" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Sunlit Mediterranean plaster archway */}
+      <path
+        d="M21 88 V44 C21 24 34 13 50 13 C66 13 79 24 79 44 V88 Z"
+        fill={`url(#${arch})`}
+        stroke="#A63A14"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      {/* Sculpted Tuscan terracotta amphora */}
+      <path
+        d="M42 35 H58 L56 44 C64 49 68 58 65 70 C62 80 56 85 50 85 C44 85 38 80 35 70 C32 58 36 49 44 44 Z"
+        fill={`url(#${clay})`}
+        stroke="#4A1A09"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* Twin amphora handles */}
+      <path d="M43 44 C31 44 30 56 37 60" fill="none" stroke="#8C2F10" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M57 44 C69 44 70 56 63 60" fill="none" stroke="#8C2F10" strokeWidth="3.2" strokeLinecap="round" />
+      {/* Clay rim highlight */}
+      <rect x="40" y="32" width="20" height="4.8" rx="2.2" fill="#DF6A3C" stroke="#4A1A09" strokeWidth="1.8" />
+      {/* Crisp olive-grove sprig tucked behind the rim */}
+      <path d="M51 32 C54 24 61 19 69 17" fill="none" stroke="#206132" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse cx="59" cy="22" rx="5.5" ry="2.6" transform="rotate(-35 59 22)" fill="#2E7D44" />
+      <ellipse cx="66" cy="24" rx="5" ry="2.4" transform="rotate(15 66 24)" fill="#206132" />
+      <ellipse cx="52" cy="22" rx="5" ry="2.4" transform="rotate(-65 52 22)" fill="#3A9454" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Dark Side (`darkside0000`, sidebar `#07070C`):
+ * Matte vinyl black tile with a crisp white beam entering a glowing glass
+ * prism and refracting out into a six-band rainbow spectrum.
+ */
+function DarkSideMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const glass = `pn-ds-g-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#181822" mid="#0D0D14" bottom="#050508" dir="d" glow="#E06EFF" glowOpacity={0.26} glowY="50%" rim="#E06EFF" rimOpacity={0.54} bevel={0.18} shade={0.38} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={glass} x1="20%" y1="10%" x2="80%" y2="90%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+            <stop offset="50%" stopColor="#8E6BFF" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#0E0E14" stopOpacity="0.88" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Incoming pure white beam */}
+      <line x1="6" y1="61" x2="40" y2="49" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" />
+      {/* Refracted six-color spectrum fanning out right */}
+      <polygon points="58,47 96,35 96,40 59,49" fill="#FF4D5E" />
+      <polygon points="59,49 96,40 96,45 60,51" fill="#FF9B38" />
+      <polygon points="60,51 96,45 96,50 61,53" fill="#FFE047" />
+      <polygon points="61,53 96,50 96,55 62,55" fill="#4CE88A" />
+      <polygon points="62,55 96,55 96,60 63,57" fill="#4CE8FF" />
+      <polygon points="63,57 96,60 96,65 64,59" fill="#C96BFF" />
+      {/* Internal white dispersion wedge inside the prism */}
+      <polygon points="39,49 58,47 64,59" fill="#FFFFFF" opacity="0.34" />
+      {/* Iconic equilateral glass prism */}
+      <polygon
+        points="50,18 80,74 20,74"
+        fill={`url(#${glass})`}
+        stroke="#F4F5FA"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <line x1="50" y1="22" x2="25" y2="71" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.6" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Backrooms (`backrooms000`, sidebar `#DCD18E`):
+ * Endless Level 0 mono-yellow corridor receding in crisp one-point perspective
+ * beneath a glowing white fluorescent ceiling panel toward a stark black doorway.
+ */
+function BackroomsMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const wallL = `pn-br-l-${uid}`;
+  const wallR = `pn-br-r-${uid}`;
+  const carpet = `pn-br-c-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#F5F1D8" mid="#DFD492" bottom="#B5AA64" dir="v" glow="#FFFFFF" glowOpacity={0.5} glowY="18%" rim="#2B291C" rimOpacity={0.52} bevel={0.44} shade={0.18} scale={1}
+      defs={
+        <>
+          <linearGradient id={wallL} x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#D6C97E" />
+            <stop offset="100%" stopColor="#9E924C" />
+          </linearGradient>
+          <linearGradient id={wallR} x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stopColor="#E3D894" />
+            <stop offset="100%" stopColor="#ABA058" />
+          </linearGradient>
+          <linearGradient id={carpet} x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#857B40" />
+            <stop offset="100%" stopColor="#C4B86E" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Acoustic ceiling grid & glowing fluorescent panel */}
+      <polygon points="0,0 100,0 66,34 34,34" fill="#EFEBC8" />
+      <polygon points="32,8 68,8 61,24 39,24" fill="#FFFFFF" stroke="#BDB478" strokeWidth="1.6" />
+      {/* Left & right mono-yellow corridor walls */}
+      <polygon points="0,0 34,34 34,68 0,100" fill={`url(#${wallL})`} />
+      <polygon points="100,0 66,34 66,68 100,100" fill={`url(#${wallR})`} />
+      {/* Damp mustard corridor carpet */}
+      <polygon points="34,68 66,68 100,100 0,100" fill={`url(#${carpet})`} />
+      {/* Baseboard & wall seam lines pulling the eye into the void */}
+      <g stroke="#575338" strokeWidth="1.8" opacity="0.65">
+        <line x1="0" y1="0" x2="34" y2="34" />
+        <line x1="100" y1="0" x2="66" y2="34" />
+        <line x1="0" y1="100" x2="34" y2="68" />
+        <line x1="100" y1="100" x2="66" y2="68" />
+      </g>
+      {/* Back yellow wall & stark unlit Level 0 black doorway */}
+      <rect x="34" y="34" width="32" height="34" fill="#C9BE77" stroke="#575338" strokeWidth="1.6" />
+      <rect x="42" y="42" width="16" height="26" fill="#171610" />
+    </ThemeTile>
+  );
+}
+
 export const CRAFT_THEME_LOGOS: Record<CraftThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  bauhaus19190: Bauhaus1919Mark,
+  terracotta00: TerracottaMark,
+  darkside0000: DarkSideMark,
+  backrooms000: BackroomsMark,
   jackolantern: JackOLanternMark,
   candycane000: CandyCaneMark,
   marmaladesan: MarmaladeSandwichMark,

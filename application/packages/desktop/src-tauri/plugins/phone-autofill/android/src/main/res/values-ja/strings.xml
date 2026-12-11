@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes 自動入力</string>
     <string name="pn_af_config_body">スマートフォンの自動入力、生体認証、キーボードの候補は、PrivacyNotes &gt; 設定 &gt; スマートフォンの自動入力 で管理できます。</string>
     <string name="pn_af_biometric_prompt_reason">認証情報を自動入力するには PrivacyNotes のロックを解除してください</string>
+    <string name="pn_af_cxp_export_account_sub">保存したログイン情報とパスキー</string>
+    <string name="pn_af_cxp_export_title">{{app}} に書き出しますか?</string>
+    <string name="pn_af_cxp_export_body">保存したログイン情報とパスキーを {{app}} ({{packageName}}) に送るには、PrivacyNotes のロックを解除してください。</string>
+    <string name="pn_af_cxp_export_action">ロックを解除して書き出す</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN が正しくありません - あと {{count}} 回</string>
     <string name="pn_af_wrong_passcode_remaining_one">パスコードが正しくありません - あと {{count}} 回</string>
     <string name="pn_af_title">PrivacyNotes</string>

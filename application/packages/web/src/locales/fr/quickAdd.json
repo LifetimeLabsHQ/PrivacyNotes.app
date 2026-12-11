@@ -48,6 +48,9 @@
     "biweekly": "toutes les deux semaines, toutes les 2 semaines, une semaine sur deux, quinzomadaire",
     "quarterly": "trimestriel, trimestrielle, trimestriellement",
     "halfPast": "et demie",
+    "priorityHigh": "priorité haute, haute priorité, priorité élevée",
+    "priorityMedium": "priorité moyenne, moyenne priorité",
+    "priorityLow": "priorité basse, basse priorité, priorité faible, faible priorité",
     "numbers": "un, deux, trois, quatre, cinq, six, sept, huit, neuf, dix, onze, douze",
     "a": "un, une"
   }

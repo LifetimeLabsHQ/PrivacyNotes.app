@@ -1,21 +1,13 @@
 /**
- * The editor side of the sync's line merge guard, with no imports so the
- * sync's callers (sign-out, the move screens) can use it without the editor.
- * A note is held while an editor of this tab has typing not yet saved, and
- * for a while after an edit in another tab of the browser; a merge one tab
- * lands is told to the others. useDebouncedMarkdownSave keeps the holds,
- * useNoteEditing and the save hook signal edits, useSyncOrchestrator reads
- * it all through `editorsLetMerge`.
- * Spec: docs/contrib/sync-protocol.md
+ * The editor side of the sync's line merge guard, with no imports so sign-out
+ * and the move screens can use it without the editor. A note is held while an
+ * editor of this tab has unsaved typing, and briefly after an edit in another tab.
  */
 
 /**
- * Notes whose open editor holds typing it has not handed to `onChange` yet
- * (the debounce, or a large note's frame), one token per editor. The sync
- * reads it (hasPendingEditorSave) so it never merges a note's body under
- * typing about to be saved. A token leaves only after `onChange` returned,
- * so the note is never in neither this list nor the caller's editing set.
- * Spec: docs/contrib/sync-protocol.md
+ * Notes whose open editor holds typing not yet handed to `onChange`, one token
+ * per editor, so the sync never merges a body under it. A token leaves only after
+ * `onChange` returned: the note is never in neither this list nor the editing set.
  */
 const pendingSaves = new Map<string, Set<symbol>>();
 
@@ -25,15 +17,10 @@ export function hasPendingEditorSave(noteId: string): boolean {
 }
 
 /**
- * The other tabs of this browser. They share one database, so a line merge
- * one tab lands rewrites the row under another tab's editor. Two signals
- * cross between tabs, in memory only, over a BroadcastChannel (nothing is
- * stored): an edit (noteEdited, at most once a second for a note), after
- * which no other tab merges that note for EDITED_ELSEWHERE_MS; and a landed
- * merge (announceBodyMerged), on which a tab showing that note in an idle
- * editor shows the merged text (onBodyMergedElsewhere, useSyncOrchestrator).
- * A tab that only shows a note holds nothing back, so two tabs on one note
- * never wait on each other. Spec: docs/contrib/sync-protocol.md
+ * Tabs share one database, so a landed line merge rewrites the row under another tab's editor.
+ * Edits cross a memory-only BroadcastChannel (once a second per note) and hold that note's merges for
+ * EDITED_ELSEWHERE_MS; a tab that only shows a note holds nothing back, so two tabs on one note
+ * never wait on each other.
  */
 const EDITED_ELSEWHERE_MS = 10_000;
 const EDIT_SIGNAL_EVERY_MS = 1_000;

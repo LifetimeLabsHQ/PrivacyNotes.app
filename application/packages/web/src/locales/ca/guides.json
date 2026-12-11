@@ -33,7 +33,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben. Una targeta es converteix en una targeta, i una nota segura o una identitat en una nota. Les etiquetes es mantenen com a etiquetes, també les niades, els preferits arriben fixats i els elements arxivats van a l'arxiu. Els fitxers adjunts es queden enrere: desa'ls des de 1Password i adjunta'ls aquí.",
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben. Una targeta es converteix en una targeta, una identitat en una identitat, i un router sense fil en una xarxa Wi-Fi. Una nota segura, o qualsevol altre element com un passaport, es converteix en una nota. Les etiquetes es mantenen com a etiquetes, també les niades, els preferits arriben fixats i els elements arxivats van a l'arxiu. Els fitxers adjunts es queden enrere: desa'ls des de 1Password i adjunta'ls aquí.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -316,12 +316,12 @@
       "app": "Bitwarden",
       "title": "Exporta la teva caixa forta de Bitwarden",
       "metaTitle": "Exportar una caixa forta de Bitwarden - PrivacyNotes",
-      "lead": "Bitwarden exporta tota la teva caixa forta en un sol fitxer .json sense xifrar, o en un .zip amb els teus adjunts, i PrivacyNotes endreça cada element al seu lloc: inicis de sessió, targetes, claus SSH i notes segures.",
+      "lead": "Bitwarden exporta tota la teva caixa forta en un sol fitxer .json sense xifrar, o en un .zip amb els teus adjunts, i PrivacyNotes endreça cada element al seu lloc: inicis de sessió, targetes, identitats, claus SSH i notes segures.",
       "sections": [
         {
           "h": "Exporta la caixa forta des de Bitwarden",
           "steps": [
-            "Obre la caixa forta web de Bitwarden (o l'aplicació d'escriptori) i inicia la sessió.",
+            "Obre la caixa forta web de Bitwarden (o l'app d'escriptori) i inicia la sessió.",
             "Ves a «Tools» i després a «Export vault».",
             "Tria el format de fitxer .json, o «.zip (with attachments)» per endur-te també els fitxers adjunts. No triïs «.json (Encrypted)».",
             "Confirma-ho amb la contrasenya mestra i baixa el fitxer."
@@ -330,8 +330,8 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Els inicis de sessió es converteixen en [entrades d'inici de sessió de la Caixa forta](/ca/help/vault) (amb la icona del lloc web), les targetes en entrades de targeta i les claus SSH en entrades de clau SSH, i les notes segures i les identitats arriben com a notes llegibles. Les carpetes de Bitwarden es transformen en etiquetes, i els preferits arriben amb estrella. Les claus d'autenticació (TOTP) també venen, així que [els teus codis 2FA continuen funcionant](/ca/help/vault-totp), i també les claus d'accés que vas desar a Bitwarden. Des d'un .zip, cada adjunt arriba al seu element.",
-            "El fitxer d'exportació conté les teves contrasenyes en text clar, així que importa'l, comprova que tot hagi arribat i després suprimeix el fitxer com cal. Dins de PrivacyNotes torna a quedar tot xifrat, al teu dispositiu i de camí al servidor."
+            "Els inicis de sessió es converteixen en [entrades d'inici de sessió de la Caixa forta](/ca/help/vault) (amb la icona del lloc web), les targetes en entrades de targeta, les identitats en entrades d'identitat, les claus SSH en entrades de clau SSH, i les notes segures arriben com a notes llegibles. Les carpetes de Bitwarden es transformen en etiquetes, i els preferits arriben amb estrella. Les claus d'autenticació (TOTP) també venen, així que [els teus codis 2FA continuen funcionant](/ca/help/vault-totp), i també les claus d'accés que vas desar a Bitwarden. Des d'un .zip, cada adjunt arriba al seu element.",
+            "El fitxer d'exportació conté les teves contrasenyes en text clar, així que importa'l, comprova que tot hagi arribat i després suprimeix el fitxer com cal. Dins de PrivacyNotes, els teus inicis de sessió estan xifrats al teu dispositiu."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben. Una targeta es converteix en una targeta, i una nota segura o una identitat en una nota. Les carpetes es converteixen en etiquetes, també les niades, els preferits arriben fixats i els elements arxivats van a l'arxiu. Els elements de la paperera d'Enpass i els fitxers adjunts es queden enrere.",
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben. Una targeta es converteix en una targeta, una identitat en una identitat, i una nota segura o qualsevol altre element en una nota. Les carpetes es converteixen en etiquetes, també les niades, els preferits arriben fixats i els elements arxivats van a l'arxiu. Els elements de la paperera d'Enpass i els fitxers adjunts es queden enrere.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Esborra el fitxer d'exportació quan acabis: són les teves contrasenyes en text pla",
           "p": [
-            "Al .csv exportat no hi ha res xifrat, tant si arriba dins d’un .zip com si no. Qui l’obri llegeix totes les contrasenyes que has desat, així que guarda’l a la teva màquina, importa’l, comprova que ha arribat tot i després esborra el fitxer i buida la paperera. Dins de PrivacyNotes torna a estar xifrat, al teu dispositiu i de camí al servidor."
+            "Al .csv exportat no hi ha res xifrat, tant si arriba dins d’un .zip com si no. Qui l’obri llegeix totes les contrasenyes que has desat, així que guarda’l a la teva màquina, importa’l, comprova que ha arribat tot i després esborra el fitxer i buida la paperera. Dins de PrivacyNotes, els teus inicis de sessió estan xifrats al teu dispositiu."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Exporta la teva caixa forta de LastPass",
       "metaTitle": "Com exportar la teva caixa forta de LastPass - PrivacyNotes",
-      "lead": "LastPass exporta la teva caixa forta en un sol fitxer .csv, i PrivacyNotes converteix les contrasenyes en inicis de sessió i les notes segures en notes o targetes.",
+      "lead": "LastPass exporta la teva caixa forta en un sol fitxer .csv, i PrivacyNotes converteix les contrasenyes en inicis de sessió i les notes segures en notes, targetes o xarxes Wi-Fi.",
       "sections": [
         {
           "h": "Exporta des de LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada contrasenya es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp). Una nota segura es converteix en una nota, i una nota de targeta de pagament en una targeta. Les carpetes es converteixen en etiquetes, també les niades, i els preferits arriben fixats. El fitxer no té dates, així que cada element agafa el dia en què l'importes.",
+            "Cada contrasenya es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp). Una nota segura es converteix en una nota, una nota de targeta de pagament en una targeta, i una nota de contrasenya Wi-Fi en una xarxa Wi-Fi. Les carpetes es converteixen en etiquetes, també les niades, i els preferits arriben fixats. El fitxer no té dates, així que cada element agafa el dia en què l'importes.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Exporta la teva caixa forta de mSecure",
       "metaTitle": "Com exportar la teva caixa forta de mSecure - PrivacyNotes",
-      "lead": "mSecure exporta els teus registres en un sol fitxer .csv des de la seva app d'escriptori, i PrivacyNotes els converteix en inicis de sessió, targetes i notes de la Caixa forta, camps personalitzats inclosos.",
+      "lead": "mSecure exporta els teus registres en un sol fitxer .csv des de la seva app d'escriptori, i PrivacyNotes els converteix en inicis de sessió, targetes, identitats, xarxes Wi-Fi i notes de la Caixa forta, camps personalitzats inclosos.",
       "sections": [
         {
           "h": "Exporta des de mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben amb els seus noms. Un camp secret, com ara un PIN o un codi de recuperació, continua amagat. Una targeta es converteix en una targeta. Una nota segura es converteix en una nota, i els altres tipus de registre, com ara una identitat o un compte bancari, es converteixen en notes que en llisten els camps, etiquetades amb el tipus de registre. Les teves etiquetes continuen sent etiquetes. El fitxer no té dates ni preferits, així que cada element pren el dia en què l'importes.",
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben amb els seus noms. Un camp secret, com ara un PIN o un codi de recuperació, continua amagat. Una targeta es converteix en una targeta, una identitat en una identitat, i un registre de Wi-Fi o de router en una xarxa Wi-Fi. Una nota segura es converteix en una nota, i els altres tipus de registre, com ara un compte bancari, es converteixen en notes que en llisten els camps, etiquetades amb el tipus de registre. Les teves etiquetes continuen sent etiquetes. El fitxer no té dates ni preferits, així que cada element pren el dia en què l'importes.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada contrasenya es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals i camps personalitzats, i un camp amagat continua amagat. Les notes arriben com a notes, les targetes com a targetes, i la informació personal com una nota amb cada detall en la seva pròpia línia. La carpeta de cada element es converteix en una etiqueta. El fitxer només indica la carpeta on és l'element, no les carpetes que hi ha per damunt.",
+            "Cada contrasenya es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals i camps personalitzats, i un camp amagat continua amagat. Les notes arriben com a notes, les targetes com a targetes, i la informació personal com una identitat. La carpeta de cada element es converteix en una etiqueta. El fitxer només indica la carpeta on és l'element, no les carpetes que hi ha per damunt.",
             "Amb el pla gratuït NordPass no desa claus 2FA, així que el fitxer no en té cap. L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Tria ZIP, no el xifrat amb PGP",
           "p": [
-            "El fitxer xifrat amb PGP està bloquejat amb la teva frase de pas, així que PrivacyNotes no el pot llegir, i la importació t'ho diu. El .csv també serveix, però no té camps personalitzats."
+            "El fitxer xifrat amb PGP està bloquejat amb la teva frase de pas, així que PrivacyNotes no el pot llegir, i la importació t'ho diu. El .csv també serveix, però no té camps personalitzats ni claus d'accés."
           ]
         },
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals, camps personalitzats i dates. La seva clau 2FA també hi arriba, així que [els teus codis continuen funcionant](/ca/help/vault-totp). Quan un element té tant un correu electrònic com un nom d'usuari, el nom d'usuari omple l'inici de sessió i el correu es converteix en un camp. Les notes arriben com a notes, les targetes com a targetes, i les identitats com a notes amb cada detall en la seva pròpia línia. Cada àlies hide-my-email es converteix en una nota amb la seva adreça, així que conserves la llista de quina adreça vas donar a cada lloc; Proton continua reenviant-ne el correu mentre el teu compte de Proton és obert. Si tens més d'una caixa forta, cadascuna es converteix en una etiqueta. Els elements de la paperera es queden enrere.",
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals, camps personalitzats i dates. La seva clau 2FA també hi arriba, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i també les claus d'accés que vas desar a Proton Pass. Quan un element té tant un correu electrònic com un nom d'usuari, el nom d'usuari omple l'inici de sessió i el correu es converteix en un camp. Les notes arriben com a notes, les targetes com a targetes, les identitats com a identitats, les claus SSH com a claus SSH, i les xarxes Wi-Fi com a xarxes Wi-Fi. Cada àlies hide-my-email es converteix en una nota amb la seva adreça, així que conserves la llista de quina adreça vas donar a cada lloc; Proton continua reenviant-ne el correu mentre el teu compte de Proton és obert. Si tens més d'una caixa forta, cadascuna es converteix en una etiqueta. Els elements de la paperera es queden enrere.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp). Una nota segura es converteix en una nota i una targeta de pagament en una targeta. Els documents d'identitat i la informació personal es converteixen en notes amb els seus detalls. Les categories es converteixen en etiquetes, també les niades. Dashlane només guarda un lloc web per inici de sessió, així que el fitxer no inclou cap segon lloc web.",
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp). Una nota segura es converteix en una nota i una targeta de pagament en una targeta. Un nom de la teva informació personal es converteix en una identitat, i els documents d'identitat i altra informació personal, com una adreça, es converteixen en notes amb els seus detalls. Les categories es converteixen en etiquetes, també les niades. Dashlane només guarda un lloc web per inici de sessió, així que el fitxer no inclou cap segon lloc web.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }

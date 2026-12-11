@@ -41,6 +41,9 @@ interface NoteEditorLayout {
   footerVisible: boolean;
   /** The on-screen keyboard is up on a phone. */
   keyboardUp: boolean;
+  /** The phone bar floats over the text column while a note is read, and
+   *  `away` once it has slid off. */
+  barOver?: { away: boolean };
   /** The jump a long note offers (see NoteJump); drawn here on screens with
    *  the desktop footer, in the phone bar elsewhere. */
   noteJump?: NoteJump;
@@ -54,7 +57,7 @@ interface NoteEditorZen {
   setZenToolbar: Dispatch<SetStateAction<boolean>>;
 }
 
-/** Full-screen reading/presenting mode (free, desktop; GitHub #911). */
+/** Full-screen reading/presenting mode (free, desktop). */
 interface NoteEditorFullScreen {
   active: boolean;
   scale: FullScreenScale;
@@ -74,7 +77,7 @@ interface NoteEditorHeaderNav {
   /** The header row is wide enough to show the calendar button / date pill;
    *  below this width it stays in the "..." menu. Measured in NotesView. */
   headerShowCalendar: boolean;
-  /** Browser-style Back / Forward through opened items (#968). Hidden on a compact header. */
+  /** Browser-style Back / Forward through opened items. Hidden on a compact header. */
   canGoBack: boolean;
   canGoForward: boolean;
   onHistoryStep: (direction: 1 | -1) => void;
@@ -85,7 +88,7 @@ interface NoteEditorPaneRefs {
   titleInputRef: RefObject<HTMLTextAreaElement | null>;
   tagInputRef: RefObject<TagInputHandle | null>;
   editorRef: RefObject<EditorHandle | null>;
-  /** Writes an open drawing's waiting save, so an export reads it (#10). */
+  /** Writes an open drawing's waiting save, so an export reads it. */
   drawingFlushRef: RefObject<(() => void) | null>;
   /** Callback ref for the header row. NotesView measures it to pick which
    *  icon groups fit; a callback cannot go stale across a remount. */
@@ -101,11 +104,11 @@ interface NoteEditorPaneRefs {
 interface NoteEditorEditing {
   handleTitleChange: (id: string, title: string) => Promise<void>;
   /** Focus/blur on the title field bracket a rename, so note-links into
-   *  this note can follow it. See useNoteEditing.handleTitleBlur (#238). */
+   *  this note can follow it. See useNoteEditing.handleTitleBlur. */
   handleTitleFocus: (id: string) => void;
   handleTitleBlur: (id: string) => void;
   handleBodyChange: (id: string, body: string, editorKey?: string) => Promise<void>;
-  /** See useNoteEditing.registerEditorBody (#497). */
+  /** See useNoteEditing.registerEditorBody. */
   registerEditorBody: (editorKey: string, body: string) => void;
   handleTagsChange: (id: string, tags: string[]) => Promise<void>;
   handleTrackersChange: (id: string, trackers: JournalTrackerData) => Promise<void>;
@@ -184,7 +187,7 @@ export interface NoteEditorPaneProps {
   liveLinkNotes: readonly LocalNote[];
   /** Which items link to which (connectionsIndex.ts), built once in NotesView. */
   linkIndex: LinkIndex;
-  /** Which notes use each file item (#852), for a file's Connections panel. */
+  /** Which notes use each file item, for a file's Connections panel. */
   fileUses: ReadonlyMap<string, FileUse>;
   /** Every saved bookmark URL in the account (buildLinkKeyMap), for the
    *  bookmark body's duplicate guard. Owned by NotesView so the editor and
@@ -243,8 +246,7 @@ export interface NoteEditorPaneProps {
   handleCloseEditor: () => Promise<void>;
   /** Two items side by side: false on the side that is not focused, which
    *  takes no keys and registers no commands, so they reach the focused side
-   *  only. Absent (true) when the pane is alone.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
+   *  only. Absent (true) when the pane is alone. */
   focused?: boolean;
   /** Two items side by side: closes this side, the header's X. */
   onCloseSide?: () => void;
@@ -282,7 +284,7 @@ export interface NoteEditorPaneProps {
   onSetPinForProtect: () => void;
   /** The PIN on this note's own gate opened it. */
   onPinUnlocked: (id: string) => void;
-  /** Shut this one protected note now (#723). */
+  /** Shut this one protected note now. */
   onLockProtected: (id: string) => void;
   setFolderPicker: Dispatch<SetStateAction<
     | { mode: 'note'; noteIds: string[]; currentFolderId: string | null | undefined; space?: SpaceId }

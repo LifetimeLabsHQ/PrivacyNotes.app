@@ -2,24 +2,11 @@ import { useEffect, useRef } from 'react';
 import { isImeComposing } from './imeComposing';
 
 /**
- * Global Escape-to-close hook for modals.
- *
- * Attaches a capture-phase keydown listener so modals close before any
- * other Escape handler (selection-mode exit, etc.) can claim the event.
- * The one exception is a shared search field with text, which clears first. Capture phase also means the hook works even when
- * focus is inside an input/textarea within the modal.
- *
- * Nested modals: handlers are tracked in a LIFO stack and only the
- * most-recently-opened (topmost) one acts on Escape. So a sub-dialog
- * opened on top of a modal closes by itself first, without the modal
- * behind it also closing. (Registration order alone can't do this -
- * the outer modal registers first and would otherwise win.)
- *
- * Pass `enabled={false}` to disable the hook temporarily without
- * unmounting it.
+ * Escape-to-close for modals: a capture-phase keydown, so it beats other
+ * Escape handlers; a LIFO stack lets only the topmost overlay act.
+ * `inline`: the overlay sits in the page flow (the calendar's day list), so
+ * a pane drag has nothing to reposition and leaves it open.
  */
-/** `inline`: the overlay sits in the page flow (the calendar's day list),
- *  so a pane drag has nothing to reposition and leaves it open. */
 type EscEntry = { id: symbol; close: () => void; inline: boolean };
 
 const escStack: EscEntry[] = [];
@@ -54,11 +41,9 @@ export function hasOpenOverlay(): boolean {
 
 /**
  * Puts an overlay on the Escape stack and returns the call that takes it
- * off. The hook below is built on it; an overlay made of plain DOM, outside
- * React, calls it directly so it stops Escape the same way (codeLanguages.ts).
- * `key: false` puts it on the stack for the Android back button only: the
- * overlay keeps the Escape key itself (the drawing canvas, whose Escape also
- * finishes a text box or a line).
+ * off. The hook below is built on it; plain-DOM overlays call it directly
+ * (codeLanguages.ts). `key: false` is for the Android back button only: the
+ * overlay keeps Escape itself (the drawing canvas, where it finishes a text box or line).
  */
 export function pushEscapeHandler(onEscape: () => void, inline = false, key = true, id = Symbol('esc')): () => void {
   escStack.push({ id, close: onEscape, inline });
@@ -75,7 +60,7 @@ export function pushEscapeHandler(onEscape: () => void, inline = false, key = tr
     if (e.defaultPrevented) return;
     // A search field with text takes its own Escape: it clears, and the next
     // Escape closes the overlay. The overlay listens in the capture phase, so
-    // the field can never claim the key first (tests/escapeStack.test.ts).
+    // the field can never claim the key first.
     if (e.target instanceof HTMLInputElement && e.target.hasAttribute('data-search-field') && e.target.value) return;
     // Only the topmost open handler responds.
     if (escStack[escStack.length - 1]?.id !== id) return;
@@ -92,8 +77,8 @@ export function pushEscapeHandler(onEscape: () => void, inline = false, key = tr
 }
 
 /** Returns a check that is true while this overlay is the topmost one, so a
- *  gesture that walks it back (the Settings edge swipe, #839) never acts
- *  under a dialog opened on top of it. */
+ *  gesture that walks it back (the Settings edge swipe) never acts under a
+ *  dialog opened on top of it. */
 export function useEscapeToClose(onClose: () => void, enabled = true, inline = false): () => boolean {
   // Keep the latest callback in a ref so the effect only re-runs (and
   // re-orders the stack) when `enabled` flips, not on every render.

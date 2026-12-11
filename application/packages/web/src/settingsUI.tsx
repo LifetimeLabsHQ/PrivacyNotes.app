@@ -6,23 +6,10 @@ import { TOUCH_CHIP, TOUCH_ROW, TOUCH_SEG } from './touchTarget';
 import { ARMED_MS } from './ui/DeleteButton';
 
 /**
- * Settings pane typography tokens - the single source of truth.
- * See docs/internal/design/ui-patterns.md section 36. Every pane rendered inside
- * SettingsShell uses these so section headers and helper text can never
- * drift back into per-pane styles.
- *
- * The ladder: accent = structure (eyebrows, functional icons), soft =
- * supporting prose (descriptions, helpers, hints), muted = metadata only
- * (timestamps, counts, price fine print, legal footers - inline
- * `text-pn-muted`, deliberately not a token here).
- *
- * - SETTINGS_EYEBROW: the one uppercase section-header style.
- * - SETTINGS_EYEBROW_DANGER: the red variant (e.g. the danger zone).
- * - SETTINGS_HELP: the one helper / description / footnote style.
- *
- * Use the SectionEyebrow component for plain section headers. For an
- * eyebrow that is not a plain <div> (a <span>, a centered field label,
- * a shared row label), keep the element and apply the constant.
+ * Settings pane typography tokens
+ * , the one source so pane styles cannot drift. accent = structure
+ * (eyebrows, icons), soft = prose (helpers, hints), muted = metadata only (no
+ * token). SectionEyebrow for plain headers; other eyebrows apply the constant.
  */
 export const SETTINGS_EYEBROW =
   'text-meta font-semibold uppercase tracking-wide text-accent';
@@ -40,7 +27,7 @@ export function EyebrowGlyph({ icon: Glyph }: { icon: Icon }) {
 /** A setting row's title with its glyph: an accent icon sized by the body
  *  role, larger than the words. Every row title in Settings carries one; the
  *  glyph a `Switch` wraps in a span takes the same size, so call sites need
- *  not size it. Spec: docs/contrib/design/type-scale.md */
+ *  not size it. */
 export const ROW_TITLE = 'text-body font-medium flex items-center gap-1.5';
 export function RowTitle({ icon: Glyph, children, hint }: { icon: Icon; children: ReactNode; hint?: ReactNode }) {
   return (
@@ -54,8 +41,7 @@ export function RowTitle({ icon: Glyph, children, hint }: { icon: Icon; children
 
 /** A setting kept on this device and never synced: a devices glyph beside the
  *  row title, its words in the tip, so the rows need not end on the same
- *  sentence. `phone` for a phone-only setting.
- *  Spec: docs/internal/design/patterns/201-210.md (section 209) */
+ *  sentence. `phone` for a phone-only setting. */
 export function DeviceOnlyTip({ phone = false }: { phone?: boolean }) {
   const { t } = useTranslation('settings');
   return <HelpTip end icon={Devices} text={t(phone ? 'appearance.phoneOnly' : 'appearance.deviceOnly')} />;
@@ -202,11 +188,9 @@ const ROW_PAD = 8;
 const COMPACT_PAD = 16;
 
 /**
- * A tab label with a shorter fallback for narrow strips (phones, docked panels,
- * narrow modals). `SettingsTabStrip` measures the full text and sets
- * `data-compact` whenever a full label would crowd or wrap inside its column,
- * so CSS swaps `.pn-tab-full` for `.pn-tab-short` without relying on a viewport
- * breakpoint alone.
+ * A tab label with a shorter fallback for narrow strips. `SettingsTabStrip`
+ * sets `data-compact` when a full label would crowd or wrap, and CSS swaps
+ * `.pn-tab-full` for `.pn-tab-short`, not a breakpoint alone.
  */
 export function SettingsTabLabel({ full, short }: { full: string; short: string }) {
   return (
@@ -218,24 +202,10 @@ export function SettingsTabLabel({ full, short }: { full: string; short: string 
 }
 
 /**
- * Settings tabs that share the strip width. Callers own spacing, semantics and navigation;
- * each child is a button styled by settingsTabClass, with an icon and a
- * <span> label (optionally wrapping a `SettingsTabLabel` and/or a trailing badge icon).
- *
- * A tab stacks its icon over the label, and the strip puts them side by side
- * only when EVERY label fits on one line beside its icon. That depends on the
- * pane width, the tab count and the language, so it is measured rather than
- * set at a breakpoint: a viewport breakpoint switched a narrow pane to the
- * row layout and broke long labels mid-word. Below 640px the strip always
- * stacks (index.css).
- *
- * When any tab carries a `SettingsTabLabel` whose full text would crowd or wrap
- * inside its column, the strip sets `data-compact` so short labels take over.
- *
- * A label wraps only between words: a column grows to its longest word and
- * the others share what is left, so "Passwords" never splits into
- * "Password / s". Only when the longest words together are wider than the
- * strip does it set data-tight, and index.css lets a word break anywhere.
+ * Settings tabs sharing the strip width, side by side with their icon only
+ * when EVERY label fits (measured: a breakpoint broke long labels mid-word).
+ * `data-compact` swaps in short labels. Words wrap only between words until
+ * `data-tight` (the longest words overflow) lets one break.
  */
 export function SettingsTabStrip({ className = '', children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   const ref = useRef<HTMLDivElement>(null);
@@ -341,8 +311,7 @@ export function settingsTabClass(active: boolean) {
 /** The 32px plate a settings card or row draws its mark on: a vendor logo
  *  (`src`, from public/help/icons) or a glyph. `glyph` wins over `src`, so an
  *  id must never carry both. `invertDark` flips monochrome black SVGs in dark
- *  themes so they stay readable on dark tiles.
- *  Spec: docs/internal/design/ui-patterns.md (section 71) */
+ *  themes so they stay readable on dark tiles. */
 export function SettingsCardIcon({ src, glyph, invertDark = false }: { src?: string; glyph?: ReactNode; invertDark?: boolean }) {
   if (!glyph && !src) return null;
   return (
@@ -364,8 +333,7 @@ export function SettingsCardIcon({ src, glyph, invertDark = false }: { src?: str
 /** The settings card look (Import, Export, Settings > Extension): a grid that
  *  fits as many 9.5rem columns as there is room for (two on a phone), and a
  *  framed card with the mark beside the name and one line under it.
- *  `SETTINGS_CARD_ON` marks the open or current card.
- *  Spec: docs/internal/design/patterns/151-160.md (section 157) */
+ *  `SETTINGS_CARD_ON` marks the open or current card. */
 export const SETTINGS_CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] grid-flow-dense gap-1.5';
 export const SETTINGS_CARD = 'min-w-0 rounded-lg border px-2 py-2 flex items-center gap-2.5 text-start transition';
 export const SETTINGS_CARD_REST = 'border-divider hover:border-accent hover:bg-accent/5 cursor-pointer';
@@ -411,11 +379,9 @@ export function AccentBar() {
 }
 
 /**
- * Hairline that extends a floating headline to the row's end. Place it
- * after the title inside a `flex items-center gap-2.5` row, with an
- * AccentBar before the title. Only for headlines with no bordered bar
- * of their own - inside a `border-b` header bar it would read as a
- * doubled line.
+ * Hairline that extends a floating headline to the row's end: after the
+ * title in a `flex items-center gap-2.5` row, with an AccentBar before it.
+ * Not inside a `border-b` header bar, where it reads as a doubled line.
  */
 export function HeadlineRule() {
   return <div className="h-px flex-1 bg-divider" aria-hidden="true" />;
@@ -458,13 +424,10 @@ export function ToggleChip({ on, label, color, icon, check = true, onToggle }: {
 }
 
 /**
- * A "?" beside a label that shows a short explanation in a tooltip: on hover
- * with a pointer, and on a tap or click anywhere, which also works on a touch
- * screen with no hover. The next tap outside closes it; a blur cannot, because
- * a tapped button takes no focus on iOS. The button's name is the explanation
- * itself, so a screen reader reads it without opening anything. `icon`
- * swaps the "?" for a glyph that says what kind of note it is, as the
- * devices icon of a device-only setting does (`DeviceOnlyTip`).
+ * A "?" beside a label with a short explanation in a tooltip: on hover, and
+ * on a tap or click (touch has no hover). The next tap outside closes it; a
+ * blur cannot, because a tapped button takes no focus on iOS. The button's
+ * name is the explanation. `icon` swaps the "?" for another glyph.
  */
 export function HelpTip({ text, icon: Glyph = Question, end = false }: {
   text: string;

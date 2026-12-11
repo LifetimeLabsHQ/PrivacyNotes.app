@@ -1,25 +1,8 @@
 /**
- * Spreadsheets importer: .xlsx (OOXML), .ods (OpenDocument), .csv, .tsv,
- * and .zip archives of them (Excel, Google Sheets, LibreOffice / OpenOffice
- * Calc, Apple Numbers exports, and Google Drive Takeout).
- *
- * Format notes:
- *   - .xlsx: ZIP containing `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`,
- *     `xl/sharedStrings.xml`, `xl/styles.xml`, `xl/worksheets/sheet*.xml`,
- *     and optional `docProps/core.xml`.
- *   - .ods: ZIP containing `content.xml` (`office:spreadsheet` / `table:table`),
- *     optional `styles.xml`, `meta.xml`, and `META-INF/manifest.xml`.
- *   - .csv / .tsv: RFC 4180 delimited text parsed via `parseCsvRows` in
- *     `passwordCsv.ts`.
- *   - Legacy binary .xls (OLE2) and encrypted .xlsx/.ods are refused with a
- *     plain message explaining how to re-save as .xlsx or .csv.
- *
- * Formulas:
- *   - Formulas that `tableFormula.ts` evaluates cleanly stay live (`=SUM(...)`),
- *     including Excel shared formulas and OpenFormula `[.A1:.B5]` ranges.
- *   - Formulas using spreadsheet-only functions (`IF`, `VLOOKUP`, cross-sheet
- *     references, etc.) fall back to the file's cached value with a warning,
- *     iterating to a fixed point so downstream `=SUM(...)` cells stay live.
+ * Spreadsheets importer: .xlsx, .ods, .csv, .tsv, and .zip archives of them. Legacy .xls
+ * (OLE2) and encrypted files are refused with a re-save hint. Formulas `tableFormula.ts`
+ * evaluates stay live; others (`IF`, `VLOOKUP`, cross-sheet) fall back to the cached value
+ * with a warning, iterated to a fixed point so downstream `=SUM(...)` cells stay live.
  */
 import type JSZip from 'jszip';
 import i18n from '../i18n';

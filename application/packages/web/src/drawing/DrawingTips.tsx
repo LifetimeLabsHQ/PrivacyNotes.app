@@ -1,16 +1,7 @@
 /**
- * The app's tooltips over the drawing canvas, in place of the browser's
- * `title` tips Excalidraw puts on its buttons and its own tooltip box: the
- * dark pill every tooltip of the app wears (`TIP_SKIN`), with the keys in
- * the app's own notation ("⇧⌘G" on a Mac, "Ctrl+Shift+G" elsewhere), as
- * `HoverLabel` shows them.
- *
- * Excalidraw writes a title as the label, an em dash and the keys, the
- * alternatives joined by " or " and the keys of one press by "+" ("Rectangle,
- * dash, R or 2"; "Group, dash, Cmd+G").
- * The hint is taken off the element on first hover (`data-pn-tip` keeps it),
- * so the browser's own tip never shows beside ours.
- * Spec: docs/internal/specs/drawing.md (section 0)
+ * The app's tooltips over the drawing canvas, in place of Excalidraw's `title`
+ * tips: `TIP_SKIN` with keys in the app's notation, as `HoverLabel`. A title is
+ * "label, dash, keys"; the hint is taken off on first hover (`data-pn-tip` keeps it).
  */
 import { useCallback, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { TIP_SKIN } from '../HoverLabel';

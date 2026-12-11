@@ -1,9 +1,7 @@
 /**
- * Find and replace over the raw text of the Markdown source view. The rich
- * editor's engine (editorSearch.ts) is a ProseMirror plugin and has nothing to
- * act on in a textarea; this is the same match rule on a plain string: the
- * query taken literally, case-insensitive unless asked, no regex.
- * Spec: docs/internal/specs/find-and-replace.md (section 14, the Markdown view)
+ * Find and replace over the Markdown source view's raw text: the rich editor's
+ * match rule (editorSearch.ts is a ProseMirror plugin, no use in a textarea) on
+ * a plain string. Literal query, case-insensitive unless asked, no regex.
  */
 
 export type TextMatch = { from: number; to: number };

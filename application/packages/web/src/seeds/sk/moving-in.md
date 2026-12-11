@@ -7,7 +7,7 @@ order: 1
 journalDay: today
 ---
 
-![Tichá ulica v noci. Svieti iba jeden výklad a pri dverách visí papierový lampión.](/onboarding/moving-in.webp)
+![Tichá ulica v noci. Svieti iba jeden výklad a pri dverách visí papierový lampión.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Preniesť sem môžeš štyri druhy vecí: poznámky, záznamy v denníku, záložky a heslá.
 

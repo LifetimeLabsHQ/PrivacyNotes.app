@@ -33,13 +33,9 @@ export type TodayCards = {
 };
 
 /**
- * The Today row of All, Notes and Tasks: the check-in card, the medication card
- * and the week calendar behind one line, so the list starts with its items. Folded,
- * the line says what each card would: the mood logged (or "Check-in" while
- * none is), the doses taken, the date. A click opens the cards in place, as
- * they always were, and the row stays as their header. Journals keeps the
- * cards open: there they are the pillar's own.
- * Spec: docs/internal/design/ui-patterns.md section 216
+ * The Today row of All, Notes and Tasks: the check-in, medication and week
+ * calendar cards behind one line (mood, doses taken, date); a click opens them
+ * in place. Journals keeps them open.
  */
 export function TodayRow({ cards, open, grid }: { cards: TodayCards; open: boolean; grid: boolean }) {
   const { t } = useTranslation('shell');

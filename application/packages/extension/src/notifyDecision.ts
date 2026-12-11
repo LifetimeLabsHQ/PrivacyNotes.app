@@ -1,10 +1,7 @@
 /**
  * Pure decision matrix for post-submit Add Login / Update Password / Unlock prompts.
- *
- * Enforces oracle defenses (zero unlocked cross-domain probing, exact host/same-site
- * matching for duplicate suppression, zero locked site-existence leakage),
- * passkey deferral, and label-boundary-safe `neverSaveDomains` exclusions.
- * Spec: docs/internal/specs/save-login-parity.md (section 1.4)
+ * Oracle defenses: no unlocked cross-domain probing, no locked site-existence leakage,
+ * same-site duplicate matching; passkey deferral; label-safe `neverSaveDomains`.
  */
 import { isPrivateHost } from '@notes/clipper';
 import type { LoginCopyEntry } from '@notes/shared/extension';
@@ -15,7 +12,7 @@ import { isInsecureHttp } from './fill/choose';
 import type { NotifyCapturedCredentials } from './inlineTypes';
 import type { LastFill } from './lastFill';
 import { displayHost } from './favicon';
-import { keyLogins, loginMatchTier, sameSite, SAME_SITE_TIER } from './match';
+import { keyLogins, loginMatchTier } from './match';
 import { isOurOrigin } from './passkeyWire';
 import { sanitizeNeverDomain, type Prefs } from './prefs';
 import { CAPTURE_TEXT_MAX, isObfuscatedMask } from './saveCapture';

@@ -1,43 +1,8 @@
 /**
- * A person's own S3 storage as a BlobBackend (docs/contrib/own-storage.md,
- * section 7.2 and PR 2a). Every object of the account sits under
- * `<pubkey>/<uuid>`, the names our own store uses, so a move copies every
- * name unchanged.
- *
- * The module never signs and never holds a secret. It hands each operation to
- * a transport: in the desktop and Android apps the native command of PR 4
- * (`nativeS3Transport`), which builds the URL from the storage the person
- * confirmed, signs it with the secret only the device holds and sends it; in
- * the web dev build (the secret held in memory, 4.4) and in this module's own tests, a WebCrypto
- * signer loaded by a dynamic import (s3SignedTransport.ts).
- *
- * The contract, method by method (7.2):
- * - put: create-only (`If-None-Match: *`); a 412 is `exists`, a 409 (a race)
- *   is `transient`;
- * - overwrite: over the object of the same name and the same size, guarded on
- *   its ETag (`If-Match`), never a delete and a put;
- * - get: a 404 with `NoSuchKey` is null; `NoSuchBucket` throws, or a deleted
- *   bucket would look empty;
- * - remove: one DELETE a name, a name already gone counts as removed;
- * - exists: a HEAD; null when the storage did not answer;
- * - list: `ListObjectsV2` one level down (`delimiter=/`, set by the command),
- *   after `<pubkey>/<after>`, keeping only lowercase uuid names, and filled
- *   after that filter with the continuation token until the page is full or
- *   the listing ends: the callers end a listing on a short page (imageGC.ts).
- *   Never `start-after` a common prefix, which would come back for ever.
- *
- * A refusal is a BlobError: `exists` (412 on a create), `too_large` (413,
- * `EntityTooLarge`), and `transient` for everything else, a full bucket
- * included (our upsell does not apply to a person's own storage), with the S3
- * error code as its message, so the setting tells a wrong key from a wrong
- * clock. Never a key, a signature or an address in a message. A refused or
- * unanswered put, get or delete is a fault of the `bucket` step (PR 2b): its
- * status, the S3 or transport code and the file's id prefix, never the
- * address, as the other backends record theirs (no fault for `exists`, an
- * overwrite, a HEAD or a listing). Every method returns before any call in
- * demo mode, and throws LocalOnlyNetworkBlockedError right after that check
- * for a local vault (one never registered, or never synced with Sync paused),
- * as our file store does.
+ * A person's own S3 storage as a BlobBackend.
+ * Objects sit under `<pubkey>/<uuid>`, our store's names. Never signs, never holds a secret: each operation
+ * goes to a transport. A refusal is a BlobError whose message is the S3 code, never a key, signature or
+ * address; a full bucket is `transient`. Demo mode returns first, then a local vault throws LocalOnlyNetworkBlockedError.
  */
 import { UUID_SHAPE } from '@notes/shared';
 import { BlobError, type BlobBackend, type BlobEntry } from './blobStore';

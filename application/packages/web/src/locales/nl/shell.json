@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Importeren",
     "downloads": "Downloads",
-    "rate": "Beoordelen",
     "markdown": "Markdown",
     "markdownTip": "Onversleuteld",
     "bookmarks": "Bladwijzers",
@@ -327,6 +326,8 @@
     "aboveList": "Boven de lijst",
     "chipIcon": "Icoon",
     "chipLongPreview": "Lange voorvertoning",
+    "chipCover": "Omslag",
+    "chipLargeCover": "Grote omslag",
     "chipSize": "Bestandsgrootte",
     "chipTags": "Map & tags",
     "chipStatus": "Statusiconen",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON eruit",
     "chipMcp": "MCP voor AI-apps",
     "factAddTitle": "Alleen toevoegen",
-    "factAddSub": "De opdracht kan je notities niet openen, wijzigen of verwijderen",
+    "factCloudAddTitle": "Cloudinbox kan alleen toevoegen",
+    "factAddSub": "Lezen of bewerken kan alleen als lokale toegang hieronder aanstaat",
     "factEncTitle": "Versleuteld op je computer",
     "factEncSub": "Net als elke notitie in je kluis",
     "tagline": "Van je terminal naar elk apparaat",
@@ -1253,7 +1255,12 @@
     "stepSave": "Je eerste notitie opslaan",
     "mcpTitle": "Gebruik het vanuit een AI-app",
     "mcpGuide": "Handleiding voor MCP-instellingen",
-    "mcpHint": "Voeg dit toe aan de MCP-servers van een AI-app. Die kan dan notities opslaan vanuit elke chat, via dezelfde verbinding.",
+    "mcpHint": "Voeg dit toe aan de MCP-servers van een AI-app, zodat die notities kan opslaan, of ze kan lezen en beheren als lokale toegang aanstaat.",
+    "aiSetupTitle": "Weet je niet waar je moet beginnen? Laat je AI dit instellen.",
+    "aiSetupSub": "Kopieer deze prompt en plak hem in je AI-app of codeeragent. Die leest onze documentatie en loodst je door elke stap - of stelt het voor je in.",
+    "aiSetupCopy": "Instelprompt kopiëren",
+    "aiSetupPreview": "Prompt bekijken",
+    "aiSetupPrivacy": "Zonder account-ID, mapnamen of persoonlijke paden",
     "statusConnected_other": "{{count}} computers verbonden",
     "statusNone": "Nog niet verbonden",
     "whereHeading": "Waar notities terechtkomen",
@@ -1511,6 +1518,10 @@
       },
       "storage": {
         "help": "Je versleutelde opslagring, met opnieuw tellen"
+      },
+      "vaultScore": {
+        "name": "Kluisscore",
+        "help": "Hoe sterk je opgeslagen wachtwoorden zijn, op een schaal van 100"
       }
     },
     "empty": {
@@ -1532,6 +1543,12 @@
       "birthdays": "Geen verjaardagen in de komende 30 dagen",
       "tracker": "Nog niets vastgelegd",
       "milestone": "Elke mijlpaal behaald"
+    },
+    "vaultScore": {
+      "empty": "Nog geen wachtwoorden opgeslagen",
+      "leaked": "Gelekt",
+      "reused": "Hergebruikt",
+      "aria": "Kluisscore {{score}} van 100. Kluis openen"
     }
   }
 }

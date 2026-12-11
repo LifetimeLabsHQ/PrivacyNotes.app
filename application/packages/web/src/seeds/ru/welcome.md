@@ -3,7 +3,7 @@ id: 1e1c
 title: Добро пожаловать в PrivacyNotes
 ---
 
-![Воздушные шары над широкой долиной в утреннем свете.](/onboarding/welcome.webp)
+![Воздушные шары над широкой долиной в утреннем свете.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Это ваше личное рабочее пространство</span></h1>
 

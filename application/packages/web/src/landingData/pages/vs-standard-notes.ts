@@ -11,7 +11,6 @@
  * standardnotes.com app and pricing page. Update `lastChecked` whenever the
  * cells are re-verified. Their site blocks bots, so re-verification is a
  * human-in-a-browser task.
- * Spec: docs/internal/plans/marketing-pages.md (these landing pages are English only, permanently)
  */
 export default {
   kind: 'vs',

@@ -1,9 +1,7 @@
 /**
  * The words of the web clipper that the bookmark pane, the Clip page window
- * and the clip hook share: the labels a clip writes into its note, the
- * result line and the message for each failure. A module of its own, so the
- * lazily loaded window does not pull the hook's chunk apart.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 5.4)
+ * and the clip hook share (note labels, result line, failure messages). Its own
+ * module so the lazily loaded window does not pull the hook's chunk apart.
  */
 import i18n from './i18n';
 import { formatInstant } from './intlFormat';

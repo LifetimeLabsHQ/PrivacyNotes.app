@@ -26,6 +26,16 @@
     "captionClearAria": "Cancella didascalia",
     "captionHint": "Invio per salvare · Esc per annullare"
   },
+  "cover": {
+    "use": "Usa come copertina",
+    "first": "Usa la prima immagine",
+    "plain": "Mostra come immagine normale",
+    "change": "Cambia copertina",
+    "remove": "Rimuovi copertina",
+    "dragHint": "Trascina l'immagine per posizionarla",
+    "reposition": "Riposiziona",
+    "savePosition": "Salva posizione"
+  },
   "attachment": {
     "fallbackName": "Allegato",
     "renamePlaceholder": "Nome del file",

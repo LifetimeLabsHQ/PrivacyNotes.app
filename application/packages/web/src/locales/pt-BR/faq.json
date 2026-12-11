@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Como trago minhas notas de outro app?",
       "a": [
-        "Abra Configurações > Transferência e escolha a origem. A lista cobre os apps de onde as pessoas vêm: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes e Apple Journal. O Bitwarden e as senhas salvas no seu navegador [vão para o Cofre](/br/help/vault), os favoritos do navegador [chegam como marcadores](/br/help/bookmarks), e [um importador de Markdown genérico](/br/help/import/markdown) aceita qualquer pasta de arquivos .md.",
+        "Abra Configurações > Transferência > Importar, busque seu app e escolha-o. A lista tem apps de notas como Apple Notes, Evernote, Notion, OneNote e Obsidian, diários como o Day One, apps de tarefas como o Todoist, [os favoritos do seu navegador](/br/help/bookmarks) e gerenciadores de senhas como o Bitwarden e o 1Password, cujos logins [vão para o Cofre](/br/help/vault). A maioria dos apps dali tem um botão Guia com os passos da exportação, como o [guia do Notion](/br/help/import/notion). [Documentos do Word](/br/help/import-documents) e [planilhas](/br/help/import-spreadsheets) têm linhas próprias, e quando seu app não está na lista, [o importador de Markdown](/br/help/import/markdown) aceita qualquer pasta de arquivos .md.",
         "As importações rodam inteiramente no seu dispositivo: seus arquivos exportados são lidos, criptografados e salvos localmente, nada é enviado para processamento. Cada nota importada recebe uma etiqueta com a origem, para você revisar o lote depois, e as listas do Google Keep até viram listas de tarefas nativas."
+      ]
+    },
+    "import-documents": {
+      "q": "Posso importar arquivos do Word (.docx) ou do Google Docs?",
+      "a": [
+        "Sim, de graça em qualquer conta. Abra Configurações > Transferência > Importar > \"Arquivos de documento\" e solte arquivos .docx ou .odt, ou um .zip com eles, do Word, Google Docs, LibreOffice, OpenOffice ou Apple Pages, inclusive um arquivo do Google Drive Takeout. Cada documento vira uma nota com o nome do arquivo, com títulos, formatação, listas, links, tabelas e imagens, e as pastas dentro de um .zip vêm junto.",
+        "Um Google Doc ou um documento do Pages precisa ser baixado ou exportado como .docx antes. Um arquivo .doc antigo ou um documento protegido por senha não abre: salve como .docx ou .odt sem senha e importe de novo. Como [toda importação](/br/help/import-from-other-apps), ela roda no seu dispositivo."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Posso importar uma planilha do Excel, do Google Sheets ou em CSV?",
+      "a": [
+        "Sim, de graça em qualquer conta. Abra Configurações > Transferência > Importar > \"Planilhas\" e solte arquivos .xlsx, .ods, .csv ou .tsv, ou um .zip com eles, do Excel, Google Sheets, LibreOffice, OpenOffice ou Apple Numbers. Cada planilha vira uma nota com uma tabela. Uma pasta de trabalho com várias planilhas vira uma pasta com o nome do arquivo, com uma nota por planilha.",
+        "As fórmulas que o editor sabe calcular continuam ativas como [fórmulas de tabela](/br/help/table-formulas), e as demais mantêm o último resultado salvo na planilha, então os números batem com a planilha como você a salvou. As cores de fundo das células são ajustadas à paleta do editor. Uma planilha do Google Sheets ou um arquivo do Numbers precisa ser baixado ou exportado como .xlsx ou .csv antes. Um arquivo .xls antigo ou uma planilha protegida por senha não abre: salve como .xlsx ou .csv sem senha e importe de novo."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "O editor entende Markdown?",
       "a": [
         "Sim. [Digite Markdown e a formatação aparece na hora](/br/help/markdown-syntax): # títulos, **negrito**, listas, - [ ] caixas de tarefa, citações e avisos. [As notas também são exportadas como Markdown limpo](/br/help/export), então o que você escreve continua portátil.",
-        "Você também pode conectar notas entre si: digite [[ e um preenchimento automático sugere suas notas existentes. Um link entre notas abre o destino com um clique, e o painel de estrutura mais a busca dentro da nota mantêm documentos longos navegáveis."
+        "Você também pode conectar notas entre si: digite [[ e um preenchimento automático sugere suas notas existentes. Um link entre notas abre o destino com um clique, e o painel de estrutura mais a busca dentro da nota mantêm documentos longos navegáveis. O texto que você copia para outro app leva o Markdown junto, a menos que você [mude a cópia para texto simples](/br/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Por que o rótulo de privacidade da App Store diz que meus dados estão vinculados a mim?",
       "a": [
         "Porque a Apple pede um único rótulo que cubra tudo o que pode chegar ao nosso servidor, mesmo quando chega criptografado e mesmo quando só algumas contas enviam. Vinculados a você significa associados a uma conta, e a conta por trás de um cadastro com frase é uma chave, não um nome. Nada é usado para rastreamento, e o app não tem anúncios, relatórios de falhas nem análises do que você escreve. Cada linha do rótulo significa uma coisa:",
-        "- **Conteúdo do usuário**: suas notas e arquivos, criptografados no seu dispositivo. [Na autocustódia](/br/help/threat-model-levels), o servidor não guarda nada que os abra.\n- **Identificadores**: uma chave pública derivada da sua frase de recuperação e um hash do dispositivo, calculado no seu dispositivo, que serve apenas para aplicar [o limite de dispositivos do plano gratuito](/br/help/device-limit).\n- **Informações de contato**: um endereço de e-mail, apenas se você entrar com Google, Apple ou GitHub.\n- **Compras**: se a sua conta tem Pro. A Apple processa o pagamento, e nunca vemos o seu cartão.",
+        "- **Conteúdo do usuário**: suas notas e arquivos, criptografados no seu dispositivo. [Na autocustódia](/br/help/threat-model-levels), o servidor não guarda nada que os abra.\n- **Identificadores**: uma chave pública derivada da sua frase de recuperação e um hash do dispositivo, calculado no seu dispositivo, que serve apenas para aplicar [o limite de dispositivos do plano gratuito](/br/help/device-limit).\n- **Informações de contato**: um endereço de e-mail, apenas se você entrar com Google, Apple ou GitHub.\n- **Compras**: se a sua conta tem Pro. A Apple processa o pagamento, e nunca vemos o seu cartão.\n- **Saúde e fitness**: opcional, somente leitura, a [sincronização com o Apple Saúde](/br/help/health-sync) nos rastreadores do seu diário. Vem desligada e nunca é solicitada, a menos que você a ligue; tudo o que você sincroniza é criptografado no seu dispositivo, como as suas notas.\n- **Localização**: um lugar opcional que você anexa a uma nota, criptografado no seu dispositivo como as suas notas. No celular, o GPS só é lido quando você escolhe adicionar sua localização atual ou ativa a localização automática para notas novas.",
         "Para deixar essa lista o mais curta possível na sua conta, [cadastre-se com uma frase de recuperação](/br/help/signup-options) em vez de um login do Google, Apple ou GitHub, e mantenha a autocustódia. Configurações > Conta > Custódia da chave mostra seu modo atual. [O que o PrivacyNotes consegue ver](/br/help/what-can-you-see) explica o resto."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "O PrivacyNotes está protegido contra computadores quânticos (pós-quântico)?",
       "a": [
-        "Suas notas, arquivos e itens do cofre já estão protegidos contra ataques de coletar agora e descriptografar depois. Na [autocustódia](/br/help/threat-model-levels), tudo é criptografado no seu dispositivo com criptografia simétrica de 256 bits (XChaCha20-Poly1305) derivada diretamente da sua frase de recuperação, sem nenhuma chave pública para ser quebrada mais tarde. Para ter 256 bits completos de entropia na raiz contra a busca quântica, escolha uma [frase de recuperação de 24 palavras](/br/help/twelve-word-phrase) no cadastro ou troque em Configurações > Segurança > Frase.",
+        "Suas notas, arquivos e itens do cofre já estão protegidos contra ataques de coletar agora e descriptografar depois. Na [autocustódia](/br/help/threat-model-levels), tudo é criptografado no seu dispositivo com criptografia simétrica de 256 bits (XChaCha20-Poly1305) derivada diretamente da sua frase de recuperação, sem nenhuma chave pública para ser quebrada mais tarde. Os dois tamanhos de frase são seguros contra computadores quânticos. Um computador quântico só poderia acelerar a tentativa de adivinhar a sua frase, e mesmo com essa aceleração uma frase de 12 palavras levaria tempo demais para ser adivinhada. Uma [frase de recuperação de 24 palavras](/br/help/twelve-word-phrase) acrescenta uma margem extra de segurança; escolha-a no cadastro ou troque em Configurações > Segurança > Frase.",
         "As assinaturas de chave pública que autenticam as requisições (Ed25519) nunca criptografam suas notas e não podem ser revertidas para chegar à sua chave de criptografia. Quebrá-las exige um computador quântico em tempo real, e não tráfego gravado, então assinaturas pós-quânticas podem ser adicionadas depois sem recriptografar os dados armazenados.",
         "Os itens enviados pela [extensão do navegador](/br/help/browser-extension-security) ou pela [linha de comando](/br/help/cli-security) usam uma chave de caixa de entrada separada enquanto esperam que um app os adote. Um formato híbrido pós-quântico (X25519 com ML-KEM-768) foi criado para essa caixa de entrada e é ativado quando todos os clientes passarem a lê-lo."
       ]
@@ -232,11 +246,11 @@
     "no-ai": {
       "q": "O PrivacyNotes usa IA nas minhas notas?",
       "a": [
-        "Nenhuma IA lê suas notas, a menos que você ative, e nada do que você escreve vai para um serviço de IA. Não há chatbot, não há IA nos nossos servidores e não há treinamento com o seu conteúdo. O Ninja e a busca são código comum no seu dispositivo. [Suas notas estão sempre criptografadas, no seu dispositivo e a caminho do servidor](/br/help/what-can-you-see), e uma IA na nuvem as tiraria dessa criptografia, então nenhuma nota vai para uma.",
-        "As exceções são plugins opcionais em Configurações > Downloads > Plugins, e eles rodam somente no seu dispositivo. As Conexões inteligentes encontram notas com o mesmo significado. Texto em imagens lê o texto de uma imagem, digitalização ou PDF. Traduzir notas traduz uma nota. Voz para texto transforma uma gravação em texto. É você quem ativa cada um deles. Cada plugin é baixado uma vez, ou usa o motor integrado ao seu dispositivo, e depois funciona sem conexão; Remover o tira do dispositivo. Um plugin nunca altera uma nota sozinho: você vê o resultado primeiro e escolhe adicioná-lo. Nada que ele calcula sobre uma nota é salvo ou enviado."
+        "Nenhuma IA lê suas notas, a menos que você ative, e nada do que você escreve vai para um serviço de IA. Não há chatbot, não há IA nos nossos servidores e não há treinamento com o seu conteúdo. O Ninja e a busca são código comum no seu dispositivo. [Suas notas estão sempre criptografadas no seu dispositivo](/br/help/what-can-you-see), e uma IA na nuvem as tiraria dessa criptografia, então nenhuma nota vai para uma.",
+        "As exceções são plugins opcionais em Configurações > Downloads > Plugins, e eles rodam somente no seu dispositivo. As Conexões inteligentes encontram notas com o mesmo significado, Texto em imagens lê o texto de imagens, digitalizações e PDFs, Traduzir notas traduz uma nota, Voz para texto transforma uma gravação em texto e Remover ruído limpa o áudio. Voz para texto é grátis; os outros exigem o Pro. Cada plugin é baixado uma vez, ou usa o motor do próprio dispositivo, e depois funciona sem conexão. Um plugin nunca altera uma nota sozinho: ele roda quando você pede, e você vê ou desfaz o resultado. Nada que ele calcula sobre uma nota é salvo ou enviado."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "O PrivacyNotes é feito por IA ou por desenvolvedores?",
       "a": [
         "Por desenvolvedores. O PrivacyNotes é feito por pessoas que escrevem para a web desde o fim dos anos 1990 e trabalham com privacidade há mais de uma década, inclusive no [PrivacyTools.io](https://privacytools.io). Elas leem e aprovam cada linha antes de ela ser lançada. Ferramentas de IA para programar ajudam, como ajudam a maioria dos desenvolvedores hoje.",
@@ -245,6 +259,13 @@
         "Toda alteração segue o mesmo caminho. Uma pessoa a lê e a aprova. Depois rodam verificações automáticas: checagem de tipos, testes e travas para as regras que nós mesmos definimos, das palavras que o app usa até quanto código carrega na inicialização. A IA ajudou a escrever muitas dessas verificações, e elas submetem toda alteração ao mesmo padrão, seja quem for que a escreveu. A IA também lê cada alteração uma segunda vez e aponta casos extremos que um revisor cansado pode deixar passar. Essa segunda leitura soma-se à revisão humana e nunca a substitui.",
         "Alterações em criptografia, sincronização e login recebem a revisão mais rigorosa, linha por linha, e precisam passar nos mesmos testes antes de serem lançadas. O desenho desse código, e as escolhas que ele faz, estão escritos no nosso [modelo de ameaças](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), para você poder avaliar as decisões e não só o código.",
         "Você mesmo pode conferir tudo isso. O código do app é [público](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), cada versão tem data no [changelog](/changelog), e o [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) mostra como conferir, no seu próprio navegador, a nossa principal afirmação de segurança. Em separado, o app nunca envia suas notas a uma IA ([detalhes](/br/help/no-ai)). Recebemos essa pergunta com frequência. Esta página é a resposta que sustentamos."
+      ]
+    },
+    "app-lock": {
+      "q": "Como faço o PrivacyNotes pedir um PIN ou a digital ao abrir?",
+      "a": [
+        "Ative o bloqueio do app. Defina um PIN ou código de acesso em Configurações > Segurança > PIN, depois abra Configurações > Segurança > Bloqueio, ative \"Bloquear o app\" e digite seu PIN uma vez para confirmar. A partir daí, este dispositivo pede o PIN toda vez que o PrivacyNotes abre, e de novo depois de ficar parado pelo tempo que você escolher em \"Bloquear de novo após\". O bloqueio do app é grátis.",
+        "Para abrir com a digital ou o rosto, escolha \"Ativar desbloqueio biométrico\" na mesma aba, onde o dispositivo permitir; no navegador isso [cria uma passkey](/br/help/passkey-unlock). O bloqueio é de cada dispositivo, então ative onde você quiser, e escolha **Bloquear app** no rodapé para bloquear na hora. Ele exige \"Confiar neste dispositivo\", que você marca ao entrar. Um PIN esquecido [é limpo com a sua frase de recuperação](/br/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Adicione sua chave de backup 2FA a qualquer app autenticador e digite o código que ele mostra quando o PrivacyNotes pedir. A chave de backup é [aquela que você salvou quando ativou o 2FA](/br/help/enable-2fa), e ela funciona sempre que você precisar.",
         "Se você perdeu o app autenticador e a chave de backup, nós não redefinimos o 2FA, e nosso suporte não pode ajudar com isso. As notas que já estão nos seus dispositivos continuam legíveis.",
-        "Para mantê-las, vá em Configurações > Backup > Manual em um dispositivo que ainda tenha as notas e escolha \"Tudo, sem criptografia (.zip)\": os backups criptografados só abrem na conta que os criou. Depois crie um novo cofre e [importe a exportação nele](/br/help/restore-backup)."
+        "Para mantê-las, vá em Configurações > Backup > Manual em um dispositivo que ainda tenha as notas. Escolha \"Tudo, criptografado (.pnbackupz)\" se você tem sua frase de recuperação, que Configurações > Segurança > Frase mostra nesse dispositivo, ou \"Tudo, sem criptografia (.zip)\", que não precisa de frase. Depois crie um novo cofre e [restaure o arquivo nele](/br/help/restore-backup): um backup criptografado pede sua frase de recuperação antiga."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "O que acontece depois de muitas tentativas erradas de PIN ou código de acesso?",
       "a": [
         "Cinco tentativas erradas seguidas bloqueiam a digitação do PIN ou código de acesso por 30 segundos, e cada nova tentativa errada dobra a espera, até 1 hora. Depois de 10 tentativas erradas na tela de bloqueio, o app passa para a digitação da frase de recuperação, para que você não precise esperar tanto. O contador continua depois de reiniciar o app e é compartilhado entre todos os pedidos de PIN naquele dispositivo, e volta a zero assim que você digita o PIN ou código de acesso certo.",
-        "Tentativas erradas nunca desconectam você nem apagam suas notas. Você sempre pode voltar a entrar ou limpar o bloqueio com a sua frase de recuperação, em [Esqueceu seu PIN?](/br/help/forgot-pin). Se você configurou um PIN de coação, ele só é acionado quando você digita esse código de coação específico e nunca é executado enquanto a digitação estiver bloqueada."
+        "Tentativas erradas nunca desconectam você nem apagam suas notas. Você sempre pode voltar a entrar ou limpar o bloqueio com a sua frase de recuperação, em [Esqueceu seu PIN?](/br/help/forgot-pin). Se você configurou [um PIN de coação](/br/help/duress-pin), ele só é acionado quando você digita esse código de coação específico e nunca é executado enquanto a digitação estiver bloqueada."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Tudo o que você esperaria, e tudo isso criptografado no seu dispositivo: notas, tarefas, entradas de diário, [seu cofre](/br/help/vault) e os arquivos dentro dele. Suas configurações também acompanham - etiquetas favoritas, preferências de ordenação e exibição, tema de cor, seu PIN (como hash com sal, nunca o PIN em si), configuração de rastreadores e medicamentos, e [a limpeza automática da lixeira](/br/help/trash-auto-delete). Configure uma vez e cada dispositivo acompanha.",
         "Algumas coisas ficam de propósito locais ao dispositivo: modo claro ou escuro (cada dispositivo segue a própria preferência do sistema), desbloqueio biométrico (preso ao hardware de cada dispositivo), o bloqueio do app e o tempo até o app e seu PIN pedirem de novo (assim um celular pode bloquear antes de um computador em casa), [o espaço que a barra lateral mostra](/br/help/spaces) e seu estado de desbloqueio (fechar o app sempre trava de novo). Tudo o que sincroniza, o servidor só armazena criptografado."
+      ]
+    },
+    "sync-status": {
+      "q": "Por que o PrivacyNotes diz \"Não sincronizado\" ou \"Sem backup\"?",
+      "a": [
+        "Porque este dispositivo e o servidor ainda não estão iguais, e a sincronização se atualiza sozinha quando a causa some. Clique no ícone de sincronização no rodapé para abrir Configurações > ID & Sync. Ali, \"Sem backup\" lista cada nota ou arquivo que não pôde ser enviado, com o motivo, e \"Não sincronizado\" significa que este dispositivo ainda não terminou de baixar do servidor; \"Sincronizar agora\" tenta de novo na hora.",
+        "- \"Acima do limite de 1 MB\" ao lado de uma nota: [divida a nota](/br/help/note-size-limit).\n- \"Não foi possível enviar\" ou \"Não cabe no seu armazenamento\" ao lado de um arquivo: [por que um envio falha](/br/help/upload-failed).\n- \"Armazenamento cheio\": [libere espaço ou adicione armazenamento](/br/help/over-quota).\n- \"Aguardando wi-fi\": os arquivos esperam o wi-fi, as notas continuam sincronizando ([por quê](/br/help/wifi-only)).\n- \"Sincronização desativada\" ou \"Somente local\": [a sincronização está pausada](/br/help/pause-sync), ou [o cofre fica neste dispositivo](/br/help/local-only).\n- \"Offline\" ou \"Atualização necessária\": reconecte, ou atualize o app, e a sincronização volta sozinha."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Para levar suas notas para outro dispositivo, ou guardar uma cópia sua, use **Configurações > Backup > Manual** e escolha \"Tudo, criptografado (.pnbackupz)\". Ele tem suas notas, arquivos e configurações (o histórico das notas e o PIN do bloqueio do app ficam de fora), é criptografado com a chave da sua frase e [restaura com a sua frase em qualquer dispositivo](/br/help/restore-backup). [Mais sobre backups](/br/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Como recupero uma nota excluída da lixeira?",
+      "a": [
+        "Abra **Lixeira** na barra lateral, clique com o botão direito no item e escolha **Restaurar**, e ele volta direto para a lista dele. No celular, deslize a linha para a esquerda e toque em **Restaurar**. Você também pode abrir o item e clicar em **Restaurar** no alto, ou selecionar vários itens e restaurá-los juntos pela barra de seleção. O campo de busca no alto da lista da Lixeira encontra um item pelas palavras dele, e restaurar é grátis.",
+        "A Lixeira guarda um item por 30 dias e depois [o exclui de vez](/br/help/trash-auto-delete), a menos que você desative **Excluir automaticamente após 30 dias** na visualização da Lixeira. Depois disso, só [um backup feito antes](/br/help/restore-backup) pode trazê-lo de volta. Para tirar algo das suas listas sem esse relógio, [arquive](/br/help/archive) em vez de excluir."
+      ]
+    },
     "export": {
       "q": "Posso exportar minhas notas, ou estou preso?",
       "a": [
         "Você pode exportar tudo a qualquer momento, gerado inteiramente no seu dispositivo, sem aprisionamento. As exportações portáteis ficam em Configurações > Transferência > Exportar (todos os arquivos ali são sem criptografia), e os backups completos que podem ser restaurados ficam em Configurações > Backup > Manual. O que cada opção inclui e deixa de fora:",
-        "- **Só notas (.zip):** As notas ativas como arquivos Markdown nas suas pastas, com as imagens incorporadas e os arquivos anexados. Deixa de fora tarefas, entradas de diário, eventos, itens do cofre, marcadores, contatos, desenhos, a lixeira e as configurações do app; volta por importação de arquivos Markdown, não por Restaurar.\n- **Arquivo HTML (.zip):** Uma página HTML offline e imprimível por item (notas, diários, tarefas, eventos, marcadores, contatos e itens do cofre em texto simples) com as imagens incorporadas, mais `calendar.ics`. Deixa de fora desenhos, telas, rabiscos, modelos e anexos que não são imagens; serve para ler ou arquivar, não para restaurar.\n- **Todo o texto (.json):** Todo o conteúdo de texto, metadados, pastas e etiquetas em JSON simples. Deixa de fora imagens, áudio e arquivos anexados.\n- **Itens do cofre (.json):** Logins ativos (com URLs, chaves 2FA, passkeys e campos personalizados), cartões, identidades, chaves SSH e redes Wi-Fi em JSON compatível com Bitwarden, com pastas e etiquetas, para o Bitwarden, o 1Password ou o KeePass ([o Cofre](/br/help/vault)). Deixa de fora arquivos anexados, imagens, notas que não são do cofre e a lixeira.\n- **Exportações por tipo:** Marcadores (`.html`), Contatos (`.vcf`, com fotos), Calendário (`.ics`), Desenhos (`.zip` de arquivos `.excalidraw` com imagens) e Lugares e trilhas (`.geojson`) aparecem quando você tem esses itens. Cada uma exporta os itens ativos desse tipo e deixa de fora a lixeira; Lugares e trilhas também deixa de fora os itens protegidos por PIN e os itens do cofre.\n- **Backups completos:** Em Configurações > Backup > Manual, \"Tudo, criptografado (.pnbackupz)\" e \"Tudo, sem criptografia (.zip)\" incluem todos os tipos de item, a lixeira, imagens, áudio, arquivos, pastas e a configuração ([o que um backup completo inclui](/br/help/trackers-in-backup)), deixando de fora o PIN do bloqueio do app, o Histórico da nota e a lista de dispositivos. \"Só texto, criptografado (.pnbackup)\" deixa de fora imagens e arquivos.",
-        "Notas individuais também podem ser exportadas como Markdown, HTML, PDF ou imagem pelo menu da nota. Só os backups completos são restaurados em Configurações > Backup > Restaurar ([como a restauração funciona](/br/help/restore-backup)). A importação funciona do mesmo jeito a partir do Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden e mais ([vindo de outro app](/br/help/import-from-other-apps))."
+        "- **Só notas (.zip):** As notas ativas como arquivos Markdown nas suas pastas, com as imagens incorporadas e os arquivos anexados. Deixa de fora todos os outros tipos de item, a lixeira e as configurações do app; volta por importação de arquivos Markdown, não por Restaurar.\n- **Arquivo HTML (.zip)** e **Arquivo Word (.zip):** Uma página HTML imprimível ou um documento do Word editável (.docx) por item, com os itens do cofre em texto simples e as imagens incorporadas, mais `calendar.ics`. Deixa de fora desenhos, telas, rabiscos, modelos e arquivos que não são imagens; não serve para restaurar.\n- **Todo o texto (.json):** Todo o conteúdo de texto, metadados, pastas e etiquetas em JSON simples. Deixa de fora imagens, áudio e arquivos anexados.\n- **Itens do cofre (.json):** Logins ativos do [Cofre](/br/help/vault) (com URLs, chaves 2FA, passkeys e campos personalizados), cartões, identidades, personas, chaves SSH e redes Wi-Fi, como \"Bitwarden (.json)\" para a maioria dos gerenciadores de senhas ou [\"Credential Exchange (.json)\"](/br/help/credential-exchange); alguns iPhones e iPads também oferecem \"Transferir para outro app\". Deixa de fora arquivos anexados e a lixeira.\n- **Exportações por tipo:** Marcadores (`.html`), Contatos (`.vcf`, com fotos), Calendário (`.ics`), Desenhos (`.zip` de arquivos `.excalidraw` com imagens) e Lugares e trilhas (`.geojson`) aparecem quando você tem esses itens. Cada uma exporta os itens ativos desse tipo e deixa de fora a lixeira; Lugares e trilhas também deixa de fora os itens protegidos por PIN e os itens do cofre.\n- **Backups completos:** Em Configurações > Backup > Manual, \"Tudo, criptografado (.pnbackupz)\" e \"Tudo, sem criptografia (.zip)\" incluem todos os tipos de item, a lixeira, imagens, áudio, arquivos, pastas e a configuração ([o que um backup completo inclui](/br/help/trackers-in-backup)), deixando de fora o PIN do bloqueio do app, o Histórico da nota e a lista de dispositivos. \"Só texto, criptografado (.pnbackup)\" deixa de fora imagens e arquivos.",
+        "Uma nota individual é exportada pelo menu Compartilhar / Exportar dela como Markdown, página web, imagem, documento do Word (.docx) ou PDF por Imprimir. Só os backups completos são restaurados em Configurações > Backup > Restaurar ([como a restauração funciona](/br/help/restore-backup)). [Trazer seus dados](/br/help/import-from-other-apps) também roda no seu dispositivo."
       ]
     },
     "attachment-limits": {
       "q": "Que arquivos posso anexar, e de que tamanho?",
       "a": [
         "[Qualquer tipo de arquivo: imagens](/br/help/image-quality), PDFs, áudio, compactados, o que você arrastar. Cada arquivo está sempre criptografado, no seu dispositivo e a caminho do servidor, exatamente como o texto das notas, e a visão Arquivos reúne todos os anexos num lugar só.",
-        "O limite por arquivo é de 5 MB no plano gratuito e 50 MB no Pro. Os arquivos contam no seu armazenamento total de sincronização (50 MB grátis, 1 GB no Pro, [expansível até 101 GB com os complementos de armazenamento](/br/help/storage-addons)), e [a barra de armazenamento](/br/help/storage-usage) em Configurações > Armazenamento mostra sempre onde você está."
+        "O limite por arquivo é de 5 MB no plano gratuito e, no Pro, de até 5 GB nos apps para desktop e celular ou 2 GB em um navegador (o armazenamento próprio por WebDAV tem teto de 100 MB por arquivo). Os arquivos contam no seu armazenamento total de sincronização (50 MB grátis, 1 GB no Pro, [expansível até 101 GB com os complementos de armazenamento](/br/help/storage-addons)), e [a barra de armazenamento](/br/help/storage-usage) em Configurações > Armazenamento mostra sempre onde você está."
       ]
     },
     "vault": {
       "q": "O que é o Cofre?",
       "a": [
-        "O Cofre é uma seção dedicada a segredos estruturados: logins com usuário e senha, cartões de crédito e débito, e chaves SSH. As entradas têm campos de verdade em vez de texto livre, os logins mostram o ícone do site, e tudo é criptografado no seu dispositivo como o resto dos seus dados.",
-        "Ele dá um lar organizado e protegido àquele punhado de credenciais que, de outro jeito, acaba espalhado pelas notas. [Combine com o bloqueio do app e a proteção por PIN](/br/help/locked-vs-protected) para uma segunda barreira nas entradas mais sensíveis. [Uma importação do Bitwarden aterrissa aqui automaticamente](/br/help/import/bitwarden)."
+        "O Cofre é a seção para segredos estruturados: logins com suas passkeys e chaves 2FA, cartões de crédito e débito, identidades com os números do seu passaporte e da sua habilitação, chaves SSH, redes Wi-Fi e personas, identidades inventadas para formulários de cadastro. Cada item tem campos de verdade em vez de texto livre, e tudo é criptografado no seu dispositivo como o resto dos seus dados. O Cofre é grátis; salvar uma nova persona é Pro.",
+        "Seus logins são preenchidos em sites pela [extensão do navegador](/br/help/browser-extension) e em apps no seu celular pelo [preenchimento automático no celular](/br/help/phone-autofill), e [o gerador](/br/help/password-generator) cria senhas novas. Para uma segunda barreira, [proteja o Cofre inteiro com o seu PIN](/br/help/protect-section). Vindo de outro gerenciador de senhas? [Veja como trocar](/br/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "O Cofre pode substituir meu gerenciador de senhas, como o Bitwarden?",
       "a": [
-        "Sim. O Cofre guarda seus logins, cartões e chaves SSH, criptografados no seu dispositivo. A extensão gratuita do navegador preenche um login somente no site a que ele pertence. [Uma importação do Bitwarden](/br/help/import/bitwarden) leva suas senhas para lá em um único passo.",
-        "Sua [frase de recuperação](/br/help/phrase-vs-password) é a chave mestra, não o seu PIN. O PIN ou código de acesso bloqueia um dispositivo em que você já entrou, como o código do seu celular. A extensão tem o próprio PIN ou código de acesso, separado do do app. Depois de 10 tentativas erradas em 30 dias, a extensão desconecta aquele navegador.",
+        "Sim. O Cofre guarda seus logins com as passkeys e chaves 2FA, seus cartões, identidades, chaves SSH e redes Wi-Fi, criptografados no seu dispositivo. A [extensão do navegador](/br/help/browser-extension) gratuita oferece um login somente no site a que ele pertence, e o [preenchimento automático no celular](/br/help/phone-autofill) preenche senhas e passkeys no iPhone e no Android. Bitwarden, 1Password, KeePass e outros gerenciadores de senhas [passam para cá a partir da exportação deles](/br/help/import-from-other-apps), e as Senhas da Apple [pelo Credential Exchange](/br/help/credential-exchange).",
+        "Sua [frase de recuperação](/br/help/phrase-vs-password) é a chave mestra, não o seu PIN. O PIN ou código de acesso bloqueia um dispositivo em que você já entrou. A extensão tem o próprio PIN ou código de acesso, separado do do app, e 10 tentativas erradas em 30 dias desconectam aquele navegador.",
         "Para o bloqueio mais forte, escolha um código de acesso em vez de um PIN de 4 dígitos em Configurações > Segurança > PIN, e escolha um código de acesso também para a extensão. Mantenha ativas a criptografia de disco e o bloqueio de tela do seu computador. Os detalhes estão no nosso [modelo de ameaças](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Como levo minhas senhas e passkeys das Senhas da Apple?",
+      "a": [
+        "Em um iPhone com iOS 26 ou mais recente, envie tudo direto com o Credential Exchange, o padrão que os gerenciadores de senhas usam para passar um cofre de um para o outro. No app Senhas, escolha exportar seus dados para outro app e selecione o PrivacyNotes. O PrivacyNotes abre com uma prévia dos seus logins e passkeys, e nada é salvo até você importar. É grátis.",
+        "No Android, Configurações > Transferência > Importar > \"Credential Exchange\" > \"Transferir de outro app\" traz tudo do Gerenciador de Senhas do Google ou de outro app no celular. Em qualquer dispositivo, a mesma linha também aceita um arquivo Credential Exchange (.json). No Mac, o app Senhas exporta um .csv das suas senhas sem as passkeys, e a linha Senhas da Apple em Configurações > Transferência > Importar aceita esse arquivo ([como](/br/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Como preencho minhas senhas automaticamente no iPhone ou no celular Android?",
+      "a": [
+        "Ative o preenchimento automático no app PrivacyNotes do seu celular, e seus logins do Cofre são preenchidos em outros apps e navegadores ali: senhas, passkeys e códigos 2FA. É grátis e funciona offline, e os itens protegidos por PIN ficam de fora. No Android, e no iOS 26.2 ou mais recente, ele também [oferece salvar novos logins](/br/help/save-new-logins).",
+        "Abra Configurações > Preenchimento automático no celular e ative \"Preencher automaticamente com o PrivacyNotes\"; ele pede para você criar um PIN antes, se você não tiver. Depois escolha \"Abrir Ajustes do iOS\" e ative o PrivacyNotes em Geral > Preenchimento Automático e Senhas, ou \"Abrir Configurações do Android\" e escolha o PrivacyNotes como seu serviço preferido. \"Exigir Face ID\" ou \"Exigir impressão digital\" pede a biometria antes de cada preenchimento. O Chrome no Android precisa de [mais uma opção ligada](/br/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Por que o preenchimento automático do PrivacyNotes não funciona no Chrome no Android?",
+      "a": [
+        "O Chrome no Android bloqueia outros gerenciadores de senhas por padrão, e o Brave e o Vivaldi fazem o mesmo. Quando você muda esse navegador para o serviço de preenchimento que escolheu no Android, o PrivacyNotes preenche seus logins ali como em qualquer outro app.",
+        "Abra Configurações > Preenchimento automático no celular no app PrivacyNotes. Quando um navegador o bloqueia, um aviso ali cita o navegador: escolha \"Abrir configurações de preenchimento do Chrome\" (o Brave e o Vivaldi têm um botão próprio) e selecione \"Preencher usando outro serviço\". Se nenhum aviso aparecer, confira se \"Preencher automaticamente com o PrivacyNotes\" está ativado e se o PrivacyNotes é o seu serviço preferido nas Configurações do Android ([configuração](/br/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "O PrivacyNotes oferece salvar minha senha quando me cadastro em algum lugar?",
+      "a": [
+        "Sim, de graça. No navegador do computador, a [extensão](/br/help/browser-extension) pergunta \"Salvar este login?\" depois que você entra ou se cadastra com um login que ela não conhece, e \"Atualizar a senha salva?\" depois que você troca uma. Escolha \"Nunca salvar aqui\" para parar as ofertas em um site, ou desative \"Perguntar se deseja salvar logins\" ou \"Perguntar se deseja atualizar senhas\" nas configurações da extensão.",
+        "No celular, ative o [preenchimento automático no celular](/br/help/phone-autofill). O Android, e o iPhone com iOS 26.2 ou mais recente, passam então a oferecer salvar uma senha nova ou alterada no PrivacyNotes. O login entra no seu Cofre na próxima vez que você abrir o app."
+      ]
+    },
+    "password-generator": {
+      "q": "Como gero uma senha forte ou uma frase secreta?",
+      "a": [
+        "No Cofre, abra Novo e escolha Senha ou Frase secreta em Gerador. Uma senha vai de 4 a 128 caracteres com as letras, dígitos e símbolos que você escolher, \"Evitar ambíguos\" tira caracteres parecidos como 0 e O, e o modo PIN usa só dígitos. Uma frase secreta junta de 3 a 20 palavras aleatórias, com separador, maiúsculas, número ou símbolo, no idioma de palavras que você escolher.",
+        "O medidor embaixo de cada uma mostra a força em bits. Copie o resultado, ou use o botão de gerar ao lado do campo de senha de um login e escolha Aplicar para colocar uma nova direto. Os geradores de senha, de nome de usuário e de alias de e-mail são grátis; as frases secretas são Pro. Na [extensão do navegador](/br/help/browser-extension), Control+Shift+G no Mac ou Alt+Shift+G nos outros sistemas gera uma senha e a copia."
       ]
     },
     "note-size-limit": {
       "q": "Qual o tamanho máximo de uma nota, e o que significam os avisos de tamanho?",
       "a": [
-        "Escreva o quanto quiser - em notas normais, tamanho nem entra em pauta. Quando uma única nota cresce demais, uma dica aparece embaixo e sobe de tom em três degraus: perto de 50.000 palavras, avisa que a nota está ficando longa e pode engasgar em dispositivos mais lentos; perto de 75.000, fica âmbar, e a digitação pode começar a travar; e perto de 100.000, sugere dividir a nota porque você está chegando ao limite de sincronização. São guias, não bloqueios rígidos - nada impede você de continuar.",
-        "Esse limite de sincronização é o único teto de verdade. Uma única nota comporta cerca de 1 MB de texto depois de criptografada - grosso modo, 120.000 palavras de inglês comum, menos com escrita não latina ou muita formatação. Uma nota além disso continua funcionando e segue segura no dispositivo onde foi escrita, mas essa nota específica não vai mais sincronizar com os outros dispositivos (você verá um aviso de \"falha na sincronização\"). O resto das suas notas não é afetado: uma nota grande demais nunca bloqueia mais nada.",
-        "O conserto é fácil: divida uma nota gigante em algumas menores. O conteúdo é idêntico, sincroniza sem problema e o editor continua rápido. Um contador de palavras ao vivo embaixo de cada nota deixa você de olho no tamanho enquanto escreve."
+        "Escreva o quanto quiser - em notas normais, tamanho nem entra em pauta. Quando uma única nota cresce demais, uma dica aparece embaixo e sobe de tom em três degraus: perto de 50.000 palavras, avisa que a nota está ficando longa e pode engasgar em dispositivos mais lentos; perto de 75.000 palavras, fica âmbar, e a digitação pode começar a travar; e a partir de cerca de 86.000 palavras, mostra quanto do limite de sincronização de 1 MB a nota usa e oferece **Dividir nota**. São guias, não bloqueios rígidos.",
+        "Esse limite de sincronização é o único teto de verdade. Uma única nota comporta cerca de 1 MB de texto depois de criptografada - grosso modo, 120.000 palavras de inglês comum, menos com escrita não latina ou muita formatação. Uma nota além disso continua funcionando e segue segura no dispositivo onde foi escrita, mas essa nota específica não vai sincronizar com os outros dispositivos. Uma nota grande demais nunca bloqueia o resto.",
+        "**Dividir nota** corta no título mais próximo acima do cursor, ou no cursor. O resto vira uma nova nota na mesma pasta com as mesmas etiquetas, a primeira parte termina com um link \"Continua em\" para ela, e Desfazer devolve as duas. A contagem de palavras embaixo de cada nota mostra o tamanho enquanto você escreve."
       ]
     },
     "shutdown": {
       "q": "O que acontece com minhas notas se o PrivacyNotes fechar?",
       "a": [
-        "Você fica com elas. Suas notas, tarefas, entradas de diário e itens do cofre vivem no seu dispositivo porque o app é local-first, e [exportá-los para Markdown, JSON ou HTML funciona offline](/br/help/export). Uma imagem ou um arquivo fica num dispositivo assim que você o adiciona ou abre lá, e um que este dispositivo nunca abriu é baixado quando você o abre, então [mantenha um backup completo](/br/help/backup-strategy): ele baixa todas as imagens e arquivos que faltam neste dispositivo, e avisa se algum não puder ser baixado.",
+        "Você fica com elas. Suas notas, tarefas, entradas de diário e itens do cofre vivem no seu dispositivo porque o app é local-first, e [exportá-los para Markdown, JSON ou HTML funciona offline](/br/help/export). Uma imagem ou um arquivo fica num dispositivo assim que você o adiciona ou abre lá, e um que este dispositivo nunca abriu é baixado quando você o abre, então [mantenha um backup completo](/br/help/backup-strategy): ele baixa todas as imagens e arquivos que faltam neste dispositivo, e avisa se algum não puder ser baixado. Os dispositivos já ativados também mantêm seus recursos Pro locais [offline](/br/help/pro-offline), embora ativar o Pro em uma instalação nova ou recuperar um login custodial exija os nossos servidores.",
         "O código de criptografia também é [open source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app): o formato continua legível de forma independente, mesmo num mundo em que nossos servidores sumissem da noite para o dia."
       ]
     },
     "free-vs-pro": {
       "q": "O que é grátis e o que é Pro?",
       "a": [
-        "O grátis é o produto completo, não uma amostra: notas, tarefas, diário e cofre, tudo criptografado no seu dispositivo, uso offline, importação e exportação - [em até 2 dispositivos](/br/help/device-limit) com 50 MB de armazenamento de sincronização.",
-        "[O Pro é uma compra única](/br/help/one-time-pricing) que adiciona dispositivos ilimitados, [1 GB de armazenamento de sincronização (expansível)](/br/help/storage-addons), [histórico de versões das notas](/br/help/note-history), [anexos maiores](/br/help/attachment-limits), [bloqueio de notas e proteção por PIN](/br/help/locked-vs-protected), [acompanhamento de bem-estar avançado](/br/help/statistics), [modo zen](/br/help/zen-mode) e [todos os temas de cor](/br/help/appearance)."
+        "O grátis é o app inteiro sem limite de tempo: notas, tarefas, diário, calendário, contatos, marcadores, arquivos e o Cofre, criptografados no seu dispositivo, com uso offline, importação e exportação, em [2 dispositivos](/br/help/device-limit) com 50 MB de armazenamento de sincronização; o [Pro, um pagamento único para a vida toda](/br/help/pro-price), acrescenta dispositivos ilimitados, [1 GB de armazenamento expansível](/br/help/storage-addons), [arquivos maiores](/br/help/attachment-limits) e mais itens sincronizados.",
+        "Contas gratuitas têm etiquetas, navegação por pastas e os temas padrão e de feriados; o Pro acrescenta criar [pastas](/br/help/folders) e [espaços](/br/help/spaces), ícones e cores de pastas e etiquetas, [notas somente leitura e protegidas por PIN](/br/help/locked-vs-protected), [histórico da nota](/br/help/note-history), [todos os outros temas de cor](/br/help/appearance) e [os seus próprios](/br/help/custom-themes), o [modo zen](/br/help/zen-mode) e a organização da barra de ferramentas.",
+        "Tarefas, calendário, tabelas, quadros e rastreadores são grátis; o Pro acrescenta [lembretes](/br/help/reminders), o menu de fórmulas de tabela, substituir em uma nota, [edição de PDF](/br/help/edit-pdf), mais [colunas de quadro](/br/help/kanban) e [modelos](/br/help/templates), [rastreadores personalizados](/br/help/custom-trackers) com [estatísticas completas](/br/help/statistics), [armazenamento próprio](/br/help/own-storage), [a linha de comando](/br/help/command-line), mais extensões de navegador, alguns [widgets do Início](/br/help/home-widgets), extras do Cofre como a [verificação de vazamentos](/br/help/leak-check) e todos os plugins, exceto o Voz para texto, que é grátis."
+      ]
+    },
+    "pro-price": {
+      "q": "Quanto custa o PrivacyNotes Pro?",
+      "a": [
+        "O Pro é um pagamento único para a vida toda, não uma assinatura: nunca renova e nunca expira. O preço atual está sempre na [seção de preço do nosso site](https://privacynotes.app/#price) e na janela Fazer upgrade do app, que abre em Configurações > Conta > \"Fazer upgrade para o Pro\". Os apps da App Store e do Google Play mostram o preço da própria loja.",
+        "O plano gratuito não tem limite de tempo, e um pagamento do Pro cobre sua conta em todos os dispositivos e plataformas: dispositivos ilimitados, 1 GB de armazenamento de sincronização, pastas, espaços, notas somente leitura e protegidas por PIN, histórico da nota, todos os temas de cor, modo zen e mais ([o que é grátis e o que é Pro](/br/help/free-vs-pro)). Mais armazenamento é a única cobrança anual opcional ([complementos de armazenamento](/br/help/storage-addons)).",
+        "Fora das lojas de apps, você paga com cartão, PayPal, Apple Pay ou Google Pay, ou [com cripto](/br/help/pay-with-crypto); os apps das lojas cobram pela Apple ou pelo Google ([compras na loja](/br/help/store-purchases)). Um pagamento com cartão vem com [reembolso em 30 dias](/br/help/refunds), e um pagamento em cripto é definitivo."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Posso conseguir um desconto, um cupom ou uma oferta de Black Friday no Pro?",
       "a": [
-        "Não. O Pro tem um preço justo para todos, e você paga uma única vez: [o Pro é uma compra vitalícia](/br/help/one-time-pricing), não uma assinatura. Não fazemos promoção de Black Friday, de Ação de Graças nem de nenhum outro feriado, e não distribuímos códigos de desconto nem cupons, então não existe um dia melhor para esperar.",
+        "Não. [O Pro tem um preço justo](/br/help/pro-price) para todos, e você paga uma única vez: [o Pro é uma compra vitalícia](/br/help/one-time-pricing), não uma assinatura. Não fazemos promoção de Black Friday, de Ação de Graças nem de nenhum outro feriado, e não distribuímos códigos de desconto nem cupons, então não existe um dia melhor para esperar.",
         "Por favor, não nos envie e-mail nem peça no Reddit, no X ou em qualquer outro lugar um desconto: a resposta é sempre esta página, e o tempo que esses pedidos tomam sai do tempo que dedicamos ao app. [O plano gratuito](/br/help/free-vs-pro) não tem limite de tempo, então você pode usar o app inteiro nele primeiro e comprar o Pro no dia em que quiser. Pagar com cartão de crédito ou débito, ou por uma loja de apps, inclui [reembolso em 30 dias](/br/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Sim. O Pro está vinculado à sua conta, [não a um dispositivo, plataforma ou loja](/br/help/store-purchases). Compre uma vez, entre com a mesma frase (ou o mesmo login Google, Apple ou GitHub) em qualquer lugar, e o Pro estará ativo lá também.",
         "Isso inclui plataformas que ainda nem existem: quando um app novo sair, o seu Pro atual vai junto sem custo extra."
+      ]
+    },
+    "pro-offline": {
+      "q": "Os recursos Pro continuam funcionando offline, sem verificações online?",
+      "a": [
+        "Sim. Depois que o Pro é ativado em um dispositivo, o seu status Pro fica guardado localmente, sem data de expiração e sem verificação online periódica. Os recursos Pro locais - pastas, temas, modo zen, notas bloqueadas e protegidas por PIN, rastreadores personalizados, lembretes do calendário, fórmulas de tabela, modelos, localizar e substituir e edição de PDF - continuam funcionando offline e depois de reiniciar, enquanto o dispositivo permanecer conectado à conta com pelo menos uma nota local.",
+        "Os recursos que dependem dos nossos servidores - o [histórico de versões da nota](/br/help/note-history) na nuvem, o [armazenamento na nuvem](/br/help/storage-addons) e o pareamento de navegadores extras ou da linha de comando - precisam de conexão. Os plugins de IA no dispositivo, que são opcionais, precisam de conexão uma vez para baixar os arquivos do modelo e depois funcionam offline.",
+        "Só é preciso uma conexão com a internet uma vez por dispositivo para entrar e ativar o Pro (ou de novo depois de sair, reinstalar ou em um dispositivo novo). Enquanto está online, o app confere o status da conta em segundo plano para detectar upgrades e reembolsos; ficar offline ou não conseguir alcançar os nossos servidores nunca revoga o Pro."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Pedi um recurso ou reportei um bug. Quanto tempo até sair?",
       "a": [
-        "Muitas vezes dias. Pedidos pequenos e relatos de bugs normalmente entram na próxima versão, e lançamos uma versão quase toda semana, e não duas ou três vezes por ano. O [changelog](/changelog) é a prova: cada entrada tem data, está escrita em linguagem simples e diz o que mudou. Leia um mês e você vai saber exatamente o que esperar de nós antes de confiar qualquer coisa ao aplicativo.",
-        "Esse ritmo vem de como o trabalho é dividido. O núcleo de criptografia, o protocolo de sincronização e o login foram escritos por pessoas, fora do expediente, muito antes de o app ter um nome. Quando essa base ficou sólida, na primeira metade de 2026, começamos a usar ferramentas de IA para programar sob um protocolo fixo ([como as usamos](/br/help/vibe-coded)): primeiro nas [traduções](/br/help/translation-quality), depois nos artigos de ajuda, depois em recursos de interface e correções de bugs não críticos, onde elas são boas em cercar casos raros que de outro modo levariam semanas, e em escrever os scripts de teste que mantêm vários desenvolvedores no mesmo padrão. É por isso que vale a pena atender ao pedido de uma única pessoa em vez de deixá-lo esperando atrás dos primeiros da lista.",
+        "Muitas vezes dias. Pedidos pequenos e [relatos de bugs](/br/help/contact-support) normalmente entram na próxima versão, e lançamos versões quase toda semana, e não algumas vezes por ano. O [changelog](/changelog) é o registro: cada entrada tem data, está escrita em linguagem simples e diz o que mudou. Leia um mês dele e você vai saber exatamente o que esperar de nós antes de confiar qualquer coisa ao app.",
+        "Esse ritmo vem de como o trabalho é dividido. O núcleo de criptografia, o protocolo de sincronização e o fluxo de login foram escritos por pessoas, fora do expediente, muito antes de o app ter um nome. Quando essa base ficou sólida, na primavera de 2026, começamos a usar ferramentas de IA para programar sob um protocolo fixo ([como as usamos](/br/help/how-we-build)): primeiro nas [traduções](/br/help/translation-quality), depois nos artigos de ajuda, depois em recursos de interface e correções de bugs não críticos, onde elas são boas em cercar casos raros que de outro modo levariam semanas, e em escrever os scripts de teste que mantêm vários desenvolvedores no mesmo padrão. É por isso que vale a pena atender ao pedido de uma única pessoa em vez de deixá-lo esperando atrás dos primeiros da lista.",
         "Uma pessoa lê e aprova cada linha antes de ela ser lançada, e alterações em criptografia, sincronização ou login recebem a revisão mais rigorosa. Esse código é [público](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) para você poder ler em vez de acreditar na nossa palavra. Mais sobre o time e como trabalhamos na nossa [página sobre nós](https://lifetimelabs.dev/about).",
-        "O app em si nunca entrega suas notas a uma IA, e o único recurso de IA que ele tem roda somente no seu dispositivo, se você ativar ([detalhes](/br/help/no-ai)). Essa promessa é separada, e ela não muda."
+        "O app em si nunca entrega suas notas a uma IA, e seus plugins de IA opcionais rodam somente no seu dispositivo, se você ativar ([detalhes](/br/help/no-ai)). Essa promessa é separada, e ela não muda."
       ]
     },
     "android-updates": {
       "q": "O app Android se atualiza sozinho?",
       "a": [
-        "Instale com o [Obtainium](/br/help/obtainium) e sim: ele lê nossas versões e oferece cada versão nova assim que ela sai, e é justamente por isso que recomendamos esse caminho no Android. [Um APK pego direto do nosso site](/br/help/play-vs-apk) atualiza quando você mandar, porque o Android só atualiza automaticamente apps vindos de uma loja.",
+        "Sim, se ele veio do Google Play, da [Zapstore](https://zapstore.dev/apps/app.privacynotes) ou do [Obtainium](/br/help/obtainium): cada um o mantém atualizado conforme saem versões novas. A Zapstore é o caminho que recomendamos, porque ela confere nossa assinatura antes de cada instalação. [Um APK pego direto do nosso site](/br/help/play-vs-apk) atualiza quando você mandar.",
         "O APK do site avisa você no lugar disso. O app verifica se existe uma versão mais nova e mostra o aviso \"Atualização disponível\" com um botão \"Baixar\". Toque em Baixar e depois abra o arquivo baixado para instalar por cima da versão antiga, com suas notas e configurações intactas. A verificação só pergunta se existe uma versão mais nova, ela nunca toca nas suas notas, que seguem criptografadas o tempo todo."
       ]
     },
     "obtainium": {
       "q": "Como instalo o app Android com o Obtainium?",
       "a": [
-        "O Obtainium é um app Android gratuito e open source que instala outros apps direto das páginas de versões deles. Agora é a forma que recomendamos para instalar o PrivacyNotes no Android, porque é o único caminho que se mantém atualizado sozinho. Já tem o app? Toque no selo e ele adiciona o PrivacyNotes para você.",
+        "O Obtainium é um app Android gratuito e open source que instala outros apps direto das páginas de versões deles e os mantém atualizados. Já tem o app? Toque no selo e ele adiciona o PrivacyNotes para você.",
         "[![Baixe no Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Ainda não tem? Instale primeiro o [Obtainium](https://obtainium.imranr.dev/), adicione um app e cole isto:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "O Obtainium lê nossas versões, escolhe o APK e instala cada versão nova assim que ela sai. Nenhuma conta Google entra em jogo em momento algum.",
-        "O Obtainium não é um app nosso, e o Android continua pedindo que você confirme cada instalação, então uma atualização chega como notificação e um toque, não em silêncio. O APK é a mesma compilação que nossa página de download serve, [assinada com a mesma chave](/br/help/verify-download), então o Obtainium adota um app que você já instalou por sideload: nada para desinstalar, nada para entrar de novo. Sem ele, o app só consegue [avisar você dentro dele](/br/help/android-updates) que uma versão está pronta."
+        "O Obtainium não é um app nosso, e o Android continua pedindo que você confirme cada instalação, então uma atualização chega como notificação e um toque, não em silêncio. O APK é a mesma compilação que nossa página de download e a Zapstore servem, [assinada com a mesma chave](/br/help/verify-download), então o Obtainium adota um app que você já instalou por sideload: nada para desinstalar, nada para entrar de novo. Sem o Obtainium ou a [Zapstore](/br/help/play-vs-apk), o APK só consegue [avisar você dentro do app](/br/help/android-updates) que uma versão está pronta."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Você pode melhorar qualquer uma delas. Se uma frase soar torta no seu idioma, [informe a tradução](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): seu idioma, a tela em que ela aparece e o que deveria estar escrito. As correções saem na próxima versão."
       ]
     },
+    "contact-support": {
+      "q": "Como relato um bug ou falo com o suporte do PrivacyNotes?",
+      "a": [
+        "Abra Ajuda, o ponto de interrogação no fim da barra lateral, e escolha Feedback. \"Relatar um bug\" abre um relato de bug no GitHub com a versão do seu app já preenchida, e a linha do GitHub recebe pedidos de recursos e correções de tradução. Dúvidas ficam no [Reddit](https://www.reddit.com/r/PrivacyNotes/). Uma [vulnerabilidade de segurança](/br/help/report-vulnerability) vai para o contato privado, nunca para uma issue pública.",
+        "Quando a sincronização ou o login se comportar mal, adicione um relatório de suporte: abra Configurações > ID & Sync e aperte \"Relatório de suporte\" em ID da conta. Ele copia um texto curto com um ID da conta abreviado, seu dispositivo e a versão do app, o que está esperando para ser enviado e eventos recentes de sincronização e login. Não tem títulos de notas, texto nem nomes de arquivos, então é seguro colar em uma issue pública. Correções pequenas [costumam entrar na próxima versão](/br/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Qual sintaxe Markdown o editor entende?",
       "a": [
-        "Os formatos padrão de Markdown ganham vida enquanto você digita: títulos, ênfase, tachado e destaque, listas com marcadores e numeradas, [listas de tarefas](/br/help/tasks) (Tab e Shift+Tab aninham qualquer lista, listas de tarefas incluídas), citações, divisórias, código em linha e blocos de código com realce de sintaxe, fórmulas matemáticas em linha e em bloco (KaTeX) e [links entre notas](/br/help/note-links) com preenchimento automático.",
-        "[A barra de formatação](/br/help/format-bar) e o menu \"Inserir\" acrescentam o resto: [tabelas](/br/help/table-formulas), avisos que podem ser recolhidos, sublinhado, sobrescrito e subscrito, alinhamento do texto, cores de texto e de destaque, fontes, links, imagens e anexos. Tudo vai e volta como Markdown: \"Ver markdown\" embaixo de qualquer nota mostra o código-fonte bruto, e [as exportações são arquivos .md limpos](/br/help/export), então nada do que você escreve fica preso a um formato proprietário."
+        "O Markdown padrão é formatado na hora enquanto você digita: títulos, ênfase, tachado e destaque, listas com marcadores e numeradas, [listas de tarefas](/br/help/tasks) (Tab e Shift+Tab aninham qualquer lista, listas de tarefas incluídas), citações, divisórias, código em linha e blocos de código com realce de sintaxe, fórmulas matemáticas em linha e em bloco (KaTeX) e [links entre notas](/br/help/note-links) com preenchimento automático.",
+        "[A barra de formatação](/br/help/format-bar) e o menu Inserir acrescentam o resto: [tabelas](/br/help/table-formulas), avisos que podem ser recolhidos, sublinhado, sobrescrito e subscrito, alinhamento do texto, cores de texto e de destaque, fontes, links, [imagens](/br/help/image-toolbar) e anexos. Tudo vai e volta como Markdown: \"Ver markdown\" embaixo de qualquer nota mostra o código-fonte bruto, e [as exportações são arquivos .md limpos](/br/help/export), então nada do que você escreve fica preso a um formato proprietário."
       ]
     },
     "slash-commands": {
       "q": "Posso usar comandos com / para inserir blocos?",
       "a": [
-        "Sim. Digite `/` no início de uma linha ou após um espaço para abrir o menu de blocos, depois digite uma palavra como `/tabela`, `/h2`, `/kanban` ou `/aviso` e pressione Enter. Suas escolhas recentes ficam no topo, e você também pode digitar uma [data natural](/br/help/ninja-dates) como `/sexta` ou `/amanhã`, `/lembrete` dentro de uma tarefa para um [lembrete](/br/help/reminders), ou `/fórmula` dentro de uma célula de tabela para [fórmulas em tabelas](/br/help/table-formulas). O menu `/` é gratuito; blocos que exigem Pro mostram um selo Pro.",
+        "Sim. Digite `/` no início de uma linha ou após um espaço para abrir o menu de blocos, depois digite uma palavra como `/tabela`, `/h2`, `/kanban` ou `/aviso` e pressione Enter. Suas escolhas recentes ficam no topo, e você também pode digitar uma [data natural](/br/help/ninja-dates) como `/sexta`, o nome de um [modelo](/br/help/templates), `/lembrete` dentro de uma tarefa para um [lembrete](/br/help/reminders), ou `/fórmula` dentro de uma célula de tabela para [fórmulas de tabela](/br/help/table-formulas). O menu `/` é gratuito; blocos que exigem Pro mostram um selo Pro.",
         "O menu funciona junto com o [Markdown ao vivo](/br/help/markdown-syntax) e continua disponível quando você oculta botões na [barra de formatação](/br/help/format-bar) ou escreve no [modo Zen](/br/help/zen-mode). Se nada no menu corresponder ao que você digitou, pressione Enter para passar a busca direto ao [Ninja](/br/help/ninja). Digitar `/` dentro de um endereço web, uma data, uma fração, um bloco de código ou texto colado continua como texto simples e nunca abre o menu; pressione Esc ou espaço logo depois de `/` para fechá-lo."
+      ]
+    },
+    "templates": {
+      "q": "Como faço um modelo para reutilizar em novas notas?",
+      "a": [
+        "Escreva uma nota do jeito que toda nova nota deveria começar e escolha **Salvar como modelo** no menu \"...\" dela. Para usá-lo, escolha **Modelo** no menu Novo e selecione o modelo, ou digite / e o nome do modelo dentro de uma nota para inseri-lo no cursor. Contas gratuitas guardam 3 modelos, e o Pro não tem limite.",
+        "Configurações > Modelos lista seus modelos, com pontos de partida rápidos enquanto você não tem nenhum, e **Novo modelo** cria um do zero. Abra um modelo para escolher o que ele **Cria**: uma nota, uma tarefa, uma entrada de diário ou um evento. Uma chave ao lado faz do modelo o padrão desse tipo, para que todo item novo comece dele, e **Variável** insere preenchimentos como a data de hoje, ou uma pergunta que ele faz toda vez que você o usa."
       ]
     },
     "tasks": {
       "q": "Como funcionam as tarefas?",
       "a": [
         "Qualquer linha que você escrever como - [ ] em qualquer nota vira uma tarefa, e a visão Tarefas na barra lateral reúne todas num lugar só. Marcar uma tarefa ali atualiza a nota em que ela vive, e abrir uma tarefa pula direto para essa nota. Não há um banco de dados de tarefas separado para manter: tarefas são só linhas nas suas notas, criptografadas como todo o resto.",
-        "Caixas de seleção individuais podem ter uma prioridade (`P1` Alta, `P2` Média, `P3` Baixa) e um [lembrete ou repetição](/br/help/reminders). Aponte para qualquer caixa de seleção para clicar no ícone de bandeira ou sino, use `/priority` ou `/remind`, ou digite `p1 `, `!high ` ou `!1 ` direto na linha da caixa de seleção. Listas de tarefas inteiras também podem ter prioridade, pelo menu \"...\" delas ou pelo [Ninja](/br/help/ninja-quick-add), e Tarefas permite filtrar por prioridade quando há tarefas com prioridade.",
-        "A caixa de adição rápida no topo de Tarefas (e no widget de Tarefas do Início) acrescenta a uma nota chamada Quick Tasks (criada para você no primeiro uso) e entende tanto palavras comuns quanto [atalhos populares de adição rápida](/br/help/ninja-short-syntax), transformando datas, horários, repetições e prioridades automaticamente em chips embutidos de lembrete e prioridade. A mesma visão oferece layouts de lista e grade, uma opção para mostrar tarefas concluídas e busca de tarefas, e o botão + na visão Todos pode começar uma nota de tarefas direto. De qualquer lugar, digite `leite, ovos >> merc` no Ninja para [adicionar tarefas a uma lista sem abri-la](/br/help/ninja-add-to-list)."
+        "Aponte para uma tarefa e clique na bandeira no fim da linha (Definir prioridade) para `P1` Alta, `P2` Média ou `P3` Baixa, ou no calendário ao lado (Definir data) para [uma data de vencimento, uma repetição ou um alerta](/br/help/task-due-dates). `/priority`, `/remind`, ou digitar `p1 `, `!high ` ou `!1 ` em uma linha de caixa de seleção também funcionam. Listas de tarefas inteiras podem ter prioridade pelo menu \"...\" delas ou pelo [Ninja](/br/help/ninja-quick-add), e Tarefas filtra por prioridade e data. Para colunas de cartões, veja os [quadros Kanban](/br/help/kanban).",
+        "A caixa de adição rápida no topo de Tarefas (e no widget de Tarefas do Início) acrescenta a uma nota chamada Quick Tasks (criada para você no primeiro uso) e entende tanto palavras comuns quanto [atalhos populares de adição rápida](/br/help/ninja-short-syntax), transformando datas, repetições e prioridades em chips na tarefa. A mesma visão oferece layouts de lista e grade, uma opção para mostrar tarefas concluídas e busca de tarefas. De qualquer lugar, digite `leite, ovos >> merc` no Ninja para [adicionar tarefas a uma lista sem abri-la](/br/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Como defino uma data de vencimento ou de início em uma tarefa?",
+      "a": [
+        "Aponte para uma tarefa e clique no ícone de calendário no fim da linha (Definir data), que fica discretamente visível em telas de toque, ou digite `/remind` dentro da tarefa. O menu Data e lembretes oferece Hoje, Amanhã e Próxima semana em um toque, além de Data de início, Data de vencimento, Alerta e Repetir. Com uma data de início, a tarefa abrange esses dias no [calendário](/br/help/calendar). A data aparece como um chip na linha: clique nele para mudar a data ou escolha Remover data.",
+        "Datas e [repetições](/br/help/repeating-tasks) são grátis e ficam em silêncio; um horário de alerta que [toca como lembrete](/br/help/reminders) faz parte do Pro. Você também pode digitar a data junto com a tarefa, como `Ligar para o dentista sexta`, na caixa de adição rápida de Tarefas ou [no Ninja](/br/help/ninja-add-to-list). Quando as tarefas têm datas, Tarefas as filtra por Atrasadas, Hoje e Em breve, e Atrasadas oferece Mover todas para hoje."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Como funcionam as tarefas que se repetem ou recorrentes?",
+      "a": [
+        "Clique no ícone de calendário de uma tarefa (Definir data) e escolha Repetir: Todo dia, Todo dia útil (segunda a sexta), Toda semana, Todo mês, Todo ano ou Personalizado. Ao marcar uma tarefa recorrente como concluída, ela fica na lista como uma cópia concluída, e uma cópia nova sem marca aparece com a próxima data e as subtarefas desmarcadas. A cópia concluída guarda o seu histórico e nunca se repete de novo.",
+        "Em Personalizado, Na data agendada mantém datas fixas, como toda segunda-feira, e pula os dias que você perdeu; Após concluir conta a partir do dia em que você marca a tarefa, para um afazer como regar as plantas a cada 3 dias. Repetições são grátis; um horário de alerta, que passa para cada cópia nova, faz parte do Pro. Para parar, escolha Não se repete, e limpe as cópias antigas com [Excluir itens marcados](/br/help/checklists)."
       ]
     },
     "journal": {
       "q": "Como funciona o diário, e o que dá para acompanhar?",
       "a": [
-        "Diários é uma visão dedicada a entradas com data: um toque cria a entrada de hoje, e o botão de calendário ao lado [preenche um dia recente que você deixou passar](/br/help/log-missed-day). Uma entrada é uma nota normal mais rastreadores opcionais: humor numa escala de 1 a 10 com 24 etiquetas de emoção, sono, atividade, [medicamentos](/br/help/add-medication), energia, foco e mais. [\"Configurar rastreadores\" dentro de qualquer entrada liga e desliga os embutidos](/br/help/choose-trackers), e o Pro adiciona [até 20 rastreadores personalizados](/br/help/custom-trackers) (escalas, números, sim/não).",
-        "Estatísticas (nas Configurações, ou o ícone de estatísticas no rodapé) tem três abas. Resumo apresenta o dia de hoje e a sua semana; Rastreadores mostra em gráfico todos os rastreadores que você registra, inclusive os personalizados, no período que você escolher, [mostra o que acompanha um humor melhor ou pior](/br/help/what-moves-mood) no mesmo dia ou no dia seguinte, e abre com um toque a página própria de um rastreador; Escrita cobre suas palavras e notas. Uma medicação abre seu calendário de adesão. As exportações são geradas no seu dispositivo: \"Baixar JSON\" é grátis, e o Pro adiciona [um \"PDF para o médico\"](/br/help/doctor-pdf) para levar às consultas, [um prompt de IA pronto para copiar](/br/help/ai-prompt) no chatbot da sua preferência, as comparações e [o resumo da semana](/br/help/week-in-review). Os dados dos rastreadores ficam dentro da entrada criptografada, então [o servidor não consegue ler nada deles](/br/help/tracker-privacy)."
+        "Diários é uma visão dedicada a entradas com data: um toque cria a entrada de hoje, e o botão de calendário ao lado [preenche um dia recente que você deixou passar](/br/help/log-missed-day). Uma entrada é uma nota normal mais rastreadores opcionais: humor numa escala de 1 a 10 com 24 etiquetas de emoção, sono, atividade, [medicamentos](/br/help/add-medication), energia, foco e mais. [\"Configurar rastreadores\" dentro de qualquer entrada liga e desliga os embutidos](/br/help/choose-trackers), e o Pro adiciona [até 20 rastreadores personalizados](/br/help/custom-trackers) (escalas, números, sim/não). No iPhone e no Android, você também pode [sincronizar métricas diárias do Apple Saúde ou do Conexão Saúde](/br/help/health-sync).",
+        "Estatísticas (nas Configurações, ou o ícone de estatísticas no rodapé) tem três abas. Resumo apresenta o dia de hoje e a sua semana; Rastreadores mostra em gráfico todos os rastreadores que você registra, inclusive os personalizados, no período que você escolher, [mostra o que acompanha um humor melhor ou pior](/br/help/what-moves-mood) no mesmo dia ou no dia seguinte, e abre com um toque a página própria de um rastreador; Escrita cobre suas palavras e notas. Uma medicação abre seu calendário de adesão. As exportações são geradas no seu dispositivo: \"Baixar JSON\" é grátis, e o Pro adiciona [um \"PDF para o médico\"](/br/help/doctor-pdf) para levar às consultas, [um prompt de IA pronto para copiar](/br/help/ai-prompt) no chatbot da sua preferência, as comparações e [o resumo da semana](/br/help/week-in-review). Os dados dos rastreadores ficam dentro da entrada criptografada, então [na autocustódia o servidor não guarda nada que os abra](/br/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Existe uma extensão do navegador do PrivacyNotes?",
       "a": [
-        "Sim, para navegadores baseados em Chromium e Firefox no computador, e é gratuita. Ela salva a página que você está lendo como nota, com o texto principal e as imagens, ou como marcador, escreve uma nova nota sua e pode mostrar os logins, cartões, chaves SSH e marcadores do site em que você está. Copie um valor com um clique, ou escolha Preencher (ou pressione Control+Shift+L no Mac, Alt+Shift+L nos outros sistemas) e a extensão digita o login desse site na página. Ela nunca preenche formulários sozinha.",
+        "Sim, para navegadores baseados em Chromium e Firefox no computador, e é gratuita. Ela salva a página que você está lendo como nota ou marcador, escreve uma nova nota sua e mostra os logins, cartões, identidades, chaves SSH e marcadores do site em que você está. Escolha um login no menu do campo de entrada, copie um valor com um clique, ou escolha **Preencher automaticamente** (Control+Shift+L no Mac, Alt+Shift+L nos outros sistemas). \"Preenchimento automático ao carregar a página\" nas configurações dela preenche assim que a página abre; vem desativado por padrão.",
         "Abra Configurações > Downloads > Extensão do navegador, adicione a extensão pela loja do seu navegador, escolha o que ela pode fazer e depois escolha Gerar um código. Copie o código de uso único e cole na extensão. Para removê-la, escolha Remover ao lado dela em Extensões do navegador, na mesma página. Uma extensão não ocupa uma das suas vagas de dispositivo. Uma conta gratuita conecta um navegador; o Pro conecta até 10. [Como ela mantém suas notas seguras](/br/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "A extensão do navegador consegue ler minhas notas?",
       "a": [
         "Não. A extensão nunca guarda a chave que abre suas notas. Ela tranca cada recorte antes de ele sair do seu navegador, e um dos seus apps o transforma em nota na próxima sincronização.",
-        "Se você ativar os logins, a extensão enxerga seus logins e as passkeys salvas neles, seus cartões, a metade pública das suas chaves SSH, seus marcadores e os nomes das suas etiquetas e pastas desbloqueadas (nomes de pastas no Pro), nunca o texto de uma nota e nunca uma chave privada SSH. Eles são protegidos por um PIN ou código de acesso que você define para a extensão, separado do do app. Depois de 10 tentativas erradas em 30 dias, o navegador é desconectado, então uma cópia do seu navegador não pode ser aberta por tentativa e erro. Os logins são bloqueados quando o computador fica sem entrada de teclado ou mouse pelo tempo que você escolher na extensão (15 minutos, a menos que você mude), no máximo após 7 dias, e sempre quando o navegador fecha. Os detalhes estão no nosso [modelo de ameaças](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Se você ativar os logins, a extensão enxerga seus logins e passkeys, seus cartões, suas identidades com os números de Seguro Social, passaporte e habilitação, a metade pública das suas chaves SSH, seus marcadores e os nomes das suas etiquetas e pastas desbloqueadas (nomes de pastas no Pro), nunca o texto de uma nota nem uma chave privada SSH. Um PIN ou código de acesso que você define para a extensão, separado do do app, os protege. Depois de 10 tentativas erradas em 30 dias, o navegador é desconectado, então uma cópia do seu navegador não pode ser aberta por tentativa e erro. Os logins são bloqueados quando o computador fica sem entrada de teclado ou mouse pelo tempo que você escolher (15 minutos, a menos que você mude), no máximo após 7 dias, e sempre quando o navegador fecha. Os detalhes estão no nosso [modelo de ameaças](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,16 +791,23 @@
     "protect-section": {
       "q": "Posso bloquear só o Cofre, ou outra seção, com meu PIN?",
       "a": [
-        "Sim, e é grátis. Clique com o botão direito no Cofre na barra lateral, ou toque e segure nele no celular, e escolha **Proteger Cofre**. Notas, Tarefas, Desenhos, Arquivos, Diários, Calendário, Contatos, Marcadores e Lixeira funcionam do mesmo jeito. Se você ainda não tem um PIN, o app pede que você defina um primeiro. Você abre a seção com seu PIN ou com o [desbloqueio biométrico](/br/help/biometric-unlock).",
+        "Sim, e é grátis. Clique com o botão direito no Cofre na barra lateral, ou toque e segure nele no celular, e escolha **Proteger Cofre**. Notas, Tarefas, [Telas](/br/help/canvas), Arquivos, Diários, Calendário, Contatos, Marcadores e Lixeira funcionam do mesmo jeito. Se você ainda não tem um PIN, o app pede que você defina um primeiro. Você abre a seção com seu PIN ou com o [desbloqueio biométrico](/br/help/biometric-unlock).",
         "Enquanto uma seção está bloqueada, os itens dela também não aparecem em nenhum outro lugar: nem em Todos, nem em Início, na busca ou na Lixeira. Um único desbloqueio abre todas as seções protegidas e [todas as notas protegidas](/br/help/locked-vs-protected) pelo tempo definido em Configurações > Segurança > Bloqueio > \"Pedir o PIN de novo após\". Para bloquear uma seção antes, clique no cadeado aberto ao lado do nome dela ou escolha **Bloquear agora** no menu dela.",
-        "A [extensão do navegador](/br/help/browser-extension-security) tem seu próprio desbloqueio, então continua preenchendo seus logins. Itens que você exclui de uma seção bloqueada continuam seguindo a [limpeza automática da lixeira](/br/help/trash-auto-delete), e **Esvaziar** na Lixeira pede seu PIN primeiro."
+        "A [extensão do navegador](/br/help/browser-extension-security) tem seu próprio desbloqueio, então continua preenchendo seus logins. Itens que você exclui de uma seção bloqueada continuam seguindo a [exclusão automática da Lixeira](/br/help/trash-auto-delete), e **Esvaziar** na Lixeira pede seu PIN primeiro."
       ]
     },
     "lock-reload": {
       "q": "Por que a página recarrega quando o PrivacyNotes bloqueia?",
       "a": [
-        "Porque o recarregamento é a forma de um app bloqueado soltar suas notas. Com o bloqueio do app ativado, bloquear salva sua última edição e depois inicia o app de novo atrás da tela de bloqueio, de modo que o app bloqueado não guarda mais sua frase de recuperação, as chaves dela nem as notas que você tinha abertas. Isso acontece quando você escolhe **Bloquear app** e quando o app bloqueia sozinho após o tempo que você definiu em Configurações > Segurança > Bloqueio > \"Bloquear de novo após\".",
+        "Porque o recarregamento é a forma de um app bloqueado soltar suas notas. Com o [bloqueio do app](/br/help/app-lock) ativado, bloquear salva sua última edição e depois inicia o app de novo atrás da tela de bloqueio, de modo que o app bloqueado não guarda mais sua frase de recuperação, as chaves dela nem as notas que você tinha abertas. Isso acontece quando você escolhe **Bloquear app** e quando o app bloqueia sozinho após o tempo que você definiu em Configurações > Segurança > Bloqueio > \"Bloquear de novo após\".",
         "Desbloqueie como de costume com seu PIN, código de acesso ou [desbloqueio biométrico](/br/help/biometric-unlock), e a nota que você tinha aberta volta. Nada do que você escreveu se perde. Os [lembretes](/br/help/reminders) continuam tocando com o app bloqueado, como \"Lembrete\" e o horário."
+      ]
+    },
+    "duress-pin": {
+      "q": "Posso definir um PIN de coação que apaga o app se eu for forçado a desbloqueá-lo?",
+      "a": [
+        "Sim. Um PIN de coação é um segundo PIN que você dá no lugar do verdadeiro. Digitado na tela de bloqueio ou em uma nota protegida, ele desconecta você em silêncio e remove os dados do PrivacyNotes deste dispositivo. Suas notas sincronizadas continuam no servidor e voltam quando você entrar de novo com a sua frase de recuperação ou o seu login. É grátis, e com um código de acesso ele é um código de acesso de coação.",
+        "Defina antes um PIN ou código de acesso, depois abra Configurações > Segurança > PIN e escolha \"Configurar PIN de coação\". Ele pertence ao dispositivo em que você o define e exige a sincronização ativada, para que suas notas possam voltar, e \"Confiar neste dispositivo\" ao entrar. Ative \"Bloquear o app\" em Configurações > Segurança > Bloqueio, para que [a tela de bloqueio](/br/help/app-lock) peça o PIN a cada abertura, e desative o desbloqueio biométrico, porque uma digital ou o rosto abre o app sem o PIN de coação."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "Perdi um dispositivo. Como protejo minhas notas?",
       "a": [
         "De qualquer dispositivo conectado, abra Configurações > Conta > \"Dispositivos registrados\" e [remova o que você perdeu](/br/help/remove-device). Na próxima vez que esse dispositivo ficar online, ele é desconectado e seus dados locais são apagados, dentro de mais ou menos um minuto do próximo uso. Ele continua listado em \"Removidos recentemente\" por 72 horas, para você confirmar que sumiu.",
-        "Ative o bloqueio do app (PIN ou biometria) em tudo que é portátil e deixe o bloqueio de tela do sistema ligado. Um dispositivo se apaga assim que se reconectar, então até lá são essas travas locais que ficam entre um celular perdido e as suas notas. A chave de verdade é a frase: quem tem a sua frase consegue entrar de novo. Se você desconfia que a própria frase vazou, siga o [guia para frase vazada](/br/help/phrase-compromised)."
+        "Ative o [bloqueio do app](/br/help/app-lock) (PIN ou biometria) em tudo que é portátil e deixe o bloqueio de tela do sistema ligado. Um dispositivo se apaga assim que se reconectar, então até lá são essas travas locais que ficam entre um celular perdido e as suas notas. A chave de verdade é a frase: quem tem a sua frase consegue entrar de novo. Se você desconfia que a própria frase vazou, siga o [guia para frase vazada](/br/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -761,7 +883,7 @@
       "a": [
         "Ative os backups automáticos em Configurações > Backup > Automático. Escolha uma pasta e a frequência, e o PrivacyNotes grava ali, sozinho, um arquivo novo \"Tudo, criptografado (.pnbackupz)\": notas, diários, itens do cofre, tarefas, imagens, áudio e arquivos. É grátis, e [é assim que funciona](/br/help/automatic-backups).",
         "Escolha uma pasta que o seu drive na nuvem ou NAS sincroniza, e a cópia também sai do seu dispositivo. O arquivo é criptografado com a chave da sua frase, então [é seguro numa pasta na nuvem](/br/help/backup-cloud-folder). Para fazer uma cópia manualmente, use Configurações > Backup > Manual > \"Tudo, criptografado (.pnbackupz)\".",
-        "Guarde também um \"Tudo, sem criptografia (.zip)\" caso um dia você [mude para uma frase nova](/br/help/phrase-compromised): ele pode ser restaurado em qualquer cofre, então guarde num lugar em que você confia. [A sincronização não é um backup](/br/help/sync-not-backup), porque ela copia uma exclusão para todos os dispositivos."
+        "Um backup feito antes de você [mudar sua frase](/br/help/phrase-compromised) continua sendo restaurado depois da mudança, sem nenhum passo extra. [A sincronização não é um backup](/br/help/sync-not-backup), porque ela copia uma exclusão para todos os dispositivos."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Alguém pode abrir meu arquivo de backup sem a minha frase de recuperação?",
       "a": [
-        "Não, não um criptografado. Um arquivo \"Tudo, criptografado (.pnbackupz)\" ou \"Só texto, criptografado (.pnbackup)\" é criptografado com a chave da sua frase, então [só abre na sua conta](/br/help/backup-lost-phrase). Quem encontrar o arquivo vê o nome, o tamanho e a data, e nada do conteúdo.",
+        "Não, não um criptografado. Um arquivo \"Tudo, criptografado (.pnbackupz)\" ou \"Só texto, criptografado (.pnbackup)\" é criptografado com a chave da sua frase, então [só abre com a sua frase de recuperação](/br/help/backup-lost-phrase). Quem encontrar o arquivo vê o nome, o tamanho e a data, e nada do conteúdo.",
         "Um \"Tudo, sem criptografia (.zip)\" de Configurações > Backup > Manual é a exceção: ele abre em qualquer computador, sem frase. Os backups automáticos nunca fazem esse tipo ([por quê](/br/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Como restauro um backup automático num dispositivo novo?",
       "a": [
-        "Entre no dispositivo novo com a mesma frase de recuperação, ou o mesmo login do Google, da Apple ou do GitHub, e espere até o rodapé dizer \"Sincronizado\". A maior parte das suas notas já voltou nesse ponto, pela sincronização.",
-        "Depois abra Configurações > Backup > Restaurar, escolha \"Backup criptografado (.pnbackup, .pnbackupz)\" e selecione o arquivo mais recente [da sua pasta de backup](/br/help/automatic-backups). A restauração adiciona o que falta na conta e mantém o que já está lá ([como funciona uma restauração](/br/help/restore-backup)). Um backup criptografado só abre na conta que o fez."
+        "Entre no dispositivo novo com a mesma frase de recuperação, ou o mesmo login do Google, da Apple ou do GitHub, e espere até [o rodapé dizer \"Sincronizado\"](/br/help/sync-status). A maior parte das suas notas já voltou nesse ponto, pela sincronização.",
+        "Depois abra Configurações > Backup > Restaurar, escolha \"Backup criptografado (.pnbackup, .pnbackupz)\" e selecione o arquivo mais recente [da sua pasta de backup](/br/help/automatic-backups). A restauração adiciona o que falta na conta e mantém o que já está lá ([como funciona uma restauração](/br/help/restore-backup)). Um backup de outra conta pede primeiro a frase de recuperação dessa conta."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Perdi a minha frase de recuperação. Os meus backups ainda podem me ajudar?",
       "a": [
         "Não, se ninguém consegue fazer você entrar de novo. Um backup criptografado só abre com a chave da sua frase, então com autocustódia e sem a frase ninguém consegue abri-lo, nem nós. Se você nos deixou guardar a sua chave quando se cadastrou com o Google, a Apple ou o GitHub, entre com esse login, e os seus backups abrem como antes ([frase perdida](/br/help/lost-phrase)).",
-        "Um \"Tudo, sem criptografia (.zip)\" feito manualmente é o único arquivo que restaura numa conta nova, porque não precisa de frase. A melhor solução custa dez segundos: guarde hoje a sua frase de recuperação no papel ou em um gerenciador de senhas separado."
+        "Um \"Tudo, sem criptografia (.zip)\" feito manualmente é o único arquivo que restaura sem a sua frase. A melhor solução custa dez segundos: guarde hoje a sua frase de recuperação no papel ou em um gerenciador de senhas separado."
       ]
     },
     "restore-backup": {
       "q": "Como restauro um backup?",
       "a": [
         "Abra Configurações > Backup > Restaurar e escolha o formato que você tem. \"Backup completo (.zip)\" aceita [a exportação inteira](/br/help/export): notas, diários, itens do cofre, tarefas, imagens, áudio e arquivos. \"Backup criptografado (.pnbackup, .pnbackupz)\" aceita qualquer uma das duas exportações criptografadas. Seu arquivo é lido e descriptografado no seu dispositivo, e restaurar é gratuito em qualquer plano.",
-        "Uma restauração associa as notas pelo identificador. Uma nota que você já tem só é atualizada se a cópia do backup for mais recente, uma nota na lixeira sai de lá, uma nota que falta é adicionada uma única vez, e restaurar o mesmo arquivo de novo não muda nada, a não ser que você tenha editado uma nota restaurada nesse meio-tempo, o que traz a cópia mais antiga de volta ao lado da sua edição. Um arquivo sem identificadores nossos, de outro app ou de um backup feito por uma versão anterior deste, adiciona as notas dele como novas toda vez. Os dois formatos criptografados só abrem na conta que os criou, porque estão criptografados com a chave da frase dessa conta; um .zip entra em qualquer cofre ([que backup fazer](/br/help/backup-strategy))."
+        "Uma restauração associa as notas pelo identificador. Uma nota que você já tem só é atualizada se a cópia do backup for mais recente, uma nota na lixeira sai de lá, uma nota que falta é adicionada uma única vez, e restaurar o mesmo arquivo de novo não muda nada, a não ser que você tenha editado uma nota restaurada nesse meio-tempo, o que traz a cópia mais antiga de volta ao lado da sua edição. Um arquivo sem identificadores nossos, de outro app ou de um backup feito por uma versão anterior deste, adiciona as notas dele como novas toda vez. Um backup criptografado de outra conta pede primeiro a frase de recuperação dessa conta, enquanto um .zip é restaurado em qualquer cofre, sem frase ([que backup fazer](/br/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,15 +1030,15 @@
     "upload-failed": {
       "q": "Por que o envio do meu arquivo falhou?",
       "a": [
-        "O erro diz qual teto você atingiu. Por arquivo: 5 MB no plano gratuito, 50 MB no Pro, [100 MB com qualquer complemento de armazenamento](/br/help/storage-addons). No total: tudo o que você sincroniza precisa caber no armazenamento da sua conta (50 MB no gratuito, 1 GB no Pro, mais com os complementos de armazenamento), então uma cota cheia faz um envio falhar mesmo quando o arquivo é pequeno. Qualquer tipo de arquivo é aceito.",
+        "O erro diz qual teto você atingiu. Por arquivo: 5 MB no plano gratuito e, no Pro, até 5 GB nos apps para desktop e celular ou 2 GB em um navegador (100 MB no armazenamento próprio por WebDAV). No total: tudo o que você sincroniza precisa caber no armazenamento da sua conta (50 MB no gratuito, 1 GB no Pro, [mais com os complementos](/br/help/storage-addons)), então uma cota cheia faz um envio falhar mesmo quando o arquivo é pequeno. Qualquer tipo de arquivo é aceito.",
         "Confira a barra de armazenamento na visão Arquivos ou em Configurações > Armazenamento, depois escolha o conserto mais barato: [libere espaço](/br/help/storage-usage), faça upgrade ou reduza o arquivo (fotos de celular costumam ser originais de vários MB; [um JPEG comprimido](/br/help/image-quality) é uma fração do tamanho). Um envio que falha por falta de conexão fica guardado, não se perde: o arquivo fica neste dispositivo e é enviado automaticamente assim que você voltar a ficar online, e até lá Configurações > ID & Sync conta esse envio como pendente."
       ]
     },
     "trash-auto-delete": {
       "q": "Por que notas sumiram da minha lixeira?",
       "a": [
-        "[A lixeira não é um arquivo morto](/br/help/archive): por padrão, tudo que está nela é apagado permanentemente após 30 dias. O botão fica na própria visão Lixeira, com o rótulo \"Excluir automaticamente após 30 dias\" - desligue ali se quiser manter a lixeira para sempre, e a configuração sincroniza para todos os seus dispositivos. A limpeza roda no seu dispositivo quando o app abre, porque o servidor não consegue ver quais notas criptografadas estão na lixeira.",
-        "Apagado permanentemente significa que foi embora: nenhum dispositivo e ninguém do nosso lado consegue trazer de volta, [só um backup que você tenha feito antes](/br/help/backup-strategy). Se você usa a lixeira como uma pilha de \"quem sabe um dia\", desligue a exclusão automática ou restaure as notas antes de completar 30 dias. Até lá, notas na lixeira ainda contam no [seu armazenamento](/br/help/storage-usage) - \"Esvaziar\", na mesma visão, libera esse espaço na hora."
+        "[A Lixeira não é um arquivo morto](/br/help/archive): por padrão, tudo que está nela é excluído de vez após 30 dias. O botão fica na própria visão Lixeira, com o rótulo \"Excluir automaticamente após 30 dias\" - desligue ali se quiser manter a Lixeira para sempre, e a configuração sincroniza para todos os seus dispositivos. A limpeza roda no seu dispositivo quando o app abre, porque o servidor não consegue ver quais notas criptografadas estão na Lixeira.",
+        "Excluído de vez significa que foi embora: nenhum dispositivo e ninguém do nosso lado consegue trazer de volta, [só um backup que você tenha feito antes](/br/help/backup-strategy). Se você usa a Lixeira como uma pilha de \"quem sabe um dia\", desligue a exclusão automática ou [restaure as notas](/br/help/restore-from-trash) antes de completar 30 dias. Até lá, notas na Lixeira ainda contam no [seu armazenamento](/br/help/storage-usage) - \"Esvaziar\", na mesma visão, libera esse espaço na hora."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Como eu saio do PrivacyNotes por completo?",
       "a": [
-        "[Exporte primeiro](/br/help/export), exclua depois - as duas coisas por conta própria. Duas páginas cobrem toda rota de saída. Configurações > Backup > Manual tem \"Tudo, sem criptografia (.zip)\" para uma cópia completa. Configurações > Transferência > Exportar tem \"Só notas (.zip)\" em Markdown e o arquivo HTML para o seu próximo app de notas, e \"Itens do cofre (.json)\" em formato compatível com Bitwarden para o seu próximo gerenciador de senhas. As exportações são geradas no seu dispositivo.",
+        "[Exporte primeiro](/br/help/export), exclua depois - as duas coisas por conta própria. Duas páginas cobrem toda rota de saída. Configurações > Backup > Manual tem \"Tudo, sem criptografia (.zip)\" para uma cópia completa. Configurações > Transferência > Exportar tem \"Só notas (.zip)\" em Markdown e o arquivo HTML para o seu próximo app de notas, e \"Itens do cofre (.json)\" em formato Bitwarden ou Credential Exchange para o seu próximo gerenciador de senhas. As exportações são geradas no seu dispositivo.",
         "Depois, Configurações > Conta > \"Excluir conta e dados...\": digite DELETE, e suas notas sincronizadas, arquivos, dispositivos, configurações e a própria conta são removidos permanentemente. Ficam os registros de uma assinatura de armazenamento e um identificador mínimo de segurança, e os backups feitos antes da exclusão expiram após sete dias, as cópias criptografadas de arquivos após até 30 dias ([detalhes](/br/help/delete-account)). [Um complemento de armazenamento ativo precisa ser cancelado antes](/br/help/manage-storage-addon), em Configurações > Armazenamento. Sem padrões enganosos e sem e-mails de reconquista - seus dados são seus, inclusive na hora de ir embora."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, APK direto ou Google Play: qual download do Android?",
+      "q": "Google Play, Zapstore, Obtainium ou APK: qual download do Android?",
       "a": [
-        "Pegue o Google Play se você quer o caminho de sempre: ele instala e atualiza o app como qualquer outro, e as compras no app são cobradas pelo Google. Pegue o [Obtainium](/br/help/obtainium) se você quer que o app se mantenha atualizado sozinho sem conta do Google, e [o APK direto](/br/help/android-updates) se prefere não rodar um segundo app para isso. O Obtainium e o APK entregam o mesmo arquivo assinado com a mesma chave, então você pode alternar entre esses dois a qualquer momento: o Obtainium adota um APK que você já instalou por sideload, e o APK do site instala por cima de um do Obtainium. A versão do Google Play é assinada com outra chave, então passar entre o Google Play e qualquer um dos outros dois exige desinstalar primeiro.",
+        "Recomendamos a [Zapstore](https://zapstore.dev/apps/app.privacynotes): ela mantém o app atualizado sem conta do Google e confere nossa assinatura antes de cada instalação. Pegue o Google Play se você quer o caminho de sempre, em que as compras no app são cobradas pelo Google. O [Obtainium](/br/help/obtainium) também mantém o app atualizado sem o Google, e [o APK direto](/br/help/android-updates) serve se você prefere não rodar um segundo app para isso. A Zapstore, o Obtainium e o APK entregam o mesmo arquivo assinado com a mesma chave, então você pode alternar entre esses três a qualquer momento. A versão do Google Play é assinada com outra chave, então passar entre o Google Play e qualquer um dos outros três exige desinstalar primeiro.",
         "Dá para mudar de ideia depois sem dor de cabeça. Antes de qualquer troca que exija desinstalar primeiro, confirme que o app mostra \"Sincronizado\" e deixe sua frase de recuperação ou [um QR de login de outro dispositivo](/br/help/add-second-device) à mão, porque desinstalar limpa a cópia local."
       ]
     },
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Como funcionam os espaços?",
       "a": [
-        "Os espaços [dividem sua biblioteca em visões separadas](/br/help/organize). Pessoal e Trabalho estão sempre prontos, e você pode adicionar até mais quatro espaços personalizados (até seis no total) e dar a cada um nome e ícone próprios em **Configurações > Listas > Espaços** ou por **+ Novo espaço** no menu de espaços da barra lateral. Escolher **Todos os espaços** mostra todos os itens, enquanto escolher um espaço filtra as listas, o calendário, as etiquetas e o grafo para esse espaço. Cada dispositivo guarda o próprio espaço ativo e um tema de cores opcional por espaço, e abrir um link para um item de outro espaço muda para ele. Os espaços são só um filtro de visualização: todos os itens continuam sincronizando com todos os dispositivos e entram em todos os backups.",
+        "Os espaços [dividem sua biblioteca em visões separadas](/br/help/organize). Pessoal e Trabalho estão sempre prontos, e você pode adicionar até mais quatro espaços personalizados (até seis no total) e dar a cada um nome e ícone próprios em **Configurações > Listas > Espaços** ou por **+ Novo espaço** no menu de espaços da barra lateral. Escolher **Todos os espaços** mostra todos os itens, enquanto escolher um espaço filtra as listas, o calendário, as etiquetas e o [grafo](/br/help/graph-view) para esse espaço. Cada dispositivo guarda o próprio espaço ativo e um tema de cores opcional por espaço, e abrir um link para um item de outro espaço muda para ele. Os espaços são só um filtro de visualização: todos os itens continuam sincronizando com todos os dispositivos e entram em todos os backups.",
         "Uma pasta de nível superior pertence a um espaço, com tudo o que está dentro dela, e o menu de qualquer pasta ou item permite movê-lo para outro espaço ativo. Um item sem pasta pertence a Pessoal (o primeiro espaço padrão), e tudo o que é criado em Todos os espaços também vai para Pessoal. Você pode ocultar qualquer espaço extra nas Configurações sem excluir as pastas ou os itens dele (eles aparecem em Pessoal até você reativar esse espaço), ou desativar **Espaços** em Configurações > Listas > Espaços para mostrar tudo junto de novo. Os espaços precisam do Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Configurações > Listas > Barra lateral e Todos traz a mesma escolha como uma tabela, mais uma segunda. A coluna **Barra lateral** escolhe as seções que a barra lateral mostra, e a coluna **Todos** escolhe quais tipos de itens a lista Todos contém, então as entradas de diário podem sair de Todos enquanto Diários continua na barra lateral. As duas escolhas acompanham sua conta nos seus outros dispositivos, e as duas são gratuitas. Para manter Diários mas tirar o cartão \"Como você está hoje?\", oculte-o nas [opções do check-in](/br/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Como configuro minha página Início e os widgets dela?",
+      "a": [
+        "Clique em **Início** na barra lateral e depois em **Adicionar widget** para escolher cartões de uma galeria, como Tarefas abertas, Em breve, Editados recentemente, Captura rápida, Uma nota ou Neste dia. **Layouts** troca a página inteira por um conjunto pronto (Dia a dia, Diário, Planejador, Escritor ou Bem-estar), e a última linha dele redefine tudo. Cada mudança é salva na hora, o Início comporta até 40 widgets, e o seu layout acompanha a sua conta nos outros dispositivos.",
+        "Arraste um cartão pela alça na borda de cima para movê-lo e, com o mouse, arraste o canto de baixo para redimensioná-lo. Um clique na alça abre o menu dele, com tamanhos, movimentos e **Remover**, que oferece Desfazer. Para colocar uma nota, etiqueta ou pasta no Início a partir de onde ela está, escolha **Mostrar no Início** no menu dela. O Início e a maioria dos widgets são grátis, e a galeria marca os widgets que exigem o Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "Como busco uma palavra ou uma frase em todas as minhas notas?",
+      "a": [
+        "Digite no campo de busca no alto da lista, ou aperte / para ir até ele. Cada palavra que você digitar precisa aparecer no título, no texto, nas etiquetas ou no lugar de um item, em qualquer ordem, e maiúsculas e acentos não importam. Uma palavra também encontra palavras mais longas que começam com ela, então \"jardim\" encontra \"jardinagem\". Coloque palavras entre aspas, como \"aumento do aluguel\", para encontrar exatamente essa frase. Em Todos, a busca cobre todos os tipos de item, e em uma seção, pasta ou etiqueta, só aquela lista.",
+        "As melhores correspondências vêm primeiro, e a nota que você abre mostra suas palavras na barra de busca dela. Digitar uma data, como 2026-10-14, também lista os itens com essa data. Enquanto uma [nota protegida por PIN](/br/help/locked-vs-protected) está bloqueada, a busca a encontra só pelo título e pelas etiquetas. [A busca roda no seu dispositivo](/br/help/search-local), até offline, e é grátis. Para olhar dentro de uma nota aberta, use [buscar na nota](/br/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Como ordeno ou agrupo minha lista de notas?",
+      "a": [
+        "Clique em **Opções de ordenação e visão**, o botão ao lado do campo de busca no alto da lista. Em **Ordenar por**, escolha Data de criação, Data de modificação, Título ou Tamanho, e o botão ASC ou DESC ao lado inverte a ordem. **Agrupar por** divide a lista em títulos por Data, Primeira letra ou Pasta, e algumas listas acrescentam Tipo ou Site. Os itens fixados sempre ficam no topo, seja qual for a ordenação.",
+        "Clique no título de um grupo para recolhê-lo, ou clique com o botão direito em um título para **Recolher todos os grupos**. **Uma linha mostra**, no mesmo painel, escolhe o que cada linha traz, como a prévia, a data ou a capa. Dentro de uma pasta ou etiqueta, **Manter nesta pasta** ou **Manter nesta etiqueta** dá a essa lista a própria ordenação, visão e layout. Sua ordenação e seus grupos acompanham a sua conta nos outros dispositivos, e tudo isso é grátis."
+      ]
+    },
+    "tabs": {
+      "q": "Posso abrir várias notas em abas?",
+      "a": [
+        "Sim. Clique com o botão direito em um item de uma lista e escolha **Abrir em uma aba**, ou clique nele com Option no Mac, com Alt no Windows, ou com o botão do meio. Arrastar itens para a faixa de abas acima da nota aberta também funciona. Por padrão, a aba em que você está acompanha o que você abrir em seguida, como uma aba de navegador, e **Fixar aba** no menu de clique direito de uma aba mantém o item dela. O mesmo menu tem **Fechar aba**, **Fechar as outras abas** e **Fechar todas as abas**, e as abas fixadas acompanham a sua conta nos outros dispositivos.",
+        "Para criar abas só de propósito, desative Configurações > Listas > Geral > \"Abrir um item substitui a aba atual\". Isso fecha as abas que não estão fixadas, e daí em diante só **Abrir em uma aba** cria uma nova. No celular, o contador de abas na barra de baixo mostra suas abas como cartões, com **Encontrar nota** e **Nova aba** para adicionar mais. As abas são grátis."
+      ]
+    },
     "note-links": {
       "q": "Como faço para ligar uma nota a outra?",
       "a": [
-        "Digite [[ em qualquer ponto de uma nota e comece a escrever um título. Escolha uma nota da lista e ela vira um link entre notas em que você pode clicar. Se nada corresponder, escolha \"Criar\" e a nota nova é criada e ligada num passo só. O botão da barra de ferramentas para criar um link entre notas faz a mesma coisa. Para abrir uma nota em uma das seções dela, digite # depois do título da nota e escolha o título da seção. O ícone de link em um título da estrutura copia esse link para você.",
-        "Os links entre notas ficam dentro da nota, então são exportados junto e sobrevivem a uma importação: [um cofre do Obsidian mantém seus links](/br/help/import/obsidian) e [os links de notas do Evernote são convertidos na entrada](/br/help/import/evernote). Para achar o que aponta para uma nota, busque o título dela: toda nota que liga para ela contém essas palavras."
+        "Digite [[ em qualquer ponto de uma nota e comece a escrever um título. Escolha uma nota da lista e ela vira um link entre notas em que você pode clicar. Se nada corresponder, escolha \"Criar\" e a nota nova é criada e ligada num passo só. O botão da barra de ferramentas \"Link para outra nota\" faz a mesma coisa. Para abrir uma nota em uma das seções dela, digite # depois do título e escolha o título da seção. O ícone de link em um título do painel de estrutura copia esse link para você.",
+        "Os links entre notas ficam dentro da nota, então são exportados junto e sobrevivem a uma importação: [um cofre do Obsidian mantém seus links](/br/help/import/obsidian) e [os links de notas do Evernote são convertidos na entrada](/br/help/import/evernote). Para ver o que aponta para uma nota, abra **Conexões** no canto dela, ou aperte Cmd+Shift+X no Mac ou Ctrl+Shift+X no Windows e no Linux: **Links de entrada** [lista todas as notas que ligam para ela](/br/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Como vejo quais notas ligam para esta (backlinks)?",
+      "a": [
+        "Clique em **Conexões** no canto de uma nota aberta, ou aperte Cmd+Shift+X no Mac ou Ctrl+Shift+X no Windows e no Linux; o painel aparece quando a nota tem um link ou uma sugestão. **Links de entrada** lista todas as notas que ligam para esta, e **Links de saída** lista as notas para as quais ela liga, inclusive as que ainda não foram criadas. Um grafo pequeno no alto mostra os mesmos vizinhos a um ou dois saltos, e **Grafo completo** abre [o mapa inteiro](/br/help/graph-view). As Conexões são grátis.",
+        "**Conexões sugeridas** acrescenta notas sobre o mesmo assunto que nenhum link une ainda, e diz o motivo. Clique na nota onde o link deve ficar e escolha **Inserir link no cursor** em uma sugestão, ou **Inserir link como nota de rodapé**; **Não relacionada** para de sugerir esse par. Para listar só os links, desative **Conexões sugeridas** em Configurações > Editor > Comportamento. O plugin [Conexões inteligentes](/br/help/no-ai), parte do Pro, também encontra notas com o mesmo significado."
+      ]
+    },
+    "graph-view": {
+      "q": "Existe uma visão em grafo de como minhas notas se conectam?",
+      "a": [
+        "Sim, e é grátis. Clique em **Grafo** no rodapé, ou aperte Cmd+Option+G no Mac ou Alt+Shift+G no Windows e no Linux. Seus itens aparecem como pontos e seus [links entre notas](/br/help/note-links) como linhas entre eles: role para dar zoom, dê dois cliques em um ponto para abri-lo e segure Option ou Alt enquanto arrasta de um ponto a outro para ligá-los. **Recolher pastas** transforma cada pasta em um só ponto, e **Sugeridas** acrescenta links prováveis que você ainda não fez.",
+        "**Controles** colore os pontos por Visual, Tipo ou Hubs e escolhe o que incluir, **Visualizações** salva um filtro e um foco para voltar a eles com um toque, e **Reproduzir** mostra o seu grafo crescendo ao longo do tempo. A aba **Explorar** lista pontes sugeridas, links entre notas que faltam, itens sem conexão e seus principais hubs. O Grafo e o Explorar são grátis, e a aba **Lugares** ao lado deles, um mapa dos seus itens com localização, exige o Pro. Cada nota aberta também mostra o próprio grafo pequeno em [Conexões](/br/help/connections)."
       ]
     },
     "appearance": {
       "q": "Posso mudar a aparência do app?",
       "a": [
-        "Sim. Configurações > Aparência cuida do visual: o **Modo** alterna entre Claro, Escuro e Auto, que segue o seu sistema, e você escolhe um tema de cor para o modo claro e outro para o escuro. Configurações > Editor cuida da escrita: o **Tamanho do texto** tem cinco passos e aumenta só a sua área de escrita, então a interface em volta fica igual, a **Fonte das notas** escolhe Sans, Serif ou Mono, [ou uma fonte instalada no seu computador](/br/help/note-font), os **Números aninhados** decidem se uma lista numerada dentro de outra conta 1, 1, 1 ou 1.1.1, e o **Editor** decide se as notas abrem no modo Formatado ou como Markdown puro. Configurações > Listas organiza os itens em Lista ou Grade. Nos apps de desktop, o **Tamanho do app** em Configurações > Aparência [escala a janela inteira](/br/help/window-zoom). O botão **Aparência** no rodapé reúne os ajustes que você mais muda, com três temas favoritos para cada modo.",
-        "Os temas de cor exigem Pro: o tema padrão é gratuito e o Pro libera o resto, claros e escuros, além de [temas seus](/br/help/custom-themes). [O modo zen, que esconde tudo menos o seu texto](/br/help/zen-mode) (Cmd+Shift+F), também é Pro. Mover a [barra de formatação](/br/help/format-bar) para o topo ou para a parte de baixo é gratuito, e organizar os botões dela é Pro. O modo, os temas de cor que você escolhe e seus três favoritos, o tamanho do texto, a fonte das notas, Lista ou Grade e o tamanho do app ficam no dispositivo onde você ajusta. O modo do editor, o espaçamento entre linhas, os números aninhados, as cores das notas e as configurações das listas seguem a sua conta para os seus outros dispositivos."
+        "Sim. Configurações > Aparência cuida do visual: o **Modo** alterna entre Claro, Escuro e Auto, que segue o seu sistema, e você escolhe um tema de cor para o modo claro e outro para o escuro. Configurações > Editor cuida da escrita: o **Tamanho do texto** tem cinco passos e aumenta só a sua escrita, a **Fonte das notas** escolhe Sans, Serif ou Mono, [ou uma fonte instalada no seu computador](/br/help/note-font), os **Números aninhados** decidem se uma lista numerada dentro de outra conta 1, 1, 1 ou 1.1.1, e o **Editor** decide se as notas abrem no modo Formatado ou como Markdown puro. Configurações > Listas organiza os itens em Lista ou Grade. Nos apps de desktop e de celular, o **Tamanho do app** em Configurações > Aparência [escala o app inteiro](/br/help/window-zoom). O botão **Aparência** no rodapé reúne os ajustes que você mais muda, com três temas favoritos para cada modo.",
+        "Padrão, Natal Claro, Natal Escuro e Réveillon são grátis, e o Pro libera todos os outros temas de cor, claros e escuros, além de [temas seus](/br/help/custom-themes). [O modo zen, que esconde tudo menos o seu texto](/br/help/zen-mode) (Cmd+Shift+F), também é Pro. Mover a [barra de formatação](/br/help/format-bar) para o topo ou para a parte de baixo é grátis, e organizar os botões dela é Pro. O modo, os temas de cor que você escolhe e seus três favoritos, o tamanho do texto, a fonte das notas, Lista ou Grade e o tamanho do app ficam no dispositivo onde você ajusta. O modo do editor, o espaçamento entre linhas, os números aninhados, as cores das notas e as configurações das listas acompanham a sua conta nos outros dispositivos."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Sim. Abra Configurações > ID & Sync e aperte \"Pausar sincronização\". Esse dispositivo para de mandar qualquer coisa para o servidor: notas, configurações e arquivos. Você escreve exatamente como antes, tudo se acumula localmente, e assim que você retoma a sincronização tudo é enviado.",
         "A pausa pertence só àquele dispositivo. Ela não viaja para os outros e nunca se desfaz sozinha, porque um botão que mantém suas notas neste dispositivo não pode ser desfeito por nada além de você. Uma coisa continua de propósito: o pequeno sinal pelo qual um dispositivo removido descobre que foi removido. É assim que um [dispositivo perdido](/br/help/lost-device) se apaga mesmo assim.",
-        "Uma conta nova começa assim quando \"Sincronizar entre dispositivos\" fica desligado no cadastro, que é o padrão para uma conta criada só com a frase. Até você ligar a sincronização, suas notas existem só naquele dispositivo: se você o perder ou limpar os dados do navegador, nem a sua frase nem o seu login conseguem trazê-las de volta, então exporte um backup de vez em quando."
+        "Uma conta nova começa assim quando \"Sincronizar entre dispositivos\" fica desligado no cadastro, que é o padrão para uma conta criada só com a frase. Até você ligar a sincronização, suas notas existem só naquele dispositivo: se você o perder ou limpar os dados do navegador, nem a sua frase nem o seu login conseguem trazê-las de volta, então exporte um backup de vez em quando. As exportações manuais em Configurações > Backup > Manual funcionam a qualquer momento durante a pausa, e os [backups automáticos](/br/help/automatic-backups) continuam rodando offline depois que um dispositivo conclui uma sincronização inicial; a [restauração de backup](/br/help/restore-backup) no app espera por uma sincronização de entrada na sessão atual para não duplicar notas sincronizadas (só um [cofre somente local](/br/help/local-only) restaura offline de forma permanente)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "O que acontece se eu limpar os dados do navegador ou os cookies?",
       "a": [
         "O app web guarda suas notas no armazenamento do próprio navegador, então limpar os dados do site do PrivacyNotes apaga a cópia local e desconecta você. Tudo que já tinha sincronizado está seguro: entre com a sua frase de recuperação e volta. O que ainda não tinha sincronizado se perde, porque a gente nunca teve uma cópia.",
-        "Então faça duas coisas. Confira se o rodapé diz \"Sincronizado\" antes de limpar qualquer coisa, e guarde a sua frase no papel ou em um gerenciador de senhas separado, porque um navegador esvaziado não consegue pedir ela com jeitinho. [Os apps de computador e de celular](/br/help/platforms) não são afetados: [eles têm o próprio armazenamento](/br/help/data-on-disk), no qual uma limpeza de navegador nunca encosta."
+        "Então faça duas coisas. Confira se [o rodapé diz \"Sincronizado\"](/br/help/sync-status) antes de limpar qualquer coisa, e guarde a sua frase no papel ou em um gerenciador de senhas separado, porque um navegador esvaziado não consegue pedir ela com jeitinho. [Os apps de computador e de celular](/br/help/platforms) não são afetados: [eles têm o próprio armazenamento](/br/help/data-on-disk), no qual uma limpeza de navegador nunca encosta."
+      ]
+    },
+    "sign-out": {
+      "q": "O que acontece com minhas notas quando eu saio da conta?",
+      "a": [
+        "Tudo o que foi sincronizado continua no servidor e volta quando você entrar de novo; só a cópia deste dispositivo some. Configurações > Conta > \"Sair\" primeiro envia as alterações de notas que este dispositivo ainda não enviou, depois remove suas notas e arquivos daqui. Deixe [sua frase de recuperação](/br/help/lost-phrase) ou seu login à mão, porque você precisa dele para entrar de novo.",
+        "Imagens e arquivos que não terminaram de ser enviados não são enviados antes: a confirmação os cita, e sair os exclui, então escolha \"Continuar conectado\" e deixe terminarem. Se o envio das suas notas não puder terminar, por exemplo offline, o app pergunta \"Algumas alterações ainda não foram enviadas\", e \"Sair mesmo assim\" perde essas alterações. Um cofre que nunca sincronizou pergunta \"Excluir tudo neste dispositivo?\", porque o servidor não tem cópia: escolha \"Exportar backup\" antes."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Posso usar o PrivacyNotes em um computador compartilhado ou público?",
       "a": [
         "Sim. Abra o app web em https://use.privacynotes.app, entre com sua frase de recuperação e desmarque **Confiar neste dispositivo** antes de continuar. O navegador então mantém o login só nessa aba: fechar a aba ou a janela faz você sair, e na próxima visita será pedida de novo a frase completa. Não há nada para instalar e nada para carregar em um pen drive.",
-        "Suas notas são criptografadas no computador, e a frase que as abre vai embora com a aba. O bloqueio do app e o desbloqueio biométrico ficam desativados ali, porque os dois mantêm uma cópia protegida da sua frase no dispositivo. A caixa só aparece quando você entra com [sua frase de recuperação](/br/help/lost-phrase): um login com Google, Apple ou GitHub sempre confia no dispositivo. Quando terminar, saia, o que também apaga do navegador a cópia criptografada das suas notas. Nos seus próprios dispositivos, deixe a caixa marcada para continuar conectado."
+        "Suas notas são criptografadas no computador, e a frase que as abre vai embora com a aba. O bloqueio do app e o desbloqueio biométrico ficam desativados ali, porque os dois mantêm uma cópia protegida da sua frase no dispositivo. A caixa só aparece quando você entra com [sua frase de recuperação](/br/help/lost-phrase): um login com Google, Apple ou GitHub sempre confia no dispositivo. Quando terminar, [saia](/br/help/sign-out), o que também apaga do navegador a cópia criptografada das suas notas. Nos seus próprios dispositivos, deixe a caixa marcada para continuar conectado."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Posso imprimir uma nota ou salvar como PDF?",
       "a": [
-        "Sim. Clique com o botão direito numa nota, ou abra o menu de compartilhamento dela, e escolha \"Imprimir / Salvar como PDF\". A janela de impressão do seu sistema abre, então você manda para uma impressora ou salva um PDF dali. A página sai limpa no branco e com a formatação intacta, seja qual for o tema que você usa no app.",
+        "Sim. Clique com o botão direito em uma nota e escolha Exportar > \"Imprimir / Salvar como PDF\", ou escolha **Imprimir** no menu de compartilhamento dela. A janela de impressão do seu sistema abre, então você manda para uma impressora ou salva um PDF dali. A página sai em cores claras com a formatação intacta, seja qual for o tema que você usa no app: em branco, ou em uma versão clara da cor de fundo da nota, quando ela tem uma.",
         "Ela é gerada no seu dispositivo como qualquer outra [exportação](/br/help/export), então nada é enviado para produzi-la. Para várias notas de uma vez, selecione e exporte como HTML: você recebe uma página imprimível por nota. [O \"PDF para o médico\" em Estatísticas](/br/help/doctor-pdf) é um relatório de bem-estar separado, feito para isso, e exige Pro."
       ]
     },
     "note-history": {
       "q": "Posso recuperar uma versão anterior de uma nota?",
       "a": [
-        "Sim, com Pro. Abra o menu \"...\" da nota e escolha \"Histórico\" para navegar por até 50 versões anteriores, comparar uma delas com a nota atual e restaurá-la. Restaurar não perde nada: o texto atual é salvo antes como versão, então você pode ir e voltar. As versões são criptografadas no seu dispositivo, como a própria nota.",
+        "Sim, com Pro. Abra o menu \"...\" da nota e escolha \"Histórico\" para navegar por até 50 versões anteriores, comparar uma delas com a nota atual e restaurá-la. Restaurar não perde nada: o texto atual é salvo antes como versão, então você pode ir e voltar. A versão de um item do cofre marca os campos que mudaram desde a anterior. A lixeira ao lado de uma versão a exclui, e \"Excluir tudo\" exclui todo o histórico daquele item. As versões são criptografadas no seu dispositivo, como a própria nota.",
         "Cada versão é a nota como estava antes de uma edição: uma é salva na sua primeira edição depois de uma pausa de cinco minutos, uma a cada dez minutos enquanto você continua escrevendo, e uma antes de uma edição que remove mais da metade de uma nota de 200 caracteres ou mais, a menos que a última versão tenha menos de 30 segundos. O histórico é o único recurso Pro que passa pelo servidor, e é por isso que [a demonstração guarda uma cópia local própria](/br/help/try-before-signup). Todo plano tem também a [lixeira](/br/help/trash-auto-delete), que guarda uma nota excluída por 30 dias."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Clique em uma célula que mostra uma resposta e a fórmula volta, pronta para alterar. A sua nota guarda a própria fórmula, nunca o resultado, então uma exportação e qualquer outro app de Markdown mostram `=SUM(B2:B10)` exatamente como você escreveu."
       ]
     },
+    "canvas": {
+      "q": "Como faço um mapa mental, um fluxograma ou um quadro branco?",
+      "a": [
+        "Abra **Telas** na barra lateral e use o botão Novo dela, ou escolha **Mapa mental**, **Livre**, **Desenho** ou **Rabisco** no menu Novo em qualquer lugar do app. Um mapa mental se organiza sozinho conforme você adiciona ideias. Um quadro Livre é um quadro branco: coloque cartões, notas adesivas, listas de tarefas, imagens e notas incorporadas em qualquer lugar, depois ligue tudo. **Desenho** abre um esboço do Excalidraw, e **Rabisco** é para desenhar à mão livre com a caneta. As Telas são grátis em qualquer conta.",
+        "O botão Novo em Telas também parte de layouts prontos, como Fluxograma, Árvore de decisão, Organograma, Linha do tempo e Moodboard. **Converter em quadro** transforma um mapa mental em um quadro Livre, e Desfazer volta ao anterior. Aperte ? em uma tela para ver os atalhos dela. O menu de compartilhar exporta uma tela como Imagem (.png), Vetor (.svg) ou JSON, e um mapa mental também como Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Posso adicionar trilhas GPS, rotas ou arquivos GPX a uma nota?",
       "a": [
@@ -1270,6 +1448,34 @@
         "O PrivacyNotes desenha a rota em um mapa hospedado por nós (`maps.privacynotes.app`) e mostra apenas as estatísticas e os gráficos presentes no seu arquivo:",
         "- Distância, tempo em movimento e tempo decorrido, ritmo ou velocidade média e máxima, e subida e descida\n- Gráficos interativos sobre os quais você pode apontar ou arrastar para mover um ponto ao vivo ao longo do percurso: Elevação, Ritmo / Velocidade, Frequência cardíaca e Potência\n- Parciais por quilômetro ou por milha que destacam cada trecho no mapa ao clicar\n- Cadência, temperatura ambiente, calorias e chips de pontos de referência nomeados quando presentes no arquivo",
         "Alterne entre **Métrico (km, m, °C)** e **Imperial (mi, ft, °F)** em Configurações > Calendário > Data e hora. As trilhas são guardadas dentro de blocos Markdown padrão e criptografadas no seu dispositivo com o restante da sua nota, e você pode exportar qualquer trilha de volta para um arquivo `.gpx` quando quiser."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Como redimensiono, alinho ou coloco legenda em uma imagem em uma nota?",
+      "a": [
+        "Clique ou toque na imagem para mostrar a barra de ferramentas dela. Os botões de tamanho XS, S, M e L definem a largura, o campo ao lado aceita qualquer largura de 10 a 100 por cento da coluna de texto, e você também pode arrastar um canto. Os botões de alinhamento põem a imagem à esquerda, ao centro ou à direita, e **Legenda** acrescenta uma linha de texto embaixo dela. O botão de link transforma a imagem em um link, que Cmd+clique no Mac ou Ctrl+clique no Windows e no Linux abre.",
+        "A mesma barra copia a imagem, abre em tamanho real, baixa ou exclui. **Texto** lê as palavras da imagem com [Texto em imagens](/br/help/ocr), que faz parte do Pro, enquanto todo o resto da barra é grátis. No computador, clique com o botão direito na imagem para as mesmas ações mais **Usar como capa**, que a transforma na capa da nota."
+      ]
+    },
+    "scan-documents": {
+      "q": "Posso digitalizar documentos com recorte automático?",
+      "a": [
+        "Sim. O PrivacyNotes tem um digitalizador de documentos integrado que roda no seu dispositivo, e digitalizar é grátis. Em uma nota, abra o menu **Anexar** (clipe) na barra de ferramentas e escolha **Digitalizar / OCR**, ou digite `/scan`. No iPhone e no iPad ele usa a câmera de documentos da Apple para recortar e endireitar a página; nos outros lugares, o PrivacyNotes detecta as bordas da página pela câmera ou pela foto, deixa você arrastar um canto para ajustar o recorte e endireita a página quando você escolhe **Usar página**.",
+        "Na prévia, ative **Limpar o fundo** para filtrar a iluminação irregular e clarear o papel até o branco, depois escolha **Inserir como imagem** (JPEG), **Inserir como PDF** (PDF de uma página) ou **Inserir como texto** (Pro, com [Texto em imagens](/br/help/ocr)). Com Texto em imagens ativado, **Adicionar também o texto** insere a digitalização e as palavras dela juntas. Cada digitalização adiciona uma página; você pode fixar **Digitalizar / OCR** direto na barra em Configurações > Barra de formatação."
+      ]
+    },
+    "ocr": {
+      "q": "O PrivacyNotes consegue ler texto de imagens, digitalizações ou PDFs (OCR)?",
+      "a": [
+        "Sim, com o plugin opcional **Texto em imagens** (Pro). Ative em Configurações > Downloads > Plugins: os apps para iOS e macOS usam o Apple Vision, já integrado ao seu dispositivo e sem download, e o Windows, o Linux, o Android e o app web baixam o modelo de OCR offline uma vez. Tudo roda no seu dispositivo e funciona sem conexão, então nada sai do seu dispositivo ([como os plugins funcionam](/br/help/no-ai)).",
+        "Para extrair o texto, clique em **Texto** em qualquer imagem ou PDF de uma nota e escolha **Copiar texto** ou **Adicionar texto à nota**, ou escolha **Inserir como texto** ao [digitalizar um documento](/br/help/scan-documents). Nos PDFs, o PrivacyNotes lê primeiro o texto embutido e roda o OCR nas páginas digitalizadas, até 50 páginas por vez. Você vê e edita o texto reconhecido antes de escolher **Copiar** ou **Adicionar texto à nota**; o texto impresso funciona melhor. Para girar, mesclar ou comprimir um PDF, use [Editar PDF](/br/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Posso unir, dividir, girar ou comprimir um PDF?",
+      "a": [
+        "Sim. Ler PDFs é grátis em qualquer conta, e editá-los faz parte do Pro. Clique em **Editar** em um PDF em uma nota, em **Editar PDF** no leitor de PDF, ou clique com o botão direito em um PDF em Arquivos e escolha **Editar PDF**. Em **Páginas**, selecione páginas para girar, remover ou extrair para um novo PDF, e **Adicionar PDF** mescla as páginas de outro. **Comprimir** reduz o arquivo em Padrão, Pequeno ou Muito pequeno, e **Em imagens** transforma páginas em imagens JPEG ou PNG.",
+        "Para mesclar vários PDFs de uma vez, selecione dois ou mais em Arquivos e escolha **Mesclar PDF**. Selecione duas ou mais imagens e **Criar PDF** junta tudo em um PDF. Tudo roda no seu dispositivo. Quando terminar, baixe o resultado, salve como uma nova cópia ou substitua o PDF na nota. Comprimir salva as páginas como imagens, então o texto delas não pode mais ser selecionado."
       ]
     },
     "statistics": {
@@ -1290,7 +1496,7 @@
       "q": "Posso criar meu próprio tema de cores?",
       "a": [
         "Sim, com Pro. Abra Configurações > Aparência e escolha **Novo tema**. Escolha seis cores (Fundo, Barra lateral, Borda, Texto, Texto atenuado e Ênfase) e o app sugere o resto, enquanto o app atrás do painel mostra seu tema conforme você avança. Uma verificação de contraste aponta qualquer texto difícil de ler e oferece **Corrigir tudo**. O botão Salvar é liberado assim que todas as verificações passam.",
-        "O menu de cada cartão de tema tem **Copiar código**, que copia o tema como um código de texto curto que você pode mandar para qualquer pessoa, e **Colar código de tema** adiciona um que você recebeu. [Você escolhe um tema para o modo claro e outro para o escuro](/br/help/appearance), **Favorito** no menu de um cartão coloca até três temas de cada modo no botão **Aparência** no rodapé, e os temas que você cria sincronizam com todos os seus dispositivos. Encontre mais na [página de temas](https://privacynotes.app/themes), onde você também pode enviar o seu. Digite o nome de um tema, como `frost`, no [Ninja](/br/help/ninja) para trocar para ele, ou `tema` para ver todos. O tema padrão é gratuito, e todos os outros temas exigem Pro."
+        "O menu de cada cartão de tema tem **Copiar código**, um código de texto curto que você pode mandar para qualquer pessoa, e **Colar código de tema** adiciona um que você recebeu. [Você escolhe um tema para o modo claro e outro para o escuro](/br/help/appearance), a estrela em um cartão coloca até três temas de cada modo no botão **Aparência** do rodapé, e os temas que você cria sincronizam com todos os seus dispositivos. Encontre mais na [página de temas](https://privacynotes.app/themes), onde você também pode enviar o seu. Digite o nome de um tema, como `frost`, no [Ninja](/br/help/ninja) para trocar para ele, ou `tema` para ver todos. Padrão, Natal Claro, Natal Escuro e Réveillon são grátis, e todos os outros temas exigem Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Posso escolher quais botões aparecem na barra de formatação?",
       "a": [
-        "Sim. Clique na engrenagem no fim da barra de formatação, ou abra Configurações > Barra de formatação. Cada botão tem três lugares: **Na barra**, **No menu +** ou **Ocultos**. Arraste um botão para mudá-lo de lugar, ou clique nele para ver as opções. Um botão oculto continua funcionando pelo [atalho de teclado](/br/help/keyboard-shortcuts) e [pelo Markdown](/br/help/markdown-syntax), então esconder um não tira nada de você.",
-        "Mover a barra para o topo ou para a parte de baixo é gratuito em todas as contas. Organizar os botões dela faz parte do Pro: em uma conta gratuita, Configurações > Barra de formatação funciona como uma prévia para você experimentar, e seu layout é salvo assim que você tiver o Pro. Sua organização acompanha sua conta em todos os dispositivos, e **Restaurar padrões** traz a barra padrão de volta. Em uma tela sensível ao toque, a barra é uma única linha que rola para o lado, em todas as contas, então nenhum botão fica escondido em uma segunda linha."
+        "Sim. Clique na engrenagem no fim da barra de formatação, ou abra Configurações > Barra de formatação, cujas abas **Digitação** e **Desenho** organizam a barra das notas e a barra de desenho. Um botão fica **Na barra**, **No menu +**, **No menu de anexos** (imagem, arquivo e gravação) ou **Ocultos**. Arraste um botão para mudá-lo de lugar, ou clique nele para ver as opções. Um botão oculto continua funcionando pelo [atalho de teclado](/br/help/keyboard-shortcuts) [e pelo Markdown](/br/help/markdown-syntax), então esconder um não tira nada de você.",
+        "Mover a barra para o topo ou para a parte de baixo é grátis em todas as contas. Organizar os botões dela faz parte do Pro: em uma conta gratuita, Configurações > Barra de formatação funciona como uma prévia para você experimentar, e seu layout é salvo assim que você tiver o Pro. Sua organização acompanha sua conta em todos os dispositivos, e **Restaurar padrões** traz a barra padrão de volta. Em uma tela sensível ao toque, a barra é uma única linha que rola para o lado, então nenhum botão fica escondido em uma segunda linha."
       ]
     },
     "ninja": {
       "q": "O que posso fazer com o Ninja, a caixa do Cmd+K?",
       "a": [
         "O Ninja abre qualquer item, adiciona novos e executa comandos, tudo em uma caixa só. Aperte Cmd+K no Mac ou Ctrl+K no Windows e no Linux, K de Katana (Cmd+P ou Ctrl+P também funciona), ou clique em **Ninja** na barra lateral ou no cabeçalho da lista. Digite parte de um título para encontrar notas, tarefas, eventos, entradas de diário, itens do Cofre, marcadores, contatos, arquivos, configurações, etiquetas e pastas. Abaixo dos títulos, **No texto** mostra a linha dentro de uma nota que contém as suas palavras, ou o nome da localização dela.",
-        "O primeiro sinal que você digita define o modo: `+` [adiciona um item em palavras simples](/br/help/ninja-quick-add), `>` executa um comando, `#` lista suas etiquetas e `/` suas pastas, e `>>` depois de um texto [o adiciona a uma lista que você já tem](/br/help/ninja-add-to-list). Aperte Tab em uma linha para ver o menu desse item, Option+Enter ou Alt+Enter para abri-lo em uma aba, e Q em qualquer lugar para abrir a caixa com `+` já digitado. [A comparação acontece no seu dispositivo](/br/help/search-local), e o Ninja é gratuito."
+        "O primeiro sinal que você digita define o modo: `+` [adiciona um item em palavras simples](/br/help/ninja-quick-add), `>` executa um comando, `#` lista suas etiquetas e `/` suas pastas, e `>>` depois de um texto [o adiciona a uma lista que você já tem](/br/help/ninja-add-to-list). Aperte Tab em uma linha para ver o menu desse item, Option+Enter ou Alt+Enter para [abri-lo em uma aba](/br/help/tabs), e Q em qualquer lugar para abrir a caixa com `+` já digitado. [A comparação acontece no seu dispositivo](/br/help/search-local), e o Ninja é gratuito."
       ]
     },
     "ninja-quick-add": {
@@ -1326,9 +1532,9 @@
     "ninja-dates": {
       "q": "Quais datas e horários posso digitar no Ninja?",
       "a": [
-        "O Ninja lê as datas do jeito que você as diria a uma pessoa. Digite só uma data, como `amanhã` ou `31 out`, e a primeira linha abre o calendário nesse dia. Depois de `+`, as mesmas palavras agendam um item novo, e antes de `>>` elas [definem um lembrete embutido ou repetição em uma tarefa](/br/help/ninja-add-to-list) (às 9h quando você não informa o horário):",
+        "O Ninja lê as datas do jeito que você as diria a uma pessoa. Digite só uma data, como `amanhã` ou `31 out`, e a primeira linha abre o calendário nesse dia. Depois de `+`, as mesmas palavras agendam um item novo, e antes de `>>` elas [definem uma data ou repetição em uma tarefa](/br/help/ninja-add-to-list):",
         "- Dias: `hoje à noite`, `este sábado`, `depois de amanhã`, `em 3 dias`, `31 de outubro`, `2026-12-24`\n- Horários e durações: `meio-dia`, `15h`, `das 9h às 17h`, `15h por 30 min`, `por 3 dias`\n- Intervalos: `sex a dom`, `20-25 out`\n- Repetições: `todo dia útil`, `a cada duas sextas-feiras`, `última sexta-feira de cada mês`, `toda sexta-feira até 20 dez`, `toda segunda-feira 10 vezes`\n- Alertas de evento: `1h antes`, `alerta 1d e 1h`",
-        "Uma data em números segue o **Formato da data** em Configurações > Calendário > Data e hora, então `12/10` é lido com o dia primeiro ou com o mês primeiro, conforme você definiu. Um ano continua sendo um ano: `31 out 2027` nunca vira 20h27. As palavras de data seguem o idioma do app, e a palavra `adicionar` funciona como `+`, assim como `add` em inglês. Prefere atalhos com símbolos de outro app? Veja a [sintaxe de adição rápida aceita](/br/help/ninja-short-syntax). [O Ninja é gratuito](/br/help/ninja), e [os lembretes tocam com o Pro](/br/help/reminders)."
+        "Uma data em números segue o **Formato da data** em Configurações > Calendário > Data e hora, então `12/24` é lido com o mês primeiro ou com o dia primeiro, conforme você definiu. Um ano continua sendo um ano: `31 out 2027` nunca vira 20h27. As palavras de data seguem o idioma do app, e a palavra `adicionar` funciona como `+`, assim como `add` em inglês. Prefere atalhos com símbolos de outro app? Veja a [sintaxe de adição rápida aceita](/br/help/ninja-short-syntax). [O Ninja é gratuito](/br/help/ninja), e [os lembretes tocam com o Pro](/br/help/reminders)."
       ]
     },
     "ninja-short-syntax": {
@@ -1339,21 +1545,28 @@
         "Essa linha cria hoje um item das 13h às 14h, com a etiqueta `#amigos` e prioridade Alta (`P1`) - e o Ninja mostra a dica `Sem precisar de símbolos: 13:00 por 60m high priority` logo abaixo. Clique na dica para trocar para palavras comuns, ou clique em qualquer chip para manter aquela palavra no título.",
         "**Sintaxe aceita por app:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (data), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (duração), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` ou `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, datas naturais\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, datas e horários naturais\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, datas e horários naturais\n- **Obsidian Tasks:** `#tag`, prioridade (`🔺` / `⏫` Alta, `🔼` Média, `🔽` Baixa), datas (`📅` / `🛫` / `⏳ 2026-12-12`), repetições (`🔁 every week`)\n- **todo.txt:** `(A)` / `(B)` / `(C)` no início, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-mails (`max@example.com`), códigos em maiúsculas (`Fix P1`), extensões de arquivo (`mp3`) e pontuação (`Pronto!`) ficam intactos no título. Tudo roda localmente no seu dispositivo. O [Ninja](/br/help/ninja) e as prioridades são gratuitos, e os [lembretes de tarefas](/br/help/reminders) fazem parte do Pro."
+        "E-mails (`max@example.com`), códigos em maiúsculas (`Fix P1`), extensões de arquivo (`mp3`) e pontuação (`Pronto!`) ficam intactos no título. Tudo roda localmente no seu dispositivo. O [Ninja](/br/help/ninja), as prioridades e as datas são gratuitos; os [horários de alerta](/br/help/reminders) fazem parte do Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Como adiciono tarefas a uma lista sem abri-la?",
       "a": [
-        "No Ninja, digite as tarefas, depois `>>` e o nome da lista, e aperte Enter: `leite, ovos >> merc` adiciona duas tarefas à sua lista Mercado sem sair da sua nota. Algumas letras do nome bastam, e um nome novo cria essa lista para você. Em uma lista de tarefas, [datas, horários, repetições](/br/help/ninja-dates) e prioridades (como `Ligar para o dentista amanhã 9h p1 >> Pendências`) aparecem na prévia e são salvas como chips embutidos de lembrete e prioridade (às 9h se nenhum horário for informado). Em uma nota ou em uma entrada de diário, o texto entra como um parágrafo.",
-        "Vírgulas separam as tarefas, e aspas preservam uma vírgula, então `\"meias, grossas\", carregador` cria duas. Uma mensagem confirma o que foi adicionado, e, quando essa lista está aberta, um Desfazer a desfaz. O Ninja nunca escreve em [um item protegido pelo seu PIN](/br/help/locked-vs-protected), em um item somente leitura nem em um quadro Kanban. [As tarefas](/br/help/tasks), as prioridades e o Ninja são gratuitos; [os lembretes de tarefas](/br/help/reminders) precisam do Pro."
+        "No Ninja, digite as tarefas, depois `>>` e o nome da lista, e aperte Enter: `leite, ovos >> merc` adiciona duas tarefas à sua lista Mercado sem sair da sua nota. Algumas letras do nome bastam, e um nome novo cria essa lista para você. Em uma lista de tarefas, [datas, repetições](/br/help/ninja-dates) e prioridades (como `Ligar para o dentista amanhã p1 >> Pendências`) aparecem na prévia e são salvas como chips de data e prioridade na tarefa. Em uma nota ou em uma entrada de diário, o texto entra como um parágrafo.",
+        "Vírgulas separam as tarefas, e aspas preservam uma vírgula, então `\"meias, grossas\", carregador` cria duas. Uma mensagem confirma o que foi adicionado, e, quando essa lista está aberta, um Desfazer a desfaz. O Ninja nunca escreve em [um item protegido pelo seu PIN](/br/help/locked-vs-protected), em um item somente leitura nem em um quadro Kanban. [As tarefas](/br/help/tasks), as prioridades, [as datas e repetições](/br/help/task-due-dates) e o Ninja são gratuitos; um horário como `9h` [toca como lembrete](/br/help/reminders) com o Pro e continua sendo texto simples sem ele."
       ]
     },
     "window-zoom": {
-      "q": "Posso deixar o app de desktop inteiro maior ou menor?",
+      "q": "Posso deixar o app inteiro maior ou menor?",
       "a": [
-        "Sim, nos apps de desktop para Mac, Windows e Linux. Aperte Cmd e a tecla de mais no Mac, ou Ctrl e a tecla de mais no Windows e no Linux, para aumentar a janela inteira. A tecla de menos diminui, e o 0 volta ao normal. O mesmo controle é o **Tamanho do app** em Configurações > Aparência, com passos de 80% a 200%.",
+        "Sim, nos apps de desktop para Mac, Windows e Linux e nos apps para iOS e Android. Abra Configurações > Aparência e escolha um passo em **Tamanho do app**: de 80% a 200% no computador, e de 100% a 150% no celular ou tablet. No computador as teclas também funcionam: Cmd e a tecla de mais no Mac, ou Ctrl e a tecla de mais no Windows e no Linux, deixam maior, a tecla de menos deixa menor, e o 0 volta ao normal.",
         "O Tamanho do app escala tudo de uma vez: a barra lateral, a lista, os menus e o seu texto. [Para mudar só a sua escrita](/br/help/appearance), use **Tamanho do texto** em Configurações > Editor. O Tamanho do app vale para o dispositivo onde você o ajusta. Em um navegador, o zoom do próprio navegador faz o mesmo trabalho."
+      ]
+    },
+    "app-icon": {
+      "q": "Posso trocar o ícone do app por algo discreto?",
+      "a": [
+        "Sim, nos apps para Mac, Windows, Linux, iPhone, iPad e Android. Abra Configurações > Sistema > Ícone do app e escolha um: ao lado dos estilos do PrivacyNotes, **Discretos e neutros** traz Página Simples, Dobra Mínima, Diário, Clima, Utilitários e Câmera, que parecem um app comum. Os apps de desktop também acrescentam ícones de temas. O ícone vale para o dispositivo em que você o escolhe, e é grátis.",
+        "No computador, o nome continua PrivacyNotes na busca e ao passar o mouse. No Android, Diário, Clima, Utilitários e Câmera também mudam o nome sob o ícone, enquanto as notificações e as configurações do sistema continuam dizendo PrivacyNotes. Um iPhone ou iPad mantém o nome sob o ícone e pede que você confirme cada mudança, então mova o app para o dock para mostrá-lo sem nome. Para manter as notas privadas na tela também, [bloqueie o app](/br/help/app-lock) e [oculte-o da captura de tela](/br/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Posso mudar o formato das datas?",
       "a": [
         "Sim, em Configurações > Calendário > Data e hora. **Formato da data** oferece Automático, Dia primeiro, Mês primeiro e Ano primeiro (ISO), e **Formato da hora** oferece Automático, 24 horas e 12 horas. Automático segue o idioma do app e a região de cada dispositivo, e a sua escolha vale em todos os seus dispositivos.",
-        "[As entradas de diário recebem o título a partir da data](/br/help/journal), e **Títulos do diário** no mesmo lugar oferece formatos prontos no seu formato de data, ou **Padrão personalizado** para você montar o seu a partir de códigos como `YYYY`, `MMMM` e `ddd`, com as palavras entre colchetes mantidas como você digitou. Um padrão novo vale só para entradas novas. Para inserir a data de hoje em qualquer nota, aperte Cmd+; no Mac ou Ctrl+; no Windows e no Linux, e acrescente Shift para incluir também a hora. Tudo isso é gratuito."
+        "[As entradas de diário recebem o título a partir da data](/br/help/journal), e **Títulos de data** no mesmo lugar oferece formatos prontos no seu formato de data, ou **Padrão personalizado** para você montar o seu a partir de códigos como `YYYY`, `MMMM` e `ddd`, com as palavras entre colchetes mantidas como você digitou. Em **Usar para**, ative também para notas, listas de tarefas, desenhos, rabiscos ou telas: eles passam a começar com a data e a hora como título. Uma mudança vale só para itens novos. Para inserir a data de hoje em qualquer nota, aperte Cmd+; no Mac ou Ctrl+; no Windows e no Linux, e acrescente Shift para incluir também a hora. Tudo isso é gratuito."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Para reordenar à mão, arraste a alça no fim de um item. Os itens aninhados vão junto, e o Esc cancela o arraste. A alça aparece quando você aponta para o item no computador e fica levemente visível em uma tela sensível ao toque. Por padrão, um item marcado vai para baixo dos não marcados na sua lista; mude isso para **Manter no lugar** ou **Agrupados** (em uma única seção recolhível Concluídas no fim da nota) em **Ao marcar** em Configurações > Tarefas. Tudo isso é gratuito."
       ]
     },
+    "kanban": {
+      "q": "Como faço um quadro Kanban?",
+      "a": [
+        "Escolha Kanban no menu Novo para ter um quadro só dele, ou digite `/kanban` em qualquer nota para adicionar um ali. Um quadro começa com as colunas A fazer, Em andamento e Concluído, e cada cartão é uma linha de tarefa, então ele também aparece em [Tarefas](/br/help/tasks). Arraste um cartão pela alça para outra coluna, ou toque na alça e escolha uma coluna em Mover para. Clique no nome de uma coluna para renomeá-la.",
+        "O menu \"...\" do quadro alterna entre 3 colunas e 4 colunas e ativa Caixas de seleção; com Mover marcados para Concluído ativado, um cartão que você marca vai para a coluna Concluído. O menu \"...\" de cada coluna define a Cor e o ícone dela, move-a para a esquerda ou para a direita, ou a exclui, e os cartões dela passam para a coluna ao lado. Remover quadro o transforma de volta em linhas simples sem perder nenhum cartão. Quadros com 3 ou 4 colunas são grátis; Adicionar coluna, até 6 colunas, faz parte do Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Como buscar uma palavra dentro de uma nota?",
       "a": [
         "Em uma nota aberta, aperte Cmd+F no Mac ou Ctrl+F no Windows e no Linux, ou clique na lupa no canto superior de uma nota longa. Digite a palavra e aperte Enter para a próxima ocorrência e Shift+Enter para a anterior, enquanto a barra conta as ocorrências. Para fechar, aperte as mesmas teclas de novo ou clique no X. A busca também funciona em notas somente leitura.",
-        "Com Pro você também pode substituir: aperte Option+Cmd+F no Mac ou Ctrl+H no Windows e no Linux, ou escolha **Buscar e substituir** no menu \"...\" da nota. Substitua uma ocorrência ou **Todas** de uma vez, com **Diferenciar maiúsculas de minúsculas** quando precisar. As duas barras também funcionam em **Ver markdown**, onde alcançam o texto bruto, como a linguagem de um bloco de código. Para buscar em todas as suas notas, use a busca da lista, que a tecla / ativa. [Toda busca roda no seu dispositivo](/br/help/search-local)."
+        "Com Pro você também pode substituir: aperte Option+Cmd+F no Mac ou Ctrl+H no Windows e no Linux, ou escolha **Buscar e substituir** no menu \"...\" da nota. Substitua uma ocorrência ou **Todas** de uma vez, com **Diferenciar maiúsculas de minúsculas** quando precisar. As duas barras também funcionam em **Ver markdown**, onde alcançam o texto bruto, como a linguagem de um bloco de código. Para buscar em todas as suas notas, use [a busca da lista](/br/help/search-notes), que a tecla / ativa. [Toda busca roda no seu dispositivo](/br/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Por que o texto que copio mostra ** ou - [ ] em outros apps?",
+      "a": [
+        "As notas são escritas em Markdown, então apps que aceitam só texto simples recebem o Markdown por trás do que você copiou: asteriscos em volta de palavras em negrito e `- [ ]` antes de uma caixa de seleção. Apps que leem formatação, como apps de e-mail e processadores de texto, continuam recebendo a formatação. Para copiar só as palavras, abra Configurações > Editor > Comportamento e defina **Texto copiado** como **Texto simples**, ou clique com o botão direito em uma seleção e escolha **Copiar como texto simples** para uma cópia só.",
+        "Colar tem a própria opção. **Texto colado** na mesma aba decide o que uma colagem de outro app mantém: **Formatado** mantém a formatação, e **Texto simples** cola como linhas de texto simples. No Windows e no Linux, Ctrl+Shift+V cola texto simples uma vez. As duas configurações são grátis e valem para o dispositivo em que você as define."
+      ]
+    },
+    "spell-check": {
+      "q": "Como desativo o corretor ortográfico ou mudo o idioma dele?",
+      "a": [
+        "O corretor vem do seu dispositivo: o seu navegador ou sistema operacional desenha os sublinhados vermelhos e escolhe o idioma deles. Para desativá-los, abra Configurações > Idioma e desative **Corretor do dispositivo**. Para desativá-los em uma nota só, desative **Corretor ortográfico** no menu \"...\" dessa nota. Os dois são grátis e ficam no dispositivo em que você os define.",
+        "Para corrigir outro idioma, adicione ou escolha esse idioma nas configurações de ortografia ou de teclado do seu navegador ou sistema, porque é ali que fica o dicionário. O idioma que você escolhe para o app em Configurações > Idioma muda os menus, não os sublinhados. Se o seu dispositivo continua corrigindo um idioma em que você não escreve, desativar o corretor é a solução mais rápida."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Existe um calendário, e o que aparece nele?",
       "a": [
-        "Sim. O Calendário na barra lateral mostra em um só lugar todo item que tem data: eventos, [entradas de diário](/br/help/journal), notas e listas de tarefas com data, e [os aniversários e outras datas dos seus contatos](/br/help/contacts). A lista ao lado é a agenda dos próximos dias, e a visão grande alterna entre Dia, Semana e Mês. Clique em um dia vazio, ou arraste sobre horas vazias, para adicionar um evento direto no calendário, clique em qualquer evento para editá-lo ali mesmo, use o ícone do Ninja para a adição rápida por texto, ou arraste um item para outro dia.",
-        "Um evento é um tipo próprio de item: uma nota com um dia, um dia final, um horário e uma repetição. Digite uma linha inteira no [Ninja](/br/help/ninja-quick-add) depois de `+`, por exemplo `+Dentista sexta-feira 15h 1h antes`, e ele lê o dia, o horário e [o alerta para você](/br/help/reminders). Digite só um dia, como `31 out`, para abrir o calendário ali. Uma nota ou uma lista de tarefas também pode ter um dia, um horário e um dia final, pela linha Agenda do menu \"...\". O calendário é gratuito."
+        "Sim. O Calendário na barra lateral mostra em um só lugar todo item que tem data: eventos, [entradas de diário](/br/help/journal), notas com data, listas de tarefas e [tarefas avulsas](/br/help/task-due-dates), e [os aniversários e outras datas dos seus contatos](/br/help/contacts). A lista ao lado é a agenda dos próximos dias, e a visão grande alterna entre Dia, Semana e Mês. Clique em um dia vazio, ou arraste sobre horas vazias, para adicionar um evento, clique em qualquer evento para editá-lo ali mesmo, use o ícone do Ninja para a adição rápida por texto, ou arraste um item para outro dia.",
+        "Um evento é um tipo próprio de item: uma nota com um dia, um dia final, um horário e uma repetição. Digite uma linha inteira no [Ninja](/br/help/ninja-quick-add) depois de `+`, por exemplo `+Dentista sexta-feira 15h 1h antes`, e ele lê o dia, o horário e [o alerta para você](/br/help/reminders). Digite só um dia, como `31 out`, para abrir o calendário ali. Uma nota ou uma lista de tarefas recebe um dia, um horário e um dia final pela linha Data e lembretes do menu \"...\" (Data da entrada em um diário). O calendário é gratuito."
       ]
     },
     "reminders": {
       "q": "Os lembretes do calendário funcionam com o app fechado?",
       "a": [
-        "No celular, sim: até 64 alertas, com até 400 dias de antecedência, são entregues ao próprio celular, então eles tocam com o PrivacyNotes fechado; abrir e desbloquear o app entrega mais. No app para computador, um lembrete toca enquanto o app está aberto, e no navegador, enquanto o PrivacyNotes está aberto em uma aba. Cada dispositivo planeja os lembretes a partir dos itens que guarda, então nenhum lembrete vem do servidor, e o título, o horário e o dia de um item só sincronizam dentro do item criptografado.",
-        "Adicione um alerta pela linha Alerta da visão Agenda de um item, até cinco por item, e defina os padrões em Configurações > Calendário. \"Mostrar títulos nos lembretes\" também fica ali, com chips por tipo para você escolher quais alertas mostram nomes na tela de bloqueio (itens do Cofre e medicações ficam ocultos por padrão). [Itens protegidos por PIN e seções protegidas](/br/help/locked-vs-protected) sempre tocam como \"Lembrete\" e o horário. As notificações do celular ficam fora do bloqueio do app, então desative \"Mostrar títulos nos lembretes\" se quiser os alertas ocultos quando o bloqueio do app estiver ativado. Os lembretes fazem parte do Pro; [o calendário em si é gratuito](/br/help/calendar)."
+        "No celular, sim: até 64 alertas, com até 400 dias de antecedência, são entregues ao próprio celular, então eles tocam com o PrivacyNotes fechado; abrir e desbloquear o app entrega mais. No app de desktop, um lembrete toca enquanto o app está aberto, e no navegador, enquanto o PrivacyNotes está aberto em uma aba. Cada dispositivo planeja os lembretes a partir dos itens que guarda, então nenhum lembrete vem do servidor, e o título, o horário e o dia de um item só sincronizam dentro do item criptografado.",
+        "Adicione um alerta pela linha Alerta da visão Data e lembretes de um item, até cinco por item, e defina os padrões em Configurações > Calendário. \"Mostrar títulos nos lembretes\" também fica ali, com chips por tipo para você escolher quais alertas mostram nomes na [tela de bloqueio](/br/help/notification-privacy); [itens protegidos por PIN e seções bloqueadas](/br/help/locked-vs-protected) sempre tocam como \"Lembrete\" e o horário. As notificações do celular ficam fora do bloqueio do app, então desative os títulos se quiser os alertas ocultos quando o bloqueio do app estiver ativado. Se um ficar em silêncio, veja [por que um lembrete não toca](/br/help/reminder-not-ringing). Os lembretes fazem parte do Pro; [o calendário em si é gratuito](/br/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Por que meu lembrete não tocou?",
+      "a": [
+        "Primeiro confira se o item tem um alerta: uma data sozinha fica em silêncio, e uma tarefa marcada também. [Os alertas tocam com o Pro](/br/help/reminders), enquanto uma conta gratuita mantém todas as datas e ainda recebe [o lembrete diário do check-in](/br/help/daily-check-in). Depois abra Configurações > Calendário > Geral > Lembretes neste dispositivo, que diz quando este dispositivo toca: um celular também com o PrivacyNotes fechado, o app de desktop enquanto ele roda, e um navegador enquanto o PrivacyNotes está aberto em uma aba.",
+        "Se essa linha mostrar \"Permitir notificações\", clique nela. Se ela disser que as notificações estão bloqueadas, permita-as para o PrivacyNotes nas configurações do seu navegador ou dispositivo; no celular, \"Abrir configurações\" leva você até lá. Cada dispositivo planeja os alertas a partir dos itens que tem, então um alerta adicionado em outro dispositivo toca em um celular depois que o PrivacyNotes abriu ali e sincronizou. Depois de uma viagem, veja [fusos horários](/br/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "As notificações de lembretes são privadas?",
+      "a": [
+        "O PrivacyNotes nunca envia lembretes por um servidor de notificações push. Cada alerta é planejado localmente no seu dispositivo a partir dos itens que ele guarda e, no celular, é entregue direto ao agendador local do sistema operacional, para que [os alertas toquem com o app fechado](/br/help/reminders). Por padrão, notas, eventos, tarefas e aniversários mostram o título na notificação, enquanto os itens do Cofre e as medicações ficam ocultos como um lembrete genérico.",
+        "Como as notificações do celular ficam fora do bloqueio do app e podem aparecer na tela de bloqueio, você pode restringi-las em Configurações > Calendário > Mostrar títulos nos lembretes - desligando a opção por completo ou alternando cada categoria. [Itens protegidos por PIN e seções bloqueadas](/br/help/locked-vs-protected) sempre tocam como \"Lembrete\" com o horário, seja qual for essa configuração. No desktop e no navegador, os alertas disparados com o app bloqueado também mostram só um rótulo genérico e o horário.",
+        "O servidor nunca vê os títulos dos seus lembretes, os horários dos alertas nem quando uma notificação dispara - com os títulos à mostra ou ocultos. Tudo sobre um lembrete fica dentro do seu item criptografado no seu dispositivo, e mudar a configuração de privacidade dos títulos só controla o que o agendador local de notificações do seu próprio dispositivo exibe."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Posso assinar um calendário do Google, iCloud ou Nextcloud?",
       "a": [
-        "Sim. Clique no globo no topo do [calendário](/br/help/calendar), cole o endereço do calendário e clique em Assinar. Seu app de calendário fornece o endereço: no Google Agenda ele se chama \"Endereço secreto no formato iCal\", no iCloud você compartilha o calendário como Calendário Público e no Nextcloud você copia o link de assinatura dele.",
-        "Os eventos aparecem no seu calendário com um globo. Cada dispositivo verifica se há mudanças quando o app abre e, depois, a cada hora enquanto ele estiver aberto. Uma reunião remarcada ou cancelada também é atualizada aqui. Os eventos assinados são somente leitura e não têm lembretes. Para alterar um, altere-o no calendário de onde ele vem. Eles não são salvos como notas, então não ocupam armazenamento e não aparecem na busca nem nos backups. Se você quiser cópias que possa editar, use Importar.",
+        "Sim. Abra Configurações > Calendário > Geral > Calendários assinados, cole o endereço do calendário e clique em Assinar. Seu app de calendário fornece o endereço: no Google Agenda ele se chama \"Endereço secreto no formato iCal\", no iCloud você compartilha o calendário como Calendário Público e no Nextcloud você copia o link de assinatura dele. Os eventos aparecem no seu [calendário](/br/help/calendar), somente leitura e sem lembretes, e cada dispositivo verifica se há mudanças quando o app abre e, depois, a cada hora enquanto ele estiver aberto.",
+        "Para ocultar um por um tempo, desative a chave dele (Pausar calendário), ali ou em Calendários, o globo no topo do calendário. Para parar de vez, clique na lixeira ao lado dele e confirme; os eventos dele saem de todos os seus dispositivos. Os eventos assinados não são salvos como notas, então não ocupam armazenamento e não aparecem na busca nem nos backups; para cópias que você possa editar, use Configurações > Transferência > Importar > Webcal. Você pode assinar até 20 calendários, de graça. Seu endereço fica guardado nas suas configurações criptografadas, e no app web nosso servidor baixa o calendário para você e não guarda nada.",
         "Para encerrar uma assinatura, clique em Remover na mesma janela. Os eventos dela somem de todos os seus dispositivos. Você pode assinar até 20 calendários, e é grátis. O endereço do seu calendário fica guardado nas suas configurações criptografadas. No app web, nosso servidor baixa o calendário para você e não guarda nada."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Abra Configurações > Rastreadores > Geral. Os rastreadores embutidos ficam em três grupos, Humor e mente, Corpo e saúde e Estilo de vida, e um toque ativa ou desativa cada um. **Escolher rastreadores**, [nas opções do check-in](/br/help/daily-check-in), abre os mesmos botões. Um rastreador ativo aparece como um botão em cada entrada do diário e como uma etapa do check-in.",
         "Desativar um rastreador o oculta das novas entradas; os valores que você já registrou continuam nos seus dias. Todos os rastreadores embutidos são gratuitos. O Pro adiciona rastreadores que você mesmo define, veja [rastreadores personalizados](/br/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Posso sincronizar o Apple Saúde ou o Conexão Saúde com o meu diário?",
+      "a": [
+        "Sim. No iPhone e no Android, o PrivacyNotes pode ler métricas diárias do Apple Saúde ou do Conexão Saúde e preencher por você os rastreadores embutidos do diário, grátis em todos os planos. Abra Configurações > Rastreadores > Geral no celular, ative \"Sincronizar dados de saúde automaticamente\" e escolha as métricas que quiser: passos, sono, frequência cardíaca em repouso, VFC, pressão arterial, oxigênio no sangue, frequência respiratória, glicose no sangue, peso, gordura corporal, água, cafeína, atenção plena e atividade. Você também pode importar até 3 anos de dias passados na mesma seção.",
+        "O acesso é opcional, somente leitura e nunca solicitado ao abrir o app. As leituras são buscadas direto no seu celular, sem nuvem de saúde de terceiros, criptografadas no seu dispositivo dentro das entradas do diário e sincronizadas com os seus outros dispositivos como as suas notas. O PrivacyNotes nunca grava de volta no Apple Saúde nem no Conexão Saúde, e os valores que você digita ou apaga à mão nunca são sobrescritos. Veja [quem pode ler os dados dos rastreadores](/br/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Posso acompanhar algo que o app não tem embutido?",
       "a": [
-        "Sim. Com o Pro, você pode criar até 20 rastreadores personalizados em Configurações > Rastreadores > Personalizados. Dê a cada um um nome de até 24 caracteres, um ícone, uma cor e um tipo: uma escala de 0 a 10, uma escala de 0 a 5, uma pontuação de 0 a 100, um número, ou sim ou não. Uma prévia mostra o botão antes de você tocar em **Criar**.",
+        "Sim. Com o Pro, você pode criar até 20 rastreadores personalizados em Configurações > Rastreadores > Personalizados. Dê a cada um um nome de até 24 caracteres, um ícone, uma cor e um tipo: uma escala de 0 a 10, uma escala de 0 a 5, uma pontuação de 0 a 100, um número, dois números, um contador, uma duração, ou sim ou não. Uma duração é em horas e minutos, como o botão Sono, para coisas como leitura ou prática. Uma prévia mostra o botão antes de você tocar em **Criar**.",
         "Um rastreador de número pode ativar **Lembrar o último registro**, que começa cada dia a partir do valor anterior: útil para algo que raramente muda, como seu peso. Você pode pausar um rastreador personalizado e retomá-lo depois, e o histórico dele permanece. Os rastreadores personalizados aparecem [no check-in](/br/help/daily-check-in), nas estatísticas e [nas exportações de rastreadores](/br/help/tracker-json-csv) como os embutidos."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Quem pode ler meus dados de rastreadores e medicação?",
       "a": [
-        "Os valores dos seus rastreadores ficam dentro das entradas do diário, que são criptografadas no seu dispositivo e continuam criptografadas quando sincronizam. Sua lista de medicação e seus rastreadores personalizados ficam nas suas configurações. Eles sincronizam criptografados como as suas notas, e a cópia que este dispositivo guarda é lacrada sob uma chave da sua frase, como as suas notas. As estatísticas, [o PDF para o médico](/br/help/doctor-pdf), [o prompt de IA](/br/help/ai-prompt) e os dois downloads são calculados no seu dispositivo.",
+        "Os valores dos seus rastreadores ficam dentro das entradas do diário, que são criptografadas no seu dispositivo e continuam criptografadas quando sincronizam. Se você ativar a [sincronização com o Apple Saúde ou o Conexão Saúde](/br/help/health-sync) no celular, as leituras são buscadas somente para leitura no seu dispositivo, sem nuvem de saúde de terceiros, e salvas dentro dessas mesmas entradas criptografadas. Sua lista de medicação e seus rastreadores personalizados ficam nas suas configurações. Eles sincronizam criptografados como as suas notas, e a cópia que este dispositivo guarda é lacrada sob uma chave da sua frase, como as suas notas. As estatísticas, [o PDF para o médico](/br/help/doctor-pdf), [o prompt de IA](/br/help/ai-prompt) e os dois downloads são calculados no seu dispositivo.",
         "[Na autocustódia](/br/help/threat-model-levels), o servidor não guarda nada que os abra. Se você se cadastrou com Google, Apple ou GitHub e escolheu \"Deixe simples e prático\", sua frase fica guardada no nosso servidor sob uma chave nossa; Configurações > Conta > Custódia da chave mostra seu modo e permite trocá-lo. Mais em [o que o PrivacyNotes consegue ver](/br/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Tudo o que você criou: notas, entradas de diário com todos os valores que você registrou, tarefas, eventos, itens do cofre, marcadores, contatos, desenhos, imagens, áudio e arquivos, inclusive os que estão na Lixeira. Ele também guarda o que você configurou manualmente: pastas e suas cores, etiquetas fixadas, temas personalizados, suas medicações, rastreadores personalizados, fatores e perguntas de hábitos, os rastreadores que você ativou e suas unidades, calendários assinados e o layout do seu Início.",
         "Ele deixa de fora o PIN do bloqueio do app, o Histórico da nota, a lista dos seus dispositivos e a aparência do app, como o tema e o tamanho do texto. Uma [restauração](/br/help/restore-backup) adiciona o que falta na sua conta e mantém suas edições posteriores. Uma nota que você moveu para a Lixeira ou excluiu depois do backup volta. Para guardar os seus rastreadores num arquivo que você consiga abrir, use **Baixar JSON** em Configurações > Transferência > Rastreadores ([arquivos de rastreadores](/br/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "A verificação de vazamentos envia a minha senha?",
+      "a": [
+        "Não. Seu dispositivo transforma a senha em um hash SHA-1 e envia apenas os 5 primeiros caracteres dele ao [Have I Been Pwned](https://haveibeenpwned.com). O serviço responde com todos os hashes vazados que começam com esses caracteres, misturados a iscas, e o seu dispositivo procura a correspondência por conta própria. O Have I Been Pwned vê o seu endereço IP e esses 5 caracteres, que milhares de senhas compartilham, e nunca a senha nem o resto do hash. O PrivacyNotes não vê nada, porque a requisição vai direto do seu dispositivo para o serviço.",
+        "Verificar vazamentos é Pro. Abra um login e aperte **Verificar vazamentos** em Força da senha, ou verifique todos os logins de uma vez pelo filtro de tipo do Cofre com **Verificar vazamentos em todos os logins**. Os logins protegidos por PIN são ignorados, e a demonstração nunca verifica. Configurações > Editor > \"Perguntar antes de verificar vazamentos\" traz de volta a janela que pergunta primeiro."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "O PrivacyNotes limpa da minha área de transferência as senhas copiadas?",
+      "a": [
+        "Sim, nos apps de desktop e de celular, e é grátis. Uma senha, chave, número de cartão ou código 2FA que você copia é limpo após 1 minuto se nada mais o substituiu, e é marcado como sensível para os gerenciadores da área de transferência. Mude o tempo, ou desative, em Configurações > Segurança > Bloqueio > \"Limpar segredos copiados após\"; a escolha vale só para esse dispositivo.",
+        "A [extensão do navegador](/br/help/browser-extension) também limpa o que você copia dela, após o tempo definido em \"Limpar área de transferência\" nas configurações dela (1 minuto, a menos que você mude). O app web copia como qualquer outra página web, então ali um segredo fica na área de transferência até você copiar outra coisa."
       ]
     },
     "session-expired": {

@@ -95,7 +95,7 @@
     "event": "Wydarzenie"
   },
   "vaultFilter": {
-    "label": "Filtruj sejf według typu",
+    "label": "Filtruj Sejf według typu",
     "all": "Wszystko",
     "logins": "Loginy",
     "passkeys": "Passkey",
@@ -103,7 +103,10 @@
     "personas": "Persony",
     "identities": "Tożsamości",
     "keys": "Klucze",
-    "wifi": "Sieci Wi-Fi"
+    "wifi": "Sieci Wi-Fi",
+    "weak": "Słabe hasła",
+    "leaked": "Hasła z wycieków",
+    "reused": "Powtórzone hasła"
   },
   "journal": {
     "newEntry": "Nowy wpis w dzienniku"
@@ -127,7 +130,10 @@
     "placeholderVault": "Szukaj w sejfie…",
     "placeholderNotes": "Szukaj notatek…",
     "placeholderEvents": "Szukaj wydarzeń…",
-    "placeholderDrawings": "Szukaj płócien…"
+    "placeholderDrawings": "Szukaj płócien…",
+    "resultCount_one": "{{formatted}} wynik",
+    "resultCount_few": "{{formatted}} wyniki",
+    "resultCount_many": "{{formatted}} wyników"
   },
   "selection": {
     "countOf": "zaznaczono {{selected}} z {{total}}",
@@ -592,6 +598,7 @@
     "statAvgSpeed": "Śr. prędkość",
     "statMax": "Maks. {{value}}",
     "statAscentDescent": "Podejście / zejście",
+    "statHeartRate": "Tętno",
     "statPower": "Moc",
     "statPowerCadence": "Moc · Kadencja",
     "statCadence": "Kadencja",

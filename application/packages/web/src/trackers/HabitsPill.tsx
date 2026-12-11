@@ -7,13 +7,9 @@ import { PanelQuestion, Segmented } from './panelUI';
 import { Gear } from '../icons';
 
 /**
- * The free Habits tracker: one yes or no row per question the person turned
- * on in the tracker setup ("Did you meditate?"), built-in or their own. A tap on the answer a row
- * already carries clears it, so a mis-tap is one tap back. The panel stays
- * open while the rows are answered; the pass moves on with Next, as it does
- * for medications. The ids are fixed and the names come from the catalog,
- * so the statistics read each question as its own yes or no tracker.
- * Spec: docs/internal/plans/mood-tracking-landscape.md (proposal 1)
+ * The free Habits tracker: one yes or no row per question turned on in the
+ * tracker setup. A tap on the answer a row already carries clears it. The
+ * panel stays open while rows are answered; Next moves the pass on.
  */
 export function HabitsPill({
   value,

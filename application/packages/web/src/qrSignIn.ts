@@ -2,26 +2,9 @@ import { bytesToHex, entropyToPhrase, hexToBytes, isValidPhrase, phraseToEntropy
 import { APP_ORIGIN, isApexHost } from './hosts';
 
 /**
- * The sign-in QR.
- *
- * 1. PhraseView (Settings > Security > Phrase, the phrase change) and the
- *    new phrase screen draw a QR of `buildSignInCode(phrase)`: `PNQR1-`
- *    and the phrase's BIP-39 entropy in upper-case hex. It is no link, so a
- *    phone's camera app has nothing to open, and no scheme, so no installed
- *    app can claim it. The browser keeps every address it opens in its
- *    history, which can sync; a link QR put the phrase there.
- *
- * 2. The new device reads it with "Scan QR with camera" or an uploaded
- *    image (`extractPhraseFromScan`), which also reads every older QR: a
- *    link with `#phrase=` on any host, and the bare words.
- *
- * 3. A page that opens with a `#phrase=` fragment (an old QR through a
- *    camera app) no longer signs in. `dropPhraseFragment` clears it and
- *    App.tsx tells the person what the browser kept. The phrase is in the
- *    browser history before any of this code runs, so accepting the link
- *    undoes nothing, and a link from a stranger could sign a device in.
- *
- * Spec: docs/internal/plans/qr-signin-content.md
+ * The QR holds `PNQR1-` and the phrase's entropy in hex: no link, so no app opens
+ * it and no URL puts the phrase in browser history. A `#phrase=` fragment (old QR)
+ * never signs in: it is already in history, and a stranger's link could sign in.
  */
 
 const CODE_PREFIX = 'PNQR1-';
@@ -49,11 +32,9 @@ function phraseOfFragment(hash: string): string | null {
 }
 
 /**
- * Clears a `#phrase=` fragment from the address bar and answers true when it
- * held a valid phrase, so App.tsx can say what the browser history kept. It
- * never returns the phrase: the link does not sign in. A fragment without a
- * valid phrase is cleared too and answers false, so a `#phrase=x` link from
- * anyone shows nothing. Safe to call on every mount.
+ * Clears a `#phrase=` fragment from the address bar; true when it held a valid
+ * phrase, so App.tsx can say what history kept. Never returns the phrase. An
+ * invalid fragment is cleared too and answers false. Safe on every mount.
  */
 export function dropPhraseFragment(): boolean {
   if (typeof window === 'undefined') return false;
@@ -72,12 +53,10 @@ export function dropPhraseFragment(): boolean {
 }
 
 /**
- * The apex never signs in from a phrase fragment and never passes one on:
- * sessions live on the app host, and the browser keeps any URL it visits,
- * so a forwarded phrase would be written into its history a second time.
- * The fragment is cleared and the page leaves for the app host's sign-in
- * screen with no fragment. Returns true when it is leaving, so the caller
- * renders nothing.
+ * The apex never signs in from a phrase fragment nor passes one on: the browser
+ * keeps any URL it visits, so a forwarded phrase would enter history again. The
+ * fragment is cleared and the page leaves for the app host's sign-in screen;
+ * true when leaving, so the caller renders nothing.
  */
 export function dropApexPhraseFragment(): boolean {
   if (typeof window === 'undefined' || !isApexHost()) return false;
@@ -94,8 +73,7 @@ export function dropApexPhraseFragment(): boolean {
 /**
  * The phrase in what the in-app scanner decoded, or null. Reads, in order:
  *   - `PNQR1-<hex entropy>`, the QR of `buildSignInCode`.
- *   - An http(s) link with a `#phrase=` fragment, on any host: every QR
- *     saved before the new code. People keep paper QRs for years.
+ *   - An http(s) link with a `#phrase=` fragment, on any host (older QRs).
  *   - The bare words, the oldest QRs.
  */
 export function extractPhraseFromScan(decoded: string): string | null {

@@ -3,9 +3,9 @@ id: 7f22
 title: "Lördag: Fuji"
 ---
 
-Ut från hotellet klockan fem. Två timmar på tåg, och stan var helt enkelt borta.
+![Fuji med snö på toppen, inramad av körsbärsblom.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Fuji med snö på toppen, inramad av körsbärsblom.](/onboarding/fuji.webp)
+Ut från hotellet klockan fem. Två timmar på tåg, och stan var helt enkelt borta.
 
 ```map
 35.3606, 138.7274

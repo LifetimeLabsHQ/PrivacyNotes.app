@@ -39,15 +39,9 @@ type Props = {
 };
 
 /**
- * Settings > Security > Passkeys: the passkeys that sign this account in on
- * a new device. Empty state shows a pitch card matching TwoFactorTab; populated
- * list shows each passkey's name, wrap badge (1-click vs passkey password),
- * added/last-used dates, and Remove behind a confirm. Add runs behind the PIN
- * gate that guards viewing the phrase. When the passkey app does not support
- * WebAuthn PRF, pending state lives ABOVE PhrasePinGate so a PIN timeout never
- * unmounts the password form or signals away the newly created passkey.
- * The demo lists nothing and asks nothing.
- * Spec: docs/contrib/passkeys.md (4.4, 4.5)
+ * Settings > Security > Passkeys. Add runs behind the PIN gate that guards the
+ * phrase; without PRF the pending state lives above PhrasePinGate, so a PIN
+ * timeout never unmounts the password form or signals away the new passkey.
  */
 export function PasskeysTab({ pubkey, hasPin, pinCredential, pinTimeoutMinutes, recovery }: Props) {
   const { t } = useTranslation('security');

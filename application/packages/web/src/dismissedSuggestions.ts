@@ -1,16 +1,10 @@
 /**
- * "Not related" pairs in `userSettings.dismissedSuggestions`, with a counter
- * per pair so a restore can sync. An entry is the pair key (`a|b`, from
- * `suggestionPairKey`), which is version 1, or `a|b#n` for version n. An odd
- * version hides the pair, an even one shows it again, and every change takes
- * the next version, so the merge keeps the highest version of each pair and
- * the newest change wins on every device. An older app reads `a|b#2` as a key
- * that matches no pair, so it shows the pair too.
- * Import-free: `userSettings.ts` and the panel both read it.
- * Spec: docs/internal/specs/related-notes.md (section 9, "Not related")
+ * "Not related" pairs in `userSettings.dismissedSuggestions`: `a|b#n` is version
+ * n, a bare `a|b` is 1. Odd hides the pair, even shows it; the merge keeps the
+ * highest. An older app reads `a|b#2` as no pair, so it shows it. Import-free.
  */
 
-/** Pairs kept, newest last. Spec: docs/internal/specs/related-notes.md (section 9) */
+/** Pairs kept, newest last. */
 export const MAX_DISMISSED_SUGGESTIONS = 2000;
 
 function parse(entry: string): [key: string, version: number] {

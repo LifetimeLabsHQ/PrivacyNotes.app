@@ -3,9 +3,9 @@ id: 7f22
 title: "Sabato: monte Fuji"
 ---
 
-Fuori dall'hotel alle cinque. Due ore di treno, e la città era semplicemente sparita.
+![Il monte Fuji con la neve in cima, incorniciato dai fiori di ciliegio.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Il monte Fuji con la neve in cima, incorniciato dai fiori di ciliegio.](/onboarding/fuji.webp)
+Fuori dall'hotel alle cinque. Due ore di treno, e la città era semplicemente sparita.
 
 ```map
 35.3606, 138.7274

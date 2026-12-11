@@ -4,18 +4,10 @@ import { createListeners } from './listeners';
 import { readFlag } from './localStore';
 
 /**
- * "Files on wifi only" - Android only, device-local.
- *
- * When on, image and attachment UPLOADS wait while the connection is
- * cellular; note text always syncs (a note is bytes, a video is
- * megabytes). Nothing else is gated: downloads, deletes and GC run as
- * normal, and the pending-upload queue simply holds its rows.
- *
- * Android only because the Android webview is the one place the Network
- * Information API reliably reports wifi vs cellular. The iOS webview has
- * no such API (a native reachability plugin was considered and skipped),
- * and desktop is effectively always on wifi or cable, so the switch is
- * hidden everywhere but Android.
+ * "Files on wifi only" - Android only, device-local. When on, image and
+ * attachment UPLOADS wait while the connection is cellular; note text always
+ * syncs and nothing else is gated. Android only because its webview is the one
+ * place the Network Information API reliably reports wifi vs cellular.
  */
 
 const STORAGE_KEY = 'privacynotes.filesWifiOnly';

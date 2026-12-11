@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { detectPlatform } from '../devices';
 import { isAndroidViewport } from '../useKeyboardOpen';
@@ -9,8 +9,8 @@ import { useIsMobile, useIsSmallScreen } from '../useIsMobile';
 import { CloseButton, IconButton } from './Button';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { keepTabInside, useWindowFocus } from './Modal';
+import { DOCK_FRONT_Z, isDockFront, raiseDockedWindow, setDocked, subscribeDockFront } from './dockFront';
 
-// Spec: docs/internal/design/patterns/181-190.md (section 183)
 
 /** A desktop window's layout mode (device-local): normal centered modal,
  *  full-app edge-to-edge modal, or a live-app side panel docked at an edge. */
@@ -56,10 +56,9 @@ export function readDockEdge(
 
 /**
  * Where the docked panel starts and ends so it covers neither the app's header
- * row nor its footer. The top is the lowest header under the panel's span: a
- * row marked `data-pn-dock-header` (the editor's title row, under the tab
- * strip), else the 3.5rem row every column draws (`h-14`). The bottom is the
- * top of the footer marked `data-pn-dock-footer`.
+ * row nor its footer. The top is the lowest `data-pn-dock-header` row under the
+ * panel's span, else the 3.5rem row every column draws. The bottom is the top
+ * of the `data-pn-dock-footer` row.
  */
 function dockInsets(edge: DockEdge, widthPx = DOCK_WIDTH): { top: number; bottom: number } {
   const rtl = document.documentElement.dir === 'rtl';
@@ -96,6 +95,10 @@ export interface WindowDockState {
   insets: { top: number; bottom: number };
   mountReady: boolean;
   dockRef: RefObject<HTMLDivElement | null>;
+  /** Docked: the layer's position, its place in the panel order, and the
+   *  handlers that bring it to the front on a click or focus. Spread on the
+   *  outer layer element. */
+  layerProps: { style?: CSSProperties; onPointerDownCapture?: () => void; onFocusCapture?: () => void };
   onTop: () => boolean;
   pickSize: (next: WindowSize) => void;
   flipEdge: () => void;
@@ -218,6 +221,22 @@ export function useWindowDock({
     };
   }, [docked, edge, dockWidth]);
 
+  // A panel that docks (opens docked, or is docked) comes to the front.
+  const front = useSyncExternalStore(subscribeDockFront, () => isDockFront(storagePrefix), () => false);
+  const raise = useCallback(() => raiseDockedWindow(storagePrefix), [storagePrefix]);
+  useEffect(() => {
+    setDocked(storagePrefix, docked);
+    if (docked) raise();
+    return () => setDocked(storagePrefix, false);
+  }, [docked, raise, storagePrefix]);
+  const layerProps = docked
+    ? {
+        style: { top: insets.top, bottom: insets.bottom, ...(front ? { zIndex: DOCK_FRONT_Z } : {}) },
+        onPointerDownCapture: raise,
+        onFocusCapture: raise,
+      }
+    : {};
+
   return {
     size,
     edge,
@@ -229,6 +248,7 @@ export function useWindowDock({
     insets,
     mountReady,
     dockRef,
+    layerProps,
     onTop,
     pickSize,
     flipEdge,
@@ -312,12 +332,12 @@ export function dockBackdropClass({
   const align = wide
     ? 'items-stretch'
     : isMobile
-      ? 'items-stretch sm:items-center sm:pt-[max(1rem,var(--pn-safe-top))] sm:pb-[max(1rem,var(--pn-safe-bottom))] sm:pl-[max(1rem,var(--pn-safe-left))] sm:pr-[max(1rem,var(--pn-safe-right))]' /* rtl-ok: physical hardware safe-area insets */
-      : 'items-center pt-[max(1rem,var(--pn-safe-top))] sm:pt-[max(1.5rem,var(--pn-safe-top))] pb-[max(1rem,var(--pn-safe-bottom))] sm:pb-[max(1.5rem,var(--pn-safe-bottom))] pl-[max(1rem,var(--pn-safe-left))] sm:pl-[max(1.5rem,var(--pn-safe-left))] pr-[max(1rem,var(--pn-safe-right))] sm:pr-[max(1.5rem,var(--pn-safe-right))]'; /* rtl-ok: physical hardware safe-area insets */
+      ? 'pn-mac-dock-backdrop items-stretch sm:items-center sm:pt-[max(1rem,var(--pn-safe-top))] sm:pb-[max(1rem,var(--pn-safe-bottom))] sm:pl-[max(1rem,var(--pn-safe-left))] sm:pr-[max(1rem,var(--pn-safe-right))]' /* rtl-ok: physical hardware safe-area insets */
+      : 'pn-mac-dock-backdrop items-center pt-[max(1rem,var(--pn-safe-top))] sm:pt-[max(1.5rem,var(--pn-safe-top))] pb-[max(1rem,var(--pn-safe-bottom))] sm:pb-[max(1.5rem,var(--pn-safe-bottom))] pl-[max(1rem,var(--pn-safe-left))] sm:pl-[max(1.5rem,var(--pn-safe-left))] pr-[max(1rem,var(--pn-safe-right))] sm:pr-[max(1.5rem,var(--pn-safe-right))]'; /* rtl-ok: physical hardware safe-area insets */
   return `fixed inset-0 flex z-50 justify-center ${tint} ${align}`;
 }
 
-/** Physical hardware safe-area padding for full-bleed overlays (iPhone notch / Dynamic Island, home indicator, landscape edges; #954). */
+/** Physical hardware safe-area padding for full-bleed overlays (iPhone notch / Dynamic Island, home indicator, landscape edges). */
 export const SAFE_INSET_PAD =
   'pt-[var(--pn-safe-top)] pb-[var(--pn-safe-bottom)] pl-[var(--pn-safe-left)] pr-[var(--pn-safe-right)]'; /* rtl-ok: physical hardware safe-area insets */
 
@@ -391,7 +411,7 @@ export function DockableWindow({
       role={dock.docked ? 'region' : undefined}
       aria-label={dock.docked && typeof title === 'string' ? title : undefined}
       aria-labelledby={dock.docked && typeof title !== 'string' ? titleId : undefined}
-      style={dock.docked ? { top: dock.insets.top, bottom: dock.insets.bottom } : undefined}
+      {...dock.layerProps}
       className={dockBackdropClass({
         docked: dock.docked,
         wide: dock.wide,
@@ -420,8 +440,8 @@ export function DockableWindow({
         className={panelClass}
       >
         <div
-          {...(dock.wide ? MAC_DRAG_PROPS : {})}
-          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : ''}`}
+          {...(dock.wide || (!dock.docked && dock.isMobile) ? MAC_DRAG_PROPS : {})}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : !dock.docked ? ' pn-mac-narrow-head' : ''}`}
         >
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-heading font-semibold text-pn">
             {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}

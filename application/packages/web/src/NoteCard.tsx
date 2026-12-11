@@ -6,11 +6,8 @@ import { ItemTile, ValueBadge } from './listItem';
 /**
  * The grid tile of a note: the item `NoteRow` shows, laid out by `ItemTile`.
  * Both build the item through `useNoteItem`, so the row and the tile cannot
- * disagree about a part; `tests/listItemParity.test.ts` holds them together.
- * Shares NoteRowProps so a list can render either one with the same handlers.
- *
- * React.memo mirrors NoteRow: unchanged notes keep object identity and skip
- * the render on every keystroke - critical for large vaults.
+ * disagree about a part.
+ * Shares NoteRowProps; React.memo mirrors NoteRow so unchanged notes skip renders.
  */
 export default React.memo(function NoteCard(props: NoteRowProps) {
   const item = useNoteItem(props);

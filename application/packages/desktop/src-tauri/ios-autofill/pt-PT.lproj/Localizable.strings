@@ -42,6 +42,10 @@
 "configTitle" = "Preenchimento automático do PrivacyNotes";
 "configBody" = "Gere o Preenchimento automático no telemóvel, a biometria e as sugestões do teclado em PrivacyNotes > Definições > Preenchimento automático no telemóvel.";
 "biometricPromptReason" = "Desbloqueia o PrivacyNotes para preencheres as tuas credenciais";
+"cxpExportAccountSub" = "Logins e passkeys guardados";
+"cxpExportTitle" = "Exportar para {{app}}?";
+"cxpExportBody" = "Desbloqueia o PrivacyNotes para enviares os teus logins e passkeys guardados para {{app}} ({{packageName}}).";
+"cxpExportAction" = "Desbloquear e exportar";
 "wrongPasscodeRemaining_one" = "Código de acesso incorreto - resta {{count}} tentativa";
 "wrongPinRemaining_one" = "PIN incorreto - resta {{count}} tentativa";
 "title" = "PrivacyNotes";

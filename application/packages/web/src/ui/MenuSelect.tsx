@@ -1,9 +1,7 @@
 /**
  * A choice from a list in a form field that opens the app's own menu (ContextMenu) under the field, the same on the
  * web, Windows and Android: a native select draws Android's own full-screen list. Each option's section becomes a
- * menu header, the current row carries the menu's check, a row's first letter picks it while the menu is open, and
- * an optional Write your own row ends the list. A long list scrolls inside a dropdown's height.
- * Spec: docs/contrib/personas.md (section 15.1)
+ * menu header, and a row's first letter picks it while the menu is open.
  */
 import { useRef, type ReactNode } from 'react';
 import { ContextMenu, closedMenuJustNow, useContextMenu, type ContextMenuItem } from '../ContextMenu';

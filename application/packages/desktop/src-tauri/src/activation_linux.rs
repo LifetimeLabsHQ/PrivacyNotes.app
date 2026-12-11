@@ -1,23 +1,9 @@
-//! Linux foreground handoff for external URL opens (GitHub #1027).
-//!
-//! Spawning `xdg-open` / `gio open` without a focus-handoff token leaves an
-//! already-running browser behind PrivacyNotes on Wayland compositors (GNOME
-//! Mutter, Pop!_OS COSMIC, KDE KWin, Sway) and under strict X11 focus-stealing
-//! prevention.
-//!
-//! - **Wayland:** binds a version-1 `wl_seat` on GDK's existing `wl_display`
-//!   to observe pointer button presses, key presses, and touch downs (press
-//!   serials only; Mutter rejects button-release serials), then mints a fresh
-//!   `xdg_activation_v1` token on a dedicated `wl_event_queue` using the main
-//!   window's `wl_surface` and latest press serial. Talking `xdg_activation_v1`
-//!   directly works identically on `.deb` builds (host GTK >= 3.24.35) and the
-//!   AppImage (bundled Ubuntu 22.04 GTK 3.24.33, which lacks `xdg_activation_v1`
-//!   and only speaks GNOME-private `gtk_shell1`). Falls back to GDK's
-//!   `AppLaunchContext` if a compositor does not advertise `xdg_activation_v1`.
-//! - **X11:** queries the current X server time for the main window and formats
-//!   a `DESKTOP_STARTUP_ID` carrying `_TIME<ts>` without broadcasting
-//!   `_NET_STARTUP_INFO` (avoiding a stuck busy cursor when an existing browser
-//!   opens a tab without sending a startup-remove message).
+//! Linux foreground handoff for external URL opens: `xdg-open` / `gio open`
+//! without a focus-handoff token leaves a running browser behind us.
+//! - **Wayland:** an `xdg_activation_v1` token from the main window's surface
+//!   and latest press serial (Mutter rejects release serials), spoken directly
+//!   because the AppImage's bundled GTK lacks it.
+//! - **X11:** a `DESKTOP_STARTUP_ID` with `_TIME<ts>`; `_NET_STARTUP_INFO` is not broadcast, as it sticks the busy cursor.
 
 #[cfg(target_os = "linux")]
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -86,7 +72,7 @@ fn mint_on_main_thread(window: &tauri::WebviewWindow) -> Option<LinuxActivationT
             let x11_win = gtk_win
                 .window()
                 .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())?;
-            let ts = gdkx11::functions::x11_get_server_time(&x11_win);
+            let ts = gdkx11::x11_get_server_time(&x11_win);
             let seq = STARTUP_SEQ.fetch_add(1, Ordering::Relaxed);
             let startup_id = format_x11_startup_id(std::process::id(), seq, ts)?;
             Some(LinuxActivationToken {
@@ -105,7 +91,7 @@ fn gdk_launch_context_token(display: &gtk::gdk::Display) -> Option<String> {
     use gtk::gio::prelude::AppLaunchContextExt;
     let ctx = display.app_launch_context()?;
     let info = gtk::gio::AppInfo::default_for_uri_scheme("https")?;
-    ctx.startup_notify_id(&info, &[])
+    ctx.startup_notify_id(Some(&info), &[])
         .map(|s| s.to_string())
         .filter(|s| !s.is_empty())
 }
@@ -123,6 +109,7 @@ mod wayland {
 
     #[repr(transparent)]
     struct Listener<const N: usize>([*const c_void; N]);
+    // SAFETY: Listener holds only immutable static C function pointers for libwayland vtables.
     unsafe impl<const N: usize> Sync for Listener<N> {}
     impl<const N: usize> Listener<N> {
         fn as_ptr(&self) -> *const *const c_void {
@@ -230,7 +217,9 @@ mod wayland {
         activation: *const WlInterface,
         token: *const WlInterface,
     }
+    // SAFETY: ActivationInterfaces holds immutable Box::leak protocol descriptors valid for process lifetime.
     unsafe impl Send for ActivationInterfaces {}
+    // SAFETY: ActivationInterfaces pointers reference immutable process-lifetime descriptors never mutated after init.
     unsafe impl Sync for ActivationInterfaces {}
 
     static ACTIVATION_IFACES: OnceLock<ActivationInterfaces> = OnceLock::new();
@@ -253,11 +242,13 @@ mod wayland {
                 WlMessage {
                     name: c"set_app_id".as_ptr(),
                     signature: c"s".as_ptr(),
+                    // SAFETY: tok_types has length 5, so offset 2 stays within the leaked slice.
                     types: unsafe { tok_types.as_ptr().add(2) },
                 },
                 WlMessage {
                     name: c"set_surface".as_ptr(),
                     signature: c"o".as_ptr(),
+                    // SAFETY: tok_types has length 5, so offset 3 stays within the leaked slice.
                     types: unsafe { tok_types.as_ptr().add(3) },
                 },
                 WlMessage {
@@ -274,6 +265,7 @@ mod wayland {
             let tok_events: &'static [WlMessage] = Box::leak(Box::new([WlMessage {
                 name: c"done".as_ptr(),
                 signature: c"s".as_ptr(),
+                // SAFETY: tok_types has length 5, so offset 4 stays within the leaked slice.
                 types: unsafe { tok_types.as_ptr().add(4) },
             }]));
             let tok_iface: &'static WlInterface = Box::leak(Box::new(WlInterface {
@@ -304,6 +296,7 @@ mod wayland {
                 WlMessage {
                     name: c"activate".as_ptr(),
                     signature: c"so".as_ptr(),
+                    // SAFETY: act_types has length 3, so offset 1 stays within the leaked slice.
                     types: unsafe { act_types.as_ptr().add(1) },
                 },
             ]));
@@ -382,6 +375,7 @@ mod wayland {
     ) {
         // The compositor duplicates an fd for every wl_keyboard; always close it.
         if fd >= 0 {
+            // SAFETY: fd >= 0 is a keymap descriptor owned by this wl_keyboard::keymap callback and closed once.
             unsafe { close(fd) };
         }
     }
@@ -472,9 +466,11 @@ mod wayland {
         seat: *mut WlProxy,
         capabilities: u32,
     ) {
+        // SAFETY: data is the Box::into_raw SeatObserver pointer registered for this seat on the GTK main thread.
         let obs = unsafe { &mut *data.cast::<SeatObserver>() };
         if (capabilities & WL_SEAT_CAP_POINTER) != 0 && obs.pointer.is_null() {
             let mut args = [WlArgument { n: 0 }];
+            // SAFETY: seat is a valid wl_seat proxy; args and wl_pointer_interface match the v1 get_pointer signature.
             let p = unsafe {
                 wl_proxy_marshal_array_constructor(
                     seat,
@@ -484,12 +480,14 @@ mod wayland {
                 )
             };
             if !p.is_null() {
+                // SAFETY: p is a newly created non-null wl_pointer proxy and POINTER_LISTENER matches its 5 v1 events.
                 unsafe { wl_proxy_add_listener(p, POINTER_LISTENER.as_ptr(), ptr::null_mut()) };
                 obs.pointer = p;
             }
         }
         if (capabilities & WL_SEAT_CAP_KEYBOARD) != 0 && obs.keyboard.is_null() {
             let mut args = [WlArgument { n: 0 }];
+            // SAFETY: seat is a valid wl_seat proxy; args and wl_keyboard_interface match the v1 get_keyboard signature.
             let k = unsafe {
                 wl_proxy_marshal_array_constructor(
                     seat,
@@ -499,12 +497,14 @@ mod wayland {
                 )
             };
             if !k.is_null() {
+                // SAFETY: k is a newly created non-null wl_keyboard proxy and KEYBOARD_LISTENER matches its 5 v1 events.
                 unsafe { wl_proxy_add_listener(k, KEYBOARD_LISTENER.as_ptr(), ptr::null_mut()) };
                 obs.keyboard = k;
             }
         }
         if (capabilities & WL_SEAT_CAP_TOUCH) != 0 && obs.touch.is_null() {
             let mut args = [WlArgument { n: 0 }];
+            // SAFETY: seat is a valid wl_seat proxy; args and wl_touch_interface match the v1 get_touch signature.
             let t = unsafe {
                 wl_proxy_marshal_array_constructor(
                     seat,
@@ -514,6 +514,7 @@ mod wayland {
                 )
             };
             if !t.is_null() {
+                // SAFETY: t is a newly created non-null wl_touch proxy and TOUCH_LISTENER matches its 5 v1 events.
                 unsafe { wl_proxy_add_listener(t, TOUCH_LISTENER.as_ptr(), ptr::null_mut()) };
                 obs.touch = t;
             }
@@ -533,10 +534,12 @@ mod wayland {
         if interface.is_null() {
             return;
         }
+        // SAFETY: interface is checked non-null and libwayland passes a valid NUL-terminated C string.
         let iface = unsafe { CStr::from_ptr(interface) };
         if iface.to_bytes() != b"wl_seat" {
             return;
         }
+        // SAFETY: data is the leaked SeatObserver pointer registered on this registry, dispatched only on the GTK main thread.
         let obs = unsafe { &mut *data.cast::<SeatObserver>() };
         if !obs.seat.is_null() {
             return;
@@ -547,6 +550,7 @@ mod wayland {
             WlArgument { u: 1 },
             WlArgument { n: 0 },
         ];
+        // SAFETY: reg is a valid wl_registry proxy; args match wl_registry::bind for wl_seat v1.
         let seat = unsafe {
             wl_proxy_marshal_array_constructor_versioned(
                 reg,
@@ -559,6 +563,7 @@ mod wayland {
         if !seat.is_null() {
             obs.seat = seat;
             BOUND_SEAT.with(|cell| cell.set(seat));
+            // SAFETY: seat is a non-null newly bound v1 wl_seat proxy and SEAT_LISTENER matches its 1 v1 event.
             unsafe { wl_proxy_add_listener(seat, SEAT_LISTENER.as_ptr(), data) };
         }
     }
@@ -578,11 +583,13 @@ mod wayland {
             return;
         }
         let disp_ptr: *mut c_void = ObjectType::as_ptr(display).cast();
+        // SAFETY: display is a live GdkWaylandDisplay checked by the caller on the GTK main thread.
         let wl_display = unsafe { gdk_wayland_display_get_wl_display(disp_ptr) };
         if wl_display.is_null() {
             return;
         }
         let mut args = [WlArgument { n: 0 }];
+        // SAFETY: wl_display is a non-null wl_display proxy and args match wl_display::get_registry.
         let reg = unsafe {
             wl_proxy_marshal_array_constructor(
                 wl_display.cast::<WlProxy>(),
@@ -600,6 +607,7 @@ mod wayland {
             keyboard: ptr::null_mut(),
             touch: ptr::null_mut(),
         }));
+        // SAFETY: reg is a non-null wl_registry proxy, SEAT_REG_LISTENER is static, and obs is leaked for the display lifetime.
         unsafe {
             wl_proxy_add_listener(reg, SEAT_REG_LISTENER.as_ptr(), obs.cast::<c_void>());
         }
@@ -620,10 +628,12 @@ mod wayland {
         if interface.is_null() {
             return;
         }
+        // SAFETY: interface is checked non-null and libwayland passes a valid NUL-terminated C string.
         let iface = unsafe { CStr::from_ptr(interface) };
         if iface.to_bytes() != b"xdg_activation_v1" {
             return;
         }
+        // SAFETY: data points to the stack-local MintState alive for the synchronous roundtrip on this thread.
         let st = unsafe { &mut *data.cast::<MintState>() };
         if !st.activation.is_null() {
             return;
@@ -635,6 +645,7 @@ mod wayland {
             WlArgument { u: 1 },
             WlArgument { n: 0 },
         ];
+        // SAFETY: reg is a valid wl_registry proxy and ifaces.activation is a static xdg_activation_v1 descriptor.
         st.activation = unsafe {
             wl_proxy_marshal_array_constructor_versioned(
                 reg,
@@ -655,7 +666,9 @@ mod wayland {
         if token.is_null() {
             return;
         }
+        // SAFETY: data points to the stack-local MintState alive for the synchronous roundtrip on this thread.
         let st = unsafe { &mut *data.cast::<MintState>() };
+        // SAFETY: token is checked non-null and libwayland passes a valid NUL-terminated C string.
         if let Ok(s) = unsafe { CStr::from_ptr(token) }.to_str() {
             if !s.is_empty() {
                 st.token = Some(s.to_owned());
@@ -671,21 +684,27 @@ mod wayland {
         let gdk_win = gtk_win.window()?;
         let disp_ptr: *mut c_void = ObjectType::as_ptr(display).cast();
         let win_ptr: *mut c_void = ObjectType::as_ptr(&gdk_win).cast();
+        // SAFETY: display is a live GdkWaylandDisplay pointer valid for the duration of this call.
         let wl_display = unsafe { gdk_wayland_display_get_wl_display(disp_ptr) };
+        // SAFETY: gdk_win is a live GdkWaylandWindow pointer valid for the duration of this call.
         let wl_surface = unsafe { gdk_wayland_window_get_wl_surface(win_ptr) };
         if wl_display.is_null() || wl_surface.is_null() {
             return None;
         }
 
+        // SAFETY: wl_display was verified non-null and is alive for the call.
         let queue = unsafe { wl_display_create_queue(wl_display) };
         if queue.is_null() {
             return None;
         }
+        // SAFETY: wl_display is a valid non-null Wayland display proxy.
         let wrapped = unsafe { wl_proxy_create_wrapper(wl_display) };
         if wrapped.is_null() {
+            // SAFETY: queue is a non-null event queue owned by this function with no attached proxies.
             unsafe { wl_event_queue_destroy(queue) };
             return None;
         }
+        // SAFETY: wrapped and queue are non-null objects created above and owned by this function.
         unsafe { wl_proxy_set_queue(wrapped.cast::<WlProxy>(), queue) };
 
         let mut state = MintState {
@@ -694,6 +713,7 @@ mod wayland {
         };
 
         let mut reg_args = [WlArgument { n: 0 }];
+        // SAFETY: wrapped is a valid wl_display wrapper on queue and args match wl_display::get_registry.
         let reg = unsafe {
             wl_proxy_marshal_array_constructor(
                 wrapped.cast::<WlProxy>(),
@@ -703,6 +723,7 @@ mod wayland {
             )
         };
         if !reg.is_null() {
+            // SAFETY: reg is non-null, MINT_REG_LISTENER is static, and state outlives all dispatches on queue.
             unsafe {
                 wl_proxy_add_listener(
                     reg,
@@ -710,11 +731,13 @@ mod wayland {
                     ptr::addr_of_mut!(state).cast::<c_void>(),
                 );
             }
+            // SAFETY: wl_display and queue are valid and non-null; state remains pinned on stack during dispatch.
             if unsafe { wl_display_roundtrip_queue(wl_display, queue) } >= 0
                 && !state.activation.is_null()
             {
                 let ifaces = activation_interfaces();
                 let mut tok_args = [WlArgument { n: 0 }];
+                // SAFETY: state.activation is a non-null xdg_activation_v1 proxy and ifaces.token is static.
                 let tok = unsafe {
                     wl_proxy_marshal_array_constructor(
                         state.activation,
@@ -724,6 +747,7 @@ mod wayland {
                     )
                 };
                 if !tok.is_null() {
+                    // SAFETY: tok is a non-null token proxy, TOKEN_LISTENER is static, and state outlives the roundtrip.
                     unsafe {
                         wl_proxy_add_listener(
                             tok,
@@ -738,11 +762,13 @@ mod wayland {
                             WlArgument { u: serial },
                             WlArgument { o: seat.cast::<c_void>() },
                         ];
+                        // SAFETY: tok is a live token proxy and s_args holds a valid serial and non-null wl_seat pointer.
                         unsafe {
                             wl_proxy_marshal_array(tok, XDG_TOK_SET_SERIAL, s_args.as_mut_ptr());
                         }
                     }
                     let mut sf_args = [WlArgument { o: wl_surface }];
+                    // SAFETY: tok and wl_surface are valid non-null proxies; tok is committed, roundtripped, then destroyed once.
                     unsafe {
                         wl_proxy_marshal_array(tok, XDG_TOK_SET_SURFACE, sf_args.as_mut_ptr());
                         wl_proxy_marshal_array(tok, XDG_TOK_COMMIT, ptr::null_mut());
@@ -751,14 +777,17 @@ mod wayland {
                         wl_proxy_destroy(tok);
                     }
                 }
+                // SAFETY: state.activation is a non-null proxy owned by this function and destroyed once after tok.
                 unsafe {
                     wl_proxy_marshal_array(state.activation, XDG_ACT_DESTROY, ptr::null_mut());
                     wl_proxy_destroy(state.activation);
                 }
             }
+            // SAFETY: reg is a non-null proxy owned by this function and destroyed once before the queue.
             unsafe { wl_proxy_destroy(reg) };
         }
 
+        // SAFETY: wrapped and queue are non-null and all proxies assigned to queue have already been destroyed.
         unsafe {
             wl_proxy_wrapper_destroy(wrapped);
             wl_event_queue_destroy(queue);

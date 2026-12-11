@@ -26,6 +26,10 @@
       "types": "./dist/minisign.d.ts",
       "import": "./dist/minisign.js"
     },
+    "./passkey-import": {
+      "types": "./dist/passkeyImport.d.ts",
+      "import": "./dist/passkeyImport.js"
+    },
     "./passkey-kdf": {
       "types": "./dist/passkeyKdf.d.ts",
       "import": "./dist/passkeyKdf.js"

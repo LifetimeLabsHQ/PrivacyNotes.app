@@ -1,20 +1,9 @@
-//! Sending one built request to the pinned storage (own-storage.md, PR 4,
-//! rules 3, 6, 8 and 9).
-//!
-//! - Every address the host resolves to is checked (rule 5's ranges), and the
-//!   connection goes to the address that passed, so a second DNS answer cannot
-//!   move it (rule 6).
-//! - Certificates are checked offline against the Mozilla roots, as the
-//!   clipper does: public certificates only (O12). A failed certificate has a
-//!   code of its own, for the setup's message.
-//! - No redirect at all, not even on the same host; no proxy (T10); no
-//!   cookies; `accept-encoding: identity`, and an answer in any other encoding
-//!   is refused; a size cap on the body; one deadline for the whole request.
-//! - S3 is signed here and WebDAV's `authorization` is written here, from the
-//!   pin and the secret this side holds: the web view passes neither.
-//! - The answer: the status, the allowed headers, the body, and for S3 the
-//!   error code of a refusal. The command's own failures are short codes that
-//!   name no host, bucket or folder (rule 9).
+//! Sending one built request to the pinned storage. Every address the host
+//! resolves to is checked, and the connection goes to the address that
+//! passed, so a second DNS answer cannot move it. Certificates are checked
+//! offline against the Mozilla roots, public ones only. No redirect, no proxy,
+//! no cookies, no encoding but `identity`, a size cap and one deadline. The
+//! command's own failures are short codes that name no host, bucket or folder.
 
 use std::error::Error as _;
 use std::net::{IpAddr, SocketAddr};

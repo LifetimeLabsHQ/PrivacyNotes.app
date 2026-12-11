@@ -1,13 +1,7 @@
 /**
- * Fallback sheet paginator for browsers that do not implement CSS Paged
- * Media `@page` margin boxes (`@bottom-center`, etc.) - currently Firefox
- * (Gecko, Mozilla Bug 286443), Safari (WebKit, Bug 85062), Linux WebKitGTK,
- * and Chromium < 131.
- *
- * Chrome 131+, Edge, Brave, Arc, and Windows WebView2 support `@page` margin
- * boxes natively (`supportsPageMarginBoxes() === true`) and macOS/iOS native
- * apps draw page numbers in AppKit/UIKit (`print.rs`), so this module never
- * touches those paths.
+ * Fallback sheet paginator for engines without CSS `@page` margin boxes
+ * (Firefox, Safari, WebKitGTK, Chromium < 131). Engines that have them, and
+ * the macOS/iOS native apps (`print.rs` draws page numbers), never use it.
  */
 
 import { formatPageNumber, type PageNumbersSetting } from './pageNumbers';
@@ -349,11 +343,9 @@ function isUnbreakableBoundary(units: readonly InlineUnit[], idx: number): boole
 }
 
 /**
- * Reflow a standalone print `iframeDoc` into fixed `.pn-print-sheet` boxes
- * sized for the user's paper (A4 or US Letter), each carrying a real
- * `.pn-print-footer` page number (`1 / N` or `N`).
- * Called by `printNote()` only when page numbers are enabled AND the engine
- * lacks CSS `@page` margin-box support.
+ * Reflow a print `iframeDoc` into fixed `.pn-print-sheet` boxes for the user's
+ * paper, each with a real `.pn-print-footer` page number. `printNote()` calls
+ * it only when page numbers are on and the engine lacks `@page` margin boxes.
  */
 export function paginateDocumentForPrint(
   doc: Document,

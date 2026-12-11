@@ -1,7 +1,6 @@
 # Phone Health Sync native bridge (Apple Health / HealthKit on iOS, Health
 # Connect on Android). Reached from Rust (`src/health_sync.rs`) only: build.rs
 # lists zero commands, so no capability can grant this plugin to the web view.
-# Spec: docs/internal/plans/health-sync.md (section 5.1)
 [package]
 name = "tauri-plugin-health-sync"
 version = "0.1.0"

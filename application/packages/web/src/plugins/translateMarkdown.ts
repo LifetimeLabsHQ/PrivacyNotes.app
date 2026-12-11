@@ -28,7 +28,6 @@ import { nextFence, type Fence } from '../markdownFence';
  * with spaces inside is read, what is left of a broken one is removed, and a
  * part the engine lost is added at the end of its line. An answer with no
  * words keeps the source text, and translate.ts counts that line.
- * Spec: docs/internal/plans/plugins.md (section 6.5)
  */
 
 export type Unit = {

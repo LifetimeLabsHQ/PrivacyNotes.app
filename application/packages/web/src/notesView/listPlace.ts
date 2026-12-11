@@ -7,7 +7,6 @@
  * anchor holds words of the note's text, which must not reach the disk in
  * the clear. What outlives the page is the id of the note last open and the
  * view and folder of the list last open, which a cold start opens again.
- * Spec: docs/internal/specs/keep-my-place.md
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import { isDemoMode } from '../demo';
@@ -84,7 +83,6 @@ function store(): Storage {
  * device like the ids it gates. Off, a cold start shows the start view with
  * nothing open (#761); on, the list and item left at quit (#828). Only an
  * explicit '0' is off.
- * Spec: docs/internal/specs/keep-my-place.md (section 3)
  */
 const REOPEN_KEY = 'privacynotes.reopenLastOpen';
 const reopenListeners = createListeners();
@@ -122,7 +120,7 @@ export function writeLastOpen(id: string): void {
 }
 
 /** A close the person made forgets the note, so a cold start after it shows
- *  the list (#770). Spec: docs/internal/specs/keep-my-place.md (section 3) */
+ *  the list (#770). */
 export function clearLastOpen(): void {
   try { store().removeItem(LAST_OPEN_KEY); } catch { /* storage unavailable */ }
 }
@@ -131,7 +129,6 @@ export function clearLastOpen(): void {
  * The list open at the last quit (#828): its view and folder, ids only. A tag
  * is a word the person wrote, which must not sit on the disk in the clear, so
  * a tag is not kept. Read only while "Reopen where I left off" is on.
- * Spec: docs/internal/specs/keep-my-place.md (section 3)
  */
 const LAST_LIST_KEY = 'privacynotes.lastList';
 

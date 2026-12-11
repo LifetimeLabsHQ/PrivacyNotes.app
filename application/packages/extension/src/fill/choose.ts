@@ -2,7 +2,6 @@
  * Which frame of a tab gets the login. One frame, the best one, and only a
  * frame whose own address matches the login. The address is the one the
  * browser gave for the frame, never one the page said.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.3 and 3.6)
  */
 import type { LoginCopyEntry } from '@notes/shared/extension';
 import { matchLogins, sameDomainTier } from '../match';
@@ -104,7 +103,7 @@ export function chooseFrame(
     // Saved for plain http only by an http address on the same registrable
     // domain (never an equivalent domain, never on a manual mismatch fill, and
     // never automatically on page load): a printer's http address must not open
-    // the shop's https login to a plain page (beta #217 item 3).
+    // the shop's https login to a plain page.
     const savedPlain = !allowMismatch && !onPageLoad && login.urls.some((u) => /^http:\/\//i.test(u.trim()) && sameDomainTier(u, frame.url) >= 2);
     if (!secure(frame.url) && !savedPlain) {
       insecure = true;

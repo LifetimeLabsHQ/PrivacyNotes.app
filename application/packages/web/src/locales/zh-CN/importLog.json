@@ -19,6 +19,7 @@
     "tags_other": "已保留 {{count}} 条笔记上的标签。",
     "droppedAlign": "已移除编辑器无法对齐的块上的对齐方式，文本保留。",
     "lostPasskeys_other": "未导入与登录信息一起保存的 {{count}} 个通行密钥。请将它们保留在你原来的 App 中，或在这些网站上添加新的通行密钥。",
+    "passkeysOverLimit_other": "单次导入最多检查 10,000 个通行密钥，超出的 {{count}} 个未导入。请从第二个文件导入其余部分。",
     "foldersFromNotebooks_other": "已根据你的笔记本重建 {{count}} 个文件夹（{{filed}}）。",
     "parsingJson": "正在解析 JSON……",
     "buildingNotes": "正在生成笔记……",
@@ -205,6 +206,16 @@
     "droppedFolders_other": "{{count}} 个文件夹无法创建，其中的笔记已归入上方最近的文件夹。",
     "unsupportedFiles_other": "{{count}} 个链接的文件属于 Markdown 导入无法带过来的类型，例如 .txt 文件。已保留其文件名。SiYuan 的 .sy.zip 导出会把它们一并带上。",
     "tooDeep": "部分块嵌套过深，无法读取，已略过。"
+  },
+  "cxf": {
+    "notCxf": "此文件不是 Credential Exchange 文件。在你的密码管理器中，以 Credential Exchange（CXF）格式导出 .json 文件。",
+    "tooLarge": "此文件大于 16 MB，这是 Credential Exchange 导入能读取的上限。",
+    "truncatedItems_other": "单次导入最多接收 10,000 个项目，超出的 {{count}} 个未导入。",
+    "truncatedCollections_other": "{{count}} 个集合的嵌套深度超过 32 层，未转换为文件夹。",
+    "skippedDuplicatePasskeys_other": "未导入文件中重复出现的 {{count}} 个通行密钥。它们的第一份已导入。",
+    "skippedUncertifiedApps_other": "未导入 {{count}} 个未注明签名证书的 Android App 链接，因为无法将这些 App 与其仿冒副本区分开。",
+    "skippedSshKeys_other": "未导入 {{count}} 个 SSH 密钥，其私钥格式不受此 App 支持。",
+    "unknownTypes_other": "已跳过 {{count}} 个此 App 无法识别类型的条目。"
   },
   "bitwarden": {
     "convertingItems": "正在转换项目……",

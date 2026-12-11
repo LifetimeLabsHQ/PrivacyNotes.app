@@ -1,0 +1,419 @@
+@layer editor {
+  .prose {
+    /* Every list declares its gutter as --pn-list-pad and feeds padding-inline-start
+       from it, so the aligned-item rule below can take exactly that much back
+       out of the centring space. Two declarations of the same number would
+       drift apart the first time one of them was tuned. */
+    & :where(ul):not(:where([class~='not-prose'] *)) {
+      /* prose's own 1.625em at the list's 18px, restated in rem because it
+         is now load-bearing twice. It has to be rem: the padding sits on the
+         LIST and the cancelling margin on the ITEM, and an em resolves
+         against whichever element carries it - 18px here, 15px there - so an
+         em-for-em cancel lands ~5px short and the item reads off-centre.
+         Both values must stay in the same font-size-independent unit. */
+      --pn-list-pad: 1.828rem;
+      padding-inline-start: var(--pn-list-pad);
+    }
+    /* Ordered lists need a wider gutter than prose's 1.625em: markers are
+       right-aligned against the text edge, and once the list passes item
+       9 the two-digit marker overflows the narrow gutter and shoves its
+       text out of column alignment. 2em fits "99." at the body size. */
+    & :where(ol):not(:where([class~='not-prose'] *)) {
+      /* 2em at the list's 18px, in rem for the reason above. */
+      --pn-list-pad: 2.25rem;
+      padding-inline-start: var(--pn-list-pad);
+    }
+    /* Past 99 the marker outgrows even that gutter and spills left of the
+       editor's own edge, where .ProseMirror's overflow-x: auto clips it -
+       issue #221 saw "100." render as "|00." with the 1 sheared off. A
+       digit costs ~0.6em at the body size, so the gutter steps up once per
+       decade; :has() reads the item count off the list itself, which keeps
+       short lists at the tight 2em and needs no JS. Ordered as ascending
+       overrides - identical (zeroed) specificity, so source order wins.
+       Browsers without :has() (Firefox < 121) keep 2em, the old behavior. */
+    & :where(ol:has(> li:nth-child(100))):not(:where([class~='not-prose'] *)) {
+      --pn-list-pad: 2.925rem;
+    }
+    & :where(ol:has(> li:nth-child(1000))):not(:where([class~='not-prose'] *)) {
+      --pn-list-pad: 3.6rem;
+    }
+    & :where(ol:has(> li:nth-child(10000))):not(:where([class~='not-prose'] *)) {
+      --pn-list-pad: 4.275rem;
+    }
+    /* A list's side comes from its own text: editorDirection.ts gives each
+       list, quote, callout and the footnotes a `dir` from its first letter,
+       and the gutter above is logical, so it follows. An Arabic-script
+       numbered list that writes Persian counts in Persian digits
+       (`listNumerals` in textDirection.ts, GitHub #725). Display only: the
+       markdown keeps 1. 2. 3. */
+    & :where(ol[data-numerals='persian']):not(:where([class~='not-prose'] *)) {
+      list-style-type: persian;
+    }
+
+    /* Aligning a list item has to move its MARKER, not just its words.
+       text-align is stored on the item's paragraph, so on its own it slid the
+       text to the middle and left the bullet or number pinned to the left
+       margin - the item read as broken rather than centred.
+
+       Three things are needed, and each one alone looks nearly right:
+         1. `list-style-position: inside` puts the marker in the content box
+            instead of the gutter, so it can share a line with the text;
+         2. the paragraph has to go `display: inline` for that to happen at
+            all - against a BLOCK child the browser gives an inside marker a
+            line of its own ABOVE the text, doubling the item's height;
+         3. text-align moves to the item, because an inline paragraph's own
+            text-align means nothing - its containing block decides.
+       Then the marker and the text are one centred line.
+
+       The negative start margin is the last piece: with the marker no longer
+       in the gutter, that gutter is pure inset, and centring inside it puts
+       the item half a gutter to the right of a centred heading above it -
+       visible, and exactly what got this reported a second time. Taking
+       --pn-list-pad back makes the item's box the full text column.
+
+       Justify is deliberately absent: it only means anything on text that
+       fills the line, so it keeps the ordinary block layout. */
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)),
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)) {
+      list-style-position: inside;
+      margin-inline-start: calc(-1 * var(--pn-list-pad, 0px));
+    }
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])) > :is(p, pn-p),
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])) > :is(p, pn-p) {
+      display: inline;
+    }
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: center'])):not(:where([class~='not-prose'] *)) {
+      text-align: center;
+    }
+    & :where(li:has(> :is(p, pn-p)[style*='text-align: right'])):not(:where([class~='not-prose'] *)) {
+      text-align: right;
+    }
+
+    /* Task list rendering. The TaskList extension emits <ul data-type="taskList">
+       with <li data-type="taskItem"> children, each containing a <label> that
+       wraps a <input type="checkbox"> and a <div> for the text. We strip the
+       default bullet, align the checkbox with the first line of text, and use
+       a muted/strikethrough style when the item is checked. */
+    & ul[data-type='taskList'] {
+      list-style: none;
+      padding-inline-start: 0;
+      /* Flex column keeps the item margins from collapsing. A checked task
+         sinks by moving in the document (moveTaskToGroupEdge in
+         editorExtensions.ts), never through CSS `order`: a visual-only
+         reorder leaves the caret and a selection walking a hidden order. */
+      display: flex;
+      flex-direction: column;
+    }
+    & ul[data-type='taskList'] li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-top: 0.15em;
+      margin-bottom: 0.15em;
+      /* Anchor for the dragged item's lift above its neighbours. */
+      position: relative;
+      /* A task off screen skips layout until it nears the viewport, so a
+         note with thousands of tasks opens without laying out all of them.
+         The size is a scrollbar estimate; `auto` keeps a task's real height
+         once it has been drawn. The browser decides that a task is on
+         screen only at its next frame, so a task the caret is in carries
+         `pn-task-caret` (editorTasks.ts) and is drawn at once; without it, a
+         key typed right after Enter went into the next block. */
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto 1.75em;
+    }
+    /* `auto` also clips what an item draws outside its own box, on screen or
+       not, and a hover tip on a task's first line sits above the item. An
+       item under the pointer or holding focus is on screen anyway, so it
+       drops the containment; its ancestors are hovered too. */
+    & ul[data-type='taskList'] li:hover,
+    & ul[data-type='taskList'] li:focus-within,
+    & ul[data-type='taskList'] li.pn-task-caret {
+      content-visibility: visible;
+    }
+    /* Nested task items sit inside an already-visible ancestor item; keeping
+       them out of `content-visibility: auto` avoids nested containment
+       boundaries that blank sibling/ancestor items and disrupt IME
+       composition on WebKitGTK (GitHub #1102). */
+    & ul[data-type='taskList'] ul[data-type='taskList'] li {
+      content-visibility: visible;
+    }
+    /* The drag grip (dragBlock in editorTasks.ts), last in the row. The
+       gutter before the checkbox is not an option: the editor scrolls wide
+       content sideways, so it clips anything outside its own box. It shows on
+       the hovered task only, never on every ancestor of it, and faintly at all
+       times on a device with no hover. */
+    & ul[data-type='taskList'] li > .pn-task-grip {
+      flex-shrink: 0;
+      height: calc(var(--pn-line-height) * 1em);
+      width: 1.1em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      color: rgb(var(--pn-text-muted));
+      opacity: 0;
+    }
+    & ul[data-type='taskList'] li > .pn-task-grip svg {
+      width: 0.6em;
+      height: 0.95em;
+      fill: currentColor;
+    }
+    & ul[data-type='taskList'] li:hover:not(:has(li:hover)) > .pn-task-grip,
+    & ul[data-type='taskList'] li.pn-task-dragging > .pn-task-grip {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      & ul[data-type='taskList'] li > .pn-task-grip {
+        opacity: 0.45;
+      }
+    }
+    &:is([contenteditable='false'], [data-pn-ro-select='1']) ul[data-type='taskList'] li > .pn-task-grip {
+      display: none;
+    }
+    /* Per-checkbox reminder bell and priority flag buttons beside the drag grip.
+       Shown on hover (or faintly on touch) only when the task does not already show that pill. */
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
+      position: relative;
+      flex-shrink: 0;
+      height: calc(var(--pn-line-height) * 1em);
+      width: 1.5em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 0.375rem;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+      color: rgb(var(--pn-text-muted));
+      opacity: 0;
+    }
+    /* Instant CSS tooltip rendered via ::after so it adds zero DOM text inside <li>. */
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
+      content: attr(data-pn-tip);
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      inset-inline-end: 0;
+      z-index: 50;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: var(--fs-small);
+      line-height: 1rem;
+      font-weight: 400;
+      background: #171717; /* theme-ok: dark tooltip pill */
+      border: 1px solid #262626; /* theme-ok: dark tooltip pill */
+      color: #f5f5f5; /* theme-ok: dark tooltip pill */
+      opacity: 0;
+      display: none;
+    }
+    @media (hover: hover) {
+      & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):hover::after {
+        display: block;
+        opacity: 1;
+      }
+      & ul[data-type='taskList'] li.pn-task-dragging > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
+        display: none;
+      }
+    }
+    :root.dark & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
+      background: #262626; /* theme-ok: dark tooltip pill */
+      border-color: #404040; /* theme-ok: dark tooltip pill */
+    }
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) svg {
+      width: 0.92em;
+      height: 0.92em;
+    }
+    & ul[data-type='taskList'] li:hover:not(:has(li:hover)) > :is(.pn-task-remind-btn, .pn-task-priority-btn),
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):focus-visible {
+      opacity: 1;
+    }
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):hover {
+      color: rgb(var(--pn-accent));
+      background: rgb(var(--pn-accent) / 0.1);
+    }
+    @media (hover: none) {
+      & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
+        opacity: 0.45;
+      }
+    }
+    & ul[data-type='taskList'] li[data-has-reminder='true'] > .pn-task-remind-btn,
+    & ul[data-type='taskList'] li[data-has-priority='true'] > .pn-task-priority-btn,
+    /* A done task takes no new reminder or priority; a chip it already has stays clickable. */
+    & ul[data-type='taskList'] li[data-checked='true'] > :is(.pn-task-remind-btn, .pn-task-priority-btn),
+    &:is([contenteditable='false'], [data-pn-ro-select='1']) ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
+      display: none;
+    }
+    /* The space before a done stamp keeps its width but not the line-through (editorTaskDone.tsx). */
+    & .pn-task-done-gap {
+      display: inline-block;
+      white-space: pre;
+    }
+    /* Inline reminder, priority and done pills (:remind[...], :p[1..3], :done[...]). */
+    & .pn-task-reminder-wrap,
+    & .pn-task-priority-wrap,
+    & .pn-task-done-wrap {
+      display: inline-flex;
+      vertical-align: baseline;
+      margin-inline-start: 0.25em;
+    }
+    & ul[data-type='taskList'] li[data-checked='true'] > div > :is(p, pn-p) :is(.pn-task-reminder-chip, .pn-task-priority-chip) {
+      border-color: rgb(var(--pn-divider));
+      background: rgb(var(--pn-surface-1));
+      color: rgb(var(--pn-text-muted));
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+    /* A nested checklist reaches under ALL trailing controls of its parent
+       (priority flag + reminder bell + drag grip + their gaps), so every
+       nested tree aligns flush at the right edge instead of losing ~70 px per
+       indent level (EB-01 / TC-01). */
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li {
+      --pn-task-trail: calc(4.1em + 1.5rem);
+    }
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[data-has-reminder='true'],
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[data-has-priority='true'] {
+      --pn-task-trail: calc(2.6em + 1rem);
+    }
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[data-has-reminder='true'][data-has-priority='true'],
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[data-checked='true'] {
+      --pn-task-trail: calc(1.1em + 0.5rem);
+    }
+    &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li > div > ul[data-type='taskList'] {
+      margin-inline-end: calc(-1 * var(--pn-task-trail, calc(1.1em + 0.5rem)));
+    }
+    /* On phones (< 640px), hide inactive reminder/priority action buttons so
+       task text gets ~88% of screen width instead of 59% (TC-02); they appear
+       as soon as the user taps or focuses that task row. Also cap deep task
+       nesting indent so level 3+ keeps a wide readable text column. */
+    @media (max-width: 639px) {
+      & ul[data-type='taskList'] li {
+        gap: 0.375rem;
+      }
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li:not(:focus-within):not(.pn-task-caret) {
+        --pn-task-trail: calc(1.1em + 0.375rem);
+      }
+      & ul[data-type='taskList'] li:not(:focus-within):not(.pn-task-caret) > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
+        display: none;
+      }
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret) {
+        --pn-task-trail: calc(4.1em + 1.125rem);
+      }
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-reminder='true'],
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-priority='true'] {
+        --pn-task-trail: calc(2.6em + 0.75rem);
+      }
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-reminder='true'][data-has-priority='true'],
+      &:not([contenteditable='false']):not([data-pn-ro-select='1']) ul[data-type='taskList'] li[data-checked='true'] {
+        --pn-task-trail: calc(1.1em + 0.375rem);
+      }
+      & ul[data-type='taskList'] ul[data-type='taskList'] ul[data-type='taskList'] {
+        margin-inline-start: -0.75rem;
+      }
+    }
+    & ul[data-type='taskList'] li.pn-task-dragging {
+      z-index: 10;
+      background: var(--color-surface-1, transparent);
+      border-radius: 0.33em;
+      box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+    }
+    & ul[data-type='taskList'] li > label {
+      flex-shrink: 0;
+      /* Match the first line's line-height so we can center the checkbox
+         vertically inside it - this locks the box to the middle of the
+         first line regardless of font-size. */
+      height: calc(var(--pn-line-height) * 1em);
+      display: inline-flex;
+      align-items: center;
+      user-select: none;
+      /* Anchor for the .pn-check overlay below. */
+      position: relative;
+    }
+    & ul[data-type='taskList'] li > div {
+      flex: 1 1 auto;
+      min-width: 0;
+      /* No line until the task is actually checked. Blink repaints
+         selected text with the selection color and ignores
+         text-decoration-color while doing it, so an always-present
+         transparent strike renders as a REAL strike the moment the user
+         selects task text (Windows/WebView2 and Chrome; WKWebView is
+         unaffected, which is why macOS never showed it). The line still
+         FADES in on check: text-decoration-color transitions up from the
+         transparent value below (multi-line safe, unlike a background
+         sweep) alongside the fade. */
+      text-decoration-color: transparent;
+      transition: text-decoration-color 0.25s ease 0.05s;
+    }
+    & ul[data-type='taskList'] li > div > :not(ul):not(ol) {
+      transition: opacity 0.2s ease;
+    }
+    /* Alignment, one layout down from the bullet rule above: a task item is
+       a flex row (checkbox + text), so what has to move is the row's
+       justification, and the text div has to stop stretching first or there
+       is nothing left to justify. Same reason as bullets - the checkbox
+       belongs to the item and should travel with it. */
+    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: center']) {
+      justify-content: center;
+    }
+    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: right']) {
+      justify-content: flex-end;
+    }
+    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: center']) > div,
+    & ul[data-type='taskList'] li:has(> div > :is(p, pn-p)[style*='text-align: right']) > div {
+      flex: 0 1 auto;
+    }
+    /* Same pattern as li > p above: first line flush against the checkbox,
+       interior paragraphs of a multi-paragraph item keep a small gap. */
+    & ul[data-type='taskList'] li > div > :is(p, pn-p) {
+      margin-top: 0.375em;
+      margin-bottom: 0.375em;
+    }
+    & ul[data-type='taskList'] li > div > :is(p, pn-p):first-child {
+      margin-top: 0;
+    }
+    & ul[data-type='taskList'] li > div > :is(p, pn-p):last-child {
+      margin-bottom: 0;
+    }
+    /* A done task fades as one piece instead of turning gray: a text color,
+       a highlight and inline code all stay what the person chose, and all
+       read as done the same way (GitHub #491). The fade sits on the item's
+       own blocks, not on the div, so a nested task list under a done item is
+       not faded twice. 0.6 over the theme's text color lands on the muted
+       text tone, so plain text looks the way a done task always has. */
+    & ul[data-type='taskList'] li[data-checked='true'] > div {
+      text-decoration-line: line-through;
+      text-decoration-color: currentColor;
+    }
+    & ul[data-type='taskList'] li[data-checked='true'] > div > :not(ul):not(ol) {
+      opacity: 0.6;
+    }
+  
+    /* Text-color spans must win over Tailwind prose's explicit color on
+       strong/em/code/etc. The color feature wraps a run in
+       <span style="color:…"> but bold renders a nested <strong>, and
+       prose sets `strong { color: var(--tw-prose-bold) }` which otherwise
+       overrides the inherited span color. Make inline marks inherit so a
+       wrapping color span applies to bold/italic/etc. text too. */
+    & span[style*='color'] strong {
+      color: inherit;
+    }
+    & span[style*='color'] em {
+      color: inherit;
+    }
+    & span[style*='color'] code {
+      color: inherit;
+    }
+    & span[style*='color'] del {
+      color: inherit;
+    }
+    & span[style*='color'] s {
+      color: inherit;
+    }
+  }
+}

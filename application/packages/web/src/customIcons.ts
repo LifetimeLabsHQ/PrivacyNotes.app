@@ -1,18 +1,7 @@
 /**
- * User-uploaded custom icons, kept in the encrypted settings blob as
- * `customIcons`: one register per icon id, whose value is a compact 48x48
- * image data URL (WebP, PNG or JPEG, <= 5 KB raw) and null once deleted.
- *
- * Folders, tags, notes, calendars and custom trackers point at one via
- * `custom:<id>` in `itemStyles` (well under its 64-char limit). Older builds
- * pass both the unknown top-level `customIcons` key and any `custom:<id>`
- * icon value through untouched and draw their default glyph.
- *
- * Every entry is strictly validated as a raster base64 data URL (never SVG,
- * never an external URL) within the byte budget so untrusted or corrupted
- * settings data cannot inject active content or bloat the settings blob.
- *
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3.9)
+ * User-uploaded icons in the settings blob as `customIcons`: one register per id, a 48x48 raster
+ * base64 data URL (WebP, PNG, JPEG, <= 5 KB raw), null once deleted. Looks point at one as `custom:<id>`.
+ * Never SVG or an external URL: untrusted settings data cannot inject active content or bloat the blob.
  */
 import {
   mergeRegisterMaps,

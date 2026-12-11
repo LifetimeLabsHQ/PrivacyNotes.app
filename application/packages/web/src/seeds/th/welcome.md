@@ -3,7 +3,7 @@ id: 1e1c
 title: ยินดีต้อนรับสู่ PrivacyNotes
 ---
 
-![บอลลูนลมร้อนลอยเหนือหุบเขากว้างในแสงยามเช้า](/onboarding/welcome.webp)
+![บอลลูนลมร้อนลอยเหนือหุบเขากว้างในแสงยามเช้า](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">นี่คือพื้นที่ทำงานส่วนตัวของคุณ</span></h1>
 

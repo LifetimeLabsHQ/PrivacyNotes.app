@@ -23,13 +23,12 @@ import {
   type TrackerSettings,
 } from './trackerTypes';
 import { moodAnchor } from './moodMark';
-import { bloodGlucoseText, caffeineText, sleepHoursText, waterText, type TrackerUnits } from './trackerExport';
+import { bloodGlucoseText, caffeineText, hoursText, waterText, type TrackerUnits } from './trackerExport';
 
 /**
- * The daily check-in (GitHub #439): which entry a day's check-in writes to,
+ * The daily check-in: which entry a day's check-in writes to,
  * how its values read on one line, the device-local "Skip today", and the
  * device-local daily reminder.
- * Spec: docs/internal/issues/0439.md (Spec, Reminder plan)
  */
 
 /** The entry a check-in for `day` reads and writes: the newest live journal
@@ -67,12 +66,9 @@ export function reusableCheckInForDay(
 }
 
 /**
- * The check-in run that ends today, and the last seven days, oldest first
- * and today last. A check-in day is a day whose entry holds a tracker value
- * (the streaks plan's definition), so a sleep-only day keeps the run. An
- * entry the PIN guards is not read, so its day does not count. The run has
- * no cap; the week is always seven days, so a long run never widens the strip.
- * Spec: docs/internal/plans/milestones-and-streaks.md (D2, section 4)
+ * The check-in run that ends today, and the last seven days. A check-in day is
+ * a day whose entry holds a tracker value (the streaks plan's definition), so
+ * a sleep-only day keeps the run. A PIN-guarded entry is not read.
  */
 export function checkInStreak(
   notes: readonly LocalNote[],
@@ -170,7 +166,7 @@ export function checkInParts(data: JournalTrackerData, settings: TrackerSettings
   }
   if (on('sleep') && data.sleep) {
     const q = data.sleep.quality ? t(`sleep.quality.${data.sleep.quality as SleepQuality}`) : null;
-    const h = data.sleep.hours != null ? sleepHoursText(data.sleep.hours) : null;
+    const h = data.sleep.hours != null ? hoursText(data.sleep.hours) : null;
     if (q && h) out.push(`${q} (${h})`);
     else if (q) out.push(q);
     else if (h) out.push(h);
@@ -304,8 +300,7 @@ export function checkInLogged(notes: readonly LocalNote[], day: string, isGated:
 
 /** The gate of a check-in's own reads and writes against the whole store:
  *  only the entry's own PIN-protect hides it. A shut Journals section takes
- *  the write (spec section 8) and counts as logged for the reminder.
- *  Spec: docs/internal/specs/section-lock.md (section 8), beta #139 */
+ *  the write (spec section 8) and counts as logged for the reminder. */
 export function checkInOwnGate(isNoteLocked: (n: LocalNote) => boolean): (n: LocalNote) => boolean {
   return (n) => n.pinProtected === 1 && isNoteLocked(n);
 }
@@ -313,7 +308,7 @@ export function checkInOwnGate(isNoteLocked: (n: LocalNote) => boolean): (n: Loc
 /** What the check-in and medication cards read: the listed notes, and while
  *  Journals is shut, `day`'s entry from the whole live `store`. The card
  *  draws a gated entry as its lock, never its values, and no other day of
- *  the shut section joins (its calendar dots stay out). Beta #139. */
+ *  the shut section joins (its calendar dots stay out). */
 export function checkInCardNotes(listed: readonly LocalNote[], store: readonly LocalNote[], day: string): readonly LocalNote[] {
   if (listed === store) return listed;
   const entry = checkInEntry(store, day);

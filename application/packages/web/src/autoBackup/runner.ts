@@ -8,7 +8,6 @@
  * gates, "no changes", build, open the seal again, place, read back, list
  * the file, shrink guard, prune. A step that fails ends the run before any
  * old copy is touched.
- * Spec: docs/internal/plans/auto-backup.md (sections 4, 6, 8 and 10)
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { decodeBackup, decodeZipBackup } from '@notes/shared';
@@ -62,7 +61,6 @@ export interface LiveState {
   message?: BackupMessage;
 }
 
-// Spec: docs/internal/plans/auto-backup.md (section 6, Checks)
 const FIRST_CHECK_MS = 60_000;
 const FIRST_CHECK_PHONE_MS = 10_000;
 const CHECK_EVERY_MS = 30 * 60_000;
@@ -196,7 +194,7 @@ export function useBackupLive(): LiveState {
 }
 
 class RunFailure extends Error {
-  constructor(readonly cause: FailureCause) {
+  constructor(override readonly cause: FailureCause) {
     super(cause);
   }
 }

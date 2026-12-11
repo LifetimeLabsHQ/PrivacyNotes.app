@@ -6,19 +6,9 @@ import { nextFence, type Fence } from './markdownFence';
 import { headingCodes } from './noteShortcut';
 
 /**
- * The headings a note-link can point at (`[[Note#Heading]]`), read two ways
- * that must agree: from the open editor's document, and from the markdown
- * body of a note that is not open. A link made from one list is followed
- * with the other, so a heading text that differs between them is a link
- * that opens its note at the top. `tests/noteHeadings.test.ts` holds the two
- * readers to the same answer.
- *
- * A callout's title is a target too (#726), with the same name rules as a
- * heading. A heading inside a callout is not a target, the same rule the
- * outline follows. Neither is a heading or a callout inside a quote, a list
- * or another callout, because the markdown reader skips those lines.
- *
- * Spec: docs/internal/specs/note-link-headings.md
+ * The headings a note-link can point at (`[[Note#Heading]]`), read from the
+ * open editor and from a closed note's markdown; the two must agree
+ * A callout title is a target too.
  */
 
 /** One target. A callout's `level` is one step under the heading above it,
@@ -114,7 +104,7 @@ export function headingsFromMarkdown(body: string): HeadingEntry[] {
  * The order a name is looked up in: every heading before every callout,
  * each in document order. A callout titled like a heading never takes that
  * heading's links or shortcut codes, which were made before callouts were
- * targets. Spec: docs/internal/specs/note-link-headings.md (3.1)
+ * targets.
  */
 function linkOrder<T extends HeadingEntry>(list: readonly T[]): T[] {
   return [...list.filter((h) => !h.callout), ...list.filter((h) => h.callout)];
@@ -155,7 +145,7 @@ export function headingCaretPos(doc: PMNode, pos: number): number {
 }
 
 /** The shortcut code of the heading or callout at `pos`, or null when it is
- *  not a target. Spec: docs/internal/specs/note-shortcuts.md (3.3) */
+ *  not a target. */
 export function headingCodeAt(doc: PMNode, itemId: string, pos: number): string | null {
   const list = linkOrder(headingsFromDoc(doc));
   const i = list.findIndex((h) => h.pos === pos);

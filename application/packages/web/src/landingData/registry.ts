@@ -15,7 +15,6 @@
  * Prices are never written into copy. Strings carry {price}, {earlyPrice}
  * and {proPrice} tokens which landing-pages.ts resolves from src/pricing.ts;
  * the build fails if a dataset hardcodes the current dollar values.
- * Spec: docs/internal/plans/marketing-pages.md (maintenance mechanisms)
  */
 
 /** Trust ribbon chips. Wording mirrors the homepage ribbon (landing.json). */

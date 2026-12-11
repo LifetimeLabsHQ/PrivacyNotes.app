@@ -1,24 +1,8 @@
 //! Apple's on-device engines behind one Tauri plugin, for Settings > Plugins.
-//!
-//! iOS: the Swift class in ios/ (a Tauri mobile plugin), reached through
-//! `run_mobile_plugin`. macOS: the @_cdecl bridge in macos/, linked with
-//! swift-rs. Both call the same Swift core in core/. The app depends on this
-//! crate on macOS and iOS only, so no other platform's app has these
-//! commands. Every input and output stays in memory: no temporary file.
-//!
-//! Commands (`plugin:apple-ml|<name>`):
-//! - `ocr`: raw body = image bytes (JPEG, PNG, WebP, GIF, HEIC or AVIF by
-//!   their first bytes), header `x-languages` ("" lets Vision detect).
-//! - `scan`: `{ quality? }`, iOS only; answers one byte with the number of
-//!   pages the camera took (at most 255), then the first page's JPEG bytes.
-//! - `speech_status`: `{ locale }`; `{ locale, status }` (`os-too-old` below iOS and macOS 26).
-//! - `speech_install`: `{ locale, onProgress: Channel }`; the status once installed.
-//! - `transcribe`: raw body = 16 kHz mono 16-bit PCM, header `x-locale`.
-//! - `cancel`: ends the running `transcribe`, which then fails `canceled`.
-//!
+//! iOS: the Swift class in ios/, reached through `run_mobile_plugin`. macOS:
+//! the @_cdecl bridge in macos/, linked with swift-rs. Both call the Swift
+//! core in core/. Every input and output stays in memory: no temporary file.
 //! One `ocr` and one `transcribe` run at a time; a second answers `busy`.
-//!
-//! Spec: docs/internal/plans/plugins.md (section 6.7), docs/internal/specs/plugins-apple.md
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,7 +26,6 @@ mod macos;
 
 const MAX_IMAGE: usize = 40 * 1024 * 1024;
 /// One hour of 16 kHz mono 16-bit PCM.
-/// Spec: docs/internal/plans/plugins.md (section 6.6)
 const MAX_PCM: usize = 3600 * 16_000 * 2;
 
 /// The OS model download, 0 to 1.
@@ -98,7 +81,7 @@ fn clean_locale(raw: &str) -> Result<String, String> {
 /// The picture formats the app stores, by their first bytes: JPEG, PNG, WebP,
 /// GIF, and HEIC or AVIF by their `ftyp` brand. ImageIO decodes far more
 /// (TIFF, PSD, camera raw and others) in the app's own process, so nothing
-/// else reaches it (beta #242 entry 6).
+/// else reaches it.
 fn known_image(b: &[u8]) -> bool {
     const HEIF_BRANDS: [&[u8]; 10] = [b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1", b"avif", b"avis"];
     b.starts_with(&[0xFF, 0xD8, 0xFF])
@@ -109,7 +92,7 @@ fn known_image(b: &[u8]) -> bool {
         || (b.len() >= 12 && &b[4..8] == b"ftyp" && HEIF_BRANDS.contains(&&b[8..12]))
 }
 
-/// The one running `ocr`: a second call answers `busy` (beta #242 entry 5).
+/// The one running `ocr`: a second call answers `busy`.
 static OCR_RUNNING: AtomicBool = AtomicBool::new(false);
 /// The number of the running `transcribe`, so `cancel` can name it to Swift.
 static TRANSCRIBING: Mutex<Option<u64>> = Mutex::new(None);
@@ -225,7 +208,7 @@ async fn transcribe<R: Runtime>(app: AppHandle<R>, request: Request<'_>) -> Answ
 }
 
 /// A stopped job ends the running transcription, which then fails
-/// `canceled`, rather than letting it run to its end (beta #242 entry 2).
+/// `canceled`, rather than letting it run to its end.
 /// With none running there is nothing to do.
 #[tauri::command]
 async fn cancel<R: Runtime>(app: AppHandle<R>) -> Answer {

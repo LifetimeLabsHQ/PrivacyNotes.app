@@ -12,9 +12,6 @@ import { Badge, PickerModal } from './ui';
 /**
  * Picker shown when a clicked `[[note-link]]` matches more than one live item
  * (for example, a bookmark and the note created from it with "Save as note").
- * Instead of silently guessing or stopping at a dead-end notice, each matching
- * item is listed with its type icon, kind badge, and a short detail line so the
- * reader can open the one they meant right away.
  *
  * PIN-protected items behind a closed gate show no excerpt, domain, or folder.
  */

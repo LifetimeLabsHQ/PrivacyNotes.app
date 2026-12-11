@@ -1,26 +1,8 @@
-//! Taking a forgotten Markdown folder out of the persisted fs scope
-//! (beta.privacynotes.app #214 item 2, the desktop half).
-//!
-//! The folder picker grants the picked folder to the fs scope
-//! (`allow_directory(folder, true)`: the folder, `<folder>/**`, and the same
-//! two for its canonical path), and tauri-plugin-persisted-scope saves the
-//! whole scope to `<app data>/.persisted-scope` and grants it again at every
-//! start. The web side forgets the folder at a wipe, an account switch and the
-//! pillar's close (`forgetFolder`, markdownFolder/folderMemory.ts), but the
-//! grant stayed in that file, so the folder of the account that left was
-//! reachable again after every restart.
-//!
-//! The fs scope has no call that takes a pattern back, so the grant leaves the
-//! saved file, and the in-memory grant ends with the run. The plugin saves the
-//! whole in-memory scope again on every later grant, so after each grant this
-//! rewrites the file once more, after the plugin's own save. A grant of the
-//! folder itself (the person picks it again) keeps it.
-//!
-//! The file is bincode 1 with its default options, which the plugin writes:
-//! `struct { allowed_paths: Vec<String>, forbidden_patterns: Vec<String> }`,
-//! each length a little-endian u64. It is read and written here by hand, so
-//! the app carries no second copy of that crate's version.
-//! Spec: docs/internal/specs/markdown-folder.md (section 5)
+//! Takes a forgotten Markdown folder out of the persisted fs scope, which the
+//! plugin saves and re-grants at every start (else it is reachable again after
+//! a restart). The scope cannot drop a pattern, so the saved file (bincode 1,
+//! default options) is rewritten by hand, again after every later grant; a
+//! grant of the folder itself keeps it.
 
 use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 use std::sync::Mutex;
@@ -125,13 +107,21 @@ fn state_file<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
 }
 
 fn forgotten_patterns() -> Vec<String> {
-    FORGOTTEN.lock().unwrap().iter().flat_map(|(_, p)| p.iter().cloned()).collect()
+    FORGOTTEN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .flat_map(|(_, p)| p.iter().cloned())
+        .collect()
 }
 
 /// A grant of a forgotten folder itself (picked again) keeps it from now on.
 pub fn regranted(path: &Path) {
     let path: PathBuf = path.components().collect();
-    FORGOTTEN.lock().unwrap().retain(|(folder, _)| *folder != path);
+    FORGOTTEN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .retain(|(folder, _)| *folder != path);
 }
 
 /// Forget the Markdown folder's grant: out of the saved scope now, and again
@@ -144,7 +134,7 @@ pub fn forget_folder_scope(app: AppHandle, path: String) {
         return;
     }
     {
-        let mut list = FORGOTTEN.lock().unwrap();
+        let mut list = FORGOTTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         list.retain(|(f, _)| *f != folder);
         let patterns = grant_patterns(&folder);
         list.push((folder, patterns));

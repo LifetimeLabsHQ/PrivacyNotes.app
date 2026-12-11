@@ -31,14 +31,9 @@ function isAutoHealthJournal(local: LocalNote): boolean {
 }
 
 /**
- * The local row a tombstone is about to delete, kept as a new note when it
- * holds an edit that never reached the server: the server removed its content
- * at once, so this row is the last copy of that work. A fresh id, because the
- * resurrection guard drops every write to the tombstoned one; no sync record,
- * so the next push takes the first-insert path. A clean row, a row in the
- * trash, a local delete, and a pure automatic Health Sync shell go with the
- * tombstone.
- * Spec: docs/contrib/sync-protocol.md (section 3, an unsynced edit)
+ * The local row a tombstone deletes is kept as a new note under a fresh id (the
+ * resurrection guard drops writes to the old one) when it holds an unsent edit.
+ * A trashed row, a local delete and a pure automatic Health Sync shell go even when dirty.
  */
 function tombstoneCopy(local: LocalNote | undefined): LocalNote | null {
   if (!local || (local.dirty !== 1 && local.dirty !== 2) || local.deleted === 1 || local.trashed === 1) return null;
@@ -50,7 +45,7 @@ function tombstoneCopy(local: LocalNote | undefined): LocalNote | null {
  *  remove with no copy kept: the only kind judged by its seal and counted by
  *  the mass delete guard (massDelete.ts). A note in the Trash is judged too: a
  *  session with no key could replay a trashed payload over every row, then
- *  tombstone them, and every device let them go unasked (beta #203 item 2). */
+ *  tombstone them, and every device let them go unasked. */
 function removedByTombstone(local: LocalNote | undefined): boolean {
   return local !== undefined && local.deleted !== 1 && tombstoneCopy(local) === null;
 }
@@ -74,16 +69,9 @@ export async function applyTombstones(ids: string[]): Promise<void> {
 }
 
 /**
- * The tombstones of one pull, by their seals (tombstoneSeal.ts). Only a
- * tombstone that would remove a note this device holds, shown or in the
- * Trash, is judged (removedByTombstone). A
- * valid seal goes. A bad seal was not made with this account's key: the note
- * stays and goes back to the server under keptId, and the person is told
- * once. No seal (an app before 0130, or a session alone) meets the mass
- * delete guard: past its limit those notes wait in the hold. Answers how
- * many rows changed. Call it inside a transaction on db.notes, like
- * applyTombstones.
- * Spec: docs/contrib/sync-protocol.md (section 3, sealed deletes)
+ * The tombstones of one pull, by their seals (tombstoneSeal.ts). A bad seal
+ * was not made with this account's key: the note stays and goes back under
+ * keptId. No seal meets the mass delete guard. Run it inside a db.notes txn.
  */
 export async function settleTombstones(pubkey: string, ids: string[], seals: ReadonlyMap<string, SealVerdict>, appliedOut?: string[]): Promise<number> {
   const rows = await db.notes.bulkGet(ids);
@@ -122,13 +110,10 @@ function keptCopy(n: LocalNote): LocalNote {
 }
 
 /**
- * "Keep my notes": each held note goes back to the server as a new note,
- * under keptId (the server refuses every write to a tombstoned id), and the
- * tombstoned id goes. Another device's restore of the same note can already
- * be here under that id: a held note with the same content then goes
- * without a second copy, and one that differs is kept beside it under a
- * fresh id. Two restores that first meet on the server are settled in the
- * push (KEPT_GENERATION): neither version is lost there either.
+ * "Keep my notes": each held note goes back as a new note under keptId (the
+ * server refuses writes to a tombstoned id). If another device's restore is
+ * already here under that id, the same content goes without a copy and a
+ * differing one is kept beside it under a fresh id.
  */
 export async function keepHeldNotes(pubkey: string): Promise<void> {
   const ids = heldTombstones(pubkey);
@@ -160,20 +145,9 @@ export async function deleteHeldNotes(pubkey: string): Promise<void> {
 }
 
 /**
- * The server holds an older generation of a note than the clean copy here,
- * and not this device's own: a rollback. Send this copy back, the way
- * "send this device's copy again" does: over that generation only, so a
- * newer write in between goes to the conflict read.
- * - The copy keeps its own stamp: a device that holds a newer generation
- *   still reads it as older and sends its own back, so the server ends at
- *   the newest one any device holds, never at whichever device came first.
- * - Its base is its own content under that generation, so a miss (a page
- *   another tab read before this device's later push) finds the same content
- *   and writes nothing, and an edit since merges field by field.
- * Decided against the row as it is now. Stamps compare in the form the
- * server holds (sentStampOf), so a stamp with no zone is not read as local
- * time.
- * Spec: docs/internal/plans/payload-row-binding.md (section 4.1, decision D1)
+ * The server holds an older generation than the clean copy here: a rollback.
+ * Send this copy back over that generation only, so a newer write goes to the
+ * conflict read. Stamps compare in the form the server holds (sentStampOf).
  */
 export async function sendBackOver(rows: Array<{ id: string; nonce: string; updatedAt: string }>): Promise<void> {
   await db.transaction('rw', db.notes, async () => {

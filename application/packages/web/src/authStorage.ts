@@ -21,13 +21,9 @@ import { signOutFinishSettled } from './liveSignIn';
 export const PHRASE_STORAGE_KEY = credentialKey('privacynotes.phrase');
 
 // The handover record of a phrase change this device sent and has not
-// finished (phraseChange.ts). It holds the new phrase under the device's
-// wrap key, or only inside the new PIN wrap and biometric record, so it
-// lives where the phrase does (trust-aware: the tab's session storage on a
-// device the person did not trust) and a sign-out removes it with the other
-// credentials. The boot and the lock screen ask for it here, without
-// loading the change module.
-// Spec: docs/internal/plans/phrase-change.md (6.6)
+// finished (phraseChange.ts). It holds the new phrase, so it lives where the
+// phrase does (trust-aware storage) and a sign-out removes it with the other
+// credentials. Here so the boot and lock screen need not load the change module.
 export const PHRASE_CHANGE_KEY = credentialKey('privacynotes.phraseChange');
 
 export function hasPendingPhraseChange(): boolean {
@@ -50,50 +46,32 @@ export const OAUTH_FLAG_KEY = 'privacynotes.oauth.active';
 // reveal.
 export const SHOW_PHRASE_ONCE_KEY = credentialKey('privacynotes.oauth.showPhraseOnce');
 
-// The https address both mobile builds ask providers to return to. A custom
-// scheme is a first-come claim any installed app can make, so a redirect to
-// one can land in an app that is not ours, and no native build asks for one.
-// On Android this is an App Link, delivered by the OS only to the package and
-// signing certificate that the assetlinks.json served on this host names. On
-// iOS the in-app auth sheet completes on it, which iOS grants only to the app
-// whose associated-domains entitlement names the host, checked against the
-// apple-app-site-association file served here. Host and path must match the
-// app-link entry under `plugins.deep-link.mobile` in tauri.conf.json and the
-// entitlement; tests/desktopCapabilities.test.ts holds them together.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (sections 8.1, 8.2)
+// The https address both mobile builds ask providers to return to; a custom scheme is a
+// first-come claim any app can make. The OS hands this link only to our app: Android by
+// the assetlinks.json served on this host, iOS by the associated-domains entitlement,
+// checked against the apple-app-site-association file served here. Host and path must
+// match tauri.conf.json and the entitlement.
 export const OAUTH_APP_LINK_REDIRECT = 'https://use.privacynotes.app/auth/callback';
 
-// Where a DESKTOP sign-in comes back to. No desktop operating system can say
-// which application owns a custom scheme, and none has an equivalent of the
-// mobile app-link bindings, so a desktop build stops asking for an address it
-// cannot own. The browser lands on this page instead, the page shows the
-// one-time code, and the person carries it back to the app, which exchanges
-// it with the verifier it generated before the browser opened. The page is
-// static and deliberately does not load the application bundle, whose client
-// would otherwise spend the code in the browser.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
+// Where a desktop sign-in comes back to. No desktop OS can bind a custom
+// scheme to one app, so the browser lands here, the page shows the one-time
+// code, and the person carries it to the app, which holds the verifier. The
+// page is static and never loads the app bundle, whose client would spend the
+// code in the browser.
 export const OAUTH_DESKTOP_RETURN = 'https://use.privacynotes.app/auth/desktop';
 
 
-// Tracks which pubkey "owns" the local IndexedDB. Compared against the
-// incoming pubkey at the top of every authenticate call; on mismatch
-// we wipe Dexie + cached blobs + lastSync before proceeding. Without
-// this, a phrase swap (or OAuth swap - backlog.md #1) would leave the
-// prior user's dirty notes in db.notes; the next sync push would
-// upsert them under the new pubkey (cross-user data leak), and the
-// new user's pasted images would dedup-collide with prior UUIDs they
-// can't actually access. Persisted in plain localStorage because the
-// pubkey isn't a secret and survival across signOut is the point.
+// Which pubkey owns the local IndexedDB. On a mismatch at sign-in the notes,
+// blobs and lastSync are wiped first; without it the prior user's dirty notes
+// would push under the new pubkey (a cross-user leak). Plain localStorage:
+// the pubkey is not a secret and surviving sign-out is the point.
 export const PUBKEY_OWNER_KEY = 'privacynotes.currentPubkey';
 
-// IndexedDB mirror of PUBKEY_OWNER_KEY (db.kv, key 'ownerPubkey').
-// localStorage can be evicted while the Dexie notes survive, and that
-// asymmetry made the owner-unknown wipe destroy the user's OWN wrapped
-// phrase and unsynced rows. The mirror
-// lives with the data it vouches for, so the wipe check can tell "own
-// data, lost marker" from "foreign leftovers". Best-effort on write
-// (auth must not fail on a storage hiccup); null on read means the
-// mirror predates this feature or the DB is unreadable.
+// IndexedDB mirror of PUBKEY_OWNER_KEY. localStorage can be evicted while
+// the notes survive, and the owner-unknown wipe would destroy the user's own
+// wrapped phrase and unsynced rows. The mirror lives with the data, so the
+// wipe can tell "own data, lost marker" from "foreign leftovers". Best-effort
+// write; null on read means no mirror or an unreadable database.
 export async function writeOwnerMirror(pubkey: string): Promise<void> {
   try {
     await db.kv.put({ key: 'ownerPubkey', value: pubkey });
@@ -132,18 +110,10 @@ async function claimedOwner(): Promise<string | null> {
 }
 
 /**
- * Does this phrase sign for the account this device already holds? Its own
- * key is the account until a phrase change; after one, this device's record
- * of the change says so (identity.ts).
- *
- * The marker first, then the mirror, because localStorage can be evicted
- * while the notes it vouches for survive. An install where both are gone
- * has no answer to give: refusing there would strand a user whose browser
- * cleared its storage, so an unknown owner answers true and leaves the
- * decision to whatever check comes next.
- *
- * A value that derives nothing at all answers false rather than throwing,
- * so a caller can treat this as one question with one answer.
+ * Does this phrase sign for the account this device already holds (identity.ts)?
+ * An unknown owner answers true: refusing would strand a user whose browser
+ * cleared its storage, so the next check decides. A value that derives
+ * nothing answers false rather than throwing.
  */
 export async function phraseOwnsThisDevice(phrase: string, online = false): Promise<boolean> {
   const owner = await claimedOwner();
@@ -151,22 +121,14 @@ export async function phraseOwnsThisDevice(phrase: string, online = false): Prom
   // The phrase's own key, then this device's record of a phrase change, and
   // the server only when `online` and both said no: a device whose record
   // went missing still takes its current phrase.
-  // Spec: docs/internal/plans/phrase-change.md (4.6)
   return phraseSignsFor(phrase, owner, online);
 }
 
 /**
- * True when this tab may still write to (or wipe) the shared local
- * storage: either nothing has claimed it, or this account did.
- *
- * Every tab in this browser shares one Dexie database and one
- * localStorage. Once another tab authenticates a DIFFERENT account, this
- * tab is stale, and both of the things a stale tab would otherwise do
- * are destructive: its sign-out wipes the new account's notes, settings
- * and stored phrase (in a zero-knowledge app, deleting a phrase the user
- * never wrote down is permanent account loss), and its sync re-encrypts
- * whatever now sits in Dexie under THIS account's key and pushes it to
- * THIS account.
+ * True when this tab may still write to (or wipe) the shared local storage:
+ * nothing has claimed it, or this account did. A tab stale behind another
+ * account would wipe that account's notes and phrase (permanent loss if never
+ * written down) and push its data to this account under this key.
  */
 export function ownsLocalData(pubkey: string): boolean {
   try {
@@ -180,20 +142,10 @@ export function ownsLocalData(pubkey: string): boolean {
 }
 
 /**
- * Remove GoTrue's own session keys from both stores.
- *
- * Sign-out asks the auth library to drop the session, and the library can
- * decline: an expired access token whose refresh fails at the transport
- * layer returns that error before it reaches its own removal, so the session
- * survives on disk while the app reports a clean sign-out. A signed-out
- * device holding a live refresh token signs itself back in on the next boot,
- * which for a custodial account decrypts the vault with nobody typing
- * anything. So the removal runs here too, where nothing can decline it.
- *
- * Scoped to the `sb-` prefix on purpose. Everything else in these stores has
- * an owner that decides when it goes: the trust flag survives a sign-out by
- * design, and the owner marker is what tells the next sign-in whose data
- * this is.
+ * Remove GoTrue's session keys from every store. The library can leave the
+ * session on disk when a refresh fails, and a kept refresh token signs a
+ * custodial account back in on the next boot with nobody typing anything.
+ * Only `sb-` keys: the trust flag and owner marker have their own owners.
  */
 export function clearSupabaseAuthKeys(): void {
   for (const store of [localStorage, tabSecrets, sessionStorage]) {
@@ -209,12 +161,9 @@ export function clearSupabaseAuthKeys(): void {
 }
 
 /**
- * Account-scoped UI state that is neither secret nor synced, but is
- * derived from one account's content and must not follow the user into
- * the next account on this browser: the expanded-folder set (folder
- * UUIDs) and the milestone high-water marks (note-count thresholds the
- * previous account had crossed). Both keys are cleared by every wipe
- * path; they live here so the two paths cannot drift apart.
+ * Account-scoped UI state, neither secret nor synced, that must not follow
+ * the user into the next account on this browser. Every wipe path calls
+ * this, so the paths cannot drift apart.
  */
 export function clearAccountScopedUiState(): void {
   // When this account's last sync passes ran and which of its steps failed.
@@ -223,16 +172,10 @@ export function clearAccountScopedUiState(): void {
   clearSyncLog();
   clearSyncFaults();
   try {
-    // Two folder keys, because the tree switched from storing which folders
-    // are open to storing which are closed, and the retired one is still on
-    // disk wherever an old install wrote it.
     localStorage.removeItem('privacynotes.folderToggles'); // folderTreeState.ts
+    // Keys no build reads go too: an older install may still hold them.
     localStorage.removeItem('privacynotes.foldersExpanded'); // retired
-    // Legacy: milestone state moved to UserSettings.milestonesSeen (synced).
-    // Still cleared so a pre-move install does not leave it behind.
     localStorage.removeItem('privacynotes.milestonesSeen');
-    // A flag an earlier build set after the move to the app host. No build
-    // reads it now; an install that still carries it loses it here.
     localStorage.removeItem('privacynotes.movedFromApex');
     // When this account last verified its sync, and how many rows matched.
     localStorage.removeItem('privacynotes.verifyStamp'); // verifyStamp.ts
@@ -289,9 +232,8 @@ export function clearAccountScopedUiState(): void {
     // The dead man's switch record (the account id, whether it is armed,
     // when this device last asked), the logins memo (one entry per login,
     // card, SSH key and bookmark) and the stamp of the last blob reconcile.
-    // Each names the account, and the next pass rebuilds it
-    // (beta.privacynotes.app #214 item 1). The account id itself
-    // (PUBKEY_OWNER_KEY) and the sign-in log stay, on purpose.
+    // Each names the account, and the next pass rebuilds it. The account id
+    // itself (PUBKEY_OWNER_KEY) and the sign-in log stay, on purpose.
     localStorage.removeItem('privacynotes.dms'); // dms.ts STORAGE_KEY
     localStorage.removeItem('privacynotes.extensionLoginsCopy'); // extensionSync.ts FP_KEY
     localStorage.removeItem('privacynotes.blobReconcileTriedAt'); // imageGC.ts RECONCILE_TRIED_KEY
@@ -299,11 +241,14 @@ export function clearAccountScopedUiState(): void {
     // switch and layout, and name nothing of the account.
   } catch { /* ignore */ }
   try {
-    // What a lock's reload handed this tab: the open note, the times-only
-    // reminder plan, and any undismissed reminder id, all of this account.
+    // What a lock's reload handed this tab: the open note, its Zen and
+    // scroll share, the times-only reminder plan, any undismissed reminder
+    // id, and the pushes it cut off, all of this account.
     sessionStorage.removeItem(credentialKey('privacynotes.lockReopenNote')); // lockReloadKeys.ts REOPEN_NOTE_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockReopenView')); // lockReloadKeys.ts REOPEN_VIEW_KEY
     sessionStorage.removeItem(credentialKey('privacynotes.lockReminders')); // lockReloadKeys.ts LOCKED_REMINDERS_KEY
     sessionStorage.removeItem(credentialKey('privacynotes.lockShownReminder')); // lockReloadKeys.ts SHOWN_REMINDER_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockSentUploads')); // lockReloadKeys.ts SENT_UPLOADS_KEY
   } catch { /* ignore */ }
   // A crypto order names the account and the order, and its status answers
   // with the payment (cryptoCheckout.ts).
@@ -316,12 +261,10 @@ export function clearAccountScopedUiState(): void {
 }
 
 /**
- * The device switches one person turned on that must not pass to another
- * account signing in here (beta.privacynotes.app #214 items 5 and 6): the
- * place added to new notes, and Smart connections and the other plugins,
- * whose model loads, or downloads, at start for a Pro account. A sign-out
- * keeps them for the same person coming back; an account switch drops them
- * (wipePriorLocalData in auth.tsx).
+ * The device switches one person turned on that must not pass to another account
+ * signing in here: the place added to new notes, and the plugins, whose model loads
+ * or downloads at start. A sign-out keeps them for the same person coming back; an
+ * account switch drops them (wipePriorLocalData in authHandshake.ts).
  */
 export function clearPriorAccountChoices(): void {
   try {
@@ -337,22 +280,10 @@ export function clearPriorAccountChoices(): void {
 }
 
 /**
- * True if this browser holds account-scoped local state: a cached
- * settings blob, a PIN cache, a wrapped phrase, the stored session
- * phrase itself, or notes in Dexie. The pubkey-owner check treats a
- * null PUBKEY_OWNER_KEY as "unknown owner" rather than "no prior
- * account" when this is true - a null owner with data present is
- * exactly the state that let a prior account's settings blob (PIN
- * hash, wrapped phrase, folders) be adopted by the freshVault seed
- * and pushed under a new pubkey.
- *
- * The stored-phrase check is safe here because this function is only
- * consulted when the owner marker AND the db.kv owner mirror are both
- * absent (auth.tsx wipePrior): a signed-in install always carries the
- * marker, and "own data, lost marker" is answered by the mirror one
- * branch earlier - so a phrase that survives into this branch is a
- * prior account's leftover from a botched sign-out, and counting it
- * makes the unknown-owner wipe clean it instead of adopting around it.
+ * Account-scoped local state here makes a missing owner "unknown", not "none", or a
+ * prior account's PIN hash and wrapped phrase would be pushed under a new pubkey. The
+ * sign-in asks it only when marker and mirror are both gone (authHandshake.ts); there
+ * a stored phrase is a prior account's leftover, and counting it gets it wiped.
  */
 export async function hasLocalAccountState(): Promise<boolean> {
   if (!isDemoMode()) await signOutFinishSettled();
@@ -367,28 +298,17 @@ export async function hasLocalAccountState(): Promise<boolean> {
 }
 
 /**
- * True when signing in with this phrase would destroy what is on this
- * device: the phrase belongs to another account, and there is something
- * here to lose.
- *
- * Both halves matter. A device nobody has claimed answers false, so a
- * first sign-in is never questioned. So does a signed-out device with
- * nothing left on it, because a warning about an empty vault is how
- * people learn to click through warnings.
- *
- * One case the wipe covers and this does not: a device carrying data
- * that neither the marker nor its mirror can name, which the sign-in
- * clears under a legacy rule. Nothing there can say whose data it is,
- * so a dialog claiming another account holds this device would be a
- * sentence nobody can stand behind. The mirror bounds that case to one
- * boot per install predating it.
+ * True when signing in with this phrase would destroy what is here: it is
+ * another account's and there is something to lose. An empty device answers
+ * false, since empty warnings teach people to click through. Data no marker or
+ * mirror can name is wiped without this warning: nothing says whose it is.
  */
 export async function switchWouldWipe(phrase: string, online = true): Promise<boolean> {
   if (!isDemoMode()) await signOutFinishSettled();
   if (await phraseOwnsThisDevice(phrase)) return false;
   // A phrase of a changed account this device has no record of yet: the
   // server says which account it signs for, so the account this device
-  // holds never reads as another one. Spec: docs/internal/plans/phrase-change.md (4.6)
+  // holds never reads as another one.
   // Offline local-only creation passes online = false: a freshly generated
   // phrase cannot be a rotated signing key of a prior account.
   if (online) {
@@ -398,12 +318,9 @@ export async function switchWouldWipe(phrase: string, online = true): Promise<bo
   return hasLocalAccountState();
 }
 
-// Cached account flags for the local-first fast boot. Written on every
-// successful server-side registration, read on startup so a returning
-// trusted user can be marked authenticated (and see their local notes)
-// before any network round-trip completes. Keyed by pubkey so a phrase
-// swap never reuses another account's flags. Plain localStorage: the
-// flags are not secrets, and survival across reloads is the point.
+// Cached account flags for the fast boot, so a returning trusted user sees
+// their notes before any network round trip. Keyed by pubkey so a phrase
+// swap never reuses another account's flags. Not secrets.
 const ACCOUNT_FLAGS_KEY = 'privacynotes.accountFlags';
 
 type CachedAccountFlags = {
@@ -411,17 +328,10 @@ type CachedAccountFlags = {
   isPro: boolean;
   isEarlySupporter: boolean;
   /**
-   * Whether the server holds a copy of this user's phrase. Optional
-   * because flags written before this field existed lack it; absent
-   * reads as "unknown", which the callers treat as not-custodial.
-   *
-   * This is a boot-speed mirror, NOT the source of truth. The truth is
-   * the custodial_phrases row, mirrored into `app_metadata.custodial`
-   * on the JWT; `reconcileCustody` below corrects this cache from that
-   * claim shortly after sign-in. Cached because the fast-boot path
-   * renders before any network round trip, and hiding the "switch to
-   * self-custody" action from a custodial user until the network
-   * answers is the wrong way to be wrong.
+   * Whether the server holds a copy of this user's phrase; absent reads as
+   * not-custodial. A boot-speed mirror, not the truth: the custody
+   * reconciliation in authCustody.ts corrects it from the JWT's
+   * `app_metadata.custodial` claim after sign-in.
    */
   isCustodial?: boolean;
   /** ISO timestamp from pro_pubkeys.created_at; used to show the one-time 500 MB -> 1 GB upgrade banner only to existing Pro accounts. */
@@ -457,11 +367,9 @@ export function writeCachedAccountFlags(flags: CachedAccountFlags): void {
 }
 
 /**
- * The account whose phrase this device met as replaced (phrase change,
- * section 7), until the device adopts the new phrase or signs out. The
- * adoption drops the biometric record only while this names the account: the
- * record then wraps the replaced phrase. Not a secret. Demo-bucketed.
- * Spec: docs/internal/plans/phrase-change.md (6.5, section 7)
+ * The account whose phrase this device met as replaced, until it adopts the
+ * new phrase or signs out. The adoption drops the biometric record only while
+ * this names the account: the record then wraps the replaced phrase.
  */
 const REPLACED_ACCOUNT_KEY = credentialKey('privacynotes.replacedAccount');
 
@@ -499,15 +407,9 @@ export function clearCachedAccountFlags(): void {
 }
 
 /**
- * IndexedDB mirror of ACCOUNT_FLAGS_KEY (db.kv, key 'accountFlags').
- *
- * Both fast-boot gates - the owner marker and these flags - read
- * localStorage, and an eviction takes every key at once, so mirroring
- * one without the other buys nothing: the boot still falls through to
- * the network path with the notes sitting untouched in Dexie. Same
- * reasoning as the owner mirror above, same storage, same best-effort
- * write. These are not secrets; the pubkey scoping is what stops one
- * account reading another's.
+ * IndexedDB mirror of ACCOUNT_FLAGS_KEY. An eviction takes every
+ * localStorage key at once, so the owner marker's mirror alone buys nothing:
+ * the fast boot needs both. Pubkey scoping stops one account reading another's.
  */
 async function writeAccountFlagsMirror(flags: CachedAccountFlags): Promise<void> {
   try {
@@ -580,13 +482,10 @@ export function jwtPayloadCustodial(token: string): boolean | null {
   return typeof flag === 'boolean' ? flag : null;
 }
 
-// Throttle marker for the register-device edge function. Registration is
-// idempotent (the server just bumps last_seen_at for a known device) and
-// the heartbeat RPC keeps last_seen fresh anyway, so calling it on every
-// boot only adds 1-3 s of edge-function latency for zero information.
-// Skip it when this (pubkey, deviceId) pair registered successfully within
-// the last 24 h. A revoked device is still caught by the heartbeat on the
-// first sync; sign-out clears the marker so a fresh sign-in re-registers.
+// Throttle marker for register-device: registration is idempotent and the
+// heartbeat keeps last_seen fresh, so each boot would add 1-3 s for nothing.
+// Skipped for 24 h per (pubkey, deviceId). The heartbeat still catches a
+// revoked device; sign-out clears the marker so a fresh sign-in re-registers.
 const DEVICE_REGISTERED_KEY = 'privacynotes.deviceRegisteredAt';
 const REGISTER_THROTTLE_MS = 24 * 60 * 60 * 1000;
 
@@ -626,13 +525,10 @@ export function clearRegistrationMarker(): void {
 }
 
 /**
- * Called by sync when the server rejects writes with a row-level
- * security error: that means this session's pubkey link is broken
- * server-side, and fast-booting into it for up to 24 h would keep the
- * vault permanently unsyncable. Clearing the marker makes the next
- * boot run the full link-pubkey + register-device handshake (see the
- * needsLink condition in _authenticateWithPhrase), which repairs the
- * link without the user having to clear browser data.
+ * Called by sync on a row-level security error: the session's pubkey link is
+ * broken server-side. Clearing the marker makes the next boot run the full
+ * link-pubkey and register-device handshake, which repairs it; otherwise the
+ * vault stays unsyncable.
  */
 export function invalidateDeviceRegistration(): void {
   clearRegistrationMarker();
@@ -661,13 +557,10 @@ export function jwtPayloadPubkey(token: string): string | null {
 }
 
 /**
- * True when a stored session is another account's, so a phrase sign-in
- * must not reuse it: a pubkey claim that names a different vault, or a
- * provider login that names none. A provider login stays in storage
- * after its two-factor prompt is dismissed, and a link from it would
- * bind the typed vault to that provider account. A claimless phrase
- * session is this phrase's own unfinished link and stays usable.
- * tests/foreignSession.test.ts.
+ * True when a stored session is another account's, so a phrase sign-in must not
+ * reuse it: a pubkey claim for another vault, or a provider login (left in storage
+ * when its two-factor prompt is dismissed) whose link would bind the typed vault to
+ * that provider account. A claimless phrase session stays usable.
  */
 export function sessionBelongsElsewhere(
   session: { access_token: string; user?: { app_metadata?: { provider?: unknown } } },

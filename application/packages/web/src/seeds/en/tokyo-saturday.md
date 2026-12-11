@@ -9,9 +9,9 @@ journalDay: saturday
 trackers: {"mood":9,"emotions":["happy","energetic","grateful","focused"],"sleep":{"quality":"good","hours":7.5},"sleepScore":82,"activity":"intense","energy":9,"focus":7,"steps":28400,"caffeine":2,"water":7,"screenTime":2.1,"heartRate":64,"social":3,"medications":[{"medicationId":"00000000-0000-4000-b000-000000000001","status":"taken"}]}
 ---
 
-Out of the hotel at five. Two hours on a train, and the city was simply gone.
+![Mount Fuji with snow on the top, framed by cherry blossom.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Mount Fuji with snow on the top, framed by cherry blossom.](/onboarding/fuji.webp)
+Out of the hotel at five. Two hours on a train, and the city was simply gone.
 
 ```map
 35.3606, 138.7274

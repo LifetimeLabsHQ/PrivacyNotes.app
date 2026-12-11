@@ -11,21 +11,9 @@ export type TotpDeepLinkEvent =
   | { kind: 'error'; reason: Extract<TotpScanResult, { ok: false }>['reason'] };
 
 /**
- * Receive `otpauth://` URLs opened by the OS camera / QR scanner or another
- * app on native builds (iOS, Android, desktop).
- *
- * Security invariants:
- * - Mounted only inside the unlocked `NotesView`, so a locked or signed-out
- *   app never attaches a secret behind the lock screen. When the user
- *   unlocks, `launch: true` reads `getCurrent()` and delivers the pending link.
- * - NEVER writes the raw `otpauth://` URI (which carries the raw 2FA secret)
- *   to `sessionStorage`, `localStorage`, or logs. Replay deduplication for
- *   `launch`/`resume` holds only an in-memory SHA-256 hex digest of the last
- *   handled URL, cleared on unmount / sign-out.
- * - Holds an in-memory 5-minute TTL on any pending prompt so stale launches
- *   do not linger indefinitely.
- *
- * Spec: docs/internal/specs/totp-qr-scanning.md (section 4.5, 5)
+ * Receives `otpauth://` URLs the OS opens on native builds. Mounted only in
+ * the unlocked `NotesView`, so no secret is attached behind the lock. The raw
+ * URI (the 2FA secret) is never stored or logged; dedup holds a digest only.
  */
 export function useTotpDeepLinks(
   onEvent: (event: TotpDeepLinkEvent) => void,

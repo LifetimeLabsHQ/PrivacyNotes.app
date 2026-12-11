@@ -104,7 +104,6 @@ function renderIndentedInline(state: any, node: ProseMirrorNode): void {
  * is large (Relaxed), so one empty line came out as three. Any other block
  * gives one break. Only the screen changes: saved notes, copy and export use
  * the schema's renderHTML, which still writes `<p>`.
- * Spec: docs/contrib/gotchas.md (a keyboard's own Copy key)
  */
 const PHONE_PARAGRAPH_TAG = 'pn-p';
 const PHONE_OS = new Set(['Android', 'iPhone', 'iPad']);
@@ -346,7 +345,6 @@ export const TextWithMarkdown = Text.extend({
 export const HeadingWithMarkdown = Heading.extend({
   // TipTap's own Mod-Alt-1 to 6 stays; off Apple, Ctrl+Shift+1 to 6 is the
   // key that works where AltGr+digit types a character.
-  // Spec: docs/internal/specs/keyboard-shortcuts.md (decision D11)
   addKeyboardShortcuts() {
     const keys = { ...this.parent?.() };
     if (KEY_OS === 'pc') {

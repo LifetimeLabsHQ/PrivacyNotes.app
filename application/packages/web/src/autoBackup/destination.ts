@@ -1,19 +1,7 @@
 /**
- * Automatic backups, where the file goes. One interface over three kinds of
- * place:
- *
- *   - `native`: the desktop and phone apps. Rust holds the folder
- *     (backup_dest.rs); this side names a file and sends its bytes, never a
- *     path, so nothing here can write or delete outside the picked folder.
- *   - `folder`: a browser with `showDirectoryPicker`. The handle lives in
- *     its own IndexedDB database; the browser can take the write permission
- *     away between visits and gives it back only on a click.
- *   - `download`: every other browser. The app cannot write alone, so it
- *     asks when a backup is due and saves through `saveBlob`.
- *
- * Every placed file is read back and compared with the sealed bytes, except
- * a download, which the browser owns from the click on.
- * Spec: docs/internal/plans/auto-backup.md (section 7)
+ * Automatic backups, where the file goes: `native` (Rust holds the folder;
+ * this side sends a name and bytes, never a path), `folder` (a browser handle
+ * whose permission can lapse), `download`. All but a download are read back.
  */
 import { bytesToBase64 } from '@notes/shared';
 import { createKeyStore } from '../keyStore';
@@ -44,7 +32,7 @@ export interface Placed {
 
 /** A run that could not place its file, with a cause the UI can word. */
 export class DestinationError extends Error {
-  constructor(readonly cause: FailureCause) {
+  constructor(override readonly cause: FailureCause) {
     super(cause);
     this.name = 'DestinationError';
   }
@@ -62,7 +50,6 @@ export function isPhone(): boolean {
 
 // ── native ──────────────────────────────────────────────────────────
 
-// Spec: docs/internal/plans/auto-backup.md (section 7, 8 MB raw-IPC pieces)
 const CHUNK_BYTES = 8 * 1024 * 1024;
 
 const NATIVE_CAUSES: Record<string, FailureCause> = {

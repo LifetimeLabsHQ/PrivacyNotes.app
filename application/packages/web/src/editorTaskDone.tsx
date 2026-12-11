@@ -6,6 +6,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { useTranslation } from 'react-i18next';
 import { CheckCircle } from './icons';
 import { atomDeleteKeys } from './editorAtomKeys';
+import { redecorateTextblocks } from './changedRanges';
 import { OverflowTip } from './OverflowTip';
 import { Badge } from './ui';
 import { toLocalIso } from './intlFormat';
@@ -19,13 +20,10 @@ import {
 import { taskDoneDayLabel, taskDoneFullLabel } from './taskReminderText';
 
 /**
- * Inline TipTap atom node for the moment a checkbox was ticked off:
- * `:done[YYYY-MM-DD HH:MM]`.
- *
- * Sibling of `TaskReminderNode` and `TaskPriorityNode`. The task node view
- * (`editorTasks.ts`) writes it when a task is ticked and takes it off when it
- * is unticked, in the same transaction, so one undo reverts both. It renders
- * as a quiet "Done today" chip; the hover tip carries the full date and time.
+ * Inline atom for the moment a checkbox was ticked: `:done[YYYY-MM-DD HH:MM]`.
+ * The task node view (`editorTasks.ts`) writes it on tick and takes it off on
+ * untick, in the same transaction, so one undo reverts both. It renders as a
+ * quiet "Done today" chip; the hover tip carries the full date and time.
  */
 
 interface DoneParseState {
@@ -75,9 +73,9 @@ function TaskDoneChipView({ node }: ReactNodeViewProps) {
  * its text: a struck line otherwise runs on through that space up to the
  * chip. An inline-block takes no text decoration from its ancestors.
  */
-function gapDecorations(doc: ProseMirrorNode): DecorationSet {
+function gapsBetween(doc: ProseMirrorNode, from = 0, to = doc.content.size): Decoration[] {
   const found: Decoration[] = [];
-  doc.descendants((node, pos, parent) => {
+  doc.nodesBetween(from, to, (node, pos, parent) => {
     // A stamp lives only in a task's own line: other text is not walked.
     if (node.isTextblock) return parent?.type.name === 'taskItem';
     if (node.type.name !== 'taskDone') return !node.isInline;
@@ -86,7 +84,17 @@ function gapDecorations(doc: ProseMirrorNode): DecorationSet {
     }
     return false;
   });
-  return DecorationSet.create(doc, found);
+  return found;
+}
+
+function gapDecorations(doc: ProseMirrorNode): DecorationSet {
+  return DecorationSet.create(doc, gapsBetween(doc));
+}
+
+/** After a change only the text blocks it touched are read again: reading
+ * the whole note on every key is a walk per keystroke in a long note */
+function updateGaps(tr: Transaction, old: DecorationSet): DecorationSet {
+  return redecorateTextblocks(tr, old, (from, to) => gapsBetween(tr.doc, from, to)) ?? gapDecorations(tr.doc);
 }
 
 const gapKey = new PluginKey<DecorationSet>('pnTaskDoneGap');
@@ -137,7 +145,7 @@ export const TaskDoneNode = Node.create({
         key: gapKey,
         state: {
           init: (_, state) => gapDecorations(state.doc),
-          apply: (tr, old) => (tr.docChanged ? gapDecorations(tr.doc) : old),
+          apply: (tr, old) => (tr.docChanged ? updateGaps(tr, old) : old),
         },
         props: { decorations: (state) => gapKey.getState(state) },
       }),

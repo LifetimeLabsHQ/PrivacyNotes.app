@@ -51,10 +51,7 @@ const PAY_ROW = 'w-full grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-l
 
 /**
  * The Pro window: a lifetime pass. One window for every Pro gate, with no
- * line about the feature that opened it. The headline carries the price,
- * the stub carries what a subscription cannot claim, and each way to pay is
- * one click. On a phone it is a sheet at the bottom of the screen.
- * Spec: docs/internal/design/patterns/181-190.md section 189
+ * line about the feature that opened it. On a phone it is a bottom sheet.
  */
 export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLocalVault }: Props) {
   const { t } = useTranslation('billing');
@@ -77,7 +74,6 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
   const price = storePro ?? (nativeStore ? '…' : `$${isBetaPricing() ? EARLY_PRICE : PRO_PRICE}`);
   const earlyDaysLeft = (isBetaPricing() || nativeStore) ? earlyPriceDaysLeft() : null;
   // A second way to pay only where it exists: never in the demo or a store build.
-  // Spec: docs/internal/plans/crypto-payments.md (11b)
   const showCrypto = !demo && cryptoCheckoutOffered();
   // The card line names the methods Paddle shows; a store and the demo have their own.
   const showCardMethods = !demo && !nativeStore;
@@ -151,8 +147,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
   return (
     <div
       /* Stacked overlay, not the standard one: a Pro gate can sit inside
-         another modal, and the pitch is always the thing to read on top.
-         Spec: docs/internal/design/ui-patterns.md (z-index tier system) */
+         another modal, and the pitch is always the thing to read on top. */
       className="fixed inset-0 bg-black/40 dark:bg-black/40 flex items-end sm:items-center justify-center sm:p-6 z-[55]"
       onClick={onClose}
     >
@@ -283,7 +278,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
  *  zen preview behind the window and the theme builder's return after it. */
 export type UpgradeTrigger =
   | 'lock' | 'protect' | 'history' | 'devices' | 'graph' | 'zen' | 'theme' | 'storage'
-  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | 'templates' | 'persona' | null;
+  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | 'templates' | 'persona' | 'leakCheck' | null;
 
 // The Pro mark lives in proMark.tsx, a leaf the UI parts import without this
 // window and its billing code.

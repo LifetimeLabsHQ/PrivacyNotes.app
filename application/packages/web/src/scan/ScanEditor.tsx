@@ -11,19 +11,16 @@ import { jpegToPdf } from './pagePdf';
 import type { ScanReply, ScanRequest } from './scanWorker';
 
 /**
- * Scan a page (free, D14): the photo with the found corners to drag, then
- * the flat page with "Clean up" and the choice of a picture or a one-page
- * PDF. The original photo is never stored; only the result goes through the
- * normal save doors. OCR, when it runs, reads the warped page, never the
- * cleaned one.
- * Spec: docs/internal/plans/plugins.md (section 6.3), docs/internal/specs/plugins-scan.md (section 5)
+ * Scan a page: the photo with the found corners to drag, then the flat page
+ * with "Clean up" and the choice of a picture or a one-page PDF. The original
+ * photo is never stored. OCR reads the warped page, never the cleaned one.
  */
 
-/** The photo is decoded at most this long on its long edge: the page comes out at 2048 at most. Spec: docs/internal/specs/plugins-scan.md (section 2) */
+/** The photo is decoded at most this long on its long edge: the page comes out at 2048 at most. */
 const DECODE_PX = 3000;
-/** The page snaps to A4 or Letter only when it covers at least this share of the photo. Spec: docs/internal/plans/plugins.md (section 6.3) */
+/** The page snaps to A4 or Letter only when it covers at least this share of the photo. */
 const SNAP_COVER = 0.5;
-/** The loupe on touch: its size in CSS pixels and how much it magnifies. Spec: docs/internal/specs/plugins-scan.md (section 5) */
+/** The loupe on touch: its size in CSS pixels and how much it magnifies. */
 const LOUPE_PX = 110;
 const LOUPE_ZOOM = 2.5;
 const CLEAN_KEY = 'privacynotes.scan.cleanUp';
@@ -271,9 +268,8 @@ function ResultScreen({ page, clean, onClean, withTextOffer, withText, onWithTex
 /**
  * The photo with the quad: four corner handles and a handle on each side
  * that moves that side in parallel. A handle follows the pointer's movement,
- * not its position, so a finger never hides the point; on touch a loupe
- * shows the photo under it. Arrow keys move the focused handle 1 px (Shift
- * 10 px), Enter uses the page. A quad that is not convex draws red.
+ * not its position, so a finger never hides the point; on touch a loupe shows
+ * the photo under it. Arrows move the focused handle 1 px (Shift 10 px).
  */
 function CornerEditor({ photo, quad, onChange, onEnter }: {
   photo: { w: number; h: number; url: string; bitmap: ImageBitmap };

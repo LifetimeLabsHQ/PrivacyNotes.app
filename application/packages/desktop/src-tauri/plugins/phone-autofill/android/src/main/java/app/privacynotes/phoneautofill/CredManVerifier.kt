@@ -15,18 +15,13 @@ data class VerifiedCallerOrigin(
 
 /**
  * Pure JVM-testable origin, RP ID, and PRF gating helpers for Android
- * Credential Manager (`PasskeyActivity`).
- *
- * Security invariants:
+ * Credential Manager (`PasskeyActivity`). Security invariants:
  * - Browser origins are trusted ONLY when returned by `CallingAppInfo.getOrigin(...)`
- *   using Google's official `fido2_privileged_google.json` allowlist, and must be
- *   `https://` (or `http://localhost`) with `rpId` matching the host or a parent domain
- *   (never an IP or public suffix).
- * - Native APK callers use `android:apk-key-hash:<b64url(sha256(cert))>` computed
- *   directly from `request.callingAppInfo.signingInfo` (single signer only).
- * - WebAuthn `extensions.prf` is ALWAYS refused for `android:apk-key-hash:` callers
- *   (Trap 9 / decision D10).
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3, trap 9)
+ *   using Google's `fido2_privileged_google.json` allowlist, and must be `https://`
+ *   (or `http://localhost`) with `rpId` the host or a parent domain (never an IP or public suffix).
+ * - Native APK callers use `android:apk-key-hash:<b64url(sha256(cert))>` computed from
+ *   `request.callingAppInfo.signingInfo` (single signer only).
+ * - WebAuthn `extensions.prf` is ALWAYS refused for `android:apk-key-hash:` callers.
  */
 sealed class OriginResolution {
     data class Browser(val origin: String, val host: String) : OriginResolution()

@@ -39,8 +39,7 @@ export function useTagActions({
   activeNotes: LocalNote[];
   /** Every live item, whatever the space, a shut section's items included. */
   liveNotes: LocalNote[];
-  /** The open space while Spaces is on: every tag write stays inside it.
-   *  Spec: docs/internal/specs/spaces.md (section 8) */
+  /** The open space while Spaces is on: every tag write stays inside it. */
   inScope: ((note: LocalNote) => boolean) | undefined;
   /** Whether a note is behind a closed PIN gate; locked bodies are never read. */
   isNoteLocked: (note: LocalNote) => boolean;

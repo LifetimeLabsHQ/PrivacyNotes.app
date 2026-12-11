@@ -10,29 +10,10 @@ import type { CalloutType } from '../calloutKeywords';
 import { INLINE_ICON_RE, inlineIconId } from '../editorIconSyntax';
 
 /**
- * Math rendering for exports, the burn viewer and print.
- *
- * The editor stores math as `$..$` / `$$..$$` LaTeX, and this renderer had
- * no case for either, so every formula exported as its literal source - the
- * same class of bug underline and alignment once had, missed then because
- * math had shipped as a node type rather than a mark.
- *
- * KaTeX is asked for MATHML rather than its usual HTML. That output needs no
- * stylesheet and no fonts, which is the whole reason it works here: an
- * exported .html is a standalone file opened from disk with no external
- * calls, and embedding KaTeX's CSS plus its woff2 faces would add a quarter
- * of a megabyte to every export. Browsers render MathML natively, print
- * included.
- *
- * The import is DYNAMIC and only happens for markdown that actually contains
- * a `$`. KaTeX is ~82 KB gz and today lives only in the editor chunk; a
- * static import here would put it in the burn viewer's chunk too, which is
- * the one page a stranger loads from a link. See docs/contrib/bundle-size.md.
- *
- * Callers await prepareMath(body) before renderMarkdown(body). Skipping that
- * is not fatal: renderTex returns null and the formula falls back to the
- * literal source it printed before, which is why the loader can stay off the
- * synchronous render path.
+ * KaTeX is asked for MATHML: no stylesheet or fonts, so an exported .html stays
+ * standalone. The import is DYNAMIC and only for markdown with a `$`, keeping
+ * KaTeX out of the burn viewer's chunk. Callers
+ * await prepareMath(body) first, or renderTex returns null and the source prints.
  */
 type KatexRender = (tex: string, options: Record<string, unknown>) => string;
 export let katexRender: KatexRender | null = null;
@@ -55,14 +36,10 @@ export function renderTex(tex: string, display: boolean): string | null {
 }
 
 /**
- * Syntax highlighting for fenced code, the same shape as the KaTeX loader
- * above: a DYNAMIC import behind a prepare call, because a highlighter has
- * no business in the burn viewer's chunk for notes without code - and the
- * import goes through markdownHighlight.ts rather than the 'lowlight'
- * package directly, because a dynamic namespace import keeps every grammar
- * alive (the module header there has the full story). Skipping
- * prepareRender degrades to the plain uncolored block this renderer always
- * produced.
+ * Syntax highlighting for fenced code, loaded like KaTeX above: a DYNAMIC import
+ * behind a prepare call, through markdownHighlight.ts rather than 'lowlight',
+ * because a dynamic namespace import keeps every grammar alive. Without
+ * prepareRender the block stays plain.
  */
 let highlightCode: ((code: string, lang: string) => string | null) | null = null;
 export let codeLangLabel: ((lang: string | null | undefined) => string | null) | null = null;

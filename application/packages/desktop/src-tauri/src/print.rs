@@ -1,36 +1,9 @@
-//! Native print for the Apple webviews: macOS and iOS.
-//!
-//! WKWebView does not implement JavaScript's `window.print()`. The call returns
-//! without opening anything and without an error, so the hidden-iframe print
-//! path in `packages/web/src/export.ts` silently does nothing in the macOS and
-//! iOS apps - while working in every browser and in the Windows build, whose
-//! WebView2 does implement it.
-//!
-//! A webview also cannot print a frame inside itself, so the note document is
-//! loaded into a throwaway WKWebView of our own and handed to the OS print UI:
-//! `NSPrintOperation` on macOS, `UIPrintInteractionController` on iOS. Both take
-//! the document exactly as `export.ts` built it - same markup, same `@media
-//! print` CSS, same inlined images - so a printed note looks the same on every
-//! platform.
-//!
-//! Bound with raw `msg_send!` like `biometric.rs`, so no new package enters
-//! Cargo.lock: WebKit, AppKit and UIKit are all linked already by tao/wry.
-//!
-//! The throwaway webview is parented at the bottom of the app's own view
-//! hierarchy rather than left detached. WebKit throttles a web view that belongs
-//! to no window, and the print path needs a laid-out document; the app's opaque
-//! root view covers it, so it is never visible. It is torn down as soon as the
-//! print UI is finished with it, which on both platforms means a completion
-//! callback: `printOperationDidRun:success:contextInfo:` on macOS, the print
-//! controller's completion block on iOS.
-//!
-//! Both platforms therefore run the print UI asynchronously, and on macOS that
-//! is a correctness requirement rather than a style. A WKWebView draws its pages
-//! from replies sent by the web content process, so a call that blocks the main
-//! thread until the user is done never receives them and every page comes out
-//! empty - while the panel's own preview, drawn before the thread is blocked,
-//! shows the document in full. `runOperationModalForWindow:` keeps the main
-//! thread running, which is what puts ink on the page.
+//! Native print for macOS and iOS, bound with `msg_send!` so no package enters
+//! Cargo.lock. WKWebView's `window.print()` silently does nothing, so the iframe
+//! path in `export.ts` fails there. The note is loaded into a throwaway WKWebView
+//! under the app's root view (WebKit throttles a windowless one) and torn down in
+//! the print UI's completion callback. On macOS the UI must not block the main
+//! thread: pages come from content-process replies, so a blocked one prints empty.
 
 use crate::PrintPageNumbers;
 use block2::RcBlock;
@@ -191,6 +164,7 @@ pub fn print(
         attach(&webview);
 
         let html = NSString::from_str(&html);
+        // SAFETY: Runs on the main thread; webview is a live WKWebView, html is a live NSString, and null baseURL is valid.
         unsafe {
             let _: () = msg_send![
                 &*webview,
@@ -207,6 +181,7 @@ pub fn print(
 /// behind lays nothing out, and an unlaid document prints blank pages.
 fn build_webview() -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"WKWebView")?;
+    // SAFETY: Runs on the main thread; WKWebView new and setFrame: are public WebKit APIs.
     unsafe {
         let webview: Retained<AnyObject> = msg_send![class, new];
         let frame = NSRect::new(
@@ -235,6 +210,7 @@ fn print_when_loaded(
     let ticks_left = Cell::new(POLL_TICKS);
 
     let tick = RcBlock::new(move |timer: *mut AnyObject| {
+        // SAFETY: Runs on the main thread inside NSTimer callback; webview is a live retained WKWebView.
         let loading: Bool = unsafe { msg_send![&*webview, isLoading] };
         if loading.as_bool() && ticks_left.get() > 0 {
             ticks_left.set(ticks_left.get() - 1);
@@ -247,12 +223,14 @@ fn print_when_loaded(
         let webview = webview.clone();
         let job_name = job_name.clone();
         let page_numbers = page_numbers.clone();
+        // SAFETY: timer is the live NSTimer passed to its own callback; captured values were cloned onto the stack first.
         unsafe {
             let _: () = msg_send![timer, invalidate];
         }
         present(webview, &job_name, page_numbers, page_bg);
     });
 
+    // SAFETY: Runs on the main thread; NSTimer copies tick and holds it until invalidate.
     unsafe {
         let _: Retained<AnyObject> = msg_send![
             class,
@@ -269,6 +247,7 @@ fn attach(webview: &AnyObject) {
     let Some(host) = host_view() else {
         return;
     };
+    // SAFETY: Runs on the main thread; host and webview are live NSView/UIView instances.
     unsafe {
         #[cfg(target_os = "macos")]
         {
@@ -293,6 +272,7 @@ fn attach(webview: &AnyObject) {
 #[cfg(target_os = "macos")]
 fn host_view() -> Option<Retained<AnyObject>> {
     let window = host_window()?;
+    // SAFETY: Runs on the main thread; window is a live NSWindow and Retained::retain handles null.
     unsafe {
         let view: *mut AnyObject = msg_send![&*window, contentView];
         Retained::retain(view)
@@ -303,6 +283,7 @@ fn host_view() -> Option<Retained<AnyObject>> {
 #[cfg(target_os = "macos")]
 fn host_window() -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"NSApplication")?;
+    // SAFETY: Runs on the main thread; NSApplication.sharedApplication, keyWindow, and mainWindow are public AppKit APIs.
     unsafe {
         let app: Retained<AnyObject> = msg_send![class, sharedApplication];
         let mut window: *mut AnyObject = msg_send![&*app, keyWindow];
@@ -316,6 +297,7 @@ fn host_window() -> Option<Retained<AnyObject>> {
 #[cfg(target_os = "ios")]
 fn host_view() -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"UIApplication")?;
+    // SAFETY: Runs on the main thread; UIApplication.sharedApplication, keyWindow, and windows are public UIKit APIs.
     unsafe {
         let app: Retained<AnyObject> = msg_send![class, sharedApplication];
         let mut window: *mut AnyObject = msg_send![&*app, keyWindow];
@@ -338,6 +320,7 @@ struct PrintRange {
 }
 
 #[cfg(target_os = "macos")]
+// SAFETY: PrintRange is #[repr(C)] with two usize fields, matching Objective-C _NSRange on 64-bit macOS.
 unsafe impl Encode for PrintRange {
     const ENCODING: Encoding = Encoding::Struct("_NSRange", &[usize::ENCODING, usize::ENCODING]);
 }
@@ -372,6 +355,7 @@ unsafe fn fill_macos_rect(rect: NSRect, rgb: (f64, f64, f64)) {
 #[cfg(target_os = "macos")]
 extern "C" fn begin_page_in_rect(this: &AnyObject, cmd: Sel, rect: NSRect, placement: NSPoint) {
     if let Some(orig) = ORIG_MACOS_BEGIN_PAGE.get() {
+        // SAFETY: orig is the saved superclass IMP for beginPageInRect:atPlacement: with matching ABI and receiver.
         unsafe { orig(this, cmd, rect, placement); }
     }
     // Paint the full content clip rect BEFORE WebKit renders the page so
@@ -382,6 +366,7 @@ extern "C" fn begin_page_in_rect(this: &AnyObject, cmd: Sel, rect: NSRect, place
             NSPoint::new(rect.origin.x - bleed, rect.origin.y - bleed),
             NSSize::new(rect.size.width + bleed * 2.0, rect.size.height + bleed * 2.0),
         );
+        // SAFETY: Runs inside AppKit's locked drawing context for beginPageInRect:atPlacement:.
         unsafe { fill_macos_rect(padded, bg); }
     }
 }
@@ -417,12 +402,14 @@ extern "C" fn draw_page_border(_this: &AnyObject, _cmd: Sel, border_size: NSSize
     let pn = active_page_numbers();
     if pn.is_some() {
         if let Some(bg) = active_page_bg() {
+            // SAFETY: Runs inside AppKit's locked drawing context for drawPageBorderWithSize:.
             unsafe { fill_macos_margin_strips(border_size, bg); }
         }
     }
     let Some(pn) = pn else {
         return;
     };
+    // SAFETY: Runs inside drawPageBorderWithSize: with an active AppKit drawing context; currentOperation is checked non-null.
     unsafe {
         let Some(op_class) = AnyClass::get(c"NSPrintOperation") else {
             return;
@@ -492,6 +479,7 @@ fn present(
         eprintln!("print: the app has no window to hang the print sheet on");
         return;
     };
+    // SAFETY: Runs on the main thread; webview and window are live, and PrintDone is retained in PENDING until didRun.
     unsafe {
         // printOperationWithPrintInfo: is macOS 11+. Below that there is no
         // supported way to print a WKWebView, and nothing to fall back to.
@@ -547,7 +535,9 @@ fn present(
 /// and the app's own if parenting found nowhere to put it.
 #[cfg(target_os = "macos")]
 fn print_window(webview: &AnyObject) -> Option<Retained<AnyObject>> {
+    // SAFETY: Runs on the main thread; webview is a live WKWebView and window returns a nullable NSWindow pointer.
     let attached: *mut AnyObject = unsafe { msg_send![webview, window] };
+    // SAFETY: attached is either null or a live NSWindow returned by webview; Retained::retain handles null.
     unsafe { Retained::retain(attached) }.or_else(host_window)
 }
 
@@ -558,13 +548,11 @@ objc2::define_class!(
     #[unsafe(super(objc2_foundation::NSObject))]
     #[ivars = Mutex<Option<Retained<AnyObject>>>]
     /// Unparents the throwaway webview once the print UI is finished with it.
-    ///
-    /// AppKit does not retain a `didRunSelector` target, so every instance is
-    /// held in `PENDING` until its callback has run. It is not dropped inside
-    /// its own callback: that would free the object mid-method. The next print
-    /// sweeps the finished ones instead, so at most one spent instance is alive
-    /// at a time, and it holds nothing but itself - the note's rendered copy is
-    /// released the moment the callback takes it out.
+    /// AppKit does not retain a `didRunSelector` target, so each instance is held
+    /// in `PENDING` until its callback has run. Dropping it inside its own
+    /// callback would free the object mid-method, so the next print sweeps the
+    /// finished ones: at most one spent instance lives, holding nothing, as the
+    /// note's rendered copy is released when the callback takes it out.
     struct PrintDone;
 
     impl PrintDone {
@@ -583,6 +571,7 @@ objc2::define_class!(
                 .unwrap_or_else(|e| e.into_inner())
                 .take();
             if let Some(webview) = webview {
+                // SAFETY: webview is a live retained WKWebView and performSelectorOnMainThread: schedules removeFromSuperview safely.
                 unsafe {
                     // didRun may fire on AppKit's background printing thread;
                     // detach the view on the main thread where AppKit expects it.
@@ -602,6 +591,7 @@ objc2::define_class!(
 impl PrintDone {
     fn new(webview: Retained<AnyObject>) -> Retained<Self> {
         let this = Self::alloc().set_ivars(Mutex::new(Some(webview)));
+        // SAFETY: this is freshly allocated with initialized ivars; super init follows NSObject's designated initializer.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -639,6 +629,7 @@ struct IosEdgeInsets {
 }
 
 #[cfg(target_os = "ios")]
+// SAFETY: IosEdgeInsets is #[repr(C)] with four f64 fields, matching Objective-C UIEdgeInsets on 64-bit iOS.
 unsafe impl Encode for IosEdgeInsets {
     const ENCODING: Encoding = Encoding::Struct("UIEdgeInsets", &[f64::ENCODING; 4]);
 }
@@ -657,6 +648,7 @@ extern "C" fn draw_ios_page(this: &AnyObject, cmd: Sel, page_index: isize, print
     // Fill the full paper rect BEFORE UIPrintPageRenderer draws WebKit content
     // and the footer so margins and half-empty trailing pages are seamlessly tinted.
     if let Some(rgb) = active_page_bg() {
+        // SAFETY: Runs inside UIKit's active graphics context for drawPageAtIndex:inRect: with a live UIPrintPageRenderer receiver.
         unsafe {
             if let (Some(color_class), Some(path_class)) =
                 (AnyClass::get(c"UIColor"), AnyClass::get(c"UIBezierPath"))
@@ -676,6 +668,7 @@ extern "C" fn draw_ios_page(this: &AnyObject, cmd: Sel, page_index: isize, print
         }
     }
     if let Some(orig) = ORIG_IOS_DRAW_PAGE.get() {
+        // SAFETY: orig is the saved superclass IMP for drawPageAtIndex:inRect: with matching ABI and receiver.
         unsafe { orig(this, cmd, page_index, printable_rect); }
     }
 }
@@ -685,6 +678,7 @@ extern "C" fn draw_ios_footer(this: &AnyObject, _cmd: Sel, page_index: isize, fo
     let Some(pn) = active_page_numbers() else {
         return;
     };
+    // SAFETY: Runs inside UIKit's active graphics context for drawFooterForPageAtIndex:inRect: with a live renderer receiver.
     unsafe {
         let total: isize = msg_send![this, numberOfPages];
         let label = NSString::from_str(&format_page_label(&pn, page_index + 1, total));
@@ -753,6 +747,7 @@ fn present(
     page_numbers: Option<PrintPageNumbers>,
     page_bg: Option<(f64, f64, f64)>,
 ) {
+    // SAFETY: Runs on the main thread; webview is retained inside done until the print sheet completes.
     unsafe {
         let Some(class) = AnyClass::get(c"UIPrintInteractionController") else {
             return;
@@ -833,6 +828,7 @@ fn is_pad() -> bool {
     let Some(class) = AnyClass::get(c"UIDevice") else {
         return false;
     };
+    // SAFETY: UIDevice.currentDevice and userInterfaceIdiom are public UIKit APIs called on the main thread.
     unsafe {
         let device: Retained<AnyObject> = msg_send![class, currentDevice];
         let idiom: isize = msg_send![&*device, userInterfaceIdiom];

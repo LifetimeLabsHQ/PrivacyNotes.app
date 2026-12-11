@@ -44,6 +44,10 @@
 "configTitle" = "Preenchimento automático do PrivacyNotes";
 "configBody" = "Gerencie o Preenchimento automático no celular, a biometria e as sugestões no teclado em PrivacyNotes > Configurações > Preenchimento automático no celular.";
 "biometricPromptReason" = "Desbloqueie o PrivacyNotes para preencher suas credenciais";
+"cxpExportAccountSub" = "Logins e passkeys salvos";
+"cxpExportTitle" = "Exportar para {{app}}?";
+"cxpExportBody" = "Desbloqueie o PrivacyNotes para enviar seus logins e passkeys salvos para {{app}} ({{packageName}}).";
+"cxpExportAction" = "Desbloquear e exportar";
 "title" = "PrivacyNotes";
 "cancel" = "Cancelar";
 "done" = "Concluído";

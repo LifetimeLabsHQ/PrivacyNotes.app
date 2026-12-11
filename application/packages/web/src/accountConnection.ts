@@ -27,7 +27,7 @@ function base64Url(bytes: Uint8Array): string {
 
 /** This proof flow has no SDK client, session write, or persistent verifier.
  * An interrupted native process leaves the old account intact and costs one
- * retry. tests/accountConnection.test.ts exercises both callback transports. */
+ * retry. A test exercises both callback transports. */
 export function beginAccountConnection(provider: ConnectedAccountProvider, options: {
   signal: AbortSignal;
   /** Capture and check the actor before opening a provider page. The blank

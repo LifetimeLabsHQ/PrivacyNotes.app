@@ -16,6 +16,7 @@ import { isDemoMode } from '../demo';
 import { isNeverSyncedPausedVault, useLocalTruthOnly } from '../localOnly';
 import { useSyncPaused } from '../syncPause';
 import { HelpChip } from '../HelpChip';
+import { useRevealOnKeyboard } from '../useKeyboardOpen';
 import {
   holdPinSurface,
   cachedPinCredential,
@@ -60,13 +61,9 @@ import { DeviceOnlyTip, SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { loadLocalSettings, saveCredential, takePinChangeLost, type UserSettings } from '../userSettings';
 
 /**
- * PIN tab - set, change, or remove the account's secret inline, a 4-digit PIN
- * or a longer passcode, switch between the two, and pick how long an unlock
- * lasts. That window covers the phrase view and PIN-protected notes; it is
- * set in the Lock tab beside the app lock's own (#662), and this tab points
- * there. A switch is a change: the
- * current secret first, then the new hash and wrap in one write.
- * Spec: docs/internal/plans/app-lock-passcode.md
+ * PIN tab: set, change or remove the account's 4-digit PIN or passcode. A
+ * switch of kind is a change: the current secret first, then the new hash
+ * and wrap in one write. The unlock window it times is set in the Lock tab.
  */
 export function PinTab({
   phrase,
@@ -109,10 +106,9 @@ export function PinTab({
   // new-secret step sets.
   const [existingKind, setExistingKind] = useState<SecretKind>(() => (pinIsPasscode() ? 'passcode' : 'pin'));
   // A first secret defaults to a passcode where the OS keeps no device key
-  // (the web, a shell without one): C2 seals the PIN wrap under that key, and
-  // where it cannot, a copy of the storage gives a 4-digit PIN up to an
-  // offline search in minutes.
-  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5, C1 (b))
+  // (the web, a shell without one): the PIN wrap is sealed under that key, and
+  // without it a copy of the storage gives a 4-digit PIN up to an offline
+  // search in minutes.
   const [defaultKind, setDefaultKind] = useState<SecretKind>(() => (inNativeShell() ? 'pin' : 'passcode'));
   const [newKind, setNewKind] = useState<SecretKind>(() =>
     pinIsPasscode() || (!hasPin() && !inNativeShell()) ? 'passcode' : 'pin');
@@ -122,7 +118,7 @@ export function PinTab({
   defaultKindRef.current = defaultKind;
   const [oldPinVerified, setOldPinVerified] = useState(false);
   // The phrase route out of a forgotten PIN, and the line that says it
-  // worked. Spec: docs/internal/specs/pin-recovery.md
+  // worked.
   const [recovering, setRecovering] = useState(false);
   // The kind that was cleared, for the line that says it worked.
   const [recovered, setRecovered] = useState<SecretKind | null>(null);
@@ -196,7 +192,6 @@ export function PinTab({
     if (seenCredential.current === credential) return;
     seenCredential.current = credential;
     followAccount();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [credential]);
 
   // The biometric line below reads storage while it renders; a change another
@@ -211,7 +206,6 @@ export function PinTab({
   // While biometric unlock on this device is a presence gate, its wrap key
   // sits beside the wrap it opens, so it is the weaker door and a longer
   // secret here does not raise the cost of a stolen copy of the storage.
-  // Spec: docs/internal/plans/biometric-key-binding.md (part C)
   const biometricWeaker = hasBiometricCredential() && !isBiometricKeyBound();
   // The wrap failed on this browser and the phrase sits as plain text; the
   // app lock is what takes it out of storage.
@@ -318,7 +312,7 @@ export function PinTab({
       }
       // Built in memory, nothing written yet. The wrap follows the hash
       // (pinChangeNeedsWrap), on every device, so the account's wrap follows
-      // the new PIN. Pinned by tests/pinChange.test.ts.
+      // the new PIN.
       const hashed = await hashPin(pinVal);
       const updated: UserSettings = { ...userSettings, ...hashed };
       // Asked of the cache as well, after the hash derived: it knows of a lock
@@ -343,13 +337,11 @@ export function PinTab({
       }
       // Whether the lock is on now, which the strip below follows.
       const now = loadLocalSettings();
-      // This device's copies go in first, each read back and each with a
-      // put-back: the hash every gate here checks, and on a trusted device the
-      // new wrap (an untrusted one keeps no copy). A refused one says so and
-      // leaves everything as it was. A device whose lock is off and whose
-      // phrase is at rest keeps no lock copy (`keepsLocalPinWrap`): the new
-      // wrap goes to the account only, and the next settings pass takes the
-      // old copy off once the phrase reads back.
+      // This device's copies go in first, each read back with a put-back: the
+      // hash every gate checks and, on a trusted device only, the new wrap. A
+      // refused one leaves everything as it was. A device whose lock is off and
+      // whose phrase is at rest keeps no lock copy (`keepsLocalPinWrap`): the
+      // new wrap goes to the account only.
       const putBackHash = stagePinHash(hashed);
       if (!putBackHash) {
         setError(t('pinTab.changeNotSaved'));
@@ -367,7 +359,7 @@ export function PinTab({
       }
       // The settings save is the commit, read back whole: until it lands the
       // old secret stays in force everywhere, its hash, its wrap and the
-      // phrase at rest. Pinned by tests/pinTabWrites.test.ts.
+      // phrase at rest.
       if (!saveCredential(updated, userSettings, onSettingsChange, replacing)) {
         putBackWrap?.();
         putBackHash();
@@ -398,12 +390,10 @@ export function PinTab({
       } else {
         setDuressClearedNotice(null);
       }
-      // Mark unlocked so the user isn't immediately re-prompted for
-      // the PIN they just created. Keep the tab open (with `proved` pointing
-      // at the saved hash) so the persistent active summary card shows and the
-      // user can set up a duress secret right away without re-entering the
-      // secret they just created. Leaving the tab still re-locks it, and
-      // RemovePinDialog still requires fresh re-entry (gap #26).
+      // Mark unlocked and keep the tab open (`proved` points at the saved
+      // hash), so the user can set up a duress secret without re-entering the
+      // secret just created. Leaving the tab re-locks it, and RemovePinDialog
+      // still asks for the secret afresh.
       markPinUnlocked();
       proved.current = { pinSalt: updated.pinSalt, pinHash: updated.pinHash };
       setPinExists(true);
@@ -424,13 +414,11 @@ export function PinTab({
   /** `checked` is the cached hash the remove dialog proved the secret against. */
   async function doRemovePin(checked: PinCredential) {
     const stamp = credentialStamp(checked);
-    // The same clear the phrase route performs, so the two cannot drift.
-    // App lock is left alone: it is a synced setting and an enrolled
-    // fingerprint is not, so removing a PIN here used to switch off a lock
-    // another device could still open. clearPin carries the reasoning, and
-    // answers null, having removed nothing, when the wrap is this device's
-    // last door and the phrase did not read back at rest, or when another tab
-    // replaced the secret meanwhile, which takes nothing off and says nothing.
+    // The same clear the phrase route performs, so the two cannot drift. App
+    // lock is left alone: it is synced, and another device's fingerprint can
+    // still open it. clearPin answers null, having removed nothing, when the
+    // wrap is this device's last door and the phrase did not read back at
+    // rest, or when another tab replaced the secret meanwhile.
     const cleared = await clearPin(userSettings, phrase, () => pinCredentialStamp() === stamp);
     if (!cleared) {
       if (pinCredentialStamp() === stamp) setError(t('appLock.phraseNotSaved'));
@@ -716,8 +704,7 @@ export function PinTab({
       )}
 
       {/* The window itself lives in the Lock tab, beside the app lock's, so
-          the two read as different things (#662). This line keeps the old
-          place from being a dead end. */}
+          the two read as different things. This line points there. */}
       <p className={`${SETTINGS_HELP} pt-3 border-t border-divider leading-relaxed flex items-start gap-1.5`}>
         <Timer className="text-accent shrink-0 mt-0.5" aria-hidden="true" />
         <span>
@@ -755,11 +742,9 @@ export function PinTab({
 }
 
 /**
- * Removal-of-PIN gate: requires fresh re-entry of the current PIN
- * regardless of whether a prior `oldPinVerified` flag is still set
- * earlier in the session. Without this gate, a casual passerby who
- * watched one PIN entry could remove protection in two clicks. See
- * gap #26.
+ * Removal-of-PIN gate: asks for the current PIN afresh even when
+ * `oldPinVerified` is still set, or a passerby who watched one PIN entry
+ * could remove protection in two clicks.
  */
 function RemovePinDialog({
   kind,
@@ -875,11 +860,6 @@ function RemovePinDialog({
   );
 }
 
-/**
- * The new passcode, its confirmation and the live rule checks. The set button
- * below stays disabled until both rules pass and the two fields match; the
- * field never submits itself at a length.
- */
 /** The new and the confirm field side by side once the tab is wide enough for
  *  both rows of PIN boxes, stacked below that. */
 const NEW_SECRET_FIELDS = 'grid grid-cols-1 @md:grid-cols-2 items-start gap-x-6 gap-y-3';
@@ -952,6 +932,11 @@ function PinPairFields({
   );
 }
 
+/**
+ * The new passcode, its confirmation and the live rule checks. The set button
+ * below stays disabled until both rules pass and the two fields match; the
+ * field never submits itself at a length.
+ */
 function NewPasscodeFields({
   value,
   confirm,
@@ -1026,13 +1011,9 @@ function NewPasscodeFields({
 }
 
 /**
- * The choice between the two kinds of secret, as two tiles that compare them
- * row by row. The one real difference is what a person who gets past the
- * device's screen lock can do with the stored hash: try all 10,000 PINs, or
- * face a passcode's length and alphabet. That difference exists only while
- * the app lock is on: with it off, the app opens without asking for either
- * secret, so the row then reads the same in both tiles. CompareTiles draws
- * the native radios and keeps each row level across both tiles.
+ * Two tiles comparing the kinds of secret row by row. The real difference is
+ * what someone past the screen lock can do with the stored hash: try all
+ * 10,000 PINs, or face a passcode. With the app lock off, that row reads the same.
  * Spec: docs/public/THREAT_MODEL.md (PIN protection)
  */
 function SecretKindTiles({
@@ -1124,6 +1105,8 @@ function DuressPinSection({
   const [bioError, setBioError] = useState<string | null>(null);
   const bioOn = hasBiometricCredential();
   const confirmRef = useRef<PinInputHandle>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  useRevealOnKeyboard(editing, formRef);
 
   // Keep badge/warning state current if another tab sets or clears the duress secret.
   useEffect(() => {
@@ -1136,11 +1119,7 @@ function DuressPinSection({
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  function resetForm() {
-    setValue('');
-    setConfirm('');
-    setError(null);
-  }
+  function resetForm() { setValue(''); setConfirm(''); setError(null); }
 
   async function saveDuress(val: string, confirmVal: string) {
     if (busy) return;
@@ -1272,7 +1251,7 @@ function DuressPinSection({
           {bioError && <Callout tone="danger">{bioError}</Callout>}
 
           {editing ? (
-            <div className="space-y-3">
+            <div ref={formRef} data-pn-keep-keyboard className="space-y-3">
               {isPass ? (
                 <NewPasscodeFields
                   value={value}

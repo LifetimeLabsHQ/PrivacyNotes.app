@@ -115,12 +115,8 @@ export function useStorePrices(opts?: { disabled?: boolean }): StorePriceMap | n
 }
 
 /**
- * DELIBERATELY NO MONEY FORMATTER HERE. Every currency string the user sees on
- * a store build is `StorePrice.formatted`, exactly as Apple or Google produced
- * it. Rebuilding one with Intl means choosing a symbol, its placement and its
- * rounding for a charge the store is quoting two lines below, and any
- * disagreement between the two is precisely the bug this module exists to
- * remove. Derived figures that have no store product behind them (per-GB rate,
- * "save X/yr") are therefore not rendered on store builds at all; the discount
- * is shown as a percentage, which needs no currency.
+ * No money formatter here: every currency string on a store build is
+ * `StorePrice.formatted`, as the store produced it; Intl could disagree with
+ * the charge. Figures with no store product behind them (per-GB rate, "save
+ * X/yr") are not shown on store builds; the discount is a percentage.
  */

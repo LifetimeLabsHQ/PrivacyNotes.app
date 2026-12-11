@@ -1,24 +1,8 @@
-// Shared word segmentation for scripts that do not delimit words with spaces
-// (Japanese, Chinese and Thai). Consumed by both the search index (search.ts) and the
-// word counter (wordCountUtils.ts) so the two always agree on what a "word" is.
-//
-// Why this exists: MiniSearch's default tokenizer and countWords both split on
-// whitespace and punctuation. A Japanese, Chinese or Thai run has neither between
-// words, so a whole sentence collapsed into a single token - search for a
-// substring returned nothing, and a full page counted as one word (which also
-// broke writing-milestone unlocks). Intl.Segmenter is ICU-backed word
-// segmentation, dependency-free, and present in every browser and Tauri webview
-// we ship to (Chrome 87+, Safari 14.1+, Firefox 125+). Where it is somehow
-// absent we fall back to per-character CJK handling, which over-segments but
-// never merges a run back into one token - i.e. it can over-match, never
-// under-match, which is the safe direction for both search and word count.
-//
-// Korean is deliberately NOT treated as CJK here: it delimits words with spaces
-// (eojeol), so the existing whitespace path already works and MiniSearch's
-// prefix matching already absorbs particle agglutination. Routing it through the
-// segmenter would change established behavior for no gain.
-//
-// Spec: docs/internal/specs/i18n-cjk-plan.md (CJK tokenization)
+// Shared word segmentation for scripts without spaces between words (Japanese,
+// Chinese, Thai), used by search.ts and wordCountUtils.ts so both agree on a
+// "word". Without Intl.Segmenter (ICU, in every browser we ship to) it falls
+// back to per-character CJK handling: over-matches, never under-matches.
+// Korean is not CJK here: it delimits words with spaces, so whitespace works.
 
 // Han (unified + ext A + compatibility ideographs), Hiragana, Katakana,
 // halfwidth Katakana, and the Thai block (Thai spaces clauses, never words, so
@@ -40,12 +24,10 @@ const wordSegmenter =
     : null;
 
 /**
- * Word-like segments of a string that contains CJK or Thai. Handles mixed
- * script: Latin runs segment into their own words, CJK and Thai runs into ICU
- * word units. The
- * segmenter is intentionally locale-independent - a note's script is
- * independent of the UI language, so the global search index and the word count
- * must segment the same way regardless of what language the app is displayed in.
+ * Word-like segments of a string that contains CJK or Thai. Latin runs
+ * segment into their own words, CJK and Thai runs into ICU word units. The
+ * segmenter is locale-independent: a note's script is independent of the UI
+ * language, so search and word count segment the same way in every UI language.
  */
 export function segmentWords(s: string): string[] {
   if (wordSegmenter) {

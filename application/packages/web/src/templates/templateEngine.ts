@@ -1,15 +1,7 @@
 /**
- * Pure, deterministic template syntax and resolution engine (`{{...}}`).
- *
- * Covers Obsidian Core Templates, Joplin Templates built-ins, safe static
- * Obsidian Templater / Logseq tokens, and PrivacyNotes zero-YAML inline
- * fill-in prompts (`{{ask:...}}`, `{{pick:...}}`, `{{ask-date:...}}`,
- * `{{ask-time:...}}`, `{{ask-num:...}}`).
- *
- * Zero code execution (`eval` / `Function`), zero external date libraries,
- * CommonMark code-block/inline-code protection, TipTap markdown unescaping,
- * and single-pass non-recursive substitution.
- * Spec: docs/internal/specs/templates.md (section 4)
+ * Pure, deterministic template engine (`{{...}}`): Obsidian, Joplin, safe static
+ * Templater / Logseq tokens and inline prompts. No `eval` / `Function`, no date
+ * library; code is protected and substitution is single-pass, never recursive.
  */
 import { dateLocale, formatInstant, WEEK_START_DAY, weekStartSetting, type WeekStart } from '../intlFormat';
 import { toLocalIso } from '../localDate';
@@ -18,7 +10,7 @@ import { toLocalIso } from '../localDate';
  *  Never persisted into IndexedDB or synced. */
 export const TEMPLATE_CURSOR_SENTINEL = '\uE000PN_CURSOR\uE001';
 
-/** Safety caps. Spec: docs/internal/specs/templates.md (sections 4.1-4.3) */
+/** Safety caps. */
 const MAX_TEMPLATE_TOKEN_LEN = 200;
 export const MAX_TEMPLATE_PROMPTS = 20;
 const MAX_PROMPT_ANSWER_CHARS = 2_000;
@@ -745,12 +737,9 @@ function resolveBuiltInToken(
 }
 
 /**
- * Resolve all template tokens in a single string (`title` or `body`),
- * returning the resolved text and the offset of the first `{{cursor}}` (if any).
- *
- * When `emitCursorSentinel` is true, the first `{{cursor}}` is replaced with
- * `TEMPLATE_CURSOR_SENTINEL` so TipTap markdown parsing can locate the exact
- * caret position without collapsing empty blocks or losing active marks.
+ * Resolve all template tokens in one string (`title` or `body`), returning the
+ * text and the offset of the first `{{cursor}}`. With `emitCursorSentinel` that
+ * token becomes `TEMPLATE_CURSOR_SENTINEL`, so parsing keeps empty blocks and marks.
  */
 export function resolveTemplateString(
   src: string,

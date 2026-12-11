@@ -42,6 +42,10 @@
 "configTitle" = "Autorrelleno de PrivacyNotes";
 "configBody" = "Gestiona el autorrelleno del teléfono, la biometría y las sugerencias del teclado en PrivacyNotes > Ajustes > Autorrelleno del teléfono.";
 "biometricPromptReason" = "Desbloquea PrivacyNotes para rellenar tus credenciales";
+"cxpExportAccountSub" = "Inicios de sesión y passkeys guardados";
+"cxpExportTitle" = "¿Exportar a {{app}}?";
+"cxpExportBody" = "Desbloquea PrivacyNotes para enviar tus inicios de sesión y passkeys guardados a {{app}} ({{packageName}}).";
+"cxpExportAction" = "Desbloquear y exportar";
 "wrongPasscodeRemaining_one" = "Código de acceso incorrecto - queda {{count}} intento";
 "wrongPinRemaining_one" = "PIN incorrecto - queda {{count}} intento";
 "title" = "PrivacyNotes";

@@ -1,11 +1,7 @@
 /**
- * How `privacynotes` draws a result: one framed card, the badge in the top border, the
- * frame's color the outcome (brand for a prompt or a status, ok for done,
- * error for a problem), a table of details, and a footer that says what
- * happens next. Without color (a pipe, NO_COLOR, TERM=dumb) the same words
- * print as plain lines with no frame, so a script or an agent reads them
- * easily. `--json` never comes here.
- * Spec: docs/internal/plans/agent-cli.md (section 3.5, Output)
+ * How `privacynotes` draws a result: one framed card whose border color is the outcome.
+ * Without color (a pipe, NO_COLOR, TERM=dumb) the same words print as plain lines with no
+ * frame, so a script or an agent reads them easily. `--json` never comes here.
  */
 
 type Tone = 'dim' | 'bold' | 'accent' | 'ok' | 'warn' | 'tag' | 'bar' | 'barEmpty';
@@ -71,6 +67,7 @@ function fitRow(row: Row, room: number): Row {
 const plainSeg = ([text, tone]: Seg): string => (tone === 'tag' ? `#${text.trim()}` : text);
 
 // C0 (U+0000 to U+001F), DEL and C1 (U+0080 to U+009F): a terminal reads these as commands, not text.
+// eslint-disable-next-line no-control-regex -- strip terminal C0/DEL/C1 control characters
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
 /**

@@ -1,4 +1,4 @@
-import { forwardRef, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { forwardRef, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CommandPaletteContext } from './commandPalette';
@@ -16,7 +16,6 @@ import '@tiptap/extension-table-cell';
 import '@tiptap/extension-table-header';
 import '@tiptap/extension-superscript';
 import '@tiptap/extension-subscript';
-import 'katex/dist/katex.min.css';
 
 import '@tiptap/extension-color';
 import '@tiptap/extension-text-style/font-size';
@@ -28,6 +27,7 @@ import 'tiptap-markdown';
 import './editorInvisibles';
 import './editorFavicons';
 import './EncryptedImage';
+import { coverInDoc } from './image/cover';
 import './clipboardSpacing';
 import './NoteLink';
 import { AudioRecordingBanner, type AudioRecordingState } from './AudioRecorder';
@@ -75,29 +75,23 @@ import { findTaskReminderInItem, setTaskItemReminder } from './editorTaskReminde
 import { findTaskPriorityInItem, setTaskItemPriority } from './editorTaskPriority';
 import type { TaskReminder } from './taskReminderSyntax';
 import type { TaskPriority } from './taskPrioritySyntax';
-// The modules below hold runs of this component's hooks (docs/internal/refactor-editor.md). An import above
+// The modules below hold runs of this component's hooks. An import above
 // with no names is read only by them: it keeps its place so that every module loads in the order it always did.
 import { useEditorBodyMenu } from './useEditorBodyMenu';
 import { useEditorInstance } from './useEditorInstance';
 import { useEditorPropSync } from './useEditorPropSync';
 import { useEditorHandle } from './useEditorHandle';
 import type { EditorHandle, EditorProps as Props } from './editorTypes';
+import { countProseSelection, sameSelectionCounts, type SelectionCounts } from './wordCountUtils';
 
 export type { EditorHandle };
 
 /**
- * TipTap-based live inline markdown editor.
- *
- * Type `# heading`, `**bold**`, `- list`, etc. and they render in place.
- * The parent passes a unique `key` (the note id) so switching notes
- * remounts the editor with fresh content.
- *
- * The toolbar above the editor is for beginners who aren't fluent in
- * markdown syntax - clicking a button just inserts the same markdown
- * they could type by hand.
+ * TipTap-based live inline markdown editor. The parent passes a unique `key`
+ * (the note id) so switching notes remounts the editor with fresh content.
  */
 const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }>(function EditorInner(
-  { value, onChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate },
+  { value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate },
   ref
 ) {
   const { t } = useTranslation('editor');
@@ -207,7 +201,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   useEffect(() => longPress.cancel, [longPress]);
   // Keep touch taps on body controls (folds, callout toggles, code block
   // arrows/dropdowns, task controls, table sort) and corner pills from
-  // raising a dismissed keyboard or jumping back to an off-screen caret (#1126).
+  // raising a dismissed keyboard or jumping back to an off-screen caret.
   useEffect(() => {
     const root = rootRef.current;
     if (!root || preview) return;
@@ -236,12 +230,9 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     [],
   );
   /**
-   * The link button and its shortcut, in one place because they answer the
-   * same question and must answer it the same way.
-   *
-   * A selection that is already an address is linked on the spot: the
-   * reader has said where it goes, so the panel would only ask them to
-   * type what they already selected. Everything else opens the panel.
+   * The link button and its shortcut, in one place so they answer the same way.
+   * A selection that is already an address is linked on the spot: the panel
+   * would only ask for what was selected. Everything else opens the panel.
    */
   const askForLink = useCallback(() => {
     const ed = editorRef.current;
@@ -317,6 +308,17 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
 
   useFlushOnExit(editor);
 
+  // Leaving a note: TipTap's teardown redraws every node without its node
+  // views, and ProseMirror measures the page around that redraw to keep the
+  // scroll position, a whole-note layout each time on WebKitGTK (6.5 s for a
+  // 900 KB note). An inline `overflow-anchor` (unset on WebKit, which lacks it)
+  // tells ProseMirror the browser keeps the scroll position, so it skips both.
+  // A layout cleanup runs before EditorContent's own unmount.
+  useLayoutEffect(() => () => {
+    if (!editor || editor.isDestroyed) return;
+    (editor.view.dom.style as { overflowAnchor?: string }).overflowAnchor ??= 'none';
+  }, [editor]);
+
   // Force tabindex=-1 on the ProseMirror contenteditable on mobile.
   // TipTap may override the attribute set via editorProps, so we apply
   // it directly on the DOM element after mount. This removes the editor
@@ -353,26 +355,59 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   } = useEditorPanels({ rootRef, editorRef, editor, readOnly, preview, toolbarVisible, isPro, onOpenUpgrade, idle });
 
   /**
-   * Put a new empty line above everything else in the note and the caret on
-   * it - the action behind the "Add a line at the top" zone above the body.
-   *
-   * A note that starts with an image, a table, a quote or a list has no line
-   * to click above its first block, and the keyboard way in (ArrowUp into a
-   * gap cursor) is neither discoverable nor, since TipTap 3, available above
-   * a quote. A note that starts with a paragraph or a heading needs no help,
-   * so the zone only shows for the others (needsTopLine).
+   * "Add a line at the top": an empty line above the first block, caret on it.
+   * A note starting with an image, table, quote or list has no line to click
+   * above it, and ArrowUp into a gap cursor is hidden (and, in TipTap 3, fails
+   * above a quote). The zone shows only for those (needsTopLine).
    */
   const [needsTopLine, setNeedsTopLine] = useState(false);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     const check = () => {
       const first = editor.state.doc.firstChild?.type.name;
-      setNeedsTopLine(first !== undefined && first !== 'paragraph' && first !== 'heading');
+      // Nothing goes above a cover: a line there would take its place (image/cover.ts).
+      setNeedsTopLine(first !== undefined && first !== 'paragraph' && first !== 'heading' && !coverInDoc(editor.state.doc));
     };
     check();
     editor.on('update', check);
     return () => { editor.off('update', check); };
   }, [editor]);
+
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  onSelectionChangeRef.current = onSelectionChange;
+  const hasSelectionCb = !!onSelectionChange;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !hasSelectionCb) return;
+    let lastSent: SelectionCounts | null = null;
+    let rafId = 0;
+    const clear = () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (lastSent !== null) { lastSent = null; onSelectionChangeRef.current?.(null); }
+    };
+    const flush = () => {
+      rafId = 0;
+      const cb = onSelectionChangeRef.current;
+      if (!cb || editor.isDestroyed) return;
+      const next = countProseSelection(editor.state);
+      if (!sameSelectionCounts(lastSent, next)) { lastSent = next; cb(next); }
+    };
+    const onSelectionUpdate = () => {
+      if (editor.isDestroyed) return;
+      if (editor.state.selection.empty) { clear(); return; }
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+    const onDocUpdate = () => {
+      if (lastSent !== null || !editor.state.selection.empty) onSelectionUpdate();
+    };
+    editor.on('selectionUpdate', onSelectionUpdate);
+    editor.on('update', onDocUpdate);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      editor.off('selectionUpdate', onSelectionUpdate);
+      editor.off('update', onDocUpdate);
+      if (lastSent !== null) { lastSent = null; onSelectionChangeRef.current?.(null); }
+    };
+  }, [editor, hasSelectionCb]);
 
   // The zone needs more room than the body's 16px top gap to hold its label
   // clear of the line above (pn-top-line-pad in index.css).
@@ -510,11 +545,9 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       )}
       {/* Find or replace bar, pinned top-right just under the toolbar. The
           sticky wrapper keeps its row in the flow, so the note starts below
-          the bar and a hit on the first line is never under it (#835); on
-          scroll it stays pinned over the content. With a notice line the
-          wrapper has no height: the bar floats on that row, which makes room
-          for it. The inner bar handles pointer events. Sticky top = tag row
-          + measured toolbar height. */}
+          the bar and a hit on the first line is never under it. With a notice
+          line the wrapper has no height: the bar floats on that row, which
+          makes room for it. Sticky top = tag row + measured toolbar height. */}
       {bar !== 'none' && !preview && editor && (
         <div
           ref={setBarSlotEl}
@@ -567,7 +600,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       )}
       {/* The notice pins under the tag row and the toolbar, on the row of
           the corner pills, so a long read-only note still says it is
-          read-only after a scroll (#830). It bleeds into the gutters as the
+          read-only after a scroll. It bleeds into the gutters as the
           toolbar does, so text scrolling under it never shows at its sides. */}
       {notice && !hideChrome && (
         <div
@@ -608,7 +641,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
             onMouseDown={(e) => e.preventDefault()}
             onClick={addLineAtTop}
             // Under a notice line the zone also takes the line's empty lower
-            // edge, so the box below needs only 12px of padding (#712).
+            // edge, so the box below needs only 12px of padding.
             className={`pn-top-line group absolute inset-x-0 z-[1] ${notice ? '-top-3 h-6' : 'top-0 h-8'} cursor-text outline-none`}
           >
             <span className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center gap-1.5 opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:delay-150 group-focus-visible:opacity-100">
@@ -669,13 +702,10 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
 });
 
 /**
- * Public Editor: for big notes, resolve the parsed-doc cache BEFORE the
- * editor exists - useEditor parses `content` synchronously in its first
- * render, which at huge sizes is the multi-second open freeze (#150). A
- * cache hit mounts from JSON in milliseconds; either way the one async hop
- * paints a skeleton frame first, so a big note visibly opens instead of
- * the app hanging on the click. Small notes (and mounts without a noteId,
- * e.g. history previews) take the synchronous path exactly as before.
+ * Big notes resolve the parsed-doc cache before the editor exists: useEditor
+ * parses `content` synchronously on first render, a multi-second freeze at huge
+ * sizes. A hit mounts from JSON; either way a skeleton paints first. Small notes
+ * and mounts without a noteId (history previews) take the synchronous path.
  */
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   const big = !!props.noteId && props.value.length >= DOC_CACHE_MIN_BYTES;

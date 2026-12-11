@@ -4,6 +4,7 @@ import {
   removeBiometricCredential,
   unlockWithBiometricDetailed,
 } from '../biometric';
+import { holdLockReload } from '../lockReload';
 import { persistStoredPhrase } from '../phraseAtRest';
 import type { UserSettings } from '../userSettings';
 
@@ -12,13 +13,10 @@ export type DisableBiometricResult =
   | { ok: false; errorKey: 'lockScreen.biometricFailed' | 'appLock.phraseNotSaved' };
 
 /**
- * Disable biometric unlock on this device in the one safe order:
- * verify the biometric (unless the OS already destroyed the key), put the
- * phrase back at rest first when the fingerprint was this device's last door,
- * and only then remove the enrollment and clear appLockEnabled if needed.
- *
- * Shared by BiometricTab and PinTab's duress-PIN warning callout so both keep
- * the exact same persistence invariant (tests/appLockSwitchOrder.test.ts).
+ * Disables biometric unlock in the one safe order: verify the biometric (unless
+ * the OS destroyed the key), put the phrase back at rest when this was the
+ * device's last door, only then drop the enrollment and, in that last-door case,
+ * appLockEnabled. BiometricTab and PinTab share it.
  */
 export async function disableBiometricUnlock({
   phrase,
@@ -33,20 +31,27 @@ export async function disableBiometricUnlock({
   promptLabel: string;
   cancelLabel: string;
 }): Promise<DisableBiometricResult> {
-  const proof = await unlockWithBiometricDetailed(promptLabel, cancelLabel);
-  if (!proof.phrase && proof.failure !== 'gone') {
-    return { ok: false, errorKey: 'lockScreen.biometricFailed' };
+  // A lock that fires while the prompt waits for a finger holds its reload
+  // until the change is stored (lockReload.ts); the lock screen still comes up.
+  const releaseLockReload = holdLockReload();
+  try {
+    const proof = await unlockWithBiometricDetailed(promptLabel, cancelLabel);
+    if (!proof.phrase && proof.failure !== 'gone') {
+      return { ok: false, errorKey: 'lockScreen.biometricFailed' };
+    }
+    // Evaluate after the interactive prompt (and re-check after the device-key
+    // await) so a concurrent PIN-wrap removal while the OS dialog was open still
+    // puts the phrase back at rest before dropping the biometric credential.
+    const lastDoor = !hasPinWrappedPhrase() || !(await localPinWrapOpens()) || !hasPinWrappedPhrase();
+    if (lastDoor && !(await persistStoredPhrase(phrase))) {
+      return { ok: false, errorKey: 'appLock.phraseNotSaved' };
+    }
+    removeBiometricCredential('user-disable');
+    if (lastDoor) {
+      onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
+    }
+    return { ok: true };
+  } finally {
+    releaseLockReload();
   }
-  // Evaluate after the interactive prompt (and re-check after the device-key
-  // await) so a concurrent PIN-wrap removal while the OS dialog was open still
-  // puts the phrase back at rest before dropping the biometric credential.
-  const lastDoor = !hasPinWrappedPhrase() || !(await localPinWrapOpens()) || !hasPinWrappedPhrase();
-  if (lastDoor && !(await persistStoredPhrase(phrase))) {
-    return { ok: false, errorKey: 'appLock.phraseNotSaved' };
-  }
-  removeBiometricCredential('user-disable');
-  if (lastDoor) {
-    onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
-  }
-  return { ok: true };
 }

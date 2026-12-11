@@ -16,12 +16,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * Native Health Connect privacy rationale activity required by Google Play and
- * Android 14+ (ACTION_SHOW_PERMISSIONS_RATIONALE / VIEW_PERMISSION_USAGE).
- *
- * Strictly informational: touches no vault data, starts no webview, makes zero
- * network requests, and links only to the canonical privacy policy URL.
- * Spec: docs/internal/plans/health-sync.md (section 5.4)
+ * Native Health Connect privacy rationale activity, required by Google Play and
+ * Android 14+. Strictly informational: touches no vault data, starts no webview,
+ * makes zero network requests, and links only to the canonical privacy policy URL.
  */
 class HealthRationaleActivity : AppCompatActivity() {
 

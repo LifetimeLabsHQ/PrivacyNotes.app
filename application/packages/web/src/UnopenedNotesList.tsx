@@ -20,7 +20,6 @@ const EMPTY = { total: 0, rows: [] as UnopenedNote[] };
  * one, and Delete (a sealed tombstone). A PIN-protected copy keeps its stored
  * title only and offers no Delete: deleting it goes through its gate in the
  * notes, after a resend.
- * Spec: docs/internal/design/ui-patterns.md section 193
  */
 export function UnopenedNotesList({ onSyncNow }: { onSyncNow?: () => void | Promise<void> }) {
   const { t } = useTranslation('settings');

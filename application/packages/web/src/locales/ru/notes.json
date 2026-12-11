@@ -95,7 +95,7 @@
     "event": "Событие"
   },
   "vaultFilter": {
-    "label": "Фильтр сейфа по типу",
+    "label": "Фильтр элементов сейфа по типу",
     "all": "Все",
     "logins": "Логины",
     "passkeys": "Ключи доступа",
@@ -103,7 +103,10 @@
     "personas": "Персоны",
     "identities": "Личные данные",
     "keys": "Ключи",
-    "wifi": "Сети Wi-Fi"
+    "wifi": "Сети Wi-Fi",
+    "weak": "Слабые пароли",
+    "leaked": "Утёкшие пароли",
+    "reused": "Повторяющиеся пароли"
   },
   "journal": {
     "newEntry": "Новая запись в дневнике"
@@ -127,7 +130,10 @@
     "placeholderVault": "Поиск в сейфе…",
     "placeholderNotes": "Поиск заметок…",
     "placeholderEvents": "Поиск событий…",
-    "placeholderDrawings": "Поиск холстов…"
+    "placeholderDrawings": "Поиск холстов…",
+    "resultCount_one": "{{formatted}} результат",
+    "resultCount_few": "{{formatted}} результата",
+    "resultCount_many": "{{formatted}} результатов"
   },
   "selection": {
     "countOf": "Выбрано {{selected}} из {{total}}",
@@ -593,6 +599,7 @@
     "statAvgSpeed": "Средняя скорость",
     "statMax": "Макс. {{value}}",
     "statAscentDescent": "Набор / сброс высоты",
+    "statHeartRate": "Пульс",
     "statPower": "Мощность",
     "statPowerCadence": "Мощность · Каденс",
     "statCadence": "Каденс",

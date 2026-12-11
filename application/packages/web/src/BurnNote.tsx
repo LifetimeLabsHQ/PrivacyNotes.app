@@ -27,17 +27,10 @@ import { Callout, FeedbackButton } from './ui';
 import { readBurnSeconds } from './burnOptions';
 
 /**
- * Burn-After-Reading viewer - renders at /burn.
- *
- * URL format: /burn#id=<uuid>&k=<hex>
- *
- * The encrypted payload lives server-side in `burn_notes`. On reveal the
- * client calls the `consume_burn_note` RPC which atomically returns the
- * ciphertext AND deletes the row - one read, then it's gone forever.
- * The decryption key stays in the fragment (never sent to the server).
- *
- * Legacy v1/v2 links that embedded the ciphertext in the URL fragment
- * are no longer supported - they can't be server-burned.
+ * Burn-After-Reading viewer at /burn#id=<uuid>&k=<hex>. On reveal the
+ * `consume_burn_note` RPC atomically returns the ciphertext AND deletes the
+ * row: one read, then it's gone. The decryption key stays in the fragment
+ * (never sent to the server).
  */
 
 // Lightweight anon client - burn pages are unauthenticated.
@@ -243,7 +236,7 @@ export default function BurnNote() {
   // Memoize rendered markdown so the 1Hz countdown tick doesn't
   // re-render the body HTML every second. A vault item (it has fields) sends
   // its Notes box as the body, so its blank lines show as typed, the way the
-  // item view shows them (keepBlankLines, #775).
+  // item view shows them (keepBlankLines).
   const locale = activeLocale();
   const bodyHtml = useMemo(
     () => {
@@ -254,13 +247,10 @@ export default function BurnNote() {
     [note?.body, note?.fields, note?.spacing, locale, renderReady],
   );
 
-  // A shared note can contain math or fenced code, and rendering those needs
-  // KaTeX / lowlight, both fetched on demand: this page is the one a stranger
-  // opens from a link, so it must not carry either renderer for the notes
-  // that need neither. The first pass prints the plain source, the fetch
-  // flips renderReady, and the memo above re-renders with real MathML and
-  // highlighted tokens - which is why renderReady is in its deps despite not
-  // being read in the body.
+  // KaTeX and lowlight are fetched on demand so this stranger-facing page
+  // does not carry them for notes that need neither. The first pass prints
+  // the plain source; the fetch flips renderReady, which is why it is in the
+  // memo's deps despite not being read in the body.
   useEffect(() => {
     if (!note?.body) return;
     let live = true;
@@ -485,7 +475,7 @@ export default function BurnNote() {
               would drop them on a sign-in wall for an account they don't have.
               Never the bare apex either - that is the smart entry, so it opens
               the app on the OLD origin and greets a signed-in reader with the
-              move banner. Spec: docs/internal/domain-split.md */}
+              move banner. */}
           <a href={marketingHomeHref()} className="text-pn transition">
             <Brand suffix=".app" />
           </a>

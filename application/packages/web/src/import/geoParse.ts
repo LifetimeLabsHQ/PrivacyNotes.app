@@ -947,7 +947,7 @@ export function parseGeoJson(jsonText: string, fileName?: string, folderPath?: s
       } else if (gType === 'Polygon' && Array.isArray(g.coordinates) && Array.isArray(g.coordinates[0])) {
         pts = geoJsonLine(g.coordinates[0]);
       }
-      const track = buildGeoTrack(pts, { ...(fileName ? { fileName } : {}) });
+      const track = buildGeoTrack(pts, fileName ? { fileName } : {});
       const first = track?.points[0];
       const loc = first ? importedLocation(first[0], first[1], name) : undefined;
       if (track && loc) {

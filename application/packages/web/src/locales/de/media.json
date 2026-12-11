@@ -26,6 +26,16 @@
     "captionClearAria": "Bildunterschrift entfernen",
     "captionHint": "Enter zum Speichern · Esc zum Abbrechen"
   },
+  "cover": {
+    "use": "Als Titelbild verwenden",
+    "first": "Erstes Bild verwenden",
+    "plain": "Als normales Bild anzeigen",
+    "change": "Titelbild ändern",
+    "remove": "Titelbild entfernen",
+    "dragHint": "Zieh das Bild, um es zu positionieren",
+    "reposition": "Neu positionieren",
+    "savePosition": "Position speichern"
+  },
   "attachment": {
     "fallbackName": "Anhang",
     "renamePlaceholder": "Dateiname",

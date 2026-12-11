@@ -9,9 +9,9 @@ journalDay: friday
 trackers: {"location":{"lat":35.6812,"lng":139.7671,"label":"Tokyo"},"mood":6,"emotions":["tired","energetic","overwhelmed"],"sleep":{"quality":"poor","hours":3},"sleepScore":41,"activity":"moderate","energy":5,"focus":4,"steps":7200,"caffeine":3,"water":4,"screenTime":5.5,"heartRate":72,"social":2}
 ---
 
-Landed at noon on three hours of sleep.
+![A narrow Tokyo alley at night, hung with red paper lanterns.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![A narrow Tokyo alley at night, hung with red paper lanterns.](/onboarding/tokyo-night.webp)
+Landed at noon on three hours of sleep.
 
 The train into the city was the first thing that surprised me. Nobody spoke on it. It arrived to the second. There was a machine on the platform selling hot coffee in a can.
 

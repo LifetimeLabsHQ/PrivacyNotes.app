@@ -531,7 +531,7 @@
     "usKicker": "Allt i en app, krypterat på din enhet.",
     "usFreeBig": "gratis för alltid",
     "usProOnce": "en gång, din för livet",
-    "usProLine": "Alla enheter, upp till 6 anpassningsbara utrymmen, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående och 1 GB lagring (20x gratisplanen). Mer lagring från ${{price}} om året, det enda vi tar betalt för per år."
+    "usProLine": "Alla enheter, upp till 6 anpassningsbara utrymmen, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående, 1 GB lagring (20x gratisplanen) och filer upp till 5 GB i apparna (2 GB på webben). Mer lagring från ${{price}} om året, det enda vi tar betalt för per år."
   },
   "extras": {
     "kicker": "Och dessutom",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "Om",
       "hotkeys": "Kortkommandon",
-      "rating": "Betyg"
+      "rating": "Betygsätt eller dela"
     },
     "intro": "<brand/> samlar dina anteckningar, uppgifter, lösenord, dagbok, filer, kalender, kontakter och bokmärken på ett ställe, med uppföljning av humör och medicin. Allt krypteras på din enhet med en nyckel som skapas från din återställningsfras, och förblir krypterat på våra servrar i <nowrap>Schweiz</nowrap> och EU. Det fungerar offline, och appen har öppen källkod.",
     "versionHeading": "Version",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Ge något tillbaka",
-    "intro": "De flesta betalar oss aldrig något, och det är med flit. Ett betyg är ett fint sätt att säga tack.",
+    "intro": "De flesta betalar oss aldrig något, och det är med flit. Ett betyg eller några ord till en vän är ett fint sätt att säga tack.",
     "outro": "Vi läser varenda recension, och några ord från någon som använder appen varje dag är det som håller oss igång.",
+    "shareHeading": "Berätta för en vän",
+    "copyMessage": "Kopiera meddelandet",
+    "ratingsHeading": "Eller lämna ett betyg",
     "descGithub": "Ge oss en stjärna på GitHub",
     "descAppStore": "Betygsätt PrivacyNotes i App Store",
     "descPlay": "Betygsätt PrivacyNotes på Google Play",

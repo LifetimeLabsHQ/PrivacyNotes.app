@@ -19,6 +19,8 @@
     "tags_other": "S'han conservat les etiquetes de {{count}} notes.",
     "droppedAlign": "S'ha descartat l'alineació dels blocs que l'editor no pot alinear, i s'ha conservat el text.",
     "lostPasskeys_other": "S'han deixat fora {{count}} claus d'accés desades amb inicis de sessió. Conserva-les a la teva app antiga, o afegeix claus d'accés noves en aquells llocs web.",
+    "passkeysOverLimit_other": "S'han deixat fora {{count}} claus d'accés més enllà de les 10.000 que comprova una importació. Importa la resta des d'un segon fitxer.",
+    "passkeysOverLimit_one": "S'ha deixat fora {{count}} clau d'accés més enllà de les 10.000 que comprova una importació. Importa la resta des d'un segon fitxer.",
     "lostPasskeys_one": "S'ha deixat fora {{count}} clau d'accés desada amb un inici de sessió. Conserva-la a la teva app antiga, o afegeix una clau d'accés nova en aquell lloc web.",
     "foldersFromNotebooks_other": "S'han refet {{count}} carpetes a partir de les teves llibretes ({{filed}}).",
     "parsingJson": "S'està analitzant el JSON…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "S'ha refet {{count}} llibreta o document pare com a carpeta.",
     "damagedDocs_one": "S'ha omès {{count}} document que no s'ha pogut llegir.",
     "encryptedDocs_one": "S'ha omès {{count}} document xifrat. Desbloqueja la seva llibreta a SiYuan i exporta-la com a .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Aquest fitxer no és un fitxer Credential Exchange. Al teu gestor de contrasenyes, exporta un fitxer .json en format Credential Exchange (CXF).",
+    "tooLarge": "Aquest fitxer fa més de 16 MB, el màxim que llegeix una importació Credential Exchange.",
+    "truncatedItems_other": "S'han deixat fora {{count}} elements més enllà dels 10.000 que admet una importació.",
+    "truncatedCollections_other": "{{count}} col·leccions estan niades a més de 32 nivells de profunditat i no s'han convertit en carpetes.",
+    "skippedDuplicatePasskeys_other": "S'han deixat fora {{count}} claus d'accés que el fitxer conté dues vegades. Se n'han importat les primeres còpies.",
+    "skippedUncertifiedApps_other": "S'han deixat fora {{count}} enllaços a apps d'Android que no indiquen cap certificat de signatura, de manera que les apps no es poden distingir de les seves còpies.",
+    "skippedSshKeys_other": "S'han deixat fora {{count}} claus SSH amb claus privades en un format que aquesta app no llegeix.",
+    "unknownTypes_other": "S'han omès {{count}} entrades d'un tipus que aquesta app no coneix.",
+    "unknownTypes_one": "S'ha omès {{count}} entrada d'un tipus que aquesta app no coneix.",
+    "skippedSshKeys_one": "S'ha deixat fora {{count}} clau SSH amb la clau privada en un format que aquesta app no llegeix.",
+    "skippedUncertifiedApps_one": "S'ha deixat fora {{count}} enllaç a una app d'Android que no indica cap certificat de signatura, de manera que l'app no es pot distingir d'una còpia seva.",
+    "skippedDuplicatePasskeys_one": "S'ha deixat fora {{count}} clau d'accés que el fitxer conté dues vegades. Se n'ha importat la primera còpia.",
+    "truncatedCollections_one": "{{count}} col·lecció està niada a més de 32 nivells de profunditat i no s'ha convertit en carpeta.",
+    "truncatedItems_one": "S'ha deixat fora {{count}} element més enllà dels 10.000 que admet una importació."
   },
   "bitwarden": {
     "convertingItems": "S'estan convertint els elements…",

@@ -38,7 +38,6 @@ const PILLAR_LABEL: Record<string, string> = {
  * The Overview tab, for every kind of user: today, this week against the
  * week before, the streaks, the writing rhythm, the counts per kind, the
  * growing tags, the next milestones, and one card that leads to Trackers.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
  */
 export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, factors = NO_FACTORS, medications, notesCreated, firstSeenAt, onOpenTrackers }: {
   notes: LocalNote[];
@@ -92,7 +91,7 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
 
   // Edits by hour over the last 30 days, from the ledger.
   const hours = useMemo(() => {
-    const sums = new Array<number>(24).fill(0);
+    const sums = Array.from({ length: 24 }, () => 0);
     for (const r of ledger?.rows ?? []) r.hours.forEach((h, i) => { sums[i] = (sums[i] ?? 0) + h; });
     return sums;
   }, [ledger]);

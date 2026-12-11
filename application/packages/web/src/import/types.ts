@@ -1,17 +1,8 @@
 /**
- * Shared types for the pluggable import system.
- *
- * Each importer is an adapter that reads a foreign app export
- * (Standard Notes, Obsidian, Apple Notes, plain markdown folder, ...) and
- * normalizes it into `ImportedNote[]`. `runImport` and `applyImport` stage
- * media, merge folders, and write rows atomically into Dexie with `dirty=1`
- * so sync encrypts and uploads them.
- *
- * Adding an importer:
- *   1. Create an adapter in this folder with a `parse` function.
- *   2. Register an `ImporterEntry` in `registry.ts` with its `ImporterCard`
- *      metadata (`group`, `icon`, `labelKey`, `descKey`, `fileTypes`, `guide`,
- *      optional `aliases`, and optional `counted`).
+ * Shared types for the pluggable import system. An importer is an adapter
+ * that reads a foreign app export and normalizes it into `ImportedNote[]`,
+ * which `runImport` and `applyImport` stage and write with `dirty=1` so sync
+ * uploads them. To add one, register an `ImporterEntry` in `registry.ts`.
  */
 
 import type { AttachmentMeta } from '../attachmentStore';
@@ -21,14 +12,10 @@ import type { FolderDef } from '../folders';
 /** One note, normalized to the shape PrivacyNotes cares about. */
 export interface ImportedNote {
   /**
-   * The note's OWN id, set only by the PrivacyNotes backup formats, which
-   * are the only sources whose ids belong to this app.
-   *
-   * It is what makes restoring a backup a repair rather than a second copy
-   * of everything: `applyImport` matches on it and keeps the newer of the
-   * two versions. An importer for another app must leave this unset, so its
-   * ids stay in their own namespace and a re-import still adds everything
-   * again, which is what a person expects from an import.
+   * The note's OWN id, set only by the PrivacyNotes backup formats. It makes
+   * restoring a backup a repair: `applyImport` matches on it and keeps the
+   * newer version. An importer for another app leaves it unset, so a
+   * re-import adds everything again.
    */
   id?: string;
   title: string;
@@ -71,7 +58,7 @@ export interface ImportedNote {
   /** Transient: a folder and tag color key the source gave the note (Google
    *  Keep's note colors). The import turns it into a tag named after the
    *  color, in the reader's language, and gives that tag the color. Not
-   *  persisted on the note. Spec: docs/internal/specs/folder-tag-icons.md (section 4.7) */
+   *  persisted on the note. */
   colorKey?: string;
 }
 
@@ -114,13 +101,10 @@ export interface ParsedImport {
    *  the blobs this device lacks (`restoreAdds`). */
   blobSizes?: Record<string, number>;
   /**
-   * Extracted image and attachment blobs, keyed by fixed-width scheme tokens
-   * (`FileKeys` in `fileRefs.ts`, such as `mdfile:000001` or `capfile:000001`,
-   * or importer-minted scheme tokens such as `keepimg:...`) so no key is a
-   * prefix of another key and prose mentioning a file name is untouched.
-   * `importBlobs` (`blobImport.ts`) stages them BEFORE `applyImport` and
-   * rewrites references to `pn:img/<uuid>` / `pn:file/<uuid>`, then
-   * `applyImport` commits `StagedBlob[]` in the same Dexie transaction as the notes.
+   * Image and attachment blobs keyed by fixed-width scheme tokens (`FileKeys`
+   * in `fileRefs.ts`, or importer-minted such as `keepimg:...`) so no key is a
+   * prefix of another and prose naming a file is untouched. `importBlobs`
+   * stages them BEFORE `applyImport` and rewrites `pn:img/` and `pn:file/` refs.
    */
   blobs?: Map<string, ImportBlob>;
   /**
@@ -182,6 +166,8 @@ export type ImporterId =
   | 'nextcloud-notes'
   | 'privacynotes'
   | 'bitwarden'
+  // A FIDO Credential Exchange (CXF) file, whichever app wrote it.
+  | 'cxf'
   | 'browser-bookmarks'
   | 'browser-passwords'
   | 'keepassxc'
@@ -223,10 +209,8 @@ export interface Importer {
   sourceTag: string;
   /**
    * Read a file and return the normalized notes. Must throw on fatal
-   * errors (corrupt file, wrong format) - the UI will catch and display.
-   *
-   * `onProgress` is optional and called with human-readable status
-   * messages during long operations ("Reading zip...", "Parsing JSON...").
+   * errors (corrupt file, wrong format); the UI shows the message.
+   * `onProgress` receives human-readable status during long operations.
    */
   parse(file: File, onProgress?: (msg: string) => void): Promise<ParsedImport>;
 }
@@ -247,7 +231,7 @@ export type ImporterGroup =
 /** The mark on an importer's card: a picture from the /help/import guides
  *  (`public/help/icons`), or a glyph for a source no single vendor owns.
  *  Set `invertDark` on a monochrome black SVG so it flips to white on dark tiles. */
-export type ImporterIcon = { src: string; invertDark?: boolean } | { glyph: 'address-book' | 'drawing' };
+export type ImporterIcon = { src: string; invertDark?: boolean } | { glyph: 'address-book' | 'drawing' | 'passkey' };
 
 /** An app card that opens a shared family importer under its own brand name
  *  (e.g. Chrome under Browser bookmarks, or Apple Calendar under Google Calendar). */
@@ -330,8 +314,9 @@ export interface ApplyResult {
   /** IDs of all rows written in the transaction (newly created and updated restored rows). */
   noteIds: string[];
   /** Items skipped because a matching live item already exists: `'link'` rows
-   *  by exact URL, `'contact'` rows by `contactMatches`, and `'event'` rows by
-   *  iCalendar `UID` or `<id>@privacynotes.app`. */
+   *  by exact URL, `'contact'` rows by `contactMatches`, `'event'` rows by
+   *  iCalendar `UID` or `<id>@privacynotes.app`, and `'login'` rows that held
+   *  only passkeys a live login already holds. */
   skippedDuplicates?: number;
   /** Restoring our own backup: notes the vault already had, where the
    *  backup's copy was newer and replaced it. */

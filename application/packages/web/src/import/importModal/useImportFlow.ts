@@ -71,7 +71,6 @@ export function useImportFlow({
   const [autoTag, setAutoTag] = useState(true);
   // Outside Personal, an import goes into a new folder in that space: an
   // unfiled item is always in Personal, so otherwise it would seem to vanish.
-  // Spec: docs/internal/issues/0471.md
   const [destination, setDestination] = useState<ImportDestination>(
     importTarget?.openSpace && importTarget.openSpace !== 'personal' ? 'new' : 'none',
   );
@@ -83,7 +82,7 @@ export function useImportFlow({
   // user's own labels, and dropping data silently is the worse default.
   const [browserTags, setBrowserTags] = useState(true);
   // Notes too large to sync are cut at their headings unless the person
-  // unticks it in the preview. Spec: docs/internal/specs/note-size-limit.md
+  // unticks it in the preview.
   const [splitOversize, setSplitOversize] = useState(true);
   const oversizeCount = useMemo(
     () => (phase.kind === 'preview' ? phase.parsed.notes.filter(isOversizeImport).length : 0),
@@ -134,7 +133,8 @@ export function useImportFlow({
         importer,
         file,
         quota: {
-          ...createSupabaseQuotaPort(supabase, isPro),
+          // The demo's room is Pro's, not the Free cap (beta.privacynotes.app #288).
+          ...createSupabaseQuotaPort(supabase, proUnlocked(isPro)),
           // The files of an account in its own storage use none of our room (own-storage.md, section 5).
           filesElsewhere: async () => auth.status === 'authenticated' && (await usesOwnStorage(auth.pubkey)),
         },

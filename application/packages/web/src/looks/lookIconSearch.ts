@@ -2,8 +2,6 @@
  * The icon search of the look picker, and its "Recently used" row.
  *
  * Both are pure, so the picker stays a view and the rules have a test
- * (tests/lookIconSearch.test.ts).
- * Spec: docs/internal/specs/folder-tag-icons.md (section 6.3)
  */
 import type { ItemStyles } from '../itemStyles';
 import { textMatcher } from '../textMatch';

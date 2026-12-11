@@ -13,7 +13,6 @@ import type { useShellState, useSettingsState } from './useShellState';
  * How long after an app open the rating ask may appear. Long enough that
  * the app has painted and the first sync has had its say, short enough
  * that the user is still in the same sitting.
- * Spec: docs/internal/specs/rating-prompt-handoff.md
  */
 const RATING_ASK_DELAY_MS = 4000;
 
@@ -95,7 +94,7 @@ export function useAppOpenChecks(args: {
    * createNote bumps it outside React entirely.
    *
    * Every other reason not to ask lives in ratingPrompt.ts.
-   * Spec: docs/internal/specs/rating-prompt-handoff.md (every met milestone is spent on one ask, never back to back)
+   * Every met milestone is spent on one ask, never back to back.
    */
   const ratingCheckedRef = useRef(false);
   useEffect(() => {
@@ -125,7 +124,6 @@ export function useAppOpenChecks(args: {
    * count changes, which is when a note was just created. The keys it
    * spends are recorded on the account, so the second device stays quiet.
    * The rating keys are not its business.
-   * Spec: docs/internal/specs/wellness-statistics.md (section 21)
    */
   useEffect(() => {
     if (auth.status !== 'authenticated' || isDemoMode()) return;

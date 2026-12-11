@@ -1,30 +1,16 @@
 import { type ReactNode } from 'react';
 
-// Language metadata + inline flag SVGs, dependency-free (react only).
-//
-// Single source of truth shared by TWO worlds: the app UI (via
-// src/languages.tsx, which re-exports these for LanguageSheet,
-// LanguageMenu, and LanguageSuggest) and the Node-side static page
-// build (faq-page.ts renders <Flag> to a string with
-// react-dom/server). Keep this module free of i18n/browser imports so
-// the Vite config process can import it safely.
+// Language metadata + inline flag SVGs, shared by the app UI (via
+// src/languages.tsx) and the Node-side static page build (faq-page.ts renders
+// <Flag> with react-dom/server). Keep it free of i18n/browser imports (react
+// only) so the Vite config process can import it.
 
-// Endonym only - the language's name in its own language. NEVER translated to
-// the active UI locale: a French user sees the picker as "Italiano", not
-// "Italien". That is guaranteed structurally by keeping these strings HERE,
-// hardcoded, out of the locale catalogs - the translation pipeline and
-// freelancers only ever touch locales/*/*.json, so they cannot reach these. Do
-// not move `native` into a catalog. (The "System (automatic)" row is a
-// description, not a language name, so it is translated normally via the
-// settings catalog.)
-//
-// There used to be a second field, `sub`, holding the English name for a
-// subtitle line under the endonym in LanguageSheet's tiles. It was dropped in
-// v0.409.x: 18 two-line tiles made the language pane taller than the settings
-// modal, pushing the spell-check control off the bottom. Endonym-only is what
-// LanguageMenu, LanguageSuggest and the static help-page menu always rendered,
-// so the pickers now agree. Do not add an English gloss back without solving
-// the height first.
+// Endonym only: the language's name in its own language, never translated to
+// the UI locale (a French user sees "Italiano", not "Italien"). It stays
+// hardcoded here, out of the locale catalogs, so the translation pipeline
+// cannot reach it; do not move `native` into a catalog.
+// No English gloss under the endonym: two-line tiles made the language pane
+// taller than the settings modal.
 export const LANGUAGE_META: Record<string, { native: string }> = {
   en: { native: 'English' },
   de: { native: 'Deutsch' },
@@ -57,13 +43,10 @@ export const LANGUAGE_META: Record<string, { native: string }> = {
 };
 
 /**
- * Locale codes ordered alphabetically by their native endonym (the label the
- * pickers show). One helper so the app picker, the marketing dropdown, and the
- * static help-page menu all sort identically. `localeCompare` is pinned to 'en'
- * so the order is deterministic across the browser and the Node static build
- * (CI vs local). Non-Latin endonyms (日本語, 한국어, 繁體中文) sort after the
- * Latin ones, which is the expected "the rest last" behavior. Callers that show
- * a System/auto entry keep it pinned first themselves; this sorts languages only.
+ * Locale codes ordered by native endonym, so the app picker, the marketing
+ * dropdown and the static help-page menu sort identically. `localeCompare` is
+ * pinned to 'en' so the browser and the Node static build agree. Callers pin a
+ * System/auto entry first themselves.
  */
 export function sortByNative(locales: readonly string[]): string[] {
   return [...locales].sort((a, b) =>

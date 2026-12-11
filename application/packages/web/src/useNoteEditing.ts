@@ -3,13 +3,14 @@ import type { SupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
 import type { JournalTrackerData } from './trackerTypes';
 import { bulkRewriteBody, getNote, updateNote, updateNoteFrom } from './notesRepo';
-import { createNoteVersion, queueNoteVersion, unqueueNoteVersion } from './noteVersions';
+import { createNoteVersion, historyClearedSince, queueNoteVersion, unqueueNoteVersion } from './noteVersions';
 import { isDemoMode, proUnlocked } from './demo';
 import { isLocalTruthOnly } from './localOnly';
 import { gcOnBodyChange, holdBlobsForVersion, markVersionActivity } from './imageGC';
 import { noteLinkKey, retargetNoteLinks } from './noteLinks';
 import { attachmentLinks, fileNameForTitle, requestAttachmentName, unescapeMarkdownText } from './fileNames';
 import { fileCount, hasStructuredBody, noteLinkName, pictureCount } from './notesViewUtils';
+import { sameCover } from './noteCover';
 import { sameInlineTags } from './inlineTags';
 import { changesContent, trackerContent } from './editStamp';
 import { dropPendingEdit, setEditorBaseLookup, settlePendingEdit, stashGeneration } from './flushStash';
@@ -101,6 +102,10 @@ function newEditorKey(noteId: string): string {
   editorMounts += 1;
   return `${noteId}#${editorMounts}`;
 }
+// Every task checkbox in a body, in order, as one string (" x  X"). Cheaper
+// than parsing the task lines on every save, and a tick, an added task or a
+// removed one all change it; a stray "[x]" in prose only costs a flush.
+const taskBoxes = (body: string) => body.match(/\[[ xX]\]/g)?.join('') ?? '';
 const noteOfKey = (editorKey: string) => editorKey.slice(0, editorKey.lastIndexOf('#'));
 const SYNC_DEBOUNCE_MS = 1500;
 const TITLE_MAX_LENGTH = 200;
@@ -257,7 +262,13 @@ export function useNoteEditing({
     if (!before || !proUnlocked(auth.isPro) || isLocalTruthOnly()) return;
     const bigLoss = bodyAfter !== undefined && isBigLoss(before.body, bodyAfter);
     const now = Date.now();
-    const pending = pendingVersionRef.current.get(id);
+    let pending = pendingVersionRef.current.get(id);
+    // The History window deleted this note's whole history after the state
+    // failed to save: sending it now would bring a deleted state back.
+    if (pending && historyClearedSince(id, pending.at)) {
+      setPendingVersion(id, null);
+      pending = undefined;
+    }
     const plan = planVersion(versionSessionsRef.current.get(id), now, bigLoss);
     versionSessionsRef.current.set(id, plan.session);
     // A state that failed to save goes first: it is older than any new one.
@@ -300,13 +311,11 @@ export function useNoteEditing({
     versionSessionsRef.current.delete(id);
   }
 
-  /** Resolves once every version save of this note started so far is done. */
   /**
-   * Blob GC for a saved body: the pictures and files `oldBody` named and
-   * `body` does not. Called after the write, so a refused save never collects
-   * a blob the row still shows, and it waits for the note's version saves, so
-   * the history it reads holds them. A state still waiting to be saved again
-   * holds its blobs through holdBlobsForVersion.
+   * Blob GC for a saved body: the blobs `oldBody` named and `body` does not. Runs
+   * after the write, so a refused save never collects a blob the row still shows,
+   * and after the note's version saves, so the history holds them. A state waiting
+   * to be saved again holds its blobs through holdBlobsForVersion.
    */
   function collectRemovedBlobs(id: string, oldBody: string, body: string) {
     const imageStore = imageStoreRef.current;
@@ -325,6 +334,7 @@ export function useNoteEditing({
     })();
   }
 
+  /** Resolves once every version save of this note started so far is done. */
   async function versionSavesSettled(id: string): Promise<void> {
     await Promise.all(versionSavesRef.current.get(id) ?? []);
   }
@@ -418,18 +428,14 @@ export function useNoteEditing({
   }
 
   /* ---------------------------------------------------------------- */
-  /* Rename propagation (#238)                                         */
+  /* Rename propagation                                                */
   /* ---------------------------------------------------------------- */
 
   /**
-   * The title a note carried when its title field last took focus.
-   *
-   * Blur is the commit point, not the keystroke: `handleTitleChange` fires
-   * once per typed character, so propagating from there would rewrite every
-   * referencing note once per letter and would retarget links at half-typed
-   * titles on the way. Blur fires on Tab to the tags, on a click into the
-   * body, and on picking another note, which covers every way a rename ends
-   * except closing the tab mid-word.
+   * The title a note carried when its title field last took focus. Blur is the
+   * commit point, not the keystroke: `handleTitleChange` fires per typed character,
+   * so propagating from there would rewrite every referencing note once per letter
+   * and retarget links at half-typed titles. Closing the tab mid-word is the one miss.
    */
   const titleAtFocusRef = useRef<Map<string, string>>(new Map());
 
@@ -444,7 +450,7 @@ export function useNoteEditing({
 
   /**
    * A file item holding one file keeps its file name with its title, as a
-   * chip rename already sets the title (#610). A note of several files, or
+   * chip rename already sets the title. A note of several files, or
    * one with a picture beside its file, keeps its file names.
    */
   function nameSoleFile(id: string, title: string) {
@@ -458,7 +464,7 @@ export function useNoteEditing({
 
   /**
    * Point every note-link that named the old title at the new one, so a
-   * rename does not orphan the links into that note (#238). Returns the
+   * rename does not orphan the links into that note. Returns the
    * number of LINKS moved, not notes, because that is what the user just
    * watched change.
    */
@@ -487,29 +493,21 @@ export function useNoteEditing({
       return 0;
     }
 
-    // Collect first, write once. A rename can touch many notes at a time, and
-    // the naive shape (patchLocal + updateNote per note, in the loop) costs a
-    // full pass over the notes array and a separate Dexie transaction EACH,
-    // so its price grows with the library rather than with the rewrite. The
-    // scan itself is cheap - most bodies hold no `[[` at all and exit on a
-    // substring test - so the collect pass is the affordable half.
+    // Collect first, write once: patchLocal + updateNote per note in the loop would
+    // cost a full notes-array pass and a Dexie transaction EACH, growing with the
+    // library. The scan is cheap (most bodies hold no `[[`: a substring test exits).
     // The other live notes by name, so `[[C# tips]]` is not read as a link
     // to "C" at the heading "tips" when "C# tips" is a note of its own.
     const others = new Set(
       latest.filter((n) => n.id !== id && n.trashed === 0 && n.type !== 'template').map((n) => noteLinkKey(noteLinkName(n, locked(n)))),
     );
     const hasOtherNote = (name: string) => others.has(noteLinkKey(name));
-    // Skipped on purpose, each for its own reason:
-    //   the renamed note itself - the editor holds its live document and
-    //     overwrites the rewrite on its next save;
-    //   trashed notes - a body write bumps updatedAt, which is the signal
-    //     the trash auto-purge reads, so it would reset the purge clock.
-    // Read-only notes are rewritten: the flag stops typing, and a rename is
-    // a change the person made, so its links follow it there too (#549).
-    // Structured bodies are JSON consumed by a form, not markdown. Rewriting
-    // inside one would corrupt a stored field. Same exemption, and the same
-    // reasoning, that `import/linkify.ts` carries.
-    // Templates stay untouched: they hold reusable blueprints, never live links.
+    // Skipped: the renamed note (the editor holds its live document and overwrites
+    // the rewrite on its next save); trashed notes (a body write bumps updatedAt,
+    // which the trash auto-purge reads); templates (blueprints, never live links);
+    // structured bodies (JSON for a form: a rewrite would corrupt a field, as in
+    // `import/linkify.ts`). Read-only notes are rewritten: a rename is the person's
+    // own change, so its links follow it there too.
     const skipped = (n: LocalNote) => n.id === id || n.trashed !== 0 || n.type === 'template' || hasStructuredBody(n.type);
     // The notes this view shows linking the old title are the ones read
     // again; the rewrite is made from each row inside the write, so a body a
@@ -567,7 +565,6 @@ export function useNoteEditing({
       }),
     );
   // Refs are stable; setNotes is a React dispatch - stable by contract.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setNotes]);
 
   /** Keep the text of a stale editor: the first save makes the copy, every
@@ -638,23 +635,20 @@ export function useNoteEditing({
     // Store in ref - does NOT trigger React re-render
     if (!behind) editingBodyRef.current.set(id, body);
 
-    // Dexie write + sync scheduling still happen immediately. No explicit
-    // timestamp: updateNote's monotonic nextStamp keeps same-millisecond
-    // generations strictly ordered (#156).
-    //
-    // A row that no longer holds the body this editor knew was rewritten
-    // under it, by a pull of another device's version. Writing would put
-    // the editor's old text over that version with the new version's nonce
-    // as its base, and the push would take it as an ordinary edit (#497).
-    // The check runs inside the write's transaction, so a pull that lands
-    // between a read and the write cannot slip past it.
     // Stashes this tab wrote up to now hold typing this save carries.
     const stashedUpTo = stashGeneration();
+    // A row that no longer holds the body this editor knew was rewritten under it,
+    // by a pull of another device's version. Writing would put the editor's old text
+    // over that version with the new version's nonce as its base, and the push would
+    // take it as an ordinary edit. The check runs inside the write's transaction, so
+    // a pull that lands between a read and the write cannot slip past it.
     let refused = false;
     let staleRow: LocalNote | null = null;
     // The row as it stood before this save: the state a version keeps.
     let rowBefore: LocalNote | undefined;
     let settleCopy: (copyId: string | null) => void = () => {};
+    // No explicit timestamp: updateNote's monotonic nextStamp keeps same-millisecond
+    // generations strictly ordered.
     const written = await updateNoteFrom(
       id,
       (current) => {
@@ -720,15 +714,12 @@ export function useNoteEditing({
     if (written) recordEdit(id, rowBefore as LocalNote | undefined, body);
     // Image GC: diff against the original body from before editing started.
     collectRemovedBlobs(id, gcOldBody, body);
-    // A STRUCTURED body is not a live editor document. A bookmark's `{url}`,
-    // a login, a card and an SSH key are each committed once, by a form, and
-    // every surface that draws them renders from the notes array: the row's
-    // URL line and favicon, the vault view mode, the editor's own field.
-    // Leaving the new body in the ref (right for the markdown editor, which
-    // writes per keystroke and owns its text) left all of those on the OLD
-    // body until something else flushed - which is why a bookmark's favicon
-    // only caught up after switching pillars. Same type list, and the same
-    // reasoning, as the note-link retarget skip above.
+    // A STRUCTURED body is not a live editor document: a bookmark, login, card or SSH
+    // key is committed once, by a form, and every surface that draws it renders from
+    // the notes array (row URL line and favicon, vault view mode, the editor's field).
+    // Leaving the new body in the ref (right for the markdown editor, which owns its
+    // text) kept those on the OLD body until something else flushed.
+    // Same type list and reasoning as the note-link retarget skip above.
     const type = notes.find((n) => n.id === id)?.type;
     // The row's file and picture icons and inline `#tags` (active tag filter
     // and counts for explicit tags) read the notes array too, so a save that
@@ -741,6 +732,11 @@ export function useNoteEditing({
       || fileCount(listBody) !== fileCount(body)
       || pictureCount(listBody) !== pictureCount(body)
       || !sameInlineTags(listBody, body)
+      // A tick, or a task added or removed, moves the Tasks list and its
+      // badge, which read the notes array too.
+      || taskBoxes(listBody) !== taskBoxes(body)
+      // The row and the tile draw the note's cover from the notes array too.
+      || !sameCover(listBody, body)
     ) {
       flushEditingBody();
     }
@@ -768,11 +764,10 @@ export function useNoteEditing({
   }
 
   /**
-   * Merge tracker values into an entry against the row as stored, inside the
-   * write. The check-in card writes this way: it sits beside the editor, and
-   * a snapshot taken when the card rendered could undo a value the entry's
-   * own pills wrote a moment later. A key set to undefined is removed. A
-   * read-only entry takes nothing.
+   * Merge tracker values into an entry against the row as stored, inside the write.
+   * The check-in card writes this way: it sits beside the editor, and a snapshot
+   * taken when it rendered could undo a value the entry's own pills wrote later.
+   * A key set to undefined is removed. A read-only entry takes nothing.
    */
   async function handleTrackersPatch(id: string, patch: JournalTrackerData): Promise<boolean> {
     let rowBefore: LocalNote | undefined;
@@ -780,7 +775,7 @@ export function useNoteEditing({
     const written = await updateNoteFrom(id, (current) => {
       if (current.locked === 1 || current.deleted === 1 || current.trashed === 1) return null;
       rowBefore = current;
-      const next: Record<string, unknown> = { ...((current.trackers as Record<string, unknown> | undefined) ?? {}) };
+      const next: Record<string, unknown> = { ...(current.trackers as Record<string, unknown> | undefined) };
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) delete next[key];
         else next[key] = value;
@@ -804,7 +799,7 @@ export function useNoteEditing({
     patchLocal(id, patch, new Date().toISOString());
     scheduleSync();
     recordEdit(id, before, body);
-    // A file removed from a login, card or SSH key (#563).
+    // A file removed from a login, card or SSH key.
     if (before) collectRemovedBlobs(id, before.body, body);
     return true;
   }
@@ -836,23 +831,20 @@ export function useNoteEditing({
 /**
  * The open note's editing session, as the editor pane holds it: the one owner
  * of the text the editor has, between the keystroke and the notes array.
- * - `key`: the key this editor mount saves under. A new mount (another note,
- *   a remount, the other editor mode, the editor coming back from behind the
- *   PIN gate) takes a new key, and records the body it mounted with, so a
- *   save from an editor whose row was rewritten under it is refused (#497).
- *   Later bodies reach the record through the editor's own saves.
- * - `onChange`: the editor's change. It saves under `key` (the keystroke
- *   buffer, `editingBodyRef`, which the sync side reads) and keeps the text
- *   for `liveBody`.
- * - `liveBody`: the text the editor shows: the last body this mount sent,
- *   else the note's own. The word count, the Connections pill, an event's
- *   card and the "..." menu read it, with no flush.
- * - `flush`: the keystroke buffer into the notes array (`flushEditingBody`).
  */
 export interface EditorSession {
+  /** The key this editor mount saves under. A new mount (another note, a remount,
+   *  the other editor mode, a return from the PIN gate) takes a new key and records
+   *  the body it mounted with, so a save from an editor whose row was rewritten
+   *  under it is refused. Later bodies reach the record through its own saves. */
   key: string;
+  /** The editor's change: saves under `key` (the keystroke buffer, `editingBodyRef`,
+   *  which the sync side reads) and keeps the text for `liveBody`. */
   onChange: (body: string) => void;
+  /** The text the editor shows: the last body this mount sent, else the note's own.
+   *  The word count, the Connections pill, an event's card and the "..." menu read it. */
   liveBody: string;
+  /** The keystroke buffer into the notes array (`flushEditingBody`). */
   flush: () => void;
 }
 
@@ -883,8 +875,8 @@ export function useEditorSession(
       void editing.handleBodyChange(note.id, body, key);
       setLive({ key, body });
     },
-    // An emptied body shows the note's own, as the word count always did.
-    liveBody: (live?.key === key ? live.body : '') || note.body,
+    // An emptied note is live too: '' is its text, not a missing one.
+    liveBody: live?.key === key ? live.body : note.body,
     flush: editing.flushEditingBody,
   };
 }

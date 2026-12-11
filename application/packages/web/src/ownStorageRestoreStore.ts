@@ -1,18 +1,8 @@
 /**
- * The store a restore reads through (docs/contrib/own-storage.md, 8.2 S6,
- * 8.3, 8.9 and 8.10): one storage that may hold several accounts' folders,
- * and only reads of it. The top level as the names that can be an account's
- * folder, one account's lists (`i/`), and a GET of a list, a note version,
- * the settings or a file, each by a name built here from typed values. It has
- * no write and takes no path: an account, an id or a nonce of another shape
- * is refused before anything is sent, and the app's command refuses it again.
- *
- * In the apps the reads go through the restore's own session in the app
- * (`own_storage_restore_*`): the app's window takes the secret and this page
- * never holds it. In the web dev build (S3 only) the page signs them with the
- * secret typed on it, held for this restore alone. Our server is never asked.
- *
- * Loaded on demand, in a developer build only (decision 8).
+ * The store a restore reads through
+ * : one storage that may hold several accounts' folders, only read,
+ * each by a name built here. No write, no path: a malformed account, id or
+ * nonce is refused before anything is sent.
  */
 import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
 import { instant } from './ownStorageAnswers';
@@ -109,9 +99,16 @@ export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreSt
   /** 200 is the object, "not there" is null; anything else is no answer about the object. */
   async function get(op: Extract<RestoreOp, { kind: 'get' }>): Promise<Uint8Array | null> {
     const a = await send(op);
-    // A bucket or a share that is gone answers 404 too, with a code of its own on S3 (isGone); a restore also
+    if (kind === 'webdav' && a.status === 404) {
+      // Anchor a missing WebDAV object on the account's lists folder answering 207
+      // so a share that unmounts mid-restore fails closed instead of committing a partial vault.
+      const probe = await send({ kind: 'lists', account: op.account });
+      if (probe.status === 207) return null;
+      throw refusal(a);
+    }
+    // A bucket that is gone answers 404 with a code of its own on S3 (isGone); a restore also
     // takes an S3 404 with no code as not there.
-    if (isGone(kind, a) || (a.status === 404 && a.s3Code === null)) return null;
+    if (kind !== 'webdav' && (isGone(kind, a) || (a.status === 404 && a.s3Code === null))) return null;
     if (a.status !== 200) throw refusal(a);
     return a.body;
   }

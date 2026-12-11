@@ -56,12 +56,9 @@ type RowsProps = {
 };
 
 /**
- * Medication pill - flat checklist grouped by time of day (Morning, Afternoon,
- * Evening, Anytime, As needed), with a one-tap check circle, quiet Skip with
- * inline reason chips, Take all per time group, and inline low-supply badges.
- * It only logs: medications are added, edited and removed in Settings >
- * Trackers > Medication, which "Change these medications" opens.
- * Spec: docs/internal/mood-wellness-tracker.md section 6.7
+ * Medication pill: a checklist grouped by time of day, with a one-tap check
+ * circle, Skip with reason chips, Take all per group, and low-supply badges.
+ * It only logs: medications are managed in Settings > Trackers > Medication.
  */
 export function MedicationPill({ expanded, onToggle, ...rest }: RowsProps & { expanded: boolean; onToggle: () => void }) {
   const { t } = useTranslation('trackers');

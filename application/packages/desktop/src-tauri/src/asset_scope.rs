@@ -1,17 +1,8 @@
-//! The asset protocol reads only what the person opened.
-//!
-//! The asset protocol serves a file from disk by the path in its address, and
-//! `tauri.conf.json` gives it no static allow. Its scope holds exactly what
-//! the fs runtime scope holds, which has no static allow either and
-//! grows only by the person's own acts: the folder picker, the file picker and
-//! Save As (the dialog plugin), and a double-clicked file (`take_pending_opens`,
-//! opened_file.rs). Every allowed pattern of the fs scope is copied here at
-//! start, after tauri-plugin-persisted-scope restored the fs scope from
-//! `.persisted-scope`, and again after every later fs grant. So the grant
-//! comes back at each start from that one saved file, and a folder that
-//! `forget_folder_scope` (folder_scope.rs) takes out of it is gone from both
-//! scopes at the next start.
-//! Spec: docs/internal/plans/desktop-asset-scope.md (section 2)
+//! The asset protocol reads only what the person opened: it serves files by
+//! the path in its address and has no static allow. Its scope copies every
+//! allowed fs scope pattern at start (after tauri-plugin-persisted-scope
+//! restores it) and after each later fs grant. The fs scope grows only by the
+//! person's own acts: the pickers, Save As, `take_pending_opens`.
 
 use std::collections::HashSet;
 use std::path::PathBuf;

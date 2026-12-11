@@ -30,7 +30,9 @@
     "healthDetail": "Sincronização no dispositivo",
     "healthDescIos": "Importa o teu histórico de passos, sono, frequência cardíaca em repouso, tensão arterial, peso, água, cafeína e treinos do Apple Health diretamente neste telemóvel.",
     "healthDescAndroid": "Importa o teu histórico de passos, sono, frequência cardíaca em repouso, tensão arterial, peso, água, cafeína e treinos do Health Connect diretamente neste telemóvel.",
-    "healthOpenAction": "Configurar importação de saúde"
+    "healthOpenAction": "Configurar importação de saúde",
+    "transferFromApp": "Transferir de outra app",
+    "importCxfFile": "Importar ficheiro .json"
   },
   "folderImport": {
     "tagLabel": "Etiquetar também as notas por pasta",
@@ -136,6 +138,8 @@
     "browserBookmarks": "O ficheiro de marcadores (.html) que sai de \"Export bookmarks\" no teu navegador, ou o .zip que o Safari escreve. O Chrome, o Firefox, o Safari, o Edge, o Opera, o Brave e o Vivaldi contêm todos o mesmo ficheiro. As pastas e as datas vêm juntas.",
     "vcard": "O ficheiro .vcf que a tua agenda exporta: iPhone e Mac via iCloud ou Contactos, Android, Contactos Google. Todos os cartões são importados, fotos incluídas, e importar o mesmo ficheiro duas vezes ignora as pessoas que já tens.",
     "bitwarden": "Exportação não encriptada do cofre do Bitwarden (Tools > Export vault > .json, ou .zip (with attachments)). Logins, cartões, identidades, chaves SSH, notas seguras, códigos TOTP, passkeys e anexos vêm todos.",
+    "cxf": "Um ficheiro Credential Exchange (.json) é o padrão da FIDO Alliance para mover um cofre entre gestores de palavras-passe. Logins, passkeys, chaves 2FA, cartões, identidades, chaves SSH e redes Wi-Fi vêm todos, e as coleções passam a ser pastas. O ficheiro não é encriptado, por isso apaga-o quando a importação terminar.",
+    "cxfAndroid": "Move logins, passkeys, chaves 2FA, cartões, identidades, chaves SSH e redes Wi-Fi diretamente de outro gestor de palavras-passe neste telemóvel, ou importa um ficheiro Credential Exchange (.json), o padrão da FIDO Alliance. Nada é guardado até verificares a pré-visualização.",
     "browserPasswords": "O ficheiro de palavras-passe (.csv) do Chrome, Edge, Brave, Opera, Vivaldi, Firefox ou Safari, ou o .zip que o Safari escreve. Cada linha passa a ser uma credencial. Apaga o ficheiro quando acabares - tem as tuas palavras-passe em texto simples.",
     "gpx": "Importa caminhadas, corridas, passeios de bicicleta ou ficheiros de pontos de passagem (.gpx, ou vários num .zip) do Garmin, Komoot, AllTrails, OsmAnd ou apps do Apple Watch. Cada percurso passa a ser uma nota com um mapa interativo da rota, distância, elevação e data.",
     "strava": "No Strava, pede o teu arquivo em Settings > My Account > Download or Delete Your Account e larga o .zip aqui, ou larga uma única atividade .gpx. Mantém títulos, datas, etiquetas de desporto, descrições e percursos GPX.",
@@ -154,7 +158,8 @@
     "gpx": "Percursos GPX",
     "kmlGeoJson": "KML e GeoJSON",
     "spreadsheets": "Folhas de cálculo",
-    "documents": "Documentos"
+    "documents": "Documentos",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Restaura um backup do PrivacyNotes que exportaste antes.",
@@ -331,7 +336,13 @@
     "textBackupTitle": "Todo o texto (.json)",
     "textBackupDesc": "Todo o conteúdo de texto e metadados em JSON simples, para ler ou usar em scripts. Deixa de fora imagens, áudio e ficheiros. Não é encriptado, por isso guarda-o num sítio seguro.",
     "vaultExportTitle": "Itens do Cofre (.json)",
-    "vaultExportDesc": "Logins, cartões, identidades, chaves SSH, redes Wi-Fi e personas em formato Bitwarden, que a maioria dos gestores de palavras-passe importa. Deixa de fora os ficheiros anexados. Não é encriptado, por isso guarda-o num sítio seguro.",
+    "vaultExportDesc": "Logins, cartões, identidades, chaves SSH, redes Wi-Fi e personas, com as respetivas passkeys. O formato Bitwarden é o que a maioria dos gestores de palavras-passe importa. O Credential Exchange é o padrão da FIDO Alliance. Deixa de fora os ficheiros anexados. Não é encriptado, por isso guarda-o num sítio seguro.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Transferir para outra app",
+    "vaultAndroidTransferHint": "Para mover os teus logins e passkeys para outra app neste telemóvel, ativa aqui o Preenchimento automático no telemóvel, depois inicia a importação nessa app e escolhe o PrivacyNotes. Desbloqueias com biometria ou com o PIN ou código de acesso da app antes de qualquer envio.",
+    "cxfDemotedSshKeys_other": "{{count}} chaves SSH estão no ficheiro como texto em campos ocultos, não como chaves. Este formato só transporta uma chave privada sem frase-passe, em PKCS#8 ou como chave OpenSSH Ed25519.",
+    "cxfDemotedSshKeys_one": "{{count}} chave SSH está no ficheiro como texto num campo oculto, não como chave. Este formato só transporta uma chave privada sem frase-passe, em PKCS#8 ou como chave OpenSSH Ed25519.",
     "placesExportTitle": "Locais e percursos (.geojson)",
     "placesExportDesc": "Todas as notas com localização e rotas GPS em formato GeoJSON padrão, prontas para o QGIS, uMap ou qualquer visualizador de mapas. Itens protegidos por PIN e o lixo ficam de fora.",
     "bookmarksOnlyHeading": "Apenas marcadores",
@@ -395,10 +406,8 @@
     "summaryFailed": "{{count}} falharam",
     "typesHint": "Imagens, documentos, áudio, vídeo, zip. Máx. {{limit}} MB / ficheiro.",
     "typesHintSize": "Imagens, documentos, áudio, vídeo, zip. Máx. {{limit}} / ficheiro.",
-    "proPitch": "O Pro aumenta o limite para 50 MB por ficheiro.",
     "proPitchSize": "O Pro aumenta o limite para {{limit}} por ficheiro.",
     "proPitchCta": "Passar para Pro",
-    "storagePitch": "Um plano de armazenamento aumenta-o para 100 MB por ficheiro.",
     "storagePitchCta": "Adicionar armazenamento",
     "pausedTitle": "Carregamentos em pausa",
     "minimize": "Minimizar carregamentos",
@@ -528,5 +537,12 @@
     "afterExportAction": "Fazer backup automaticamente",
     "toastOverdue_one": "O teu último backup tem {{count}} dia",
     "logMissing_one": "{{count}} imagem ou ficheiro não foi incluído"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "Nesta versão do iOS, as passkeys vão sem o seu segredo PRF. Os poucos sites que o usam para desbloquear dados encriptados podem pedir-te que configures a passkey de novo. O iOS 26.4 ou posterior transfere-o também.",
+    "signInToFinish": "Outra app enviou-te palavras-passe e passkeys. Inicia sessão para as importares.",
+    "noExporterAndroid": "Nenhuma app neste telemóvel oferece ainda os seus logins para transferência. Exporta um ficheiro Credential Exchange (.json) dessa app e importa o ficheiro.",
+    "failed": "A transferência não terminou. Tenta novamente, ou move os itens com um ficheiro Credential Exchange.",
+    "tooLarge": "Isto é mais do que uma transferência entre apps consegue levar. Move os itens com um ficheiro Credential Exchange (.json)."
   }
 }

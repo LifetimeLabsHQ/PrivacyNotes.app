@@ -9,7 +9,7 @@ import type { Rgba } from './pageCorners';
 const CELLS = 32;
 /** The share of a cell's pixels at or above the paper color. */
 const PAPER_SHARE = 0.1;
-/** The most the division may brighten a pixel, so a dim photo does not turn to noise. Spec: docs/internal/specs/plugins-scan.md (section 4, Clean-up) */
+/** The most the division may brighten a pixel, so a dim photo does not turn to noise. */
 const GAIN_CAP = 2.5;
 
 export function cleanPaper(img: Rgba): void {

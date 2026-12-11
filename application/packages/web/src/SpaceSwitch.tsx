@@ -7,7 +7,7 @@ import { ProGlyph } from './ui';
 import { Briefcase, CaretDown, Cube, House, Plus, SlidersHorizontal, Stack, type IconWeight } from './icons';
 import { Brand } from './Brand';
 import { OverflowTip } from './OverflowTip';
-import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
+import { closedMenuJustNow, ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
 import { setItemLook } from './itemStyles';
 import type { CustomIcons } from './customIcons';
 import { isLiveLookIcon, LooksContext, PathGlyph } from './looks/LookGlyph';
@@ -133,7 +133,7 @@ function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string, hasGly
 /**
  * Whether the expanded sidebar header renders `<SpaceGlyph>` beside the space name.
  * Non-personal spaces always show their glyph; Personal shows it only when a live
- * custom icon is set, keeping the default Personal header uncluttered (#1165).
+ * custom icon is set, keeping the default Personal header uncluttered.
  */
 export function shouldShowSpaceHeaderGlyph(
   active: SpaceView,
@@ -150,7 +150,6 @@ export function shouldShowSpaceHeaderGlyph(
  * The space switch: the open space's name in the sidebar header (or Graph
  * header when `compact` is set), with a dropdown menu of All spaces and every
  * live space, plus New space / Manage spaces in the sidebar footer.
- * Spec: docs/internal/specs/spaces.md (section 6)
  */
 export function SpaceMenu({
   active,
@@ -189,6 +188,7 @@ export function SpaceMenu({
   const tip = noAll ? t('spaces.label') : `${t('spaces.label')}: ${name}`;
   const toggle = () => {
     if (menu) { setMenu(null); return; }
+    if (buttonRef.current && closedMenuJustNow(buttonRef.current)) return;
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     const items: ContextMenuItem[] = [];

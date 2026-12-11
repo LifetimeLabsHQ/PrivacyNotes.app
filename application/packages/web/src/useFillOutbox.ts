@@ -1,21 +1,7 @@
-/**
- * Local phone autofill outbox adoption (`VaultInbox/` on iOS, `files/fill/outbox/`
- * on Android).
- *
- * Security invariants:
- * - Every outbox row is opened through `openInboxRow` (`openWithRing('inbox', ...)`),
- *   so passkeys/logins saved before a recovery phrase change still adopt cleanly.
- * - Every local `loginedit` targeting an existing Vault item MUST carry a valid
- *   `F`-keyed `phoneProof` (verified in constant time after unwrapping `F` via
- *   `app.wrap`). Missing/invalid `phoneProof` (e.g. from a compromised sibling
- *   extension in the same iOS App Group) refuses in-place mutation and creates a
- *   safe new login under deterministic `inboxItemId` instead.
- * - Explicitly enforces `editableLogin(current)` so individually PIN-protected,
- *   trashed, deleted, and read-only notes are never mutated in place (matching
- *   `extensionSync.ts`).
- * - Records `db.appliedInbox` BEFORE removing the outbox file so a crash mid-drain
- *   never creates duplicate History copies or duplicate logins.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4, D7)
+/** Adopts phone autofill outbox rows (`VaultInbox/` on iOS, `files/fill/outbox/` on Android).
+ * A `loginedit` on an existing item needs a valid `F`-keyed `phoneProof`, else it
+ * becomes a new login (a sibling app in the iOS App Group can write here).
+ * `db.appliedInbox` is recorded BEFORE the file is removed: a crash never duplicates.
  */
 import { parseInboxLoginEdit, type InboxKind } from '@notes/shared/extension';
 import { phoneLoginEditProofOk } from '@notes/shared/phone-fill';

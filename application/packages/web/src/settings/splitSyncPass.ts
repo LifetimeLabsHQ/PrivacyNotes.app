@@ -39,13 +39,11 @@ type HealedSplit =
   | { status: 'defer' }
   | { status: 'ok'; combinedRaw: Record<string, unknown>; nextRev: number; openedObj: boolean };
 
-/**
- * Step 3 (m4): when a 'server'-mode settings pass meets a split `#settingsObject`
- * row, re-read the record via `resetOwnStorage` + `notesStore`. Only when the
- * account is confirmed on our server (not `active`/`leaving`/`unreachable` and
- * not `moving`) build an unsplit blob from `s/<ptr.nonce>` (if `left` and
- * `bucketFor` opens) or from `cache.everPulled` local non-PIN settings + the
- * server row's `PIN_GROUP`.
+/** When a 'server'-mode settings pass meets a split `#settingsObject` row,
+ * re-read the record via `resetOwnStorage` + `notesStore`. Only once the
+ * account is confirmed on our server, build an unsplit blob from
+ * `s/<ptr.nonce>` (if `left` and `bucketFor` opens) or from local non-PIN
+ * settings + the server row's `PIN_GROUP`.
  */
 export async function resolveServerSplitRow(
   ctx: SplitPassCtx,
@@ -106,7 +104,6 @@ export async function resolveServerSplitRow(
   const combined = combineSplitRaw(rowRaw, baseObj);
   combined.settingsRev = nextRev;
   return { status: 'ok', combinedRaw: combined, nextRev, openedObj: false };
-  return { status: 'defer' };
 }
 
 // Helper to read + open a server row and (when split) its s/<hex> object in storage mode.

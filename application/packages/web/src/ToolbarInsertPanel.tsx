@@ -2,7 +2,6 @@
  * Lazy-loaded open panel for the '+' insert menu (`ToolbarInsertMenu.tsx`).
  * Loaded on first click of '+', keeping the filter logic, recent chips,
  * two-column desktop popover, and phone modal sheet off the editor boot path.
- * Spec: docs/internal/specs/format-bar.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -84,7 +83,6 @@ export function ToolbarInsertPanel({
   }, [isPhone, wrapRef, onClose]);
 
   // Desktop popover registers on the shared Escape stack; Modal handles Escape on phones.
-  // Spec: docs/internal/design/ui-patterns.md (Escape on popovers)
   useEscapeToClose(onClose, !isPhone);
 
   const allSections = useMemo(() => groupInsertItems(items), [items]);

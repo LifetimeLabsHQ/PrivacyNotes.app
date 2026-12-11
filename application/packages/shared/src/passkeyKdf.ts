@@ -1,21 +1,8 @@
-/**
- * Memory-hard KDF for password-wrapped sign-in passkey slots (`wrap_kind = 'pw-s1'`).
- *
- * Kept in its own entry (`@notes/shared/passkey-kdf`), never re-exported from
- * the barrel, and excluded from the web app's boot-path `shared` chunk so only
- * a browser adding or signing in with a non-PRF passkey loads it.
- *
- * Uses audited RFC 7914 `scryptAsync` from `@noble/hashes/scrypt.js` at
- * N = 2^16 (64 MiB), r = 8, p = 2, dkLen = 32: 64 MiB peak memory (safe on
- * mobile Safari while matching OWASP's scrypt work factor at 64 MiB), yielding
- * to the event loop every 10 ms and zeroizing its scratch buffers on completion
- * or abort. The caller mixes the 32-byte scrypt output with the passkey's
- * 32-byte random `userHandle` (held only by the passkey provider, never sent
- * to the server) through HKDF-SHA256 to derive the non-extractable AES-GCM-256
- * slot key.
- *
- * Spec: docs/contrib/passkeys.md (section 4.1)
- */
+/** Memory-hard KDF for password-wrapped sign-in passkey slots (`pw-s1`). Its own
+ *  entry, `@notes/shared/passkey-kdf`, off the barrel and the boot path, so only a
+ *  browser using a non-PRF passkey loads it. scrypt at 64 MiB peak: safe on mobile
+ *  Safari and OWASP's work factor. The caller mixes the output with the passkey's
+ *  random `userHandle` (never sent to the server) through HKDF into the slot key. */
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 
 /** HKDF info string binding the combined userHandle || scrypt key material to pw-s1. */
@@ -30,7 +17,6 @@ export const PASSKEY_KDF_SALT_BYTES = 32;
  * Frozen scrypt parameters for `wrap_kind = 'pw-s1'`. Never read from the server
  * (a compromised database cannot lower cost or cause OOM). A future bump adds a
  * new wrap_kind token (e.g. `pw-s2`) with its own hardcoded parameters.
- * Spec: docs/contrib/passkeys.md (section 4.1)
  */
 export const PASSKEY_SCRYPT_OPTS = Object.freeze({
   N: 2 ** 16,

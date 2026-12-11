@@ -1,13 +1,7 @@
 /**
- * Settings > Extension: the browser extension in three steps (install it,
- * choose what it can do, connect it with a one-time code), then the browsers
- * that are connected, each with Remove. The code works once, for 10 minutes;
- * a switch changed after it was shown asks for a new one. While a code shows,
- * the pane checks for the browser that used it and then names it in place of
- * the code, so a browser the owner did not connect is seen at once (beta
- * issue 15); a browser connected in the last day carries a New badge. The demo has no
- * account to connect, so it says how to get one instead.
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.2 and 6)
+ * Settings > Extension. The one-time code works once, for 10 minutes. While
+ * a code shows, the pane names the browser that used it in place of the code,
+ * so a browser the owner did not connect is seen at once.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,8 +49,7 @@ export async function pushSettingsNow(access: ExtensionAccess): Promise<boolean>
 }
 
 /** After Remove: the connection's sender key goes from the synced settings,
- *  so a row signed with it is refused from now on.
- *  Spec: docs/internal/plans/inbox-signed-hybrid.md (section 5.2) */
+ *  so a row signed with it is refused from now on. */
 export async function forgetSenderOf(access: ExtensionAccess | null, tokenId: string): Promise<void> {
   if (!access) return;
   const { withoutSenderOf } = await import('./extensionKeyring');
@@ -230,15 +223,9 @@ function ConnectSteps({ access, rows, reload, gated, onUpgrade }: {
 }
 
 /**
- * The connected browsers: the device row, the scopes and the last clip under
- * the name, Remove in place. An extension takes no device slot. Remove
- * deletes its token, its PIN checker and its half of the logins key at once,
- * and the inbox rows it posted (0115) except its login edits, which outlive
- * it (0132). So Remove first takes the inbox into this Vault; when that
- * fails, or rows are left that this app could not take in, it says so and
- * offers Remove anyway, which deletes the login edits left too, so nothing
- * it warns about arrives later (beta #133).
- * Spec: docs/contrib/passkeys.md (section 5.4, App side of Remove)
+ * Remove deletes the token, PIN checker, logins key half and inbox rows but
+ * not login edits, so it first takes the inbox into this Vault; if rows stay,
+ * Remove anyway deletes the login edits too, so none arrive after the warning.
  */
 function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece }: {
   rows: ExtensionRow[];
@@ -383,7 +370,7 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
   }, [supabase, pubkey]);
   useEffect(load, [load]);
   // The app's last pass found the extension's copy at its row cap, so new
-  // logins wait outside it (beta #202 item 1).
+  // logins wait outside it.
   const [copyFull, setCopyFull] = useState(false);
   useEffect(() => {
     if (!pubkey) return;
@@ -434,7 +421,7 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
 
       {access ? (
         <div className="grid gap-6 @2xl:grid-cols-2">
-          {/* One browser free, more with Pro. Spec: docs/internal/specs/extension-pro-gate.md (section 5) */}
+          {/* One browser free, more with Pro. */}
           <ConnectSteps access={access} rows={rows} reload={load} gated={rows.length > 0 && !proUnlocked(isPro)} onUpgrade={onUpgrade} />
         </div>
       ) : localOnly ? (

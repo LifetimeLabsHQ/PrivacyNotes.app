@@ -2,7 +2,6 @@
  * The popup's remembered choices, in this browser only: Include pictures,
  * when the vault locks, the type filter, the generator's options, and the
  * tab used last.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, lock time)
  */
 import { browser } from 'wxt/browser';
 import { readPwGen, type PwGen } from '@web/passwordGen';
@@ -11,7 +10,7 @@ import { COPY_KINDS, type CopyKind } from '@notes/shared/extension';
 /** When the vault locks: after that many seconds with no input, when the
  *  computer locks, or when the browser closes. Every choice also locks when
  *  the browser closes, since the key lives in session storage. Bitwarden's
- *  list; "when the popup closes" went on 2026-11-01, nobody could use it. */
+ *  list. */
 export type LockAfter = 60 | 300 | 900 | 1800 | 3600 | 14400 | 'system' | 'restart';
 
 export const LOCK_CHOICES: readonly LockAfter[] = [60, 300, 900, 1800, 3600, 14400, 'system', 'restart'];
@@ -25,14 +24,13 @@ export const CLEAR_CLIPBOARD_DEFAULT: ClearClipboardAfter = 60;
 /** The type pill: every kind, or one of them. */
 export type TypeFilter = 'all' | CopyKind;
 
-/** When the inline autofill icon and dropdown appear on qualifying fields.
- *  Spec: docs/internal/specs/inline-autofill-menu.md (section 8.2) */
+/** When the inline autofill icon and dropdown appear on qualifying fields. */
 export type InlineMenuMode = 'focus' | 'click' | 'off';
 export const INLINE_MENU_CHOICES: readonly InlineMenuMode[] = ['focus', 'click', 'off'];
 const INLINE_MENU_DEFAULT: InlineMenuMode = 'focus';
 
-/** The popup's two tabs. It always opens on the one used last (owner,
- *  2026-11-11); a menu item, the address bar or a shortcut opens the one its
+/** The popup's two tabs. It always opens on the one used last;
+ *  a menu item, the address bar or a shortcut opens the one its
  *  job needs without changing this. */
 export type PopupTab = 'clip' | 'vault';
 
@@ -44,14 +42,13 @@ export interface Prefs {
   pwGen: PwGen;
   tab: PopupTab;
   /** The 2FA code lines under the logins; off hides them, and the row's
-   *  menu still copies a code (owner, 2026-11-11). */
+   *  menu still copies a code. */
   showTotp: boolean;
   /** The moving bar under a 2FA code; off keeps the code and its seconds still. */
   totpBar: boolean;
   /** Website icons through our favicon proxy; off shows the letter. */
   favicons: boolean;
-  /** "Offer passkeys": off, every passkey request goes to the browser.
-   *  Spec: docs/contrib/passkeys.md (P29) */
+  /** "Offer passkeys": off, every passkey request goes to the browser. */
   offerPasskeys: boolean;
   /** Automatically trigger biometric unlock when the locked popup opens (default on). */
   biometricAutoPrompt: boolean;

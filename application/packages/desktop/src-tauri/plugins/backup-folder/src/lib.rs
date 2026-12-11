@@ -1,12 +1,8 @@
-//! The phone half of automatic backups.
-//!
-//! The Kotlin side (`android/`) holds a Storage Access Framework tree URI,
-//! the Swift side (`ios/`) a security-scoped bookmark. Both pick the folder,
-//! place one staged file in it and read it back, and find or delete a file
-//! they placed. This crate carries those calls and maps a rejection onto its
-//! code. The app compiles it for Android and iOS only, and only
-//! `src/backup_dest.rs` calls it.
-//! Spec: docs/internal/plans/auto-backup.md (section 7)
+//! The phone half of automatic backups. The Kotlin side (`android/`) holds a
+//! Storage Access Framework tree URI, the Swift side (`ios/`) a security-scoped
+//! bookmark. Both pick the folder, place one staged file in it and read it
+//! back, and find or delete a file they placed. This crate carries those calls
+//! and maps a rejection onto its code; only `src/backup_dest.rs` calls it.
 
 use serde::{Deserialize, Serialize};
 use tauri::{

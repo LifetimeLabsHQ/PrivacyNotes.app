@@ -1,23 +1,19 @@
 /**
  * Template metadata stored inside a `type: 'template'` note's encrypted
  * `trackers.template` key. Boot-safe leaf with no UI or TipTap imports.
- * Spec: docs/internal/specs/templates.md
  */
 import { isRecord } from '../isRecord';
 
 /** Key under `note.trackers` holding template metadata. */
 export const TEMPLATE_KEY = 'template';
 
-/** Maximum live (non-trashed) templates allowed on the Free tier.
- *  Spec: docs/internal/specs/templates.md (section 6) */
+/** Maximum live (non-trashed) templates allowed on the Free tier. */
 export const FREE_TEMPLATE_LIMIT = 3;
 
-/** Maximum length of a template's optional new-note title pattern.
- *  Spec: docs/internal/specs/templates.md (section 2.2) */
+/** Maximum length of a template's optional new-note title pattern. */
 export const TEMPLATE_DEFAULT_TITLE_MAX = 200;
 
-/** Pillar note types a template can instantiate in v1.
- *  Spec: docs/internal/specs/templates.md (section 3.1) */
+/** Pillar note types a template can instantiate in v1. */
 export const TEMPLATE_TARGET_TYPES = ['note', 'task', 'journal', 'event'] as const;
 export type TemplateTargetType = (typeof TEMPLATE_TARGET_TYPES)[number];
 
@@ -61,5 +57,5 @@ export function writeTemplateMeta(
   const stored: TemplateMeta = cleanTitle.length > 0
     ? { targetType: meta.targetType, defaultTitle: cleanTitle }
     : { targetType: meta.targetType };
-  return { ...(existing ?? {}), [TEMPLATE_KEY]: stored };
+  return { ...existing, [TEMPLATE_KEY]: stored };
 }

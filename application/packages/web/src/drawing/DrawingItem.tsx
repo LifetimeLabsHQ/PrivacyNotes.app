@@ -1,19 +1,11 @@
 /**
- * A drawing in the editor pane, and the same drawing over the whole app
- * (the canvas): one item, one editor, two places to draw it.
- *
- * The canvas is `DrawingCanvas.tsx`, a lazy chunk; this file is in the
- * NotesView chunk and hands it what it may not import itself (the picture
- * calls, the link opener). Only one canvas is mounted at a time: opening
- * the full-screen window closes the one in the pane, which writes a save
- * still waiting, and the window's canvas opens from the newest body.
- *
- * The window is the shared `Modal`: its X, Escape and the Android back
- * button close it, except while Escape belongs to the canvas (a text box,
- * a shape being drawn, one of Excalidraw's menus).
- * Spec: docs/internal/specs/drawing.md (section 3)
+ * A drawing in the editor pane, and the same drawing over the whole app. Only one
+ * canvas is mounted: opening the full-screen window closes the pane's, which writes
+ * a waiting save, and the window's canvas opens from the newest body.
  */
 
+// Set before the lazy canvas chunk loads.
+import './assetPath';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { LocalNote } from '../db';
 import { lazyModal, lazyPart } from '../chunkLoad';
@@ -38,11 +30,9 @@ const DrawingCanvas = lazyPart(() => import('./DrawingCanvas').then((m) => m.def
 const DrawingMenu = lazyPart(() => import('./DrawingMenu').then((m) => m.default));
 const DrawingHotkeys = lazyModal(() => import('./DrawingHotkeys').then((m) => m.default));
 /**
- * The drawing keys' window and its doors in the canvas: the toolbar's
- * Hotkeys button and `?` (the app's key handler leaves single keys to the
- * canvas). Excalidraw opens its own help on `?` whatever `canvasActions`
- * says, so the key is taken in the capture phase, before it reaches the
- * canvas (#11).
+ * The drawing keys' window and its doors: the toolbar's Hotkeys button and `?`.
+ * Excalidraw opens its own help on `?` whatever `canvasActions` says, so the
+ * key is taken in the capture phase, before it reaches the canvas.
  */
 function useDrawingKeys() {
   const [open, setOpen] = useState(false);
@@ -74,7 +64,7 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
    *  header's button. */
   openFullScreenRef?: React.RefObject<(() => void) | null>;
   /** Set to a call that writes the waiting save, for the app's export and
-   *  close paths (#10). */
+   *  close paths. */
   flushRef?: React.RefObject<(() => void) | null>;
   /** Locked or in the Trash: the canvas only shows. */
   readOnly: boolean;
@@ -161,7 +151,7 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
   const leaving = useRef(false);
   const handleBody = useCallback((body: string) => {
     // The save is async and a closing tab dies before it commits: the
-    // stash first, which the next boot folds back in (flushStash.ts, #10).
+    // stash first, which the next boot folds back in (flushStash.ts).
     if (leaving.current) stashPendingEdit(id, body);
     latestBody.current = body;
     onBodyChange(id, body);
@@ -214,7 +204,7 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
   const hideStyle = !toolState.phone && toolState.styled && !toolState.styleOpen;
 
   // The canvas has a right-click menu of its own (DrawingMenu.tsx), so the
-  // app's menu stays out of it (`data-no-app-menu`). Issue #681.
+  // app's menu stays out of it (`data-no-app-menu`).
   return (
     <>
       {!fullScreen && <DrawingToolbar canvasRef={paneRef} state={toolState} readOnly={readOnly} onShowKeys={keys.open} onStyle={() => commands.current?.toggleStyle()} onSteps={() => commands.current?.steps()} onResetView={() => commands.current?.resetView()} onReset={() => setConfirmReset(true)} slot={toolbarSlot} />}
@@ -262,7 +252,6 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
  * A version of a drawing, read-only, for the history window: the same
  * canvas, drawn from the version's body. NotesView hands it to the window,
  * which is a lazy chunk and so imports none of this.
- * Spec: docs/internal/specs/drawing.md (section 7, History)
  */
 export function DrawingVersion({ body }: { body: string }) {
   const { theme } = useTheme();

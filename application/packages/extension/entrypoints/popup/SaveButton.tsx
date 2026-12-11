@@ -1,9 +1,7 @@
 /**
  * A button that says what it did: its words roll to "Saving..." with a
- * spinner, then to the done words with a check, a green tint and one soft
- * ring, and it stays done until the popup closes, as Bookmarked always did.
- * A button that opens already done (a page bookmarked before) does not play.
- * Spec: docs/internal/design/patterns/171-180.md (pattern 177); picture mockups/browser-extension-redesign-11nov2026.html (round 3, D)
+ * spinner, then to the done words with a check, and it stays done until the
+ * popup closes. A button that opens already done does not play.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check } from '@web/icons';

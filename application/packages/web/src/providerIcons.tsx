@@ -50,11 +50,9 @@ export const PROVIDER_NAME: Record<OAuthProvider, string> = {
 };
 
 /**
- * Sign-in order. Native iOS surfaces Sign in with Apple first (App Store
- * expectation); everywhere else Google leads. GitHub is last on both, and
- * `OAuthProvider` keys the maps so adding a fourth provider is one entry in
- * each plus one label in the catalog. The sign-in screen and the screen of a
- * replaced phrase list the providers in this order.
+ * Sign-in order: Apple first on native iOS (App Store expectation), Google
+ * first elsewhere, GitHub last. `OAuthProvider` keys the maps, so a fourth
+ * provider is one entry in each plus one label in the catalog.
  */
 export const PROVIDER_ORDER: readonly OAuthProvider[] = detectPlatform() === 'ios'
   ? ['apple', 'google', 'github']

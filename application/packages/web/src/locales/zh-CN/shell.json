@@ -192,7 +192,6 @@
     "feedback": "反馈",
     "import": "导入",
     "downloads": "下载",
-    "rate": "评分",
     "markdown": "Markdown",
     "markdownTip": "未加密",
     "bookmarks": "书签",
@@ -322,6 +321,8 @@
     "aboveList": "列表上方",
     "chipIcon": "图标",
     "chipLongPreview": "长预览",
+    "chipCover": "封面",
+    "chipLargeCover": "大封面",
     "chipSize": "文件大小",
     "chipTags": "文件夹和标签",
     "chipStatus": "状态图标",
@@ -1191,7 +1192,8 @@
     "chipJson": "输出 JSON",
     "chipMcp": "为 AI App 提供 MCP",
     "factAddTitle": "只能添加",
-    "factAddSub": "此命令无法打开、更改或删除你的笔记",
+    "factCloudAddTitle": "云端收件箱只能添加",
+    "factAddSub": "读取或编辑需要开启下方的本地访问",
     "factEncTitle": "在你的电脑上加密",
     "factEncSub": "和你保险库中的每条笔记一样",
     "tagline": "从你的终端到每台设备",
@@ -1201,7 +1203,12 @@
     "stepSave": "保存你的第一条笔记",
     "mcpTitle": "在 AI App 中使用",
     "mcpGuide": "MCP 设置指南",
-    "mcpHint": "把这段添加到 AI App 的 MCP 服务器中。之后它就能通过同一个连接，从任何对话中保存笔记。",
+    "mcpHint": "把这段添加到 AI App 的 MCP 服务器中，它就能保存笔记；开启本地访问后，还能读取和管理笔记。",
+    "aiSetupTitle": "不知道从哪里开始？让你的 AI 来设置。",
+    "aiSetupSub": "复制这段提示词，粘贴到你的 AI App 或编程智能体中。它会阅读我们的文档，一步步带你完成设置，或者直接替你配置好。",
+    "aiSetupCopy": "复制设置提示词",
+    "aiSetupPreview": "预览提示词",
+    "aiSetupPrivacy": "不包含账户 ID、文件夹名称或个人路径",
     "statusConnected_other": "已连接 {{count}} 台电脑",
     "statusNone": "尚未连接",
     "whereHeading": "笔记存放位置",
@@ -1453,6 +1460,10 @@
       },
       "storage": {
         "help": "你的加密存储空间环形图，可重新计算"
+      },
+      "vaultScore": {
+        "name": "保险库评分",
+        "help": "你保存的密码有多强，满分 100"
       }
     },
     "empty": {
@@ -1474,6 +1485,12 @@
       "birthdays": "接下来 30 天内没有生日",
       "tracker": "还没有任何记录",
       "milestone": "所有里程碑都已达成"
+    },
+    "vaultScore": {
+      "empty": "尚未保存密码",
+      "leaked": "已泄露",
+      "reused": "重复使用",
+      "aria": "保险库评分 {{score}}（满分 100）。打开保险库"
     }
   }
 }

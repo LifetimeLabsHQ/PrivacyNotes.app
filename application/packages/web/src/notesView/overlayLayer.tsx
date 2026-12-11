@@ -222,6 +222,10 @@ export function renderNoteHistory(args: {
       serverHistory={proUnlocked(auth.isPro)}
       onClose={() => setHistoryForNoteId(null)}
       onOpenSync={() => { setHistoryForNoteId(null); setSettingsCategory('me'); setShowSettings(true); }}
+      onHistoryCleared={() => {
+        restartVersionSession(historyNote.id);
+        lastVersionHashRef.current.delete(historyNote.id);
+      }}
       onRestore={async (v) => {
         const id = historyNote.id;
         const current = await getNote(id);

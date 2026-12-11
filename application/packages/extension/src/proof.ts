@@ -1,9 +1,7 @@
 /**
- * The unlock proof, off the popup's thread. Argon2id at the checker's cost
- * (19 MiB, two passes) takes long enough to freeze the PIN boxes; a worker
- * computes it while the popup paints "Unlocking". Where a worker cannot
- * start, the popup computes it in place, as before.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.2, the checker KDF)
+ * The unlock proof, off the popup's thread: Argon2id at the checker's cost
+ * (19 MiB, two passes) freezes the PIN boxes, so a worker computes it while
+ * the popup paints "Unlocking"; without a worker the popup does it in place.
  */
 import { deriveUnlockProof } from '@notes/shared/extension';
 

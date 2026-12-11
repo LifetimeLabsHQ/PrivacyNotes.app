@@ -65,20 +65,9 @@ function toDraft(c: Contact): Contact {
 }
 
 /**
- * The contact body, seated under the STANDARD note header exactly like
- * VaultItem: the header owns title, pin, share, trash and the options
- * menu, the shared tag line owns folder and tags, and this component owns
- * what a contact is. One pane, two states: in view a phone number is a
- * call button, and editing is a mode entered from the Edit button, which
- * is what stops a mistyped tap from opening the editor instead of the
- * dialer. New is edit with everything empty.
- *
- * Edits are buffered in a draft and written on Done, the vault's contract;
- * Cancel drops them. The title is not buffered: the header's title field is
- * the display name and writes live, and Done fills it in from the name
- * fields only while it is empty or still equal to the last derived name.
- *
- * Spec: docs/internal/specs/contacts-pillar.md (section 6)
+ * Contact body. Edit guards the dialer tap; edits wait in a draft for Done,
+ * Cancel drops them. The header's title field writes live; Done fills it from
+ * the name fields only while it is empty or still the last derived name.
  */
 export function ContactItem({
   note,

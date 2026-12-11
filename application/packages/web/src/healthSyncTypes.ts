@@ -2,7 +2,6 @@
  * Minimal core types and provenance validator for Phone Health Sync.
  * Kept tiny because `trackerTypes.ts` and `noteMerge.ts` import it on the
  * boot path; bounds/sanitization live in `healthSyncBridge.ts` (lazy).
- * Spec: docs/internal/plans/health-sync.md (sections 3 and 4)
  */
 import type { ActivityLevel, BloodPressure } from './trackerTypes';
 import { isRecord } from './isRecord';
@@ -156,16 +155,9 @@ function syncedValueOf(trackers: Record<string, unknown> | undefined, metric: He
 }
 
 /**
- * `next` with the clear mark (`c: true`) on each synced metric the person
- * removed, for a write that replaces `prev`. A metric is marked when `next`
- * has no value for it but keeps its provenance, and `prev` had the value or
- * was marked already (a write built from an in-memory copy that never saw
- * the mark). A metric with a value loses the mark. A value that was already
- * missing from `prev` without a mark stays unmarked: the person did not
- * remove it here. Every local note write runs through this
- * (`notesRepo.ts` writePatch); the sync pull does not, so a value another
- * reader dropped never turns into a clear.
- * Spec: docs/internal/plans/health-sync.md (section 4.1)
+ * `next` with the clear mark (`c: true`) on each synced metric the person removed (no value in
+ * `next`, provenance kept, `prev` had it or was marked). Local writes use this
+ * (`notesRepo.ts` writePatch); the sync pull does not, so a drop by another reader is no clear.
  */
 export function withHealthClearMarks(
   prev: Record<string, unknown> | undefined,

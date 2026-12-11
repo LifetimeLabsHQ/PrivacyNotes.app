@@ -16,29 +16,9 @@ import { cleanPath, escapePipeCell, needsInlineBoundarySpace, noteLink } from '.
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:diarium.${key}`, options);
 
 /**
- * Diarium importer.
- *
- * Reads the JSON export (menu > Export > JSON): one array of entries, as a
- * bare .json, or in a .zip with the attachments under
- * `media/<date stamp>/<file>` when "Attachments" was ticked. "Create separate
- * file for each entry" writes one JSON per entry into the zip; all are read.
- * The .diary backup is SQLite and is not read here.
- *
- * Format facts come from a real export made in the importer lab (the
- * app file of the importer-lab skill); Diarium is closed source.
- *
- *   date (local, no zone)  -> the entry's day and time
- *   heading, html          -> title and body; the body is HTML
- *   rating 1..5            -> mood 1, 3, 5, 7, 10
- *   tags                   -> note tags and factors
- *   people                 -> factors, grouped as people
- *   tracker "Name: value"  -> a list at the end of the body
- *   location [lat, lon]    -> the entry's place
- *   weather, sun, lunar    -> one line at the top of the body
- *   attachments            -> pictures and files
- *   diarium://view?entryId=N links -> note-links; N is the entry date in .NET ticks
- *
- * Spec: docs/internal/issues/0494.md (Spec)
+ * Diarium importer: the JSON export, one array of entries, as a bare .json or a .zip with attachments under
+ * `media/<date stamp>/<file>` (the "separate file per entry" option writes one JSON per entry, all read).
+ * `diarium://view?entryId=N` links become note-links; N is the entry date in .NET ticks.
  */
 
 /** Diarium's stars on our 1-10 mood scale. */

@@ -65,26 +65,19 @@ type Props = {
   /** The Format bar tab's board. Without it the tab is not shown. */
   formatBar?: FormatBarBoardProps;
   /** The synced settings the panes show and change, each as its value and
-   *  its setter (`settingsBinder` in userSettings.ts): `lineSpacing` (the gap
-   *  between two paragraphs), `nestedNumbers` (how a numbered list inside a
-   *  numbered list counts, #689), `startView` (the view a cold start opens on,
-   *  docs/internal/specs/start-view.md), `sinkCheckedTasks` (a ticked task
-   *  moves below the open ones, in the editor and in Tasks), `taskConfetti`,
-   *  `typedSymbols`, `linkSuggestions`, `confirmTrash`, `confirmArchive` and
-   *  `spaces` (Personal and Work, docs/internal/specs/spaces.md). */
+   *  its setter (`settingsBinder` in userSettings.ts). */
   bind: BindSetting;
   /** Views switched off in the sidebar, and item types switched out of the
    *  All list. Both also live behind the rail's own two icons - this is the
-   *  same field shown twice, like View. Spec: docs/internal/specs/sidebar-views.md */
+   *  same field shown twice, like View. */
   hiddenViews: View[];
   hiddenInAll: View[];
   archivedInAll: boolean;
   onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
-  /** The order of the sidebar rows (GitHub #621); [] is the stock order. */
+  /** The order of the sidebar rows; [] is the stock order. */
   onViewOrderChange: (order: View[]) => void;
   /** How a note shows its folder, tag or own color: a background, an accent
-   *  on its icon, or off. The same control the look picker shows.
-   *  Spec: docs/internal/specs/note-color-style.md (section 3) */
+   *  on its icon, or off. The same control the look picker shows. */
   noteColors: NoteColorChoice;
   onNoteColorsChange: (next: NoteColorChoice) => void;
   /** Lists only: which of its three tabs opens. */
@@ -100,8 +93,7 @@ type Props = {
   onOpenPlugins?: () => void;
   /** Settings > Tasks > Ninja's door to Settings > Hotkeys > Ninja (all Ninja actions). */
   onOpenNinjaActions?: () => void;
-  /** The color themes a person made, from the settings blob.
-   *  Spec: docs/contrib/color-themes.md (section 6) */
+  /** The color themes a person made, from the settings blob. */
   customThemes: CustomThemes;
   /** User-uploaded custom sidebar icons keyed by theme id. */
   themeIcons?: CustomIcons;
@@ -132,6 +124,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   const { value: linkSuggestions, onChange: onLinkSuggestionsChange } = bind('linkSuggestions');
   const { value: confirmTrash, onChange: onConfirmTrashChange } = bind('confirmTrash');
   const { value: confirmArchive, onChange: onConfirmArchiveChange } = bind('confirmArchive');
+  const { value: confirmLeakCheck, onChange: onConfirmLeakCheckChange } = bind('confirmLeakCheck');
   const { value: spaces, onChange: onSpacesChange } = bind('spaces');
   const settings: SheetSettings = {
     lineSpacing, onLineSpacingChange, nestedNumbers, onNestedNumbersChange, pageNumbers, onPageNumbersChange,
@@ -139,7 +132,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     onGroupCheckedTasksChange, taskConfetti, onTaskConfettiChange, taskCheckboxEffects, onTaskCheckboxEffectsChange,
     checkedTaskStyle, onCheckedTaskStyleChange, taskDoneStamp, onTaskDoneStampChange, typedSymbols,
     onTypedSymbolsChange, linkSuggestions, onLinkSuggestionsChange, confirmTrash, onConfirmTrashChange,
-    confirmArchive, onConfirmArchiveChange, spaces, onSpacesChange,
+    confirmArchive, onConfirmArchiveChange, confirmLeakCheck, onConfirmLeakCheckChange, spaces, onSpacesChange,
   };
   const { t } = useTranslation(['settings', 'trackers']);
   // The table's row labels are the sidebar's own strings, so the pane and the
@@ -148,7 +141,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // Which part of the embedded pane shows: Themes is the palette pair and the
   // mode, Text and layout (id `style`) is how text and panes are set, Lists
   // is what the lists hold. The footer popover has no tab strip - it renders
-  // a subset of the first two. Spec: docs/internal/design/ui-patterns.md section 36
+  // a subset of the first two.
 
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   // Lists has three tabs: General, Sidebar and All, and Spaces.
@@ -214,7 +207,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   const spacesApi = useSpaces();
   const { spaceSlots, isOn, renameSpace } = spacesApi;
   const spacesOn = spaces && proUnlocked(isPro);
-  // Which space card is selected in Settings > Design (#948). Starts on the
+  // Which space card is selected in Settings > Design. Starts on the
   // open space when it already has its own theme, else All so single-theme
   // users change the whole app without touching the cards.
   const [editingSpace, setEditingSpace] = useState<SpaceView>(() => (hasSpaceThemeOverride(themeSpace) ? themeSpace : 'all'));
@@ -281,7 +274,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // Its own store rather than an axis of useTheme(): a level is handed to the
   // webview under the page, not to a CSS variable on <html>, and keeping it
   // out of theme.ts keeps that module free of a native import on the boot
-  // path. Spec: docs/internal/design-decisions.md (app zoom)
+  // path.
   const [openItemsInTabs, setOpenItemsInTabs] = useOpenItemsInTabs();
   const [reopenLastOpen, setReopenLastOpen] = useReopenLastOpen();
   const exampleFavicon = faviconUrl('google.com');
@@ -321,6 +314,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     onLinkSuggestionsChange(d.linkSuggestions);
     onConfirmTrashChange(d.confirmTrash);
     onConfirmArchiveChange(d.confirmArchive);
+    onConfirmLeakCheckChange(d.confirmLeakCheck);
     writeAutoLocation('note', false);
     writeAutoLocation('journal', false);
   }
@@ -346,7 +340,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
 
   function resetLists() {
     const d = defaultSettings();
-    // A local-only vault's default is off (#862), as createLocalVault sets it.
+    // A local-only vault's default is off, as createLocalVault sets it.
     setFavicons(!isLocalTruthOnly());
     onStartViewChange(d.startView);
     onViewModeChange(d.viewMode);
@@ -365,7 +359,6 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // control right-aligned; below lg every row stacks instead. Row labels
   // replace section eyebrows here; the footer popover below keeps its own
   // stacked layout because w-80 has no room for a label column.
-  // Spec: docs/internal/design/ui-patterns.md section 36 (compact setting rows)
   if (embedded) {
     // Below lg (where the shell is the push stack) every row stacks: label
     // and helper, then the control full-width beneath. Above lg it is one

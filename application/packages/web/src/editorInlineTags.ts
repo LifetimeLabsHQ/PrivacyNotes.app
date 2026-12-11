@@ -1,25 +1,15 @@
 /**
- * Inline `#tag` decorations and click-to-filter inside the TipTap editor.
- *
- * Nothing here touches the document: `#tag` stays plain Markdown text, so
- * copy/paste, undo, find/replace, source mode and older app versions work with
- * zero serialization changes.
- *
- * Clicking follows the inline-code / link-modifier convention:
- * - While editing: Cmd-click (Ctrl-click off a Mac) filters by that tag, so a
- *   plain click still places the caret to fix typos.
- * - Read-only: a plain click filters by that tag.
- *
- * Hover carries `data-pn-tip` and is rendered by `LinkAddressPill.tsx` via
- * `placeFixedTip` (fixed portal clamped inside `visibleBox`), so the tooltip
- * never clips at the editor margin or sticky bars and adds zero DOM text inside
- * contenteditable.
+ * Inline `#tag` decorations and click-to-filter. Nothing here touches the
+ * document: `#tag` stays plain Markdown text. Editing: Cmd/Ctrl-click filters,
+ * so a plain click still places the caret; read-only: a plain click filters.
+ * Hover text is `data-pn-tip`, drawn by `LinkAddressPill.tsx`.
  */
 import { Extension } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { redecorateTextblocks } from './changedRanges';
 import i18n from './i18n';
 import { isMac, isOpenLinkModifier } from './devices';
 import { findInlineTagSpansInText } from './inlineTags';
@@ -76,8 +66,10 @@ export function inlineTagHint(editable: boolean): { label: string; keys?: string
 export function forEachInlineTagInDoc(
   doc: ProseMirrorNode,
   visit: (span: { tag: string; from: number; to: number }) => void,
+  from = 0,
+  to = doc.content.size,
 ): void {
-  doc.descendants((node, pos) => {
+  doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.name === 'codeBlock' || node.type.name === 'heading') {
       return false;
     }
@@ -105,12 +97,13 @@ export function forEachInlineTagInDoc(
   });
 }
 
-function buildDecorations(
+function tagDecorations(
   doc: ProseMirrorNode,
   editable: boolean,
   styles: ItemStyles | undefined,
   clickable: boolean,
-): DecorationSet {
+  range?: [number, number],
+): Decoration[] {
   const decos: Decoration[] = [];
   const tip = clickable ? inlineTagHint(editable) : null;
 
@@ -126,9 +119,34 @@ function buildDecorations(
     }
     if (isLookColor(color)) attrs['data-pn-tag-color'] = color;
     decos.push(Decoration.inline(from, to, attrs));
-  });
+  }, ...(range ?? []));
 
-  return DecorationSet.create(doc, decos);
+  return decos;
+}
+
+function buildDecorations(
+  doc: ProseMirrorNode,
+  editable: boolean,
+  styles: ItemStyles | undefined,
+  clickable: boolean,
+): DecorationSet {
+  return DecorationSet.create(doc, tagDecorations(doc, editable, styles, clickable));
+}
+
+/**
+ * The tag pills after a text change: only the text blocks the change touched
+ * are read again, the rest are mapped. A tag lives inside one text block, so
+ * nothing outside one can change it.
+ */
+function updateDecorations(
+  tr: Transaction,
+  prev: DecorationSet,
+  editable: boolean,
+  styles: ItemStyles | undefined,
+  clickable: boolean,
+): DecorationSet {
+  return redecorateTextblocks(tr, prev, (from, to) => tagDecorations(tr.doc, editable, styles, clickable, [from, to]))
+    ?? buildDecorations(tr.doc, editable, styles, clickable);
 }
 
 /** Find the inline `#tag` at `pos`, or null if `pos` is outside one. */
@@ -199,16 +217,14 @@ export const InlineTags = Extension.create({
             const clickable = typeof store?.[ON_SELECT_KEY] === 'function';
             const editable = editor.isEditable;
             const needsRebuild =
-              tr.docChanged
-              || Boolean(tr.getMeta(REFRESH_META))
+              Boolean(tr.getMeta(REFRESH_META))
               || editable !== prev.editable
               || styles !== prev.styles;
-            if (!needsRebuild) return prev;
-            return {
-              editable,
-              styles,
-              decorations: buildDecorations(newState.doc, editable, styles, clickable),
-            };
+            if (needsRebuild) {
+              return { editable, styles, decorations: buildDecorations(newState.doc, editable, styles, clickable) };
+            }
+            if (!tr.docChanged) return prev;
+            return { editable, styles, decorations: updateDecorations(tr, prev.decorations, editable, styles, clickable) };
           },
         },
         props: {

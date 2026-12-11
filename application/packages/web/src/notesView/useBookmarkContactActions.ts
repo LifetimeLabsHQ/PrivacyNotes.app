@@ -55,17 +55,9 @@ export function useBookmarkContactActions(args: {
     await selectBookmarkForEdit(created.id);
     void runSync();
   }
-  /** New contact: an empty contact note, selected into the editor, which
-   *  opens in edit mode because the body is empty. The empty draft is
-   *  discarded on the way out by the same rule every empty note follows.
-   *
-   *  It inherits the folder, the tag and the pin of the list it is created
-   *  from, the same three `handleNew` inherits, because a contact that misses
-   *  them lands outside the list the user is looking at - and the auto-select
-   *  effect then drops the selection, so the editor never opens and the click
-   *  reads as doing nothing at all (GitHub #305). All three are read before
-   *  the view switch, which is what the Pinned view's New menu needs: it
-   *  leaves a starred-only list to get here. */
+  /** New contact: an empty note, selected in edit mode. It inherits the folder,
+   *  tag and pin of the list it is created from, read before the view switch:
+   *  otherwise auto-select drops it and the click does nothing. */
   /** "Save as contact" on a Vault identity: a new contact with what the
    *  identity and an address book share, opened in Contacts. Behind the PIN
    *  gate, because it carries a guarded item's content out to a contact. */

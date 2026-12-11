@@ -51,7 +51,7 @@ if (typeof navigator !== 'undefined' && /\bWindows\b/i.test(navigator.userAgent)
   void import('./looks/flagFont').then((m) => m.installWindowsFlagFont());
 }
 
-// Android back button entry point (#174) - must exist before the first
+// Android back button entry point - must exist before the first
 // back press, even during onboarding (where an unhandled press
 // correctly backgrounds the app). Inert on every other platform.
 installAndroidBackBridge();
@@ -63,7 +63,7 @@ installStrayDropGuard();
 // A ticked task checkbox throws a little confetti. Experimental.
 installCheckboxConfetti();
 
-// A tap on the iOS status bar takes the note or list to the top (#617).
+// A tap on the iOS status bar takes the note or list to the top.
 // Inert on every other platform.
 installStatusBarTap();
 
@@ -76,19 +76,13 @@ installTouchTooltips();
 // and crushes the grid into slivers, so it never gets the attribute. Set
 // before React mounts, so the first grid drawn is already the right one, and
 // absent by default, because the plain grid is the state that always works.
-// Spec: docs/internal/design/ui-patterns.md (section 64)
 if (!isLinuxNative()) document.documentElement.dataset.lazyTiles = 'on';
 // WebKitGTK composites backdrop-filter on the CPU whenever DMA-BUF is off
 // (NVIDIA, or any software fallback), so sticky blur bars over the editor
-// re-blur on every keystroke and scroll (#806). Keep them solid in the Linux
+// re-blur on every keystroke and scroll. Keep them solid in the Linux
 // desktop app; every other platform keeps the blur.
 if (isLinuxNative()) document.documentElement.dataset.noBlur = 'on';
 
-// Keep the public demo subdomain out of search results so it doesn't
-// compete with the marketing site (see demo.ts). Same for the dedicated
-// app host: the apex owns search, use.privacynotes.app owns sessions
-// (see hosts.ts). Its robots.txt Disallow in worker.ts is the belt,
-// this meta is the suspender.
 // A fresh demo tab session must not inherit the previous visitor's
 // demo PIN or app lock - see clearFreshDemoCredentials. Must run
 // before React mounts (App.tsx reads the lock state synchronously).
@@ -113,19 +107,20 @@ if (typeof navigator !== 'undefined' && typeof navigator.storage?.getDirectory =
   void import('./saveFile').then((m) => m.removeDownloadTemps({ keepRunning: true })).catch(() => {});
 }
 // A reader-release tab reloads once when a sealed-writer tab appears.
-// Spec: docs/internal/specs/local-at-rest.md (5.2, mechanism 2)
 initWriterGenListener();
 // THE writer switch: with it on, every note-content write is sealed at
 // rest and this tab announces itself to retire reader-mode tabs. The
 // constant is false in exactly the reader release (read sealed rows,
 // write plaintext) - the rollout's release A ships that way.
-// Spec: docs/internal/specs/local-at-rest.md (5.1, the two releases)
 setSealedWrites(SEALED_WRITES_IN_PRODUCTION);
-// The row type inside the seal (#795 point 8), off until the release after
-// the one that carries its reader. Spec: docs/internal/specs/row-type-seal.md (6)
+// The row type inside the seal, off until the release after
+// the one that carries its reader.
 setRowTypeSealed(ROW_TYPE_SEALED_IN_PRODUCTION);
 announceSealedWriter();
 
+// Keep the public demo and the app host out of search results so they do not
+// compete with the marketing site (demo.ts, hosts.ts). The robots.txt Disallow
+// in worker.ts is the belt, this meta is the suspender.
 if (isDemoMode() || isAppHost()) {
   const robots = document.createElement('meta');
   robots.name = 'robots';
@@ -136,29 +131,22 @@ if (isDemoMode() || isAppHost()) {
 // An old paper QR opened on the apex: the fragment is cleared, the page
 // leaves for the app host's sign-in screen with no fragment, and "Scan QR
 // with camera" there reads the paper again. Nothing renders here.
-// Spec: docs/internal/domain-split.md (retirement phase, #phrase forwarder)
 const leavingApex = dropApexPhraseFragment();
 
 // A shortcut (`/note#<id>`) waits in this tab for the vault to open, and the
 // address goes back to `/` before anything reads the path below.
-// Spec: docs/internal/specs/note-shortcuts.md
 captureShortcutFromLocation();
 
 // A chunk that fails to load: one reload per tab session picks up a new
 // deploy, never offline and never for a prefetch (chunkLoad.tsx).
 window.addEventListener('vite:preloadError', onPreloadError);
 
-// A handful of standalone screens live behind their own URL rather than a
-// nested route. We check the pathname here and lazy-load the one that
-// matches, so nothing but the notes app enters the default bundle.
-//
-// No react-router needed for a few extra routes; the cost of adding a
-// router to the whole app for this would be way out of proportion to the
-// benefit.
-//
-// The admin console is deliberately not among them. It is its own app
-// on its own host, so no operator code ships to a user.
-// Spec: docs/internal/specs/admin-split-handoff.md (admin panel: dash.privacynotes.app, gated by Cloudflare Access)
+// Standalone screens live behind their own URL, not a nested route: the
+// pathname picks one to lazy-load, so only the notes app enters the default
+// bundle. No react-router for a few routes. The admin console is deliberately
+// not among them: it is its own app on its own host, so no operator code
+// ships to a user.
+// Admin panel: dash.privacynotes.app, gated by Cloudflare Access.
 const BurnNote = lazy(() => import('./BurnNote'));
 const CheckoutLauncher = lazy(() => import('./CheckoutLauncher'));
 // The crypto checkout is its own page and its own chunk: it shares no code
@@ -173,7 +161,7 @@ const isCheckoutRoute = pathname === '/checkout';
 // While the crypto release switch is off, the path opens the normal app.
 const isCryptoCheckoutRoute = pathname === '/crypto-checkout' && cryptoCheckoutReleased();
 // The UI catalog (every standard part in every state) for sessions and
-// reviews, in the demo and in a dev build only. Spec: docs/internal/design/design-system.md
+// reviews, in the demo and in a dev build only.
 const isUiCatalog = window.location.hash === '#ui-catalog' && (isDemoMode() || import.meta.env.DEV);
 
 // The desktop About menu opens a small dedicated window that loads this same
@@ -185,7 +173,7 @@ const isAboutWindow =
   detectPlatform() === 'desktop';
 // The Ninja box the global key shows above any app (ninja.rs) loads this
 // bundle with ?ninja-window=1: it draws the main window's Ninja, no auth, no
-// app shell. Spec: docs/internal/plans/ninja-anywhere-694.md
+// app shell.
 const isNinjaWindow =
   new URLSearchParams(window.location.search).has('ninja-window') &&
   detectPlatform() === 'desktop';
@@ -199,29 +187,10 @@ if (pathname === '/terms') {
 }
 
 // ── The screen a failed render leaves behind ──────────────────────
-//
-// Without a boundary a throw anywhere in the tree empties the document,
-// so the window shows the html background from index.css and nothing
-// else: no message, no version, no way back. On a packaged desktop
-// build the error is then unreadable to the user AND to us, because a
-// release build carries no web inspector, and a report costs one guess
-// per round trip.
-//
-// ENGLISH ONLY, ON PURPOSE. DO NOT TRANSLATE THIS SCREEN, and do not
-// route its text through i18n. Every other user-facing string in this
-// app ships in every locale; this one is the single exception, agreed
-// 2026-09-18, and a locale batch must skip it. The reason is the whole
-// point of the screen: i18n is one of the things that can throw, and a
-// translator call on this path fails exactly when the screen is needed,
-// which leaves the user with the empty window this code exists to
-// replace. The same rule rules out the icon set, the theme, the auth
-// provider, and bugReportUrl.ts, which reaches into platform detection:
-// the link below is a plain constant for that reason. Inline styles
-// rather than classes, because the stylesheet can be missing too.
-//
-// `pnpm check:house` enforces it. Nothing between here and the end
-// marker below may call a translator.
-// Spec: docs/contrib/i18n-spec.md (the boot error screen)
+// ENGLISH ONLY, ON PURPOSE: do not translate this screen or route its text
+// through i18n, and a locale batch must skip it: a translator call fails
+// exactly when the screen is needed. Icons, theme, auth, bugReportUrl.ts and
+// stylesheets are out too (inline styles). `pnpm check:house` enforces it.
 const ISSUES_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues';
 
 /** Everything a reporter should hand over, in one selectable block. */

@@ -9,12 +9,9 @@ import { countDays, type DayCountState } from './dayCount';
 import { dayNumber } from './schedule';
 
 /**
- * The day counter's strip under the calendar header (#815): the From and To
- * days, the count between them, and what the count is in weeks, workdays
- * and from today. The tile pressed is the day a click in the calendar or a
- * typed count moves; the other day stays. `preview` is the day under the
- * pointer, shown in place of the moving day until a click locks it.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 15)
+ * The day counter's strip under the calendar header. The tile pressed is the
+ * day a click in the calendar or a typed count moves; the other day stays.
+ * `preview`, the day under the pointer, shows as the moving day until a click.
  */
 
 /** A count can reach back past a birth date and forward past a lifetime. */

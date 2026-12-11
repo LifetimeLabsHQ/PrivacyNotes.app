@@ -2,13 +2,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'vite';
 
-// The static pages that search (the help center and the changelog) match with
-// the app's own matcher, `textMatcher` in src/textMatch.ts, so a query folds
-// there as it does in every list of the app. The build bundles that module
-// into one same-origin script that sets `window.pnSearch`, and the pages load
-// it before /static-pages.js. It is a file and not an inline script, because
-// the pages run under `script-src 'self'`. Web build only, like the pages.
-// Spec: docs/internal/design-decisions.md (search core)
+// The static pages that search (help center, changelog) match with the app's own matcher,
+// `textMatcher` in src/textMatch.ts, so a query folds as it does in every list of the app.
+// The build bundles it into one same-origin script that sets `window.pnSearch`, loaded
+// before /static-pages.js. It is a file, not inline, because pages run under `script-src 'self'`.
+// Web build only, like the pages.
 
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/textMatch.ts');
 

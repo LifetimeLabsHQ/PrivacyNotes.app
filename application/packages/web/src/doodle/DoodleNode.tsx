@@ -1,5 +1,5 @@
 /**
- * The doodle block (issue #736): a ```doodle fence (doodleFormat.ts) that
+ * The doodle block: a ```doodle fence (doodleFormat.ts) that
  * the editor draws as a board (DoodleView.tsx). Built like the map block
  * (PlaceMapNode.tsx): a parse rule above the code block's own, and a fence
  * the parse cannot read stays a code block, so nothing is lost.

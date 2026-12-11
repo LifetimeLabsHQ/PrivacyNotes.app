@@ -8,7 +8,6 @@
 // and a KaTeX copy that the bundler merged into the boot-path katex chunk.
 // Aliased away in vite.config.ts.
 //
-// Spec: docs/internal/specs/drawing.md (section 7, Bundle)
 
 export async function parseMermaidToExcalidraw() {
   throw new Error(

@@ -48,7 +48,6 @@ export interface TemplateEditorBannerProps {
  * Aligns inside `.pn-content-col` so its controls track Default, Wide, and Full
  * editor widths identically to the title row above and toolbar/body below.
  * Lazy-loaded so it adds zero bytes to the boot chunk.
- * Spec: docs/internal/specs/templates.md (section 5.3)
  */
 export function TemplateEditorBanner({
   noteId,

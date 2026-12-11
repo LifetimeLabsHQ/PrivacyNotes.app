@@ -97,17 +97,16 @@ export function useFilesUpload({
   /** The Import window's default "Add to", decided once per import before the
    *  first await, so a space switch while the files are read cannot move the
    *  import: null for none, else a function that makes (or reuses) the folder,
-   *  in Work a folder named after the source, since unfiled reads as Personal.
-   *  Called once the first file has parsed, so a batch that fails to parse
-   *  leaves no empty folder; only an explicit `{ id, created: true }` result
-   *  is eligible for rollback if zero notes are written. */
+   *  in Work one named after the source, since unfiled reads as Personal.
+   *  Called after the first file parses, so a failed parse leaves no empty
+   *  folder; only `{ id, created: true }` is rolled back if no notes are written. */
   importDestination?: () => (() => string | { id: string; created: boolean } | null) | null;
   /** Kick the pending-upload passes once blobs have landed locally. */
   onBlobsRestored?: () => void;
   /** The folder and tags the list the upload started from is filtered by. A
    *  file that misses them lands outside that list, and the auto-select
-   *  effect then drops the selection, so the upload reads as doing nothing
-   *  (the fault GitHub #305 describes for contacts). Read at upload time, not
+   *  effect then drops the selection, so the upload reads as doing nothing.
+   *  Read at upload time, not
    *  at render time, because the New menu switches to Files on the way here. */
   inheritFilters?: () => { tags: string[]; folderId: string | null };
 }) {
@@ -590,7 +589,7 @@ export function useFilesUpload({
     const multiEntryIds: string[] = [];
     const serverUploads: Promise<void>[] = [];
 
-    // Quota preflight (backlog #143): one fresh server read for the whole
+    // Quota preflight: one fresh server read for the whole
     // batch. A file that clearly cannot fit is refused BEFORE anything is
     // created - no note, no cached blob, no half-state - and the row says
     // so. The server check stays the authority for races; a best-effort
@@ -721,7 +720,7 @@ export function useFilesUpload({
               const uploadMsg = uploadErr instanceof Error ? uploadErr.message : 'Server upload failed';
               const quota = /quota exceeded/i.test(uploadMsg);
               // Quota race lost after the preflight: the blob + note stay
-              // local (quotaBlocked) - say that, not just "failed" (#143).
+              // local (quotaBlocked) - say that, not just "failed".
               patchEntry(entryId, {
                 status: 'failed',
                 error: uploadFailed(uploadErr, uploadMsg, store),

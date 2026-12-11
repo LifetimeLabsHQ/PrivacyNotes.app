@@ -8,32 +8,10 @@ import { escapeHtml } from '../escapeHtml';
 export { escapeMarkdownText, guardMarkdownLineStart };
 
 /**
- * Standard Notes "Super" note -> the markdown our editor stores.
- *
- * A Super note's `content.text` is a serialized Lexical editor state:
- * `{"root":{"type":"root","children":[...]}}`. The node types below are the
- * set Standard Notes registers (`SuperEditor/Lexical/Nodes/AllNodes.ts` in
- * their app repository), and every field read here is one its `exportJSON`
- * writes. Spec: docs/internal/specs/standard-notes-super.md
- *
- * Mapping:
- *   paragraph / heading / quote          -> markdown; an aligned block is
- *                                           written as HTML, as our editor does
- *   text format bits                     -> ** * ~~ ` == <u> <sub> <sup>
- *   text style color / font-size / font-family -> <span style>
- *   text style background-color          -> <mark style> (a colored highlight)
- *   list bullet / number / check         -> - / 1. / - [ ] (nesting kept)
- *   code                                 -> fenced block with its language
- *   table                                -> pipe table, first row as header
- *   collapsible-container                -> a Fold callout, folded when closed
- *   link / autolink                      -> [text](url)
- *   hashtag                              -> text kept, and a tag on the note
- *   snbubble (a link to another item)    -> [[Note title]]
- *   inline-file (a data: URI)            -> an imported image or attachment
- *   unencrypted-image                    -> ![alt](url)
- *   youtube / tweet                      -> a link to the video or post
- *   snfile (an uploaded file)            -> a marker line; a backup holds the
- *                                           file's key, never its bytes
+ * Standard Notes "Super" note -> the markdown our editor stores. An snfile
+ * becomes a marker line: a backup holds the file's key, never its bytes.
+ * Lexical node types and fields are what Standard Notes' `exportJSON`
+ * writes.
  */
 
 type LexNode = {
@@ -185,6 +163,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     return url.trim().replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\|/g, '%7C')
       // Markdown refuses a control character or an angle bracket in a link
       // destination, and the rest of the line would then read as markdown.
+      // eslint-disable-next-line no-control-regex -- percent-encode ASCII control characters in URL
       .replace(/[\x00-\x1f\x7f<>]/g, (c) => encodeURIComponent(c));
   }
 
@@ -270,6 +249,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
           linkDepth--;
           if (!url) out += label;
           else if (mode === 'html') out += `<a href="${escapeHtml(url)}">${label}</a>`;
+          // eslint-disable-next-line no-control-regex -- reject ASCII control characters in autolink URL
           else if (label === escapeMarkdownText(url) && !/[\s<>\x00-\x1f\x7f]/.test(url)) out += autolink(url);
           else out += `[${label || escapeMarkdownText(url)}](${linkTarget(url)})`;
           break;

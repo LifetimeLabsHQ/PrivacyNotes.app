@@ -13,8 +13,7 @@ type Props = {
 
 /** A window that must be answered: no Escape, no X, no click outside. A
  *  dismiss used to count as "Use the other version", so one stray key threw
- *  this device's text away with no copy and no History entry.
- *  Spec: docs/contrib/sync-conflict-spec.md (Conflict UI) */
+ *  this device's text away with no copy and no History entry. */
 export function ConflictModal({ conflict, onResolve }: Props) {
   const { t } = useTranslation('settings');
   const [showLocal, setShowLocal] = useState(false);

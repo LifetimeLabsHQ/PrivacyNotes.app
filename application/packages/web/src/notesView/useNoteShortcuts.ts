@@ -43,7 +43,6 @@ export function useNoteShortcuts(args: {
   // for the first sync before it calls the item missing, so an item made
   // on another device a moment ago still opens. `fromBoot` marks the one
   // the page loaded with, the only one that offers the desktop app.
-  // Spec: docs/internal/specs/note-shortcuts.md (5)
   const [pendingShortcut, setPendingShortcut] = useState<{ target: ShortcutTarget; fromBoot: boolean } | null>(() => {
     const target = peekPendingShortcut();
     return target ? { target, fromBoot: true } : null;

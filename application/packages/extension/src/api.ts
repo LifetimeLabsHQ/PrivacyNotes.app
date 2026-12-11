@@ -2,7 +2,6 @@
  * The three edge functions, as the extension calls them: a JSON POST, an
  * opaque code back. `status` 0 means no answer at all (offline), which a
  * caller treats as "try again later", never as a refusal.
- * Spec: docs/internal/plans/browser-extension-build.md (section 4)
  */
 import { browser } from 'wxt/browser';
 import { FUNCTIONS_URL } from './config';

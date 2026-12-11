@@ -530,7 +530,7 @@
     "usKicker": "Wszystko w jednej aplikacji, zaszyfrowane na Twoim urządzeniu.",
     "usFreeBig": "darmowe na zawsze",
     "usProOnce": "jednorazowo, Twoje na całe życie",
-    "usProLine": "Każde urządzenie, do 6 konfigurowalnych przestrzeni, 50 wersji każdej notatki, notatki zablokowane PIN-em, analizy samopoczucia i 1 GB pamięci (20x więcej niż w darmowym planie). Więcej miejsca od ${{price}} rocznie - to jedyne, za co płacisz co roku.",
+    "usProLine": "Każde urządzenie, do 6 konfigurowalnych przestrzeni, 50 wersji każdej notatki, notatki zablokowane PIN-em, analizy samopoczucia, 1 GB pamięci (20x więcej niż w darmowym planie) i pliki do 5 GB w aplikacjach (2 GB w przeglądarce). Więcej miejsca od ${{price}} rocznie - to jedyne, za co płacisz co roku.",
     "keepLine_few": "w ciągu {{count}} lat, nawet jeśli kupisz Pro.",
     "keepLine_many": "w ciągu {{count}} lat, nawet jeśli kupisz Pro.",
     "receiptCount_few": "{{count}} subskrypcje",
@@ -624,7 +624,7 @@
     "tabs": {
       "about": "O aplikacji",
       "hotkeys": "Skróty",
-      "rating": "Ocena"
+      "rating": "Oceń lub poleć"
     },
     "intro": "<brand/> trzyma Twoje notatki, zadania, hasła, dziennik, pliki, kalendarz, kontakty i zakładki w jednym miejscu, ze śledzeniem nastroju i leków. Wszystko jest szyfrowane na Twoim urządzeniu kluczem utworzonym z Twojej frazy odzyskiwania i pozostaje zaszyfrowane na naszych serwerach w <nowrap>Szwajcarii</nowrap> i w UE. Działa offline, a aplikacja jest open source.",
     "versionHeading": "Wersja",
@@ -673,8 +673,11 @@
   },
   "rate": {
     "title": "Odwdzięcz się",
-    "intro": "Większość osób nigdy nam nic nie płaci i tak ma być. Ocena to piękny sposób, żeby powiedzieć dziękuję.",
+    "intro": "Większość osób nigdy nam nic nie płaci i tak ma być. Ocena albo polecenie nas znajomym to piękny sposób, żeby powiedzieć dziękuję.",
     "outro": "Czytamy każdą opinię, a kilka słów od kogoś, kto używa aplikacji codziennie, dodaje nam sił.",
+    "shareHeading": "Poleć znajomym",
+    "copyMessage": "Kopiuj wiadomość",
+    "ratingsHeading": "Albo wystaw ocenę",
     "descGithub": "Dodaj gwiazdkę w serwisie GitHub",
     "descAppStore": "Oceń PrivacyNotes w App Store",
     "descPlay": "Oceń PrivacyNotes w Google Play",

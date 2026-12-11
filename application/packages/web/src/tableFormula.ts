@@ -18,7 +18,6 @@
  * never loads TipTap. Both hand it the same thing, a grid of cell strings, and
  * get back a grid of results.
  *
- * Spec: docs/internal/specs/table-formulas.md
  */
 
 /** A1 reference: column letters then a row number, as Capacities writes them. */
@@ -70,7 +69,6 @@ const NUMBER_RE = /^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/;
  *   Capacities describes. Excel's own CEILING and FLOOR take a significance
  *   argument and return an error without one, and that is NOT what is wanted.
  *
- * Spec: docs/internal/specs/table-formulas.md (section 4b)
  */
 
 /** Takes every value in its arguments, ranges flattened. Non-numeric cells never arrive. */

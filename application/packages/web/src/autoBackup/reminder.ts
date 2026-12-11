@@ -1,11 +1,7 @@
 /**
- * The "backup is overdue" notification, as one item of the device's reminder
- * plan (notesView/useReminders.tsx). The plan owns every system notification
- * of this app and sweeps what it did not plan, so the backup's rides in it,
- * like the daily check-in. It is set for the moment the backup becomes two
- * periods late and moves each time a backup succeeds, so it needs no server
- * and no run in the background. Its text names no folder and no item.
- * Spec: docs/internal/plans/auto-backup.md (section 10)
+ * The "backup is overdue" notification, one item of the reminder plan
+ * (notesView/useReminders.tsx), which sweeps what it did not plan. Set for
+ * two periods late, moving on each success: no server, no background run.
  */
 import { toLocalIso } from '../intlFormat';
 import type { ReminderItem } from '../reminders';

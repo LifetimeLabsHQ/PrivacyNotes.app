@@ -1,12 +1,6 @@
 /**
- * Shared MapLibre + PMTiles protocol setup and Protomaps style builder for
- * `NoteLocationMap.tsx` and `GraphPlacesMap.tsx`.
- *
- * Imported only from lazy-loaded map chunks so `maplibre-gl`, `pmtiles`, and
- * `@protomaps/basemaps` stay off the boot path.
- *
- * Spec: docs/internal/specs/note-location.md (section 5)
- * Spec: docs/internal/specs/graph-view.md (section 4.4)
+ * MapLibre + PMTiles setup and Protomaps style builder for NoteLocationMap.tsx
+ * and GraphPlacesMap.tsx, imported only from lazy chunks (off the boot path).
  */
 
 import { addProtocol, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
@@ -49,11 +43,9 @@ export function isMapAbortEvent(event: unknown): boolean {
 
 /**
  * Register the MapLibre worker URL and PMTiles protocol once per session.
- *
- * `Protocol` caches archive headers by URL, including failed fetches; clearing
- * `reader.tiles` on non-abort errors lets a retry or a later map ask the host
- * again instead of replaying a cached network failure. Aborted reads from an
- * unmounted map keep cached headers intact.
+ * `Protocol` caches archive headers by URL, failed fetches included, so
+ * non-abort errors clear `reader.tiles` and a retry asks the host again;
+ * aborted reads from an unmounted map keep the cache.
  */
 export function ensureMapLibreReady(): void {
   if (mapLibreReady) return;

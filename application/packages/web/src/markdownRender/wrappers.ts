@@ -36,7 +36,6 @@ export function renderNoteBody(html: string, spacing: LineSpacing): string {
  * A run inside a list (between two items, or before an indented line) stays
  * as typed: an empty paragraph there would end the list, so a numbered list
  * would count from 1 again and a nested item would show as text.
- * Spec: docs/internal/issues/0634.md (View, #775)
  */
 export function keepBlankLines(md: string): string {
   const out: string[] = [];
@@ -67,7 +66,6 @@ export function keepBlankLines(md: string): string {
  * `renderMarkdownSafe` for a view inside the app, where a note-link can open
  * its note: each `[[Note]]` becomes `<a href="#" data-note-link="Note">`, and
  * the caller's click handler follows it. Exports and shares keep plain text.
- * Spec: docs/internal/issues/0852.md (more connections)
  */
 export function renderMarkdownWithNoteLinks(md: string, locale?: string): string {
   setNoteLinkAnchors(true);

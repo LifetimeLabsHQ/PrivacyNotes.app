@@ -5,7 +5,7 @@ import type { RepeatUnit } from './schedule';
 import { Select, TextField } from './ui';
 
 /** Hide native browser spin arrows on narrow number fields: they ignore the
- *  app's theme and eat half the box; keyboard arrows still step (GitHub #894). */
+ *  app's theme and eat half the box; keyboard arrows still step. */
 export const NO_SPIN =
   '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
 

@@ -1,23 +1,7 @@
 /**
- * Cancels a file drop that no drop target claimed.
- *
- * A webview's default action for an unclaimed file drop is to navigate to
- * the dropped file, which replaces the running app with that file, or with
- * a blank window. Three surfaces take files on purpose - the editor's image
- * and attachment plugins and the Markdown file pane - and each one calls
- * `preventDefault()` on the events it handles. A drop anywhere else reaches
- * this listener on `window`, last in bubble order, and ends here. Over such
- * a spot the cursor shows the no-drop sign, so nothing looks like a drop
- * that silently failed.
- *
- * Only a drag carrying files is touched. A text drag into a title field or
- * an input is a default action worth keeping.
- *
- * The desktop app relies on this listener: its webview would otherwise route
- * every drag to a native handler that never lets the page see it (GitHub
- * #284), so `dragDropEnabled` is off in tauri.conf.json and the page owns
- * the default action described above.
- * Spec: docs/internal/design-decisions.md (Drag and drop in the desktop app)
+ * Cancels a file drop no target claimed: the webview would navigate to the
+ * file and replace the app. The editor and Markdown file pane claim theirs
+ * with `preventDefault()`. The desktop app needs this: `dragDropEnabled` is off.
  */
 function cancelUnclaimedFileDrop(e: DragEvent): void {
   if (e.defaultPrevented) return;
@@ -26,8 +10,24 @@ function cancelUnclaimedFileDrop(e: DragEvent): void {
   e.preventDefault();
 }
 
+/**
+ * WebKitGTK hands a file-manager drop to the page with no file, only a link
+ * whose text is the file's `file://` address. Left alone, the editor pastes
+ * that local path into the note. Capture phase, so it wins wherever it lands.
+ */
+function cancelFileLinkDrop(e: DragEvent): void {
+  const dt = e.dataTransfer;
+  if (!dt || dt.types.includes('Files') || !dt.types.includes('text/uri-list')) return;
+  const html = dt.getData('text/html');
+  const text = html
+    ? new DOMParser().parseFromString(html, 'text/html').body.textContent ?? ''
+    : dt.getData('text/uri-list') || dt.getData('text/plain');
+  if (/^\s*file:/i.test(text)) e.preventDefault();
+}
+
 /** Called once from main.tsx, before React mounts. */
 export function installStrayDropGuard(target: Window = window): void {
+  target.addEventListener('drop', cancelFileLinkDrop, true);
   target.addEventListener('dragover', cancelUnclaimedFileDrop);
   target.addEventListener('drop', cancelUnclaimedFileDrop);
 }

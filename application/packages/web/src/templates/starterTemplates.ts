@@ -2,7 +2,6 @@
  * Optional 1-click starter templates shown only when the user has zero
  * templates (never pre-seeded into vaults automatically).
  * Lazy-loaded inside `TemplatesModal.tsx`.
- * Spec: docs/internal/specs/templates.md (section 5.2)
  */
 import type { TemplateTargetType } from './templateMeta';
 

@@ -33,7 +33,7 @@
         {
           "h": "Kam co přijde",
           "p": [
-            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a přenesou se i další weby a vlastní pole. Karta se stane kartou a zabezpečená poznámka nebo identita poznámkou. Značky zůstanou značkami, i vnořené, oblíbené položky dorazí připnuté a archivované půjdou do archivu. Přiložené soubory se nepřenesou: ulož si je z 1Password a připoj je tady.",
+            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a přenesou se i další weby a vlastní pole. Karta se stane kartou, identita identitou a bezdrátový router sítí Wi-Fi. Zabezpečená poznámka nebo jakákoli jiná položka, třeba pas, se stane poznámkou. Značky zůstanou značkami, i vnořené, oblíbené položky dorazí připnuté a archivované půjdou do archivu. Přiložené soubory se nepřenesou: ulož si je z 1Password a připoj je tady.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Vyexportuj si trezor z Bitwardenu",
       "metaTitle": "Export trezoru z Bitwardenu - PrivacyNotes",
-      "lead": "Bitwarden exportuje celý tvůj trezor jako jeden nešifrovaný soubor .json, nebo jako .zip i s přílohami, a PrivacyNotes zařadí každou položku tam, kam patří: přihlašovací údaje, karty, SSH klíče a zabezpečené poznámky.",
+      "lead": "Bitwarden exportuje celý tvůj trezor jako jeden nešifrovaný soubor .json, nebo jako .zip i s přílohami, a PrivacyNotes zařadí každou položku tam, kam patří: přihlašovací údaje, karty, identity, klíče SSH a zabezpečené poznámky.",
       "sections": [
         {
           "h": "Vyexportuj trezor z Bitwardenu",
@@ -330,8 +330,8 @@
         {
           "h": "Kam se co uloží",
           "p": [
-            "Z přihlašovacích údajů se stanou [položky přihlašovacích údajů v Trezoru](/cs/help/vault) (i s ikonami webů), z karet položky karet, z SSH klíčů položky SSH klíčů a zabezpečené poznámky i identity dorazí jako čitelné poznámky. Složky z Bitwardenu se převedou na značky a oblíbené položky dorazí s hvězdičkou. Ověřovací klíče (TOTP) putují s sebou, takže [tvoje kódy 2FA fungují dál](/cs/help/vault-totp), a stejně tak přístupové klíče, které máš uložené v Bitwardenu. Ze souboru .zip dorazí každá příloha ke své položce.",
-            "Exportovaný soubor obsahuje tvoje hesla v čitelné podobě, takže ho naimportuj, zkontroluj, že všechno dorazilo, a pak ho pořádně smaž. V PrivacyNotes je pak všechno zase zašifrované, na tvém zařízení i cestou na server."
+            "Z přihlašovacích údajů se stanou [položky přihlašovacích údajů v Trezoru](/cs/help/vault) (i s ikonami webů), z karet položky karet, z identit položky identit, z klíčů SSH položky klíčů SSH a zabezpečené poznámky dorazí jako čitelné poznámky. Složky z Bitwardenu se převedou na značky a oblíbené položky dorazí s hvězdičkou. Ověřovací klíče (TOTP) putují s sebou, takže [tvoje kódy 2FA fungují dál](/cs/help/vault-totp), a stejně tak přístupové klíče, které máš uložené v Bitwardenu. Ze souboru .zip dorazí každá příloha ke své položce.",
+            "Exportovaný soubor obsahuje tvoje hesla v čitelné podobě, takže ho naimportuj, zkontroluj, že všechno dorazilo, a pak ho pořádně smaž. V PrivacyNotes jsou tvoje přihlašovací údaje šifrované na tvém zařízení."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Kam co přijde",
           "p": [
-            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a přenesou se i další weby a vlastní pole. Karta se stane kartou a zabezpečená poznámka nebo identita poznámkou. Složky se stanou značkami, i vnořené, oblíbené položky dorazí připnuté a archivované půjdou do archivu. Položky v koši Enpassu a přiložené soubory se nepřenesou.",
+            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a přenesou se i další weby a vlastní pole. Karta se stane kartou, identita identitou a zabezpečená poznámka nebo jakákoli jiná položka poznámkou. Složky se stanou značkami, i vnořené, oblíbené položky dorazí připnuté a archivované půjdou do archivu. Položky v koši Enpassu a přiložené soubory se nepřenesou.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Až budeš hotový, smaž exportovaný soubor: jsou to tvoje hesla v čitelné podobě",
           "p": [
-            "Ve vyexportovaném .csv není nic šifrované, ať už přijde v .zip, nebo ne. Kdo ho otevře, přečte si každé heslo, které sis uložil, tak si ho nech na vlastním počítači, naimportuj ho, ověř, že dorazilo všechno, a pak soubor smaž a vysyp koš. Uvnitř PrivacyNotes je zase všechno zašifrované, na tvém zařízení i cestou na server."
+            "Ve vyexportovaném .csv není nic šifrované, ať už přijde v .zip, nebo ne. Kdo ho otevře, přečte si každé heslo, které máš uložené, tak si ho nech na vlastním počítači, naimportuj ho, ověř, že dorazilo všechno, a pak soubor smaž a vysyp koš. Uvnitř PrivacyNotes jsou tvoje přihlašovací údaje šifrované na tvém zařízení."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Vyexportuj si trezor z LastPassu",
       "metaTitle": "Export trezoru z LastPassu - PrivacyNotes",
-      "lead": "LastPass exportuje tvůj trezor jako jeden soubor .csv a PrivacyNotes z jeho hesel udělá přihlašovací údaje a ze zabezpečených poznámek poznámky nebo karty.",
+      "lead": "LastPass exportuje tvůj trezor jako jeden soubor .csv a PrivacyNotes z jeho hesel udělá přihlašovací údaje a ze zabezpečených poznámek poznámky, karty nebo sítě Wi-Fi.",
       "sections": [
         {
           "h": "Vyexportuj data z LastPassu",
@@ -1202,7 +1202,7 @@
         {
           "h": "Kam se co uloží",
           "p": [
-            "Každé heslo se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svým klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp). Zabezpečená poznámka se stane poznámkou a poznámka s platební kartou se stane kartou. Složky se stanou značkami, vnořené také, a oblíbené položky dorazí připnuté. Soubor neobsahuje žádné údaje o datu, takže každá položka dostane den, kdy ji naimportuješ.",
+            "Každé heslo se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svým klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp). Zabezpečená poznámka se stane poznámkou, poznámka s platební kartou kartou a poznámka s heslem k Wi-Fi sítí Wi-Fi. Složky se stanou značkami, i vnořené, a oblíbené položky dorazí připnuté. Soubor neobsahuje žádná data, takže každá položka dostane den, kdy ji naimportuješ.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Vyexportuj si trezor z mSecure",
       "metaTitle": "Jak exportovat trezor z mSecure - PrivacyNotes",
-      "lead": "mSecure exportuje tvoje záznamy z desktopové aplikace jako jeden soubor .csv a PrivacyNotes z nich udělá přihlašovací údaje, karty a poznámky v Trezoru, i s vlastními poli.",
+      "lead": "mSecure exportuje tvoje záznamy z desktopové aplikace jako jeden soubor .csv a PrivacyNotes z nich udělá přihlašovací údaje v Trezoru, karty, identity, sítě Wi-Fi a poznámky, i s vlastními poli.",
       "sections": [
         {
           "h": "Vyexportuj data z mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Kam se co uloží",
           "p": [
-            "Každé přihlášení se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svým klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a jeho další weby a vlastní pole se přenesou i s názvy. Tajné pole, třeba PIN nebo kód pro obnovení, zůstane skryté. Karta se stane kartou. Zabezpečená poznámka se stane poznámkou a jiné typy záznamů, třeba identita nebo bankovní účet, se stanou poznámkami s výpisem svých polí a se značkou podle typu záznamu. Tvoje značky zůstanou značkami. Soubor neobsahuje data ani oblíbené položky, takže každá položka dostane den, kdy ji naimportuješ.",
+            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svým klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a její další weby a vlastní pole se přenesou i s názvy. Tajné pole, třeba PIN nebo kód pro obnovení, zůstane skryté. Karta se stane kartou, identita identitou a záznam Wi-Fi nebo routeru sítí Wi-Fi. Zabezpečená poznámka se stane poznámkou a jiné typy záznamů, třeba bankovní účet, se stanou poznámkami s výpisem svých polí a se značkou podle typu záznamu. Tvoje značky zůstanou značkami. Soubor neobsahuje data ani oblíbené položky, takže každá položka dostane den, kdy ji naimportuješ.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Kam se co uloží",
           "p": [
-            "Každé heslo se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svými dalšími weby a vlastními poli, skryté pole zůstane skryté. Poznámky dorazí jako poznámky, karty jako karty a osobní údaje jako poznámka s každým údajem na samostatném řádku. Složka každé položky se stane značkou. Soubor uvádí jen složku, ve které položka leží, ne složky nad ní.",
+            "Každé heslo se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svými dalšími weby a vlastními poli, skryté pole zůstane skryté. Poznámky dorazí jako poznámky, karty jako karty a osobní údaje jako identita. Složka každé položky se stane značkou. Soubor uvádí jen složku, ve které položka leží, ne složky nad ní.",
             "V bezplatném tarifu NordPass klíče 2FA neukládá, takže je v souboru nenajdeš. Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Zvol ZIP, ne soubor šifrovaný PGP",
           "p": [
-            "Soubor šifrovaný PGP je zamčený tvou přístupovou frází, takže ho PrivacyNotes přečíst nemůže, a import to řekne. Funguje i .csv, ale nemá vlastní pole."
+            "Soubor šifrovaný PGP je zamčený tvou přístupovou frází, takže ho PrivacyNotes přečíst nemůže, a import to řekne. Funguje i .csv, ale nemá vlastní pole ani přístupové klíče."
           ]
         },
         {
           "h": "Kam se co uloží",
           "p": [
-            "Každá přihlašovací položka se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svými dalšími weby, vlastními poli a daty vytvoření a úprav. Klíč 2FA se přenese, takže [tvoje kódy fungují dál](/cs/help/vault-totp). Když má položka e-mail i uživatelské jméno, uživatelské jméno vyplní přihlašovací údaje a e-mail se stane polem. Poznámky dorazí jako poznámky, karty jako karty a identity jako poznámky s každým údajem na samostatném řádku. Každý alias hide-my-email se stane poznámkou s jeho adresou, takže ti zůstane přehled, který web dostal kterou adresu; Proton na ni dál přeposílá poštu, dokud je tvůj účet Proton aktivní. Při více trezorech se každý trezor stane značkou. Položky v koši se nepřenesou.",
+            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svými dalšími weby, vlastními poli a daty. Klíč 2FA se přenese, takže [tvoje kódy fungují dál](/cs/help/vault-totp), stejně jako přístupové klíče, které máš uložené v Proton Pass. Když má položka e-mail i uživatelské jméno, uživatelské jméno vyplní přihlašovací údaje a e-mail se stane polem. Poznámky dorazí jako poznámky, karty jako karty, identity jako identity, klíče SSH jako klíče SSH a sítě Wi-Fi jako sítě Wi-Fi. Každý alias hide-my-email se stane poznámkou s jeho adresou, takže ti zůstane přehled, který web dostal kterou adresu; Proton dál přeposílá poštu z těchto aliasů, dokud je tvůj účet Proton aktivní. Při více trezorech se každý trezor stane značkou. Položky v koši se nepřenesou.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Kam co přijde",
           "p": [
-            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp). Zabezpečená poznámka se stane poznámkou a platební karta kartou. Doklady totožnosti a osobní údaje se stanou poznámkami s jejich podrobnostmi. Kategorie se stanou značkami, i vnořené. Dashlane drží u každé položky s přihlašovacími údaji jen jeden web, takže druhý web v souboru není.",
+            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp). Zabezpečená poznámka se stane poznámkou a platební karta kartou. Jméno v osobních údajích se stane identitou a doklady totožnosti a další osobní údaje, třeba adresa, se stanou poznámkami s jejich podrobnostmi. Kategorie se stanou značkami, i vnořené. Dashlane drží u každé položky s přihlašovacími údaji jen jeden web, takže druhý web v souboru není.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
           ]
         }

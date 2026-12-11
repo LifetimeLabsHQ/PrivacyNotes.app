@@ -8,14 +8,10 @@ import { useIsPhoneLayout } from './useIsMobile';
 import { TB_ICON, ToolbarBtn } from './editorToolbarParts';
 import type { InsertMenuItem } from './ToolbarInsertMenu';
 
-/** The narrowest editor pane that holds two columns: the text and its
- *  preview (Split view), or two items side by side. One number for both, so
- *  the two read as one rule (owner, 2026-11-21), and low enough for a laptop
- *  window with the list open (a 625 px pane at 1440 px). Measured on the pane,
- *  not the window: the notes list takes part of the window. Here, not in
- *  SourcePreviewPane.tsx, so the pane loads on demand.
- *  Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2),
- *  docs/internal/specs/side-by-side-notes.md (section 4) */
+/** The narrowest pane that holds two columns (text and preview, or two items
+ *  side by side): one number for both, low enough for a laptop window with the
+ *  list open. Measured on the pane, not the window. Here, not in
+ *  SourcePreviewPane.tsx, so the pane loads on demand. */
 const SOURCE_PREVIEW_MIN_WIDTH = 600;
 
 /** Whether this screen can ever show the preview beside the text. A phone
@@ -48,11 +44,8 @@ function splitLabel(t: TFunction, c: SourcePreviewControls): string {
 
 /**
  * The Split view item (`splitView` in formatBar.ts) as both format bars draw
- * it on the bar, wherever the person placed it on Settings > Toolbar, with
- * "Swap sides" always right before it while split view shows: Swap is not an
- * item of its own (owner, 2026-11-20). A pane too narrow for two columns dims
- * the button with a tip that says why; the phone layout never draws it.
- * Spec: docs/internal/specs/editor-mode-toggle.md (Markdown view with a preview)
+ * it, wherever Settings > Toolbar places it, with "Swap sides" right before it
+ * while split view shows (Swap is no item of its own). Never in the phone layout.
  */
 export function sourcePreviewButtons(t: TFunction, c: SourcePreviewControls, tabIndex?: number): ReactElement[] {
   const buttons: ReactElement[] = [];
@@ -92,11 +85,9 @@ export function sourcePreviewMenuItems(t: TFunction, c: SourcePreviewControls): 
 
 /**
  * The line numbers switch (lineNumbers.ts) at the end of an editor's footer,
- * beside the view switch it serves: both views number, so one switch for
- * both. Grey when off like the pin, accent when on, and light in both states,
- * so it weighs what the footer's other glyphs weigh. Its tip opens toward the
- * start: the end of the row has no room. Not in the phone layout, which has
- * no room for the numbers. The note editor and the Markdown folder share it.
+ * beside the view switch: both views number, so one switch serves both. Its tip
+ * opens toward the start because the end of the row has no room. Not in the
+ * phone layout. The note editor and the Markdown folder share it.
  */
 export function LineNumbersToggle() {
   const { t } = useTranslation('notes');

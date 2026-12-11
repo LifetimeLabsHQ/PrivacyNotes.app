@@ -8,6 +8,7 @@ import { isTextMergeableType } from '../noteTypes';
 import type { ObjectStore } from '../ownStorageObjects';
 import type { NotesStore } from '../ownStorageUse';
 import type { SealVerdict } from '../tombstoneSeal';
+import { SENT_UPLOADS_KEY } from '../lockReloadKeys';
 import { CLIENT_BIND, localSide, type NoteConflict, type PushHalt } from './types';
 
 export const LAST_SYNC_KEY = 'privacynotes.lastSync';
@@ -25,7 +26,6 @@ export const RETRY_MAX = 1000;
  * new phrase) resets both and pulls everything again: an older pass may have
  * moved the cursor past rows it could not open, and the retry list holds at
  * most RETRY_MAX of them. Dirty rows stay, as on every pull.
- * Spec: docs/internal/plans/phrase-change.md (6.6, pull cursor)
  */
 export const CURSOR_EPOCH_KEY = 'pullCursorEpoch';
 
@@ -64,7 +64,8 @@ export const FUTURE_CURSOR_CHECK_KEY = 'privacynotes.futureCursorChecked';
  * version and offered this device's own earlier text back as "the other
  * version" (external report, 2026-10-24, bug report 12). The conflict read
  * checks the server nonce against this map. Per tab: a reload forgets it,
- * and the conflict then reaches the dialog as before.
+ * and the conflict then reaches the dialog as before, except a lock's
+ * reload, which hands the plain pushes to the next page (`keepSentForReload`).
  *
  * Each entry also names the base an echo of it merges against. A plain push
  * sends this row's content, so the landed version itself is the base. A
@@ -101,6 +102,58 @@ export function rememberSent(noteId: string, nonce: string, grewFrom?: LocalNote
   sentNonces.set(noteId, [...(sentNonces.get(noteId) ?? []).slice(-4), { nonce, base }]);
 }
 
+/**
+ * A lock's reload (lockReload.ts) may end the page while a push is in flight:
+ * the push can land with its answer unread, the case this map exists for. So
+ * the lock hands this tab's plain pushes to the next page in sessionStorage,
+ * and its first pass takes them back (`adoptKeptSent`). Note ids and nonces
+ * only: an entry with a base is left out, since the base may hold note text,
+ * and an echo merged without its base would read the other side's part of a
+ * merge write as this device's. Such a write meets the conflict path as
+ * before.
+ */
+export function keepSentForReload(): void {
+  const sent: Record<string, string[]> = {};
+  for (const [id, entries] of sentNonces) {
+    const plain = entries.filter((e) => !e.base).map((e) => e.nonce);
+    if (plain.length > 0) sent[id] = plain;
+  }
+  try {
+    if (Object.keys(sent).length > 0) sessionStorage.setItem(SENT_UPLOADS_KEY, JSON.stringify(sent));
+  } catch {
+    /* the next pass meets a cut push as the conflict path did before */
+  }
+}
+
+let keptSentTaken = false;
+
+/** The plain pushes a lock's reload kept, back into the map once per page,
+ *  at the first pass. Anything malformed is dropped. */
+export function adoptKeptSent(): void {
+  if (keptSentTaken) return;
+  keptSentTaken = true;
+  let raw: string | null;
+  try {
+    raw = sessionStorage.getItem(SENT_UPLOADS_KEY);
+    sessionStorage.removeItem(SENT_UPLOADS_KEY);
+  } catch {
+    return;
+  }
+  if (!raw) return;
+  let sent: unknown;
+  try {
+    sent = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!sent || typeof sent !== 'object' || Array.isArray(sent)) return;
+  for (const [id, nonces] of Object.entries(sent as Record<string, unknown>)) {
+    if (!Array.isArray(nonces)) continue;
+    const kept = nonces.filter((n): n is string => typeof n === 'string' && n.length > 0).map((nonce) => ({ nonce }));
+    if (kept.length > 0) sentNonces.set(id, [...kept, ...(sentNonces.get(id) ?? [])].slice(-5));
+  }
+}
+
 /** `base` with the row's body as `b`, for a text note under the cap. */
 export function withBody(base: SyncBase, row: Pick<LocalNote, 'type' | 'body'>): SyncBase {
   return isTextMergeableType(row.type) && row.body.length <= BASE_BODY_MAX_CHARS ? { ...base, b: row.body } : base;
@@ -133,8 +186,7 @@ interface PassInputs {
   /** The pass's private copy of the key (sync()). */
   encryptionKey: Uint8Array;
   deviceId: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onBatch?: () => any;
+  onBatch?: () => unknown;
   onPushError?: (noteId: string, message: string) => void;
   onConflict?: (conflict: NoteConflict) => void;
   /** False while an editor may still change the note's body (typing not
@@ -235,7 +287,6 @@ interface PassState {
   // the sweep the cursor stops before that row and the sweep ends there, so
   // the row is read again until the keys arrive: such a row is not damaged,
   // and no retry list may be the only thing that remembers it.
-  // Spec: docs/internal/plans/phrase-change.md (6.6, pull cursor)
   sweepHeld: boolean;
   batchHadError: boolean;
   /** Set when the release floor or the user's pause stopped the push (pushOwnershipLost). */

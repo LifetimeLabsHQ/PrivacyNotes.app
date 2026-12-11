@@ -129,7 +129,7 @@ function untrustedView(cache: LocalCache): LocalCache {
  * Whether a tab with no side key withholds the PIN fields as unknown. The
  * demo never pulls a row that could fill them in, so there its nulls are
  * known absent: otherwise every save writes a new PIN hash as null and the
- * demo can never set a PIN. Pinned by tests/demoPin.test.ts.
+ * demo can never set a PIN.
  */
 function withholdsWrap(trusted: boolean): boolean {
   return !trusted && !isDemoMode();
@@ -196,7 +196,6 @@ export function readLocal(): LocalCache {
       // and read as synced that counter made every newer row look like a
       // rollback: the push then skipped the merge and put back what other
       // devices changed. No counter is known there, so none is refused.
-      // Spec: docs/internal/plans/pin-wrap-hardening.md (section 2)
       syncedRev:
         typeof parsed.syncedRev === 'number' && Number.isFinite(parsed.syncedRev) && parsed.syncedRev >= 0
           ? Math.floor(parsed.syncedRev)
@@ -271,7 +270,6 @@ function openSealedPart(parsed: Partial<LocalCache> & { split?: unknown }): Open
   if (split) {
     const meta = { updatedAt: split.updatedAt, everPulled: split.everPulled };
     // Version 3 keeps the PIN wrap in the sealed part only (settingsSeal.ts).
-    // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-2)
     const wrapUnknown = split.v === 3 && (sealed.state !== 'open' || !('pinWrapCiphertext' in sealed.fields));
     if (sealed.state === 'open') {
       return { ...plain, ...meta, settings: { ...(parsed.settings as object), ...sealed.fields }, base: sealed.base, rewrite: split.v !== splitVersionHere(), wrapUnknown };
@@ -663,14 +661,12 @@ export function clearTabPinWrapCopy(): void {
  * True while this tab does not know the account's PIN wrap: the cache
  * withholds it on an untrusted device and no pass has read it yet. The
  * settings then carry four nulls that mean "not read", never "removed", and
- * syncPinWrap must not act on them. Pinned by tests/pinRecovery.test.ts and
- * tests/settingsSync.test.ts.
+ * syncPinWrap must not act on them.
  */
 export function isPinWrapWithheld(): boolean {
   const cache = readLocal();
   // The wrap is a sealed setting: a locked sealed part holds placeholders
   // for it, which say nothing about the account's wrap.
-  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-2)
   return cache.wrapWithheld || cache.wrapUnknown === true || cache.sealedLocked === true;
 }
 
@@ -691,7 +687,7 @@ export function settingsKeyEpoch(): number {
  * had and the undone change reaches no push, and the surface's copy follows.
  * `replacing` is the hash the surface proved the current secret
  * against: a cache that holds another one, a secret changed since by another
- * device or tab, saves nothing. Pinned by tests/pinTabWrites.test.ts.
+ * device or tab, saves nothing.
  */
 export function saveCredential(
   next: UserSettings,
@@ -747,7 +743,6 @@ function putRaw(store: Storage, key: string, value: string | null): void {
  * (section 7), not a damaged row: no pass may log it as a decrypt failure,
  * refuse it as a rollback, or push this device's blob over it. The pass
  * that reads one stops before any write.
- * Spec: docs/internal/plans/phrase-change.md (6.2, the settings row)
  */
 export function rowEpochUnknown(row: { key_epoch?: number }): boolean {
   const epoch = epochOf(row.key_epoch);

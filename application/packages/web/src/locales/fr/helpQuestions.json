@@ -12,6 +12,7 @@
   "forgot-pin": "J'ai oublié mon PIN ou mon code d'accès. Comment revenir dans l'app ?",
   "image-quality": "PrivacyNotes modifie-t-il ou compresse-t-il mes images ?",
   "journal": "Comment fonctionne le journal, et que puis-je suivre ?",
+  "leak-check": "La vérification des fuites envoie-t-elle mon mot de passe ?",
   "lost-2fa": "J’ai perdu mes codes 2FA. Comment je récupère l’accès ?",
   "note-font": "Puis-je utiliser ma propre police pour mes notes ?",
   "obtainium": "Comment installer l'appli Android avec Obtainium ?",

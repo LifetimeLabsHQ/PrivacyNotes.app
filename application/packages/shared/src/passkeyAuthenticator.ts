@@ -1,13 +1,8 @@
-/**
- * The authenticator behind the extension's site passkeys: it makes a P-256
- * passkey and signs assertions with it, and builds every byte a relying party
- * reads (client data JSON, authenticator data, the COSE key, the `none`
- * attestation object, the SPKI public key, DER signatures) plus the PRF
- * results. Pure: no DOM, no storage, no WebCrypto; the caller has already
- * checked the origin, the RP ID and the user's consent (the extension's door
- * and prompts).
- * Spec: docs/contrib/passkeys.md (section 5.4, Authenticator)
- */
+/** The authenticator behind the extension's site passkeys: makes a P-256
+ *  passkey, signs assertions, and builds every byte a relying party reads plus
+ *  the PRF results. Pure: no DOM, storage or WebCrypto. The caller has already
+ *  checked the origin, the RP ID and the user's consent (the extension's door
+ *  and prompts). */
 
 import { p256 } from '@noble/curves/nist.js';
 import { hmac } from '@noble/hashes/hmac.js';
@@ -22,14 +17,12 @@ export const COSE_ALG_ES256 = -7;
 
 /** The authenticator data flags (WebAuthn section 6.1). UV is set because an
  *  unlocked extension counts as verified (P22); BE and BS because the
- *  passkey syncs with the Vault.
- *  Spec: docs/contrib/passkeys.md (section 5.4, P22) */
+ *  passkey syncs with the Vault. */
 export const AUTH_DATA_FLAGS = { UP: 0x01, UV: 0x04, BE: 0x08, BS: 0x10, AT: 0x40 } as const;
 
-/** What `getTransports()` answers. Spec: docs/contrib/passkeys.md (section 5.4) */
+/** What `getTransports()` answers. */
 export const SITE_PASSKEY_TRANSPORTS = ['internal', 'hybrid'] as const;
 
-// Spec: docs/contrib/passkeys.md (section 5.4, credential id 16 random bytes)
 const CREDENTIAL_ID_BYTES = 16;
 
 function concat(...parts: Uint8Array[]): Uint8Array {
@@ -44,11 +37,8 @@ function concat(...parts: Uint8Array[]): Uint8Array {
 
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);
 
-/** The origin as the browser serializes it (`https://host[:port]`), https or
- *  http on localhost, and the RP ID its host or a parent of it (unless the
- *  caller already verified a WebAuthn Level 3 `/.well-known/webauthn` related
- *  origin for this https origin and RP ID). Throws otherwise. */
-function checkOrigin(origin: string, rpId: string, relatedOriginVerified = false): void {
+/** Check a serialized origin (`https://host[:port]` or `http://localhost[:port]`). */
+function parseWebAuthnOrigin(origin: string): URL {
   let url: URL;
   try {
     url = new URL(origin);
@@ -57,6 +47,16 @@ function checkOrigin(origin: string, rpId: string, relatedOriginVerified = false
   }
   const local = url.protocol === 'http:' && url.hostname === 'localhost';
   if (url.origin !== origin || (url.protocol !== 'https:' && !local)) throw new Error('passkey origin malformed');
+  return url;
+}
+
+/** The origin as the browser serializes it (`https://host[:port]`), https or
+ *  http on localhost, as is a cross-origin frame's top origin; the RP ID its host
+ *  or a parent of it, unless the caller verified a WebAuthn Level 3 related origin
+ *  (`/.well-known/webauthn`) for this https origin and RP ID. Throws otherwise. */
+function checkOrigin(origin: string, rpId: string, relatedOriginVerified = false, crossOrigin = false, topOrigin?: string): void {
+  const url = parseWebAuthnOrigin(origin);
+  if (crossOrigin && topOrigin !== undefined) parseWebAuthnOrigin(topOrigin);
   if (relatedOriginVerified) {
     if (url.protocol !== 'https:' || !rpId || rpId !== rpId.toLowerCase() || !/^[a-z0-9.-]+$/.test(rpId) || rpId.endsWith('.')) {
       throw new Error('passkey rp id does not match the origin');
@@ -71,8 +71,16 @@ function checkOrigin(origin: string, rpId: string, relatedOriginVerified = false
 // ------------------------------------------------------------------
 
 /** `clientDataJSON`, with the members in WebAuthn's own order (section 5.8.1.1). */
-export function clientDataJson(type: 'webauthn.create' | 'webauthn.get', challenge: Uint8Array, origin: string): Uint8Array {
-  return text(JSON.stringify({ type, challenge: bytesToBase64url(challenge), origin, crossOrigin: false }));
+export function clientDataJson(
+  type: 'webauthn.create' | 'webauthn.get',
+  challenge: Uint8Array,
+  origin: string,
+  crossOrigin = false,
+  topOrigin?: string,
+): Uint8Array {
+  const data: Record<string, unknown> = { type, challenge: bytesToBase64url(challenge), origin, crossOrigin };
+  if (crossOrigin && topOrigin) data.topOrigin = topOrigin;
+  return text(JSON.stringify(data));
 }
 
 /** The COSE_Key of a P-256 public key (65-byte uncompressed point):
@@ -157,6 +165,10 @@ export interface CreateSitePasskeyInput {
   prfEval?: PrfValues;
   /** True only after the caller verified `https://<rpId>/.well-known/webauthn` authorizes `origin`. */
   relatedOriginVerified?: boolean;
+  /** True when the calling frame is cross-origin with its top-level document. */
+  crossOrigin?: boolean;
+  /** Serialized origin of the top-level document when `crossOrigin` is true. */
+  topOrigin?: string;
 }
 
 export interface SitePasskeyRegistration {
@@ -185,7 +197,8 @@ function clip(name: string): string {
  *  origin, RP ID or user id the passkey could not hold. */
 export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyRegistration {
   const { rpId, origin, challenge, user } = input;
-  checkOrigin(origin, rpId, input.relatedOriginVerified);
+  const crossOrigin = input.crossOrigin === true;
+  checkOrigin(origin, rpId, input.relatedOriginVerified, crossOrigin, input.topOrigin);
   if (user.id.length < 1 || user.id.length > 64) throw new Error('passkey user id length');
   const scalar = p256.utils.randomSecretKey();
   const point = p256.getPublicKey(scalar, false);
@@ -209,7 +222,7 @@ export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyReg
     passkey,
     id: passkey.credentialId,
     rawId,
-    clientDataJSON: clientDataJson('webauthn.create', challenge, origin),
+    clientDataJSON: clientDataJson('webauthn.create', challenge, origin, crossOrigin, input.topOrigin),
     attestationObject: noneAttestationObject(authData),
     authenticatorData: authData,
     publicKey: p256Spki(point),
@@ -232,6 +245,10 @@ export interface AssertSitePasskeyInput {
   prfEvalByCredential?: Record<string, PrfValues>;
   /** True only after the caller verified `https://<rpId>/.well-known/webauthn` authorizes `origin`. */
   relatedOriginVerified?: boolean;
+  /** True when the calling frame is cross-origin with its top-level document. */
+  crossOrigin?: boolean;
+  /** Serialized origin of the top-level document when `crossOrigin` is true. */
+  topOrigin?: string;
 }
 
 export interface SitePasskeyAssertion {
@@ -249,12 +266,13 @@ export interface SitePasskeyAssertion {
  *  does not parse, or an origin it does not belong to. */
 export function assertSitePasskey(input: AssertSitePasskeyInput): SitePasskeyAssertion {
   const { passkey, origin, challenge } = input;
-  checkOrigin(origin, passkey.rpId, input.relatedOriginVerified);
+  const crossOrigin = input.crossOrigin === true;
+  checkOrigin(origin, passkey.rpId, input.relatedOriginVerified, crossOrigin, input.topOrigin);
   const scalar = p256Pkcs8Scalar(base64urlToBytes(passkey.key));
   if (!scalar) throw new Error('passkey key malformed');
   const { UP, UV, BE, BS } = AUTH_DATA_FLAGS;
   const authData = authenticatorData(passkey.rpId, UP | UV | BE | BS);
-  const clientData = clientDataJson('webauthn.get', challenge, origin);
+  const clientData = clientDataJson('webauthn.get', challenge, origin, crossOrigin, input.topOrigin);
   // noble hashes the message with SHA-256 first (prehash), as ES256 does.
   const signature = p256.sign(concat(authData, sha256(clientData)), scalar, { format: 'der', extraEntropy: true });
   const byCredential = input.prfEvalByCredential && Object.hasOwn(input.prfEvalByCredential, passkey.credentialId)

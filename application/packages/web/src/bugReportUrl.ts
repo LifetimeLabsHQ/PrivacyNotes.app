@@ -2,26 +2,15 @@ import { VERSION } from './version';
 import { detectPlatform } from './devices';
 import { detectDeviceOs } from './deviceFingerprint';
 
-/**
- * Builds the GitHub "new bug report" URL with the version and platform already filled in.
- *
- * Why prefill rather than ask: the bug form's version field is optional and carries no
- * placeholder on purpose, because a pre-filled example version just teaches reporters to
- * accept it without looking, and a confidently wrong version is worse than a blank one. The
- * app already knows the real answer, so it should supply it and let the reporter write prose.
- *
- * GitHub issue forms prefill from query params keyed on each field's `id`, so these keys
- * MUST stay in sync with `docs/public/github/ISSUE_TEMPLATE/bug_report.yml` (`id: version`,
- * `id: where`). A dropdown value that does not match an option string exactly is silently
- * ignored by GitHub - no error, the field just renders empty - so WHERE_OPTIONS below is a
- * verbatim copy of that file's option list. Change one, change both.
- *
- * Spec: docs/contrib/gotchas.md (not every channel auto-updates).
+/** Builds the GitHub "new bug report" URL with version and platform filled in
+ * (the form's version field has no placeholder on purpose: a prefilled
+ * example gets accepted unread). The query keys must match the field `id`s
+ * in docs/public/github/ISSUE_TEMPLATE/bug_report.yml; change one, change both.
  */
 
 const REPO = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app';
 
-/** Verbatim from bug_report.yml's `Where?` dropdown. Order irrelevant, spelling is not. */
+/** Verbatim from bug_report.yml's `Where?` dropdown: GitHub silently ignores a value that matches no option. */
 const WHERE_OPTIONS = {
   web: 'In a browser',
   mac: 'Mac app',
@@ -59,7 +48,7 @@ export function bugReportUrl(): string {
   return `${REPO}/issues/new?${params.toString()}`;
 }
 
-/** One-line version and platform string for the About screen's copy button (GitHub #1048). */
+/** One-line version and platform string for the About screen's copy button. */
 export function versionCopyText(): string {
   const platform = detectPlatform();
   const os = detectDeviceOs();

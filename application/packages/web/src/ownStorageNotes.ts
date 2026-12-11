@@ -1,13 +1,8 @@
 /**
- * Step 3's notes, history and settings in the person's own storage, as a sync
- * pass saves and reads them (docs/contrib/sync-protocol.md section 9;
- * own-storage.md 8.3, 8.4, 8.5, 8.6 and 8.8): the objects they live under,
- * their names in the removal queue, bounded parallel reads, which refusals of
- * our server are certain, and the queue's one write a pass.
- *
- * Callers load this module behind the literal `import.meta.env.DEV` when an
- * account's notes are in the storage, so a release build holds none of it
- * (decision 8).
+ * Step 3's notes, history and settings in the person's own storage, as a sync pass saves
+ * and reads them: object
+ * names, the removal queue (one write a pass), bounded parallel reads, which refusals of our
+ * server are certain. Callers load it behind the literal `import.meta.env.DEV` (decision 8).
  */
 import { base64ToBytes, bytesToHex, UUID_SHAPE, type SupabaseClient } from '@notes/shared';
 import type { StorageObject } from './ownStorageNative';

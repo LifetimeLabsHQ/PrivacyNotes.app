@@ -11,9 +11,8 @@ import { isShownInAll } from '../userSettings';
 
 /**
  * The rows of the Sidebar and All table: a handle that drags the row to a new
- * place (GitHub #621) and opens Move up and Move down on a click, for the
+ * place and opens Move up and Move down on a click, for the
  * keyboard and a finger, then the two checkboxes.
- * Spec: docs/internal/specs/sidebar-views.md (section 9)
  */
 export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange }: {
   hiddenViews: View[];

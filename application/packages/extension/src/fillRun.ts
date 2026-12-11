@@ -1,13 +1,7 @@
 /**
- * One fill, from the background: check the login against the tab, put the
- * fill script into the tab's frames, hear what each could fill, and send the
- * login to one frame. The secret stays here until that last step.
- *
- * The frames answer the probe with a message, not a return value, because a
- * message carries the frame's address from the browser. That message is the
- * only one the background takes from a script inside a site, and it can do
- * one thing: help choose a frame of a run that is open for its own tab.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.2, 3.8 and 8)
+ * One fill, from the background: check the login against the tab, probe its
+ * frames, send the login to one; the secret stays here until then. Frames
+ * answer by message, as only a message carries the address from the browser.
  */
 import { browser, type Browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, totpSecondsRemaining } from '@notes/shared';
@@ -38,13 +32,10 @@ import { copySecret } from './clipboard';
 import { readPrefs } from './prefs';
 import { activeTab } from './tabs';
 
-// Spec: docs/internal/plans/click-to-fill.md (section 3.2, steps 4 and 8)
 const COLLECT_MS = 1200;
 const SUBFRAME_GRACE_MS = 350;
 const RUN_LIMIT_MS = 4000;
-// Spec: docs/internal/plans/click-to-fill.md (section 4.4)
 const CODE_MIN_LEFT_S = 3;
-// Spec: docs/internal/plans/click-to-fill.md (section 3.8)
 const CYCLE_MS = 3000;
 const CYCLE_KEY = 'fillCycle';
 
@@ -85,11 +76,17 @@ interface IdentityRun {
 
 const runs = new Map<string, Run>();
 const identityRuns = new Map<string, IdentityRun>();
-let beforeFillHook: ((tabId: number) => void) | null = null;
+let beforeFillHook: ((tabId: number) => Promise<void> | void) | null = null;
+let openPopupHook: ((url: string) => void) | null = null;
 
-/** Let the inline autofill controller suppress re-opening during synthetic focus events. */
-export function registerInlineFillHook(hook: (tabId: number) => void): void {
+/** Let the inline autofill controller hide overlays and suppress re-opening before a fill probes the page. */
+export function registerInlineFillHook(hook: (tabId: number) => Promise<void> | void): void {
   beforeFillHook = hook;
+}
+
+/** Let `fillLoginShortcut` fall back to the background's standalone popup window when `action.openPopup` rejects (Firefox MV3). */
+export function registerShortcutPopupOpener(opener: (url: string) => void): void {
+  openPopupHook = opener;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -188,20 +185,25 @@ async function ask(tabId: number, runId: string, kind: 'login' | 'identity' = 'l
   }
 }
 
-/**
- * The frames of the tab where the page's own scripts run. A sub-frame
- * sandboxed without `allow-scripts` runs none, and the fill script cannot see
- * that from inside a frame of another origin of the same site, where its
- * frame element is hidden from it (beta #217). A constant function sent to
- * the frame's own world runs only where scripts run. No answer at all: none.
- */
-async function scriptedFrames(tabId: number): Promise<Set<number>> {
-  const results = await within(
-    browser.scripting.executeScript({ target: { tabId, allFrames: true }, world: 'MAIN', func: () => true }).catch(() => null),
-    RUN_LIMIT_MS,
-    null,
+/** Sub-frames where page scripts run (sandboxed frames without `allow-scripts`
+ *  fail MAIN injection). Probing each subframe independently prevents one
+ *  broken or navigating ad iframe from dropping valid SSO login frames. */
+async function scriptedFrames(tabId: number, frameIds: readonly number[]): Promise<Set<number>> {
+  const unique = [...new Set(frameIds.filter((id) => id !== 0))];
+  if (!unique.length) return new Set();
+  const results = await Promise.all(
+    unique.map((id) =>
+      within(
+        browser.scripting
+          .executeScript({ target: { tabId, frameIds: [id] }, world: 'MAIN', func: () => true })
+          .then((res) => (res?.[0]?.result === true ? id : null))
+          .catch(() => null),
+        RUN_LIMIT_MS,
+        null,
+      ),
+    ),
   );
-  return new Set((results ?? []).filter((r) => r.result === true).map((r) => r.frameId));
+  return new Set(results.filter((id): id is number => id !== null));
 }
 
 /** Wait until every asked frame answered, at most a moment. Once frame 0 has
@@ -260,11 +262,13 @@ async function runIdentityFill(identity: IdentityCopyEntry, tabId: number, tab: 
   const run: IdentityRun = { tabId, frames: [], answered: new Set() };
   identityRuns.set(runId, run);
   try {
+    await beforeFillHook?.(tabId);
     const asked = await within(ask(tabId, runId, 'identity'), RUN_LIMIT_MS, 0);
     if (!asked) return 'nothing';
     await collected(run, asked);
 
-    const inFrames = run.frames.some((f) => f.frameId !== 0) ? await scriptedFrames(tabId) : null;
+    const subIds = run.frames.map((f) => f.frameId).filter((id) => id !== 0);
+    const inFrames = subIds.length ? await scriptedFrames(tabId, subIds) : null;
     const frames = run.frames.filter((f) => (f.frameId === 0 ? sameOrigin(f.url, tab.url!) : !!inFrames?.has(f.frameId) && sameSite(f.url, tab.url!)));
     const matching = frames.filter((f) => f.report.count > 0);
     const eligible = matching.filter((f) => secure(f.url));
@@ -382,6 +386,9 @@ export async function runFill(
   const run: Run = { tabId, frames: [], answered: new Set() };
   runs.set(runId, run);
   try {
+    // Hide any open inline dropdown BEFORE probing so our own overlay never
+    // covers the password input underneath and makes `onTop()` treat it as hidden.
+    await beforeFillHook?.(tabId);
     const asked = await within(ask(tabId, runId), RUN_LIMIT_MS, 0);
     if (!asked) return 'nothing';
     await collected(run, asked);
@@ -391,7 +398,8 @@ export async function runFill(
     // the initial document URL, while remaining same-origin). A sub-frame is
     // filled only where the page's own scripts run; skip the MAIN-world check
     // when no sub-frame answered.
-    const inFrames = run.frames.some((f) => f.frameId !== 0) ? await scriptedFrames(tabId) : null;
+    const subIds = run.frames.map((f) => f.frameId).filter((id) => id !== 0);
+    const inFrames = subIds.length ? await scriptedFrames(tabId, subIds) : null;
     const frames = run.frames.filter((f) => (f.frameId === 0 ? sameOrigin(f.url, tab.url!) : !!inFrames?.has(f.frameId)));
     const totp = login.totp ? parseTotpInput(login.totp) : null;
     const tabOrigin = originOf(tab.url);
@@ -409,7 +417,7 @@ export async function runFill(
     const now = await browser.tabs.get(tabId).catch(() => null);
     if (!now?.url || !sameOrigin(now.url, tab.url)) return 'nothing';
 
-    beforeFillHook?.(tabId);
+    await beforeFillHook?.(tabId);
     const request: FillRequest = {
       runId,
       username: codeOnly ? '' : login.username,
@@ -453,10 +461,10 @@ export async function runGeneratedPasswordFill(tabId: number, frameId: number, p
   const tab = await browser.tabs.get(tabId).catch(() => null);
   if (!tab?.url || !clippable(tab.url) || !sameOrigin(tab.url, pageUrl)) return 'pageChanged';
   if (frameId !== 0) {
-    const inFrames = await scriptedFrames(tabId);
+    const inFrames = await scriptedFrames(tabId, [frameId]);
     if (!inFrames.has(frameId)) return 'nothing';
   }
-  beforeFillHook?.(tabId);
+  await beforeFillHook?.(tabId);
   const target: Target = { tabId, frameIds: [frameId] };
   try {
     await browser.scripting.executeScript({ target, files: ['/fill.js' as never] });
@@ -489,15 +497,10 @@ let lastFillRefresh = 0;
 let shortcutTask: Promise<void> = Promise.resolve();
 
 /**
- * The login key: fill a login of this page. Only logins of the page's own
- * site count (`SAME_SITE_TIER`): one saved for an equivalent domain fills
- * from the window, which names the site it was saved for. The first press
- * fills the strongest match, the one filled last among equals; a press
- * within `CYCLE_MS` of a fill fills the next one, and the list wraps. On a
- * cache miss while unlocked, runs one bounded delta pull (10s throttle)
- * before falling back. Where the page has no field for it, copy as the key
- * always did (the username, then the password); with no match, or several
- * and nothing to fill, the window opens.
+ * The login key: fill a login of this page's own site (`SAME_SITE_TIER`); an
+ * equivalent domain fills from the window. A press fills the strongest match,
+ * one within `CYCLE_MS` the next (the list wraps). No field for it: copy
+ * (username, then password); without one match, the window opens.
  */
 export function fillLoginShortcut(): Promise<void> {
   const run = (): Promise<void> => runFillLoginShortcut();
@@ -534,7 +537,7 @@ async function runFillLoginShortcut(): Promise<void> {
       return;
     }
   }
-  await copyLoginShortcut();
+  await copyLoginShortcut(openPopupHook ?? undefined);
 }
 
 const PAGE_LOAD_SPA_RETRY_MS = 600;

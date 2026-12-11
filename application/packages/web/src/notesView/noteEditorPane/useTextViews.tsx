@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureAnchor, followAnchor, type ViewAnchor } from '../../viewSwitchAnchor';
 import { noteAnchor, rememberNoteAnchor } from '../listPlace';
 import { useSplitView } from '../../useSplitView';
-import { useHasDesktopFooter, useIsPhoneLayout } from '../../useIsMobile';
+import { useHasDesktopFooter } from '../../useIsMobile';
 import { useNoteSpellcheckOff } from '../../theme';
 import type { useEditorSession } from '../../useNoteEditing';
 import type { TypedSymbolChange } from '../../typedSymbols';
@@ -48,7 +48,7 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
    * one.
    *
    * Session-only and per-note: it never writes userSettings.editorMode.
-   * Spec: docs/internal/specs/editor-mode-toggle.md (a reload clears it back to the global default)
+   * A reload clears it back to the global default.
    */
   const toggleEditorMode = () => {
     editorRef.current?.flushPendingSave();
@@ -71,12 +71,11 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
    */
   const canSwitchEditorMode = markdownBody && view !== 'trash' && !readOnlyText;
   // Spell check per note only takes the device's away (S2, S3).
-  // Spec: docs/internal/specs/note-spell-check.md
   const noteSpellOff = useNoteSpellcheckOff(selected.id);
   const titleSpellcheck = spellcheck && !noteSpellOff;
   // The reading position across a switch: read before the swap, put back
   // once the other view has drawn its text, and again a frame later, when
-  // its height has settled. Spec: docs/internal/issues/0493.md (Reading position)
+  // its height has settled.
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const viewAnchorRef = useRef<ViewAnchor | null>(null);
   const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
@@ -93,13 +92,12 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
     return followAnchor(pane, anchor);
   }, [selectedEditorMode]);
   // Split view and line numbers, shared with the Markdown folder's file pane.
-  const phoneLayout = useIsPhoneLayout();
   const footerScreen = useHasDesktopFooter();
   const { split, first: previewFirst, lineNumbers, sourceControls, formattedControls } = useSplitView({
     pane: paneEl,
     // Two items side by side keep the screen at two columns: no preview
     // beside the text on either side, and no Split view button (its "widen
-    // the window" tip would not be true). Spec: docs/internal/specs/side-by-side-notes.md (section 7)
+    // the window" tip would not be true).
     markdownShown: selectedEditorMode === 'markdown' && editorShown && !props.onCloseSide,
     showMarkdown: toggleEditorMode,
   });
@@ -120,7 +118,6 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
   // a row, a tab, a view switch and back. The line is read when a scroll
   // settles, and only for the note it was read in: the swap to another note
   // scrolls the pane too. Memory only, it holds words of the text.
-  // Spec: docs/internal/specs/keep-my-place.md (section 2.3)
   const placeNoteRef = useRef(selected.id);
   useEffect(() => {
     const pane = paneEl;

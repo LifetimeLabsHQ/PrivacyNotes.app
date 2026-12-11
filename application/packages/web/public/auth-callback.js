@@ -4,8 +4,7 @@
 // no package, so it reaches only the app Android verified for this host. On
 // Android 11 and older that intent can list any app that claims the host, and
 // a browser that hides its Android version could be one of them, so both get
-// the way back to the app instead. Test: tests/authCodePages.test.ts.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.1)
+// the way back to the app instead.
 (function () {
   'use strict';
   function role(name) { return document.querySelector('[data-role="' + name + '"]'); }

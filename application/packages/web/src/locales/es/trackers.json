@@ -7,7 +7,7 @@
     "mindfulness": "Mindfulness",
     "sleep": "Sueño",
     "sleepScore": "Puntuación de sueño",
-    "heartRate": "Frecuencia cardíaca",
+    "heartRate": "Frecuencia cardíaca en reposo",
     "hrv": "VFC",
     "bloodPressure": "Presión arterial",
     "bloodOxygen": "Oxígeno en sangre",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Frecuencia cardíaca media"
+    "prompt": "Frecuencia cardíaca en reposo diaria"
   },
   "hrv": {
     "prompt": "Variabilidad de la frecuencia cardíaca"
@@ -329,6 +329,7 @@
       "number": "Número",
       "pair": "Dos números",
       "counter": "Contador",
+      "duration": "Duración",
       "yesno": "Sí / No"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "Tarjeta de medicación",
     "medicationCardHelp": "«¿Has tomado tu medicación?» en este dispositivo, solo los días en que toca una medicación.",
     "customHelp": "Registros a los que pones nombre tú: una escala, un número o un sí o no. Hasta {{max}}.",
-    "customHelpPair": "Registros a los que pones nombre tú: una escala, un número, dos números, un contador o un sí o no. Hasta {{max}}.",
+    "customHelpPair": "Registros a los que pones nombre tú: una escala, un número, dos números, un contador, una duración o un sí o no. Hasta {{max}}.",
     "yourCustomTrackers": "Tus registros personalizados",
     "categoryMoodMind": "Ánimo y mente",
     "categoryBodyHealth": "Cuerpo y salud",

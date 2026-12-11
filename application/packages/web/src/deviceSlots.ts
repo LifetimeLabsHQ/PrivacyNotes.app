@@ -1,14 +1,9 @@
 import type { DeviceRow } from './devices';
 
 /**
- * One server-side device slot: every active row that shares a
- * `device_group`. The key is the expression the `count_device_slots` RPC
- * counts, `COALESCE(device_group, device_id)`, so this list and the
- * free-tier cap agree on what one device is. A slot can hold several rows:
- * a browser on the same machine after a cache clear, a reinstalled app, or
- * two machines the fingerprint could not tell apart. Removal therefore
- * works per row, and a whole-slot removal is an explicit second action.
- * Spec: docs/internal/design-decisions.md (device removal is per row)
+ * One device slot: every active row sharing a `device_group`, keyed like the
+ * `count_device_slots` RPC (`COALESCE(device_group, device_id)`) so the list and
+ * the free-tier cap agree. A slot can hold several rows, so removal is per row.
  */
 export type DeviceSlot = {
   key: string;

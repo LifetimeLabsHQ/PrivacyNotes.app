@@ -1,28 +1,7 @@
 /**
- * A static embedding model on this device (Model2Vec style): a WordPiece
- * tokenizer, one stored vector per token, and their mean. No model runtime,
- * no network: the caller hands in the model's two files, which the user chose
- * to download (Settings > Offline AI).
- *
- * The file format is ours, made by `tools/embed-model/convert.mjs` from the
- * published model: `vocab.txt` (one token per line, in id order) and
- * `vectors.bin`:
- *
- *   bytes 0-3   magic "PNEV"
- *   bytes 4-7   uint32 rows (little-endian)
- *   bytes 8-11  uint32 dims
- *   then        float32[rows] one scale per row
- *   then        int8[rows * dims] the table, row by row
- *
- * A row's value is int8 * scale. int8 keeps cosine within 0.0001 of the
- * float table (measured on both models, `tools/embed-model/bakeoff.mjs`).
- *
- * The tokenizer is the BERT one both chosen models use: clean the text, put
- * spaces around Han characters, lowercase, strip accents, split on spaces and
- * punctuation, then greedy longest-match WordPiece with "##" pieces. Unknown
- * words are dropped, as Model2Vec drops them.
- *
- * Spec: docs/internal/specs/related-notes.md (section 4a)
+ * A static embedding model (Model2Vec style): WordPiece tokens, one int8
+ * vector each, their mean; no runtime, no network. Files from
+ * `tools/embed-model/convert.mjs`; int8 keeps cosine within 0.0001 of float.
  */
 
 export type StaticModel = {

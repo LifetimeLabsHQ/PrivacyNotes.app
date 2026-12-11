@@ -2,8 +2,7 @@
 // stored phrase with no network call, and the app lock's local unlock does the same.
 // The functions are the provider's own. AuthProvider (auth.tsx) calls buildFastBoot on every
 // render, so each function closes over that render. No state and no hook is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
 import {
   phraseToSeed,
@@ -47,26 +46,10 @@ export function buildFastBoot(deps: {
   } = deps;
 
   /**
-   * Local-first fast boot. For a returning trusted user whose notes are
-   * already in IndexedDB, derive the keys from the stored phrase and mark
-   * the session authenticated WITHOUT waiting for any network call. The
-   * full auth path (session validation, register-device, fresh Pro flags)
-   * still runs in the background and updates the state when it lands.
-   *
-   * Eligibility (all must hold, otherwise fall back to the slow path):
-   *   - PUBKEY_OWNER_KEY matches the derived pubkey (same account owns
-   *     the local IndexedDB - no cross-account leak possible)
-   *   - cached account flags exist for that pubkey (written on the last
-   *     successful server registration)
-   *   - IndexedDB actually has notes (a wiped DB means a full pull is
-   *     needed anyway, so the loading state is honest)
-   *
-   * Security: identical to the offline case that already exists - the
-   * notes are on disk and the phrase decrypts them locally. A revoked
-   * device is still caught by the heartbeat on the first sync and gets
-   * force-signed-out; it just sees its own local data a moment sooner.
-   *
-   * Returns true if the fast boot rendered an authenticated state.
+   * Local-first fast boot (true once it rendered), the handshake behind it. Only when the
+   * owner marker (or its mirror) names the derived pubkey, so no account sees another's
+   * notes, and IndexedDB has notes or the vault never synced. As offline, the phrase opens
+   * notes on disk: a revoked device gains only its own local data until the first heartbeat.
    */
   async function tryFastBoot(phrase: string, method: AuthMethod, startedAt?: SignInStamp): Promise<boolean> {
     // Same rule as _authenticateWithPhrase: no going live after a sign-out.
@@ -86,7 +69,7 @@ export function buildFastBoot(deps: {
       const signingPubkey = bytesToHex(publicKey);
       // Offline, as this whole path is: this device's record of a phrase
       // change, else the phrase's own key. The owner checks below compare
-      // the account id. Spec: docs/internal/plans/phrase-change.md (4.6)
+      // the account id.
       // A local vault a restore built (authOwnStorage.ts) is the account's whose
       // folder was opened, which this device knows from the restore alone.
       const identity = (await readIdentityBinding(seed, signingPubkey))
@@ -95,7 +78,7 @@ export function buildFastBoot(deps: {
       const pubkey = identity.accountId;
       // A changed account opens only with the key ring this device keeps,
       // installed with its key in one step (keyRingStore.ts); without one the
-      // full sign-in takes it from the server. Spec: docs/internal/plans/phrase-change.md (6.1)
+      // full sign-in takes it from the server.
       const localKey = deriveLocalDataKey(seed);
       if (identity.epoch === 1) {
         registerLocalDataKey(localKey);
@@ -108,13 +91,8 @@ export function buildFastBoot(deps: {
       let ownerReadFailed = false;
       try { owner = localStorage.getItem(PUBKEY_OWNER_KEY); } catch { ownerReadFailed = true; }
       if (owner === null || ownerReadFailed) {
-        // No marker, but that is not the same as no owner. Safari and
-        // iOS clear localStorage after seven days without a visit and
-        // leave Dexie alone, so the notes outlive the thing that says
-        // whose they are. The mirror lives WITH the data it vouches
-        // for, which is why wipePrior already trusts it for the far
-        // more destructive call. Both absent still reads as unknown,
-        // and unknown never boots.
+        // Invariant: no marker is not no owner (Safari evicts localStorage, not Dexie); only a mirror
+        // naming this pubkey boots, or another account's notes open here.
         const mirror = await readOwnerMirror();
         if (mirror !== pubkey) return false;
         logAuthEvent('auth:fast-boot-owner-from-mirror');
@@ -128,14 +106,10 @@ export function buildFastBoot(deps: {
       // the boot on the network path.
       const cached = readCachedAccountFlags(pubkey) ?? (await readAccountFlagsMirror(pubkey));
       if (!cached) {
-        // Ownership is settled by this point, so these notes are
-        // certainly this user's and only the Pro answer is missing -
-        // which an install whose flags predate the mirror loses to the
-        // same eviction. Refusing the boot over that trades "your notes
-        // are unreachable" for "your Pro badge is a few seconds late",
-        // which is the wrong way round. The handshake writes the real
-        // answer when it lands, and reconcileCustody fixes custody off
-        // the JWT claim.
+        // Ownership is settled, so only the Pro answer is missing (lost to the same
+        // eviction). Refusing the boot would make the notes unreachable to save a few
+        // seconds of a late Pro badge; the handshake writes the real flags when it
+        // lands, and reconcileCustody fixes custody from the JWT claim.
         logAuthEvent('auth:fast-boot-flags-defaulted');
       }
       const flags = cached ?? { pubkey, isPro: false, isEarlySupporter: false };

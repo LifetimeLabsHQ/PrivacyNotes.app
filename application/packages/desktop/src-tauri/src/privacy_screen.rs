@@ -1,48 +1,8 @@
-//! The cover iOS photographs in place of the notes.
-//!
-//! iOS takes a picture of an app as it leaves the screen and shows that picture
-//! in the app switcher. The picture is also written to disk under the app's own
-//! caches. An open note is readable in both, and the app lock never runs,
-//! because the app was never opened.
-//!
-//! There is no flag for this on iOS the way there is on Android. The fix is to
-//! put an opaque view over the app's own window before the picture is taken and
-//! take it away when the app comes back. It has to be a native view: when iOS
-//! backgrounds an app the web content process is already being suspended, so a
-//! cover painted from JavaScript races the picture and loses.
-//! Spec: docs/internal/specs/app-switcher-privacy-screen.md
-//!
-//! Bound with raw `msg_send!` like `biometric.rs` and `print.rs`, so no new
-//! package enters Cargo.lock: UIKit is linked already by tao and wry.
-//!
-//! **The notification is `willResignActive`, on every device, and the choice is
-//! the whole feature.** Apple documents `didEnterBackground` as the hook for the
-//! snapshot, and it is the tidier answer: it fires for a backgrounding and
-//! nothing else. It also does not fire when somebody opens the app switcher and
-//! looks, because that never reaches the background - the app goes inactive and
-//! stays there. So the one case this feature exists for is the one case that
-//! hook misses.
-//!
-//! The Android half learned the same lesson the expensive way: `onPause` looked
-//! right, and pressing recents from inside the app never pauses the activity.
-//! Losing focus is the signal on both platforms.
-//!
-//! `willResignActive` also fires for things that are not a backgrounding: a
-//! system prompt, Control Center, an incoming call, the in-app purchase sheet.
-//! Each of those puts the cover behind something the user is already looking at,
-//! which costs nothing. The one place it shows is an iPad in Split View, where
-//! the unfocused pane resigns active and goes black while the other pane is
-//! used. That is the accepted cost of the hook that works.
-//!
-//! The capture block on iOS has no API either. It uses the one thing iOS keeps
-//! out of every screenshot and recording, the content of a password field: the
-//! app's window layer is moved inside the drawing layer of a secure text field,
-//! so a capture shows the field's black background instead (the shield below).
-//! That is undocumented and an iOS update can end it without a sign, which the
-//! setting's own line allows for. Where the shield cannot be put in place, the
-//! cover above stays up while the screen is recorded or mirrored instead. On
-//! macOS and Windows the capture block is a window property, set by
-//! `set_capture_block` below. Spec: docs/internal/specs/app-switcher-privacy-screen.md (section 14)
+//! Opaque native cover so the picture iOS takes for the app switcher (also kept
+//! on disk) never shows an open note; JS would race the suspended web view.
+//! Raised on `willResignActive`; merely opening the app switcher never backgrounds.
+//! iOS capture shield: undocumented. macOS and Windows: a window property, set by
+//! `set_capture_block` below.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -118,17 +78,11 @@ pub fn set_capture_block<R: tauri::Runtime>(app: &tauri::AppHandle<R>, enabled: 
 }
 
 /// macOS sets the window's sharing type to none and Windows excludes it from
-/// capture, so a screenshot, a recording or a shared screen shows what is
-/// behind the window. Linux has no such property and the switch is not
-/// offered there, so this call is a no-op on it.
-///
-/// A hidden window only keeps the value: `flush` applies it right before the
-/// window shows. On Windows, `SetWindowDisplayAffinity` on a window that has
-/// never been shown makes the compositor fade in a copy of it, white inside,
-/// with no window under it: clicks go to the desktop, so it cannot be moved,
-/// minimized or closed. The page pushes the switch at every start, and a start
-/// at sign-in with Start minimized and Keep running in the tray keeps the
-/// window hidden, so that copy stayed on the desktop (#774).
+/// capture; Linux has no such property, so this is a no-op there. A hidden
+/// window only keeps the value: `flush` applies it right before the window
+/// shows, because `SetWindowDisplayAffinity` on a never-shown window makes the
+/// compositor fade in a white copy that cannot be moved or closed (the page
+/// pushes the switch at every start, even one minimized to the tray).
 #[cfg(desktop)]
 static PENDING_BLOCK: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
 
@@ -140,17 +94,45 @@ static PENDING_BLOCK: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(Non
 static CAPTURE_ON: AtomicBool = AtomicBool::new(false);
 
 #[cfg(desktop)]
+fn set_main_block(
+    pending: &std::sync::Mutex<Option<bool>>,
+    visible: bool,
+    enabled: bool,
+) -> Option<bool> {
+    let mut slot = pending
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if visible {
+        // Clear any value stashed while hidden so a later flush cannot replay
+        // an older setting over the one applied now.
+        *slot = None;
+        Some(enabled)
+    } else {
+        *slot = Some(enabled);
+        None
+    }
+}
+
+#[cfg(desktop)]
+fn take_pending_block(pending: &std::sync::Mutex<Option<bool>>) -> Option<bool> {
+    pending
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+}
+
+#[cfg(desktop)]
 pub fn set_capture_block<R: tauri::Runtime>(app: &tauri::AppHandle<R>, enabled: bool) {
     use tauri::Manager;
     CAPTURE_ON.store(enabled, Ordering::Relaxed);
     for (label, window) in app.webview_windows() {
         let visible = window.is_visible().unwrap_or(false);
-        if visible {
-            let _ = window.set_content_protected(enabled);
-        } else if label == "main" {
-            if let Ok(mut pending) = PENDING_BLOCK.lock() {
-                *pending = Some(enabled);
+        if label == "main" {
+            if let Some(apply) = set_main_block(&PENDING_BLOCK, visible, enabled) {
+                let _ = window.set_content_protected(apply);
             }
+        } else if visible {
+            let _ = window.set_content_protected(enabled);
         }
         // A hidden window other than main gets the value from `protect` when
         // it shows next.
@@ -176,8 +158,7 @@ pub fn capture_on() -> bool {
 /// shows the main window calls this first.
 #[cfg(desktop)]
 pub fn flush<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
-    let pending = PENDING_BLOCK.lock().ok().and_then(|mut p| p.take());
-    if let Some(enabled) = pending {
+    if let Some(enabled) = take_pending_block(&PENDING_BLOCK) {
         let _ = window.set_content_protected(enabled);
     }
 }
@@ -208,6 +189,7 @@ pub fn observe() {
     // The shield's frame follows the window through a rotation. Counted, so
     // asking for the notifications cannot stop them for anybody else.
     if let Some(class) = AnyClass::get(c"UIDevice") {
+        // SAFETY: UIDevice.currentDevice and beginGeneratingDeviceOrientationNotifications are public UIKit APIs called on the main thread.
         unsafe {
             let device: *mut AnyObject = msg_send![class, currentDevice];
             if !device.is_null() {
@@ -255,17 +237,16 @@ fn refresh() {
 
 #[cfg(target_os = "ios")]
 /// Put the window's layer inside a secure text field, or refit it when it is
-/// already there. Returns whether the shield is in place.
-///
-/// Ported from the react-native-screenguard package, which Notesnook ships,
-/// with two changes. A window with no superlayer is refused rather than given
-/// the field as a subview, because moving a window's layer into a layer the
-/// window itself holds makes a cycle. And the field takes the window's place in
-/// the layer order, so taking the shield away puts the window back where it was.
+/// already there. Returns whether the shield is in place. A window with no
+/// superlayer is refused rather than given the field as a subview, because
+/// moving a window's layer into a layer the window itself holds makes a cycle.
+/// The field takes the window's place in the layer order, so taking the shield
+/// away puts the window back where it was.
 fn shield_on() -> bool {
     let Some(window) = host_window() else {
         return false;
     };
+    // SAFETY: Runs on the main thread; window is a live UIWindow and Retained::into_raw hands ownership to SHIELD until shield_off.
     unsafe {
         let bounds: NSRect = msg_send![&*window, bounds];
         let existing = SHIELD.load(Ordering::Relaxed);
@@ -340,6 +321,7 @@ fn shield_off() {
     if field.is_null() {
         return;
     }
+    // SAFETY: field was stored by Retained::into_raw in shield_on and swapped out atomically so it is reclaimed once on the main thread.
     unsafe {
         let Some(field) = Retained::from_raw(field) else {
             return;
@@ -369,6 +351,7 @@ fn screen_captured() -> bool {
     let Some(class) = AnyClass::get(c"UIScreen") else {
         return false;
     };
+    // SAFETY: UIScreen.mainScreen and isCaptured are public UIKit APIs; screen is checked non-null.
     unsafe {
         let screen: *mut AnyObject = msg_send![class, mainScreen];
         if screen.is_null() {
@@ -382,21 +365,20 @@ fn screen_captured() -> bool {
 #[cfg(target_os = "ios")]
 fn notification_centre() -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"NSNotificationCenter")?;
+    // SAFETY: NSNotificationCenter.defaultCenter is a public Foundation class method.
     unsafe { Some(msg_send![class, defaultCenter]) }
 }
 
 #[cfg(target_os = "ios")]
-/// The queue argument is null on purpose: UIKit posts both of these on the main
-/// thread, so the block already runs where UIKit requires it, and asking for
-/// the main queue instead would defer the work to a later turn of the run loop.
-/// Later is exactly what this cannot be.
-///
-/// The returned observer token is deliberately leaked. Dropping it would
-/// unregister the observer, and there is no point in the process's life at
-/// which we want that.
+/// The queue argument is null on purpose: UIKit posts both notifications on the
+/// main thread, so the block already runs where UIKit requires it, and asking
+/// for the main queue would defer the work to a later run loop turn, which this
+/// cannot be. The returned observer token is deliberately leaked: dropping it
+/// would unregister the observer, which we never want.
 fn add_observer(centre: &Retained<AnyObject>, name: &str, action: fn()) {
     let name = NSString::from_str(name);
     let block = RcBlock::new(move |_note: *mut AnyObject| action());
+    // SAFETY: centre is a live NSNotificationCenter; token and block are deliberately leaked so the observer lives for process lifetime.
     unsafe {
         let token: Retained<AnyObject> = msg_send![
             &**centre,
@@ -418,6 +400,7 @@ fn cover() {
     let Some(class) = AnyClass::get(c"UIView") else {
         return;
     };
+    // SAFETY: Runs on the main thread; window is a live UIWindow and UIView new/setters/addSubview are public UIKit APIs.
     unsafe {
         // Already covered: two notifications can both fire before the app comes
         // back, and a second view over the first would never be removed.
@@ -447,6 +430,7 @@ fn uncover() {
     // left stranded if `keyWindow` transiently shifted to a system sheet or
     // overlay window during dismissal.
     for window in all_windows() {
+        // SAFETY: Runs on the main thread; window is a live UIWindow and existing is checked non-null before removeFromSuperview.
         unsafe {
             for _ in 0..8 {
                 let existing: *mut AnyObject = msg_send![&*window, viewWithTag: COVER_TAG];
@@ -467,6 +451,7 @@ fn uncover() {
 #[cfg(target_os = "ios")]
 fn black() -> Option<Retained<AnyObject>> {
     let class = AnyClass::get(c"UIColor")?;
+    // SAFETY: UIColor.blackColor is a public UIKit class method returning a valid UIColor.
     unsafe { Some(msg_send![class, blackColor]) }
 }
 
@@ -483,11 +468,13 @@ fn all_windows() -> Vec<Retained<AnyObject>> {
         if ptr.is_null() || seen.contains(&(ptr as *const AnyObject)) {
             return;
         }
+        // SAFETY: ptr is a non-null UIWindow pointer enumerated from UIKit on the main thread; Retained::retain increments its refcount.
         if let Some(retained) = unsafe { Retained::retain(ptr) } {
             seen.push(ptr as *const AnyObject);
             out.push(retained);
         }
     };
+    // SAFETY: Runs on the main thread; UIApplication connectedScenes, keyWindow, and windows are public UIKit APIs with null checks.
     unsafe {
         let app: Retained<AnyObject> = msg_send![class, sharedApplication];
         let scenes: *mut AnyObject = msg_send![&*app, connectedScenes];
@@ -543,11 +530,13 @@ fn host_window() -> Option<Retained<AnyObject>> {
             .find(|w| predicate(w))
             .cloned()
     };
+    // SAFETY: w is a live UIWindow reference and isHidden/windowLevel are public UIKit properties.
     let is_normal = |w: &AnyObject| unsafe {
         let hidden: Bool = msg_send![w, isHidden];
         let level: f64 = msg_send![w, windowLevel];
         !hidden.as_bool() && level == 0.0
     };
+    // SAFETY: w is a live UIWindow reference and isKeyWindow is a public UIKit property.
     let is_key = |w: &AnyObject| unsafe {
         let key: Bool = msg_send![w, isKeyWindow];
         key.as_bool()
@@ -562,3 +551,36 @@ fn host_window() -> Option<Retained<AnyObject>> {
 /// from MainActivity.kt, and no desktop leaves a stored picture behind.
 #[cfg(not(target_os = "ios"))]
 pub fn observe() {}
+
+#[cfg(all(test, desktop))]
+mod tests {
+    use super::{set_main_block, take_pending_block};
+    use std::sync::Mutex;
+
+    #[test]
+    fn visible_update_clears_stale_pending_block() {
+        let pending = Mutex::new(None);
+        // Stashed while main is hidden (e.g. minimized or hidden to tray).
+        assert_eq!(set_main_block(&pending, false, true), None);
+        // Main returns via the OS and the user turns capture block off.
+        assert_eq!(set_main_block(&pending, true, false), Some(false));
+        // A later tray reveal flush must not replay the stale `true`.
+        assert_eq!(take_pending_block(&pending), None);
+    }
+
+    #[test]
+    fn hidden_updates_coalesce_and_flush_once() {
+        let pending = Mutex::new(None);
+        assert_eq!(set_main_block(&pending, false, true), None);
+        assert_eq!(set_main_block(&pending, false, false), None);
+        assert_eq!(take_pending_block(&pending), Some(false));
+        assert_eq!(take_pending_block(&pending), None);
+    }
+
+    #[test]
+    fn visible_update_applies_immediately_without_pending_state() {
+        let pending = Mutex::new(None);
+        assert_eq!(set_main_block(&pending, true, true), Some(true));
+        assert_eq!(take_pending_block(&pending), None);
+    }
+}

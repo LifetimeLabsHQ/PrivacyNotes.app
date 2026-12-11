@@ -1,15 +1,7 @@
 /**
- * Pinned tabs: the ordered list of item ids pinned to the start of the tab
- * strip, kept in the encrypted settings blob as `pinnedTabs`, one stamped
- * register (`list`).
- *
- * Unpinned open tabs and the side-by-side pair stay per device in
- * `useOpenTabs.ts`, because they describe one screen and change on every note
- * click. Pinned tabs are deliberate and change rarely, so syncing them as one
- * stamped register (the rule of `formatBar.ts` and `dashboardLayout.ts`) lets
- * every desktop/web install share them while older apps and phones pass the
- * field through untouched.
- * Spec: docs/internal/specs/note-tabs.md (section 7)
+ * Pinned tabs: ordered item ids at the start of the tab strip, synced as one
+ * stamped register (`list`) in the settings blob. Open tabs stay per device
+ * (useOpenTabs.ts): they change on every click, while pins are deliberate.
  */
 import {
   mergeRegisterMaps,

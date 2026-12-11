@@ -9,10 +9,8 @@ import type { SheetT, ThemeApi, SheetSettings, RowLayout, ListPrefs, StartRows }
 /**
  * Settings > Lists > General: the start view, reopen where I left off, the
  * list or grid view, open items in tabs and website icons.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, startRow, layout, themeApi, settings, listPrefs }: {
   t: SheetT;
@@ -35,12 +33,10 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
           it answers the question a person arrives with, and because a menu
           here has the whole pane below it to open into. The menu is the one
           the phone pillar switcher uses, so a pillar added later appears in
-          both without a second list.
-          Spec: docs/internal/specs/start-view.md */}
+          both without a second list. */}
       {/* While "Reopen where I left off" is on, it decides where a start
           lands, so this row dims and says so. It stays clickable: picking
-          a view turns the switch off. The two never both apply (#828).
-          Spec: docs/internal/specs/keep-my-place.md (section 4) */}
+          a view turns the switch off. The two never both apply (#828). */}
       <div data-setting="appearance.startView" className={row}>
         <div className="min-w-0">
           <div className={reopenLastOpen ? 'opacity-50' : undefined}>
@@ -78,8 +74,7 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
 
       {/* Reopen where I left off - the list and the item a cold start
           opens, next to where it starts otherwise. Device-local, like the
-          ids it gates.
-          Spec: docs/internal/specs/keep-my-place.md (section 3) */}
+          ids it gates. */}
       <Switch
         setting="appearance.reopenLastOpen"
         icon={<ClockCounterClockwise className="text-accent" />}
@@ -114,8 +109,7 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
       </div>
 
       {/* Open items in tabs - a row click opens a tab, so it changes what a
-          click in a list does. Device-local, like the tabs themselves.
-          Spec: docs/internal/specs/note-tabs.md */}
+          click in a list does. Device-local, like the tabs themselves. */}
       <Switch
         setting="appearance.openInTabs"
         icon={<Tabs className="text-accent" />}
@@ -131,8 +125,7 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
           thing they cost is a request per new domain to our proxy, so the
           off switch is device-local like text size, not synced. The full
           privacy story lives in About > Trust; the row keeps the one-line
-          version.
-          Spec: docs/internal/design-decisions.md (Website icons toggle) */}
+          version. */}
       <div>
       <Switch
         setting="appearance.favicons"

@@ -654,6 +654,8 @@
     "appLockOff": "Bloquear o app está desativado - ative na <tab>aba Bloqueio</tab> para que a tela de bloqueio apareça ao abrir.",
     "biometricWarningTitle": "Desative o desbloqueio biométrico para uma proteção real por PIN de coação",
     "biometricWarningTitlePasscode": "Desative o desbloqueio biométrico para uma proteção real por código de acesso de coação",
+    "biometricEnableTitle": "O desbloqueio biométrico contorna seu PIN de coação",
+    "biometricEnableTitlePasscode": "O desbloqueio biométrico contorna seu código de acesso de coação",
     "biometricWarning": "Com o desbloqueio biométrico ativado, alguém pode apontar seu dispositivo para o seu rosto ou pressionar seu dedo para desbloquear o PrivacyNotes sem nunca chegar ao seu PIN de coação.",
     "biometricWarningPasscode": "Com o desbloqueio biométrico ativado, alguém pode apontar seu dispositivo para o seu rosto ou pressionar seu dedo para desbloquear o PrivacyNotes sem nunca chegar ao seu código de acesso de coação.",
     "disableBiometrics": "Desativar biometria",

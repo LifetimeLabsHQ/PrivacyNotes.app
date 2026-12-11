@@ -29,15 +29,10 @@ export function useLockGateCore(args: {
   const { pinUnlockVersion, setPinUnlockVersion, historyForNoteId } = shell;
   const { shutViews, userSettings, protectedViews, notes } = settingsBag;
   /**
-   * Whether a note is currently gated behind the PIN. True iff the user
-   * marked it PIN-protected, AND either it was protected since the last
-   * unlock, or `shouldPromptForPin` says we're outside the unlock window.
-   *
-   * React re-renders on every `setPinUnlockVersion` bump (the poll
-   * poll, when the answer changed, and the unlock handler both call it), which is how the UI
-   * stays in sync with the sessionStorage unlock timestamp - the
-   * state value itself is never read, only its "something changed"
-   * signal.
+   * Whether a note is gated behind the PIN right now: marked PIN-protected, and
+   * either re-locked since the last unlock or outside the unlock window.
+   * A `setPinUnlockVersion` bump (the poll, the unlock handler) re-renders
+   * against the sessionStorage unlock timestamp; its value is never read.
    */
   function isNoteLocked(n: LocalNote): boolean {
     // An item of a shut section, met by a whole-store path (an export, a
@@ -52,8 +47,7 @@ export function useLockGateCore(args: {
   }
   /** Whether an item is protected by the PIN at the flag/section level, open
    *  window or not: every unencrypted Settings backup or bulk export asks
-   *  fresh when any item it carries matches (#978). Pinned in
-   *  tests/lockGateWiring.test.ts. */
+   *  fresh when any item it carries matches. Pinned in */
   function isItemProtected(n: LocalNote): boolean {
     return n.pinProtected === 1 || (protectedViews.length > 0 && inSection(n, protectedViews));
   }
@@ -71,11 +65,10 @@ export function useLockGateCore(args: {
   // guarded item never stay on screen past the unlock window.
   const historyNote = historyForNoteId ? notes.find((n) => n.id === historyForNoteId) : undefined;
 
-  // The full-text index follows this state - see searchIndexSync.ts. A note
-  // the PIN guards right now goes in as its stored title and its tags, never
-  // its body or a name its body spells (gatedSearchCopy), and goes back in
-  // whole once its gate opens, which changes the key below. The version feeds the displayNotes
-  // memo so a search recomputes right after the index catches up.
+  // The full-text index follows this state (searchIndexSync.ts). A note the PIN
+  // guards right now goes in as its title and tags only (gatedSearchCopy), and
+  // goes back in whole once its gate opens, which changes the key below. The
+  // version feeds the displayNotes memo so a search recomputes after the index catches up.
   const gatedIdsKey = notes.filter(isNoteLocked).map((n) => n.id).join(' ');
   const searchInput = useMemo(() => {
     const searchable = notes.filter((n) => n.type !== 'template');
@@ -99,8 +92,8 @@ export function usePinGateState(args: {
     { run: () => Promise<void>; purpose: PinGatePurpose } | null
   >(null);
   /** Ask for the PIN, worded for `purpose`, then run `action`. Export
-   *  confirmation is one-shot so locked items stay locked behind Settings
-   *  (#978); other gates refresh the shared unlock window. */
+   *  confirmation is one-shot so locked items stay locked behind Settings;
+   *  other gates refresh the shared unlock window. */
   const requestPinGate = (action: () => Promise<void>, purpose: PinGatePurpose) =>
     setPendingProtectedAction({
       purpose,
@@ -142,6 +135,8 @@ export function useLockGateWrappers(args: {
   exportAllDocxZip: (ns: LocalNote[], fileStem?: string) => Promise<void>;
   exportAllJson: (ns: LocalNote[]) => Promise<void>;
   exportVault: (ns: LocalNote[]) => Promise<void>;
+  exportVaultCxf: (ns: LocalNote[]) => Promise<void>;
+  exportVaultCxp: (ns: LocalNote[]) => Promise<void>;
   exportBookmarks: (ns: LocalNote[]) => Promise<void>;
   exportContacts: (ns: LocalNote[]) => Promise<void>;
   exportCalendar: (ns: LocalNote[]) => Promise<void>;
@@ -154,15 +149,13 @@ export function useLockGateWrappers(args: {
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
     editingBodyRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing,
     exportCanvas, exportDoodle, exportAllMarkdownZip, isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault,
-    exportBookmarks, exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup,
+    exportVaultCxf, exportVaultCxp, exportBookmarks, exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup,
     exportEncryptedFullBackup,
   } = args;
   /**
-   * Run a single note's export, print, burn link or address copy at once
-   * when the PIN does not guard the note right now, and after the PIN when
-   * it does. The Share menu, the "..." menu and a row's context menu all
-   * reach these through here, so no menu hands a guarded note's content out
-   * past its gate. Pinned in tests/lockGateWiring.test.ts.
+   * Run a single note's export, print, burn link or address copy at once when
+   * the PIN does not guard the note, else after the PIN. Every menu reaches
+   * these through here, so none hands a guarded note out past its gate.
    */
   const behindGate = (n: LocalNote, action: () => Promise<void> | void) =>
     runBehindGate(isNoteLocked(n), requestPinGate, action);
@@ -172,12 +165,10 @@ export function useLockGateWrappers(args: {
   const latestNotesRef = useRef(notes);
   latestNotesRef.current = notes;
   /**
-   * The note with the body the editor holds, for everything that carries one
-   * note's text out of the app. A keystroke reaches editingBodyRef at once and
-   * the notes array only on a flush, and the formatted editor holds the last
-   * ones in its save delay before either; flushPendingSave has written them to
-   * editingBodyRef by the time it returns. Pinned in
-   * tests/lockGateWiring.test.ts.
+   * The note with the body the editor holds, for everything that carries a
+   * note's text out of the app. A keystroke reaches editingBodyRef at once but
+   * the notes array only on a flush; flushPendingSave writes the editor's
+   * delayed text to editingBodyRef.
    */
   const withFreshestBody = (n: LocalNote): LocalNote => {
     if (n.id === selectedId) {
@@ -203,18 +194,11 @@ export function useLockGateWrappers(args: {
     exportCanvas: (n: LocalNote, ...opts: [format: CanvasExportFormat, options?: CanvasExportOptions]) => behindGate(n, () => exportCanvas(withFreshestBody(n), ...opts)),
     exportDoodle: (n: LocalNote, ...opts: [format: DoodleExportFormat, options?: DoodleExportOptions]) => behindGate(n, () => exportDoodle(withFreshestBody(n), ...opts)),
   };
-  /**
-   * The Settings exports that write notes out readable - Markdown, HTML,
-   * JSON, and the vault, bookmark and contact files - always ask for a fresh
-   * PIN or biometric check when any item they carry is PIN-protected or in a
-   * protected section, even during an open unlock window (#978). The encrypted
-   * backups pass through: nobody reads them without the phrase. Both Settings
-   * mounts (the pane and the standalone dialog) take these. Pinned in
-   * tests/lockGateWiring.test.ts.
-   */
-  /** Every note an export carries, with the body the editor holds. The list's
-   *  copy of the open note lags its editor until a flush, so a full backup
-   *  taken while a note was open left out what was typed into it. */
+  // Settings exports that write notes out readable always ask for a fresh PIN
+  // or biometric check when any item they carry is protected, even in an open
+  // unlock window; encrypted backups pass.
+  /** Every note an export carries, with the body the editor holds (the list
+   *  copy of the open note lags its editor until a flush). */
   const freshAll = <R,>(run: (ns: LocalNote[]) => R) => (ns: LocalNote[]): R => run(ns.map(withFreshestBody));
   const gatedExportAll = {
     exportAllMarkdownZip: gateExportAll(freshAll(exportAllMarkdownZip), isItemProtected, requestPinGate),
@@ -222,6 +206,8 @@ export function useLockGateWrappers(args: {
     exportAllDocxZip: gateExportAll(freshAll(exportAllDocxZip), isItemProtected, requestPinGate),
     exportAllJson: gateExportAll(freshAll(exportAllJson), isItemProtected, requestPinGate),
     exportVault: gateExportAll(freshAll(exportVault), isItemProtected, requestPinGate),
+    exportVaultCxf: gateExportAll(freshAll(exportVaultCxf), isItemProtected, requestPinGate),
+    exportVaultCxp: gateExportAll(freshAll(exportVaultCxp), isItemProtected, requestPinGate),
     exportBookmarks: gateExportAll(freshAll(exportBookmarks), isItemProtected, requestPinGate),
     exportContacts: gateExportAll(freshAll(exportContacts), isItemProtected, requestPinGate),
     exportCalendar: gateExportAll(freshAll(exportCalendar), isItemProtected, requestPinGate),
@@ -238,7 +224,7 @@ export function useLockGateWrappers(args: {
     const protectedEither = c.localNote.pinProtected === 1 || c.serverPinProtected;
     return isNoteLocked({ ...c.localNote, pinProtected: protectedEither ? 1 : 0 }) ? conflictShownWhileGated(c) : c;
   }
-  // Single PIN-gated opener for bookmark rows and menus (#981, #1027).
+  // Single PIN-gated opener for bookmark rows and menus.
   const openBookmark = (n: LocalNote) =>
     behindGate(n, () => openExternal(parseLinkBody(n.body).url, { browser: true }));
   return {

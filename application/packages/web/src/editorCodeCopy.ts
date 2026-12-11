@@ -1,13 +1,7 @@
 /**
- * Inline code copies on the same click that opens a link: Cmd (Ctrl off a
- * Mac) with the click while editing, a plain click or tap when the note
- * cannot be edited. A plain click while editing keeps placing the caret,
- * because code is text a person edits far more often than a link.
- *
- * The whole run is copied, not the word under the pointer: a path or a
- * command is the unit a reader wants out of the note.
- *
- * Spec: docs/internal/specs/spoiler-and-copy.md
+ * Inline code copies on the click that opens a link: Cmd (Ctrl off a Mac)
+ * while editing, a plain click or tap when the note cannot be edited. A plain
+ * click while editing places the caret, since code is edited more than copied.
  */
 
 import { Extension, getMarkRange } from '@tiptap/core';

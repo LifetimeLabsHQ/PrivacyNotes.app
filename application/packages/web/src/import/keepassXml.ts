@@ -41,7 +41,6 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * writes one, and its entities let a 110 KB file expand to 200 million
  * characters inside the parser (beta #155 part 2). The attachments, held all
  * at once, spend from one `ImportBudget` for the file.
- * Spec: docs/internal/plans/password-manager-importers.md (section 3)
  */
 
 /** The KeePass standard strings, which have their own place. */

@@ -74,12 +74,10 @@ export function localeFromPath(pathname: string = location.pathname): string | n
 export const RTL_LOCALES = ['ar'] as const;
 
 /**
- * The Help hub path for a locale: English lives at the apex /help (the
- * x-default), every other locale under its marketing slug (/de/help, ...).
- * Single source for the homepage footer, the in-app "view on web" link,
- * and the static-page build (help-page.ts), so no link can point at the
- * wrong language's page. The old /faq URLs 301 here via worker.ts. Keep
- * this module import-free: Node-side build code imports it too.
+ * The Help hub path: English at the apex /help (the x-default), every other
+ * locale under its marketing slug (/de/help, ...). Single source for the
+ * homepage footer, the in-app "view on web" link and help-page.ts. Keep this
+ * module import-free: Node-side build code imports it too.
  */
 export function helpPath(locale: string): string {
   return locale === 'en' ? '/help' : `${LOCALE_TO_SLUG[locale] ?? ''}/help`;

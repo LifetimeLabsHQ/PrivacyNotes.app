@@ -10,7 +10,7 @@ import { Switch } from './Switch';
 import { ViewModeContext } from './viewMode';
 import { ViewModeToggle } from './ViewModeToggle';
 import { setJournalCalendarMood, setJournalCalendarShown, useJournalCalendarMood, useJournalCalendarShown } from './JournalCalendar';
-import { CheckSquare, Folder, LinkSimple, Paperclip, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, PushPin, Shapes, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
+import { ArrowsOutSimple, CheckSquare, Folder, LinkSimple, Minus, Panorama, Paperclip, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, PushPin, Shapes, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
 import { CloseButton, Select } from './ui';
 import { PhoneSheet } from './ui/misc';
 import {
@@ -28,35 +28,10 @@ import {
 } from './listPrefs';
 
 /**
- * Preferences popover for the notes list:
- *   - LAYOUT: Auto / List / Grid, this device only (viewMode.ts)
- *   - SORT BY: Created / Modified / Title / Size as chips, the asc/desc
- *     button beside them, and Group by under them
- *   - A ROW SHOWS: every part of a row as one chip - Icon, Preview (+ Long
- *     preview), Date, Folder & tags, Status icons, plus File size in the
- *     lists whose rows print one (`showSizeToggle`). All off leaves the title.
- *   - ABOVE THE LIST: the cards over the rows, device-local like the layout:
- *     Check-in in the lists that draw the card (checkInCardSwitch.ts),
- *     Medication while one is set up, Calendar, and in Journals its moods
- *   - INCLUDE: Read-only / Protected
- * On/off is a `ToggleChip` without its tick, so no chip moves when one is
- * pressed. Spec: docs/internal/design/ui-patterns.md section 224
- *
- * The switch for what a pillar also finds inside other items (Files, Tasks,
- * Bookmarks) is the first chip of INCLUDE, and this menu is its one place: the
- * row each of those panes drew under its search is gone, so the list starts
- * sooner (ui-patterns.md section 220).
- *
- * Edits the copy the pane in front of you READS - `pillar`, defaulting to the
- * shared Global copy. This used to write Global unconditionally while every
- * list rendered from `resolvePrefs(store, pillar)`, so the moment a pillar
- * owned a copy the menu edited something that pillar no longer read: in Files,
- * one flip of the attachments toggle left "Show preview" reading ON in the
- * menu with the list stuck OFF forever. Passing the pillar is what keeps a
- * switch and its list from disagreeing.
- *
- * The store lives in UserSettings so changes sync across devices via
- * the encrypted user_settings pipeline.
+ * Preferences popover for a pillar's list. It edits the copy the pane READS
+ * (`pillar`), or a switch and its list disagree. On/off is a `ToggleChip`
+ * without its tick, so no chip moves when
+ * pressed.
  */
 type Props = {
   /** Live prefs store - owner keeps this in sync with UserSettings. */
@@ -76,10 +51,8 @@ type Props = {
   pillar?: Pillar;
   /**
    * The one folder or tag open in a list that reads Global (`prefsScopeOf`):
-   * the menu offers "Keep for this folder" or "Keep for this tag", and while
-   * it has its own settings every edit here, the layout included, goes to its
-   * copy in `scopeStore`.
-   * Spec: docs/internal/design-decisions.md (per-folder and per-tag list settings)
+   * the menu offers "Keep for this folder/tag", and while it has its own
+   * settings every edit here, the layout included, goes to `scopeStore`.
    */
   prefsScope?: string | null;
   /** The scopes' own settings (`UserSettings.scopedListPrefs`) and their
@@ -92,10 +65,10 @@ type Props = {
   moodRow?: boolean;
   /** This list draws the daily check-in card: its switch, above Show calendar.
    *  The one place the card is switched on and off, besides the gear's
-   *  "Hide this card". Spec: docs/internal/issues/0439.md (Spec) */
+   *  "Hide this card". */
   checkInCard?: { checked: boolean; onChange: (on: boolean) => void };
   /** The medication card's switch, under the check-in's, while a medication
-   *  is set up (GitHub #649, checkInCardSwitch.ts). */
+   *  is set up (checkInCardSwitch.ts). */
   medicationCard?: { checked: boolean; onChange: (on: boolean) => void };
   /** CSS classes merged onto the popover container. Positioning only. */
   className?: string;
@@ -110,7 +83,6 @@ type Props = {
   /**
    * Grouping options offered in the Group by dropdown directly under SORT BY.
    * Omit on panes that do not draw group headers (e.g. Markdown folder).
-   * Spec: docs/internal/specs/list-groups.md
    */
   groupOptions?: readonly GroupBy[];
   /** Hide the OTHER toggles section (read-only, protected). */
@@ -261,6 +233,9 @@ export function ListPrefsPopover({
   }
 
   const inOtherItems = IN_OTHER_ITEMS[pillar];
+  // Only where an item can have a cover: the lists of text notes. A login, a
+  // file, a bookmark and a contact have none.
+  const coverChips = pillar === 'global' || pillar === 'notes' || pillar === 'tasks' || pillar === 'journal';
   const groupSelectId = useId();
   const groupBy = resolveGroupBy(prefs);
   const activeGroupChoice: GroupBy =
@@ -375,12 +350,20 @@ export function ListPrefsPopover({
         {prefs.showPreview && (
           <ToggleChip check={false} on={prefs.longPreview} label={t('listPrefs.chipLongPreview')} icon={<TextAlignJustify />} onToggle={() => update('longPreview', !prefs.longPreview)} />
         )}
-        <ToggleChip check={false} on={prefs.showDate} label={t('contacts.itemDate')} icon={<Clock />} onToggle={() => update('showDate', !prefs.showDate)} />
+        <ToggleChip check={false} on={prefs.showDate} label={t('contacts.itemDate')} icon={<Calendar />} onToggle={() => update('showDate', !prefs.showDate)} />
+        <ToggleChip check={false} on={prefs.showTime} label={t('quickAdd.syntax.time.label')} icon={<Clock />} onToggle={() => update('showTime', !prefs.showTime)} />
         {showSizeToggle && (
           <ToggleChip check={false} on={prefs.showSize} label={t('listPrefs.chipSize')} icon={<HardDrive />} onToggle={() => update('showSize', !prefs.showSize)} />
         )}
         <ToggleChip check={false} on={prefs.showTags} label={t('listPrefs.chipTags')} icon={<Tag />} onToggle={() => update('showTags', !prefs.showTags)} />
         <ToggleChip check={false} on={prefs.showStatus} label={t('listPrefs.chipStatus')} icon={<PushPin />} onToggle={() => update('showStatus', !prefs.showStatus)} />
+        {coverChips && (
+          <ToggleChip check={false} on={prefs.showCover} label={t('listPrefs.chipCover')} icon={<Panorama />} onToggle={() => update('showCover', !prefs.showCover)} />
+        )}
+        {coverChips && prefs.showCover && (
+          <ToggleChip check={false} on={prefs.largeCover} label={t('listPrefs.chipLargeCover')} icon={<ArrowsOutSimple />} onToggle={() => update('largeCover', !prefs.largeCover)} />
+        )}
+        <ToggleChip check={false} on={prefs.showDividers} label={t('editor:toolbar.divider')} icon={<Minus />} onToggle={() => update('showDividers', !prefs.showDividers)} />
       </ChipSection>
       )}
 

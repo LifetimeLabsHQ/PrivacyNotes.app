@@ -531,7 +531,7 @@
     "usKicker": "Tot en una sola app, xifrat al teu dispositiu.",
     "usFreeBig": "gratuït per sempre",
     "usProOnce": "un sol cop, teu per sempre",
-    "usProLine": "Tots els dispositius, fins a 6 espais personalitzables, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar i 1 GB d'emmagatzematge (20 vegades el gratuït). Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
+    "usProLine": "Tots els dispositius, fins a 6 espais personalitzables, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar, 1 GB d'emmagatzematge (20 vegades el gratuït) i fitxers de fins a 5 GB a les apps (2 GB al web). Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
   },
   "extras": {
     "kicker": "I a més",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "Quant a",
       "hotkeys": "Dreceres",
-      "rating": "Valoració"
+      "rating": "Valora o comparteix"
     },
     "intro": "<brand/> reuneix les teves notes, tasques, contrasenyes, diari, fitxers, calendari, contactes i marcadors en un sol lloc, amb seguiment de l'estat d'ànim i de la medicació. Tot es xifra al teu dispositiu amb una clau creada a partir de la teva frase de recuperació, i continua xifrat als nostres servidors a <nowrap>Suïssa</nowrap> i a la UE. Funciona fora de línia, i l'app és de codi obert.",
     "versionHeading": "Versió",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Torna el favor",
-    "intro": "La majoria de la gent no ens paga mai res, i és intencionat. Una valoració és una manera preciosa de dir gràcies.",
+    "intro": "La majoria de la gent no ens paga mai res, i és intencionat. Una valoració o una recomanació a un amic és una manera preciosa de dir gràcies.",
     "outro": "Llegim totes les valoracions, i unes paraules d’algú que fa servir l’app cada dia són el que ens manté en marxa.",
+    "shareHeading": "Explica-ho a un amic",
+    "copyMessage": "Copia el missatge",
+    "ratingsHeading": "O deixa una valoració",
     "descGithub": "Dona'ns una estrella a GitHub",
     "descAppStore": "Valora PrivacyNotes a l'App Store",
     "descPlay": "Valora PrivacyNotes a Google Play",

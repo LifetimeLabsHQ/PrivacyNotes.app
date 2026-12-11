@@ -1,22 +1,7 @@
 /**
- * The app's side of a crypto payment: while an order is open on this device,
- * a banner says where the payment stands and Pro turns on when it confirms.
- *
- * The card checkout can rely on an 18-second poll of Pro itself, because a
- * card settles at once. A Bitcoin payment takes 10 to 60 minutes to confirm,
- * so this asks the server about the order instead: every 10 seconds for the
- * first 10 minutes, then every 30, while the app is visible, until an hour
- * after the link expires. The status read also grants Pro when BlockBee says
- * paid, so a webhook that never arrives still unlocks it.
- *
- * A new order is registered here first, with the session and the order's
- * secret: the server then lets the order pay for this account only
- * (crypto-checkout `register`). The page waits for that on its confirm step.
- * The poll and the confirmation link carry the secret too (beta #172).
- *
- * Never in the demo: `pendingCryptoOrder` answers null there and nothing is
- * called (docs/internal/agent-rules.md, section 4).
- * Spec: docs/internal/plans/crypto-payments.md (section 11b, the app)
+ * A banner for the open crypto order; Pro turns on when it confirms. Never in the demo.
+ * Bitcoin takes 10 to 60 minutes, so this polls the order; a paid read grants Pro even
+ * if the webhook never arrives. Registered first with its secret: pays for this account only.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

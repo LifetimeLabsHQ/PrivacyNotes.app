@@ -1,9 +1,7 @@
 /**
  * The stored form of an icon in a note's text: `:icon[<id>]` for a look icon
  * and `:logo[<slug>]` for a logo, whose id inside the app is `logo:<slug>`.
- * For every reader of a body: the editor node (editorIcon.tsx), the list
- * preview (notesViewUtils.ts) and the export renderer (markdownRender.ts).
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3.7)
+ * Shared by editorIcon.tsx, notesViewUtils.ts and markdownRender.ts.
  */
 
 /** A look icon id or a logo id: lower-case letters, digits and hyphens. */

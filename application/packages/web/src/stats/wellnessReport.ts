@@ -31,7 +31,6 @@ import { MIN_PER_SIDE } from '../trackerCompare';
  * The doctor report and the AI prompt, both built from the same model the
  * pane shows, over the same range. The report is HTML written into a
  * same-origin window, so every user-authored string goes through `esc`.
- * Spec: docs/internal/specs/wellness-statistics.md (section 12)
  */
 
 /** The dose a medication STARTED on; `dosage` is the current one. Templates
@@ -110,8 +109,8 @@ export function generateDoctorReport(stats: TrackerStats, medications: Medicatio
     ? toSvgString(chartSpecFor(mood, moodSeries, model.rangeDays > 182), 640, 110, { average: true })
     : '';
   const marks = medications
-    .flatMap((m) => m.dosageHistory.filter((h) => h.changedAt >= model.range.from && h.changedAt <= model.range.to).map((h) => ({ m, h })))
-    .map(({ m, h }) => `<span style="position:absolute;left:${(((daysBetween(model.range.from, h.changedAt) + 0.5) / model.rangeDays) * 100).toFixed(2)}%;color:${PALETTE.orange}">&#9650;</span>`)
+    .flatMap((m) => m.dosageHistory.filter((h) => h.changedAt >= model.range.from && h.changedAt <= model.range.to))
+    .map((h) => `<span style="position:absolute;left:${(((daysBetween(model.range.from, h.changedAt) + 0.5) / model.rangeDays) * 100).toFixed(2)}%;color:${PALETTE.orange}">&#9650;</span>`)
     .join('');
 
   const lines = trackerLines(model, t, true);
@@ -189,13 +188,11 @@ ${medRows ? `<h2>${esc(r('adherenceHeading'))}</h2><p class="meta">${esc(r('adhe
 ${patternItems ? `<h2>${esc(r('patterns'))}</h2><ul>${patternItems}</ul>` : ''}
 
 <p class="footer">${esc(r('footer'))}</p>
-<script>window.print();</script>
 </body></html>`;
 }
 
 export function generateAIPrompt(stats: TrackerStats, medications: MedicationTemplate[], t: TFunction, model: WellnessModel): string {
   const p = (key: string, vars: Record<string, unknown> = {}) => t(`wellness.aiPrompt.${key}`, vars) as string;
-  const days = (count: number) => t('wellness.units.days', { count }) as string;
   const mood = model.byId('mood');
   const moodSeries = mood ? model.seriesOf(mood) : null;
   const moodAgg = mood && moodSeries ? aggregate(moodSeries, mood) : null;

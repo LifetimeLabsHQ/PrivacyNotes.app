@@ -1,9 +1,8 @@
 /**
- * How each country writes a persona's address (docs/contrib/personas.md
- * section 16.5): the order of the town, region and postal code, and the
+ * How each country writes a persona's address
+ * : the order of the town, region and postal code, and the
  * country by name. Small on purpose: the persona body and the vault rows read
  * it on the boot path. The street line itself is rolled (persona/countryRules.ts).
- * Spec: docs/contrib/personas.md (sections 16.5, 16.6)
  */
 
 interface AddressParts {

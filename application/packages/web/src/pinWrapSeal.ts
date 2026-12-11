@@ -1,21 +1,7 @@
 /**
- * The PIN wrap at rest in the apps, sealed under the device key.
- *
- * The lock's own copy of the PIN wrap (`privacynotes.pin.wrapped`) is the
- * phrase under a key from a 4-digit PIN, so a copy of the app's data folder
- * gave the phrase up to an offline search in minutes. In the native shell,
- * where the OS keeps a device key (phraseAtRest.ts), the stored ciphertext is
- * sealed again under it: `pndev1:<handle>:<iv>:<sealed>:<id>`, so this copy
- * gives nothing to search without the device's own key store. (The account's
- * copy in the settings cache is sealed in C2 part 2.) The salt, the
- * IV and the count stay plain (the lock screen reads the salt for the kind),
- * and they are inside the seal too, so a seal never opens beside another
- * wrap's salt. `<id>` is a short check value of the plain ciphertext, which
- * names the wrap for the synchronous identity tests (`hasSamePinWrap`,
- * `pinWrapStamp`); without the PIN-derived key it opens nothing.
- *
- * The web, a shell without a device key and the demo keep the plain value.
- * Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-1)
+ * The lock's PIN wrap, the phrase under a 4-digit PIN, sealed under the native device key:
+ * unsealed, a copied data folder gives the phrase up to an offline search in minutes.
+ * Salt and IV sit inside the seal, so it never opens beside another wrap's salt.
  */
 
 import { base64ToBytes, bytesToBase64 } from '@notes/shared';

@@ -1,29 +1,8 @@
 /**
- * LZX decompression for one cabinet folder, the method OneNote uses for a
- * `.onepkg` (CFFOLDER typeCompress 0x__03, window bits in bits 8 to 12).
- *
- * Format facts are from [MS-PATCH] section 2 (LZXD), which describes the
- * LZX bitstream with a delta extension. A cabinet uses plain LZX, so this
- * reader differs from LZXD in exactly the places LZXD adds something:
- *
- * - No reference data: a match may not reach before the first output byte.
- * - No chunk-size prefix: the chunks (32 KiB frames of output) are the
- *   cabinet's CFDATA blocks, and the compressed bytes of all blocks of the
- *   folder form one stream. After each frame the bitstream is realigned to
- *   a 16-bit boundary ([MS-PATCH] 2.2.1).
- * - No extra length field after a match length of 257 ([MS-PATCH] 2.6.6);
- *   257 is the longest match.
- * - The window size comes from the folder, 2^15 to 2^21.
- *
- * What stays as written there: the bitstream of little-endian 16-bit words
- * read most significant bit first (2.1.1), the E8 call translation header
- * bit and its reversal on each frame (2.2.2), the three block types (2.3),
- * the pretree-coded path lengths kept as deltas across blocks (2.5), the
- * repeated offsets R0 to R2 starting at 1 (2.1.4), and the match decoding
- * of 2.7 with the aligned offset tree used from three footer bits up.
- *
- * Every read is bounds-checked and every write is bounded by the frame sizes
- * the folder declared, so a crafted stream fails with `cab-corrupt`.
+ * LZX decompression for one cabinet folder (CFFOLDER typeCompress 0x__03, window bits in bits 8 to 12),
+ * per [MS-PATCH] section 2 (LZXD) minus its delta extension: no reference data, no chunk-size prefix
+ * (the 32 KiB frames are the CFDATA blocks), no extra length field after a match length of 257.
+ * Every read is bounds-checked and every write bounded by the declared frame sizes (`cab-corrupt`).
  */
 
 import { OneNoteError } from './oneNoteCab';

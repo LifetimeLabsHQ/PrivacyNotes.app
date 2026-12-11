@@ -16,7 +16,6 @@ export function useVaultLoad(args: {
   // The announcement banner stays hidden for the whole session that
   // created the vault: the fresh-vault notice marks that session, and a
   // banner over the first-run seed is noise the new user did not ask for.
-  // Spec: docs/internal/backlog.md (#175, "never during onboarding or the first-run seed")
   const freshVaultSessionRef = useRef(false);
   if (freshVaultNotice) freshVaultSessionRef.current = true;
 
@@ -35,7 +34,7 @@ export function useVaultLoad(args: {
       } catch (err) {
         // listNotes already tried a reopen+retry; if it still failed the
         // local DB is unreachable. Show the fallback instead of a blank
-        // screen, then still attempt sync. (#112)
+        // screen, then still attempt sync.
         console.error('[load] initial notes read failed:', err);
         setLoadError(true);
       }
@@ -48,7 +47,7 @@ export function useVaultLoad(args: {
     // Once per mount. runSync gets a new identity whenever the auth context
     // renders (about once a minute), and with it in the deps every one of
     // those re-read the whole vault into new arrays, which old renders then
-    // kept alive: memory grew all day (issue #643).
+    // kept alive: memory grew all day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -56,14 +55,14 @@ export function useVaultLoad(args: {
   // while backgrounded; on resume the content area would otherwise stay
   // blank (a soft reload reuses the dead connection - only a full app
   // kill recovers). Re-read on foreground so the list repopulates;
-  // listNotes reopens the DB on failure. (#112)
+  // listNotes reopens the DB on failure.
   useEffect(() => {
     const revalidate = (e: Event) => {
       if (document.hidden) return;
       // pageshow also fires on every NORMAL page load, right after the
       // mount effect above already ran the initial refresh - that made
-      // every boot pay a redundant full listNotes + index rebuild (#140).
-      // The iOS dead-DB resume this effect exists for (#112) arrives as a
+      // every boot pay a redundant full listNotes + index rebuild.
+      // The iOS dead-DB resume this effect exists for arrives as a
       // bfcache restore (persisted: true) or as visibilitychange.
       if (e.type === 'pageshow' && !(e as PageTransitionEvent).persisted) return;
       refresh()
@@ -82,7 +81,7 @@ export function useVaultLoad(args: {
   }, [refresh]);
 
   // Manual recovery for the fallback UI: force a fresh connection, then
-  // reload notes and kick a sync. (#112)
+  // reload notes and kick a sync.
   const handleDbReload = useCallback(async () => {
     try {
       await reopenDb();

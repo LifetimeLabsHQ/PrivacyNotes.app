@@ -2,8 +2,7 @@
 // this device to the new phrase, and finishing a change that stopped halfway.
 // The functions are the provider's own. AuthProvider (auth.tsx) calls buildPhraseChange on every
 // render, so each function closes over that render. The hold and the stage are the provider's refs.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { SupabaseClient } from '@notes/shared';
 import { forgetResolveAnswers } from './identity';
 import { holdPhraseReplacedReports, reportPhraseReplaced } from './phraseReplaced';
@@ -95,11 +94,10 @@ export function buildPhraseChange(deps: {
   }
 
   /**
-   * The change landed: the sequence of 6.6. The replaced phrase stops being
-   * the live sign-in (a pass still running cannot write it back), the doors
-   * of the new phrase land under a stamp taken after that, older tabs hear
-   * the sign-out notice and leave, and the new phrase signs in with a stamp
-   * taken after the notice. The handover record goes once it is live.
+   * The change landed (6.6), in order: the old phrase stops being the live
+   * sign-in so no running pass writes it back, the new doors land under a
+   * later stamp, older tabs hear the sign-out notice, and the new phrase signs
+   * in after it. The handover record goes once it is live.
    */
   async function finishChangeHere(prepared: PreparedChange, epoch: number): Promise<PhraseChangeOutcome> {
     const pc = await phraseChangeModule();
@@ -132,16 +130,11 @@ export function buildPhraseChange(deps: {
     return { ok: true, epoch };
   }
 
-  /**
-   * The wizard left while its change waited (review of v0.763.2, finding 12).
-   * At `sign_in` the change landed: the hold goes and the tab reports its
-   * phrase replaced, so the replaced screen finishes the change from the
-   * handover record (or the PIN does, under an armed lock). Sync stays
-   * stopped, as the replaced phrase must not write. At `unknown` the answer
-   * was lost: the hold goes and sync resumes, so a change that landed meets
-   * the tab at its next request or heartbeat, and one that did not leaves the
-   * tab as it was. The handover record stays for the boot to settle.
-   */
+  /** The wizard left while its change waited. At `sign_in` the change landed:
+   * the replaced screen (or the PIN) finishes it from the handover record, and
+   * sync stays stopped so the old phrase cannot write. At `unknown` sync
+   * resumes: a change that landed meets the tab at its next request. The
+   * handover record stays for the boot to settle. */
   function leavePhraseChange(): void {
     const stage = changeStageRef.current;
     if (stage === null) return;

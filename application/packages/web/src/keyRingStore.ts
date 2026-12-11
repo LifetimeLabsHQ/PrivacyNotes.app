@@ -1,23 +1,7 @@
 /**
- * The key ring as it travels and as this device keeps it: sealed, fetched,
- * cached, opened and installed.
- *
- * The ring holds the content keys (sync, local at rest, inbox) of the
- * account's earlier epochs, encrypted under the CURRENT sync key with the AAD
- * `pn-keyring-v1:<account>:<epoch>`. A holder of the current phrase opens it;
- * a holder of an earlier phrase cannot. The server keeps it
- * (`account_keys.key_ring`) and gives it only to a session bound to the
- * current epoch (`account_key_ring`, migration 0121). This device keeps the
- * same ciphertext in db.kv, so a boot opens it with no request; that is no
- * new secret at rest, because it needs the phrase.
- *
- * `takeKeyRing` is the one way a device moves to an epoch above 1. It opens
- * the ring first and only then registers the new local key and installs the
- * ring, in one synchronous step, so no reader runs between them with the new
- * key and no ring (keyRing.ts). A ring that does not open swaps nothing: the
- * device keeps the keys it held, and with them every local row it can read
- * and export.
- * Spec: docs/internal/plans/phrase-change.md (6.1, 6.6)
+ * Earlier epochs' content keys, sealed under the CURRENT sync key (AAD
+ * `pn-keyring-v1:<account>:<epoch>`); the db.kv copy is no new secret at rest.
+ * `takeKeyRing` opens the ring, then swaps keys and ring in one synchronous step.
  */
 import {
   base64ToBytes,
@@ -84,11 +68,10 @@ function rotatedAtOf(value: unknown): number | null {
 }
 
 /**
- * The account's epoch and ring, as the server holds them. `ring` is null for
- * an account that never changed its phrase; `rotatedAt` is when the current
- * epoch began (ms, the server's clock), null when the server did not say.
+ * The account's epoch and ring, as the server holds them. `ring` is null at
+ * epoch 1; `rotatedAt` is when the epoch began (ms), null if not given.
  * Throws PhraseReplacedError when the session did not prove the current key,
- * and a plain error when there is no answer.
+ * else a plain error.
  */
 export async function fetchKeyRing(supabase: SupabaseClient): Promise<{ epoch: number; ring: string | null; rotatedAt: number | null }> {
   const { data, error } = await supabase.rpc('account_key_ring');

@@ -5,7 +5,7 @@
  * go through app commands of the app's own (src-tauri/src/shell_gate.rs),
  * which the app holds while the prompt for a storage secret is open, so a
  * script cannot put a browser or a dialog that hands text back in front of
- * it (docs/contrib/own-storage.md, PR 4, rule 13). They take the arguments
+ * it. They take the arguments
  * and give the answers of the plugins' functions, for the part of them the
  * app uses. The About window keeps the opener plugin itself.
  */

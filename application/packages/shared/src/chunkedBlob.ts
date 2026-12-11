@@ -1,28 +1,7 @@
 /**
- * Format 2: chunked authenticated sealing for large encrypted files.
- *
- * Layout of one sealed object:
- *   sealed chunk 0 | sealed chunk 1 | ... | sealed chunk n-1 | trailer (80 bytes)
- *
- * - n >= 1 always: an empty file is one final chunk of 0 plaintext bytes
- *   (16-byte tag + 80-byte trailer = 96 bytes), so the trailer is always
- *   authenticated even for 0-byte files.
- * - Each sealed chunk is `ciphertext || tag (16)` under xchacha20poly1305.
- *   Every chunk except the last holds `chunkSize` (default 8 MiB) plaintext
- *   bytes, so chunk `i` sits at fixed offset `i * (chunkSize + 16)` and a
- *   reader can fetch any chunk with one HTTP Range request.
- * - Trailer (80 bytes, at the end so every multipart part except the last has
- *   the exact fixed size of 8 sealed chunks = 67,108,992 bytes):
- *     "PNC2" (4) | version 1 (1) | reserved zero (3) | chunkSize u32be (4)
- *     | plainSize u64be (8) | salt (32) | noncePrefix (16) | reserved zero (12)
- * - File key: HKDF-SHA256(ikm = accountKey, salt = trailer.salt,
- *                         info = "pn-file-v2" || uuidBytes(16), len = 32)
- * - Chunk nonce: noncePrefix(16) || u64be(chunkIndex)
- * - Chunk AAD: "pn-file-v2"(10) || uuidBytes(16) || u64be(chunkIndex)
- *              || u8(isFinal ? 1 : 0) || trailerBytes(80)
- *
- * Off the boot chunk via `@notes/shared/chunked-blob`.
- * Spec: docs/internal/plans/r2-migration-spec.md (section 8)
+ * Format 2, chunked sealing for large files: sealed chunks, then an 80-byte trailer (layout, key, nonce and AAD in
+ * the spec). An empty file is still one final chunk, so the trailer is always authenticated. The trailer sits last so
+ * chunk i starts at i * (chunkSize + 16) for one Range request, and every multipart part but the last is 8 chunks.
  */
 
 import { hkdf } from '@noble/hashes/hkdf.js';
@@ -35,13 +14,11 @@ const utf8 = new TextEncoder();
 
 export const CHUNKED_MAGIC = new Uint8Array([0x50, 0x4e, 0x43, 0x32]); // "PNC2"
 export const CHUNKED_VERSION = 1;
-// Spec: docs/internal/plans/r2-migration-spec.md (section 1, chunk size format 2)
 export const CHUNKED_PLAIN_SIZE = 8 * 1024 * 1024; // 8,388,608 bytes (8 MiB)
 export const CHUNKED_TAG_BYTES = 16;
 export const CHUNKED_SEALED_SIZE = CHUNKED_PLAIN_SIZE + CHUNKED_TAG_BYTES; // 8,388,624 bytes
 export const CHUNKED_TRAILER_BYTES = 80;
 export const CHUNKED_MIN_SEALED_BYTES = CHUNKED_TAG_BYTES + CHUNKED_TRAILER_BYTES; // 96 bytes
-// Spec: docs/internal/plans/r2-migration-spec.md (section 8.3, 8 chunks per multipart part)
 export const CHUNKED_PART_CHUNKS = 8;
 export const CHUNKED_PART_BYTES = CHUNKED_PART_CHUNKS * CHUNKED_SEALED_SIZE; // 67,108,992 bytes
 

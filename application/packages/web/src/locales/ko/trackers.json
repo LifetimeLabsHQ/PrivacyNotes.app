@@ -7,7 +7,7 @@
     "mindfulness": "마음챙김",
     "sleep": "수면",
     "sleepScore": "수면 점수",
-    "heartRate": "심박수",
+    "heartRate": "안정 시 심박수",
     "hrv": "HRV",
     "bloodPressure": "혈압",
     "bloodOxygen": "혈중 산소",
@@ -126,7 +126,7 @@
     }
   },
   "heartRate": {
-    "prompt": "평균 심박수"
+    "prompt": "일일 안정 시 심박수"
   },
   "hrv": {
     "prompt": "심박 변이도"
@@ -305,6 +305,7 @@
       "number": "숫자",
       "pair": "숫자 두 개",
       "counter": "카운터",
+      "duration": "지속 시간",
       "yesno": "네 / 아니요"
     }
   },
@@ -322,7 +323,7 @@
     "medicationCard": "복약 카드",
     "medicationCardHelp": "복용할 약이 있는 날에만 이 기기에서 \"약을 드셨나요?\"라고 물어요.",
     "customHelp": "직접 이름을 붙이는 트래커예요. 척도, 숫자, 네 또는 아니요 중에서 골라요. 최대 {{max}}개까지예요.",
-    "customHelpPair": "직접 이름을 붙이는 트래커예요. 척도, 숫자, 숫자 두 개, 카운터, 네 또는 아니요 중에서 골라요. 최대 {{max}}개까지예요.",
+    "customHelpPair": "직접 이름을 붙이는 트래커예요. 척도, 숫자, 숫자 두 개, 카운터, 지속 시간, 네 또는 아니요 중에서 골라요. 최대 {{max}}개까지예요.",
     "yourCustomTrackers": "내 커스텀 트래커",
     "categoryMoodMind": "기분 & 마음",
     "categoryBodyHealth": "몸 & 건강",

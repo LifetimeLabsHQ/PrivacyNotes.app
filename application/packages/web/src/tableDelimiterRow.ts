@@ -2,7 +2,6 @@
  * Recognising a pipe table's delimiter row. Kept apart from
  * tableColumnWidths.ts because the word count and the note list read it on
  * every render, and they need nothing else from there.
- * Spec: docs/internal/specs/table-column-widths.md
  */
 
 /** The dash count of each delimiter cell; colons and spaces do not count. Null when the row is not a delimiter row. */
@@ -41,12 +40,9 @@ export function tableWidthMarker(width: number): string {
 }
 
 /**
- * The line under a pipe table that holds its cell colors (#616):
- * `<!-- table-fill: r0=blue r2c3=green -->`. Rows and columns count from 0
- * and the header row is r0. `rN` colors a whole row, `rNcM` one cell, and a
- * cell entry wins over its row. The names are the highlight palette's
- * (`CELL_FILLS` in editorColors.ts); this file only reads the shape.
- * Spec: docs/internal/specs/table-cell-colors.md
+ * The line under a pipe table that holds its cell colors:
+ * `<!-- table-fill: r0=blue r2c3=green -->`. Counts start at 0, the header is
+ * r0; `rN` colors a row, `rNcM` one cell, which wins over its row.
  */
 const FILL_MARKER = /^<!--\s*table-fill:\s*([a-z0-9=\s]*?)\s*-->$/;
 const FILL_ENTRY = /^(r\d{1,4}(?:c\d{1,3})?)=([a-z]{1,16})$/;

@@ -1,20 +1,8 @@
 /**
- * Scroll-scrubbed "20 Big Tech apps -> 1 app" showcase directly below the
- * Markdown slab at the end of the Pillar Band, handing off into #downloads.
- *
- * Sweeps from 0 to 1 while the card itself is completely inside the viewport:
- * starts only once the card has fully entered (~36% from top) and finishes at
- * ~68 px from top (right below the 56 px sticky nav), so the reader sees all
- * 20 Big Tech icons intact first, watches them fly into the Trash mid-screen,
- * and sees PrivacyNotes finish completely on screen with zero dead spacer.
- *
- * Only mainstream Big Tech / corporate cloud apps across 20 distinct real
- * categories PrivacyNotes actually replaces - never browsers and never smaller
- * or privacy-focused alternatives. Reuses existing icons in public/help/icons/
- * plus landing-only 128 px WebPs in public/marketing/sweep/ (stripped from
- * native app builds by pn-strip-marketing-assets).
- *
- * Exempt from UI lint like LandingPage.tsx and LandingShowcase.tsx.
+ * Scroll-scrubbed "20 Big Tech apps -> 1 app" showcase at the end of the Pillar Band,
+ * handing off into #downloads. Only Big Tech / corporate cloud apps, never browsers or
+ * privacy-focused alternatives. Its WebPs in public/marketing/sweep/ are stripped
+ * from native builds. Exempt from UI lint like LandingPage.tsx and LandingShowcase.tsx.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

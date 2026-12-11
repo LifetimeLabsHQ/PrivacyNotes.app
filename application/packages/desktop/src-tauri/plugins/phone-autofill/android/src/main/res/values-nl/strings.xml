@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes Automatisch invullen</string>
     <string name="pn_af_config_body">Beheer Automatisch invullen op telefoon, biometrie en toetsenbordsuggesties in PrivacyNotes &gt; Instellingen &gt; Automatisch invullen op telefoon.</string>
     <string name="pn_af_biometric_prompt_reason">Ontgrendel PrivacyNotes om je gegevens in te vullen</string>
+    <string name="pn_af_cxp_export_account_sub">Opgeslagen logins en passkeys</string>
+    <string name="pn_af_cxp_export_title">Exporteren naar {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Ontgrendel PrivacyNotes om je opgeslagen logins en passkeys naar {{app}} ({{packageName}}) te sturen.</string>
+    <string name="pn_af_cxp_export_action">Ontgrendelen en exporteren</string>
     <string name="pn_af_wrong_passcode_remaining_one">Onjuiste toegangscode - nog {{count}} poging</string>
     <string name="pn_af_wrong_pin_remaining_one">Onjuiste PIN - nog {{count}} poging</string>
     <string name="pn_af_title">PrivacyNotes</string>

@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes Autofyll</string>
     <string name="pn_af_config_body">Hantera Autofyll på telefonen, biometri och tangentbordsförslag i PrivacyNotes &gt; Inställningar &gt; Autofyll på telefonen.</string>
     <string name="pn_af_biometric_prompt_reason">Lås upp PrivacyNotes för att fylla i dina inloggningsuppgifter</string>
+    <string name="pn_af_cxp_export_account_sub">Sparade inloggningar och passkeys</string>
+    <string name="pn_af_cxp_export_title">Exportera till {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Lås upp PrivacyNotes för att skicka dina sparade inloggningar och passkeys till {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Lås upp och exportera</string>
     <string name="pn_af_wrong_passcode_remaining_one">Fel lösenkod - {{count}} försök kvar</string>
     <string name="pn_af_wrong_pin_remaining_one">Fel PIN - {{count}} försök kvar</string>
     <string name="pn_af_title">PrivacyNotes</string>

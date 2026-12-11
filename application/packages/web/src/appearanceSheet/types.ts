@@ -27,7 +27,7 @@ export type SpacesApi = SpacesContextValue;
 type SheetSettingKey =
   | 'lineSpacing' | 'nestedNumbers' | 'pageNumbers' | 'startView' | 'sinkCheckedTasks'
   | 'groupCheckedTasks' | 'taskConfetti' | 'taskCheckboxEffects' | 'checkedTaskStyle'
-  | 'taskDoneStamp' | 'typedSymbols' | 'linkSuggestions' | 'confirmTrash' | 'confirmArchive' | 'spaces';
+  | 'taskDoneStamp' | 'typedSymbols' | 'linkSuggestions' | 'confirmTrash' | 'confirmArchive' | 'confirmLeakCheck' | 'spaces';
 /** The synced settings the panes show, each as its value and its setter
  *  (`lineSpacing` and `onLineSpacingChange`), as `bind` hands them out. */
 export type SheetSettings = { [K in SheetSettingKey]: UserSettings[K] }

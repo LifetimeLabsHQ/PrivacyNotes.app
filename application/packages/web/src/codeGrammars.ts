@@ -1,9 +1,7 @@
 /**
- * The one lowlight setup both instances use: the editor's (editorCodeBlock.ts)
- * and the rendered view's (markdownHighlight.ts). `common` is registered at
- * once; the popular grammars it leaves out (codeGrammarsExtra.ts) come in a
- * later chunk, because the editor sits on the boot path.
- * Spec: docs/internal/design-decisions.md (code blocks name their language)
+ * The one lowlight setup the editor (editorCodeBlock.ts) and the rendered view
+ * (markdownHighlight.ts) share. `common` registers at once; the rest
+ * (codeGrammarsExtra.ts) loads later, because the editor sits on the boot path.
  */
 import { createLowlight, common } from 'lowlight';
 

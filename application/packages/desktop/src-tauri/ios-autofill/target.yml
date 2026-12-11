@@ -2,7 +2,6 @@
   # Appended by scripts/apply-ios-appearance-icons.sh when PN_ENABLE_PHONE_AUTOFILL=1.
   # Compiles Core/Sources/PhoneAutofillCore directly so FillCrypto stays single-source
   # without adding a packages: section after targets: in project.yml.
-  # Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
   privacynotes_AutoFill:
     type: app-extension
     platform: iOS

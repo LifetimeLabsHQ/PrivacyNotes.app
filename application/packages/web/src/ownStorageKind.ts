@@ -1,15 +1,8 @@
 /**
  * Rules of a person's own storage that differ by kind, S3 or WebDAV
- * (docs/contrib/own-storage.md, PR 5), kept in one module for the modules
- * that would each ask the kind on their own: what names a storage of each kind, which kind
- * a page reaches, which answers say "not there" and "the secret was refused",
- * and the file and object stores a storage opens over one transport. Other
- * kind branches remain in the setting, the restore screen and the form checks
- * (own-storage.md, PR 5, "As built (2026-12-03)").
- *
- * No import of its own at load (types only): the adapters load on demand in
- * `openStores`, so a screen that only reads a storage's settings pulls in none
- * of them.
+ * : what names a storage, which kind a page reaches,
+ * which answers say "not there" and "the secret was refused", and the stores opened over
+ * one transport. Types-only imports: the adapters load on demand in `openStores`.
  */
 import type { BlobBackend } from './blobStore';
 import type { Fields, Kind } from './ownStorageForm';
@@ -49,7 +42,12 @@ export function pageReaches<T extends { kind: Kind }>(of: T): of is Extract<T, {
   return of.kind === 's3';
 }
 
-/** A 404 that says the object is not there: any on WebDAV, `NoSuchKey` on S3 (a bucket that is gone answers 404 with a code of its own). */
+/**
+ * A 404 that names a missing object on S3 (`NoSuchKey`; a missing bucket carries
+ * its own code). On WebDAV a 404 is ambiguous with an unmounted share, so callers
+ * must anchor WebDAV 404s on a 207 root check (`accountRootExists` / `lists`
+ * PROPFIND) rather than treating `isGone('webdav', a)` as proof of absence.
+ */
 export function isGone(kind: Kind, a: StorageAnswer): boolean {
   return a.status === 404 && (kind === 'webdav' || a.s3Code === 'NoSuchKey');
 }

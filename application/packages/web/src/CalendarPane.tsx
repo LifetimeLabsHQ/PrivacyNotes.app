@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { BellSimple, Calendar, Columns, Download, Gear, Gift, Globe, GridNine, List, ListDashes, Repeat, Ruler } from './icons';
 import { SpaceGlyph } from './SpaceSwitch';
 import { typeGlyph } from './NoteRow';
-import { Switch } from './Switch';
 import { HoverLabel } from './HoverLabel';
 import { SETTINGS_TRACK, settingsSegClass } from './ui';
 import { keyText } from './shortcutMatch';
@@ -17,7 +16,8 @@ import { PathGlyph } from './looks/LookGlyph';
 import { dayChips, entryKey, lanesUsed, weekBars, type TimedBlock } from './calendarLayout';
 import { formatInstant, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
-import { isItemDrag, readItemDrag, writeItemDrag } from './itemDrag';
+import { readItemDrag } from './itemDrag';
+import { acceptsCalendarDrop, readCalDrag, taskOfEntry, writeCalDrag, type CalendarMove, type CalendarTask } from './calendarDrag';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
 import type { DayEntry, DayIndex } from './notesViewUtils';
@@ -28,43 +28,15 @@ import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTracker
 import { SubscribedFeedsMenu, type FeedsControl } from './calendarFeedUI';
 
 /**
- * The Calendar pillar's editor pane: Day, Week or Month over one index. The
- * month is `MonthGrid` at its large size with chips and the multi-day bars in
- * lanes; the day and the week are `CalendarGrid`, the hour layout. A chip
- * opens its item, an empty cell or hour creates, a chip or a bar dragged to
- * another day moves the whole schedule, the grip at a bar's end moves its end
- * day. Loaded on demand, so the boot chunk does not carry it.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (steps 1, 3, 4 and 5)
+ * The Calendar pillar's editor pane: Day, Week or Month over one index. A
+ * chip or a bar dragged to another day moves the whole schedule. Loaded on
+ * demand, so the boot chunk does not carry it.
  */
-
-/** The drag of a chip or a bar inside the calendar: which occurrence, the
- *  day it was grabbed on, and whether it is a bar's end grip. It rides with
- *  the item ids of a list drag, so a folder row in the sidebar still files it. */
-const CAL_TYPE = 'application/x-privacynotes-calendar';
-type CalDrag = { id: string; occurrence?: string; grab: string; edge?: 'end' };
-
-/** A move the pane asks for: the item, its occurrence, and how many days
- *  (and, dropped on an hour, to which time) it goes. */
-type CalendarMove = { id: string; occurrence?: string; days: number; time?: string };
 
 const CHIP_PX = 18;
 const NUMBER_PX = 28;
 
-// ── Drag helpers ──────────────────────────────────────────────────────
-
-function writeCalDrag(e: React.DragEvent, data: CalDrag) {
-  writeItemDrag(e.dataTransfer, [data.id], '');
-  e.dataTransfer.setData(CAL_TYPE, JSON.stringify(data));
-}
-function readCalDrag(e: React.DragEvent): CalDrag | null {
-  try {
-    const v = JSON.parse(e.dataTransfer.getData(CAL_TYPE)) as Partial<CalDrag>;
-    return typeof v.id === 'string' && typeof v.grab === 'string' ? (v as CalDrag) : null;
-  } catch {
-    return null;
-  }
-}
-const accepts = (e: React.DragEvent) => isItemDrag(e.dataTransfer);
+const accepts = (e: React.DragEvent) => acceptsCalendarDrop(e.dataTransfer);
 
 // ── A chip and a bar ──────────────────────────────────────────────────
 
@@ -77,7 +49,7 @@ function InkBox({ entry, className, style, children }: { entry: DayEntry; classN
 }
 
 /** The item's own icon, or its type's, in the item's own color when it has
- *  one; a globe for an event of a subscribed calendar (#619). */
+ *  one; a globe for an event of a subscribed calendar. */
 function EntryGlyph({ entry, size = 14 }: { entry: DayEntry; size?: number }) {
   const { iconPaths, icon: style } = useEntryLook(entry);
   const { Icon } = typeGlyph(entry.kind);
@@ -89,7 +61,7 @@ function EntryGlyph({ entry, size = 14 }: { entry: DayEntry; size?: number }) {
 }
 
 /** The repeat glyph of a bar or a timed card, in the item's color, beside
- *  the stripes `.pn-repeat` draws (#811). */
+ *  the stripes `.pn-repeat` draws. */
 function RepeatGlyph({ entry }: { entry: DayEntry }) {
   const { icon: ink } = useEntryLook(entry);
   return <Repeat size={10} aria-hidden="true" className={`shrink-0 ${dayKindColor(entry.kind)}`} style={ink} />;
@@ -116,10 +88,10 @@ function Chip({ entry, day, mixed, onOpen, onMenu }: { entry: DayEntry; day: str
     <button
       type="button"
       style={row}
-      draggable={entry.kind !== 'contact' && entry.kind !== 'vault' && !entry.feed && entry.taskLine === undefined}
-      onDragStart={(e) => writeCalDrag(e, { id: entry.id, occurrence: entry.occurrence, grab: day })}
+      draggable={entry.kind !== 'contact' && entry.kind !== 'vault' && !entry.feed}
+      onDragStart={(e) => writeCalDrag(e.dataTransfer, { id: entry.id, occurrence: entry.occurrence, grab: day, task: taskOfEntry(entry) })}
       onClick={() => onOpen(entry)}
-      onContextMenu={onMenu && !entry.feed && entry.taskLine === undefined ? (e) => onMenu(e, entry) : undefined}
+      onContextMenu={onMenu && !entry.feed ? (e) => onMenu(e, entry) : undefined}
       aria-label={[[when, title].filter(Boolean).join(' '), entry.feed].filter(Boolean).join(', ')}
       className="shrink-0 flex items-center gap-1 min-w-0 h-[17px] px-1 rounded text-meta leading-[15px] text-pn hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent text-start"
     >
@@ -173,19 +145,18 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
             >
               <button
                 type="button"
-                draggable={!b.entry.feed && b.entry.taskLine === undefined}
+                draggable={!b.entry.feed}
                 onDragStart={(e) => {
-                  if (b.entry.taskLine !== undefined) return;
                   // The day under the pointer is the one grabbed, so a bar
                   // picked up by its middle keeps its length where it lands.
                   const r = e.currentTarget.getBoundingClientRect();
                   const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
                   const x = rtl ? r.right - e.clientX : e.clientX - r.left;
                   const col = Math.min(span - 1, Math.max(0, Math.floor((x / r.width) * span)));
-                  writeCalDrag(e, { id: b.entry.id, occurrence: b.entry.span?.start, grab: days[b.startCol + col]! });
+                  writeCalDrag(e.dataTransfer, { id: b.entry.id, occurrence: b.entry.span?.start, grab: days[b.startCol + col]!, task: taskOfEntry(b.entry) });
                 }}
                 onClick={() => onOpen(b.entry)}
-                onContextMenu={onMenu && !b.entry.feed && b.entry.taskLine === undefined ? (e) => onMenu(e, b.entry) : undefined}
+                onContextMenu={onMenu && !b.entry.feed ? (e) => onMenu(e, b.entry) : undefined}
                 aria-label={[title, b.entry.feed].filter(Boolean).join(', ')}
                 className="flex-1 min-w-0 h-full flex items-center gap-1 px-1.5 text-meta font-semibold text-pn text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded"
               >
@@ -194,12 +165,12 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
                 {b.entry.repeating && <RepeatGlyph entry={b.entry} />}
                 {b.entry.space !== null && b.entry.space !== 'personal' && <SpaceGlyph space={b.entry.space} size={10} className="shrink-0 ms-auto text-pn-muted" />}
               </button>
-              {!b.contEnd && b.entry.kind !== 'contact' && !b.entry.feed && b.entry.taskLine === undefined && (
+              {!b.contEnd && b.entry.kind !== 'contact' && !b.entry.feed && (
                 <span
                   draggable
                   data-drag-handle
                   role="presentation"
-                  onDragStart={(e) => writeCalDrag(e, { id: b.entry.id, occurrence: b.entry.span?.start, grab: b.entry.span!.end, edge: 'end' })}
+                  onDragStart={(e) => writeCalDrag(e.dataTransfer, { id: b.entry.id, occurrence: b.entry.span?.start, grab: b.entry.span!.end, edge: 'end', task: taskOfEntry(b.entry) })}
                   title={t('calendar.dragEnd')}
                   className="shrink-0 w-2 h-full cursor-ew-resize flex items-center justify-center"
                 >
@@ -260,7 +231,8 @@ type Props = {
   /** Highlighted time range kept visible on Day/Week view while creating. */
   pendingDraft?: { day: string; start: string; end: string } | null;
   onMove: (move: CalendarMove) => void;
-  onResize: (id: string, occurrence: string | undefined, end: string) => void;
+  /** A bar's end grip dropped on a day; `task` when the bar is a dated checkbox. */
+  onResize: (id: string, occurrence: string | undefined, end: string, task?: CalendarTask) => void;
   /** List rows dropped on a day (and an hour). */
   onDropItems: (ids: string[], day: string, time?: string) => void;
   weekNumbers: boolean;
@@ -273,11 +245,11 @@ type Props = {
   /** Opens the Import tab, where the calendar file and webcal rows are. */
   onImport?: () => void;
   /** Opens Settings > Date & Time > Calendar, where the subscribed calendars
-   *  and the other calendar settings are (#811). */
+   *  and the other calendar settings are. */
   onSettings?: () => void;
   /** The trackers shown on the days, and the legend's switches for them. */
   trackers?: CalendarTrackers | null;
-  /** Subscribed WebCal feeds, for the legend's quick Calendars menu (#1106). */
+  /** Subscribed WebCal feeds, for the legend's quick Calendars menu. */
   feeds?: FeedsControl | null;
 };
 
@@ -311,20 +283,17 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   const drop = {
     accepts,
     onDrop: (day: string, e: React.DragEvent) => {
-      const cal = readCalDrag(e);
-      if (cal?.edge === 'end') onResize(cal.id, cal.occurrence, day);
-      else if (cal) onMove({ id: cal.id, occurrence: cal.occurrence, days: dayNumber(day) - dayNumber(cal.grab) });
+      const cal = readCalDrag(e.dataTransfer);
+      if (cal?.edge === 'end') onResize(cal.id, cal.occurrence, day, cal.task);
+      else if (cal) onMove({ id: cal.id, occurrence: cal.occurrence, days: dayNumber(day) - dayNumber(cal.grab), task: cal.task });
       else onDropItems(readItemDrag(e.dataTransfer), day);
     },
   };
 
-  // The day counter (#815). Its days live in the pillar; while it is picking,
-  // the day under the pointer is the preview, shown in place of the day that
-  // moves. A click locks the day: the pointer no longer moves it. The
-  // preview belongs to the screen it was taken on (the view, the day in
-  // focus, the tile pressed): a grid that goes away fires no mouseleave, and
-  // a touch screen none at all, so a preview from another screen is dropped.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (section 15)
+  // The day counter. While it is picking, the day under the pointer is the
+  // preview. It belongs to the screen it was taken on: a grid that goes away
+  // fires no mouseleave, and a touch screen none at all, so a preview from
+  // another screen is dropped.
   const { count, setCount, countBoth, setCountBoth } = pillar;
   const hoverKey = `${mode}|${focus}|${count?.end}|${count?.picking}`;
   const [hover, setHover] = useState<{ day: string; key: string } | null>(null);
@@ -339,6 +308,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     hi: shownDays?.hi ?? null,
     // Nothing counts before To is picked.
     hiCounted: countBoth && shownDays?.to != null,
+    picking: !!count?.picking,
     // The day that moves wears its distance from the other one: +35, -35.
     badge: shownDays?.moving && shownDays.anchor && liveDays > 0
       ? { day: shownDays.moving, text: new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }).format(Math.sign(dayNumber(shownDays.moving) - dayNumber(shownDays.anchor) || 1) * liveDays) }
@@ -421,16 +391,11 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     </div>
   );
 
-  // Import mirrors the agenda button: the toolbar starts and ends with one
-  // square tool. It opens the Import tab, where the calendar rows are.
-  // The gear sits beside it, in the same look, and opens Settings > Date &
-  // Time > Calendar, where the subscribed calendars are (#811: one place for
-  // them, in place of a Subscribe window of its own). The day counter's tool
-  // comes first and hides last (under 316px; a shift-click on a day and the
-  // day's menu still start it). Import shows from 660px and the gear from
-  // 696px: narrower, they took the month title's room (#815, measured with
-  // the view switch's labels); Settings is their way in.
-  // Spec: docs/internal/issues/0548.md (Spec, the calendar's door), docs/internal/specs/calendar-pillar-spec.md (section 14)
+  // The gear opens Settings > Date & Time > Calendar, the one place for the
+  // subscribed calendars. Import shows from 660px and the gear from 696px:
+  // narrower, they take the month title's room; Settings is their way in.
+  // The day counter's tool hides last (under 316px): a shift-click on a day
+  // and the day's menu still start it.
   const settingsLabel = `${t('contextMenu.settings')}: ${t('notes:settings.calendarLabel')}`;
   // The day counter's tool comes first: it acts on the days on screen.
   const countTool = (
@@ -589,6 +554,8 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
       : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }) // date-ok: a week heading is a range, which no named style writes
         .formatRange(dayAtNoon(days[0]!), dayAtNoon(days[6]!));
     const stepDays = mode === 'week' ? 7 : 1;
+    const prev = () => setFocus(addDays(focus, -stepDays));
+    const next = () => setFocus(addDays(focus, stepDays));
     const band = weekBars(days, shown);
     const bandLanes = lanesUsed(band.bars);
     content = (
@@ -596,8 +563,8 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         <CalendarHeader
           title={title}
           shortTitle={shortTitle}
-          onPrev={() => setFocus(addDays(focus, -stepDays))}
-          onNext={() => setFocus(addDays(focus, stepDays))}
+          onPrev={prev}
+          onNext={next}
           prevLabel={t(mode === 'week' ? 'monthGrid.previousWeek' : 'calendar.previousDay')}
           nextLabel={t(mode === 'week' ? 'monthGrid.nextWeek' : 'calendar.nextDay')}
           onToday={goToday}
@@ -639,10 +606,13 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
           pendingDraft={pendingDraft}
           onPickDay={(day) => { setFocus(day); setMode('day'); }}
           counter={counter}
+          onStep={(n) => (n > 0 ? next() : prev())}
           accepts={accepts}
           onDropAt={(e, day, time) => {
-            const cal = readCalDrag(e);
-            if (cal && !cal.edge) onMove({ id: cal.id, occurrence: cal.occurrence, days: dayNumber(day) - dayNumber(cal.grab), time });
+            const cal = readCalDrag(e.dataTransfer);
+            // A dated checkbox dropped on an hour moves its day only: its
+            // alert time is set in its own reminder, never by a drop.
+            if (cal && !cal.edge) onMove({ id: cal.id, occurrence: cal.occurrence, days: dayNumber(day) - dayNumber(cal.grab), ...(cal.task ? { task: cal.task } : { time }) });
             else if (!cal) onDropItems(readItemDrag(e.dataTransfer), day, time);
           }}
         />
@@ -672,7 +642,7 @@ function TimedCard({ block, day, onOpen, onMenu }: { block: TimedBlock; day: str
       style={ink}
       type="button"
       draggable={!block.carried && !e.feed}
-      onDragStart={(ev) => writeCalDrag(ev, { id: e.id, occurrence: e.occurrence, grab: day })}
+      onDragStart={(ev) => writeCalDrag(ev.dataTransfer, { id: e.id, occurrence: e.occurrence, grab: day })}
       onClick={() => onOpen(e)}
       onContextMenu={onMenu && !e.feed ? (ev) => onMenu(ev, e) : undefined}
       aria-label={[title, start && end ? `${start} - ${end}` : start, e.feed].filter(Boolean).join(', ')}

@@ -6,7 +6,6 @@ import { VIEW_NOTE_TYPES, type View } from './views';
  * Section lock: a whole sidebar section behind the gate that PIN-protected
  * notes use. The rule is a type check against the list of protected views,
  * never a list of ids, so locking Notes on a large account costs nothing.
- * Spec: docs/internal/specs/section-lock.md
  */
 
 /** The views a person can protect: every view that owns a type, and Trash.
@@ -64,11 +63,8 @@ export function newItemType(view: View, vaultType?: 'login' | 'card' | 'ssh-key'
 }
 
 /**
- * Whether the open item keeps the PIN window alive: the open view is an
- * open protected section, or the open item belongs to one, wherever it is
- * open (All, Home, Pinned, a tab). An item of a shut section is never the
- * open one, so a protected section of `selected` is an open one.
- * Spec: docs/internal/specs/section-lock.md (section 7)
+ * Whether the open item keeps the PIN window alive: the open view is an open
+ * protected section, or the open item belongs to one, wherever it is open.
  */
 export function keepsSectionOpen(
   view: View,
@@ -84,7 +80,6 @@ export function keepsSectionOpen(
  * The shut section a note-link leads into, when every item it names sits
  * in one: the link opens that section's gate, not the "create this note?"
  * prompt, which would make a second item of that title.
- * Spec: docs/internal/specs/section-lock.md (section 5)
  */
 export function shutSectionOfLink(
   matches: readonly { type?: NoteType | null; trashed?: number }[],
@@ -97,12 +92,9 @@ export function shutSectionOfLink(
 }
 
 /**
- * How one id from the command list or Ctrl+Backspace (`handleTrash` in
- * NotesView.tsx) is trashed. `note` is the view list's item: none means it
- * sits in a shut section, and it is not trashed (beta #137). A read-only item
- * goes to the trash window, which explains; a protected one behind the gate
- * asks for the PIN first.
- * Spec: docs/internal/specs/section-lock.md (section 6)
+ * How one id from the command list or Ctrl+Backspace is trashed: no `note`
+ * means a shut section, not trashed; a read-only item goes to the window that
+ * explains; a protected one behind the gate asks for the PIN first.
  */
 export type TrashRoute = 'none' | 'explain' | 'pin' | 'trash';
 export function trashRoute<N extends { locked?: number; pinProtected?: number }>(

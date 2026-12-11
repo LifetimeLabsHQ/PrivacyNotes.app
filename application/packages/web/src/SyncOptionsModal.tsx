@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
-import { useEscapeToClose } from './useEscapeToClose';
 import {
   listDevices,
   registerDevice,
@@ -17,24 +16,14 @@ import {
   type StorageSubRow,
   type StorageUpgradeQuote,
 } from './devices';
-import { groupDeviceSlots, shortDeviceId, type DeviceSlot } from './deviceSlots';
+import { groupDeviceSlots } from './deviceSlots';
 import { readPanelCache, writePanelCache } from './accountPanelCache';
-import { ArrowsClockwise, Check, CreditCard, Database, Devices, Hourglass, PencilSimple, SignIn, SignOut, Trash, User, Vault, HardDrives } from './icons';
-import { InlineRenameField } from './InlineRenameField';
-import { DEVICE_LABEL_MAX, deviceLabelOf, type DeviceLabels } from './deviceLabels';
-import { HoverLabel } from './HoverLabel';
-import { DeviceIcon } from './DeviceIcon';
-import { deviceVersionFloor, isBelowFloor } from './deviceLook';
-import { DangerZone } from './DangerZone';
-import { QuotaRing } from './QuotaRing';
-import { RatingStar } from './RatingStar';
-import { isStorageConfigured, getStoragePackages, isBetaPricing } from './paddle';
-import { startStorageCheckout, startStorageUpgrade, openNativeSubscriptionManagement, storageProductId, PRO_PRODUCT_ID, isNativeStoreBuild, restoreNativePurchases, type RestoreOutcome } from './billing';
-import { STORAGE_ADDON_PRICE, STORAGE_PACKAGES, PRO_PRICE, EARLY_PRICE, PRO_BASE_STORAGE_GB, earlyPriceDaysLeft } from './pricing';
-import { useStorePrices, type StorePrice } from './storePrices';
-import { formatInstant, formatRelative } from './intlFormat';
-import { SectionEyebrow, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
-import { Badge, Button, ButtonRow, Callout, FeedbackButton, IconButton, IconUpgrade, Modal, ModalFooter, ProgressBar, StatusLine, Step } from './ui';
+import { ArrowsClockwise, CreditCard, Database, Devices, Hourglass, SignIn, Trash, User, Vault, HardDrives } from './icons';
+import type { DeviceLabels } from './deviceLabels';
+import { startStorageUpgrade, openNativeSubscriptionManagement, restoreNativePurchases, type RestoreOutcome } from './billing';
+import { useStorePrices } from './storePrices';
+import { SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
+import { Button, ButtonRow, Callout, FeedbackButton, Modal } from './ui';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageSize, storageArmingNow } from './ownStorageUse';
 import { formatFileSize } from './attachmentValidation';
 import { SyncPanel } from './SyncPanel';
@@ -48,6 +37,11 @@ import { useUnsyncedLocalVault } from './localOnly';
 import { DemoAccountTeaser } from './DemoAccountTeaser';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
 import { usePaneTab } from './settingsPaneTab';
+import { PlanSummary } from './syncOptions/PlanSummary';
+import { StoragePanel } from './syncOptions/StoragePanel';
+import { DevicesSection } from './syncOptions/DevicesSection';
+import { RevokeConfirm, type RevokeTarget } from './syncOptions/DeviceRows';
+export { DeviceRowLabel } from './syncOptions/DeviceRows';
 
 type Props = {
   onClose: () => void;
@@ -88,11 +82,6 @@ type Props = {
   storageReport?: { serverNotesBytes: number; serverFilesBytes: number; localBytes?: number };
   /** Settings > Storage > Your own storage, for the row under the usage (own-storage.md, O7); absent while that tab is hidden. */
   onOpenOwnStorage?: () => void;
-  /**
-   * Whether a sync pass is running right now. Owned by the app shell,
-   * passed in so this panel can report the same live state the footer
-   * indicator shows - it is where that indicator sends people.
-   */
   /** Controlled active tab. When set, the internal tab strip is the shell rail. */
   tab?: 'plan' | 'storage' | 'sync' | 'me';
   /** Called when the controlled tab should change (unused while embedded). */
@@ -115,25 +104,11 @@ type Props = {
   onOpenAutoBackup?: () => void;
 };
 
-/** What Remove acts on: one row of a slot, or every row in it. */
-type RevokeTarget = { slot: DeviceSlot; rows: [DeviceRow, ...DeviceRow[]] };
-
 /**
- * Device management + sync status panel.
- *
- * Shows the list of registered devices for the current pubkey, with a
- * "Remove" action that signs a revoke challenge with the user's
- * ed25519 private key and calls the `revoke-device` edge function.
- * The current device is flagged - removing it is allowed (the user
- * holds the phrase) but the UI warns, because the revoked device will
- * sign itself out on the next heartbeat (within a sync interval).
- *
- * Recently revoked devices are listed under "Recently removed" for
- * 72h as an audit trail. Cooldown rows do not occupy a slot - the
- * limit is strictly on active devices (see migration 0043).
- *
- * Pro status is surfaced with a badge + an upsell block for free
- * users.
+ * Device management + sync status panel. Removing the current device makes
+ * handleRevoke re-register it at once, so the session stays; any other removed
+ * device signs itself out on its next heartbeat. Removed rows stay 72h and
+ * take no slot; the limit counts active devices only (migration 0043).
  */
 export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow, embedded = false, autoVerify = false, onOpenNote, onOpenImageSettings, onOpenUsage, vaultUsedBytes, localStorageBytes, storageReport, onOpenOwnStorage, tab: controlledTab, onTabChange, deviceLabels = {}, onRenameDevice, onOpenRating, onOpenPhrase, custodySettings, initialSection, initialMeSection, onOpenSync, onOpenAutoBackup }: Props) {
   const { t } = useTranslation('settings');
@@ -182,13 +157,11 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   const quotaLabel = ownFiles ? t(ownNotes ? 'ownStorage:app.nothingHere' : 'ownStorage:app.quotaLabelNotes') : t('storage.quotaLabel');
   // Real App Store / Play prices, already in the user's storefront currency.
   // Null everywhere else, and every use below falls back to the Paddle USD
-  // figures. Spec: docs/internal/design-decisions.md (fair global pricing)
+  // figures.
   const storePrices = useStorePrices({ disabled: localOnly });
-  // Seeded from the last-known figures for this account so the panel
-  // paints immediately instead of holding an empty pane for a round-trip
-  // (the reads below overwrite them within the same second). Null on a
-  // first-ever open, in demo, or after a sign-out - the loading state
-  // then behaves exactly as it always did. See accountPanelCache.ts.
+  // Seeded from the last-known figures for this account so the panel paints
+  // at once instead of waiting a round-trip; the reads below overwrite them.
+  // Null on a first open, in demo, or after a sign-out. See accountPanelCache.ts.
   const cachePubkey = authed && !localOnly ? authed.pubkey : null;
   const cachedPanel = useMemo(
     () => (cachePubkey ? readPanelCache(cachePubkey) : null),
@@ -228,7 +201,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   // (bought without Pro) is never the active one.
   const activeStorageSub = storageSubs?.find((s) => !s.gated) ?? null;
   // Without Pro an add-on adds no space, gated or not (a refunded Pro keeps
-  // its add-on billed), so the free view lists it with a Cancel (beta #187).
+  // its add-on billed), so the free view lists it with a Cancel.
   const waitingStorageSub = isPro === false ? (storageSubs?.[0] ?? null) : null;
   // Play and Apple upgrades complete in the store's own sheet, which shows the
   // charge. Every other upgrade goes through manage-storage-sub, which charges
@@ -266,17 +239,10 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
       if (busy || stale) return;
       busy = true;
       try {
-        // Paint first, heal second. Awaiting recalculateQuota BEFORE the reads
-        // would hold the whole panel empty until four serial round-trips
-        // completed - measured at ~10s on a phone whose NAT had killed the
-        // connection pool (2026-08-26). So the reads go out immediately and
-        // the panel paints off them; the recalc runs after, and one more quota
-        // read swaps the healed figure in under the already-painted UI.
-        //
-        // A read that fails leaves the figure already on screen alone. The
-        // alternative is a panel that blanks its own numbers whenever the
-        // server refuses, and a stale figure beside a sync status that says
-        // what is wrong beats no figure at all.
+        // Paint first, heal second: awaiting recalculateQuota before the reads
+        // holds the panel empty for four serial round-trips, seconds on a bad
+        // connection. A failed read leaves the figure on screen alone; a stale
+        // figure beside a sync status that says what is wrong beats a blank.
         const [ds, q, subs] = await Promise.all([
           listDevices(supabase, authed.pubkey).catch(() => null),
           fetchQuotaUsage(supabase, isPro ?? false).catch(() => null),
@@ -303,16 +269,11 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
     const onReturn = () => { if (!document.hidden) void refresh(); };
     window.addEventListener('focus', onReturn);
     document.addEventListener('visibilitychange', onReturn);
-    // Spec: docs/internal/billing-integration.md (billing panel refresh cadence)
     const timer = window.setInterval(onReturn, 60_000);
     // `tab` is a dependency on purpose: the settings shell keeps this
-    // component mounted while the user moves between panels, so a
-    // mount-only fetch showed a figure frozen at open time - another
-    // device's deletes never appeared until a full reload (measured
-    // 2026-08-10: two devices disagreed 425.0 vs 425.2 MB). Re-reading
-    // on every panel entry keeps the server as the single source of
-    // truth for the number on screen. `stale` guards the late writes:
-    // a re-run for another panel must not overwrite fresher state.
+    // component mounted across panels, so a mount-only fetch would freeze the
+    // figure and hide another device's deletes until a reload. `stale` stops
+    // a re-run for another panel from overwriting fresher state.
     return () => {
       stale = true;
       window.clearInterval(timer);
@@ -358,7 +319,6 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   // for Apple 3.1.1 and for support ("tap Restore purchases"). On success,
   // refresh Pro once - not per purchase - then re-read quota and subs so
   // restored storage capacity shows immediately.
-  // Spec: docs/internal/specs/iap-restore-handoff.md
   async function handleRestore() {
     if (!authed || restoreBusy) return;
     setRestoreBusy(true);
@@ -388,8 +348,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
     const source = sub.source ?? 'paddle';
 
     // Native-store subs (Play/Apple): the store owns the billing relationship,
-    // so neither action can go through manage-storage-sub (a store purchase
-    // token PATCHed at Paddle just 404s - burned in Play internal testing).
+    // so neither action can go through manage-storage-sub (Paddle answers a
+    // store purchase token with a 404).
     if (source === 'play' || source === 'apple') {
       if (action === 'cancel') {
         // Cancellation happens in the store's subscription center; the
@@ -401,9 +361,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         } catch (err) {
           console.error('Storage action error:', err);
           // Append the raw failure so an on-device report names the failing
-          // layer - the bare localized line proved undiagnosable (2026-08-26:
-          // release builds expose no console, and the generic text was all we
-          // had). The detail is data, not copy, so it stays untranslated.
+          // layer: release builds expose no console. The detail is data, not
+          // copy, so it stays untranslated.
           const detail = err instanceof Error ? err.message : String(err);
           setError(`${t('errors.storageUpdateFailed')} (${detail})`);
         }
@@ -540,14 +499,10 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         });
       }
 
-      // If we just revoked our own device, immediately re-register it.
-      // The revoke + re-register is meant to clear ghost rows from the
-      // server side without losing this device. Without a retry on the
-      // re-register, a network blip leaves the user's device row stuck
-      // in the revoked state - both their slots get burned for 72h
-      // and they're locked out. registerDevice is idempotent on a
-      // matching device_id (it un-revokes), so a retry is the recovery
-      // path. See gap #27.
+      // Revoking our own device clears ghost rows, then re-registers it at
+      // once. Without the retry a network blip leaves this device revoked,
+      // and its next automatic start is refused and signs it out.
+      // registerDevice un-revokes a matching device_id, so retrying is safe.
       if (target.rows.some((row) => row.device_id === authed.deviceId)) {
         const registerArgs = {
           supabase,
@@ -651,125 +606,20 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         <PaneBody embedded={embedded}>
         {/* ── Account overview ── */}
         {tab === 'plan' && accountSection === 'overview' && (
-          <>
-            {/* Plan badge */}
-            {authed && isPro !== null && (
-              isPro ? (
-                <div className="rounded-md border border-divider bg-surface-1 p-4">
-                  <div className="flex items-center gap-4">
-                    {/* Rocket medallion with hanging ribbon tails - the Pro mark, gilded for everyone. */}
-                    <div className="shrink-0 w-9 text-center">
-                      <div className="relative z-[2] mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-pro/15">
-                        <IconUpgrade size={20} />
-                      </div>
-                      <div className="relative -mt-1 h-[18px]">
-                        <span
-                          className="absolute start-1.5 top-0 h-[18px] w-2.5 bg-pro"
-                          style={{ clipPath: 'polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)', transform: 'skewX(-8deg)' }}
-                        />
-                        <span
-                          className="absolute end-1.5 top-0 h-[18px] w-2.5 bg-pro/85"
-                          style={{ clipPath: 'polygon(0 0,100% 0,100% 100%,50% 70%,0 100%)', transform: 'skewX(8deg)' }}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex-1 text-small leading-relaxed">
-                      <div className="flex items-baseline gap-2">
-                        <strong className="text-body text-pn">Pro</strong>
-                        <span className="text-pn-soft">{t('plan.proUnlimited')}</span>
-                      </div>
-                      <p className="mt-1 text-warning">
-                        {isEarlySupporter ? t('plan.earlySupporterThanks') : t('plan.proThanks')}
-                      </p>
-                    </div>
-                  </div>
-                  {onOpenRating && (
-                    <div className="mt-3 flex items-center gap-3 border-t border-divider pt-3 text-small">
-                      <RatingStar size={16} />
-                      <span className="flex-1 text-pn-soft">{t('plan.ratePro')}</span>
-                      <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0">
-                        {t('plan.rateCta')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-md border border-divider bg-surface-1 p-4 text-small leading-relaxed">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <span className="text-pn-soft">
-                      {localOnly ? (
-                        <strong className="text-pn">{t('plan.freeLocalOnly')}</strong>
-                      ) : (
-                        <Trans
-                          i18nKey="settings:plan.freeLimit"
-                          values={{ count: freeLimit }}
-                          components={{ strong: <strong className="text-pn" /> }}
-                        />
-                      )}
-                    </span>
-                    {devices && (
-                      <span className="text-pn-muted tabular-nums">
-                        {t('plan.freeUsage', { used: slots.length, limit: freeLimit })}
-                      </span>
-                    )}
-                  </div>
-                  {devices && (
-                    <div className="mt-2">
-                      <ProgressBar
-                        value={Math.min(slots.length / freeLimit, 1)}
-                        tone={slots.length >= freeLimit ? 'warning' : 'info'}
-                        label={t('plan.freeUsage', { used: slots.length, limit: freeLimit })}
-                      />
-                    </div>
-                  )}
-                  {onOpenRating && (
-                    <div className="mt-3 flex items-center gap-3 rounded-md bg-surface-2 p-3">
-                      <RatingStar size={18} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-body font-medium text-pn">{t('plan.rateFreeTitle')}</div>
-                        <div className="text-pn-soft">{t('plan.rateFreeBody')}</div>
-                      </div>
-                      <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0">
-                        {t('plan.rateCta')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )
-            )}
-
-            {/* Restore purchases - always visible on native store builds
-                (Apple Guideline 3.1.1). While local-only, restoreNativePurchases
-                checks StoreKit/Play locally without contacting our backend. */}
-            {authed && isNativeStoreBuild() && (
-              <div className="rounded-md border border-divider bg-surface-1 p-4">
-                <SectionEyebrow setting="plan.restorePurchases" className="mb-1">{t('plan.restore.heading')}</SectionEyebrow>
-                <p className={`${SETTINGS_HELP} leading-relaxed`}>{t('plan.restore.body')}</p>
-                <Button
-                  action="restore"
-                  disabled={restoreBusy}
-                  onClick={() => void handleRestore()}
-                  className="mt-3"
-                >
-                  {restoreBusy ? t('plan.restore.ctaBusy') : t('plan.restore.cta')}
-                </Button>
-                {restoreOutcome && (
-                  <p
-                    className={`mt-2 text-small leading-relaxed ${
-                      restoreOutcome === 'restored'
-                        ? 'text-success'
-                        : restoreOutcome === 'none'
-                          ? 'text-pn-muted'
-                          : 'text-danger'
-                    }`}
-                  >
-                    {t(`plan.restore.${restoreOutcome}`)}
-                  </p>
-                )}
-              </div>
-            )}
-
-          </>
+          <PlanSummary
+            authed={authed}
+            devices={devices}
+            freeLimit={freeLimit}
+            handleRestore={handleRestore}
+            isEarlySupporter={isEarlySupporter}
+            isPro={isPro}
+            localOnly={localOnly}
+            onOpenRating={onOpenRating}
+            restoreBusy={restoreBusy}
+            restoreOutcome={restoreOutcome}
+            slots={slots}
+            t={t}
+          />
         )}
 
         {tab === 'plan' && demoAccountPages && accountSection !== 'overview' && (
@@ -790,788 +640,66 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
 
         {/* ── Storage tab ── */}
         {tab === 'storage' && (
-          localOnly ? (
-            <>
-              <LocalOnlyNotice feature="cloudStorage" onOpenSync={onOpenSync} />
-              <HelpChip surface="storage" />
-            </>
-          ) : (
-          <>
-            {/* Storage quota + add-on packages */}
-            {authed && quota && isPro !== null && (
-              <div data-setting="storage.quota">
-                <div className="space-y-6">
-                  {isPro ? (
-                    <>
-                      <QuotaRing
-                        compact
-                        label={quotaLabel}
-                        usedBytes={vaultUsedBytes ?? (ownFiles ? quota.totalBytes : quota.totalBytes + quota.imageBytes)}
-                        maxBytes={quota.maxTotalBytes}
-                      />
-                      {(onOpenUsage || onOpenImageSettings) && (
-                        <p className={`${SETTINGS_HELP} -mt-3 flex flex-wrap items-center gap-x-2 gap-y-1`}>
-                          {onOpenUsage && (
-                            <button type="button" onClick={onOpenUsage} className="text-accent hover:underline">
-                              {t('storage.seeBreakdown')}
-                            </button>
-                          )}
-                          {onOpenUsage && onOpenImageSettings && <span aria-hidden="true">·</span>}
-                          {onOpenImageSettings && (
-                            <button type="button" onClick={onOpenImageSettings} className="text-accent hover:underline">
-                              {t('storage.imageSettingsLink')}
-                            </button>
-                          )}
-                        </p>
-                      )}
-                      {ownRow}
-                      {(activeStorageSub || isStorageConfigured()) ? (
-                          <div>
-                            <SectionEyebrow setting="storage.addon" className="mb-1" icon={HardDrives}>
-                              {t('storage.addonHeading')}
-                            </SectionEyebrow>
-                            <Callout className="mb-4">
-                              {t('storage.addonFileSizePerk')}
-                            </Callout>
-                            {storagePurchaseError && (
-                              <Callout tone="danger" className="mb-3">
-                                {storagePurchaseError}
-                              </Callout>
-                            )}
-                            {(() => {
-                              /* Dual-layout package picker. The PANE's own width decides the
-                                 form (container query `pn-storage`, index.css): tier CARDS in
-                                 the wide desktop shell, growth ROWS in the max-w-md modal and
-                                 on phones. Both variants render the same views/handlers; the
-                                 inactive one is display:none. docs/internal/design/ui-patterns.md sec 48. */
-                              const packages = getStoragePackages();
-                              const largestGb = packages.reduce((m, p) => Math.max(m, p.gb), 0);
-                              // Marketing math mirrors upgradeTotal: the Pro base is 1 GB.
-                              const nowGb = PRO_BASE_STORAGE_GB + (activeStorageSub?.gb_count ?? 0);
-                              const fmtGb = (gb: number) =>
-                                gb < 1 ? t('quota.mb', { value: Math.round(gb * 1000) }) : t('quota.gb', { value: gb });
-                              /* Prices come from the store when there is one, and
-                                 ONLY as the store's own formatted string - we
-                                 never rebuild a currency amount ourselves. The
-                                 store sells whole tiers, so there is no API
-                                 string for the derived figures (per-GB rate,
-                                 struck-through base rate, "save X/yr"), and
-                                 formatting those with Intl would mean guessing
-                                 symbol and placement for a charge Apple or Google
-                                 is quoting differently two lines below. So on a
-                                 store build those three are simply not rendered:
-                                 the discount still reads, currency-free, off the
-                                 "-25% / Best value" badge that is already there.
-                                 The percentage is derived from the 1 GB tier's own
-                                 store price, so it stays true in every currency. */
-                              const storeFor = (gb: number): StorePrice | null =>
-                                storePrices?.[storageProductId(gb)] ?? null;
-                              const smallestPkg = packages[0];
-                              const baseTier = smallestPkg ? storeFor(smallestPkg.gb) : null;
-                              const baseRate = baseTier && smallestPkg
-                                ? baseTier.amount / smallestPkg.gb
-                                : smallestPkg
-                                  ? smallestPkg.pricePerYear / smallestPkg.gb
-                                  : STORAGE_ADDON_PRICE / 10;
-                              const hasLegacyActiveSub = !!activeStorageSub && !packages.some((p) => p.gb === activeStorageSub.gb_count);
-                              const fmtWebPrice = (amount: number) =>
-                                Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
-                              const views = packages.map((pkg) => {
-                                const owned = !!activeStorageSub && activeStorageSub.gb_count === pkg.gb;
-                                const isDowngrade = !!activeStorageSub && pkg.gb < activeStorageSub.gb_count;
-                                const store = storeFor(pkg.gb);
-                                const yearly = store ? store.amount : pkg.pricePerYear;
-                                const perGb = yearly / pkg.gb;
-                                return {
-                                  pkg,
-                                  owned,
-                                  isDowngrade,
-                                  isBest: pkg.gb === largestGb,
-                                  perGb,
-                                  /** Store builds never show derived web-price comparisons. */
-                                  fromStore: isNativeStoreBuild(),
-                                  priceLabel: store ? store.formatted : isNativeStoreBuild() ? '…' : fmtWebPrice(pkg.pricePerYear),
-                                  discounted: (!isNativeStoreBuild() || !!(baseTier && store)) && perGb < baseRate - 0.001,
-                                  saving: (baseRate - perGb) * pkg.gb,
-                                  pct: isNativeStoreBuild() && !(baseTier && store) ? 0 : Math.round((1 - perGb / baseRate) * 100),
-                                  actionable: !owned && !isDowngrade && !storageBusy && !storageActionBusy,
-                                };
-                              });
-                              type PkgView = (typeof views)[number];
-                              const selectPkg = (v: PkgView) => {
-                                if (!authed || !v.actionable) return;
-                                if (activeStorageSub) {
-                                  // Upgrades charge the card on file immediately (prorated).
-                                  // Never fire on a single click - require explicit confirmation.
-                                  setConfirmingUpgrade({ gb: v.pkg.gb, priceId: v.pkg.priceId, pricePerYear: v.pkg.pricePerYear, priceLabel: v.priceLabel });
-                                  return;
-                                }
-                                setStorageBusy(true);
-                                setStoragePurchaseError(null);
-                                startStorageCheckout(
-                                  authed.pubkey,
-                                  v.pkg.gb,
-                                  () => {
-                                    setBillingRefresh((run) => run + 1);
-                                  },
-                                  // Native IAP failure: surface it inline, a silent
-                                  // no-op reads as a dead button (Play internal test).
-                                  (reason) => setStoragePurchaseError(t(`billing:purchaseError.${reason}`)),
-                                )
-                                  .catch((err) => console.error('Storage checkout error:', err))
-                                  .finally(() => setStorageBusy(false));
-                              };
-                              // Cards center the floating badge on the top edge; rows keep the
-                              // pre-redesign left anchor.
-                              const badgePos = (compact: boolean) =>
-                                compact ? 'left-1/2 -translate-x-1/2' : 'left-3';
-                              const badgeFor = (v: PkgView, compact: boolean) =>
-                                v.owned ? (
-                                  <span className={`absolute -top-2 ${badgePos(compact)} text-meta px-2 py-px rounded bg-track text-accent whitespace-nowrap`}>
-                                    {activeStorageSub?.status === 'past_due' ? t('storage.pastDue') : t('storage.active')}
-                                  </span>
-                                ) : v.isBest ? (
-                                  <span className={`absolute -top-2 ${badgePos(compact)} text-meta px-2 py-px rounded bg-track text-success whitespace-nowrap`}>
-                                    {/* Card cells are ~160px in a narrow pane; the localized
-                                        best-value copy runs 3x that (fr), so cards get a
-                                        numeric badge and rows keep the full string. */}
-                                    {compact && v.pct > 0
-                                      ? `-${v.pct}%`
-                                      : v.pct > 0
-                                        ? t('storage.bestValueOff', { pct: v.pct })
-                                        : t('storage.bestValue')}
-                                  </span>
-                                ) : null;
-                              const renewLineFor = (v: PkgView) =>
-                                v.owned && activeStorageSub && (activeStorageSub.scheduled_cancel_at || activeStorageSub.current_period_ends_at) ? (
-                                  <div className="mt-1.5 px-1 text-meta text-pn-muted">
-                                    {activeStorageSub.scheduled_cancel_at
-                                      ? t('storage.cancelsOn', { date: formatInstant(activeStorageSub.scheduled_cancel_at, 'date') })
-                                      : t('storage.renewsOn', { date: formatInstant(activeStorageSub.current_period_ends_at as string, 'date') })}
-                                  </div>
-                                ) : null;
-                              const ctaLabel = (v: PkgView) =>
-                                v.owned
-                                  ? t('storage.currentAddon')
-                                  : !v.isDowngrade && activeStorageSub
-                                    ? t('storage.upgradeTitle', { gb: v.pkg.gb })
-                                    : t('storage.addGbCta', { gb: v.pkg.gb });
-                              return (
-                                <div className="pn-storage-picker pt-2">
-                                  {/* Grandfathered legacy add-on (e.g. 3 GB or 5 GB) not in the active tier cards. */}
-                                  {hasLegacyActiveSub && activeStorageSub && (
-                                    <div className="mb-3 rounded-lg border-2 border-accent bg-surface-1 px-3.5 py-3">
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-body font-semibold text-pn">
-                                            +{t('quota.gb', { value: activeStorageSub.gb_count })}
-                                          </span>
-                                          <span className="text-meta text-pn-muted">
-                                            {t('storage.currentAddon')}
-                                          </span>
-                                        </div>
-                                        <span className="text-meta px-2 py-px rounded bg-track text-accent whitespace-nowrap">
-                                          {activeStorageSub.status === 'past_due' ? t('storage.pastDue') : t('storage.active')}
-                                        </span>
-                                      </div>
-                                      {(activeStorageSub.scheduled_cancel_at || activeStorageSub.current_period_ends_at) && (
-                                        <div className="mt-1 text-meta text-pn-muted">
-                                          {activeStorageSub.scheduled_cancel_at
-                                            ? t('storage.cancelsOn', { date: formatInstant(activeStorageSub.scheduled_cancel_at, 'date') })
-                                            : t('storage.renewsOn', { date: formatInstant(activeStorageSub.current_period_ends_at as string, 'date') })}
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                  {/* Wide pane: three tier cards side by side. */}
-                                  <div className="pn-storage-cards">
-                                    {views.map((v) => (
-                                      <div key={v.pkg.gb} className="flex flex-col">
-                                        <HoverLabel label={t('storage.downgradeUnavailable')} disabled={!v.isDowngrade} position="above" multiline className="flex-1">
-                                          <div
-                                            className={`relative flex h-full flex-col rounded-lg border ${
-                                              v.owned
-                                                ? 'border-accent border-2'
-                                                : v.isBest
-                                                  ? 'border-success/60 border-2 bg-success/10'
-                                                  : 'border-divider'
-                                            } p-3.5 ${v.isDowngrade ? 'opacity-40' : ''}`}
-                                          >
-                                            {badgeFor(v, true)}
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="rounded-md bg-track px-2 py-0.5 text-small font-medium text-pn whitespace-nowrap">
-                                                +{t('quota.gb', { value: v.pkg.gb })}
-                                              </span>
-                                              {!v.fromStore && v.saving > 0.005 && (
-                                                <span className="text-meta text-success truncate">
-                                                  {t('storage.savePerYear', { amount: v.saving.toFixed(2) })}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <div className="mt-3 text-display-2 leading-none font-semibold tracking-tight text-pn">
-                                              {v.priceLabel}
-                                              <span className="text-small font-normal text-pn-muted">{t('storage.perYear')}</span>
-                                            </div>
-                                            {!v.fromStore && (
-                                              <div className="mt-1.5 text-meta text-pn-muted">
-                                                {v.discounted && (
-                                                  <span className="me-1 line-through text-pn-muted">
-                                                    ${baseRate.toFixed(2)}
-                                                  </span>
-                                                )}
-                                                {t('storage.pricePerGb', { price: v.perGb.toFixed(2) })}
-                                              </div>
-                                            )}
-                                            <div className="mt-3 flex flex-1 flex-col gap-1.5 border-t border-divider pt-2.5">
-                                              <span className="flex items-start gap-1.5 text-small leading-snug text-pn-soft">
-                                                <Check className="mt-0.5 shrink-0 text-success" />
-                                                {t('storage.totalStorageFeat', { total: PRO_BASE_STORAGE_GB + v.pkg.gb })}
-                                              </span>
-                                              <span className="flex items-start gap-1.5 text-small leading-snug text-pn-soft">
-                                                <Check className="mt-0.5 shrink-0 text-success" />
-                                                {t('storage.maxFileFeat', { mb: 100 })}
-                                              </span>
-                                            </div>
-                                            <Button
-                                              variant={v.owned || v.isDowngrade ? 'secondary' : v.isBest ? 'primary' : 'secondary'}
-                                              icon={v.owned ? <Check aria-hidden="true" /> : <HardDrives aria-hidden="true" />}
-                                              disabled={!v.actionable}
-                                              onClick={() => selectPkg(v)}
-                                              className="mt-3 w-full"
-                                            >
-                                              {ctaLabel(v)}
-                                            </Button>
-                                          </div>
-                                        </HoverLabel>
-                                        {renewLineFor(v)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                  {/* Narrow pane: growth rows, current plan vs total after. */}
-                                  <div className="pn-storage-rows">
-                                    {views.map((v) => (
-                                      <div key={v.pkg.gb} className="flex flex-col">
-                                        <HoverLabel label={t('storage.downgradeUnavailable')} disabled={!v.isDowngrade} position="above" multiline>
-                                          <button
-                                            type="button"
-                                            disabled={!v.actionable}
-                                            onClick={() => selectPkg(v)}
-                                            className={`relative w-full flex flex-col gap-2 rounded-md border ${
-                                              v.owned
-                                                ? 'border-accent border-2'
-                                                : v.isBest
-                                                  ? 'border-success/60 border-2'
-                                                  : 'border-divider'
-                                            } px-3.5 py-3 text-start transition ${
-                                              v.actionable
-                                                ? 'hover:bg-surface-1 cursor-pointer'
-                                                : 'cursor-default'
-                                            } ${v.isDowngrade ? 'opacity-40' : ''}`}
-                                          >
-                                            {badgeFor(v, false)}
-                                            <span className="flex items-baseline justify-between gap-2">
-                                              <span className="text-row font-medium text-pn whitespace-nowrap">
-                                                +{t('quota.gb', { value: v.pkg.gb })}
-                                              </span>
-                                              <span className="text-row font-medium text-pn whitespace-nowrap">
-                                                {v.priceLabel}
-                                                <span className="text-compact font-normal text-pn-muted">{t('storage.perYear')}</span>
-                                              </span>
-                                            </span>
-                                            <span className="flex h-2 overflow-hidden rounded-full bg-track" aria-hidden="true">
-                                              <span
-                                                className="bg-pn-muted"
-                                                style={{ width: `${Math.min(100, (nowGb / (PRO_BASE_STORAGE_GB + v.pkg.gb)) * 100)}%` }}
-                                              />
-                                              <span className="ms-px flex-1 bg-accent-fill" />
-                                            </span>
-                                            <span className="flex items-center justify-between gap-2 text-meta">
-                                              <span className="text-pn-muted">
-                                                {t('storage.growthNow', { size: fmtGb(nowGb) })}
-                                              </span>
-                                              <span className="text-pn-muted">
-                                                {'→ '}
-                                                <span className="font-medium">{t('storage.growthAfter', { size: fmtGb(PRO_BASE_STORAGE_GB + v.pkg.gb) })}</span>
-                                              </span>
-                                            </span>
-                                            {!v.fromStore && v.discounted && (
-                                              <span className="flex items-center justify-between gap-2 text-meta">
-                                                <span className="text-pn-muted">
-                                                  <span className="me-1 line-through text-pn-muted">
-                                                    ${baseRate.toFixed(2)}
-                                                  </span>
-                                                  {t('storage.pricePerGb', { price: v.perGb.toFixed(2) })}
-                                                </span>
-                                                <span className="text-success whitespace-nowrap">
-                                                  {t('storage.savePerYear', { amount: v.saving.toFixed(2) })}
-                                                </span>
-                                              </span>
-                                            )}
-                                          </button>
-                                        </HoverLabel>
-                                        {renewLineFor(v)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })()}
-                            {confirmingUpgrade && (
-                              <Modal
-                                layer="z-[60]"
-                                onClose={storageActionBusy ? undefined : () => setConfirmingUpgrade(null)}
-                                escape={!storageActionBusy}
-                                closeOnBackdrop={!storageActionBusy}
-                                icon={<IconUpgrade size={16} />}
-                                title={t('storage.upgradeTitle', { gb: confirmingUpgrade.gb })}
-                                subtitle={t('storage.upgradeTotal', { total: PRO_BASE_STORAGE_GB + confirmingUpgrade.gb })}
-                                className="max-w-sm p-6 space-y-4"
-                              >
-                                <div className="rounded-md bg-track px-3 py-2.5 text-body text-start text-pn-soft leading-relaxed">
-                                  {(() => {
-                                    const amount = storeSheetUpgrade || upgradePreviewFailed
-                                      ? t('storage.proratedAmount')
-                                      : (upgradeDue?.dueToday ?? '…');
-                                    const renewPrice = confirmingUpgrade.priceLabel;
-                                    // Apple runs the opposite mechanic to the other two rails, so it
-                                    // needs its own sentence. Paddle and Play both charge the
-                                    // DIFFERENCE now and leave the renewal date alone (Play via
-                                    // PLAY_CHARGE_PRORATED_PRICE), which is what the two strings
-                                    // below describe. Apple charges the new price in FULL, refunds
-                                    // the unused remainder of the old term itself, and restarts the
-                                    // year today - so "charged X for the rest of your current year"
-                                    // is wrong on iOS in all three of its claims, and there is no
-                                    // "rest of your current year" left to bill for.
-                                    if (activeStorageSub?.source === 'apple') {
-                                      return t('storage.upgradeChargeApple', { price: renewPrice });
-                                    }
-                                    return activeStorageSub?.current_period_ends_at
-                                      ? t('storage.upgradeChargeUntil', { amount, date: formatInstant(activeStorageSub.current_period_ends_at, 'date'), price: renewPrice })
-                                      : t('storage.upgradeCharge', { amount, price: renewPrice });
-                                  })()}
-                                  {upgradePreviewFailed && (
-                                    <div role="alert" className="mt-2 text-small text-danger">
-                                      {t('storage.upgradeAmountFailed')}{' '}
-                                      <button
-                                        type="button"
-                                        onClick={() => setUpgradePreviewRun((n) => n + 1)}
-                                        className="font-medium text-accent hover:underline"
-                                      >
-                                        {t('auth:signIn.tryAgain')}
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                                <ModalFooter>
-                                  <Button
-                                    action="cancel"
-                                    disabled={storageActionBusy}
-                                    onClick={() => setConfirmingUpgrade(null)}
-                                  >
-                                    {t('billing:donation.maybeLater')}
-                                  </Button>
-                                  <Button
-                                    action="confirm"
-                                    variant="primary"
-                                    disabled={storageActionBusy || (!storeSheetUpgrade && !upgradeDue)}
-                                    onClick={() => {
-                                      const target = { priceId: confirmingUpgrade.priceId, gb: confirmingUpgrade.gb, quote: upgradeDue?.quote };
-                                      setConfirmingUpgrade(null);
-                                      void handleStorageAction('switch', target);
-                                    }}
-                                  >
-                                    {storageActionBusy ? t('storage.upgrading') : t('storage.upgradeAndPay')}
-                                  </Button>
-                                </ModalFooter>
-                              </Modal>
-                            )}
-                            {storageBusy && (
-                              <div className="mt-1.5"><StatusLine busy>{t('billing:upgrade.ctaOpening')}</StatusLine></div>
-                            )}
-                            {storageActionBusy && (
-                              <div className="mt-1.5"><StatusLine busy>{t('storage.updatingPlan')}</StatusLine></div>
-                            )}
-                            {error && (
-                              <Callout tone="danger" className="mt-2">
-                                {error}
-                              </Callout>
-                            )}
-                            {activeStorageSub && !activeStorageSub.scheduled_cancel_at && storageCancelControls(activeStorageSub, t('storage.cancelConfirm'))}
-                            {/* Subscription terms plus the two legal links, on the
-                                surface where the subscription is actually bought.
-                                App Store guideline 3.1.2 wants title, length, price
-                                and both links visible at the point of purchase; the
-                                picker above carries title, price and "/yr", so this
-                                line completes it. Reuses the About modal's link
-                                labels rather than duplicating the strings.
-                                Spec: docs/internal/design-decisions.md (storage add-on packages) */}
-                            <p className="mt-4 text-meta text-pn-muted leading-relaxed">
-                              {t('storage.legalNote')}
-                              {' '}
-                              <a
-                                href="https://lifetimelabs.dev/terms/"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-accent hover:underline"
-                              >
-                                {t('landing:about.termsOfService')}
-                              </a>
-                              {' · '}
-                              <a
-                                href="https://lifetimelabs.dev/privacy/"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-accent hover:underline"
-                              >
-                                {t('landing:about.privacyPolicy')}
-                              </a>
-                            </p>
-                          </div>
-                        ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <QuotaRing
-                        compact
-                        label={quotaLabel}
-                        usedBytes={vaultUsedBytes ?? (ownFiles ? quota.totalBytes : quota.totalBytes + quota.imageBytes)}
-                        maxBytes={quota.maxTotalBytes}
-                      />
-                      {(onOpenUsage || onOpenImageSettings) && (
-                        <p className={`${SETTINGS_HELP} -mt-3 flex flex-wrap items-center gap-x-2 gap-y-1`}>
-                          {onOpenUsage && (
-                            <button type="button" onClick={onOpenUsage} className="text-accent hover:underline">
-                              {t('storage.seeBreakdown')}
-                            </button>
-                          )}
-                          {onOpenUsage && onOpenImageSettings && <span aria-hidden="true">·</span>}
-                          {onOpenImageSettings && (
-                            <button type="button" onClick={onOpenImageSettings} className="text-accent hover:underline">
-                              {t('storage.imageSettingsLink')}
-                            </button>
-                          )}
-                        </p>
-                      )}
-                      {ownRow}
-                      {waitingStorageSub && (
-                        <div className="rounded-md border border-divider bg-surface-1 p-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-body font-medium text-pn">
-                              {t('storage.waitingAddon', { gb: waitingStorageSub.gb_count })}
-                            </span>
-                            <span className="text-meta px-2 py-px rounded bg-track text-pn-soft whitespace-nowrap">
-                              {t('storage.startsWithPro')}
-                            </span>
-                          </div>
-                          {(waitingStorageSub.scheduled_cancel_at || waitingStorageSub.current_period_ends_at) && (
-                            <div className="mt-1.5 text-meta text-pn-muted">
-                              {waitingStorageSub.scheduled_cancel_at
-                                ? t('storage.cancelsOn', { date: formatInstant(waitingStorageSub.scheduled_cancel_at, 'date') })
-                                : t('storage.renewsOn', { date: formatInstant(waitingStorageSub.current_period_ends_at as string, 'date') })}
-                            </div>
-                          )}
-                          {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-                          {!waitingStorageSub.scheduled_cancel_at && storageCancelControls(waitingStorageSub, t('storage.cancelWaitingConfirm'))}
-                        </div>
-                      )}
-                      <div className="rounded-xl border border-divider bg-surface-2 p-5">
-                        <div className="text-title font-medium text-pn mb-3 flex items-center gap-2">
-                          <IconUpgrade size={18} />
-                          {t('storage.needMore')}
-                        </div>
-                        {/* Two steps: Pro first, then the add-ons it unlocks. A free
-                            user never sees the add-on cards, so this is the one
-                            place the ceiling and the add-on price are stated
-                            before the purchase. The price is the store's own
-                            string on a native build, pricing.ts otherwise. */}
-                        <ol className="space-y-0">
-                          <Step n={1} done={false} title={t('plan.upgradeToPro')} hint={t('storage.stepProBody')}>
-                            {(() => {
-                              const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft() : null;
-                              return (
-                                <>
-                                  {isBetaPricing() && !isNativeStoreBuild() ? (
-                                    <div className="pt-0.5 flex flex-wrap items-center gap-2.5">
-                                      <span className="text-display-2 font-bold tracking-tight text-pn">${EARLY_PRICE}</span>
-                                      <span className="text-heading font-semibold line-through text-warning">${PRO_PRICE}</span>
-                                      <Badge tone="warning" size={daysLeft !== null ? 'md' : 'sm'} solid={daysLeft !== null}>
-                                        {daysLeft !== null ? (
-                                          <span className="tabular-nums">
-                                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
-                                          </span>
-                                        ) : (
-                                          t('storage.earlyAdopterSave', { amount: PRO_PRICE - EARLY_PRICE })
-                                        )}
-                                      </Badge>
-                                    </div>
-                                  ) : (
-                                    <div className="pt-0.5 flex flex-wrap items-center gap-2">
-                                      <span className="text-display-2 font-bold tracking-tight text-pn">{storePrices?.[PRO_PRODUCT_ID]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${PRO_PRICE}`)}</span>
-                                      <span className="text-body font-medium text-pn-muted">{t('billing:upgrade.oneTime')}</span>
-                                      {daysLeft !== null && (
-                                        <Badge tone="warning" size="md" solid>
-                                          <span className="tabular-nums">
-                                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
-                                          </span>
-                                        </Badge>
-                                      )}
-                                    </div>
-                                  )}
-                                  {daysLeft !== null && (
-                                    <p className="mt-1 text-small font-medium text-pn">
-                                      {isNativeStoreBuild()
-                                        ? t('billing:upgrade.earlyPriceEndsStore')
-                                        : t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
-                                    </p>
-                                  )}
-                                </>
-                              );
-                            })()}
-                            <Button
-                              variant="upgrade"
-                              icon={<IconUpgrade size={16} />}
-                              onClick={onOpenUpgrade}
-                              disabled={!onOpenUpgrade}
-                              className="mt-1"
-                            >
-                              {t('plan.upgradeToPro')}
-                            </Button>
-                          </Step>
-                          <Step
-                            n={2}
-                            done={false}
-                            last
-                            title={t('storage.stepAddonTitle')}
-                            hint={t('storage.stepAddonBody', {
-                              price: storePrices?.[storageProductId(STORAGE_PACKAGES[0]?.gb ?? 10)]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${STORAGE_ADDON_PRICE}`),
-                              total: PRO_BASE_STORAGE_GB + STORAGE_PACKAGES.reduce((m, p) => Math.max(m, p.gb), 0),
-                            })}
-                          />
-                        </ol>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-            <HelpChip surface="storage" />
-          </>
-          )
+          <StoragePanel
+            activeStorageSub={activeStorageSub}
+            authed={authed}
+            confirmingUpgrade={confirmingUpgrade}
+            error={error}
+            handleStorageAction={handleStorageAction}
+            isPro={isPro}
+            localOnly={localOnly}
+            onOpenImageSettings={onOpenImageSettings}
+            onOpenSync={onOpenSync}
+            onOpenUpgrade={onOpenUpgrade}
+            onOpenUsage={onOpenUsage}
+            ownFiles={ownFiles}
+            ownRow={ownRow}
+            quota={quota}
+            quotaLabel={quotaLabel}
+            setBillingRefresh={setBillingRefresh}
+            setConfirmingUpgrade={setConfirmingUpgrade}
+            setStorageBusy={setStorageBusy}
+            setStoragePurchaseError={setStoragePurchaseError}
+            setUpgradePreviewRun={setUpgradePreviewRun}
+            storageActionBusy={storageActionBusy}
+            storageBusy={storageBusy}
+            storageCancelControls={storageCancelControls}
+            storagePurchaseError={storagePurchaseError}
+            storePrices={storePrices}
+            storeSheetUpgrade={storeSheetUpgrade}
+            t={t}
+            upgradeDue={upgradeDue}
+            upgradePreviewFailed={upgradePreviewFailed}
+            vaultUsedBytes={vaultUsedBytes}
+            waitingStorageSub={waitingStorageSub}
+          />
         )}
 
         {/* ── Plan tab: devices ── */}
         {tab === 'plan' && accountSection === 'overview' && (
-          <>
-            {/* Active devices */}
-            <div data-setting="plan.devices">
-              {localOnly ? (
-                <LocalOnlyNotice feature="multiDevice" onOpenSync={onOpenSync} />
-              ) : (
-                <>
-                  <SectionEyebrow setting="plan.devices" className="mb-2" icon={Devices}>
-                    {t('devices.heading')}
-                  </SectionEyebrow>
-                  {devices === null ? (
-                    <div className="text-body text-pn-muted">{t('common:state.loading')}</div>
-                  ) : slots.length === 0 ? (
-                    <div className={SETTINGS_HELP}>
-                      {t('devices.empty')}
-                    </div>
-                  ) : (() => {
-                    const INITIAL_SLOTS = 5;
-                    const INITIAL_SHARED = 5;
-                    const visibleSlots = showAllDevices ? slots : slots.slice(0, INITIAL_SLOTS);
-                    const totalActive = slots.reduce((sum, s) => sum + s.rows.length, 0);
-                    const toggleSlot = (key: string) => setExpandedSlots((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(key)) next.delete(key);
-                      else next.add(key);
-                      return next;
-                    });
-                    return (
-                    <>
-                    <ul className="space-y-2">
-                      {visibleSlots.map((slot) => (
-                        slot.rows.length === 1 ? (
-                          <li
-                            key={slot.key}
-                            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-divider px-3 py-2"
-                          >
-                            <DeviceRowLabel row={slot.rows[0]} isSelf={slot.isSelf} label={deviceLabelOf(deviceLabels, slot.rows[0].device_id)} onRename={onRenameDevice} />
-                            <Button
-                              action="remove"
-                              variant="danger"
-                              onClick={() => setConfirm({ slot, rows: slot.rows })}
-                              disabled={busy !== null}
-                              className="shrink-0"
-                            />
-                          </li>
-                        ) : (() => {
-                          /* Several rows share one slot: a reinstall, a second
-                             browser, or a second machine the fingerprint merged.
-                             Collapse long shared lists behind a "Show all" toggle
-                             so large accounts stay navigable on a phone. */
-                          const slotExpanded = expandedSlots.has(slot.key);
-                          const visibleRows = slotExpanded || slot.rows.length <= INITIAL_SHARED
-                            ? slot.rows
-                            : [
-                                ...slot.rows.filter((r) => authed?.deviceId === r.device_id),
-                                ...slot.rows.filter((r) => authed?.deviceId !== r.device_id),
-                              ].slice(0, INITIAL_SHARED);
-                          return (
-                          <li key={slot.key} className="rounded-md border border-divider px-3 pt-2 pb-1.5">
-                            <div className="text-meta text-pn-muted">
-                              {t('devices.sharedSlot', { count: slot.rows.length })}
-                            </div>
-                            <ul className="divide-y divide-divider">
-                              {visibleRows.map((row) => (
-                                <li key={row.device_id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 py-2">
-                                  <DeviceRowLabel row={row} isSelf={authed?.deviceId === row.device_id} label={deviceLabelOf(deviceLabels, row.device_id)} onRename={onRenameDevice} />
-                                  <Button
-                                    action="remove"
-                                    variant="danger"
-                                    onClick={() => setConfirm({ slot, rows: [row] })}
-                                    disabled={busy !== null}
-                                    className="shrink-0"
-                                  />
-                                </li>
-                              ))}
-                            </ul>
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-1.5">
-                              {slot.rows.length > INITIAL_SHARED ? (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleSlot(slot.key)}
-                                  className="text-small font-medium text-accent hover:underline"
-                                >
-                                  {slotExpanded
-                                    ? t('editor:codeBlock.showLess')
-                                    : t('devices.showAllInstalls', { count: slot.rows.length })}
-                                </button>
-                              ) : <span />}
-                              <button
-                                type="button"
-                                onClick={() => setConfirm({ slot, rows: slot.rows })}
-                                disabled={busy !== null}
-                                className="text-small text-pn-muted hover:text-pn transition disabled:opacity-50"
-                              >
-                                {t('devices.removeAll')}
-                              </button>
-                            </div>
-                          </li>
-                          );
-                        })()
-                      ))}
-                    </ul>
-                    {slots.length > INITIAL_SLOTS && (
-                      <Button
-                        variant="secondary"
-                        icon={<Devices aria-hidden="true" />}
-                        onClick={() => setShowAllDevices((v) => !v)}
-                        className="w-full mt-2"
-                      >
-                        {showAllDevices
-                          ? t('editor:codeBlock.showLess')
-                          : t('ownStorage:before.showAllDevices', { count: totalActive })}
-                      </Button>
-                    )}
-                    </>
-                    );
-                  })()}
-                </>
-              )}
-            </div>
-
-            {/* Recently removed devices - informational, do not occupy a slot. */}
-            {!localOnly && cooldownDevices.length > 0 && !isPro && (
-              <div>
-                <SectionEyebrow className="mb-2">
-                  {t('devices.recentlyRemoved')}
-                </SectionEyebrow>
-                <ul className="space-y-2">
-                  {cooldownDevices.map((d) => (
-                    <li
-                      key={d.device_id}
-                      className="flex items-center justify-between gap-3 rounded-md border border-divider/60 px-3 py-2 opacity-60"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-body font-medium truncate text-pn-muted">
-                          <span dir="auto">{deviceLabelOf(deviceLabels, d.device_id) ?? d.device_name}</span>
-                          <span className="text-meta font-normal ms-2"><DeviceId id={d.device_id} /></span>
-                        </div>
-                        <div className="text-meta text-pn-muted">
-                          {t('devices.removedAt', { time: formatRelative(d.revoked_at!) })}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {error && (
-              <Callout tone="danger">
-                {error}
-              </Callout>
-            )}
-
-            {/* Upgrade CTA (free users only) */}
-            {!isPro && authed && (
-              <div className="space-y-2.5">
-                {(() => {
-                  const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft() : null;
-                  if (daysLeft === null) return null;
-                  return (
-                    <Callout tone="warning">
-                      <div className="flex flex-col items-start gap-2">
-                        <Badge tone="warning" size="md" solid>
-                          <span className="tabular-nums">
-                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
-                          </span>
-                        </Badge>
-                        <span className="font-medium text-pn">
-                          {isNativeStoreBuild()
-                            ? t('billing:upgrade.earlyPriceEndsStore')
-                            : t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
-                        </span>
-                      </div>
-                    </Callout>
-                  );
-                })()}
-                <Button
-                  variant="upgrade"
-                  icon={<IconUpgrade size={16} />}
-                  data-setting="plan.upgrade"
-                  onClick={onOpenUpgrade}
-                  disabled={!onOpenUpgrade}
-                  className="w-full"
-                >
-                  {t('plan.upgradeToPro')}
-                </Button>
-              </div>
-            )}
-
-            {/* Sign out */}
-            {authed && onSignOut && (
-              <Button
-                icon={<SignOut className="text-accent" aria-hidden="true" />}
-                data-setting="plan.signOut"
-                onClick={() => {
-                  onClose();
-                  onSignOut();
-                }}
-                className="w-full"
-              >
-                {t('account.signOut')}
-              </Button>
-            )}
-
-            {/* Danger zone - lives with the account actions, right below
-                sign out, deliberately not in the sync readout. */}
-            {authed && <DangerZone ownFiles={ownFiles} onDeleteStarted={() => { /* page reloads after wipe */ }} />}
-
-            <HelpChip surface={isPro ? 'devicesPro' : 'devices'} />
-          </>
+          <DevicesSection
+            authed={authed}
+            busy={busy}
+            cooldownDevices={cooldownDevices}
+            deviceLabels={deviceLabels}
+            devices={devices}
+            error={error}
+            expandedSlots={expandedSlots}
+            isPro={isPro}
+            localOnly={localOnly}
+            onClose={onClose}
+            onOpenSync={onOpenSync}
+            onOpenUpgrade={onOpenUpgrade}
+            onRenameDevice={onRenameDevice}
+            onSignOut={onSignOut}
+            ownFiles={ownFiles}
+            setConfirm={setConfirm}
+            setExpandedSlots={setExpandedSlots}
+            setShowAllDevices={setShowAllDevices}
+            showAllDevices={showAllDevices}
+            slots={slots}
+            t={t}
+          />
         )}
 
         {/* ── Sync tab ── */}
@@ -1609,185 +737,6 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         />
       )}
     </>
-  );
-}
-
-/**
- * Name line plus the meta that tells two identically named rows apart. The
- * name is the label the person gave the device when it has one, and the
- * server's name then moves into the meta line.
- */
-export function DeviceRowLabel({
-  row,
-  isSelf,
-  label,
-  onRename,
-  meta,
-  badge,
-}: {
-  row: DeviceRow;
-  isSelf: boolean;
-  label: string | null;
-  onRename?: (deviceId: string, name: string, serverName: string) => void;
-  /** The line under the name, for a row that is not a device (an extension). */
-  meta?: ReactNode;
-  /** A mark after the name, for a row that is not a device (a new extension). */
-  badge?: ReactNode;
-}) {
-  const { t } = useTranslation('settings');
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState('');
-  // The settings window closes on a capture-phase Escape; while the field is
-  // open it is the topmost overlay, so Escape cancels the rename instead.
-  useEscapeToClose(() => setEditing(false), editing);
-
-  const start = () => {
-    setValue(label ?? row.device_name);
-    setEditing(true);
-  };
-  const commit = () => {
-    setEditing(false);
-    onRename?.(row.device_id, value, row.device_name);
-  };
-
-  const behind = isBelowFloor(row.app_version, deviceVersionFloor());
-  const versionChip = row.app_version ? (
-    <span
-      dir="ltr"
-      className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-meta whitespace-nowrap ${behind ? 'border-warning/40 bg-warning/10 text-warning' : 'border-divider text-pn-muted'}`}
-    >
-      {behind ? `v${row.app_version} · ${t('devices.update')}` : `v${row.app_version}`}
-    </span>
-  ) : (
-    <span className="shrink-0 text-meta text-pn-muted/75 whitespace-nowrap">{t('devices.versionUnknown')}</span>
-  );
-
-  return (
-    <div className="min-w-0 flex-1 flex items-center gap-3">
-      <DeviceIcon row={row} />
-      <div className="min-w-0 flex-1">
-        <div className="text-body font-medium flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-          {editing ? (
-            <InlineRenameField
-              value={value}
-              onValueChange={setValue}
-              onCommit={commit}
-              onCancel={() => setEditing(false)}
-              // Opens selected: a new name usually replaces the old one whole.
-              onFocus={(e) => e.currentTarget.select()}
-              maxLength={DEVICE_LABEL_MAX}
-              placeholder={row.device_name}
-              aria-label={t('devices.renameField')}
-              className="min-w-0 flex-1 bg-transparent border-b border-accent/50 focus:border-accent outline-none text-body font-medium text-pn"
-            />
-          ) : (
-            <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
-              <span className="break-words min-w-0" dir="auto">{label ?? row.device_name}</span>
-              {onRename && (
-                <IconButton label={t('common:actions.rename')} onClick={start} className="-m-1 shrink-0">
-                  <PencilSimple aria-hidden="true" />
-                </IconButton>
-              )}
-            </span>
-          )}
-          {badge}
-          {isSelf && (
-            <Badge tone="info">{t('devices.thisDevice')}</Badge>
-          )}
-        </div>
-        <div className="text-meta text-pn-muted">
-          {meta ?? (
-            <>
-              {/* An app names itself ("Desktop app on macOS"); a browser row is
-                  named by its OS only, so it says Browser here. */}
-              {label && <><span dir="auto">{row.device_name}</span>{' · '}</>}
-              {row.platform === 'web' && `${t('devices.browser')} · `}
-              <DeviceId id={row.device_id} />
-              {` · ${t('devices.added', { time: formatRelative(row.created_at) })}`}
-              {` · ${t('devices.lastActive', { time: formatRelative(row.last_seen_at) })}`}
-            </>
-          )}
-        </div>
-        {/* A phone has no room beside the name, so the chip drops below it. */}
-        <div className="sm:hidden mt-1 flex">{versionChip}</div>
-      </div>
-      <div className="hidden sm:flex shrink-0">
-        {behind ? <HoverLabel label={t('devices.updateHint')}>{versionChip}</HoverLabel> : versionChip}
-      </div>
-    </div>
-  );
-}
-
-/** The short device id with its label, so the code reads as an id. */
-function DeviceId({ id }: { id: string }) {
-  const { t } = useTranslation('settings');
-  return (
-    <span className="whitespace-nowrap">
-      {t('devices.idLabel')} <span dir="ltr" className="font-mono">{shortDeviceId(id)}</span>
-    </span>
-  );
-}
-
-// ------------------------------------------------------------------
-// Revoke-device confirmation sub-modal
-// ------------------------------------------------------------------
-
-function RevokeConfirm({
-  target,
-  labels,
-  isPro,
-  busy,
-  selfDeviceId,
-  onCancel,
-  onConfirm,
-}: {
-  target: RevokeTarget;
-  labels: DeviceLabels;
-  isPro: boolean | null;
-  busy: string | null;
-  selfDeviceId: string | null;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useTranslation('settings');
-
-  const { slot, rows } = target;
-  // A whole-slot removal frees the slot; a single row out of several does not.
-  const wholeSlot = rows.length === slot.rows.length;
-  const removesSelf = rows.some((row) => row.device_id === selfDeviceId);
-  const row = rows[0];
-  const othersLeft = slot.rows.length - rows.length;
-  const name = deviceLabelOf(labels, row.device_id) ?? row.device_name;
-
-  return (
-    <Modal onClose={onCancel} layer="z-[60]" title={wholeSlot ? t('revoke.title', { name }) : t('revoke.titleInstall')} className="max-w-sm p-6 space-y-4">
-        {!wholeSlot && (
-          <p className="text-body text-pn-soft">
-            <span dir="auto">{name}</span>
-            {' · '}
-            <DeviceId id={row.device_id} />
-            {` · ${t('devices.added', { time: formatRelative(row.created_at) })} · ${t('devices.lastActive', { time: formatRelative(row.last_seen_at) })}`}
-          </p>
-        )}
-        <p className="text-body text-pn-muted leading-relaxed">
-          {removesSelf
-            ? `${t('revoke.bodySelf')}${rows.length > 1 ? ` ${t('revoke.bodyRemoveAll', { count: rows.length })}` : ''}`
-            : wholeSlot
-              ? `${t('revoke.bodyOther')}${rows.length > 1 ? ` ${t('revoke.bodyRemoveAll', { count: rows.length })}` : ''}`
-              : `${t('revoke.bodyInstall')} ${t('revoke.bodyInstallOthers', { count: othersLeft })}`}
-        </p>
-        {!isPro && !removesSelf && (
-          <p className="text-small text-pn-muted leading-relaxed">
-            {wholeSlot ? t('revoke.freeNote') : t('revoke.freeNoteKept')}
-          </p>
-        )}
-        <ModalFooter>
-          <Button action="cancel" onClick={onCancel} disabled={busy !== null} />
-          <Button action="remove" variant="danger" onClick={onConfirm} disabled={busy !== null}>
-            {busy === slot.key ? t('security:deviceLimit.removing') : t('common:actions.remove')}
-          </Button>
-        </ModalFooter>
-    </Modal>
   );
 }
 

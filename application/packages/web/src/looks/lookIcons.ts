@@ -13,7 +13,6 @@
  * wears it still draws it. A name is `looks:icons.<id>`; the numbers share
  * `looks:number`. After any change to the ids here, run
  * `node tools/gen-look-icons.mjs`.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3)
  */
 
 /** Picker order. */

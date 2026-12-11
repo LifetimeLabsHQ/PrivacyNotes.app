@@ -1,12 +1,7 @@
 /**
- * The passkey prompts: the popup opened on one stored request (its id in the
- * address). It unlocks first when the vault is locked, names the site by the
- * sender's origin (never the site's own `rp.name`, review 21), and then
- * either saves a new passkey (`PasskeySaveView`) or signs in with one
- * (`PasskeyUseView`). The popup signs and answers the tab itself. Closing
- * the window or "Use another passkey app" sends the page to the browser's
- * own prompt and holds the site's next prompt for a minute.
- * Spec: docs/contrib/passkeys.md (section 5.4, Prompts and Saving)
+ * The passkey prompts, opened on one stored request; a locked vault unlocks first. The site is
+ * named by the sender's origin (the tab's top origin for a framed request), never its own `rp.name`.
+ * "Use another passkey app" sends the page to the browser's prompt and holds the site for a minute.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +34,7 @@ import { Tile, Unlock, useVault } from './VaultView';
 
 /** A click this soon after a prompt draws is ignored, as the browser's own
  *  dialogs do: a double click meant for the page must not sign in or save
- *  (beta #140, item 3). Spec: docs/contrib/passkeys.md (section 5.4, Prompts) */
+ *  (beta #140, item 3). */
 export const PROMPT_CLICK_GUARD_MS = 500;
 
 /** Whether the prompt has been on screen long enough to take a click.
@@ -161,7 +156,8 @@ export function PasskeyPrompt({ id, connection }: { id: string; connection: Conn
       </div>
     );
   }
-  const url = new URL(req.origin);
+  const displayOrigin = req.topOrigin ?? req.origin;
+  const url = new URL(displayOrigin);
   const site = url.host;
   const other = (
     <Button icon={<Key aria-hidden="true" />} onClick={() => void answer({ kind: 'fallback' }, true)} className="w-full bg-surface-2 shadow-xs">
@@ -170,8 +166,8 @@ export function PasskeyPrompt({ id, connection }: { id: string; connection: Conn
   );
   const head = (
     <header className="flex items-center gap-2 px-3 py-2 border-b border-divider bg-surface-0">
-      {/* A letter, not the asking site's icon: the prompt tells no server the site (beta #217 item 1). */}
-      <Tile letter={displayHost(req.origin)} />
+      {/* A letter, not the asking site's icon: the prompt tells no server the site. */}
+      <Tile letter={displayHost(displayOrigin)} />
       <div className="min-w-0">
         <div className="text-body font-semibold text-pn truncate">{req.kind === 'create' ? t('passkey.saveTitle', { site }) : t('passkey.useTitle', { site })}</div>
         {req.rpId !== url.hostname && <div className="text-meta text-pn-muted truncate">{t('logins.forSite', { site: req.rpId })}</div>}
@@ -214,13 +210,18 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
   const opts = req.options as WireCreateOptions;
   const stored = useMemo(() => logins.flatMap((l) => l.passkeys ?? []), [logins]);
   const already = excluded(stored, req.rpId, opts.excludeCredentials);
-  // Save to: the logins of the site's registrable domain (and of `rpId` for
-  // cross-origin Related Origin Requests), the one with the passkey's user
-  // name first; a login the copy does not hold yet is no target.
+  // Save to: the logins of the site's registrable domain (and of the top origin
+  // for a framed request, and of `rpId` for Related Origin Requests), the one with
+  // the passkey's user name first; a login the copy does not hold yet is no target.
   const targets = useMemo(() => {
     const byId = new Map<string, LoginCopyEntry>();
     for (const l of loginsOfDomain(logins, req.origin)) {
       if (!isPendingItem(l.item)) byId.set(l.item, l);
+    }
+    if (req.topOrigin && req.topOrigin !== req.origin) {
+      for (const l of loginsOfDomain(logins, req.topOrigin)) {
+        if (!isPendingItem(l.item) && !byId.has(l.item)) byId.set(l.item, l);
+      }
     }
     if (req.relatedOrigin) {
       for (const l of loginsOfDomain(logins, `https://${req.rpId}`)) {
@@ -229,7 +230,7 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
     }
     const list = [...byId.values()];
     return [...list.filter((l) => l.username === opts.user.name), ...list.filter((l) => l.username !== opts.user.name)];
-  }, [logins, req.origin, req.rpId, req.relatedOrigin, opts.user.name]);
+  }, [logins, req.origin, req.topOrigin, req.rpId, req.relatedOrigin, opts.user.name]);
   const [target, setTarget] = useState<string>(() => targets.find((l) => l.username === opts.user.name)?.item ?? 'new');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed' | 'unknown'>('idle');
   const ready = useClickGuard();
@@ -237,7 +238,7 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
   if (already) {
     return (
       <>
-        <Callout look="card" tone="info">{t('passkey.already', { site: new URL(req.origin).host })}</Callout>
+        <Callout look="card" tone="info">{t('passkey.already', { site: new URL(req.topOrigin ?? req.origin).host })}</Callout>
         <Button action="done" onClick={() => void answer({ kind: 'error', name: 'InvalidStateError' })} className="w-full" />
       </>
     );
@@ -251,6 +252,8 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
         rpId: req.rpId,
         origin: req.origin,
         relatedOriginVerified: req.relatedOrigin === true,
+        crossOrigin: req.crossOrigin === true,
+        topOrigin: req.topOrigin,
         challenge: bytes(opts.challenge),
         user: { id: bytes(opts.user.id), name: opts.user.name, displayName: opts.user.displayName },
         prf: !!opts.extensions?.prf,
@@ -261,7 +264,8 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
       return void answer({ kind: 'fallback' }, false, 2500);
     }
     const login = targets.find((l) => l.item === target);
-    const host = new URL(req.origin).host;
+    const saveOrigin = req.topOrigin ?? req.origin;
+    const host = new URL(saveOrigin).host;
     const request = login
       ? {
           item: login.item,
@@ -269,7 +273,7 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
           addPasskeys: [made.passkey],
           base: loginEditBase(login),
         }
-      : { set: { name: displayHost(req.origin) || host, url: req.origin, username: opts.user.name.slice(0, 1000) }, addPasskeys: [made.passkey] };
+      : { set: { name: displayHost(saveOrigin) || host, url: saveOrigin, username: opts.user.name.slice(0, 1000) }, addPasskeys: [made.passkey] };
     const json = registrationResponseJson(made);
     const credential: WireCredential = {
       kind: 'create',
@@ -281,12 +285,12 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
       clientExtensionResults: { ...json.clientExtensionResults, ...(opts.extensions?.credProps ? { credProps: { rk: true } } : {}) },
     };
     // The background posts the row and answers the tab: the credential once
-    // the row is on the server (P24), else the browser's prompt. A toolbar
-    // popup that closes meanwhile changes nothing (review 5).
+    // the row is on the server (passkeys.md P24), else the browser's prompt. A
+    // toolbar popup that closes meanwhile changes nothing.
     handOff();
     const result = (await browser.runtime.sendMessage({ type: 'savePasskey', id: req.id, request, credential }).catch(() => null)) as LoginEditResult | null;
     if (result?.state !== 'sent') {
-      // No answer from the server in time: it may hold the row (beta #125).
+      // No answer from the server in time: it may hold the row.
       setState(result?.state === 'unknown' ? 'unknown' : 'failed');
       return void window.setTimeout(() => window.close(), 2500);
     }
@@ -330,7 +334,6 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
 }
 
 export function PasskeyUseView({ req, logins, pulling = false, answer, other }: { req: StoredRequest; logins: LoginCopyEntry[]; pulling?: boolean; answer: Answer; other: ReactNode }) {
-  const { t } = useTranslation('extension');
   const opts = req.options as WireGetOptions;
   const rows = useMemo(() => {
     const out: { passkey: SitePasskey; login: LoginCopyEntry }[] = [];
@@ -365,6 +368,8 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
         passkey,
         origin: req.origin,
         relatedOriginVerified: req.relatedOrigin === true,
+        crossOrigin: req.crossOrigin === true,
+        topOrigin: req.topOrigin,
         challenge: bytes(opts.challenge),
         prfEval: prfValues(opts.extensions?.prf?.eval),
         prfEvalByCredential: prfByCredential(opts.extensions?.prf),

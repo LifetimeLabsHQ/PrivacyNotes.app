@@ -3,9 +3,9 @@ id: 7f21
 title: "Piątek: wylądowałem"
 ---
 
-Wylądowałem w południe po trzech godzinach snu.
+![Wąska tokijska uliczka nocą, obwieszona czerwonymi papierowymi lampionami.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Wąska tokijska uliczka nocą, obwieszona czerwonymi papierowymi lampionami.](/onboarding/tokyo-night.webp)
+Wylądowałem w południe po trzech godzinach snu.
 
 Pociąg do miasta był pierwszą rzeczą, która mnie zaskoczyła. Nikt nie mówił. Przyjechał co do sekundy. Na peronie stał automat sprzedający gorącą kawę w puszce.
 

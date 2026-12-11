@@ -9,29 +9,10 @@ import { COMMAND_PREFIX, CommandPaletteContext } from './commandPalette';
 import { NO_TEXT_ASSIST } from './formFields';
 
 /**
- * The search input shared by the three pillar lists (notes, tasks, files).
- *
- * It exists so the three rows cannot drift apart - they were three
- * byte-identical inputs before - and so the clear button behaves the same
- * everywhere. The button only renders once there is something to clear, so
- * an empty field keeps its full width and stays visually quiet.
- *
- * The input echoes keystrokes from LOCAL state and hands the value to the
- * parent only after a short pause. Binding it straight to view-level state
- * re-rendered the whole list tree on every keystroke, which at a few
- * thousand notes costs ~270 ms per key (#130) - typing in search was the
- * single most expensive interaction in the app. External writes to `value`
- * (Escape, programmatic clears, view switches) still win: a prop value this
- * component didn't just emit is adopted into the draft immediately.
- *
- * Clearing prevents the default mousedown instead of calling focus(): the
- * input keeps whatever focus state it already had, so on desktop you can
- * keep typing and on mobile the keyboard is never forced open by a tap.
- *
- * The app's list search (the field `CommandPaletteContext` names) is a door
- * into command mode: a ">" typed into the empty field, or its commands
- * button, opens the quick switcher with ">" typed, and the field stays as it
- * was (commandPalette.ts).
+ * The search input shared by the three pillar lists. It echoes keystrokes from
+ * local state and hands the value to the parent after a short pause: binding
+ * it to view-level state re-rendered the whole list tree per key (~270 ms at a
+ * few thousand notes). Clearing prevents the default mousedown (no forced keyboard).
  */
 
 const SEARCH_EMIT_DEBOUNCE_MS = 150;
@@ -155,8 +136,7 @@ export function ListSearchInput({
           `relative`, which would win over an `absolute` passed to it. The
           wrapper centres with inset and flex, never a transform: a transform
           makes a stacking context, and the list rows below then paint over
-          the tip.
-          Spec: docs/internal/specs/keyboard-shortcuts.md (decision D5) */}
+          the tip. */}
       {!draft && commandsHere && showCmdBtn && (
         <span className="absolute end-1 inset-y-0 flex items-center">
           <HoverLabel label={t('common:palette.label')} keys={keyText('commandMode')} position="below-end" className="flex">

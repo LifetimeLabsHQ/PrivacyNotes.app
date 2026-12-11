@@ -1,10 +1,7 @@
 /**
- * Ninja from any app (GitHub #694), the key. A device setting that never
- * syncs: a global key belongs to one computer and to what else runs there.
- * This module keeps it, pushes it to `ninja.rs` at start and on every change,
- * and keeps what the push answered (a key another app holds, the command a
- * Linux Wayland session binds instead) for the Settings row.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 2)
+ * Ninja from any app: the key. A device setting that never syncs: a global
+ * key belongs to one computer. Pushed to `ninja.rs` at start and on every
+ * change; what the push answered is kept for the Settings row.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -17,10 +14,10 @@ const KEY = 'privacynotes.ninjaKey';
 /** The key, pressed while the main window has the focus: Ninja opens or closes there. */
 export const NINJA_TOGGLE_EVENT = 'pn:ninja-toggle';
 /** At an unlock, the quick notes the Ninja box kept while the app was locked
- *  are in: the event's detail is their ids. Spec: docs/internal/specs/quick-note-694.md (section 5.1) */
+ *  are in: the event's detail is their ids. */
 export const QUICK_NOTES_ADDED_EVENT = 'pn:quick-notes-added';
 
-/** Option+Shift+Space on a Mac, Alt+Shift+Space elsewhere. Spec: docs/internal/plans/ninja-anywhere-694.md (N2) */
+/** Option+Shift+Space on a Mac, Alt+Shift+Space elsewhere. */
 export const DEFAULT_NINJA_KEY: KeyBinding = { key: 'Space', alt: true, shift: true };
 
 /** Every desktop app; never a phone or the browser. */

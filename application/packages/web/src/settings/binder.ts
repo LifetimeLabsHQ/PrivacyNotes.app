@@ -16,7 +16,7 @@ import { CREDENTIAL_FIELDS, type UserSettings } from '../userSettingsShape';
  * - `editorMode`: NotesView flushes the open note's typing first;
  * - `hiddenViews`, `hiddenInAll`: NotesView leaves the open view it hides.
  * Every setting the seal keeps readable (`READABLE_SETTINGS` in
- * settingsSeal.ts) is on this list; `tests/settingsBind.test.ts` holds the two
+ * settingsSeal.ts) is on this list; A test holds the two
  * together, and shows that each one fails the type check.
  */
 export const UNBOUND_SETTINGS = [

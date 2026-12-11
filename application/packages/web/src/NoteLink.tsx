@@ -1,22 +1,8 @@
 /**
- * TipTap inline-node extension for [[wiki-links]].
- *
- * Stores two attributes:
- *   - `target`: the note title being linked to
- *   - `label`:  optional display text (for [[target|label]] syntax)
- *
- * Renders as a clickable pill in the editor. Clicking navigates to
- * the target note (by title match). If no match is found, the click
- * creates a new note with that title.
- *
- * A target may name a heading, `[[Note#Heading]]` or `[[#Heading]]` for the
- * note that holds the link; with no label it shows as "Note › Heading".
- * The link's menu can point an existing link at one of its note's headings.
- *
- * Markdown round-trip: stored as `[[target]]` or `[[target|label]]`.
- * The tiptap-markdown integration uses addStorage().markdown for
- * serialization, and an inputRule + pasteRule handle the parse side
- * (markdown-it doesn't know wiki-link syntax natively).
+ * TipTap inline node for [[note-links]]: a pill that goes to the note with that
+ * title, or creates it when none matches. `target` may name a heading
+ * (`[[Note#Heading]]`); `label` is the `[[target|label]]` text. addStorage()
+ * serializes markdown; inputRule + pasteRule parse it (markdown-it cannot).
  */
 
 import { useSyncExternalStore } from 'react';
@@ -104,28 +90,20 @@ function WikiLinkView({
   const menu = useContextMenu();
   const wlStore = editor.storage.wikiLink as Record<string, unknown> | undefined;
   // Read the navigator out of the storage box AT CLICK TIME, never at render
-  // time. NotesView rewrites the box on every render, and the navigator it
-  // writes closes over the live filters and note list. A node view renders
-  // once and then sits there across every one of those renders, so a captured
-  // copy is the state of the app when the link happened to be drawn - or
-  // `null`, for a node drawn before NotesView first wired the box, whose click
-  // then does nothing at all.
+  // time: NotesView rewrites the box every render, and a node view renders once,
+  // so a captured copy is stale, or `null` for a node drawn before the box was
+  // wired, whose click then does nothing.
   const go = () => {
     const navigate = wlStore?.[NAVIGATE_KEY] as WikiLinkNavigator | undefined;
     if (navigate) navigate(target);
   };
 
-  // A link is one uneditable object rather than a run of letters, and that is
-  // what makes it unreachable on a touch screen. A tap follows the link, so it
-  // can never leave a caret beside it, and a long press hands the selection to
-  // the platform's own text-selection layer, which the editor is never told
-  // about - the handles appear around the link while the editor holds no
-  // selection at all, so cut and delete act on nothing. A soft keyboard cannot
-  // rescue it either: with the link selected it reports only that its own input
-  // method is handling the key and sends no input event, so no handler runs.
-  // This menu is the route that owes nothing to the keyboard. It is also why
-  // this is the one place a touch long press does not belong to the platform.
-  // Reported as GitHub #283 (deleting a note-link is stuck on Android).
+  // A link is one uneditable object, unreachable on a touch screen: a tap
+  // follows it, so no caret ever sits beside it, and a long press hands the
+  // selection to the platform layer the editor never hears about, so cut and
+  // delete act on nothing. A soft keyboard sends no input event with the link
+  // selected. This menu owes nothing to the keyboard, so it is the one place a
+  // touch long press does not belong to the platform.
   const openMenu = (e: React.MouseEvent) => {
     if (!editor.isEditable) return;
     const at = { clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} };
@@ -147,12 +125,10 @@ function WikiLinkView({
     ];
     menu.open(e, items);
     // The platform starts its own selection on a long press before it asks
-    // whether a menu is wanted, so the highlight and its two drag handles are
-    // already painted over the link by the time this runs. They belong to a
-    // selection the editor does not share and cannot act on, and they land on
-    // top of the menu. Drop them, but only when they are inside this link:
-    // a right click carries a selection the user made somewhere else, and that
-    // one is theirs to keep.
+    // whether a menu is wanted, so its highlight and drag handles are already
+    // painted over the link and land on top of the menu. Drop them only when
+    // inside this link: a right click carries a selection the user made
+    // elsewhere, and that one is theirs to keep.
     const el = e.currentTarget;
     const sel = el.ownerDocument.getSelection();
     if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) {
@@ -263,7 +239,6 @@ function wikiLinkRule(state: WikiLinkParseState): boolean {
   // does not recognise that shape, so without this guard the `!` is left
   // stranded as literal text and the rest becomes a note-link - which is both
   // wrong on screen and, once serialized back, a rewrite of the user's file.
-  // Spec: docs/internal/specs/markdown-folder.md (section 8, media)
   if (pos > 0 && src.charCodeAt(pos - 1) === 0x21) {
     return false;
   }
@@ -331,12 +306,10 @@ export const WikiLink = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     // `target`, `label` and `suggested` are NODE attributes, not HTML ones, so
-    // they are taken out before the merge. Spreading them straight onto the tag
-    // wrote a second, meaningless `target="Some note"` beside the `data-target`
-    // that actually carries it. It is not cosmetic: a block that cannot be
-    // written as markdown - an aligned paragraph, a table that is not a pipe
-    // table - falls back to this HTML, so the junk attribute was stored in the
-    // user's own note and shown in the markdown source view.
+    // they are taken out before the merge. Spread onto the tag they would add a
+    // meaningless `target="Some note"` beside `data-target`, and a block that
+    // falls back to this HTML (an aligned paragraph, a non-pipe table) would
+    // store it in the user's note and show it in the markdown source view.
     const { target, label, suggested, ...rest } = HTMLAttributes;
     return [
       'span',
@@ -419,8 +392,7 @@ export const WikiLink = Node.create({
                   }
                   if (lastIdx === 0) {
                     // No wiki-link matched - keep the original node as-is.
-                    // (Pushing the cloned slice AND the original here used
-                    // to duplicate every plain-text paste.)
+                    // Pushing the clone AND the original duplicates the paste.
                     newNodes.push(node);
                   } else if (lastIdx < text.length) {
                     // Trailing text after the final match.

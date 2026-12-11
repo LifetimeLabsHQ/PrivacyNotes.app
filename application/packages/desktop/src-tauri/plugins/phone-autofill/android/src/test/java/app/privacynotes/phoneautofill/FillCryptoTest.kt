@@ -4,12 +4,16 @@ import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
+import java.security.MessageDigest
 
 class FillCryptoTest {
     private fun loadKat(): JSONObject {
@@ -500,5 +504,235 @@ class FillCryptoTest {
         assertEquals(4, clipped.length)
         assertEquals("\uD83D\uDE00\uD83D\uDE00", clipped)
         assertEquals("", PasskeyAuthenticator.clipUtf16("\uD83D\uDE00", 1))
+    }
+
+    private val copyCases = listOf("fillCopy" to false, "pendingCopy" to true)
+
+    private fun sha256Hex(data: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+
+    // Tink refuses known low-order points itself; the require in FillCrypto catches the rest.
+    private fun isLowOrderRejection(e: Throwable): Boolean =
+        e is InvalidKeyException || (e is IllegalArgumentException && e.message == "low-order peer key")
+
+    @Test
+    fun sealFillCopyRawKat() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val fillKey = PnBase64.decode(kat.getString("fillKeyB64"))
+        for ((name, pending) in copyCases) {
+            val case = kat.getJSONObject(name)
+            val bin = PnBase64.decode(case.getString("binB64"))
+            val nonce = PnBase64.decode(case.getString("nonceB64"))
+            val aad = FillCrypto.fillCopyAad(account, pending)
+            assertEquals(name, case.getString("aad"), String(aad, StandardCharsets.UTF_8))
+            val padded = FillCrypto.aesGcmDecrypt(fillKey, nonce, bin.copyOfRange(17, bin.size), aad)
+            assertArrayEquals(name, bin, FillCrypto.sealFillCopyRaw(padded, account, fillKey, pending, nonce))
+        }
+    }
+
+    @Test
+    fun padJsonBytesFillCopyKat() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val fillKey = PnBase64.decode(kat.getString("fillKeyB64"))
+        for ((name, pending) in copyCases) {
+            val case = kat.getJSONObject(name)
+            val padded = FillCrypto.padJsonBytes(case.getString("json").toByteArray(StandardCharsets.UTF_8))
+            val nonce = PnBase64.decode(case.getString("nonceB64"))
+            val sealed = FillCrypto.sealFillCopyRaw(padded, account, fillKey, pending, nonce)
+            assertArrayEquals(name, PnBase64.decode(case.getString("binB64")), sealed)
+        }
+    }
+
+    @Test
+    fun padJsonBytesBlockEdgeKat() {
+        val vectors = loadKat().getJSONArray("padJson")
+        for (i in 0 until vectors.length()) {
+            val c = vectors.getJSONObject(i)
+            val body = ("\"" + "x".repeat(c.getInt("xCount")) + "\"").toByteArray(StandardCharsets.UTF_8)
+            assertEquals(c.getInt("bodyBytes"), body.size)
+            val padded = FillCrypto.padJsonBytes(body)
+            assertEquals("body ${body.size}", c.getInt("paddedBytes"), padded.size)
+            assertEquals("body ${body.size}", c.getString("paddedSha256Hex"), sha256Hex(padded))
+        }
+    }
+
+    @Test
+    fun fillCopyPayloadDecodesInFull() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val fillKey = PnBase64.decode(kat.getString("fillKeyB64"))
+        for ((name, pending) in copyCases) {
+            val case = kat.getJSONObject(name)
+            val opened = FillCrypto.openFillCopy(PnBase64.decode(case.getString("binB64")), fillKey, account, pending)
+            assertEquals(
+                name,
+                FillCrypto.canonicalJson(case.getJSONObject("payload")),
+                FillCrypto.canonicalJson(opened.toJson()),
+            )
+        }
+    }
+
+    @Test
+    fun sealSecretWrapKat() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val fillKey = PnBase64.decode(kat.getString("fillKeyB64"))
+        val dSec = PnBase64.decode(kat.getString("deviceDSecB64"))
+        val wraps = kat.getJSONObject("secretWraps")
+        for ((name, secretField) in listOf("pin" to "secret", "passcode" to "secretNfc")) {
+            val case = wraps.getJSONObject(name)
+            val env = SecretWrapEnvelope.fromJson(case.getJSONObject("envelope"))
+            val sealed = FillCrypto.sealSecretWrap(
+                fillKey,
+                case.getString(secretField),
+                env.secretKind,
+                account,
+                dSec,
+                fixedPbkdf2Salt = PnBase64.decode(env.pbkdf2Salt),
+                fixedHkdfSalt = PnBase64.decode(env.hkdfSalt),
+                fixedNonce = PnBase64.decode(env.nonce),
+            )
+            assertEquals(name, env, sealed)
+        }
+    }
+
+    @Test
+    fun deriveFillSecretWrapKeyPasscodeKat() {
+        val kat = loadKat()
+        val dSec = PnBase64.decode(kat.getString("deviceDSecB64"))
+        val passCase = kat.getJSONObject("secretWraps").getJSONObject("passcode")
+        val env = SecretWrapEnvelope.fromJson(passCase.getJSONObject("envelope"))
+        val expected = PnBase64.decode(passCase.getString("expectedWrapKeyB64"))
+        for (field in listOf("secretNfc", "secretNfd")) {
+            val wrapKey = FillCrypto.deriveFillSecretWrapKey(
+                passCase.getString(field),
+                PnBase64.decode(env.pbkdf2Salt),
+                PnBase64.decode(env.hkdfSalt),
+                dSec,
+                env.iterations,
+            )
+            assertArrayEquals(field, expected, wrapKey)
+        }
+    }
+
+    @Test
+    fun constantsMatchWebPort() {
+        val kat = loadKat()
+        val c = kat.getJSONObject("constants")
+        assertEquals(c.getInt("pbkdf2Iterations"), FillCrypto.PBKDF2_ITERATIONS)
+        assertEquals(c.getInt("padBlock"), FillCrypto.PAD_BLOCK)
+        assertEquals(c.getInt("maxItems"), FillCrypto.MAX_ITEMS)
+        assertEquals(c.getInt("maxPlaintextBytes"), FillCrypto.MAX_PLAINTEXT_BYTES)
+        // The salt sizes have no constant of their own: they sit in the random path of sealSecretWrap.
+        val account = kat.getString("account")
+        for ((kind, saltField) in listOf("pin" to "pinSaltBytes", "passcode" to "passcodeSaltBytes")) {
+            val env = FillCrypto.sealSecretWrap(FillCrypto.randomBytes(32), "4829", kind, account, FillCrypto.randomBytes(32))
+            assertEquals(kind, c.getInt(saltField), PnBase64.decode(env.pbkdf2Salt).size)
+            assertEquals(kind, c.getInt("pbkdf2Iterations"), env.iterations)
+        }
+    }
+
+    @Test
+    fun sealInboxRandomNonceLayoutAndRoundTrip() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val inboxSecret = PnBase64.decode(kat.getString("inboxSecretB64"))
+        val inboxPublic = PnBase64.decode(kat.getString("inboxPublicB64"))
+        val outbox = kat.getJSONObject("outbox")
+        for (kind in listOf("login", "loginedit")) {
+            val case = outbox.getJSONObject(kind)
+            val rowId = case.getString("rowId")
+            val webRaw = PnBase64.decode(case.getString("wireB64"))
+            val plain = FillCrypto.openInbox(case.getString("wireB64"), inboxSecret, account, rowId, kind)
+            val first = PnBase64.decode(FillCrypto.sealInbox(plain, inboxPublic, account, rowId, kind))
+            val second = PnBase64.decode(FillCrypto.sealInbox(plain, inboxPublic, account, rowId, kind))
+            assertEquals(kind, webRaw.size, first.size)
+            assertEquals(kind, webRaw[0], first[0])
+            assertFalse(kind, first.copyOfRange(1, 33).contentEquals(second.copyOfRange(1, 33)))
+            assertFalse(kind, first.copyOfRange(33, 57).contentEquals(second.copyOfRange(33, 57)))
+            assertArrayEquals(kind, plain, FillCrypto.openInbox(PnBase64.encode(first), inboxSecret, account, rowId, kind))
+        }
+    }
+
+    @Test
+    fun openInboxRejectsUnknownVersion() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val inboxSecret = PnBase64.decode(kat.getString("inboxSecretB64"))
+        val outbox = kat.getJSONObject("outbox")
+        for ((kind, version) in listOf("login" to 2, "loginedit" to 3)) {
+            val case = outbox.getJSONObject(kind)
+            val raw = PnBase64.decode(case.getString("wireB64"))
+            raw[0] = version.toByte()
+            val e = assertThrows(IllegalArgumentException::class.java) {
+                FillCrypto.openInbox(PnBase64.encode(raw), inboxSecret, account, case.getString("rowId"), kind)
+            }
+            assertEquals(kind, "unknown inbox version", e.message)
+        }
+    }
+
+    @Test
+    fun openInboxRejectsLowOrderEphemeralKey() {
+        val kat = loadKat()
+        val login = kat.getJSONObject("outbox").getJSONObject("login")
+        val raw = PnBase64.decode(login.getString("wireB64"))
+        raw.fill(0, 1, 33)
+        val e = assertThrows(Exception::class.java) {
+            FillCrypto.openInbox(
+                PnBase64.encode(raw),
+                PnBase64.decode(kat.getString("inboxSecretB64")),
+                kat.getString("account"),
+                login.getString("rowId"),
+                "login",
+            )
+        }
+        assertTrue(e.toString(), isLowOrderRejection(e))
+    }
+
+    @Test
+    fun openInboxRejectsShortRow() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val inboxSecret = PnBase64.decode(kat.getString("inboxSecretB64"))
+        val login = kat.getJSONObject("outbox").getJSONObject("login")
+        val raw = PnBase64.decode(login.getString("wireB64"))
+        val minRow = 1 + 32 + 24 + 16
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            FillCrypto.openInbox(PnBase64.encode(raw.copyOf(minRow - 1)), inboxSecret, account, login.getString("rowId"), "login")
+        }
+        assertEquals("inbox row too short", e.message)
+        // One byte more passes the length check and fails at the tag instead.
+        assertThrows(GeneralSecurityException::class.java) {
+            FillCrypto.openInbox(PnBase64.encode(raw.copyOf(minRow)), inboxSecret, account, login.getString("rowId"), "login")
+        }
+    }
+
+    @Test
+    fun sealInboxRejectsLowOrderInboxKey() {
+        val kat = loadKat()
+        val login = kat.getJSONObject("outbox").getJSONObject("login")
+        val e = assertThrows(Exception::class.java) {
+            FillCrypto.sealInbox(ByteArray(16), ByteArray(32), kat.getString("account"), login.getString("rowId"), "login")
+        }
+        assertTrue(e.toString(), isLowOrderRejection(e))
+    }
+
+    @Test
+    fun openFillCopyRejectsBadHeaderAndShortEnvelope() {
+        val kat = loadKat()
+        val account = kat.getString("account")
+        val fillKey = PnBase64.decode(kat.getString("fillKeyB64"))
+        val bin = PnBase64.decode(kat.getJSONObject("fillCopy").getString("binB64"))
+        fun rejection(bytes: ByteArray): String? =
+            assertThrows(IllegalArgumentException::class.java) { FillCrypto.openFillCopy(bytes, fillKey, account) }.message
+
+        // The header is outside the AAD, so only these checks refuse a changed one.
+        assertEquals("bad magic", rejection(bin.copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }))
+        assertEquals("unsupported version", rejection(bin.copyOf().also { it[4] = 2 }))
+        val minEnvelope = 5 + 12 + 16
+        assertEquals("envelope too short", rejection(bin.copyOf(minEnvelope - 1)))
+        assertThrows(GeneralSecurityException::class.java) { FillCrypto.openFillCopy(bin.copyOf(minEnvelope), fillKey, account) }
     }
 }

@@ -2,26 +2,19 @@ import { HoverLabel } from './HoverLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from './i18n';
 import { useCharCountPref } from './editorPrefs';
-import { stripMarkdown, countWords, countChars, countLines } from './wordCountUtils';
+import { stripMarkdown, countWords, countChars, countLines, type SelectionCounts } from './wordCountUtils';
 import { intlLocale } from './languages';
 import { countTasks } from './tasks';
 
 /** The server rejects any note whose encrypted payload exceeds 1 MB
- *  (schema: notes_ciphertext_max_1mb), and the editor drags well before
- *  that: a ~100k-word note is ~850 KB stored and already stutters. Three
- *  escalating heads-ups, anchored to estimated stored size (not word
- *  count, so non-Latin notes warn accurately too). Word figures assume
- *  ~8.5 stored bytes/word, measured from a lorem note:
- *    - grey  ~50k words (~41%): gentle, slower devices only
- *    - amber ~75k words (~62%): editing drags on any device
- *    - amber from 70%: the share of the 1 MB sync limit, with "Split note";
-      red over it: the note stays on this device
- *  Amber is the most severe state - long is a caution, not an error. An
- *  actual over-1 MB sync failure is still surfaced by the "failed to
- *  sync" banner. */
+ *  (schema: notes_ciphertext_max_1mb) and the editor drags well before that
+ *  (~100k words is ~850 KB stored). Heads-ups anchor to estimated stored size,
+ *  not word count, so non-Latin notes warn accurately; ~8.5 stored bytes/word.
+ *  Grey ~41%, amber ~62% and from 70% (with "Split note"), red over the limit.
+ *  A failed sync is surfaced by the "failed to sync" banner, not here. */
 const SYNC_LIMIT_BYTES = 1_048_576;
 // From here the line says how much of the 1 MB sync limit the note uses and
-// offers "Split note". Spec: docs/internal/specs/note-size-limit.md
+// offers "Split note".
 const SYNC_FRACTION = 0.7;
 const SLOW_FRACTION = 0.62; // amber: ~75k words, editing drags
 const INFO_FRACTION = 0.41; // grey: ~50k words, gentle heads-up
@@ -34,8 +27,7 @@ const WORD_COUNT_DEBOUNCE_MS = 600;
  *  renders every cell and does not virtualize, so a ~560-row table is already
  *  ~5,800 live DOM nodes and a ~150 ms paste-parse. Past this we surface a
  *  heads-up suggesting the note be split, the editor-perf sibling of the
- *  sync-size warnings above.
- *  Spec: docs/internal/design-decisions.md (large-table editor warning) */
+ *  sync-size warnings above. */
 const BIG_TABLE_ROWS = 200;
 
 export function WordCount({
@@ -43,6 +35,7 @@ export function WordCount({
   sizeOf,
   onSplit,
   onOverLimit,
+  selection,
 }: {
   body: string;
   /** The exact stored size of the note with this body (storedNoteBytes);
@@ -52,6 +45,8 @@ export function WordCount({
   onSplit?: () => void;
   /** Called when the measure finds the note over the sync limit. */
   onOverLimit?: () => void;
+  /** Counts for the currently selected text range, or null when nothing is selected. */
+  selection?: SelectionCounts | null;
 }) {
   const showChars = useCharCountPref();
   const sizeRef = useRef(sizeOf);
@@ -80,32 +75,69 @@ export function WordCount({
     if (over) overRef.current?.();
   }, [over]);
 
-  if (!display) return null;
+  const activeSelection = selection && (selection.words > 0 || selection.chars > 0) ? selection : null;
+  if (!display && !activeSelection) return null;
 
+  const locale = intlLocale();
+  const fmt = (n: number) => n.toLocaleString(locale);
+  let label: string | null = null;
+  let charsLabel = '';
+  let detail = '';
+  if (activeSelection) {
+    const totalWords = Math.max(display?.words ?? 0, activeSelection.words);
+    const totalChars = Math.max(display?.chars ?? 0, activeSelection.chars);
+    const totalLines = Math.max(display?.lines ?? 0, activeSelection.lines);
+    label = i18n.t('editor:wordCount.selectedWords', {
+      count: totalWords,
+      selected: fmt(activeSelection.words),
+      formatted: fmt(totalWords),
+    });
+    charsLabel = i18n.t('editor:wordCount.selectedCharacters', {
+      count: totalChars,
+      selected: fmt(activeSelection.chars),
+      formatted: fmt(totalChars),
+    });
+    detail =
+      charsLabel +
+      ' · ' +
+      i18n.t('editor:wordCount.selectedLines', {
+        count: totalLines,
+        selected: fmt(activeSelection.lines),
+        formatted: fmt(totalLines),
+      });
+  } else if (display?.hasText) {
+    label = i18n.t('editor:wordCount.words', { count: display.words, formatted: fmt(display.words) });
+    charsLabel = i18n.t('editor:wordCount.characters', { count: display.chars, formatted: fmt(display.chars) });
+    detail =
+      charsLabel +
+      ' · ' +
+      i18n.t('editor:wordCount.lines', { count: display.lines, formatted: fmt(display.lines) });
+  }
+
+  const colorClass = display?.colorClass || 'text-pn-muted';
   const taskPart = tasks.total > 0
     ? ' · ' + i18n.t('editor:wordCount.tasksChecked', {
         count: tasks.total,
-        done: tasks.done.toLocaleString(intlLocale()),
-        formatted: tasks.total.toLocaleString(intlLocale()),
+        done: fmt(tasks.done),
+        formatted: fmt(tasks.total),
       })
     : '';
 
   // Spacing is owned by the footer row in NotesView (2-col: counts on the
   // left, editor-mode link on the right).
-  // Spec: docs/internal/specs/editor-mode-toggle.md (per-note override is session-scoped, never synced)
   return (
     <div className="select-none space-y-0.5 min-w-0">
-      {display.label && (
-        <div className={`text-small ${display.colorClass} flex flex-wrap items-baseline`}>
+      {label && (
+        <div className={`text-small ${colorClass} flex flex-wrap items-baseline`}>
           {/* Words stay on one line; tasks show once the status bar has room,
               and characters and lines sit in the tip. */}
           <span className="whitespace-nowrap">
-            <HoverLabel label={display.detail} position="above-start" className="inline-flex">
-              <span>{showChars && display.charsLabel ? `${display.label} · ${display.charsLabel}` : display.label}</span>
+            <HoverLabel label={detail} position="above-start" className="inline-flex">
+              <span>{showChars && charsLabel ? `${label} · ${charsLabel}` : label}</span>
             </HoverLabel>
             {taskPart && <span className="hidden @[34rem]/status:inline">{taskPart}</span>}
           </span>
-          {(display.warning || (display.nearLimit && onSplit)) && (
+          {(display?.warning || (display?.nearLimit && onSplit)) && (
             <span>
               {display.warning}
               {display.nearLimit && onSplit && (
@@ -120,7 +152,7 @@ export function WordCount({
           )}
         </div>
       )}
-      {display.tableWarning && (
+      {display?.tableWarning && (
         <div className="text-small text-warning">
           {display.tableWarning}
         </div>
@@ -164,7 +196,7 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     // No prose to count, but a giant (mostly empty) table still warrants the
     // editor-perf heads-up. Otherwise render nothing.
     return tableWarning
-      ? { label: null as string | null, charsLabel: '', detail: '', warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
+      ? { hasText: false, words: 0, chars: 0, lines: 0, warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
       : null;
   }
   const words = countWords(body);
@@ -181,12 +213,6 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     : Math.ceil(((new TextEncoder().encode(body).length + 28) * 4) / 3);
 
   let colorClass = 'text-pn-muted';
-  const label = i18n.t('editor:wordCount.words', { count: words, formatted: words.toLocaleString(intlLocale()) });
-  const charsLabel = i18n.t('editor:wordCount.characters', { count: chars, formatted: chars.toLocaleString(intlLocale()) });
-  const detail =
-    charsLabel +
-    ' · ' +
-    i18n.t('editor:wordCount.lines', { count: lines, formatted: lines.toLocaleString(intlLocale()) });
 
   // The size heads-up ends the line, after the task count the component adds.
   let warning = '';
@@ -207,5 +233,5 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     warning = i18n.t('editor:wordCount.gettingLong');
   }
 
-  return { label: label as string | null, charsLabel, detail, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
+  return { hasText: true, words, chars, lines, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
 }

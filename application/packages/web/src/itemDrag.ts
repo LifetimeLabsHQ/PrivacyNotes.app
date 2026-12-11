@@ -1,18 +1,7 @@
 /**
- * The data a dragged list item carries.
- *
- * Two types travel on one drag. `text/plain` holds the item's note-links,
- * which an editor drop turns into links. ITEM_TYPE holds the item ids, which
- * a sidebar folder or tag row reads. A drag of an untitled item has ids and
- * no link text, so it files but never links. `text/html` is never written:
- * the editor would read it instead of the plain text and skip the link rule.
- *
- * The ids carry no content. The link text, which names the notes, travels on
- * the same drag.
- *
- * Every target takes the drop as a copy, so the cursor shows the same plus
- * over an editor, a tag and a folder.
- * Spec: docs/internal/specs/drag-to-folder-and-tag.md (section 6)
+ * Two types ride one drag: `text/plain` holds the note-links an editor drop
+ * turns into links, ITEM_TYPE the ids a folder or tag row reads. `text/html`
+ * is never written: the editor would read it instead and skip the link rule.
  */
 
 export const ITEM_TYPE = 'application/x-privacynotes-items';
@@ -32,11 +21,10 @@ export function writeItemDrag(dt: DataTransfer, ids: readonly string[], linkText
 }
 
 /**
- * The drag picture: a chip with the row's own icon and title, and "+N" when
- * the drag carries more items. The browser's default picture is the whole
- * row at full size, which covers the rows a drop aims at. The chip is built
- * off screen, taken by the browser during `dragstart`, and removed on the
- * next task. `row` is a list row or tile, read through its `data-slot` parts.
+ * The drag picture: a chip with the row's icon and title, "+N" when the drag
+ * carries more items. The browser's default is the whole row at full size,
+ * which covers the rows a drop aims at. The chip is built off screen, taken by
+ * the browser during `dragstart`, and removed on the next task.
  */
 export function setItemDragImage(dt: DataTransfer, row: Element, count: number): void {
   const chip = document.createElement('div');

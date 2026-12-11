@@ -7,7 +7,7 @@
     "mindfulness": "マインドフルネス",
     "sleep": "睡眠",
     "sleepScore": "睡眠スコア",
-    "heartRate": "心拍数",
+    "heartRate": "安静時心拍数",
     "hrv": "HRV",
     "bloodPressure": "血圧",
     "bloodOxygen": "血中酸素",
@@ -126,7 +126,7 @@
     }
   },
   "heartRate": {
-    "prompt": "平均心拍数"
+    "prompt": "1日の安静時心拍数"
   },
   "hrv": {
     "prompt": "心拍変動"
@@ -305,6 +305,7 @@
       "number": "数値",
       "pair": "2つの数値",
       "counter": "カウンター",
+      "duration": "時間",
       "yesno": "はい / いいえ"
     }
   },
@@ -322,7 +323,7 @@
     "medicationCard": "服薬カード",
     "medicationCardHelp": "このデバイスで「薬を飲みましたか?」と尋ねます。薬の予定がある日だけ表示されます。",
     "customHelp": "自分で名前を付けるトラッカーです。スケール、数値、はい/いいえから選べます。最大{{max}}個まで。",
-    "customHelpPair": "自分で名前を付けるトラッカーです。スケール、数値、2つの数値、カウンター、はい/いいえから選べます。最大{{max}}個まで。",
+    "customHelpPair": "自分で名前を付けるトラッカーです。スケール、数値、2つの数値、カウンター、時間、はい/いいえから選べます。最大{{max}}個まで。",
     "yourCustomTrackers": "あなたのカスタムトラッカー",
     "categoryMoodMind": "気分とこころ",
     "categoryBodyHealth": "からだと健康",

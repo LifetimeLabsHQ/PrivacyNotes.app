@@ -32,23 +32,11 @@ export function useCustody({
   authRef.current = auth;
   const confirmedCustody = useRef<{ pubkey: string; identity: string; value: boolean } | null>(null);
 
-  // ----------------------------------------------------------------
-  // Custody reconciliation
-  // ----------------------------------------------------------------
-  // The custodial_phrases row is the source of truth. Its ordinary cached
-  // representation is the `app_metadata.custodial` JWT
-  // claim (written by store-custodial-phrase, healed lazily by
-  // get-custodial-phrase, cleared by delete-custodial-phrase). Reading
-  // it avoids fetching plaintext phrase material for a UI decision.
-  // After a confirmed mutation, account_status reconciles the custody row
-  // directly because metadata mirroring may have failed.
-  //
-  // Everything before this point is a cache. This is the correction.
-  //
-  // Silent when there is no session (phrase-only users), when the
-  // claim is absent (legacy account that has not re-hydrated since the
-  // flag shipped), or when the network is down: in all three the
-  // cached answer stands.
+  // Custody reconciliation. The custodial_phrases row is the truth; the
+  // `app_metadata.custodial` JWT claim is its cache, read so a UI decision needs no
+  // plaintext phrase. After a confirmed mutation account_status reconciles the row
+  // directly, since metadata mirroring may have failed. Silent with no session, no
+  // claim, or no network: the cached answer stands.
   const authedPubkey = auth.status === 'authenticated' ? auth.pubkey : null;
   const authedCustodial = auth.status === 'authenticated' ? auth.isCustodial : null;
   const unsyncedLocal = useUnsyncedLocalVault();
@@ -100,7 +88,7 @@ export function useCustody({
 
   /** The session is bound by uid, session_id and the server-owned pubkey.
    * Token refresh may change token bytes without changing that session.
-   * tests/authCustody.test.ts exercises switches on both sides of the call. */
+   * A test exercises switches on both sides of the call. */
   async function custodySession(pubkey: string, expectedIdentity?: string) {
     const { data, error } = await supabase.auth.getSession();
     const session = data.session;

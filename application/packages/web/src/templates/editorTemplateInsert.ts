@@ -1,16 +1,7 @@
 /**
- * Single-transaction TipTap template insertion and `{{cursor}}` caret placement.
- *
- * - Keeps `/query` deletion + parsed template insertion + sentinel removal +
- *   caret placement in ONE single ProseMirror transaction (one Cmd/Ctrl+Z
- *   undoes the whole operation).
- * - Preserves empty Markdown blocks and inline marks (`# {{cursor}}`,
- *   `- [ ] {{cursor}}`, `> {{cursor}}`, `**{{cursor}}**`, `| A | {{cursor}} |`)
- *   by parsing with `TEMPLATE_CURSOR_SENTINEL` and deleting the sentinel inside
- *   the same transaction while copying its marks to `storedMarks`.
- * - For `New -> From template`, computes the ProseMirror position in memory
- *   without ever persisting a sentinel into `db.notes`.
- * Spec: docs/internal/specs/templates.md (sections 4.1, 5.1)
+ * TipTap template insertion and `{{cursor}}` caret placement in one ProseMirror
+ * transaction (one undo). The sentinel keeps empty blocks and marks alive while
+ * parsing and is removed in the same transaction; it is never persisted.
  */
 import type { Editor as TipTapEditor } from '@tiptap/core';
 import { DOMParser as PMDOMParser, Slice, type Mark, type Node as PMNode } from '@tiptap/pm/model';
@@ -54,10 +45,8 @@ function findSentinelInNode(node: PMNode): { pos: number; marks: readonly Mark[]
 
 /**
  * Insert resolved template Markdown (optionally carrying `TEMPLATE_CURSOR_SENTINEL`)
- * into an open TipTap editor in ONE single undoable transaction.
- *
- * When `replaceRange` is supplied (deferred `/` slash insertion), deleting
- * `/query` happens inside the exact same transaction as the insert.
+ * in one undoable transaction. A `replaceRange` (deferred `/` insertion) is
+ * deleted inside that same transaction.
  */
 export function insertTemplateMarkdownInEditor(
   editor: TipTapEditor | null | undefined,

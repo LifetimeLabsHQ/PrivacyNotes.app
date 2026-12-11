@@ -22,27 +22,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:obsidian.${key}`, options);
 
 /**
- * Obsidian vault importer.
- *
- * Obsidian vaults are folders of .md files with optional YAML
- * frontmatter. Users zip their vault folder and drop it here.
- *
- * What we handle:
- *   - YAML frontmatter: tags (array or inline), aliases, created/date
- *   - Subfolder structure rebuilt as real folders at any depth; each
- *     note's folderId points at its folder. Folder tagging is an
- *     apply-time choice (see folderImport.ts), not done here.
- *   - Inline #tags extracted from body and merged into tags field
- *   - [[wiki-links]] preserved as-is (our editor renders them)
- *   - Bare URLs linkified
- *   - .obsidian/ config folder and .trash/ skipped
- *   - Attachments (images, PDFs, audio) imported through the shared blob
- *     pipeline, including `![[embeds]]`; anything no note links to is
- *     skipped and counted, because an orphan blob is pure quota burn
- *   - Drawings: each `.canvas` (JSON Canvas, `jsonCanvas.ts`) and each
- *     Excalidraw plugin drawing (`.excalidraw.md`, `excalidraw.ts`) becomes
- *     a drawing item in its folder; a picture a canvas shows comes from the
- *     vault. One `.canvas` file on its own imports too.
+ * Obsidian vault importer: a zipped folder of .md files with optional YAML frontmatter. Subfolders
+ * become real folders (tagging them is an apply-time choice, see folderImport.ts); inline #tags
+ * merge into tags. An attachment no note links to is skipped and counted, as an orphan blob is pure
+ * quota burn. Each `.canvas` and `.excalidraw.md` becomes a drawing item.
  */
 
 /* ------------------------------------------------------------------ */
@@ -79,8 +62,7 @@ function parseFrontMatter(content: string): {
   let location: unknown;
   let locationName = '';
 
-  // Tags come from the shared parser in notesRepo - the Markdown folder
-  // adapter needs the same grammar and had its own copy until v0.400.0.
+  // Tags come from the shared parser in notesRepo, which the Markdown folder adapter also uses.
   tags.push(...parseYamlTags(yaml));
 
   const lines = yaml.split('\n');
@@ -108,7 +90,6 @@ function parseFrontMatter(content: string): {
       // Map View's `location:` in any of the forms Obsidian writes: inline
       // (`40.68,-74.04` or `[40.68, -74.04]`), or the block list its
       // Properties panel makes, one `- value` line per number.
-      // Spec: docs/internal/specs/note-location.md (section 6)
       if (rawVal) {
         location = rawVal;
       } else {
@@ -133,13 +114,9 @@ function parseFrontMatter(content: string): {
 /* ------------------------------------------------------------------ */
 
 /**
- * Convert the Obsidian syntax the editor does not read into syntax it
- * does. Runs before linkify so we don't accidentally touch URLs or code
- * content.
- *
- * Handles: %% comments %%, attachment embeds, qualified [[note links]].
- * Highlights (`==x==`), math (`$x$`, `$$x$$`) and footnotes (`[^1]`) pass
- * through as they are: the editor reads all three.
+ * Convert the Obsidian syntax the editor does not read into syntax it does. Runs before linkify
+ * so URLs and code stay untouched. Handles %% comments %%, attachment embeds and qualified
+ * [[note links]]; highlights, math and footnotes pass through, the editor reads them.
  */
 function preprocessObsidianMarkdown(body: string): string {
   // Step 1: Pull fenced code blocks out so we don't mangle them.
@@ -161,16 +138,10 @@ function preprocessObsidianMarkdown(body: string): string {
   // Strip multiline %% comments %% (Obsidian comments are invisible).
   text = text.replace(/%%[\s\S]*?%%/g, '');
 
-  // Obsidian's own link syntax, for the targets that name a FILE rather than
-  // a note: `![[photo.png]]`, `![[doc.pdf|300]]`, and the non-embedding
-  // `[[report.pdf]]`. Those become standard markdown so the shared blob
-  // pipeline can find and rewrite them. A target that names a note is left
-  // exactly as it is - our editor renders [[note links]] natively.
-  //
-  // The embedding and non-embedding forms have to convert TOGETHER. The
-  // importer only ships a file a markdown link names (`keyFileRefs`), so
-  // converting `![[x.pdf]]` alone would leave `[[x.pdf]]` pointing at a file
-  // that never came across, and converting neither would lose both.
+  // Targets that name a FILE rather than a note (`![[photo.png]]`, `[[report.pdf]]`) become standard
+  // markdown so the shared blob pipeline can find them; a note target is left for the editor. The
+  // embedding and plain forms convert TOGETHER: only a file a markdown link names ships (`keyFileRefs`),
+  // so converting one alone would leave the other pointing at a file that never came across.
   text = text.replace(
     /(!?)\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]/g,
     (whole: string, bang: string, target: string) => {
@@ -183,17 +154,10 @@ function preprocessObsidianMarkdown(body: string): string {
     },
   );
 
-  // Obsidian's qualified note targets. A vault writes `[[folder/Note]]` to
-  // disambiguate and `[[Note#^b1c2]]` to point at a block, while a note here
-  // is found by its title alone and a block is not a target. Left as they
-  // were, both imported as links that resolve to nothing and offer to create
-  // a junk note. A heading, `[[Note#Heading]]` or `[[#Heading]]`, IS a target
-  // here and keeps its heading.
-  //
-  // The folder path and a block part are dropped from the target; the text
-  // the vault SHOWED is kept as the display label, so the note reads exactly
-  // as it did in Obsidian and only the destination changes. `[[#^b1c2]]`, a
-  // block in the same note, has no target left and becomes plain text.
+  // Qualified note targets: a note is found by its title alone and a block is not a target, so
+  // `[[folder/Note]]` and `[[Note#^b1c2]]` would resolve to nothing and offer a junk note. The
+  // folder path and block part are dropped and the shown text kept as the label; a heading
+  // (`[[Note#Heading]]`) is a target and stays. `[[#^b1c2]]` has no target left and becomes text.
   text = text.replace(
     /(?<!!)\[\[([^\]\n]+)\]\]/g,
     (whole: string, inner: string) => {
@@ -214,9 +178,11 @@ function preprocessObsidianMarkdown(body: string): string {
   );
 
   // Restore inline code spans.
+  // eslint-disable-next-line no-control-regex -- internal inline-code placeholder sentinel
   text = text.replace(/\x00C(\d+)\x00/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
 
   // Restore fenced code blocks.
+  // eslint-disable-next-line no-control-regex -- internal code-fence placeholder sentinel
   text = text.replace(/\x00F(\d+)\x00/g, (_m, i: string) => fences[Number(i)] ?? '');
 
   // Clean up any runs of 3+ blank lines left by stripping comments.
@@ -256,10 +222,9 @@ function parseOneObsidian(
   // stand-in rather than a name. See `isUntitledStem`.
   const title = meta.title || (isUntitledStem(filenameTitle) ? '' : filenameTitle);
 
-  // Tags: frontmatter + inline #tags. The subfolder structure becomes
-  // real folders in parseZip, not tags (that was the #178 bug).
+  // Tags: frontmatter + inline #tags; subfolders become real folders, not tags.
   // `stripComments`: an Obsidian %%comment%% is removed from the body a few
-  // lines below, so a tag inside one must not outlive it (#146).
+  // lines below, so a tag inside one must not outlive it.
   const inlineTags = extractInlineTags(body, { stripComments: true });
   const allTags = [...meta.tags];
   for (const t of inlineTags) {
@@ -445,13 +410,10 @@ async function parseZip(
     notes.push(note);
   }
 
-  // Attachments, read AFTER the notes because only a referenced file is
-  // worth carrying: a working vault accumulates images nothing links to any
-  // more, and every one of those would be charged against the user's storage
-  // quota to render nowhere. Each link is resolved from the note's own folder
-  // first and gets a fixed-width key, so `icon.png` never cuts into
-  // `favicon.png` and two folders' `logo.png` stay two pictures (beta #152).
-  // The canvas card reads no other file.
+  // Attachments are read after the notes because only a referenced file is worth carrying: an
+  // unlinked image would still be charged against the storage quota. Each link resolves from the
+  // note's own folder first and gets a fixed-width key, so `icon.png` never cuts into `favicon.png`
+  // and two folders' `logo.png` stay two pictures. The canvas card reads no other file.
   let skippedAttachments = 0;
   let tooLarge = 0;
   if (!canvasOnly) {

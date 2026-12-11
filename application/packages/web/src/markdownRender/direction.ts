@@ -2,13 +2,9 @@ import { firstLetter, letterDirection } from '../textDirection';
 
 // ─── Block direction ──────────────────────────────────────────────────
 //
-// A list, quote, callout or the footnotes read the way their own text
-// does, as in the editor (editorDirection.ts): a Persian list puts its
-// bullets on the right in an English export, and an English list keeps
-// them on the left in the burn viewer of an Arabic app. A task row turns
-// on its own too, and inline code does not count, the same as there. The list gutters below are logical
-// (padding-inline-start), so they follow the dir.
-// Spec: docs/internal/design/patterns/061-070.md (section 67)
+// A list, quote, callout or the footnotes follow the direction of their own
+// text, as in the editor (editorDirection.ts); inline code does not count. The
+// list gutters below are logical (padding-inline-start), so they follow the dir.
 
 // Whether the note being rendered writes Persian, set by the outermost
 // renderMarkdown call: a quote or callout renders its body with a nested

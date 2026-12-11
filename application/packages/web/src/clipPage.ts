@@ -1,14 +1,7 @@
 /**
- * One clip from start to end: download the page, run the clip engine, then
- * download, store and place its pictures. The screens call these steps; the
- * note itself is written by the caller, which knows the folder, the space and
- * the bookmark.
- *
- * Pictures are downloaded first and stored only when the person saves, so
- * the Clip page window can show their count and size before anything lands
- * in the account. A picture that is not stored stays as a text link that
- * nothing loads.
- * Spec: docs/internal/specs/web-clipper-stage1.md (sections 3.2 and 3.3)
+ * One clip start to end: download the page, run the clip engine, then fetch,
+ * store and place its pictures; the caller writes the note. Pictures are stored
+ * only on save, so the Clip page window can show their count and size first.
  */
 import type { Clip, ClipMode, PictureOutcome } from '@notes/clipper';
 import { clipDownload, decodePage, ClipError, type TokenSource } from './clipDownload';
@@ -39,10 +32,9 @@ const engine = () => import('@notes/clipper');
 
 /**
  * The elements the app's renderer draws for the Markdown a clip is made of,
- * with the attributes it gives them. A clip it draws with anything else was
- * read as raw HTML by the renderer, where markdown-it saw text or code: the
- * second check after `isSafeMarkdown`, which still holds when the two
- * parsers drift apart (beta #216 item 1).
+ * with their attributes. A clip drawn with anything else was read as raw HTML
+ * where markdown-it saw text or code: the second check after `isSafeMarkdown`,
+ * which holds when the two parsers drift apart.
  */
 const CLIP_DRAWN: Record<string, readonly string[]> = {
   p: ['dir'], h1: ['dir'], h2: ['dir'], h3: ['dir'], h4: ['dir'], h5: ['dir'], h6: ['dir'],

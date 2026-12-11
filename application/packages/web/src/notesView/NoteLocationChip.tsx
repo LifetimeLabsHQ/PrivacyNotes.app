@@ -1,16 +1,7 @@
 /**
- * The place on a note, in the editor's tag row: a chip after the folder chip,
- * and the popover it opens to set, change, open or remove the place.
- *
- * The chip shows only when the note has a place, or while the popover is open
- * from the note menu's "Add location" (it is the popover's anchor then). The
- * place is written through `onPatch`, the trackers patch that merges against
- * the stored row and refuses a read-only note; a read-only note's popover
- * shows the place with no edit actions.
- *
- * Nothing here calls a server. "Use my current location" asks the phone's own
- * location service, and only when tapped (currentPosition.ts).
- * Spec: docs/internal/specs/note-location.md (section 4)
+ * The place on a note, in the editor's tag row: a chip and its popover. The
+ * chip shows only with a place or while the popover is open; `onPatch` refuses
+ * a read-only note. No server calls; the phone's location is asked only on tap.
  */
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -77,7 +68,7 @@ export function NoteLocationChip({ trackers, readOnly, open, onOpenChange, onPat
   const place = readLocation(trackers);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   // The place opens the way it was last shown on this device: the popup, or
-  // the large map (owner, 2026-11-11). Edit from the large map drops back to
+  // the large map. Edit from the large map drops back to
   // the popup's form for that one opening; Save and Cancel there go back to
   // the large map.
   const [expanded, setExpanded] = useState(readExpandedPref);
@@ -134,7 +125,7 @@ export function NoteLocationChip({ trackers, readOnly, open, onOpenChange, onPat
           title={place.label ?? t('location.title')}
           header="bar"
           onClose={() => onOpenChange(false)}
-          className="flex h-[min(85vh,52rem)] max-w-5xl flex-col overflow-hidden max-sm:fixed max-sm:inset-0 max-sm:h-auto max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+          className="pn-mac-narrow-modal flex h-[min(85vh,52rem)] max-w-5xl flex-col overflow-hidden max-sm:fixed max-sm:inset-0 max-sm:h-auto max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[var(--pn-safe-top)] max-sm:pl-[var(--pn-safe-left)] max-sm:pr-[var(--pn-safe-right)]" /* rtl-ok: physical hardware safe-area insets */
         >
           {panel('sheet')}
         </Modal>,
@@ -251,8 +242,8 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
     const next = makeLocation(at.lat, at.lng, name);
     const ok = next ? await onSave(next) : false;
     if (!ok) setSaveFailed(true);
-    // The chip's window turns into the map of the place just saved (owner,
-    // 2026-11-11); Insert > Location closes, its map is in the text.
+    // The chip's window turns into the map of the place just saved;
+    // Insert > Location closes, its map is in the text.
     else if (onSaved) { setEditing(false); onSaved(); }
     else onDone();
   }
@@ -332,7 +323,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
             {/* On a phone the coordinates take their own line, so the actions stay one row. */}
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="max-sm:w-full">{coordinates}</div>
-              <span className="flex-1" />
+              <span className="flex-1 max-sm:hidden" />
               {mapLinks}
               {toolButtons}
               {onCollapse && (
@@ -516,7 +507,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
           <DeleteButton kind="remove" label={t('location.remove')} onConfirm={() => void remove()} />
         </div>
       )}
-      {/* Only the switch for this item's type, under a rule (owner, 2026-11-11). */}
+      {/* Only the switch for this item's type, under a rule. */}
       {autoType && canReadPosition() && (
         <AutoLocationSwitch
           type={autoType}
@@ -611,9 +602,8 @@ export function ShownMap({ place, track, scrubPoint, highlightSegment, scrollZoo
 
 /**
  * "Automatically add my location" for one item type: the place window's form
- * shows the switch for the item it is on (owner, 2026-11-11), and Settings >
+ * shows the switch for the item it is on, and Settings >
  * Editor shows one per type. Phones only; the parent checks.
- * Spec: docs/internal/specs/note-location.md (section 3c)
  */
 export function AutoLocationSwitch({ type, label, icon, setting, className }: {
   type: AutoLocationType;

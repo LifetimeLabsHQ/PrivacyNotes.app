@@ -21,12 +21,9 @@ type SeriesScope = 'this' | 'following' | 'all';
 export type SeriesQuestion = { kind: 'change' | 'delete'; title: string; day: string; answer: (scope: SeriesScope) => void };
 
 /**
- * Every schedule write the calendar makes: a move, a new end day, a field of
- * the Schedule view, a list row dropped on a day, and a delete. One path per
- * side effect, so a repeating event asks "This occurrence, this and
- * following, or all?" wherever the change came from, and a journal entry's
- * day goes through `journalDatePatch`, which also moves its generated title.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (steps 4 and 6)
+ * Every schedule write the calendar makes: a move, a new end day, a Schedule view field,
+ * a dropped list row, a delete. One path per side effect, so a repeating event asks the same
+ * question wherever the change came from, and a journal entry's day goes through `journalDatePatch`.
  */
 export function useCalendarActions(deps: {
   notes: readonly LocalNote[];
@@ -40,7 +37,7 @@ export function useCalendarActions(deps: {
   displayTitle: (n: LocalNote) => string;
   /** A split made a copy that now holds the occurrence the item was open on. */
   onSplit?: (fromId: string, copyId: string) => void;
-  /** Gate a copy of an item the PIN guards right now, as every other copy is (RFS #215). */
+  /** Gate a copy of an item the PIN guards right now, as every other copy is. */
   gateCopy?: (id: string) => void;
   /** Ask for the PIN, then run the action: the trash path's ask. */
   requestPinGate?: (action: () => Promise<void>, purpose: 'delete') => void;
@@ -81,7 +78,7 @@ export function useCalendarActions(deps: {
     }
     await write(id, (current) => {
       const base = current.type === 'journal' && typeof current.trackers?.journalDate !== 'string'
-        ? { ...(current.trackers ?? {}), journalDate: entryDayOf(current) }
+        ? { ...current.trackers, journalDate: entryDayOf(current) }
         : current.trackers;
       return applyScheduleEdit(base, current.type, anchor, edit);
     });
@@ -109,7 +106,7 @@ export function useCalendarActions(deps: {
   async function editOccurrence(item: LocalNote, occurrence: string, edit: ScheduleEdit): Promise<void> {
     await split(item, (src) => {
       const d = isLive(src, occurrence) ? detachOccurrence(src.trackers ?? {}, item.id, occurrence, src.type) : null;
-      return d ? { copy: applyScheduleEdit(d.copyTrackers, src.type, occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
+      return d ? { copy: applyScheduleEdit(d.copyTrackers, src.type, occurrence, edit), series: { ...src.trackers, repeat: d.seriesRepeat } } : null;
     });
   }
 
@@ -121,7 +118,7 @@ export function useCalendarActions(deps: {
     }
     await split(item, (src) => {
       const d = isLive(src, occurrence) ? splitSeries(src.trackers ?? {}, occurrence, src.type) : null;
-      return d ? { copy: applyScheduleEdit(d.restTrackers, src.type, occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
+      return d ? { copy: applyScheduleEdit(d.restTrackers, src.type, occurrence, edit), series: { ...src.trackers, repeat: d.seriesRepeat } } : null;
     });
   }
 
@@ -198,7 +195,7 @@ export function useCalendarActions(deps: {
             await write(id, (current) => {
               const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, current.type);
               if (!cur?.repeat || !isLive(current, occurrence)) return null;
-              return { ...(current.trackers ?? {}), repeat: { ...cur.repeat, skip: [...new Set([...(cur.repeat.skip ?? []), occurrence])].sort() } };
+              return { ...current.trackers, repeat: { ...cur.repeat, skip: [...new Set([...(cur.repeat.skip ?? []), occurrence])].sort() } };
             });
             return;
           }
@@ -206,10 +203,10 @@ export function useCalendarActions(deps: {
             const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, current.type);
             if (!cur?.repeat || !isLive(current, occurrence)) return null;
             const { count: _count, ...rest } = cur.repeat;
-            return { ...(current.trackers ?? {}), repeat: { ...rest, until: shiftDay(occurrence, -1) } };
+            return { ...current.trackers, repeat: { ...rest, until: shiftDay(occurrence, -1) } };
           });
         };
-        // Deleting part of an item behind the PIN asks for it, as deleting all of it does (RFS #215).
+        // Deleting part of an item behind the PIN asks for it, as deleting all of it does.
         if (deps.isNoteLocked(item) && deps.requestPinGate) deps.requestPinGate(run, 'delete');
         else void run();
       },

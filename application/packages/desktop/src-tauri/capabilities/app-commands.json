@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "app-commands",
-  "description": "The app's own commands (lib.rs, generate_handler) for the main window, which calls every one of them. build.rs declares them in an app manifest (beta issue 167), so Tauri asks the access list for an app command as it does for a plugin command, and a window holds only the commands a capability grants it: the Ninja box gets ninja_dismiss (ninja.json), the About window none. No platforms, because the list is the union of the desktop and phone lists and a grant for a command a target does not register reaches nothing there. read_opened_file carries the deny list every fs grant carries, because it reads a path as fs:allow-read-file does (opened_file.rs); grant_file_picture carries it too, for the opened file and the picture it names (file_pictures.rs). The backup_dest_* commands also refuse any window other than main in Rust (main_only in backup_dest.rs) as a second layer, and so do the plugin_files_* commands (main_only in plugin_files.rs), the own_storage_* commands (own_storage/commands.rs) and the opener and dialog commands that stand in for those plugins' grants (shell_gate.rs). While the prompt for a storage secret is open, every one of them waits until it closes (gate.rs). Pinned by tests/desktopCapabilities.test.ts, which also holds every command the web code invokes to a grant for the window that runs it.",
+  "description": "The app's own commands (lib.rs, generate_handler) for the main window, which calls every one of them. build.rs declares them in an app manifest (beta issue 167), so Tauri asks the access list for an app command as it does for a plugin command, and a window holds only the commands a capability grants it: the Ninja box gets ninja_dismiss (ninja.json), the About window none. No platforms, because the list is the union of the desktop and phone lists and a grant for a command a target does not register reaches nothing there. read_opened_file carries the deny list every fs grant carries, because it reads a path as fs:allow-read-file does (opened_file.rs); grant_file_picture carries it too, for the opened file and the picture it names (file_pictures.rs). The backup_dest_* commands also refuse any window other than main in Rust (main_only in backup_dest.rs) as a second layer, and so do the plugin_files_* commands (main_only in plugin_files.rs), the own_storage_* commands (own_storage/commands.rs) and the opener and dialog commands that stand in for those plugins' grants (shell_gate.rs). While the prompt for a storage secret is open, every one of them waits until it closes (gate.rs). Pinned by a test, which also holds every command the web code invokes to a grant for the window that runs it.",
   "windows": [
     "main"
   ],
@@ -398,6 +398,12 @@
     "allow-fill-outbox-read",
     "allow-fill-outbox-remove",
     "allow-fill-open-os-settings",
+    "allow-fill-cxp-status",
+    "allow-fill-cxp-pending-import",
+    "allow-fill-cxp-consume-import",
+    "allow-fill-cxp-clear-pending",
+    "allow-fill-cxp-export",
+    "allow-fill-cxp-import",
     "allow-health-sync-status",
     "allow-health-sync-request-permissions",
     "allow-health-sync-read-days",

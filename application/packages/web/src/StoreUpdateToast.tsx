@@ -8,42 +8,26 @@ import { fetchPolicy } from './policySignature';
 import { openExternalAsync } from './openExternal';
 
 /**
- * Release-floor check for the STORE builds (Google Play, iOS App Store).
- *
- * The stores own ordinary updates (auto-update is their whole job), so unlike
- * the direct APK there is no "newer version available" manifest and no
- * optional toast: this channel is floor-only. The policy file carries just
- * `minVersion`, published from the tracked packages/desktop/update-policy.json
- * by publish-store-policy.sh AFTER the release is live in that store at 100%.
- * Below the floor the shared required toast renders (amber, no dismiss) and
- * versionFloor.ts pauses server writes; the action opens the store listing.
- *
- * Deliberately NOT set: updateAvailable.ts (the rail's Downloads dot links
- * the downloads page, which is a lie on a store install - same reason web
- * never sets it).
- *
- * Only a published `minVersion` changes the floor, and only from a policy
- * the release signed for this channel (policySignature.ts). An unreachable,
- * missing (404), malformed or unsigned policy keeps the floor already held, so
- * a CDN error never lifts a pause; a floor is lowered by publishing a lower one. With no
- * floor held yet, the first check runs at once and a failed one retries
- * within a minute, so a first launch is not left unguarded for a full poll.
- *
- * Spec: docs/internal/android-update-check.md (store builds)
+ * Release-floor check for the store builds, which own ordinary updates: this
+ * channel is floor-only. An unreachable, missing, malformed or unsigned policy
+ * keeps the floor already held, so a CDN error never lifts a pause.
  */
 const PLATFORM = detectPlatform();
 const IS_PLAY =
   PLATFORM === 'android' && import.meta.env.VITE_ANDROID_DIST !== 'direct';
 const IS_IOS = PLATFORM === 'ios';
+// updateAvailable.ts is never set here: the rail's Downloads dot links the
+// downloads page, which is wrong on a store install.
 const IS_STORE_BUILD = IS_PLAY || IS_IOS;
 
+// Published by publish-store-policy.sh only after the release is live in the
+// store at 100%; signed for this channel (policySignature.ts).
 const POLICY_URL = IS_IOS
   ? `${RELEASES_ORIGIN}/ios/update-policy.json`
   : `${RELEASES_ORIGIN}/play/update-policy.json`;
 
 // Store listing URLs. The https forms route straight into the store apps on
 // device (verified app links), so no market:// / itms-apps:// schemes needed.
-// Package id + Apple ID: docs/internal/mobile-release-status.md (app records).
 const STORE_URL = IS_IOS ? APP_STORE_URL : PLAY_STORE_URL;
 
 // Same cadence as AndroidUpdateToast: mobile OSes freeze webview timers in
@@ -99,6 +83,8 @@ export function StoreUpdateToast() {
       }
     }
 
+    // No floor held yet: the first check runs at once and a failed one retries
+    // within a minute, so a first launch is not unguarded for a full poll.
     const run = async (): Promise<void> => {
       const reported = await check();
       if (cancelled) return;

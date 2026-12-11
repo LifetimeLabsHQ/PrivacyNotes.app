@@ -644,6 +644,8 @@
     "appLockOff": "「鎖定應用程式」目前關閉 - 請到<tab>「鎖定」分頁</tab>開啟，讓開啟應用程式時顯示鎖定畫面。",
     "biometricWarningTitle": "停用生物辨識解鎖，才能真正發揮脅迫防護效果",
     "biometricWarningTitlePasscode": "停用生物辨識解鎖，才能真正發揮脅迫通行碼防護效果",
+    "biometricEnableTitle": "生物辨識解鎖會略過你的脅迫 PIN 碼",
+    "biometricEnableTitlePasscode": "生物辨識解鎖會略過你的脅迫通行碼",
     "biometricWarning": "開啟生物辨識解鎖時，他人只要將裝置對準你的臉或按壓你的手指就能解鎖 PrivacyNotes，根本不會進入輸入脅迫 PIN 碼的畫面。",
     "biometricWarningPasscode": "開啟生物辨識解鎖時，他人只要將裝置對準你的臉或按壓你的手指就能解鎖 PrivacyNotes，根本不會進入輸入脅迫通行碼的畫面。",
     "disableBiometrics": "停用生物辨識",

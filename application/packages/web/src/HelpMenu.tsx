@@ -28,11 +28,9 @@ export type LogoMenuActions = {
 };
 
 /**
- * Right-click menu on the sidebar logo (GitHub #1157): About, Copy version,
- * Changelog, Roadmap, PrivacyNotes.app; Resources (Brand kit, Themes, Downloads,
- * Help Center); and Community (Feedback, Rate). Keeps the browser's "Save image
- * as..." menu off the app mark while offering fast doors to brand and about
- * info without removing anything from the ? Help menu.
+ * Right-click menu on the sidebar logo. Keeps the browser's "Save image as..."
+ * menu off the app mark while offering fast doors to brand and about info
+ * without removing anything from the ? Help menu.
  */
 export function buildLogoMenuItems(
   t: TFunction<'shell'>,
@@ -43,7 +41,7 @@ export function buildLogoMenuItems(
   return [
     { type: 'header', label: t('notes:settings.groupBrand') },
     { label: t('notes:settings.aboutLabel'), icon: <Info />, onSelect: actions.onAbout },
-    { label: t('logoMenu.copyVersion'), icon: <Copy />, shortcut: `v${VERSION}`, onSelect: actions.onCopyVersion },
+    { label: t('logoMenu.copyVersion'), icon: <Copy />, detail: `v${VERSION}`, onSelect: actions.onCopyVersion },
     { label: t('common:updateToast.changelog'), icon: <Megaphone />, onSelect: () => openExternal(latestChangelogHref()) },
     { label: t('landing:header.roadmap'), icon: <MapTrifold />, onSelect: () => openExternal(siteHref('/roadmap')) },
     { label: 'PrivacyNotes.app', icon: <Globe />, onSelect: () => openExternal(marketingHomeHref()) },
@@ -54,14 +52,14 @@ export function buildLogoMenuItems(
     {
       label: updateVersion ? `${downloads} - ${t('common:updateToast.available')}` : downloads,
       icon: <Devices />,
-      shortcut: updateVersion ? `v${updateVersion}` : undefined,
+      detail: updateVersion ? `v${updateVersion}` : undefined,
       onSelect: actions.onDownloads,
     },
     { label: t('landing:about.windowHelp'), icon: <Question />, onSelect: () => openExternal(siteHref(helpPath(activeLocale()))) },
     { type: 'separator' },
     { type: 'header', label: t('logoMenu.community') },
     { label: t('tagsRail.feedback'), icon: <Chat />, onSelect: actions.onFeedback },
-    { label: t('tagsRail.rate'), icon: <Star />, onSelect: actions.onRate },
+    { label: t('landing:about.tabs.rating'), icon: <Star />, onSelect: actions.onRate },
   ];
 }
 
@@ -81,13 +79,9 @@ export type HelpMenuActions = {
 };
 
 /**
- * The Help icon in the footer and the menu behind it: Learn (help pages,
- * Ninja, Quick tasks, Quick events, keyboard shortcuts), Extras (import,
- * plugins, downloads, browser extension, CLI on desktop), and PrivacyNotes
- * (Rate, Feedback, changelog with the running version). Rows inside each group
+ * The Help icon in the footer and the menu behind it. Rows inside each group
  * run short to long so the version anchors the bottom of the menu. The update
  * dot sits on the icon, since Downloads is the row that leads to a newer build.
- * Spec: docs/internal/design/ui-patterns.md section 46
  */
 export function HelpMenuButton({
   onHotkeys,
@@ -137,16 +131,16 @@ export function HelpMenuButton({
       {
         label: updateVersion ? `${downloads} - ${t('common:updateToast.available')}` : downloads,
         icon: <Devices />,
-        shortcut: updateVersion ? `v${updateVersion}` : undefined,
+        detail: updateVersion ? `v${updateVersion}` : undefined,
         onSelect: onDownloads,
       },
       { label: t('apps.title'), icon: <PuzzlePiece />, onSelect: onExtension },
       ...(commandLineShown() ? [{ label: t('cli.title'), icon: <TerminalWindow />, onSelect: onCommandLine }] : []),
       { type: 'separator' },
       { type: 'header', label: t('notes:settings.groupBrand') },
-      { label: t('tagsRail.rate'), icon: <Star />, onSelect: onRate },
+      { label: t('landing:about.tabs.rating'), icon: <Star />, onSelect: onRate },
       { label: t('tagsRail.feedback'), icon: <Chat />, onSelect: onFeedback },
-      { label: t('common:updateToast.changelog'), icon: <Megaphone />, shortcut: `v${VERSION}`, onSelect: () => openExternal(latestChangelogHref()) },
+      { label: t('common:updateToast.changelog'), icon: <Megaphone />, detail: `v${VERSION}`, onSelect: () => openExternal(latestChangelogHref()) },
     ];
     setMenu({
       x: align === 'start' ? rect.left : rect.right,

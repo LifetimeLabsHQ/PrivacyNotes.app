@@ -24,13 +24,9 @@ export interface QuotaCheck {
 }
 
 /**
- * What an address book's photos will cost once the app sizes them down.
- * `bytes` is measured from a sample of the actual file, never taken from a
- * table: contact photo sizes vary by two orders of magnitude between an
- * OEM contacts app and an iPhone. `fits` is decided BEFORE anything is
- * written, so the contacts land and the photos are declined as one whole,
- * never half of them followed by a quota error.
- * Spec: docs/internal/specs/contacts-pillar.md (section 7.4)
+ * What an address book's photos cost once sized down. `bytes` is sampled from
+ * the file, not a table: photo sizes vary by two orders of magnitude. `fits`
+ * is decided BEFORE anything is written, so photos are declined as a whole.
  */
 export interface PhotoEstimate {
   count: number;

@@ -3,6 +3,7 @@ import { LoginPersona } from './LoginPersona';
 import { Button, ButtonRow, DashedAddButton, PinProtectToggle } from './ui';
 import { VaultFormActions } from './ui/VaultFormActions';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useIsSmallScreen } from './useIsMobile';
 import { useTranslation } from 'react-i18next';
 import { Calendar, Fingerprint, Globe, Lock, NotePencil, Paperclip, Scan, Shield, Tag, Trash, Upload, User } from './icons';
 import { hasPin } from './pin';
@@ -14,6 +15,8 @@ import { lazyModal } from './chunkLoad';
 import { groupTotpCode } from './TotpRing';
 import { domainFromUrlString } from './favicon';
 import { PasswordField } from './PasswordText';
+import { StrengthWord, usePasswordStrength } from './PasswordStrengthLine';
+import { PasswordHealth } from './PasswordHealth';
 import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
@@ -104,6 +107,7 @@ export function LoginForm({
 }: LoginFormProps) {
   const { t } = useTranslation('auth');
   const data = parseLoginBody(body);
+  const strength = usePasswordStrength(data.password, data.username, data.url);
   const { copy, copied } = useCopyToClipboard();
   // Never memoize this. Settings opens over a mounted form, so a PIN
   // can appear or vanish while the toggle below is on screen, and
@@ -304,6 +308,102 @@ export function LoginForm({
 
   const [personaQuestionSlot, setPersonaQuestionSlot] = useState<HTMLDivElement | null>(null);
 
+  const websitesLast = useIsSmallScreen();
+  const username = (
+    <div>
+      <FieldLabel icon={<User />}>{t('loginForm.usernameLabel')}</FieldLabel>
+      <div className="flex gap-1.5">
+        <input
+          type="text"
+          value={data.username}
+          onChange={(e) => updateBody({ username: e.target.value })}
+          placeholder="user@example.com"
+          disabled={locked}
+          autoComplete="off"
+          {...NO_TEXT_ASSIST}
+          className={fieldClass}
+        />
+        {!locked && (
+          <VaultFieldAction
+            kind="generate"
+            title={t('loginForm.generateUsername')}
+            onClick={() => setGeneratorTarget({ kind: 'username' })}
+          />
+        )}
+        <VaultFieldAction kind="copy"
+          onClick={() => copy(data.username, 'username')}
+          active={copied === 'username'}
+          title={t('loginForm.copyUsername')}
+        />
+      </div>
+    </div>
+  );
+  const website = (
+    <div>
+      <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
+      <div className="flex gap-1.5">
+        <input
+          ref={urlRef}
+          type="url"
+          value={data.url}
+          onChange={(e) => handleUrlChange(e.target.value)}
+          onBlur={handleUrlBlur}
+          placeholder="https://github.com"
+          disabled={locked}
+          autoComplete="off"
+          {...NO_TEXT_ASSIST}
+          className={fieldClass}
+        />
+        <VaultFieldAction kind="copy"
+          onClick={() => copy(data.url, 'url')}
+          active={copied === 'url'}
+          title={t('shell:contextMenu.copyBookmarkUrl')}
+        />
+      </div>
+      {urlHint && (
+        <p className="mt-1 text-meta text-warning">{urlHint}</p>
+      )}
+    </div>
+  );
+  const extraWebsites = (
+    <>
+      <div className="space-y-1.5">
+        {extras.extraUrls.map((url, i) => (
+          <div key={i} className="flex gap-1.5">
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
+              placeholder="https://"
+              disabled={locked}
+              autoComplete="off"
+              {...NO_TEXT_ASSIST}
+              aria-label={t('loginForm.websiteLabel')}
+              className={fieldClass}
+            />
+            <VaultFieldAction kind="copy" onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
+            {!locked && (
+              <HoverLabel label={t('loginForm.removeWebsite')} position="start">
+                <button type="button" onClick={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))} aria-label={t('loginForm.removeWebsite')} className={FIELD_BUTTON}>
+                  <Trash />
+                </button>
+              </HoverLabel>
+            )}
+          </div>
+        ))}
+      </div>
+      {!locked && (
+        <DashedAddButton
+          fullWidth
+          className="mt-2"
+          onClick={() => setUrls([...extras.extraUrls, ''])}
+        >
+          {t('shell:contacts.addWebsite')}
+        </DashedAddButton>
+      )}
+    </>
+  );
+
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
     <div className="flex-1 overflow-y-auto p-6">
@@ -315,66 +415,19 @@ export function LoginForm({
         </div>
         <div ref={setPersonaQuestionSlot} className="empty:hidden" />
 
-        {/* Username + Website paired on desktop, stacked on phones */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <FieldLabel icon={<User />}>{t('loginForm.usernameLabel')}</FieldLabel>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={data.username}
-                onChange={(e) => updateBody({ username: e.target.value })}
-                placeholder="user@example.com"
-                disabled={locked}
-                autoComplete="off"
-                {...NO_TEXT_ASSIST}
-                className={fieldClass}
-              />
-              {!locked && (
-                <VaultFieldAction
-                  kind="generate"
-                  title={t('loginForm.generateUsername')}
-                  onClick={() => setGeneratorTarget({ kind: 'username' })}
-                />
-              )}
-              <VaultFieldAction kind="copy"
-                onClick={() => copy(data.username, 'username')}
-                active={copied === 'username'}
-                title={t('loginForm.copyUsername')}
-              />
-            </div>
+        {/* Username + Website paired from sm up. Below sm the column has room
+            for one field a row, and the address follows the credentials there
+            (as in the item's view), so the row is Username alone (#1277). */}
+        {websitesLast ? username : (
+          <div className="grid grid-cols-2 gap-3">
+            {username}
+            {website}
           </div>
-
-          <div>
-            <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
-            <div className="flex gap-1.5">
-              <input
-                ref={urlRef}
-                type="url"
-                value={data.url}
-                onChange={(e) => handleUrlChange(e.target.value)}
-                onBlur={handleUrlBlur}
-                placeholder="https://github.com"
-                disabled={locked}
-                autoComplete="off"
-                {...NO_TEXT_ASSIST}
-                className={fieldClass}
-              />
-              <VaultFieldAction kind="copy"
-                onClick={() => copy(data.url, 'url')}
-                active={copied === 'url'}
-                title={t('shell:contextMenu.copyBookmarkUrl')}
-              />
-            </div>
-            {urlHint && (
-              <p className="mt-1 text-meta text-warning">{urlHint}</p>
-            )}
-          </div>
-        </div>
+        )}
 
         {/* Password with inline Reveal, Generate, Copy */}
         <div>
-          <FieldLabel icon={<Lock />}>{t('loginForm.passwordLabel')}</FieldLabel>
+          <FieldLabel icon={<Lock />} end={<StrengthWord strength={strength} />}>{t('loginForm.passwordLabel')}</FieldLabel>
           <div className="flex gap-1.5">
             <PasswordField
               value={data.password}
@@ -383,6 +436,7 @@ export function LoginForm({
               disabled={locked}
               placeholder={t('loginForm.passwordPlaceholder')}
               fieldClass={fieldClass}
+              strength={strength}
             />
             <VaultFieldAction kind="reveal" active={showPassword} title={showPassword ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setShowPassword(!showPassword)} />
             {!locked && (
@@ -422,43 +476,10 @@ export function LoginForm({
         </div>
 
         {/* Extra websites (shown when present) */}
-        {extras.extraUrls.length > 0 && (
+        {!websitesLast && extras.extraUrls.length > 0 && (
           <div>
             <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
-            <div className="space-y-1.5">
-              {extras.extraUrls.map((url, i) => (
-                <div key={i} className="flex gap-1.5">
-                  <input
-                    type="url"
-                    value={url}
-                    onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
-                    placeholder="https://"
-                    disabled={locked}
-                    autoComplete="off"
-                    {...NO_TEXT_ASSIST}
-                    aria-label={t('loginForm.websiteLabel')}
-                    className={fieldClass}
-                  />
-                  <VaultFieldAction kind="copy" onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
-                  {!locked && (
-                    <HoverLabel label={t('loginForm.removeWebsite')} position="start">
-                      <button type="button" onClick={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))} aria-label={t('loginForm.removeWebsite')} className={FIELD_BUTTON}>
-                        <Trash />
-                      </button>
-                    </HoverLabel>
-                  )}
-                </div>
-              ))}
-            </div>
-            {!locked && (
-              <DashedAddButton
-                fullWidth
-                className="mt-2"
-                onClick={() => setUrls([...extras.extraUrls, ''])}
-              >
-                {t('shell:contacts.addWebsite')}
-              </DashedAddButton>
-            )}
+            {extraWebsites}
           </div>
         )}
 
@@ -575,6 +596,13 @@ export function LoginForm({
           />
         )}
 
+        {websitesLast && (
+          <div>
+            {website}
+            {extras.extraUrls.length > 0 && <div className="mt-1.5">{extraWebsites}</div>}
+          </div>
+        )}
+
         {/* Custom fields - shown when open or populated */}
         {(showFields || extras.fields.length > 0) && (
           <div>
@@ -652,6 +680,9 @@ export function LoginForm({
         />
 
         <VaultFormActions locked={locked} isNew={isNew} saveError={saveError} onSave={onSave} onCancel={onCancel} />
+        {/* The view's Password strength section, under Save so the form keeps its
+            shape, and live while the password is typed. */}
+        <PasswordHealth password={data.password} username={data.username} url={data.url} revealed={showPassword} />
       </div>
     </div>
   );
@@ -661,7 +692,6 @@ export function LoginForm({
  * A login's site passkeys in the form: the site, the account and the day each
  * was added, and Remove behind a confirm. Never the key, never a copy button.
  * The app cannot make a site passkey; the line under the rows says who does.
- * Spec: docs/contrib/passkeys.md (section 5.2)
  */
 function SitePasskeyFields({ passkeys, locked, onRemove }: {
   passkeys: SitePasskey[];

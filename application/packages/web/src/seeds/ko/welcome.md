@@ -3,7 +3,7 @@ id: 1e1c
 title: PrivacyNotes에 오신 것을 환영해요
 ---
 
-![아침 빛 속에서 넓은 계곡 위를 떠가는 열기구들.](/onboarding/welcome.webp)
+![아침 빛 속에서 넓은 계곡 위를 떠가는 열기구들.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">여기는 당신만의 사적인 공간이에요</span></h1>
 

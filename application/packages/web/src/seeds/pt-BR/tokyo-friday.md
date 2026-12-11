@@ -3,9 +3,9 @@ id: 7f21
 title: "Sexta-feira: cheguei"
 ---
 
-Cheguei ao meio-dia com três horas de sono.
+![Um beco estreito de Tóquio à noite, com lanternas de papel vermelhas penduradas.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Um beco estreito de Tóquio à noite, com lanternas de papel vermelhas penduradas.](/onboarding/tokyo-night.webp)
+Cheguei ao meio-dia com três horas de sono.
 
 O trem para a cidade foi a primeira coisa que me surpreendeu. Ninguém falava. Chegou no segundo exato. Na plataforma tinha uma máquina vendendo café quente em lata.
 

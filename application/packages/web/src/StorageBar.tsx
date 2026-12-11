@@ -5,7 +5,7 @@ import { HoverLabel } from './HoverLabel';
 import { formatBytes } from './formatBytes';
 import { QuotaRing, Ring, usedPct } from './QuotaRing';
 import { ListFoldRow, deviceFold } from './ListFoldRow';
-import { Badge } from './ui';
+import { Badge, Spinner } from './ui/feedback';
 
 /** formatBytes with the pointless trailing ".0" or ".00" trimmed ("500.0 MB"
  *  → "500 MB", "1.00 GB" → "1 GB") - this line has to fit a narrow list
@@ -26,14 +26,9 @@ type Props = {
 };
 
 /**
- * The storage gauge of the Trash and Files panes: the Settings ring
- * (`QuotaRing`, small) with the used and the total beside it; a click on it
- * opens Settings > Storage, which also explains when deleted files stop
- * counting. A small recount tool sits on its label line. The
- * refresh reuses the Markdown rescan button's two-animation contract
- * (half-turn on hover, continuous spin while running, held one full rotation
- * so a fast refresh still visibly runs - see MarkdownListPane's handleRescan).
- * Spec: docs/internal/design/ui-patterns.md section 204
+ * The storage gauge of Trash and Files: a small `QuotaRing`; a click opens
+ * Settings > Storage. The recount tool reuses MarkdownListPane's handleRescan
+ * spin, held one full rotation so a fast refresh still visibly runs.
  */
 export function StorageBar({ label, usedBytes, maxBytes, onRefresh, onOpen }: Props) {
   const { t } = useTranslation('common');
@@ -66,7 +61,7 @@ export function StorageBar({ label, usedBytes, maxBytes, onRefresh, onOpen }: Pr
       {label}
       <HoverLabel label={t('storageBar.refresh')} position="below-start" className="flex">
         <button type="button" onClick={() => void handleRefresh()} disabled={busy} aria-label={t('storageBar.refresh')} className={tool}>
-          <ArrowsClockwise className={busy ? 'animate-spin' : 'transition-transform duration-300 group-hover/tool:rotate-180'} />
+          {busy ? <Spinner size={14} /> : <ArrowsClockwise className="transition-transform duration-300 group-hover/tool:rotate-180" />}
         </button>
       </HoverLabel>
     </span>
@@ -98,11 +93,9 @@ export function StorageBar({ label, usedBytes, maxBytes, onRefresh, onOpen }: Pr
 const storageFold = deviceFold('storageOpen');
 
 /**
- * The storage of the Files pane behind one row, so the list starts with files:
- * folded, the row says the used and the total beside a small ring (amber over
- * 80%, as the gauge); a click opens the gauge and what stands under it in
- * place. Trash keeps its gauge open: it is there to say what emptying frees.
- * Spec: docs/internal/design/ui-patterns.md section 204
+ * The Files pane's storage behind one row, so the list starts with files:
+ * folded, a small ring with used and total (amber over 80%); a click opens
+ * the gauge in place. Trash keeps it open: it says what emptying frees.
  */
 export function StorageFold({ label, usedBytes, maxBytes, children }: {
   label: string;

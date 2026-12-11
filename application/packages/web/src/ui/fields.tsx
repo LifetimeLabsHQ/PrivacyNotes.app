@@ -72,7 +72,6 @@ export function Select({ size = 'md', className = '', children, ...rest }: Omit<
  * @catalog HotkeyField
  * use: a key the person picks by pressing it (the Ninja hotkey). Every modifier cap is always drawn, bright when it is part of the key and dim when not, so the field says what is held and what is not; focus the field and press the key. `read` turns a press into a key or null, and a null calls `onInvalid`. Escape leaves the field.
  * never: a button that opens a dialog to record a key; a text input for a key.
- * Spec: docs/internal/design/patterns/171-180.md section 171
  */
 export function HotkeyField({ value, os, read, onChange, onInvalid, onFocusChange, label }: {
   value: KeyBinding | null;

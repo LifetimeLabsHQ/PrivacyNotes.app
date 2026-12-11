@@ -11,7 +11,7 @@ import {
 } from './engine';
 
 export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, rect, opts, rowWidth, light, accent, vibrant } = ctx;
+  const { x, y, rect, opts, rowWidth, light } = ctx;
 
   if (id === 'explosion') {
     shakeElement(opts.rowEl);

@@ -10,11 +10,10 @@ import { sessionTokenOf } from '../../sessionToken';
 import { FEED_ERROR, SubscribedFeeds, useFeedSubscribe, type FeedsControl } from '../../calendarFeedUI';
 
 /** The Webcal form: a calendar address, either downloaded once and handed
- *  to the calendar import as a file, or subscribed to (#619): kept in the
+ *  to the calendar import as a file, or subscribed to: kept in the
  *  synced settings and shown read-only in the calendars, downloaded again by
  *  each device. Under the field, the subscribed calendars with Remove. The
- *  address is never shown back in a message.
- *  Spec: docs/internal/issues/0548.md (Spec, design A), docs/internal/specs/calendar-pillar-spec.md (section 14) */
+ *  address is never shown back in a message. */
 export function CalendarFeedForm({ onFile, feeds }: { onFile: (file: File) => void; feeds?: FeedsControl }) {
   const { t } = useTranslation('importExport');
   const { supabase } = useAuth();

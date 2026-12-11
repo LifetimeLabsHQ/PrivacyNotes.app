@@ -166,7 +166,7 @@
   "quickSwitcher": {
     "label": "Ninja : trouve un élément ou un paramètre, ajoute n'importe quoi, lance une commande",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja à ton service : un titre, + pour ajouter, > pour les commandes",
+    "placeholder": "Demande au Ninja : rechercher, + ajouter, > exécuter",
     "placeholderCompact": "Rechercher, + ajouter, > commandes",
     "recent": "Récents",
     "empty": "Aucun élément ni paramètre avec ce nom",
@@ -198,6 +198,7 @@
     "goToFolder": "Aller à un dossier",
     "searchHelp": "Rechercher dans l'aide",
     "searchHelpFor": "Rechercher « {{query}} » dans l'aide",
+    "searchWebFor": "Rechercher « {{query}} » sur le web",
     "openHelpCenter": "Ouvrir le centre d'aide",
     "createTag": "Créer l'étiquette #{{name}}",
     "createFolder": "Créer le dossier « {{name}} »",

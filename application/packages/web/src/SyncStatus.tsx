@@ -16,6 +16,7 @@ import { usePushFailures, usePushHalt } from './pushFailures';
 import { pullStanding, useSyncLog } from './syncLog';
 import { notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
 import { readSyncFaults } from './syncFaults';
+import { Spinner } from './ui';
 
 /** Phosphor bold `ArrowsClockwise` path (256x256 viewBox), shared across the
  *  sync ring states so every footer status icon shares one round silhouette
@@ -145,7 +146,7 @@ interface SyncStatusProps {
   ready?: boolean;
   /**
    * The account whose files may be in its own storage, and the tab to open
-   * for it (docs/contrib/own-storage.md, fig 8): when the device cannot reach
+   * for it: when the device cannot reach
    * that storage, the status says why and a click opens Settings > Storage >
    * Your own storage instead of ID & Sync. A developer build only.
    */
@@ -177,7 +178,6 @@ interface SyncStatusProps {
  * wait for Wi-Fi. Database: storage full. Arrow circle down: an update is
  * required. Circular arrows with a bottom-right cutout danger `x` badge: the demo
  * saves nothing. The counts live in ID & Sync, one click away.
- * Spec: docs/internal/design/ui-patterns.md section 205
  */
 export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tipHostClassName, ready = true, ownStorage }: SyncStatusProps) {
   const { t } = useTranslation('settings');
@@ -261,7 +261,7 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
       }
     : syncing
       ? {
-          body: <ArrowsClockwise size={size} className="text-pn-muted opacity-60 motion-safe:animate-spin [animation-duration:2s]" />,
+          body: <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />,
           tip: t('syncStatus.syncing'),
           aria: t('syncStatus.syncingAria'),
         }
@@ -280,7 +280,7 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
               ? t('syncStatus.haltedAria', { count: halt.unreached })
               : t('syncStatus.notBackedUpAria', { count: failures.size }),
           }
-      : standing !== 'ok'
+      : standing !== 'ok' && !(own && ownNotes)
         ? {
             // No pass on this device has finished a clean pull, or the
             // newest one could not read the server. The check would claim
@@ -356,7 +356,7 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
           }
       : pendingUploads.count > 0
         ? {
-            body: <ArrowsClockwise size={size} className="text-pn-muted opacity-60 motion-safe:animate-spin [animation-duration:2s]" />,
+            body: <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />,
             tip: t('syncStatus.uploading'),
             aria: t('syncStatus.pendingBlobs', { count: pendingUploads.count }),
           }

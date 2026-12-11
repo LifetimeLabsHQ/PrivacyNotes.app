@@ -38,9 +38,7 @@ export function deviceFold(name: string): { useOpen: () => boolean; set: (on: bo
 /**
  * One line that folds what a list pane keeps above its items (the cards of
  * today, the storage gauge), drawn like a list group header. Folded, its end
- * holds what the hidden part would say; a click opens that part in place and
- * the row stays as its header.
- * Spec: docs/internal/design/ui-patterns.md section 220
+ * holds what the hidden part would say; a click opens it in place.
  */
 export function ListFoldRow({ label, open, onToggle, grid, bar = false, as: Tag = 'li', summary = 'end', children }: {
   label: string;

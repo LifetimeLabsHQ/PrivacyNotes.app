@@ -1,17 +1,8 @@
-//! Open at login (Settings > System). auto-launch writes the entry each
-//! system reads at sign-in: a LaunchAgent on macOS, the Run key on Windows, an
-//! autostart .desktop file on Linux (the AppImage's own path). It is called
-//! directly rather than through tauri-plugin-autostart, which leaves the
-//! LaunchAgent's AssociatedBundleIdentifiers empty: macOS then lists the entry
-//! in Login Items as a bare "privacynotes" executable, not as PrivacyNotes
-//! with its icon.
-//! The entry starts the app with `--autostart`. Such a start shows no window
-//! until the web view says how (`finish_login_start`): with Start minimized
-//! on, it stays in the tray when Keep running in the tray is on, and opens
-//! minimized when it is off; otherwise the window shows as on any start. A web
-//! view that never says shows the window after 5 s (the timer in `lib.rs`,
-//! `setup`). The rule for all of it is `decide` in `tray.rs`.
-//! Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
+//! Open at login (Settings > System). auto-launch writes the entry each system
+//! reads at sign-in. It is called directly because tauri-plugin-autostart leaves
+//! the LaunchAgent's AssociatedBundleIdentifiers empty, so macOS lists a bare
+//! "privacynotes" executable in Login Items. `--autostart` shows no window until
+//! the web view says how (`finish_login_start`); `decide` in `tray.rs` is the rule.
 
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
 #[cfg(target_os = "linux")]

@@ -4,7 +4,6 @@
 // reads these for the manifest's __MSG_*__ fields only; the popup and the
 // menus read the catalogs through i18next. A locale without the catalog is skipped, so English alone builds.
 // The locale list is SUPPORTED_LOCALES in packages/web/src/i18n.ts.
-// Spec: docs/internal/plans/browser-extension-build.md (section 5, strings)
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

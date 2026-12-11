@@ -1,13 +1,10 @@
 /**
  * Pure Canvas ('canvas') JSON document codec, presets, sanitizer, search text
- * extractor, and Markdown exporter. Zero React and zero `@xyflow/react`
- * imports so list rows, search, export, and tests read canvas items without
- * pulling xyflow onto the boot path.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 1.2)
+ * extractor, and Markdown exporter. No React or `@xyflow/react` imports, so
+ * list rows, search and export skip xyflow on the boot path.
  */
 import { isRecord } from '../isRecord';
-import { isLookColor, LOOK_COLORS, type LookColor } from '../itemStyles';
+import { isLookColor, type LookColor } from '../itemStyles';
 import { wholeNoteLink } from '../noteLinks';
 import { HEX_COLOR_RE } from '../doodle/doodleFormat';
 
@@ -75,7 +72,7 @@ const CANVAS_NODE_TYPES: ReadonlySet<string> = new Set<CanvasNodeType>([
 const EDGE_CURVES: ReadonlySet<string> = new Set<CanvasEdgeCurve>(['bezier', 'step', 'straight']);
 const BG_STYLES: ReadonlySet<string> = new Set<CanvasBgStyle>(['dots', 'lines', 'cross', 'none']);
 
-/** Legacy v0.949.0 canvas accent/sticky names mapped onto the canonical 12-color app palette. */
+/** Legacy canvas accent/sticky names mapped onto the canonical 12-color app palette. */
 const LEGACY_COLOR_ALIASES: Readonly<Record<string, LookColor>> = {
   amber: 'yellow',
   rose: 'pink',

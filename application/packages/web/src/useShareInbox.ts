@@ -1,21 +1,7 @@
 /**
- * Items other apps shared into the phone app, taken once the app can act.
- *
- * The system share sheet hands an item to a separate process (the iOS share
- * extension), which drops it into an inbox folder and never sees a key. This
- * hook drains that inbox from inside the authenticated shell: NotesView only
- * mounts after sign-in and after the app lock, so nothing is saved before the
- * user has proved who they are, and each item is encrypted like any other the
- * moment it becomes one. It drains on mount, whenever the app comes back to
- * the front (how a user returns from the iOS share sheet), and on the
- * `pn-share-inbox` event Android's activity fires once a share is copied.
- *
- * Each shared item carries a validated target chosen in the unified share
- * sheet (Bookmark, Clip page, Note, Task, Today's journal, or Files) plus
- * optional organization metadata (Task list, Folder, Tags). An item leaves
- * the inbox only once it is saved; one that fails stays for the next drain and
- * does not hold up the items after it.
- * Spec: docs/internal/specs/share-into-app.md
+ * Items other apps shared in, drained from the inbox the share extension (a
+ * separate process, no key) fills. Runs only in the unlocked shell, so
+ * nothing is saved before sign-in; a failed item stays for the next drain.
  */
 import { useEffect, useRef } from 'react';
 import { detectPlatform } from './devices';
@@ -336,7 +322,7 @@ export interface ShareHandlers {
   addTask?: (input: { url?: string; title?: string; text?: string; taskListId?: string }) => Promise<string | null>;
   /** Appends text/link to today's journal entry (creating it when missing). */
   addJournal?: (input: { url?: string; title?: string; text?: string; tags?: string[] }) => Promise<string | null>;
-  /** Saves shared photo(s) as an encrypted note with inline images (#870). */
+  /** Saves shared photo(s) as an encrypted note with inline images. */
   addPhotoNote: (
     title: string,
     text: string,

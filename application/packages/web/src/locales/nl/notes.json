@@ -92,7 +92,7 @@
     "event": "Afspraak"
   },
   "vaultFilter": {
-    "label": "Kluis filteren op type",
+    "label": "Kluisitems filteren op type",
     "all": "Alles",
     "logins": "Logins",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Persona's",
     "identities": "Identiteiten",
     "keys": "Sleutels",
-    "wifi": "Wifinetwerken"
+    "wifi": "Wifinetwerken",
+    "weak": "Zwakke wachtwoorden",
+    "leaked": "Gelekte wachtwoorden",
+    "reused": "Hergebruikte wachtwoorden"
   },
   "journal": {
     "newEntry": "Nieuwe dagboeknotitie"
@@ -124,7 +127,9 @@
     "placeholderVault": "Kluis doorzoeken…",
     "placeholderNotes": "Notities zoeken…",
     "placeholderEvents": "Afspraken zoeken…",
-    "placeholderDrawings": "Canvas doorzoeken…"
+    "placeholderDrawings": "Canvas doorzoeken…",
+    "resultCount_other": "{{formatted}} resultaten",
+    "resultCount_one": "{{formatted}} resultaat"
   },
   "selection": {
     "countOf": "{{selected}} van {{total}} geselecteerd",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Gem. snelheid",
     "statMax": "Max {{value}}",
     "statAscentDescent": "Stijging / daling",
+    "statHeartRate": "Hartslag",
     "statPower": "Vermogen",
     "statPowerCadence": "Vermogen · Cadans",
     "statCadence": "Cadans",

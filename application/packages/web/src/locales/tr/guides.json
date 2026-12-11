@@ -33,7 +33,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanlar da birlikte gelir. Bir kart kart olur, güvenli bir not ya da bir kimlik not olur. Etiketler etiket olarak kalır, iç içe olanlar da, favoriler sabitlenmiş olarak gelir ve arşivlenmiş kayıtlar arşive gider. Ekli dosyalar geride kalır: onları 1Password'den kaydedip buraya ekleyin.",
+            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanlar da birlikte gelir. Bir kart kart olur, bir kimlik kimlik olur, bir kablosuz yönlendirici de Wi-Fi ağı olur. Güvenli bir not ya da pasaport gibi başka herhangi bir kayıt not olur. Etiketler etiket olarak kalır, iç içe olanlar da; favoriler sabitlenmiş olarak gelir ve arşivlenmiş kayıtlar arşive gider. Ekli dosyalar geride kalır: onları 1Password'den kaydedip buraya ekleyin.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Bitwarden kasanızı dışa aktarın",
       "metaTitle": "Bitwarden kasasını dışa aktarma - PrivacyNotes",
-      "lead": "Bitwarden bütün kasanızı tek bir şifrelenmemiş .json dosyası ya da eklerinizi içeren bir .zip olarak dışa aktarır, PrivacyNotes da her kaydı olması gereken yere yerleştirir: giriş bilgileri, kartlar, SSH anahtarları ve güvenli notlar.",
+      "lead": "Bitwarden bütün kasanızı tek bir şifrelenmemiş .json dosyası ya da eklerinizi içeren bir .zip olarak dışa aktarır, PrivacyNotes da her kaydı olması gereken yere yerleştirir: giriş bilgileri, kartlar, kimlikler, SSH anahtarları ve güvenli notlar.",
       "sections": [
         {
           "h": "Kasanızı Bitwarden'dan dışa aktarın",
@@ -330,8 +330,8 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Giriş bilgileri [Kasa'daki giriş kayıtlarına](/tr/help/vault) (site simgeleriyle birlikte), kartlar kart kayıtlarına, SSH anahtarları SSH anahtarı kayıtlarına dönüşür; güvenli notlar ve kimlikler ise okunabilir not olarak gelir. Bitwarden klasörleri etiketlere eşlenir, favoriler de yıldızlı gelir. Kimlik doğrulama anahtarları (TOTP) da birlikte gelir, böylece [2FA kodlarınız çalışmaya devam eder](/tr/help/vault-totp); Bitwarden'a kaydettiğiniz geçiş anahtarları da gelir. Bir .zip'ten içe aktarıldığında her ek kendi öğesine yerleşir.",
-            "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar, bu yüzden içe aktarın, her şeyin geldiğini doğrulayın, sonra dosyayı düzgünce silin. PrivacyNotes içinde her şey yeniden şifrelenir, hem cihazınızda hem de sunucuya giderken."
+            "Giriş bilgileri [Kasa giriş kayıtları](/tr/help/vault) (site simgeleriyle birlikte), kartlar kart kayıtları, kimlikler kimlik kayıtları, SSH anahtarları SSH anahtarı kayıtları olur; güvenli notlar ise okunabilir not olarak gelir. Bitwarden klasörleri etiketlere eşlenir, favoriler de yıldızlı gelir. Kimlik doğrulayıcı anahtarları (TOTP) da birlikte gelir, böylece [2FA kodlarınız çalışmaya devam eder](/tr/help/vault-totp); Bitwarden'a kaydettiğiniz geçiş anahtarları da. Bir .zip'ten içe aktarıldığında her ek kendi öğesine yerleşir.",
+            "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar, bu yüzden içe aktarın, her şeyin geldiğini doğrulayın, sonra dosyayı düzgünce silin. PrivacyNotes içinde her şey yine şifrelidir, hem cihazınızda hem de sunucuya giderken."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanlar da birlikte gelir. Bir kart kart olur, güvenli bir not ya da bir kimlik not olur. Klasörler etiket olur, iç içe olanlar da, favoriler sabitlenmiş olarak gelir ve arşivlenmiş kayıtlar arşive gider. Enpass çöp kutusundaki kayıtlar ve ekli dosyalar geride kalır.",
+            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanlar da birlikte gelir. Bir kart kart olur, bir kimlik kimlik olur, güvenli bir not ya da başka herhangi bir kayıt not olur. Klasörler etiket olur, iç içe olanlar da; favoriler sabitlenmiş olarak gelir ve arşivlenmiş kayıtlar arşive gider. Enpass çöp kutusundaki kayıtlar ve ekli dosyalar geride kalır.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "İşiniz bitince dışa aktarılan dosyayı silin: o dosya parolalarınızın düz metin hali",
           "p": [
-            "Dışa aktarılan .csv dosyasında hiçbir şey şifreli değildir; bir .zip içinde gelse de gelmese de. Onu açan herkes kaydettiğiniz her parolayı okur, bu yüzden dosyayı kendi bilgisayarınızda tutun, içe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin ve çöp kutusunu boşaltın. PrivacyNotes içinde her şey yeniden şifrelenir, hem cihazınızda hem de sunucuya giderken."
+            "Dışa aktarılan .csv dosyasında hiçbir şey şifreli değildir; bir .zip içinde gelse de gelmese de. Onu açan herkes kaydettiğiniz her parolayı okur, bu yüzden dosyayı kendi bilgisayarınızda tutun, içe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin ve çöp kutusunu boşaltın. PrivacyNotes içinde giriş bilgileriniz cihazınızda şifrelidir."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "LastPass kasanızı dışa aktarın",
       "metaTitle": "LastPass kasası nasıl dışa aktarılır - PrivacyNotes",
-      "lead": "LastPass kasanızı tek bir .csv dosyası olarak dışa aktarır, PrivacyNotes da parolalarını giriş bilgilerine, güvenli notlarını notlara ya da kartlara dönüştürür.",
+      "lead": "LastPass kasanızı tek bir .csv dosyası olarak dışa aktarır, PrivacyNotes da parolalarını giriş bilgilerine, güvenli notlarını notlara, kartlara ya da Wi-Fi ağlarına dönüştürür.",
       "sections": [
         {
           "h": "LastPass'ten dışa aktarın",
@@ -1202,7 +1202,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her parola, 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Güvenli bir not, not olur; ödeme kartı notu ise kart olur. Klasörler, iç içe olanlar da dahil, etiket olur; favoriler sabitlenmiş olarak gelir. Dosyada tarih yoktur, bu yüzden her kayıt içe aktardığınız günün tarihini alır.",
+            "Her parola, 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Güvenli bir not not olur, bir ödeme kartı notu kart olur, bir Wi-Fi parolası notu da Wi-Fi ağı olur. Klasörler, iç içe olanlar da dahil, etiket olur; favoriler sabitlenmiş olarak gelir. Dosyada tarih yoktur, bu yüzden her kayıt içe aktardığınız günün tarihini alır.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "mSecure kasanızı dışa aktarın",
       "metaTitle": "mSecure kasası nasıl dışa aktarılır - PrivacyNotes",
-      "lead": "mSecure kayıtlarınızı masaüstü uygulamasından tek bir .csv dosyası olarak dışa aktarır, PrivacyNotes da bunları özel alanları dahil Kasa giriş bilgilerine, kartlara ve notlara dönüştürür.",
+      "lead": "mSecure kayıtlarınızı masaüstü uygulamasından tek bir .csv dosyası olarak dışa aktarır, PrivacyNotes da bunları özel alanları dahil Kasa giriş bilgilerine, kartlara, kimliklere, Wi-Fi ağlarına ve notlara dönüştürür.",
       "sections": [
         {
           "h": "mSecure'dan dışa aktarın",
@@ -1227,7 +1227,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanları da adlarıyla birlikte gelir. PIN ya da kurtarma kodu gibi gizli bir alan gizli kalır. Bir kart, kart olur. Güvenli bir not, not olur; kimlik ya da banka hesabı gibi diğer kayıt türleri de alanlarını listeleyen ve kayıt türüyle etiketlenen notlar olur. Etiketleriniz etiket olarak kalır. Dosyada tarih ya da favori yoktur, bu yüzden her öğe içe aktardığınız günün tarihini alır.",
+            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanları da adlarıyla birlikte gelir. PIN ya da kurtarma kodu gibi gizli bir alan gizli kalır. Bir kart kart olur, bir kimlik kimlik olur, bir Wi-Fi ya da yönlendirici kaydı da Wi-Fi ağı olur. Güvenli bir not not olur; banka hesabı gibi diğer kayıt türleri de alanlarını listeleyen ve kayıt türüyle etiketlenen notlar olur. Etiketleriniz etiket olarak kalır. Dosyada tarih ya da favori yoktur, bu yüzden her öğe içe aktardığınız günün tarihini alır.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her parola, ek web siteleri ve özel alanlarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, gizli bir alan gizli kalır. Notlar not, kartlar kart olarak gelir; kişisel bilgiler ise her ayrıntısı kendi satırında olan bir not olur. Her kaydın klasörü bir etiket olur. Dosya yalnızca kaydın içinde durduğu klasörü belirtir, üstündeki klasörleri değil.",
+            "Her parola, ek web siteleri ve özel alanlarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, gizli bir alan gizli kalır. Notlar not, kartlar kart olarak gelir; kişisel bilgiler ise bir kimlik olur. Her kaydın klasörü bir etiket olur. Dosya yalnızca kaydın içinde durduğu klasörü belirtir, üstündeki klasörleri değil.",
             "Ücretsiz planda NordPass 2FA anahtarı tutmaz, bu yüzden dosyada hiç yoktur. Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "PGP ile şifreli olanı değil, ZIP'i seçin",
           "p": [
-            "PGP ile şifrelenmiş dosya parola ifadenizle kilitlidir, bu yüzden PrivacyNotes onu okuyamaz ve içe aktarma bunu söyler. .csv de işe yarar, ama özel alanları yoktur."
+            "PGP ile şifrelenmiş dosya parola ifadenizle kilitlidir, bu yüzden PrivacyNotes onu okuyamaz ve içe aktarma bunu söyler. .csv de işe yarar, ama özel alanları ve geçiş anahtarları yoktur."
           ]
         },
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her giriş bilgisi, ek web siteleri, özel alanları ve tarihleriyle birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur. 2FA anahtarı da gelir, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Bir kaydın hem e-postası hem kullanıcı adı varsa giriş bilgisini kullanıcı adı doldurur, e-posta ise bir alan olur. Notlar not, kartlar kart olarak gelir; kimlikler her ayrıntısı kendi satırında olan notlar olur. Her hide-my-email takma adı, adresiyle birlikte bir not olur; böylece hangi adresi hangi siteye verdiğinizin listesi sizde kalır. Proton, Proton hesabınız açık olduğu sürece e-postaları iletmeye devam eder. Birden fazla kasa varsa her kasa bir etiket olur. Çöp kutusundaki kayıtlar geride kalır.",
+            "Her giriş bilgisi, ek web siteleri, özel alanları ve tarihleriyle birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur. 2FA anahtarı da gelir, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); Proton Pass'e kaydettiğiniz geçiş anahtarları da. Bir kaydın hem e-postası hem kullanıcı adı varsa giriş bilgisini kullanıcı adı doldurur, e-posta ise bir alan olur. Notlar not, kartlar kart, kimlikler kimlik, SSH anahtarları SSH anahtarı, Wi-Fi ağları da Wi-Fi ağı olarak gelir. Her hide-my-email takma adı, adresiyle birlikte bir not olur; böylece hangi adresi hangi siteye verdiğinizin listesi sizde kalır. Proton, Proton hesabınız açık olduğu sürece e-postaları iletmeye devam eder. Birden fazla kasa varsa her kasa bir etiket olur. Çöp kutusundaki kayıtlar geride kalır.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Neler nereye iniyor",
           "p": [
-            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Güvenli bir not not olur, bir ödeme kartı da kart olur. Kimlikler ve kişisel bilgiler ayrıntılarıyla birlikte not olur. Kategoriler etiket olur, iç içe olanlar da. Dashlane giriş bilgisi başına tek web sitesi tutar, bu yüzden ikinci bir web sitesi dosyada yoktur.",
+            "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Güvenli bir not not olur, bir ödeme kartı da kart olur. Kişisel bilgilerinizdeki bir ad kimlik olur; kimlik belgeleri ve adres gibi diğer kişisel bilgiler ayrıntılarıyla birlikte not olur. Kategoriler etiket olur, iç içe olanlar da. Dashlane giriş bilgisi başına tek web sitesi tutar, bu yüzden ikinci bir web sitesi dosyada yoktur.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
           ]
         }

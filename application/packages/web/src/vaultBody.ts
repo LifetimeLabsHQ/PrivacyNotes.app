@@ -26,7 +26,6 @@ const NOTES_FIELD_TYPES = new Set(['contact', 'link', 'login', 'card', 'ssh-key'
  * The freeform notes of a contact, bookmark, login, card or SSH key, or '' for
  * any other item. A note-link typed there joins the Connections of the note it
  * names, so a contact or bookmark can link to a note.
- * Spec: docs/internal/issues/0852.md (more connections)
  */
 export function formNotesText(note: { type?: string; body: string }): string {
   if (!NOTES_FIELD_TYPES.has(note.type ?? '')) return '';
@@ -97,7 +96,6 @@ const credentialIdOf = (entry: unknown): string | null => {
  * still removes, and one another device removed meanwhile does not come back
  * from the draft, which still holds what the form opened on. An entry with no
  * credential id is a newer version's shape and stays as stored.
- * Spec: docs/contrib/passkeys.md (section 5.1, Merge; P25), code review finding 14
  */
 function mergePasskeys(base: unknown, draft: unknown, current: unknown): unknown[] {
   const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -133,7 +131,6 @@ export type VaultFile = { uuid: string; name: string; size: string; mime: string
  * link form is what blob GC, the orphan reconcile, the Files pillar and the
  * full backup and its restore already find in a body as text, so a vault
  * file needs nothing of its own there. A malformed entry is skipped.
- * Spec: docs/internal/issues/0563.md
  */
 export function vaultFiles(body: string): VaultFile[] {
   const list = storedVaultKeys(body).files;

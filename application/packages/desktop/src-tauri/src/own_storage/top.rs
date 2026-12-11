@@ -1,12 +1,9 @@
-//! What a restore learns of a storage's top level (own-storage.md, S6 and
-//! 8.10): the names of the folders that can be an account's (64 lowercase hex
-//! characters), and where the listing goes on. Nothing else of the answer
-//! reaches the web view: a bucket or a WebDAV folder may hold other things of
-//! the person's, and a restore has no need for their names.
-//!
-//! The answers are read with a small scanner, not an XML parser: whatever it
-//! makes of an answer, only a name of the account shape and a token of the
-//! token shape leave this module.
+//! What a restore learns of a storage's top level (own-storage.md, S6 and 8.10):
+//! the names of folders that can be an account's (64 lowercase hex characters),
+//! and where the listing goes on. Nothing else of the answer reaches the web
+//! view: a bucket may hold other things of the person's. The answer is read with
+//! a small scanner, not an XML parser, so whatever it makes of one, only a name
+//! of the account shape and a token of the token shape leave this module.
 
 use std::collections::BTreeSet;
 

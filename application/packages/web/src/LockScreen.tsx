@@ -1,30 +1,7 @@
 /**
- * Full-app lock screen.
- *
- * Shown when `appLockEnabled` is true and the session has timed out, and on
- * any start where a PIN wrap or a fingerprint is the only way back into the
- * session because no phrase is at rest, whatever the flag says (App.tsx).
- * Supports biometric unlock (WebAuthn PRF) and PIN unlock, with
- * full phrase re-entry as last resort. It also shows after the Lock app
- * button, with the app lock off too: a device with a PIN and no wrap then
- * gets a PIN door that checks the hash while the session is live
- * (`onPinVerified`, GitHub #594).
- *
- * The PIN field is the one the wrap was made with: four boxes for a PIN, one
- * field for a passcode. It reads the wrap's own salt, never the cached hash,
- * because the two can come from different writes and the wrap is what this
- * screen opens. Spec: docs/internal/plans/app-lock-passcode.md (section 4.2)
- *
- * The phrase opens two different doors, so the screen asks which one. Plain
- * re-entry unlocks and leaves the PIN alone, for somebody who simply
- * prefers typing the words. "Forgot your PIN?" unlocks and clears the PIN,
- * which is the only route out of one nobody remembers - the hash is synced,
- * so signing out and back in restores it.
- * Spec: docs/internal/specs/pin-recovery.md
- *
- * The lock screen unwraps the phrase from an encrypted blob and
- * passes it back to the parent via `onUnlock(phrase)`. No note
- * content is visible behind it.
+ * Full-app lock screen (timeout, wrap-only starts, Lock app). The PIN field
+ * reads the wrap's own salt, never the cached hash: the wrap is what this
+ * screen opens.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -76,11 +53,9 @@ type Props = {
    *  check that has to precede that removal lives with the session. */
   onUnlock: (phrase: string, recover?: boolean) => Promise<boolean>;
   /**
-   * The post-unlock sign-in, driven by App.tsx: 'busy' while
-   * signInWithPhrase runs, 'error' when it failed on a transient
-   * (offline, rate limit). The shell stays up with a status line and a
-   * retry, so a failed sign-in never silently lands the user on the
-   * signed-out landing page.
+   * The post-unlock sign-in, driven by App.tsx: 'busy' while signInWithPhrase
+   * runs, 'error' when it failed on a transient (offline, rate limit). The
+   * shell stays up with a retry, so a failure never lands on the landing page.
    */
   signInState?: 'idle' | 'busy' | 'error';
   onRetrySignIn?: () => void;
@@ -99,10 +74,8 @@ type Props = {
   onPinVerified?: () => void;
   /**
    * A phrase change this device sent and did not finish: under an armed lock
-   * the new phrase is only inside its new PIN wrap. Given the PIN that just
-   * opened the old wrap, answers the new phrase once the server confirms the
-   * change landed, or null (auth.tsx, finishPhraseChangeWithPin).
-   * Spec: docs/internal/plans/phrase-change.md (6.6)
+   * the new phrase is only inside its new PIN wrap. Given the PIN that opened
+   * the old wrap, answers the new phrase once the server confirms, or null.
    */
   onPendingPhraseChange?: (pin: string) => Promise<string | null>;
   /**
@@ -131,12 +104,10 @@ function kindNow(): SecretKind {
 const HARD_EXHAUSTION_THRESHOLD = 10;
 
 /**
- * Synchronous foreground check for automatic biometric unlock (GitHub #1186).
- * Mobile WebViews transition to `visibilityState === 'hidden'` in the
- * background and may report `document.hasFocus() === false` briefly on a
- * foreground cold start, so visibility alone decides there. Desktop windows
- * and browser tabs can remain `visibilityState === 'visible'` behind another
- * window, so they also require `document.hasFocus()`.
+ * Synchronous foreground check for automatic biometric unlock. Mobile
+ * WebViews report `hasFocus() === false` briefly on a foreground cold start,
+ * so visibility alone decides there. Desktop windows stay `visible` behind
+ * another window, so they also require `document.hasFocus()`.
  */
 function isAutoBiometricDomForeground(): boolean {
   if (typeof document === 'undefined') return false;
@@ -203,19 +174,11 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
     setView(next);
   }
 
-  // Auto-trigger biometric only when the app is genuinely in the foreground
-  // (visible, focused, not minimized/hidden). When an idle re-lock mounts the
-  // lock screen while PrivacyNotes sits behind another app, stay silently
-  // locked and wait until the user returns to the window to prompt once
-  // (GitHub #1186). If it fails silently (e.g. browser requires a user
-  // gesture), swallow the error - the user can tap the button manually.
-  // Not where a browser presence gate sits beside the PIN wrap: the PIN typed
-  // once proves its wrap opens, and the gate then goes (#842 B). The
-  // fingerprint button stays for anyone who does not know the PIN.
-  // Spec: docs/internal/plans/phrase-lock-hardening.md (section 2.2 B)
-  // Also skip auto-triggering when a duress PIN is configured on this device,
-  // so simply opening the app and pointing the phone at the user's face does
-  // not unlock before they can enter their duress PIN.
+  // Auto-trigger biometric only in the foreground: an idle re-lock behind
+  // another app stays locked until the user returns. Not beside a browser
+  // presence gate: the PIN opens the wrap.
+  // Also skip with a duress PIN configured, so a face pointed at the phone
+  // cannot unlock before the duress PIN is entered.
   useEffect(() => {
     if (!willAutoBiometric || autoTriggered.current) return;
     let cancelled = false;
@@ -316,7 +279,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
       // pressing the button again cannot help. A cancel says nothing then.
       // A hardware key the OS destroyed never comes back: the button goes, and
       // the line says biometric unlock must be set up again. The doors below
-      // stay. Spec: docs/internal/plans/biometric-key-binding.md (D6)
+      // stay.
       if (failure === 'gone') {
         setBiometricAvailable(false);
         setBiometricError(t('lockScreen.biometricGone'));
@@ -394,11 +357,9 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
         <div className="space-y-3">
           <div className="space-y-3">
           {biometricAvailable && (
-            // When biometrics is the only door, focus it so Enter starts it
-            // without a mouse (GitHub #395 thread). When a PIN or passcode
-            // field is also shown, the secret field stays active so users can
-            // start typing right away once no biometric prompt is running
-            // (GitHub #1064).
+            // When biometrics is the only door, focus it so Enter starts it.
+            // When a PIN or passcode field is also shown, that field stays
+            // active so users can type once no biometric prompt is running.
             <Button
               autoFocus={!pinAvailable}
               variant="primary"
@@ -412,7 +373,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
           )}
 
           {/* The secret's own field, straight on the screen: four boxes for
-              a PIN, one field for a passcode (GitHub #594 thread). */}
+              a PIN, one field for a passcode. */}
           {pinAvailable && (
             <PinUnlock
               key={kind}
@@ -453,11 +414,9 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
 const LINES_PAUSED_KEY = 'privacynotes.lockLinesPaused';
 
 /**
- * The loading screen's typewriter lines as the screen's opener, above the title,
- * so the lock screen is not a bare form (owner, 2026-10-22, variant C1 of the
- * mockups). The line is centered; the pause button sits in the middle of a
- * short divider under it, so it never moves while the line types. A pause
- * shows the whole line and stops.
+ * The loading screen's typewriter lines as the opener above the title. The
+ * pause button sits in the middle of a short divider under the centered line,
+ * so it never moves while the line types. A pause shows the whole line.
  */
 function LockLines() {
   const { t } = useTranslation('common');
@@ -481,7 +440,7 @@ function LockLines() {
         {/* A person typing, not the loading screen's machine: calmer, and it
             does not pull the eye from the PIN. Every line once, then the
             last one stays: a lock screen up all night must not animate all
-            night (issue #643). */}
+            night. */}
         <TypewriterRotation paused={paused} human once />
       </div>
       <div className="mx-auto flex w-32 items-center gap-2">
@@ -534,7 +493,7 @@ function LockShell({
 /**
  * Subscribe to native desktop/mobile window activation in Tauri so clicking
  * the taskbar/Dock/tray icon or restoring from hidden always refocuses the PIN
- * field even when a webview skips a redundant DOM `focus` event (GitHub #1064).
+ * field even when a webview skips a redundant DOM `focus` event.
  */
 function subscribeNativeWindowFocus(focus: () => void): (() => void) | undefined {
   if (!inNativeShell()) return undefined;
@@ -704,7 +663,6 @@ function PinUnlock({
     // it: no wrong PIN, so nothing counts and no lockout starts. The phrase
     // button below is the way in, never the reset, which clears the PIN on
     // every device. A dismissed keyring dialog can be tried again.
-    // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-1)
     if (phrase === 'keyring-cancelled' || phrase === 'device-key-unavailable') {
       if (!alive.current) return;
       setKeyUnavailable(phrase === 'device-key-unavailable');
@@ -738,12 +696,11 @@ function PinUnlock({
       inputRef.current?.clear();
     } else {
       // The PIN just opened its wrap for this account: a browser presence
-      // gate beside it goes, with a banner (#842 B).
+      // gate beside it goes, with a banner.
       dropPresenceGateBesidePin();
       void import('./phoneFillCopy').then((m) => m.stageUnlockedPinForFill(pin)).catch(() => {});
       // The wrap and the cached hash can come from different writes, so a
       // legacy hash is checked against this PIN before a rehash is held.
-      // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
       if (pinHashIsLegacy()) void verifyPin(pin).catch(() => { /* the next check tries again */ });
     }
     if (alive.current) setBusy(false);

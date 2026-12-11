@@ -30,7 +30,9 @@
     "healthDetail": "设备端同步",
     "healthDescIos": "直接在此手机上从 Apple 健康导入你过往的步数、睡眠、静息心率、血压、体重、饮水、咖啡因和体能训练。",
     "healthDescAndroid": "直接在此手机上从 Health Connect 导入你过往的步数、睡眠、静息心率、血压、体重、饮水、咖啡因和锻炼记录。",
-    "healthOpenAction": "设置健康数据导入"
+    "healthOpenAction": "设置健康数据导入",
+    "transferFromApp": "从其他 App 迁移",
+    "importCxfFile": "导入 .json 文件"
   },
   "folderImport": {
     "tagLabel": "同时按文件夹为笔记添加标签",
@@ -132,6 +134,8 @@
     "browserBookmarks": "通过浏览器的“导出书签”得到的书签 .html 文件，或 Safari 生成的 .zip。Chrome、Firefox、Safari、Edge、Opera、Brave 和 Vivaldi 都使用同样的文件。文件夹和日期会一并导入。",
     "vcard": "通讯录导出的 .vcf 文件：iPhone 和 Mac 可通过 iCloud 或“通讯录”导出，也支持 Android 和 Google 通讯录。每张卡片都会导入，包括照片；同一文件导入两次时，会跳过已有的联系人。",
     "bitwarden": "Bitwarden 的未加密密码库导出（Tools > Export vault > .json，或 .zip (with attachments)）。登录信息、卡片、身份信息、SSH 密钥、安全笔记、TOTP 验证码、通行密钥和附件都会一并导入。",
+    "cxf": "Credential Exchange 文件（.json）是 FIDO 联盟用于在密码管理器之间迁移数据的标准。登录信息、通行密钥、2FA 密钥、卡片、身份信息、SSH 密钥和 Wi-Fi 网络都会一并导入，集合会变成文件夹。该文件未加密，导入完成后请将其删除。",
+    "cxfAndroid": "直接从此手机上的其他密码管理器迁移登录信息、通行密钥、2FA 密钥、卡片、身份信息、SSH 密钥和 Wi-Fi 网络，或导入 FIDO 联盟的标准格式 Credential Exchange 文件（.json）。在你检查预览之前，不会保存任何内容。",
     "browserPasswords": "来自 Chrome、Edge、Brave、Opera、Vivaldi、Firefox 或 Safari 的密码 .csv，或 Safari 生成的 .zip。每一行都会变成一条登录信息。完成后请删除该文件，因为它以纯文本形式保存了你的密码。",
     "gpx": "从 Garmin、Komoot、AllTrails、OsmAnd 或 Apple Watch App 导入徒步、跑步、骑行或航点文件（.gpx，或多个打包成 zip）。每条轨迹都会变成一条笔记，带有可交互的路线地图、距离、海拔和日期。",
     "strava": "在 Strava 中，通过 Settings > My Account > Download or Delete Your Account 申请你的存档，然后把 .zip 拖到这里；也可以拖入单个 .gpx 活动。保留标题、日期、运动标签、描述和 GPX 轨迹。",
@@ -150,7 +154,8 @@
     "gpx": "GPX 轨迹",
     "kmlGeoJson": "KML 与 GeoJSON",
     "spreadsheets": "电子表格",
-    "documents": "文档文件"
+    "documents": "文档文件",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "恢复你之前导出的 PrivacyNotes 备份。",
@@ -310,7 +315,12 @@
     "textBackupTitle": "全部文本（.json）",
     "textBackupDesc": "所有文本内容和元数据，以纯 JSON 格式保存，可用于阅读或脚本。不含图片、音频和文件。它未加密，请存放在安全的地方。",
     "vaultExportTitle": "保险库条目（.json）",
-    "vaultExportDesc": "登录信息、卡片、身份信息、SSH 密钥、Wi-Fi 网络和虚拟身份，采用 Bitwarden 格式，大多数密码管理器都可以导入。不含附件。它未加密，请存放在安全的地方。",
+    "vaultExportDesc": "登录信息、卡片、身份信息、SSH 密钥、Wi-Fi 网络和虚拟身份，连同它们的通行密钥。大多数密码管理器都能导入 Bitwarden 格式。Credential Exchange 是 FIDO 联盟的标准。不含附件。它未加密，请存放在安全的地方。",
+    "vaultExportBitwarden": "Bitwarden（.json）",
+    "vaultExportCxf": "Credential Exchange（.json）",
+    "vaultTransferApp": "迁移到其他 App",
+    "vaultAndroidTransferHint": "要把登录信息和通行密钥迁移到此手机上的其他 App，先在这里开启手机自动填充，然后在那个 App 中开始导入并选择 PrivacyNotes。发送任何内容之前，你需要用生物识别、App 的 PIN 码或解锁密码解锁。",
+    "cxfDemotedSshKeys_other": "{{count}} 个 SSH 密钥以文本形式存放在文件的隐藏字段中，而不是作为密钥。此格式只能携带没有密码短语的私钥，格式为 PKCS#8 或 OpenSSH Ed25519 密钥。",
     "placesExportTitle": "地点与轨迹（.geojson）",
     "placesExportDesc": "所有带位置的笔记和 GPS 路线，采用标准 GeoJSON 格式，可直接用于 QGIS、uMap 或任何地图查看器。受 PIN 码保护的项目和回收站中的内容不包含在内。",
     "bookmarksOnlyHeading": "仅书签",
@@ -365,10 +375,8 @@
     "summaryFailed": "{{count}} 个失败",
     "typesHint": "图片、文档、音频、视频、zip。每个文件最大 {{limit}} MB。",
     "typesHintSize": "图片、文档、音频、视频、zip。每个文件最大 {{limit}}。",
-    "proPitch": "Pro 将上限提高到每个文件 50 MB。",
     "proPitchSize": "Pro 将上限提高到每个文件 {{limit}}。",
     "proPitchCta": "升级",
-    "storagePitch": "存储空间方案会将上限提高到每个文件 100 MB。",
     "storagePitchCta": "添加存储空间",
     "pausedTitle": "上传已暂停",
     "minimize": "最小化上传",
@@ -492,5 +500,12 @@
     "notToday": "今天不了",
     "afterExport": "想让它自动完成，无需操心吗？",
     "afterExportAction": "自动备份"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "在此 iOS 版本上，通行密钥不会带上其 PRF 秘密值。少数用它来解锁加密数据的网站可能会要求你重新设置该通行密钥。iOS 26.4 或更高版本会一并迁移它。",
+    "signInToFinish": "另一个 App 向你发送了密码和通行密钥。登录即可导入。",
+    "noExporterAndroid": "此手机上还没有 App 提供可迁移的登录信息。请从那个 App 导出 Credential Exchange 文件（.json），然后改为导入该文件。",
+    "failed": "迁移未完成。请重试，或改用 Credential Exchange 文件迁移这些项目。",
+    "tooLarge": "这超出了 App 之间迁移所能承载的上限。请改用 Credential Exchange 文件（.json）迁移这些项目。"
   }
 }

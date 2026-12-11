@@ -77,10 +77,9 @@ function ToolbarPanel({ popoverRef, pos, className, children, ...aria }: {
 
 /**
  * Keep the editor focused and its selection intact while a popover button is
- * pressed, arm `suppressSoftKeyboard` on touch/pen taps so a closed keyboard
- * stays closed (#1173), and run the action on `click` instead of `pointerdown`
- * so on touch a scroll swipe never triggers an entry and closing the menu never
- * lets the trailing click fall through to whatever sits underneath (GitHub #1140).
+ * pressed, arm `suppressSoftKeyboard` on touch/pen taps, and run the action on
+ * `click`, not `pointerdown`, so a scroll swipe never triggers an entry and
+ * closing the menu never lets the trailing click fall through.
  */
 function keepEditorFocus(e: { preventDefault(): void }): void {
   e.preventDefault();
@@ -720,9 +719,8 @@ export function HighlightPanel({ popoverRef, pos, onClose, editor, highlightOn, 
 }
 
 /**
- * The table bar's cell color panel (#616): the highlight swatches, painting
+ * The table bar's cell color panel: the highlight swatches, painting
  * the selected cells or the caret's cell. `current` is read when it opens.
- * Spec: docs/internal/specs/table-cell-colors.md
  */
 export function CellFillPanel({ popoverRef, pos, onClose, editor, current }: {
   popoverRef: RefObject<HTMLDivElement | null>;

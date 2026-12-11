@@ -1,14 +1,7 @@
 /**
- * An icon or a logo inside the text of a note, from the same catalog the look
- * picker offers (Insert > Icons & logos).
- *
- * Stored as `:icon[heart]` or `:logo[github]`, the inline form of the
- * generic directive syntax that remark-directive and other Markdown tools
- * read: short and readable in any app. Inside the app the id is the one the
- * folder and tag looks store (`heart`, `logo:github`). The name alphabet has
- * no character Markdown escapes, so the stored text is exactly what the parse
- * rule reads back. The icon draws in the text's color at the text's size.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 3.7)
+ * An icon or logo inside a note's text, from the look picker's catalog, stored
+ * as `:icon[heart]` or `:logo[github]`. The name alphabet has no character
+ * Markdown escapes, so the stored text is what the parse rule reads back.
  */
 import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';

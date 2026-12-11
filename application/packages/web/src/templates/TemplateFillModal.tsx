@@ -14,10 +14,8 @@ export interface TemplateFillModalProps {
 
 /**
  * Single-step fill-in dialog shown only when a template uses inline prompt
- * tokens (`{{ask:...}}`, `{{pick:...}}`, `{{ask-date:...}}`, `{{ask-time:...}}`,
- * `{{ask-num:...}}`). Deduplicated prompts are collected once and applied across
- * both title and body.
- * Spec: docs/internal/specs/templates.md (section 4.2)
+ * tokens (`{{ask:...}}`, `{{pick:...}}`, `{{ask-date:...}}`, ...). Duplicate
+ * prompts are collected once and applied to both title and body.
  */
 export function TemplateFillModal({
   templateName,

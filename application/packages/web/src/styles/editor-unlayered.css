@@ -1,0 +1,324 @@
+/* TipTap's base editor CSS (@tiptap/core `style`), kept here because both
+   editors set `injectCSS: false` (#806). Its two `.ProseMirror-hideselection *`
+   rules matched every element of the note, so each time ProseMirror put that
+   class on or off the editor (a picked picture, divider or card, selected
+   table cells, a gap cursor; the first click into a note that opens on a
+   gap cursor) WebKitGTK restyled the whole note: 4.4 s per toggle in a note of
+   60,000 elements. Same rules without those two; what they hid is hidden on
+   the picked node, the selected cells or the block after a gap cursor alone,
+   so a toggle restyles only those. Any rule that hangs off an editor root
+   class must end in a concrete class, never `*`
+   Keep in sync if @tiptap/core changes. */
+.ProseMirror {
+  position: relative;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  -webkit-font-variant-ligatures: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+.ProseMirror [contenteditable="false"] {
+  white-space: normal;
+}
+.ProseMirror [contenteditable="false"] [contenteditable="true"] {
+  white-space: pre-wrap;
+}
+.ProseMirror pre {
+  white-space: pre-wrap;
+}
+img.ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  margin: 0;
+}
+.ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid black;
+  animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite;
+}
+@keyframes ProseMirror-cursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+.ProseMirror-selectednode::selection,
+.ProseMirror-selectednode *::selection,
+.selectedCell::selection,
+.selectedCell *::selection {
+  background: transparent;
+}
+.ProseMirror-gapcursor + *,
+.ProseMirror-gapcursor + * * {
+  caret-color: transparent;
+}
+
+/* Gap cursor visibility. Kept UNLAYERED on purpose: prosemirror-gapcursor ships
+   its default unlayered, and an @layer rule can never beat an unlayered one, so
+   this override lives at the top level with a higher-specificity selector.
+   The library default is a thin 1px BLACK line - invisible in dark/sepia themes
+   and lost against a leading callout's border box. That is the "where did my
+   cursor go" confusion when a callout is the first block and you ArrowUp /
+   ArrowLeft to type or delete above it. Recolor to the theme accent, thicken,
+   and widen so it reads as a real "type here" caret in every theme. */
+.ProseMirror .ProseMirror-gapcursor::after {
+  border-top: 2px solid rgb(var(--pn-accent));
+  width: 1.5em;
+  top: -2px;
+}
+/* A gap cursor at the very START of the note (before a leading callout) draws
+   its line 2px ABOVE its anchor - but the anchor is the document's first pixel
+   row, which sits flush against the sticky toolbar's bottom edge, so the line
+   rendered entirely BEHIND the toolbar and looked like no cursor at all.
+   Draw the doc-start line below its anchor instead: it lands in the leading
+   block's top margin, visibly under the toolbar. Mid-document gap cursors keep
+   the -2px default (they sit in the gap between blocks, nothing covers them). */
+.ProseMirror > .ProseMirror-gapcursor:first-child::after {
+  top: 4px;
+}
+
+/* Note history comparison (noteDiff.ts). Color is never the only signal:
+   added text is underlined, removed text is struck through, and a changed
+   block carries a bar on its starting side, dashed when only its formatting
+   changed. The tints come from the theme's own success and danger colors. */
+.pn-diff-ins {
+  color: inherit;
+  background: rgb(var(--pn-success) / 0.16);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--pn-success));
+  text-underline-offset: 2px;
+  border-radius: 2px;
+}
+.pn-diff-del {
+  color: inherit;
+  background: rgb(var(--pn-danger) / 0.14);
+  text-decoration: line-through;
+  text-decoration-color: rgb(var(--pn-danger));
+  border-radius: 2px;
+}
+.pn-diff-block-ins,
+.pn-diff-block-del,
+.pn-diff-block-format {
+  border-inline-start: 3px solid;
+  padding-inline-start: 0.5rem;
+}
+.pn-diff-block-ins {
+  border-inline-start-color: rgb(var(--pn-success));
+  background: rgb(var(--pn-success) / 0.08);
+}
+.pn-diff-block-del {
+  border-inline-start-color: rgb(var(--pn-danger));
+  background: rgb(var(--pn-danger) / 0.07);
+  text-decoration: line-through;
+  text-decoration-color: rgb(var(--pn-danger));
+}
+.pn-diff-block-format {
+  border-inline-start-style: dashed;
+  border-inline-start-color: rgb(var(--pn-warning));
+}
+
+/* Invisible characters (pilcrows, space dots, break arrows). Base glyph and
+   layout rules vendored from @tiptap/extension-invisible-characters 1.x: the
+   package only injects them from inside its plugin init, which the lazy
+   variant in editorInvisibles.ts replaces (injection rode along with the
+   eager whole-document decoration build that cost ~600 ms per huge-note
+   open, backlog #150). Keep this block in sync if the package updates. */
+.tiptap-invisible-character {
+  height: 0;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+  width: 0;
+}
+.tiptap-invisible-character::before {
+  caret-color: inherit;
+  color: rgb(var(--pn-text-muted));
+  display: inline-block;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1em;
+  width: 0;
+}
+.tiptap-invisible-character--space::before { content: '\00B7'; }
+.tiptap-invisible-character--break::before { content: '\00AC'; }
+.tiptap-invisible-character--paragraph::before { content: '\00B6'; }
+.tiptap-invisible-character + img.ProseMirror-separator {
+  height: 0 !important;
+  pointer-events: none;
+  user-select: none;
+  width: 0 !important;
+}
+
+/* Our adjustments over the vendored base. Sets the color the base leaves at
+   full prose contrast, so the marks read as a proofreading overlay rather
+   than as content. Stays unlayered beside the base block above - file order
+   decides the conflicts, and these come second on purpose. */
+.tiptap .tiptap-invisible-character::before {
+  color: rgb(var(--pn-accent));
+  opacity: 0.45;
+}
+/* Paragraph pilcrow via pure CSS node decoration (`CssParagraphMarker` in
+   editorInvisibles.ts) - zero `contenteditable="false"` widgets or trailing
+   ProseMirror separator images, so multi-line drag selection works in every
+   direction (#995). Empty mid-note paragraphs paint `::before` so the pilcrow
+   sits on the empty line ahead of `<br class="ProseMirror-trailingBreak">`
+   instead of wrapping onto a phantom second line. */
+/* Footnote definitions append a contenteditable="false" back/remove button
+   widget at the end of their first paragraph, which makes ProseMirror insert
+   a trailing <br class="ProseMirror-trailingBreak"> right after it. That
+   <br> pushed the ::after pilcrow onto a phantom line below the footnote, so
+   exclude paragraphs carrying that button (and empty footnote placeholders). */
+.tiptap .pn-invis-p:not(.is-editor-empty):not(.pn-fn-empty):not(:has(> br.ProseMirror-trailingBreak:only-child)):not(:has(> :is(.pn-fn-back, .pn-fn-remove)))::after,
+.tiptap .pn-invis-p:not(.is-editor-empty):not(.pn-fn-empty):has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: '\00B6';
+  color: rgb(var(--pn-accent));
+  opacity: 0.45;
+  display: inline-block;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1em;
+  width: 0;
+  pointer-events: none;
+  user-select: none;
+}
+/* The invisible marks (pilcrow, break arrow, space dot) keep `width: 0`, and
+   the room they paint into comes from the BLOCK. Any line that reaches the
+   inline-end edge of `.ProseMirror` - right-aligned text, a full-width last
+   line, or a tightly wrapped line with a trailing space dot or break arrow -
+   lets a zero-width `::before`/`::after` glyph paint a few pixels past the
+   content edge, which `.ProseMirror`'s `overflow-x: auto` (GitHub #95) turns
+   into a horizontal scrollbar right beneath the note text (GitHub #1071).
+   Giving every visible paragraph and heading with invisible marks 0.7em of
+   inline-end room (clears the ~0.6em pilcrow/arrow and ~0.3em space dot; table
+   cells already have their own padding) keeps those glyphs inside the box.
+   Never give the mark itself width - not on the ::before glyph, not as padding
+   on the span. Any box with width becomes the last leaf of the line, so a drag
+   that starts past the line end hit-tests into that non-editable box and
+   selects nothing (GitHub #776; measured in Chromium, 0 of 4 drags with the
+   box, 4 of 4 without). */
+.tiptap .pn-invis-p:not(:is(td, th) *),
+.tiptap :is(h1, h2, h3, h4, h5, h6):not(:is(td, th) *):has(.tiptap-invisible-character) {
+  padding-inline-end: 0.7em;
+}
+@media (hover: none) {
+  .tiptap .pn-fold-line:is(.pn-invis-p, :has(.tiptap-invisible-character)) {
+    padding-inline-end: max(0.7em, 32px);
+  }
+}
+/* An empty note already has the "Start writing..." placeholder sitting in that
+   paragraph, and the pilcrow paints on top of its first letter. The extension
+   ships a rule for exactly this case, but keys it off `.has-focus` - a class
+   from @tiptap/extension-focus, which we do not install - so it never matches.
+   Mirror the selector the placeholder itself is painted with (the @layer editor
+   block near the top of this file) so the two can never disagree. Scoped to
+   is-editor-empty, which means the WHOLE document is empty: a blank paragraph
+   mid-note keeps its pilcrow, since seeing those is the point of the toggle. */
+.tiptap > :is(p, pn-p).is-editor-empty:first-child > .tiptap-invisible-character {
+  display: none;
+}
+
+/* Block math sits on its own line, centered, with breathing room matching a
+   paragraph. Inline math keeps the surrounding line's metrics untouched.
+   Both wrappers are KaTeX-rendered by @tiptap/extension-mathematics. */
+.tiptap [data-type='block-math'] {
+  display: block;
+  margin: 0.75em 0;
+  text-align: center;
+  overflow-x: auto;
+}
+.tiptap .tiptap-mathematics-render--editable {
+  cursor: pointer;
+  border-radius: 3px;
+}
+.tiptap .tiptap-mathematics-render--editable:hover {
+  background: rgb(var(--pn-accent) / 0.12);
+}
+
+/* The LaTeX source line, shown in place of the formula while it is edited.
+   It stays inside the math node, so nothing the user types is part of the
+   document until it is committed - see mathNodeView. LaTeX is always
+   left-to-right, whatever the surrounding text does. */
+.tiptap .pn-math-source {
+  direction: ltr;
+  text-align: start;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  color: rgb(var(--pn-text));
+  background: rgb(var(--pn-surface-2));
+  border: 1px solid rgb(var(--pn-accent) / 0.5);
+  border-radius: 3px;
+  padding: 0.15em 0.35em;
+  resize: none;
+  outline: none;
+}
+.tiptap textarea.pn-math-source {
+  width: 100%;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tiptap .tiptap-mathematics-render.pn-math-editing {
+  display: block;
+  width: 100%;
+  padding: 0.35rem;
+  border-radius: 6px;
+  background: rgb(var(--pn-surface-1));
+  border: 1px solid rgb(var(--pn-accent) / 0.35);
+}
+
+/* ABC music notation blocks (` ```abc `, #541): abcjs renders inline SVG
+   using `foregroundColor: 'currentColor'`, so the score follows every theme. */
+.pn-abc svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.pn-abc .pn-abc-playing,
+.pn-abc .pn-abc-playing * {
+  fill: rgb(var(--pn-accent));
+  stroke: rgb(var(--pn-accent));
+}
+/* Line numbers in the ABC source editor: subtle faded gutter matching
+   `.pn-source-lines`, aligned to each line's first wrap even on long tunes. */
+.pn-abc-lines {
+  counter-reset: pn-abc-line;
+}
+.pn-abc-lines > div {
+  position: relative;
+  counter-increment: pn-abc-line;
+  border-radius: 3px;
+}
+.pn-abc-lines > div::before {
+  content: counter(pn-abc-line);
+  position: absolute;
+  inset-inline-end: calc(100% + 12px);
+  top: 0;
+  font-size: var(--fs-meta);
+  line-height: inherit;
+  color: rgb(var(--pn-text-muted) / 0.55);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pn-abc-lines > div[data-warn] {
+  background: rgb(var(--pn-warning) / 0.14);
+}
+.pn-abc-lines > div[data-warn]::before {
+  color: rgb(var(--pn-warning));
+  font-weight: 600;
+}

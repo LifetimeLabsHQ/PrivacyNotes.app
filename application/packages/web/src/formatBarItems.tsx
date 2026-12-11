@@ -21,6 +21,7 @@ import {
   Images,
   Calendar,
   Clock,
+  ClockAfternoon,
   Quotes,
   CodeBlock,
   Copy,
@@ -46,6 +47,7 @@ import {
   TextIndent,
   TextOutdent,
   Shapes,
+  Panorama,
   MapPin,
   Paragraph,
   ScribbleLoop,
@@ -57,11 +59,9 @@ import {
 } from './icons';
 
 /**
- * How each format bar item looks wherever it is listed: the icon and the
- * label key (editor namespace). The toolbar's own buttons draw richer
- * controls for some of these (the split colour buttons, the heading level);
- * the Settings board and a button promoted from the menu use these.
- * Spec: docs/internal/specs/format-bar.md
+ * How each format bar item looks wherever it is listed: the icon and the label
+ * key (editor namespace). The toolbar draws richer controls for some (split color
+ * buttons, heading level); the Settings board and promoted buttons use these.
  */
 export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   // The tag row's own words, so the two read the same.
@@ -92,9 +92,13 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   fromFiles: { Icon: Images, label: 'toolbar.pictureFromFiles' },
   date: { Icon: Calendar, label: 'toolbar.date' },
   dateTime: { Icon: Clock, label: 'toolbar.dateTime' },
+  // The word the Time callout uses already.
+  time: { Icon: ClockAfternoon, label: 'callout.types.time' },
   template: { Icon: ClipboardText, label: 'notes:templates.label' },
   // The note menu's own label, so the two read the same.
   icon: { Icon: Shapes, label: 'shell:noteOptionsMenu.icon' },
+  // The note's cover: a picture across the top of the note (image/cover.ts).
+  cover: { Icon: Panorama, label: 'toolbar.cover' },
   // A map of a place in the body (PlaceMapNode.tsx); the window is the note's place window.
   location: { Icon: MapPin, label: 'notes:location.insertTitle' },
   // A pen drawing saved as a picture (doodle/DoodlePad.tsx).
@@ -116,7 +120,7 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   image: { Icon: Image, label: 'toolbar.image' },
   attach: { Icon: FileArrowUp, label: 'toolbar.attachFile' },
   // Scan a page (scan/ScanEditor.tsx): a photo becomes a flat picture or PDF.
-  // The menu names the text too, so the OCR door is found (owner, 2026-11-18); the window keeps "Scan a page".
+  // The menu names the text too, so the OCR door is found; the window keeps "Scan a page".
   scan: { Icon: Scan, label: 'media:scanOcr' },
   attachMenu: { Icon: Paperclip, label: 'formatBar.items.attachMenu' },
   // Every divider, of any number (isSeparatorKey in formatBar.ts), wears this look.
@@ -135,7 +139,6 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
  * The Markdown an item writes, shown beside its entry in the '+' menu of
  * both toolbars, the formatted one (EditorToolbar.tsx) and the Markdown
  * view's (MarkdownSourceBar.tsx), so the two teach the same syntax.
- * Spec: docs/internal/specs/format-bar.md
  */
 export const FORMAT_BAR_HINT = {
   bold: '**x**', italic: '*x*', strike: '~~x~~', tasks: '[]', notelink: '[[',
@@ -172,8 +175,10 @@ export const FORMAT_BAR_SEARCH_KEYWORDS: Readonly<Record<string, string>> = {
   link: 'url href web address',
   date: 'today calendar',
   dateTime: 'now timestamp clock',
+  time: 'clock hour now',
   template: 'template snippet boilerplate reuse pattern',
   icon: 'emoji logo glyph symbol',
+  cover: 'banner header photo picture image top',
   location: 'map place pin address gpx kml kmz geojson track route hike',
   doodle: 'draw sketch pen scribble',
   lorem: 'lorem ipsum placeholder dummy filler text',

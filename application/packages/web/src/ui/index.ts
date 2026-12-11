@@ -1,7 +1,4 @@
 // The UI library: the one import for every control in the app.
-// `docs/contrib/design/COMPONENTS.md` is generated from the @catalog blocks below and in
-// each part's file (`pnpm check:components` fails when it is stale).
-// Spec: docs/internal/design/design-system.md
 
 export { Button, ButtonRow, IconButton, CloseButton } from './Button';
 export { VaultFieldAction } from './VaultFieldAction';
@@ -217,8 +214,7 @@ export { InlineRenameField } from '../InlineRenameField';
  * use: (import from `MonthGrid.tsx` directly, not from ui) every date choice and every month view: the title with the arrows, the week row, dots on days with items, today ringed, the chosen day filled; `weeks={1}` for the week strip.
  * never: a native date input; a calendar grid of your own.
  */
-// MonthGrid is imported from '../MonthGrid' directly: it loads the note row,
-// and through this index it would load into every file that imports ui.
+// Imported from '../MonthGrid' directly: through this index it would load the note row everywhere.
 
 /**
  * @catalog StorageBar

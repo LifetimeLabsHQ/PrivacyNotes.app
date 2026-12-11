@@ -3,7 +3,7 @@ id: 1e1c
 title: PrivacyNotes'a hoş geldiniz
 ---
 
-![Sabah ışığında geniş bir vadinin üzerinde sıcak hava balonları.](/onboarding/welcome.webp)
+![Sabah ışığında geniş bir vadinin üzerinde sıcak hava balonları.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Burası sizin özel alanınız</span></h1>
 

@@ -9,7 +9,7 @@ journalDay: sunday
 trackers: {"mood":8,"emotions":["calm","relaxed","grateful"],"sleep":{"quality":"great","hours":8.5},"sleepScore":91,"activity":"light","energy":7,"focus":6,"steps":9100,"caffeine":2,"water":6,"screenTime":3.4,"heartRate":61,"social":4,"medications":[{"medicationId":"00000000-0000-4000-b000-000000000001","status":"taken"}]}
 ---
 
-![Shibuya crossing at night, under the screens.](/onboarding/shibuya.webp)
+![Shibuya crossing at night, under the screens.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*No plan today. Best of the three days.*</span>
 

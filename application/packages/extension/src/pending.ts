@@ -15,7 +15,6 @@
  * Only the non-secret display fields that the browser copy itself carries
  * (name, label, host, publicKey, fingerprint, keyType, notes, fields, pinned)
  * may appear in a pending SSH entry.
- * Spec: docs/contrib/passkeys.md (section 6, Pending store, review 16)
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, parseSitePasskey } from '@notes/shared';

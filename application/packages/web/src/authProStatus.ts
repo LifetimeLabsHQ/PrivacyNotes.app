@@ -15,14 +15,20 @@ import { lastSyncTickAt, onProTick } from './devices';
 import { isServerWriteBlocked } from './syncPause';
 import { dropProThemes } from './theme';
 
-// Spec: docs/internal/billing-integration.md (Pro propagation: one RPC per minute)
 const PRO_RECHECK_THROTTLE_MS = 60 * 1000;
 const SYNC_TICK_FRESH_MS = 90 * 1000;
+const FRESH_PRO_VERDICT_MS = 15 * 1000;
+
+let freshProVerdict: { pubkey: string; at: number } | null = null;
+
+/** Record that a server call (such as register-device) just delivered an authoritative Pro verdict. */
+export function markFreshProVerdict(pubkey: string): void {
+  freshProVerdict = { pubkey, at: Date.now() };
+}
 
 /**
  * True when a recorded Pro purchase amount qualifies for early-supporter
  * pricing (below the current Pro list price).
- * Spec: docs/internal/design-decisions.md (early supporter threshold: amount_cents < PRO_PRICE_CENTS)
  */
 export function isEarlySupporterAmount(cents: unknown): boolean {
   return typeof cents === 'number' && cents < PRO_PRICE_CENTS;
@@ -31,7 +37,6 @@ export function isEarlySupporterAmount(cents: unknown): boolean {
 /**
  * Check if the current user bought Pro at the early-supporter price
  * by reading their pro_pubkeys row (RLS allows owner SELECT).
- * Spec: docs/internal/design-decisions.md (early supporter threshold: amount_cents < PRO_PRICE_CENTS)
  */
 export async function checkEarlySupporter(sb: SupabaseClient, pubkey: string): Promise<boolean> {
   try {
@@ -99,8 +104,8 @@ export function useProStatus({
             });
             if (!data && current.isPro) dropProThemes();
             // The same answer keeps the same state: this check runs every
-            // minute, and a new auth object each time rendered the whole app
-            // again and re-read the vault (issue #643).
+            // minute, and a new auth object would render the whole app again
+            // and re-read the vault.
             setAuth((prev) =>
               prev.status === 'authenticated' && prev.pubkey === auth.pubkey &&
               (prev.isPro !== data || prev.isEarlySupporter !== early)
@@ -152,7 +157,6 @@ export function useProStatus({
           const current = authRef.current;
           // Restore unvalidated store ownership for free accounts. Paid accounts
           // only need the server verdict, including refunds on another device.
-          // Spec: docs/internal/specs/iap-restore-handoff.md (background restore)
           if ((current.status === 'device_limit_reached' ||
             (current.status === 'authenticated' && !current.isPro)) && isNativeStoreBuild()) {
             const restore = () => restoreNativePurchases(account);
@@ -193,7 +197,19 @@ export function useProStatus({
       }
     });
     const onForeground = () => recheck(false);
-    recheck(false);
+    // Skip the immediate mount RPC when register-device just returned a fresh
+    // server Pro verdict; keep running it for free native-store builds so
+    // background IAP restore still fires on first sign-in.
+    const justChecked =
+      authRef.current.status === 'authenticated' &&
+      freshProVerdict?.pubkey === account &&
+      Date.now() - freshProVerdict.at < FRESH_PRO_VERDICT_MS &&
+      !(isNativeStoreBuild() && !authRef.current.isPro);
+    if (justChecked) {
+      lastCheck = freshProVerdict!.at;
+    } else {
+      recheck(false);
+    }
     window.addEventListener('focus', onForeground);
     document.addEventListener('visibilitychange', onForeground);
     const timer = window.setInterval(() => recheck(true), PRO_RECHECK_THROTTLE_MS);

@@ -1,18 +1,9 @@
 import { HoverLabel } from './HoverLabel';
 
 /**
- * Audio recorder - records audio via MediaRecorder API and feeds the
- * result into the attachment upload pipeline.
- *
  * Format strategy: MP4/AAC first (plays everywhere), OGG/Opus fallback
  * for desktop Firefox (which can't record MP4 but can play it). No
- * WebM - Safari can't play it. Two formats total, both widely playable.
- *
- * Renders: a toolbar button (idle/recording/uploading states) plus an
- * inline banner via the `onStateChange` callback so the parent can show
- * a prominent recording/uploading indicator in the editor body.
- *
- * States: idle → recording → uploading → idle.
+ * WebM - Safari can't play it.
  */
 
 import { useState, useRef, useCallback, useEffect, type MutableRefObject } from 'react';

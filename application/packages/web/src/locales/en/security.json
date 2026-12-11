@@ -654,6 +654,8 @@
     "appLockOff": "Lock the app is off - turn it on in the <tab>Lock tab</tab> so the lock screen appears on open.",
     "biometricWarningTitle": "Disable biometric unlock for real duress protection",
     "biometricWarningTitlePasscode": "Disable biometric unlock for real duress passcode protection",
+    "biometricEnableTitle": "Biometric unlock bypasses your duress PIN",
+    "biometricEnableTitlePasscode": "Biometric unlock bypasses your duress passcode",
     "biometricWarning": "With biometric unlock on, someone can point your device at your face or press your finger to unlock PrivacyNotes without ever reaching your duress PIN.",
     "biometricWarningPasscode": "With biometric unlock on, someone can point your device at your face or press your finger to unlock PrivacyNotes without ever reaching your duress passcode.",
     "disableBiometrics": "Disable biometrics",

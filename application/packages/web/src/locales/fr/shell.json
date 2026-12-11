@@ -194,7 +194,6 @@
     "feedback": "Retours",
     "import": "Importer",
     "downloads": "Téléchargements",
-    "rate": "Noter",
     "markdown": "Markdown",
     "markdownTip": "Non chiffré",
     "bookmarks": "Signets",
@@ -327,6 +326,8 @@
     "aboveList": "Au-dessus de la liste",
     "chipIcon": "Icône",
     "chipLongPreview": "Aperçu long",
+    "chipCover": "Couverture",
+    "chipLargeCover": "Grande couverture",
     "chipSize": "Taille du fichier",
     "chipTags": "Dossier et étiquettes",
     "chipStatus": "Icônes d'état",
@@ -1246,7 +1247,8 @@
     "chipJson": "JSON en sortie",
     "chipMcp": "MCP pour les apps d'IA",
     "factAddTitle": "Ajout seulement",
-    "factAddSub": "La commande ne peut ni ouvrir, ni modifier, ni supprimer tes notes",
+    "factCloudAddTitle": "Boîte de réception cloud : ajout seulement",
+    "factAddSub": "Pour lire ou modifier, active l'accès local ci-dessous",
     "factEncTitle": "Chiffré sur ton ordinateur",
     "factEncSub": "Comme chaque note de ton coffre",
     "tagline": "De ton terminal à chaque appareil",
@@ -1256,7 +1258,12 @@
     "stepSave": "Enregistre ta première note",
     "mcpTitle": "Utilise-le depuis une app d'IA",
     "mcpGuide": "Guide de configuration MCP",
-    "mcpHint": "Ajoute ceci aux serveurs MCP d'une app d'IA. Elle pourra alors enregistrer des notes depuis n'importe quelle conversation, par la même connexion.",
+    "mcpHint": "Ajoute ceci aux serveurs MCP d'une app d'IA pour qu'elle puisse enregistrer des notes, ou les lire et les gérer quand l'accès local est activé.",
+    "aiSetupTitle": "Tu ne sais pas par où commencer ? Laisse ton IA s'en charger.",
+    "aiSetupSub": "Copie ce prompt et colle-le dans ton app d'IA ou ton agent de code. Il lit notre documentation et te guide à chaque étape - ou configure tout pour toi.",
+    "aiSetupCopy": "Copier le prompt de configuration",
+    "aiSetupPreview": "Aperçu du prompt",
+    "aiSetupPrivacy": "Aucun ID de compte, nom de dossier ni chemin personnel inclus",
     "statusConnected_one": "{{count}} ordinateur connecté",
     "statusConnected_other": "{{count}} ordinateurs connectés",
     "statusNone": "Pas encore connecté",
@@ -1516,6 +1523,10 @@
       },
       "storage": {
         "help": "Ton anneau de stockage chiffré, avec recomptage"
+      },
+      "vaultScore": {
+        "name": "Score du coffre",
+        "help": "La solidité de tes mots de passe enregistrés, sur 100"
       }
     },
     "empty": {
@@ -1537,6 +1548,12 @@
       "birthdays": "Aucun anniversaire dans les 30 prochains jours",
       "tracker": "Rien de noté pour l'instant",
       "milestone": "Tous les jalons sont atteints"
+    },
+    "vaultScore": {
+      "empty": "Aucun mot de passe enregistré pour l'instant",
+      "leaked": "Ayant fuité",
+      "reused": "Réutilisés",
+      "aria": "Score du coffre {{score}} sur 100. Ouvrir le Coffre"
     }
   }
 }

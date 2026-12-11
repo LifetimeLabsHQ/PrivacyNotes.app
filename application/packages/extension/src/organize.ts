@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the extension's Folder & tags picker (#788): flatten the
+ * Pure helpers for the extension's Folder & tags picker: flatten the
  * synced folder tree into indented rows, format folder breadcrumb paths, merge
  * committed tag chips with an uncommitted draft, and rank tag suggestions.
  */

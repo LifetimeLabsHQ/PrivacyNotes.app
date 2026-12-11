@@ -1,16 +1,12 @@
 /**
- * The notes this device deleted that the server never held: the push found
- * no row to tombstone, so no other record of the delete exists. An inbox row
- * of the browser extension that such a note was built from would build it
- * again at the next pass (issue 769); the inbox pass reads this list and
- * settles the row instead. Kept in the local kv table, which a sign-out
- * clears (ACCOUNT_KV_KEYS).
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.3 step 5)
+ * Notes deleted here that the server never held, so the push found no row to
+ * tombstone. An extension inbox row would rebuild such a note at the next pass;
+ * the inbox pass reads this list instead. A sign-out clears it (ACCOUNT_KV_KEYS).
  */
 import { db } from './db';
 
 const UNSYNCED_DELETES_KEY = 'unsyncedDeletes';
-// Spec: docs/internal/plans/browser-extension-build.md (section 3.3 step 5, the 500-row inbox cap and the 90-day purge)
+// Section 3.3 step 5, the 500-row inbox cap and the 90-day purge.
 // Every waiting row may be a `tabs` row of 200 items (INBOX_TABS_LIMITS.tabs),
 // so the list keeps 500 * 200 ids: a delete is never forgotten while its row
 // waits. Full, it is about 5.5 MB of JSON, rewritten at each push that deletes

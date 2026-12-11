@@ -6,7 +6,7 @@ import { useLocalTruthOnly } from './localOnly';
 export interface PendingUploads {
   /** Blobs (images + attachments) still queued for upload. */
   count: number;
-  /** Subset known not to fit the storage quota (backlog #143). When every
+  /** Subset known not to fit the storage quota. When every
    *  pending blob is blocked, no upload is actually running - the status
    *  surfaces say "doesn't fit" instead of "uploading". */
   blocked: number;
@@ -16,21 +16,9 @@ export interface PendingUploads {
 }
 
 /**
- * Live count of blobs (images + attachments) still queued for upload.
- *
- * The single source the sync surfaces share: the footer pill, the STATUS
- * row in ID & Sync, and the verify result all read this same number, so
- * they can never contradict each other about whether data is still on
- * its way up ("Synced" next to "58 files waiting to upload" was exactly
- * that contradiction). Uploads drain on store init and after every sync
- * pass, so a non-zero count is an active state, not a stuck one - except
- * for quota-blocked rows, which wait for headroom and are reported
- * separately so the UI never claims an upload that cannot happen.
- */
-/**
  * Live "kept on this device only" state for one blob: true while its
  * upload is pending AND known not to fit the storage quota. Drives the
- * amber chip on attachment cards (backlog #143).
+ * amber chip on attachment cards.
  */
 export function useBlobQuotaBlocked(uuid: string | null): boolean {
   const [blocked, setBlocked] = useState(false);
@@ -54,7 +42,7 @@ export function useBlobQuotaBlocked(uuid: string | null): boolean {
  * Live set of every quota-blocked blob uuid. The per-list variant of
  * useBlobQuotaBlocked: FilesList renders N rows from one map callback,
  * so it needs one query returning the whole set rather than one hook
- * per row (backlog #151).
+ * per row.
  */
 export function useQuotaBlockedUuids(): Set<string> {
   const [blocked, setBlocked] = useState<Set<string>>(() => new Set());
@@ -78,6 +66,12 @@ export function useQuotaBlockedUuids(): Set<string> {
 
 const EMPTY_UPLOADS: PendingUploads = { count: 0, blocked: 0, refused: 0 };
 
+/**
+ * Live count of blobs still queued for upload: the one source the footer pill, the
+ * STATUS row in ID & Sync and the verify result share, so they never contradict each
+ * other. Uploads drain on store init and after every sync pass, so a non-zero count
+ * is active, not stuck; quota-blocked rows wait for headroom and are reported apart.
+ */
 export function usePendingUploads(): PendingUploads {
   const localTruth = useLocalTruthOnly();
   const [state, setState] = useState<PendingUploads>(EMPTY_UPLOADS);

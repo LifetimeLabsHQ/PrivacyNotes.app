@@ -5,8 +5,6 @@ import { NO_TEXT_ASSIST } from './formFields';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
 import type { LocalNote } from './db';
-import { setPillarPrefs, type ListPrefs, type ListPrefsStore } from './listPrefs';
-import type { View } from './views';
 import { CardGlyph, itemDragSelection, typeGlyph } from './NoteRow';
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
@@ -14,32 +12,28 @@ import { ListSearchInput } from './ListSearchInput';
 import { ListPrefsPopover } from './ListPrefsPopover';
 import { useListGroups } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { BookmarkRowActions } from './BookmarkRowActions';
 import { SelectionToolbar } from './SelectionToolbar';
 import type { ContextMenuItem } from './ContextMenu';
 import { SelectionCountStrip } from './SelectionCountStrip';
 import { HoverLabel } from './HoverLabel';
 import { ItemRow, ItemTile, type ListItem } from './listItem';
-import { ItemList, useContextTarget, useItemList } from './itemList';
+import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { normalizeUrl, linkDomain, linkDedupeKey, duplicateBookmarkId } from './linkBody';
 import { queryMatchesFields } from './textMatch';
 import { WEB_LINK, markdownLinks } from './linkScan';
 import { stripToPlainText } from './notesViewUtils';
 import { isImeComposing } from './imeComposing';
-import { ArrowSquareOut, Bookmark, Bookmarks, BookmarkSimple, DotsThreeOutlineVertical, FunnelSimple, Plus, FileArrowDown, PILLAR_GLYPHS, NEW_GLYPHS, iconExternal } from './icons';
+import { ArrowSquareOut, BookmarkSimple, DotsThreeOutlineVertical, FunnelSimple, Plus, FileArrowDown, PILLAR_GLYPHS, NEW_GLYPHS, iconExternal } from './icons';
 import { NewButton } from './NewButton';
 import { useIsTouchDevice } from './useIsMobile';
 
 /**
- * The Bookmarks pillar list COLUMN - the vault anatomy: a normal-width
- * list whose selected row opens in the STANDARD editor pane (the shared
- * note header + BookmarkItem as the body). A plain row click opens the
- * URL; the pencil, the context menu, and the quick-add bar select into
- * the editor. Rows are the shared NoteRow, so the favicon chip, prefs
- * toggles, and sort rule are the same code the rest of the app runs.
- * Spec: docs/internal/specs/bookmarks-pillar.md + bookmarks-mockups.html
+ * The Bookmarks pillar list column. A plain row click opens the URL; the
+ * pencil, the context menu, and the quick-add bar select into the editor.
+ * Rows are the shared NoteRow, the same code the rest of the app runs.
  */
 
 export type BookmarkDraft = { url: string; name: string; tags: string[]; folderId: string | null };
@@ -49,10 +43,9 @@ type DerivedLink = { url: string; name: string; noteId: string; noteType: LocalN
 
 /**
  * Extract http(s) URLs from a markdown body: named `[text](url)` links
- * first, then bare URLs not already captured. Trailing punctuation that
- * markdown prose glues onto a bare URL is trimmed. A link's text is the
- * plain text the editor shows: a pasted link keeps its font as a `<span
- * style>` and its marks, and the row printed them (GitHub #783).
+ * first, then bare URLs not already captured, minus trailing punctuation.
+ * A link's text is the plain text the editor shows: a pasted link keeps
+ * its font as a `<span style>` and its marks, which the row must not print.
  */
 function extractBodyLinks(body: string): { url: string; name: string }[] {
   // Substring test before either regex. This runs over every note in the
@@ -77,6 +70,58 @@ function extractBodyLinks(body: string): { url: string; name: string }[] {
     out.push({ url, name: '' });
   }
   return out;
+}
+
+interface BookmarksListProps extends PillarListProps {
+  /** Active (non-trashed) link notes, already folder/tag scoped by the owner. */
+  bookmarks: LocalNote[];
+  /** The view's lock predicate: a gated bookmark's row keeps its name and
+   *  draws no address and no favicon. */
+  isNoteLocked: (n: LocalNote) => boolean;
+  /** Every saved bookmark URL in the ACCOUNT (buildLinkKeyMap), not just the
+   *  rows above: the quick-add guard and the derived-row dedupe both have to
+   *  see the copy a search or a folder filter is hiding. */
+  bookmarkKeys: Map<string, string>;
+  /** Notes to scan for the derived "links from notes" rows (toggle).
+   *  Folder/tag scoped by the owner, exactly like `bookmarks` above: a
+   *  derived row that outlives the filter is a row from a note the user
+   *  just filtered away. */
+  scanNotes: LocalNote[];
+  /** With Spaces on, the empty-list line that says how many of this list's
+   *  items are in the other space; undefined when there are none. */
+  otherSpaceLine?: string;
+  /** The synced import-offer dismissal; see ImportPrompt.tsx. */
+  importOffer: ImportOffer;
+  /** Active tag filter - the chip beside the folder one. */
+  activeTag: string | null;
+  /** Open a raw URL (derived links from notes). */
+  onOpen: (url: string) => void;
+  /** Open a saved bookmark URL behind the PIN gate. */
+  onOpenBookmark: (note: LocalNote) => void;
+  /** Jump to the source note of a derived row. */
+  onOpenNote: (noteId: string) => void;
+  /** Enter on the bar: create the bookmark and select it into the
+   *  standard editor (title focused), the vault's New Login choreography. */
+  onRequestAdd: (url: string) => void;
+  /** Row highlighted while it is the selected note. */
+  editingNoteId: string | null;
+  /** "Save as bookmark" on a derived row - saved directly, no form. */
+  onSaveDerived: (draft: BookmarkDraft) => void;
+  onTrash: (note: LocalNote) => void;
+  onRowContextMenu: (note: LocalNote, e: React.MouseEvent) => void;
+  onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
+  /** The same menu from the touch "..." button. A tap is not a right-click,
+   *  so it cannot go through the context-menu path, which swallows touch. */
+  onRowMenu: (note: LocalNote, e: React.MouseEvent) => void;
+  /** Opens a menu directly from a tap/click (e.g. derived link rows and their
+   *  touch "..." button) without going through the right-click touch filter. */
+  onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
+  onOpenImport: () => void;
+  onDeselectAll: () => void;
+  /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
+  selectionMore?: () => ContextMenuItem[];
+  /** Bump to focus the quick-add bar (the "New Bookmark" entry points). */
+  focusSignal: number;
 }
 
 export function BookmarksList({
@@ -135,102 +180,7 @@ export function BookmarksList({
   selectionMore,
   viewMode,
   focusSignal,
-}: {
-  /** The view and space this list draws, so a return lands where it was;
-   *  null under a search. Spec: docs/internal/specs/keep-my-place.md */
-  place?: string | null;
-  /** Active (non-trashed) link notes, already folder/tag scoped by the owner. */
-  bookmarks: LocalNote[];
-  /** The view's lock predicate: a gated bookmark's row keeps its name and
-   *  draws no address and no favicon. */
-  isNoteLocked: (n: LocalNote) => boolean;
-  /** Every saved bookmark URL in the ACCOUNT (buildLinkKeyMap), not just the
-   *  rows above: the quick-add guard and the derived-row dedupe both have to
-   *  see the copy a search or a folder filter is hiding. */
-  bookmarkKeys: Map<string, string>;
-  /** Notes to scan for the derived "links from notes" rows (toggle).
-   *  Folder/tag scoped by the owner, exactly like `bookmarks` above: a
-   *  derived row that outlives the filter is a row from a note the user
-   *  just filtered away. */
-  scanNotes: LocalNote[];
-  listPrefs: ListPrefs;
-  listPrefsStore: ListPrefsStore;
-  onListPrefsChange: (next: ListPrefsStore) => void;
-  onSelectView: (v: View) => void;
-  /** Passed straight to ListNav; see userSettings.hiddenViews. */
-  hiddenViews?: import('./views').View[] | undefined;
-  /** With Spaces on, the empty-list line that says how many of this list's
-   *  items are in the other space; undefined when there are none. */
-  otherSpaceLine?: string;
-  /** The synced import-offer dismissal; see ImportPrompt.tsx. */
-  importOffer: ImportOffer;
-  onOpenDrawer: () => void;
-  /** The app's ONE search string, shared with Notes, Tasks and Files.
-   *  This pane held a private one until 2026-08-22, which made the global
-   *  query invisible here: it still filtered `bookmarks` upstream while this
-   *  box read empty, so the sidebar counted 5 bookmarks and one row showed.
-   *  It also put the pane out of reach of Cmd+K and Escape, which act on the
-   *  shared string. Spec: docs/internal/specs/bookmarks-pillar.md */
-  search: string;
-  setSearch: (v: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  activeFolderName: string | null;
-  onClearFolder: () => void;
-  /** Active tag filter - the chip beside the folder one. */
-  activeTag: string | null;
-  onClearTag: () => void;
-  mobileTabIndex: number | undefined;
-  /** Open a raw URL (derived links from notes). */
-  onOpen: (url: string) => void;
-  /** Open a saved bookmark URL behind the PIN gate. */
-  onOpenBookmark: (note: LocalNote) => void;
-  /** Jump to the source note of a derived row. */
-  onOpenNote: (noteId: string) => void;
-  /** Enter on the bar: create the bookmark and select it into the
-   *  standard editor (title focused), the vault's New Login choreography. */
-  onRequestAdd: (url: string) => void;
-  /** Row highlighted while it is the selected note. */
-  editingNoteId: string | null;
-  /** "Save as bookmark" on a derived row - saved directly, no form. */
-  onSaveDerived: (draft: BookmarkDraft) => void;
-  onTrash: (note: LocalNote) => void;
-  onRowContextMenu: (note: LocalNote, e: React.MouseEvent) => void;
-  onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
-  /** The same menu from the touch "..." button. A tap is not a right-click,
-   *  so it cannot go through the context-menu path, which swallows touch. */
-  onRowMenu: (note: LocalNote, e: React.MouseEvent) => void;
-  /** Opens a menu directly from a tap/click (e.g. derived link rows and their
-   *  touch "..." button) without going through the right-click touch filter (#1090). */
-  onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
-  onOpenImport: () => void;
-  // Multi-select - the same machinery every list shares (useMultiSelect
-  // in NotesView owns the state; SelectionToolbar swaps into the title row).
-  selectionMode: boolean;
-  selectedIds: Set<string>;
-  selectionAllStarred: boolean;
-  selectionAllArchived: boolean;
-  onRowClick: (e: React.MouseEvent, id: string) => void;
-  onToggleSelected: (id: string) => void;
-  onRangeSelect: (id: string) => void;
-  onLongPressStart: (id: string) => void;
-  onLongPressEnd: () => void;
-  onClearSelection: () => void;
-  onDeselectAll: () => void;
-  onSelectAllVisible: () => void;
-  onBulkFavorite: () => void;
-  onBulkArchive: () => void;
-  onBulkTag: () => void;
-  onBulkMoveToFolder: () => void;
-  onBulkExport: () => void;
-  onBulkTrash: () => void;
-  foldersUnlocked: boolean;
-  /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
-  selectionMore?: () => ContextMenuItem[];
-  /** List rows or the shared NoteCard grid - the vault's exact pair. */
-  viewMode: 'list' | 'grid';
-  /** Bump to focus the quick-add bar (the "New Bookmark" entry points). */
-  focusSignal: number;
-}) {
+}: BookmarksListProps) {
   const { t } = useTranslation('shell');
   const [sortOpen, setSortOpen] = useState(false);
   const sortBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -258,7 +208,7 @@ export function BookmarksList({
       setUrlError(raw.trim().length > 0);
       return;
     }
-    // Soft duplicate warning (#998): users may intentionally file the same URL
+    // Soft duplicate warning: users may intentionally file the same URL
     // in multiple folders or tag sets. First press warns; second press or "Save anyway" saves.
     if (!force && !dupWarn && duplicateBookmarkId(bookmarkKeys, url)) {
       setDupWarn(true);
@@ -306,13 +256,9 @@ export function BookmarksList({
   const empty = bookmarks.length === 0 && filteredDerived.length === 0 && !q;
 
   /**
-   * Saved bookmarks, filtered down to nothing.
-   *
-   * Deliberately blind to the derived "links from notes" rows: those are a
-   * separate section under their own header, scanned out of note bodies, and
-   * a folder full of them does not mean the folder holds a bookmark. Counting
-   * them kept the hint off the pane whenever the toggle was on, which is the
-   * case where the user most needs it (reported 2026-08-25).
+   * Saved bookmarks, filtered down to nothing. Blind to the derived "links
+   * from notes" rows: they do not mean the folder holds a bookmark, and
+   * counting them would hide the hint whenever the toggle is on.
    */
   const filteredAway =
     bookmarks.length === 0 && !q && (activeFolderName !== null || activeTag !== null);
@@ -463,6 +409,8 @@ export function BookmarksList({
           />
         )}
       </div>
+
+      <SearchCountStrip search={search} count={bookmarks.length + filteredDerived.length} />
 
       {/* ── Quick-add bar (Enter opens the form pane with the URL) ── */}
       <div className="shrink-0 p-3 border-b border-divider">
@@ -702,13 +650,9 @@ export function BookmarksList({
 }
 
 /**
- * A link found inside a note, drawn as a list item: the site chip, the name
- * (or the domain), the address as its preview, and an always-visible Open
- * button for 1-click launching. Clicking or tapping the row opens a labeled
- * menu (Open, Open the note, Save as bookmark) so accidental taps never launch
- * the browser and phone users never see mystery icons (#981). On desktop,
- * source-note and save-as-bookmark fade in beside Open on hover with tooltips.
- * Spec: docs/internal/plans/list-grid-parity.md (section 5)
+ * A link found inside a note, with an always-visible Open button. Clicking
+ * or tapping the row opens a labeled menu (Open, Open the note, Save as
+ * bookmark) so accidental taps never launch the browser.
  */
 function DerivedLinkItem({ link: d, grid, showPreview, showIcon, onOpen, onOpenNote, onSave, onOpenMenu, onContextMenu }: {
   link: DerivedLink;

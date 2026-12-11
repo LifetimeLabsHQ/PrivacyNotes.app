@@ -168,7 +168,7 @@ function buildBackupManifest(
     ...((settings.customTrackers ?? []).length > 0 ? { customTrackers: settings.customTrackers } : {}),
     // The rest of what a person set up by hand, so "everything" holds
     // (owner, 2026-11-11). The lock, the device list and the wrapped keys
-    // stay out: tests/backupSettingsInventory.test.ts names each one.
+    // stay out: a test names each one.
     ...((settings.favoriteTags ?? []).length > 0 ? { favoriteTags: settings.favoriteTags } : {}),
     ...(Object.keys(settings.calendarFeeds ?? {}).length > 0 ? { calendarFeeds: settings.calendarFeeds } : {}),
     ...(Object.keys(settings.dashboard ?? {}).length > 0 ? { dashboard: settings.dashboard } : {}),
@@ -503,7 +503,6 @@ export async function buildFullBackupZip(
 
   // The calendar as one .ics for other apps. A restore reads only the
   // root .md files, so it never brings an event back twice.
-  // Spec: docs/internal/specs/google-calendar-import.md (section 6)
   const calendar = await calendarFileForBackup(notes);
   if (calendar) zip.file('calendar.ics', calendar);
 

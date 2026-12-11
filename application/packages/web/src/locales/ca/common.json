@@ -166,7 +166,7 @@
   "quickSwitcher": {
     "label": "Ninja: troba un element o un ajust, afegeix qualsevol cosa, executa una ordre",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja al teu servei: un títol, + per afegir, > per a les ordres",
+    "placeholder": "Pregunta a Ninja: cerca, + afegeix, > executa",
     "placeholderCompact": "Cerca, + afegeix, > ordres",
     "recent": "Recents",
     "empty": "Cap element ni ajust amb aquest nom",
@@ -198,6 +198,7 @@
     "goToFolder": "Vés a una carpeta",
     "searchHelp": "Cerca a l'Ajuda",
     "searchHelpFor": "Cerca «{{query}}» a l'Ajuda",
+    "searchWebFor": "Cerca «{{query}}» al web",
     "openHelpCenter": "Obre el centre d'ajuda",
     "createTag": "Crea l'etiqueta #{{name}}",
     "createFolder": "Crea la carpeta «{{name}}»",

@@ -1,16 +1,7 @@
 /**
- * The shared viewer: one picture, PDF or saved email at a time, from the list that opened
- * it, on a stage that fills the window.
- *
- * Nothing on the stage takes its size from the item except the item itself.
- * The bar is pinned to the top of the window and the arrows to its sides, so
- * they hold still under the pointer while each picture or PDF takes the room
- * it needs. A picture opens at its fitted size and is scaled up only by the
- * zoom buttons, and no control sits on it: the arrows have gutters of their
- * own, and on a phone zoom and list navigation move to a bottom bar so the
- * title and Close stay unclipped.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
+ * The shared viewer: one picture, PDF or saved email at a time. The bar and
+ * arrows are pinned to the window so they hold still under the pointer; on a
+ * phone zoom and list navigation move to a bottom bar so Close stays unclipped.
  */
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
@@ -62,7 +53,7 @@ const FLING_DECAY = 0.95;
 /** How far a press may travel and still count as a tap on the backdrop. */
 const TAP_SLOP_PX = 10;
 
-/** How long full-screen PDF controls stay visible after entering or tapping (#1135). */
+/** How long full-screen PDF controls stay visible after entering or tapping. */
 const FS_CHROME_HIDE_MS = 2500;
 
 function isRtl(): boolean {
@@ -176,7 +167,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   }, [fullScreen, exitFullScreen, close]);
   useEscapeToClose(handleEscape);
 
-  // `F` toggles full-screen reading for PDFs on desktop keyboards (#1135).
+  // `F` toggles full-screen reading for PDFs on desktop keyboards.
   useEffect(() => {
     if (!pdf) return;
     const onKey = (e: KeyboardEvent) => {
@@ -257,7 +248,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
 
   // In the desktop app a right click on the picture opens the same menu as
   // in the note, not the webview's, whose Copy image pastes a blank box in
-  // Word (#719). Spec: docs/internal/issues/archive/0488.md (Decisions)
+  // Word (#719).
   const menu = useContextMenu();
   const [failedCopy, setFailedCopy] = useState<string | null>(null);
   const openPictureMenu = (e: React.MouseEvent) => {
@@ -273,7 +264,6 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
       },
       { label: t('image.downloadAria'), icon: iconDownload(), onSelect: () => { void save(); } },
       // Text in pictures: the viewer has no place in the note, so Copy only.
-      // Spec: docs/internal/plans/plugins.md (section 6.4)
       ...(pluginsShown()
         ? [{
             label: t('copyText'),
@@ -577,14 +567,9 @@ function Notice({ text }: { text: string }) {
 }
 
 /**
- * The picture, shrunk to fit the stage and never scaled up on its own. It is
- * laid out once at its largest zoom and shown through one transform, so a
- * pinch, a pan or a flick only moves that transform: no React render, no
- * layout, no scroll. The zoom and the position live in a ref while a finger
- * is down, and the zoom reaches the parent (the buttons, the swipe gate) when
- * the gesture ends. The area around the picture is backdrop, so a tap beside
- * a small picture closes the viewer the way a tap on the stage does.
- * Spec: docs/internal/specs/viewer-pinch-zoom.md
+ * The picture, fit to the stage and never scaled up on its own, laid out once
+ * at its largest zoom and shown through one transform, so a pinch, pan or
+ * flick causes no render or layout. A tap beside a small picture closes the viewer.
  */
 function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointerCancel }: {
   src: string;

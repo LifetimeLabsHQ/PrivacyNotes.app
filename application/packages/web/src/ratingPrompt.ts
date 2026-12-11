@@ -3,34 +3,23 @@ import { RATING_TRIGGERS } from './milestones';
 import type { UserSettings } from './userSettings';
 
 /**
- * Whether the app may ask this user for a public rating right now.
- *
- * The ask is the one piece of UI that spends goodwill instead of
- * creating it, so every rule here is a reason NOT to ask. Kept in its
- * own module, free of React and i18n, so the rules are readable in one
- * screen and testable without a DOM.
- *
- * Spec: docs/internal/specs/rating-prompt-handoff.md (section 6)
+ * Whether the app may ask for a public rating now. The ask spends goodwill,
+ * so every rule here is a reason NOT to ask. Free of React and i18n so it is
+ * testable without a DOM.
  */
 
 /**
- * No ask in the first two weeks, whatever the counter says. Someone who
- * wrote 25 notes on day one is still deciding whether they trust the
- * app; asking then reads as a sales pitch rather than a thank-you.
- * Spec: docs/internal/specs/rating-prompt-handoff.md (section 6, rule 3)
+ * No ask in the first two weeks, whatever the counter says: someone still
+ * deciding whether to trust the app reads an ask as a sales pitch.
  */
 const RATING_MIN_ACCOUNT_DAYS = 14;
 
 const DAY_MS = 86_400_000;
 
 /**
- * The rating milestones this user has earned and not yet been asked
- * about. Empty means do not ask - which is the answer in every
- * suppressed case, so callers need no other check.
- *
- * Returns every met key rather than one, so a user who crosses both
- * thresholds between two checks spends both on a single ask instead of
- * being asked twice in a row.
+ * The rating milestones earned and not yet asked about; empty means do not
+ * ask. Returns every met key, so crossing two thresholds between checks is
+ * one ask, not two.
  */
 export function pendingRatingMilestones(
   settings: UserSettings,

@@ -1,20 +1,8 @@
 /**
- * Hold the PIN window open while the user works inside a note they unlocked.
- *
- * The window is measured from the moment of the last unlock, so a short one
- * locked the note under the person typing in it - every minute, all day, with
- * no way to finish a sentence (issue #254). Real input inside the open note
- * now carries the window forward, which is what the "Re-lock after" label
- * already promises: an idle window rather than a countdown.
- *
- * The scope is the note the user has open, and nothing else. Opening another
- * note ends the keep-alive, so the window runs out behind them and the
- * protected note asks again when they return to it.
- *
- * One guard keeps this honest: an event extends a window only while that
- * window is still open. Once the note locks, input at its gate cannot lift
- * the gate, so this can never unlock anything. It postpones a lock for
- * somebody who is demonstrably at the device, and does nothing else.
+ * Hold the PIN window open while the user works in the note they unlocked
+ * (any input of ACTIVITY_EVENTS), so "Re-lock after" is an idle window, not a countdown. Scope is the open note
+ * only: opening another note ends the keep-alive. Input extends a window only
+ * while it is still open, so input at a locked gate can never unlock it.
  */
 
 import { ACTIVITY_EVENTS } from './appReLock';

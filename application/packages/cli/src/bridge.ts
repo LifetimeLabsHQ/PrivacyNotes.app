@@ -1,16 +1,7 @@
 /**
- * Local desktop bridge client for `privacynotes` and `privacynotes mcp` (GitHub #1035).
- *
- * Connects to the running, unlocked PrivacyNotes desktop app over a local Unix
- * domain socket (macOS, Linux) or named pipe (Windows), verifies the app's
- * proof of possession of the per-start key from `bridge.json` before sending
- * any request, MACs the request line, and returns the parsed answer.
- *
- * `bridge.json` is always located beside `pn.mjs` (never from an environment
- * variable) and re-read on every call because its endpoint/key rotate on each
- * listener start.
- *
- * Spec: docs/internal/specs/cli-local-access.md (sections 3.3, 4.1 to 4.3)
+ * Desktop bridge client: no request leaves before the app proves it holds the per-start key.
+ * `bridge.json` sits beside `pn.mjs` (never from an environment variable) and is re-read on
+ * every call because its endpoint and key rotate on each listener start.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
@@ -446,7 +437,6 @@ export function bridgeCall<T = Record<string, unknown>>(
         chunks.length = 0;
         bufferedBytes = 0;
         start = nl + 1;
-        // Strip trailing CR if any.
         const trimmed = lineBuf.length > 0 && lineBuf[lineBuf.length - 1] === 0x0d
           ? lineBuf.subarray(0, lineBuf.length - 1)
           : lineBuf;

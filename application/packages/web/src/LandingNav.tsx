@@ -12,17 +12,13 @@ import { activeLocale } from './languages';
 // The homepage header rail: the same structure, sections, labels and glyphs
 // as the static-page rail (siteNav() in ../static-page-chrome.ts), drawn in
 // the washi palette. Sections come from NAV_SECTIONS in footerData.ts; only
-// Downloads and Price (the price calculator) are the homepage's own. Spec: docs/internal/design/ui-patterns.md
-// section 49.
+// Downloads and Price (the price calculator) are the homepage's own.
 
 /**
  * Widest first. The header measures every mode in a hidden copy and shows
- * the first that fits, so no locale or window width can overflow: all
- * sections, then the Explore fold (Help stays in the row, then Help folds
- * too, which keeps the long locales off the hamburger at 1024px), then the
- * hamburger with fewer controls:
- * the demo goes, then the theme toggle, then the App glyph, then the
- * flag's caret and some padding. The language flag never goes.
+ * the first that fits, so no locale or width can overflow: all sections, the
+ * Explore fold (Help folds last, keeping long locales off the hamburger at
+ * 1024px), then the hamburger, dropping demo, theme toggle, App glyph, flag caret.
  */
 export type NavMode = 'full' | 'fold' | 'foldAll' | 'compact' | 'bare' | 'min' | 'tiny' | 'micro';
 const MODES: NavMode[] = ['full', 'fold', 'foldAll', 'compact', 'bare', 'min', 'tiny', 'micro'];
@@ -54,7 +50,7 @@ export function useNavItems(): NavItem[] {
   return [
     { key: 'download', href: '#downloads', label: t('header.downloads'), fold: false, section: 'downloads' },
     // Price never folds, like Downloads: the two on-page sections are the
-    // ones a visitor comes for (owner, 2026-10-24).
+    // ones a visitor comes for.
     { key: 'price', href: '#price', label: t('header.price'), line: t('header.priceLine'), fold: false, section: 'price' },
     ...NAV_SECTIONS.map((l) => ({
       key: l.icon,

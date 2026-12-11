@@ -398,7 +398,7 @@ type ScoreCtx = { rgb: [Gray, Gray, Gray]; luma: Gray; w: number; h: number; ste
 function stepFor(hi: number): number {
   return Math.max(STEP_MIN, Math.min(36, hi / 4 * STEP_K));
 }
-/** Tuned on the bench photos. Spec: docs/internal/specs/plugins-scan.md (section 2) */
+/** Tuned on the bench photos. */
 const STEP_MIN = 10, STEP_K = 0.7, TEX = 1.2, PAPER_W = 1, LINES = 8, BORDER_SUP = 0.5;
 
 function sample(c: Gray, x: number, y: number): number {

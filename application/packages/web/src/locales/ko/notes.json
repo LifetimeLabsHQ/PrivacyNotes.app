@@ -89,7 +89,7 @@
     "event": "일정"
   },
   "vaultFilter": {
-    "label": "유형별로 보관함 필터링",
+    "label": "보관함 항목을 유형별로 필터링",
     "all": "전체",
     "logins": "로그인",
     "passkeys": "패스키",
@@ -97,7 +97,10 @@
     "personas": "페르소나",
     "identities": "신원",
     "keys": "키",
-    "wifi": "Wi-Fi 네트워크"
+    "wifi": "Wi-Fi 네트워크",
+    "weak": "약한 비밀번호",
+    "leaked": "유출된 비밀번호",
+    "reused": "재사용된 비밀번호"
   },
   "journal": {
     "newEntry": "새 저널 항목"
@@ -121,7 +124,8 @@
     "placeholderVault": "보관함 검색…",
     "placeholderNotes": "노트 검색…",
     "placeholderEvents": "일정 검색…",
-    "placeholderDrawings": "캔버스 검색…"
+    "placeholderDrawings": "캔버스 검색…",
+    "resultCount_other": "결과 {{formatted}}개"
   },
   "selection": {
     "countOf": "{{total}}개 중 {{selected}}개 선택됨",
@@ -522,6 +526,7 @@
     "statAvgSpeed": "평균 속도",
     "statMax": "최고 {{value}}",
     "statAscentDescent": "상승 / 하강",
+    "statHeartRate": "심박수",
     "statPower": "파워",
     "statPowerCadence": "파워 · 케이던스",
     "statCadence": "케이던스",

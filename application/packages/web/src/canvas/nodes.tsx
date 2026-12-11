@@ -1,8 +1,6 @@
 /**
- * Custom React Flow node components for PrivacyNotes Canvas:
- * - `mind`: Mind map root and branch nodes with inline editing, `+` child add, collapse `+N`, link pill, and drag-reparent target ring.
- * - 10 spatial/diagram node types: `richNote`, `sticky`, `checklist`, `embed`, `bookmark`, `media`, `swatch`, `pill`, `decision`, `groupBox`.
- *
+ * Custom React Flow node components for Canvas: `mind` root and branch nodes,
+ * plus the spatial and diagram node types.
  * Imports ONLY types from `@xyflow/react`; runtime primitives are supplied by
  * `CanvasCallbacksContext` so `CanvasFlow.tsx` remains the sole runtime importer.
  */

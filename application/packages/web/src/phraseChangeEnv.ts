@@ -1,15 +1,7 @@
 /**
- * What the phrase change (phraseChange.ts) uses of the app's boot modules,
- * handed to it at run time through `registerChangeEnv`.
- *
- * phraseChange.ts loads only when a change is made or a change this device
- * did not finish is found. The bundler gives a lazy module's static imports
- * chunks of their own, so each boot module it imported was split out of the
- * chunk it shared with the rest of the boot path: four new boot chunks and
- * about 2 kB more boot path, measured 2026-11-12 (docs/contrib/bundle-size.md).
- * Through this object the lazy module imports none of them. Its own imports
- * are types, the shared package (one fixed chunk) and lazy modules.
- * Spec: docs/internal/plans/phrase-change.md (section 5)
+ * What phraseChange.ts uses of the boot modules, passed in through
+ * `registerChangeEnv`: it is lazy, so a static import would split each boot
+ * module out of its shared chunk: +2 kB boot path.
  */
 import { parseAccountLoginStatus } from './accountLoginsCore';
 import {

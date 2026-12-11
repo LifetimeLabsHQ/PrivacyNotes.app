@@ -7,7 +7,7 @@
     "mindfulness": "Mindfulness",
     "sleep": "Sleep",
     "sleepScore": "Sleep score",
-    "heartRate": "Heart rate",
+    "heartRate": "Resting heart rate",
     "hrv": "HRV",
     "bloodPressure": "Blood pressure",
     "bloodOxygen": "Blood oxygen",
@@ -130,7 +130,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Average heart rate"
+    "prompt": "Daily resting heart rate"
   },
   "hrv": {
     "prompt": "Heart rate variability"
@@ -329,6 +329,7 @@
       "number": "Number",
       "pair": "Two numbers",
       "counter": "Counter",
+      "duration": "Duration",
       "yesno": "Yes / No"
     }
   },
@@ -346,7 +347,7 @@
     "medicationCard": "Medication card",
     "medicationCardHelp": "\"Did you take your medication?\" on this device, only on a day a medication is due.",
     "customHelp": "Trackers you name yourself: a scale, a number or a yes or no. Up to {{max}}.",
-    "customHelpPair": "Trackers you name yourself: a scale, a number, two numbers, a counter or a yes or no. Up to {{max}}.",
+    "customHelpPair": "Trackers you name yourself: a scale, a number, two numbers, a counter, a duration or a yes or no. Up to {{max}}.",
     "yourCustomTrackers": "Your custom trackers",
     "categoryMoodMind": "Mood & mind",
     "categoryBodyHealth": "Body & health",

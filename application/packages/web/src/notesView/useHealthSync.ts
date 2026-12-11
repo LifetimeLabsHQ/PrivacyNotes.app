@@ -81,6 +81,7 @@ export function useHealthSync(args: {
         titleFormat: userSettingsRef.current.journalTitleFormat,
         titleSuffix: userSettingsRef.current.journalTitleSuffix,
         titlePattern: userSettingsRef.current.journalTitlePattern,
+        untitled: !userSettingsRef.current.dateTitleTypes.includes('journal'),
         maxNotes: viewQuotaRef.current?.maxNotes,
         selectedId: () => selectedIdRef.current,
         isPersonal: (n) => inSpace(n, 'personal', storedSpacesRef.current),

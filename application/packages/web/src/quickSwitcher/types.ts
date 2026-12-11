@@ -1,0 +1,322 @@
+import type { TFunction } from 'i18next';
+import type { LocalNote } from '../db';
+import type { FileItem } from '../FilesList';
+import type { DirectoryEntry } from '../markdownFolder/fileAccess';
+import type { ContextMenuItem } from '../ContextMenu';
+import type { HelpSearchHit } from '../helpSearch';
+import type { engineWords, QuickAdd, QuickAddType, readWords } from '../quickAdd';
+import type { previewQuickTaskWithCtx } from '../quickTaskLine';
+import type { TextMatch } from '../textMatch';
+import type { LoremSpec } from '../loremIpsum';
+import type { PaletteEntry } from '../commandPalette';
+import type { SectionId, SettingEntry } from '../settingsSearch/registry';
+import type { runSettingsSearch } from '../settingsSearch/SettingsSearchResults';
+import type { CustomThemes } from '../customThemes';
+import type { Icon } from '../icons';
+import { CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX } from '../switcherQuery';
+import { NEW_GLYPHS, ArrowElbowDownRight, ArrowsHorizontal, BellSimple, Briefcase, CalendarBlank, Clock, Flag, Hash, ListChecks, PencilSimple, Repeat } from '../icons';
+
+export type CommonT = TFunction<'common'>;
+export type ShellT = TFunction<'shell'>;
+
+/** How many items the list shows at most. */
+export const LIMIT = 30;
+/** How many settings show under the items at most. */
+export const SETTINGS_LIMIT = 10;
+/** How many commands show under the items when the query has no ">". */
+export const COMMANDS_LIMIT = 3;
+/** How many tags, and how many folders, show under the items with no prefix. */
+export const FILTERS_LIMIT = 3;
+/** How many items found by their text, and not their title, show at most. */
+export const TEXT_LIMIT = 5;
+/** How many of the search's hits are read for a visible match at most. */
+export const TEXT_SCAN = 60;
+/** A shorter query finds too much in the text to be worth a group. */
+export const TEXT_MIN = 3;
+/** Between the lines a ">>" row lists. */
+export const LINES_JOIN = ' · ';
+/** How many items a ">>" offers to add to. */
+export const APPEND_LIMIT = 5;
+/** How many Help articles show in Help mode ("?" or "help ") at most. */
+export const HELP_LIMIT = 15;
+/** The types whose body is Markdown: a snippet of any other would read as data. */
+export const SNIPPET_TYPES: ReadonlySet<LocalNote['type']> = new Set(['note', 'task', 'journal', 'event']);
+/** The first line of a Kanban board in a body, read as the callout rule in
+ *  `Callout.tsx` reads one: any case, with or without the space after ">". */
+export const KANBAN_BODY = /^>\s?\[!kanban(?:\|[\w-]+)?\]/im;
+/** The command list's entries that type a prefix instead of running. The
+ *  quick add's own command types "+" there, as its other doors do. */
+export const PREFIX_ENTRY = { tags: 'jump:tags', folders: 'jump:folders', help: 'jump:help', newTag: 'new:tag', newFolder: 'new:folder', quickAdd: 'cmd:quickAdd', lorem: 'feature:lorem' } as const;
+export const PREFIX_OF: Record<string, { prefix: string; creating: boolean }> = {
+  [PREFIX_ENTRY.tags]: { prefix: TAG_PREFIX, creating: false },
+  [PREFIX_ENTRY.folders]: { prefix: FOLDER_PREFIX, creating: false },
+  [PREFIX_ENTRY.help]: { prefix: HELP_PREFIX, creating: false },
+  [PREFIX_ENTRY.newTag]: { prefix: TAG_PREFIX, creating: true },
+  [PREFIX_ENTRY.newFolder]: { prefix: FOLDER_PREFIX, creating: true },
+  [PREFIX_ENTRY.quickAdd]: { prefix: CREATE_PREFIX, creating: false },
+  [PREFIX_ENTRY.lorem]: { prefix: 'lorem ', creating: false },
+};
+
+/** A theme row shows once the query is this long: an empty ">" stays short;
+ *  without ">" it takes one more letter, so a short title query stays on items. */
+export const THEMES_MIN = 2;
+export const THEMES_MIN_JUMP = 3;
+/** How many theme rows a name shows without ">"; the word alone shows them all. */
+export const THEMES_LIMIT = 6;
+/** "them" is enough to ask for the themes; "the" is not. */
+export const THEME_WORD_MIN = 4;
+/** A command or a setting that is the query comes first from this length on. */
+export const TOP_MIN = 3;
+/** How many rows the Best match group holds at most. */
+export const TOP_LIMIT = 3;
+
+export type Mark = (Pick<TextMatch, 'start' | 'end'> & { ranges?: ReadonlyArray<readonly [number, number]> }) | null | undefined;
+type Snippet = { text: string; start: number; end: number } | null;
+
+/**
+ * The New menu's kinds the quick add's parser does not read, in that menu's
+ * order. Each makes one item from the text as typed: a name, a web address,
+ * or nothing. The view hands over the call for each; one it leaves out is
+ * not offered.
+ */
+export const MAKERS = [
+  // The Ninja box only: its note mode, with the text as the title line.
+  { id: 'writeNote', glyph: PencilSimple, tone: 'note', takes: 'name' },
+  { id: 'kanban', glyph: NEW_GLYPHS.kanban, tone: 'task', takes: 'name' },
+  { id: 'mindmap', glyph: NEW_GLYPHS.mindmap, tone: 'canvas', takes: 'name' },
+  { id: 'board', glyph: NEW_GLYPHS.board, tone: 'canvas', takes: 'name' },
+  { id: 'drawing', glyph: NEW_GLYPHS.drawing, tone: 'drawing', takes: 'name' },
+  { id: 'doodle', glyph: NEW_GLYPHS.doodle, tone: 'doodle', takes: 'name' },
+  { id: 'login', glyph: NEW_GLYPHS.login, tone: 'login', takes: 'name' },
+  { id: 'file', glyph: NEW_GLYPHS.file, tone: 'file', takes: 'none' },
+  { id: 'contact', glyph: NEW_GLYPHS.contact, tone: 'contact', takes: 'name' },
+  { id: 'bookmark', glyph: NEW_GLYPHS.bookmark, tone: 'link', takes: 'url' },
+  { id: 'clip', glyph: NEW_GLYPHS.clip, tone: 'link', takes: 'url' },
+] as const satisfies readonly { id: string; glyph: Icon; tone: LocalNote['type']; takes: 'name' | 'url' | 'none' }[];
+type MakerId = (typeof MAKERS)[number]['id'];
+type Maker = (typeof MAKERS)[number];
+type MenuRow = Extract<ContextMenuItem, { onSelect: () => void }>;
+
+/** Why ">>" adds nothing to an item: `quickAdd.blocked.<reason>`. */
+export type BlockReason = 'trash' | 'pin' | 'readOnly' | 'board' | 'archived';
+
+export type Row =
+  | { kind: 'item'; n: LocalNote; m: Mark }
+  | { kind: 'text'; n: LocalNote; snippet: Snippet; place?: true }
+  | { kind: 'day'; day: string }
+  | { kind: 'count'; from: string; to: string }
+  | { kind: 'lorem'; spec: Pick<LoremSpec, 'unit' | 'count'>; action: 'copy' | 'insert' | 'create' }
+  | { kind: 'append'; n: LocalNote; lines: string[]; asTasks: boolean }
+  | { kind: 'appendNew'; title: string; lines: string[] }
+  | { kind: 'appendHint'; text: string }
+  | { kind: 'appendNone' }
+  | { kind: 'appendBlocked'; n: LocalNote; why: BlockReason }
+  | { kind: 'action'; item: MenuRow; label: string }
+  | { kind: 'make'; maker: Maker; text: string }
+  | { kind: 'file'; f: FileItem; m: Mark }
+  | { kind: 'markdown'; e: DirectoryEntry; title: string; m: Mark }
+  | { kind: 'command'; entry: PaletteEntry; m: Mark }
+  | { kind: 'tag'; tag: string; count: number; favorite: boolean; m: Mark }
+  | { kind: 'untagged'; label: string; count: number; m: Mark }
+  | { kind: 'folder'; id: string; name: string; path: string; m: Mark }
+  | { kind: 'newFilter'; scope: 'tags' | 'folders'; name: string }
+  | { kind: 'setting'; hit: ReturnType<typeof runSettingsSearch>[number] }
+  | { kind: 'helpHit'; hit: HelpSearchHit }
+  | { kind: 'helpSwitch'; query: string }
+  | { kind: 'webSearch'; query: string }
+  | { kind: 'helpExternal'; query: string }
+  | { kind: 'search'; everything: boolean }
+  // `learn`: plain words with no type, day or priority, where the order came
+  // from habit; picking such a row teaches Ninja (#1255).
+  | { kind: 'create'; type: QuickAddType; parsed: QuickAdd; lead: boolean; learn?: boolean }
+  | { kind: 'syntax'; id: SyntaxId }
+  | { kind: 'syntaxApps' }
+  | { kind: 'example'; n: number; text: string; parsed: QuickAdd };
+
+/** The example sentences of `quickAdd.examples`, numbered from 1. */
+export const EXAMPLES = 6;
+
+/** What the quick add reads, one row a kind, under an empty input: the
+ *  commands list of the quick add. Enter or a click types the first example. */
+export const SYNTAX = [
+  { id: 'day', Icon: CalendarBlank },
+  { id: 'time', Icon: Clock },
+  { id: 'length', Icon: ArrowsHorizontal },
+  { id: 'repeat', Icon: Repeat },
+  { id: 'alert', Icon: BellSimple },
+  { id: 'priority', Icon: Flag },
+  { id: 'place', Icon: Hash },
+  { id: 'space', Icon: Briefcase },
+  { id: 'type', Icon: ListChecks },
+  { id: 'append', Icon: ArrowElbowDownRight },
+] as const;
+type SyntaxId = (typeof SYNTAX)[number]['id'];
+
+/**
+ * A run of rows under one header; the first group draws no rule above it.
+ * `only` is the prefix that lists this group alone: its header offers it as a
+ * button, so the prefix is learnt where the group shows.
+ */
+export type Group = { header?: string; rows: Row[]; only?: { prefix: string; label: string } };
+
+export type QuickAddReadCtx = {
+  words: ReturnType<typeof readWords>;
+  engine: ReturnType<typeof engineWords>;
+};
+
+type AppendTaskPreviewItem = {
+  raw: string;
+  plain: string;
+  preview: ReturnType<typeof previewQuickTaskWithCtx>;
+  lockedReminder: NonNullable<NonNullable<ReturnType<typeof previewQuickTaskWithCtx>>['reminder']> | null;
+};
+
+export type AppendTaskPreviews = {
+  items: AppendTaskPreviewItem[];
+  today: string;
+  hasAny: boolean;
+  parts: NonNullable<ReturnType<typeof previewQuickTaskWithCtx>>['shownParts'];
+  plainHint: string | null;
+};
+
+export type QuickSwitcherProps = {
+  /** ">" opens it in command mode, "+" in the quick add. */
+  initialQuery?: string;
+  /** Opens directly into Ninja's offline Help reader for this `/help/<id>` entry. */
+  initialHelpId?: string;
+  /**
+   * The Ninja box above another app shows this switcher (ninjaHost.ts): the
+   * overlay is invisible here, and the dialog goes to this ref.
+   */
+  remote?: (dialog: HTMLDivElement | null) => void;
+  notes: LocalNote[];
+  /** The body an item's snippet and a ">>" may read; null behind the PIN. */
+  bodyOf: (n: LocalNote) => string | null;
+  /** The item's own menu, the one a right click opens: Tab shows it here. */
+  actionsOf?: (n: LocalNote) => ContextMenuItem[];
+  /** Opens the calendar at a day, for a query that is a date alone. */
+  onGoToDay?: (day: string) => void;
+  /** Opens the calendar's day counter on two days (#815). */
+  onCountDays?: (from: string, to: string) => void;
+  /** The counter's "Include the end day", so the row says what the counter will. */
+  countBoth?: boolean;
+  daySection?: { label: string; icon: Icon };
+  /**
+   * The themes ">" switches by name. A kept pick goes through `pickTheme`, as
+   * a card in Settings does; a Pro theme on a free account opens the Design
+   * pane, where its preview lives.
+   */
+  themes?: { unlocked: boolean; customThemes: CustomThemes; onLocked: () => void };
+  /** Inline Lorem ipsum generator (`lorem`, `lorem 3p`, `lorem 50w`, `lorem 3s`). */
+  lorem?: {
+    canInsert: boolean;
+    onCopy: (text: string, amount: string) => void;
+    onInsert: (text: string) => void;
+    onCreate: (text: string) => void;
+  };
+  /** The items opened last, newest first. */
+  recentIds: string[];
+  /** The title the list shows: a note behind the PIN shows no body text. */
+  titleOf: (n: LocalNote) => string;
+  /** The section an item lives in, as the sidebar names and draws it. */
+  sectionOf: (n: LocalNote) => { label: string; icon: Icon } | undefined;
+  canOpenInTab: boolean;
+  /** When true (opened from the phone tab switcher's "Find note"), picking any
+   *  note or search match opens it in a new tab instead of replacing the active tab. */
+  forceNewTab?: boolean;
+  onOpen: (n: LocalNote, inTab: boolean) => void;
+  /**
+   * A bookmark's link, or null for every other item and for a bookmark
+   * behind a gate. A bookmark row then has two actions: Enter opens the
+   * link and Shift+Enter edits it; the arrow keys and the mouse move
+   * between the two.
+   */
+  linkOf?: (n: LocalNote) => string | null;
+  /** Opens a bookmark for editing, as its row menu's Edit does. */
+  onEditLink?: (n: LocalNote) => void;
+  /** Each settings section's rail icon. */
+  sectionIcons: Record<SectionId, Icon>;
+  /** Opens Settings at the setting's row. */
+  onOpenSetting: (entry: SettingEntry) => void;
+  /**
+   * The list search. `scoped` when the list is narrower than everything (a
+   * section other than All, or a tag or folder filter), with the section's
+   * name when it has one. `run` searches the list as it is, or everything.
+   */
+  listSearch?: { scoped: boolean; section?: string; sectionIcon: Icon; run: (query: string, everything: boolean) => void };
+  /** The commands available right now (commandPalette.ts). */
+  commands: () => PaletteEntry[];
+  /**
+   * The Files section's attachments, none from a note the PIN guards. An
+   * attachment's name is not a title (a file attached inside a note keeps
+   * its own name), so the switcher matches the names as well.
+   */
+  files: FileItem[];
+  /** The Files section's name and icon, as the sidebar draws them. */
+  filesSection: { label: string; icon: Icon } | undefined;
+  /** Opens the file's note and scrolls to the file, as the Files list does. */
+  onOpenFile: (f: FileItem) => void;
+  /**
+   * The open Markdown folder's files, shown and matched by their full file
+   * name, extension included: "MAP.md" says the row opens a file from disk,
+   * and finds what the Markdown list's own search finds. Names and paths
+   * only: the files stay on disk until one is opened.
+   */
+  markdown?: { entries: DirectoryEntry[]; section: { label: string; icon: Icon } | undefined };
+  /** Opens the file in the Markdown section. */
+  onOpenMarkdown: (e: DirectoryEntry) => void;
+  /**
+   * Quick add: the Create rows under the hits, which read a day, a time, a
+   * repeat, alerts, a folder and a tag out of the query. After a "+" typed
+   * first (Q, a calendar cell, the New menu, the phone's +) they come first,
+   * a cell's day and time fill what the words leave out, and "text >> name"
+   * adds the text to an item that exists.
+   */
+  quickAdd?: {
+    defaultDay?: string;
+    time?: string;
+    timeEnd?: string;
+    folders: readonly { id: string; name: string }[];
+    /** Spaces is on, so "@work" means something. */
+    spaces: boolean;
+    /** Pro task reminders are unlocked; when false, date/time tokens stay literal. */
+    alertsUnlocked?: boolean;
+    /** Opens the Pro upgrade sheet from a locked reminder preview chip. */
+    onUpgradeAlerts?: () => void;
+    onCreate: (q: QuickAdd, type: QuickAddType) => void;
+    /** Adds lines to an item that exists: as tasks to a task list. */
+    onAppend: (n: LocalNote, lines: string[], asTasks: boolean) => void;
+    /** No item has the name typed after ">>": a new task list of that name. */
+    onAppendNew: (title: string, lines: string[]) => void;
+    /** The other kinds of the New menu; the text is the name or the address,
+     *  or '' when the text is not one. */
+    makers: Partial<Record<MakerId, (text: string) => void>>;
+  };
+  /**
+   * The sidebar's tags and folders, in its own order and scoped to the open
+   * space as it is. `folders` is empty while folders are locked.
+   */
+  filters?: {
+    tags: readonly (readonly [string, number])[];
+    favoriteTags: ReadonlySet<string>;
+    folders: readonly { id: string; name: string; parentId: string | null }[];
+    onTag: (tag: string) => void;
+    onFolder: (id: string) => void;
+    /** A new note with the tag, as the sidebar's new tag field makes. */
+    onCreateTag: (tag: string) => void;
+    /** A new top folder, then its filter. */
+    onCreateFolder: (name: string) => void;
+    /** The sidebar's Untagged filter, offered last in "#" while a note has no
+     *  tag (#1255). `label` is its sidebar name, which a query matches. */
+    untagged?: { count: number; label: string; onPick: () => void };
+  };
+  /** Central Ninja learning doors: clicking the header Ninja icon opens the
+   *  overview (or Quick tasks on touch-only), and the empty-query view lists
+   *  the three learn entries under "Learn" directly above Recent. */
+  learn?: {
+    onOverview: () => void;
+    onQuickTasks: () => void;
+    onQuickEvents: () => void;
+  };
+  onClose: () => void;
+};

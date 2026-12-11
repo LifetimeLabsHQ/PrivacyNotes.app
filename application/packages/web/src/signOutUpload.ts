@@ -125,10 +125,8 @@ export function liveSignOutUploadDeps(
     pushSettings: () => syncUserSettings(supabase, auth.pubkey, auth.encryptionKey),
     canReachServer: () => navigator.onLine && !isServerWriteBlocked(),
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    ...({ flushVersionList: () => flushVersionListHere(supabase, auth) }),
-    ...({
-          strandedVersions: () => strandedVersionsHere(supabase, auth),
-          wholePass: () => sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId),
-        }),
+    flushVersionList: () => flushVersionListHere(supabase, auth),
+    strandedVersions: () => strandedVersionsHere(supabase, auth),
+    wholePass: () => sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId),
   };
 }

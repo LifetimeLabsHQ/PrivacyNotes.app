@@ -1,9 +1,6 @@
 /**
- * Add or edit an Identity in the browser extension popup: Item name,
- * Personal details, Identification (SSN/passport masked), Contact info,
- * Address (via shared `@web/IdentityFields`), Custom fields, Notes,
- * Optional expiration date, Folder & tags (Add mode), and Pin toggle.
- *
+ * Add or edit an Identity in the extension popup, with the shared
+ * `@web/IdentityFields`.
  * Security boundary: SSN and passport number are NEVER persisted in popup
  * session drafts.
  */
@@ -197,6 +194,7 @@ export function AddIdentityView({ organize, pro = false, syncedAlias, onDone, ed
         />
         <GeneratorView
           initialMode="username"
+          tabs="name"
           syncedAlias={syncedAlias}
           pro={pro}
           onTabChange={setGenTab}

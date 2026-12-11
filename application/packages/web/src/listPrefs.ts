@@ -1,18 +1,8 @@
 /**
- * Notes-list display preferences - pure store helpers.
- *
- * Controls sort order and which row metadata (preview / date / tags) is
- * visible in the middle column. Modeled on Standard Notes' panel:
- * a Global default plus per-pillar overrides.
- *
- * Pillars with a notes list of their own: 'notes' (the 'all' view),
- * 'tasks', 'journal'. Non-pillar views ('trash', 'starred') always
- * resolve against Global - they have no override of their own.
- *
- * This module is intentionally pure - no localStorage, no events. The
- * store is owned by `UserSettings` (see `userSettings.ts`) so prefs
- * sync across devices via the existing encrypted user_settings
- * pipeline. Components read/write through the settings state.
+ * Notes-list display preferences, pure store helpers: sort order and which
+ * row metadata shows, as a Global default plus per-pillar overrides. Views
+ * with no pillar of their own (trash, starred) resolve against Global. No
+ * localStorage or events: `UserSettings` owns the store so prefs sync.
  */
 
 export type SortField = 'modified' | 'created' | 'title' | 'size';
@@ -21,7 +11,6 @@ type SortDir = 'asc' | 'desc';
  * How a list groups its rows: decoupled from `sortField` so `groupBy` chooses
  * the foldable buckets and `sortField` + `sortDir` sorts items inside each
  * bucket (including when sorted by Size).
- * Spec: docs/internal/specs/list-groups.md
  */
 export type GroupBy = 'none' | 'date' | 'letter' | 'type' | 'folder' | 'site';
 
@@ -32,7 +21,6 @@ export type ListPrefs = {
    * Whether a row carries its preview line - the note's first words, a
    * bookmark's URL, a login's username. Default true, but three pillars
    * start it off; see PILLAR_DEFAULTS.
-   * Spec: docs/internal/design-decisions.md (per-pillar list settings)
    */
   showPreview: boolean;
   /**
@@ -43,17 +31,32 @@ export type ListPrefs = {
    */
   longPreview: boolean;
   /**
+   * Whether a row and a tile show the note's cover (`noteCover.ts`). Default
+   * true: a cover is set on purpose, one note at a time, and a note without
+   * one looks as it did. Named "Cover" in the interface.
+   */
+  showCover: boolean;
+  /**
+   * How the cover shows. False: a wash behind the end of the row, which keeps
+   * every row its height. True: a picture across the top of the row or tile.
+   * Only takes effect while `showCover` is on, and the menu hides it
+   * otherwise. Default false. Named "Large cover" in the interface.
+   */
+  largeCover: boolean;
+  /**
    * Whether a row carries its date. Default true, off in the pillars whose
    * rows say it already; see PILLAR_DEFAULTS.
-   * Spec: docs/internal/design-decisions.md (per-pillar list settings)
    */
   showDate: boolean;
   /**
-   * Whether a row carries the file size that its pillar prints on every row -
-   * the Files list and the Markdown folder list. Default true. The size a row
-   * shows BECAUSE the list is sorted by size is not this switch's: that one
-   * answers the sort, so hiding it would hide the column being sorted on.
-   * Named "Show file size" in the interface.
+   * Whether a row carries its time of day beside the date (or on its own when
+   * `showDate` is off). Default false. Named "Time" in the interface.
+   */
+  showTime: boolean;
+  /**
+   * Whether a row carries the file size its pillar prints on every row (Files,
+   * Markdown folder). Default true. The size shown BECAUSE the list is sorted
+   * by size answers the sort, not this switch, so it is never hidden.
    */
   showSize: boolean;
   /**
@@ -64,21 +67,22 @@ export type ListPrefs = {
    */
   showTags: boolean;
   /**
-   * Whether a row carries the icon before its title: the icon set on the
-   * item, a mood face, a photo, a site icon, or the glyph of its type. Off
-   * takes every one of them, so the titles of a list start at one edge.
-   * Default true. Named "Icon" in the interface.
-   * Spec: docs/internal/design/ui-patterns.md section 224
+   * Whether a row carries the icon before its title (item icon, mood face,
+   * photo, site icon or type glyph). Off takes every one, so titles start at
+   * one edge. Default true.
    */
   showIcon: boolean;
   /**
-   * Whether a row carries its status icons: pinned, protected, read-only,
-   * archived, and the counts of files, pictures and reminders. A warning
-   * (not backed up, on this device only) is not one of them and always
-   * shows. Default true. Named "Status icons" in the interface.
-   * Spec: docs/internal/design/ui-patterns.md section 224
+   * Whether a row carries its status icons (pinned, protected, read-only,
+   * archived, file, picture and reminder counts). A warning (not backed up, on
+   * this device only) is not one and always shows. Default true.
    */
   showStatus: boolean;
+  /**
+   * Whether list rows draw a hairline divider between items (off by default
+   * under the calm look; section 223). Named "Divider" in the interface.
+   */
+  showDividers: boolean;
   /**
    * Whether notes marked "Read-only" (locked) appear in the
    * list. Turn off to hide them entirely - handy if you use locks
@@ -101,27 +105,23 @@ export type ListPrefs = {
    * Bookmarks pillar only: mix in read-only rows derived from URLs found
    * inside note bodies. Computed locally, never stored. Off in Global, on
    * from the start in the bookmarks pillar (PILLAR_DEFAULTS).
-   * Spec: docs/internal/specs/bookmarks-pillar.md (section 8)
    */
   showNoteLinks: boolean;
   /**
    * Tasks pillar only: list the notes that merely carry a checkbox line
    * alongside the task lists made in the pillar itself. Off leaves only the
    * notes typed 'task', so a recipe or a packing list stays out of the way.
-   * Spec: docs/internal/plans/issue-batches.md (batch 17)
    */
   showNoteTasks: boolean;
   /**
    * Whether the list draws group headers. Kept in sync with `groupBy`
    * (`groupBy !== 'none'`) so older clients still see groups on/off while
    * carrying `groupBy` through `unknownScalars`.
-   * Spec: docs/internal/specs/list-groups.md
    */
   showGroups: boolean;
   /**
    * Which grouping mode is active. Default `'none'`. Views that do not offer a
    * stored mode (e.g. `'type'` in a single-type view) fall back to `'none'`.
-   * Spec: docs/internal/specs/list-groups.md
    */
   groupBy: GroupBy;
 };
@@ -155,20 +155,9 @@ export type ListPrefsStore = {
 export type ScopedListPrefs = { prefs: ListPrefs; layout: ViewMode };
 
 /**
- * The folders and tags that remember their own sort and layout ("Remember for
- * this folder" or "for this tag" in the list menu);
- * `UserSettings.scopedListPrefs`. Keyed by `prefsScopeOf`: `folder:<id>` or
- * `tag:<name>`. A folder or tag with no entry uses Global and this device's
- * layout. The layout here is synced, unlike the device layout in
- * `viewMode.ts`: it follows what the folder or tag holds, not the screen. An
- * entry for a folder or tag that no longer exists is dropped on the next
- * write (`pruneScopedPrefs`); a renamed tag starts again from Global.
- *
- * A top-level setting and not a key inside `listPrefs`: a client older than
- * this one rebuilds `listPrefs` from the keys it knows and would drop it, but
- * carries an unknown top-level key through unchanged (`hydrate` in
- * `userSettings.ts`).
- * Spec: docs/internal/design-decisions.md (per-folder and per-tag list settings)
+ * Folders and tags with their own sort and layout, keyed `folder:<id>` or
+ * `tag:<name>` (`prefsScopeOf`). Top level in `UserSettings`, not inside
+ * `listPrefs`: an older client rebuilds that from known keys and drops it.
  */
 export type ScopedListPrefsStore = Record<string, ScopedListPrefs>;
 
@@ -190,11 +179,15 @@ const DEFAULT_PREFS: ListPrefs = {
   sortDir: 'desc',
   showPreview: true,
   longPreview: false,
+  showCover: true,
+  largeCover: false,
   showDate: true,
+  showTime: false,
   showSize: true,
   showTags: true,
   showIcon: true,
   showStatus: true,
+  showDividers: false,
   showLocked: true,
   showProtected: true,
   showAttachedNotes: true,
@@ -209,43 +202,25 @@ export const DEFAULT_STORE: ListPrefsStore = {
 };
 
 /**
- * Per-pillar starting positions, applied on top of Global for a pillar that
- * has not been touched yet. A pillar listed here is NOT an override: it holds
- * no stored copy, so it still follows Global for every key the delta does not
- * name. The first edit inside that pillar writes a real copy and the delta
- * stops applying.
- *
- * A delta rather than a seeded store entry, for two reasons. It reaches
- * existing accounts with no migration, because nothing has to be written for
- * it to take effect. And it keeps "no copy means inherit Global" true, which
- * a seeded entry would quietly break.
- *
- * Why each one, since every entry here is a claim about what a row IS:
- *   - bookmarks: the URL line stays, because the address IS the bookmark.
- *     The date of a saved link is noise, tags and folders belong to the
- *     filter chips above the list rather than to every row, and the links
- *     found inside notes are what the pillar is for.
- *   - files: the row always carries its size, which is the number that
- *     matters, and the preview line only names the type again.
- *   - journal: the title IS the date (`journalTitle`), so a date line under
- *     it says the same thing twice; and the entries line up by the day each
- *     one is for, which the `created` sort reads in this pillar.
- *   - vault: a login's second line is its username, so the preview stays ON
- *     here - the exact opposite of bookmarks, through the same switch. Only
- *     the date goes.
- * Notes and Tasks are deliberately absent: a preview line is how you tell two
- * untitled notes apart.
- * Spec: docs/internal/design-decisions.md (per-pillar list settings)
+ * Starting positions laid over Global for a pillar never edited: not an
+ * override (no stored copy), so unnamed keys follow Global until the first edit
+ * writes one. A delta, not a seeded entry, so existing accounts need no migration.
  */
 const PILLAR_DEFAULTS: Partial<Record<Pillar, Partial<ListPrefs>>> = {
+  // The address IS the bookmark, so the URL line stays; the date is noise, tags
+  // and folders live in the filter chips, and links found in notes are the point.
   bookmarks: { showDate: false, showTags: false, showNoteLinks: true },
   // Contacts: a person's row says who they are and how to reach them; the
   // date of the last edit is noise there. Sort stays the global default
   // (date modified), by decision, and A to Z is one click away.
-  // Spec: docs/internal/specs/contacts-pillar.md (section 10, PILLAR_DEFAULTS)
   contacts: { showDate: false },
+  // The row always carries its size; the preview line only names the type again.
   files: { showPreview: false, showDate: false },
+  // The title IS the date (`journalTitle`); entries line up by the day each is
+  // for, which the `created` sort reads here.
   journal: { showDate: false, sortField: 'created' },
+  // A login's second line is its username, so the preview stays on, unlike bookmarks.
+  // Notes and Tasks have no entry: a preview line tells two untitled notes apart.
   vault: { showDate: false },
 };
 
@@ -284,11 +259,15 @@ function hydratePrefs(raw: unknown): ListPrefs {
   }
   if (typeof obj.showPreview === 'boolean') base.showPreview = obj.showPreview;
   if (typeof obj.longPreview === 'boolean') base.longPreview = obj.longPreview;
+  if (typeof obj.showCover === 'boolean') base.showCover = obj.showCover;
+  if (typeof obj.largeCover === 'boolean') base.largeCover = obj.largeCover;
   if (typeof obj.showDate === 'boolean') base.showDate = obj.showDate;
+  if (typeof obj.showTime === 'boolean') base.showTime = obj.showTime;
   if (typeof obj.showSize === 'boolean') base.showSize = obj.showSize;
   if (typeof obj.showTags === 'boolean') base.showTags = obj.showTags;
   if (typeof obj.showIcon === 'boolean') base.showIcon = obj.showIcon;
   if (typeof obj.showStatus === 'boolean') base.showStatus = obj.showStatus;
+  if (typeof obj.showDividers === 'boolean') base.showDividers = obj.showDividers;
   if (typeof obj.showLocked === 'boolean') base.showLocked = obj.showLocked;
   if (typeof obj.showProtected === 'boolean') base.showProtected = obj.showProtected;
   if (typeof obj.showAttachedNotes === 'boolean') base.showAttachedNotes = obj.showAttachedNotes;
@@ -375,14 +354,10 @@ export function hydrateListPrefsStore(raw: unknown): ListPrefsStore {
  * ──────────────────────────────────────────────────────────────── */
 
 /**
- * Resolve the effective prefs for a pillar: its own copy if it has one, else
- * Global with that pillar's starting delta laid over it. For 'global' this is
- * just Global itself.
- *
- * The delta branch builds a NEW object every call, so a caller that feeds the
- * result into a dependency array must memoize it (NotesView does). Returning a
- * fresh object into `useMemo` deps re-sorts and re-filters the whole library
- * on every render.
+ * The effective prefs for a pillar: its own copy, else Global with the
+ * pillar's starting delta over it. The delta branch builds a NEW object every
+ * call, so a caller using it in a dependency array must memoize it (NotesView
+ * does), or the whole library re-sorts and re-filters every render.
  */
 export function resolvePrefs(
   store: ListPrefsStore,
@@ -438,23 +413,10 @@ export function pruneScopedPrefs(store: ScopedListPrefsStore, live: (scope: stri
  * ──────────────────────────────────────────────────────────────── */
 
 /**
- * Map the app's internal `view` state to a pillar. Views that don't
- * correspond to a pillar ('trash', 'starred', 'archive', 'markdown') map to 'global' so
- * they always inherit and never own an override. The notes list is one of
- * them: it shares Global with those views, which is also what its own sort
- * menu edits.
- *
- * This answer and the `pillar` a pane hands its `ListPrefsPopover` are the
- * same question, and a pane that answers it twice can read one copy while its
- * menu writes another. In the Tasks pillar that reads as a dead sort control:
- * the menu writes Global, the list renders from the Tasks copy, and the two
- * agree only until something writes a Tasks copy.
- *
- * Takes `View` rather than a local restatement of it. A local union would be
- * one more copy of the same strings and the only one that would NOT fail the
- * build when a view is added - a missing member silently stops being
- * assignable rather than erroring at the definition, so the drift would
- * surface as a call-site type error far from the cause.
+ * Map the app's `view` to a pillar; views with no pillar ('trash', 'starred',
+ * 'archive', 'markdown') map to 'global' and never own an override. A pane must
+ * answer this like the `pillar` it hands `ListPrefsPopover`, or its menu writes
+ * one copy while the list reads another. Takes `View`, not a local union copy.
  */
 export function viewToPillar(view: View): Pillar {
   if (view === 'all') return 'global';

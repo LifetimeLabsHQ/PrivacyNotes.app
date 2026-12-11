@@ -1,6 +1,6 @@
 /**
- * A person's own storage, through the app (docs/contrib/own-storage.md,
- * section 7, PR 4). In the desktop and Android apps every request to the
+ * A person's own storage, through the app.
+ * In the desktop and Android apps every request to the
  * person's storage goes through the app's own commands
  * (src-tauri/src/own_storage/), which build, sign and send it to the one
  * storage the person confirmed on this device. The page never holds the
@@ -199,13 +199,11 @@ export type RestoreOp =
  */
 export async function restoreBegin(request: RestoreStorageRequest): Promise<string> {
   return command<string>('own_storage_restore_begin', { request });
-  throw new StorageCommandError('unsupported');
 }
 
 /** One read of the storage a restore's window confirmed. A restore sends no bytes. */
 export async function restoreRequest(session: string, op: RestoreOp): Promise<StorageAnswer> {
   return unframe(await command<ArrayBuffer>('own_storage_restore_request', { call: { session, op } }));
-  throw new StorageCommandError('unsupported');
 }
 
 /**
@@ -219,7 +217,6 @@ export async function restoreRequest(session: string, op: RestoreOp): Promise<St
 export async function watchRestoreAsk(onChange: (asking: boolean) => void): Promise<() => void> {
   const { listen } = await import('@tauri-apps/api/event');
   return listen<boolean>('pn-restore-asking', (event) => onChange(event.payload === true));
-  return () => {};
 }
 
 /** The restore ended, or the start screen opened: the app drops the storage and its secret. */

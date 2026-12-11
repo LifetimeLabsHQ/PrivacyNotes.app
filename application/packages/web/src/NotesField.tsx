@@ -42,7 +42,6 @@ export const NotesDockContext = createContext<HTMLElement | null>(null);
  * The imports are static on purpose: the bar's modules already sit on the
  * boot path through the Markdown view, and a lazy chunk measured 2.9 kB
  * larger there, because it splits chunks the boot path shares.
- * Spec: docs/internal/issues/0634.md
  */
 export function NotesField({ label, value, onChange, placeholder, disabled, rows = 8 }: {
   label: string;

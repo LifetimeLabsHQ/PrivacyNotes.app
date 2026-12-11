@@ -1,18 +1,7 @@
 /**
- * The seal on a delete (migration 0130).
- *
- * A tombstone needs only a session, so the server cannot tell a delete made
- * on one of the person's devices from one made with a stolen session. The
- * deleting device therefore seals each tombstone with the sync key: an
- * XChaCha20-Poly1305 tag over an empty message, with the account and the note
- * id as associated data. Only a holder of the key can make one, and a seal
- * moved onto another note or account fails. The server stores it beside the
- * marker and never checks it; every device checks it before it deletes its
- * own copy (settleTombstones in sync.ts).
- *
- * Form: base64 nonce (24 bytes), a dot, base64 tag (16 bytes). The server's
- * notes_delete_seal_shape constraint accepts that shape only.
- * Spec: docs/contrib/sync-protocol.md (section 3, sealed deletes)
+ * A tombstone needs only a session, so the deleting device seals it with the
+ * sync key (tag bound to account and note id). The server never checks it;
+ * every device does before deleting its own copy (settleTombstones, sync.ts).
  */
 import { base64ToBytes, bytesToBase64, decryptBytesAad, encryptBytesAad } from '@notes/shared';
 import { openWithRing } from './keyRing';
@@ -37,11 +26,8 @@ export function sealTombstone(pubkey: string, id: string, key: Uint8Array): stri
 /**
  * Check a pulled seal with every key this device holds (the current one, then
  * the ring of an earlier phrase). A seal no key opens is bad: a device whose
- * session predates a phrase change hears that from the heartbeat and writes
- * nothing, so a held key is never missing for a real delete. `changedAt`:
- * the tombstone's server `changed_at` (ms); a seal under a replaced phrase's
- * key on a delete made after the change is bad too, since only that phrase's
- * holder can make it (beta #205 item 2, keyRing.ts).
+ * session predates a phrase change writes nothing. `changedAt` (ms, the server
+ * `changed_at`): a seal under a replaced phrase's key after it is bad too.
  */
 export function checkTombstoneSeal(seal: unknown, pubkey: string, id: string, key: Uint8Array, changedAt?: number): SealVerdict {
   if (seal === null || seal === undefined || seal === '') return 'none';

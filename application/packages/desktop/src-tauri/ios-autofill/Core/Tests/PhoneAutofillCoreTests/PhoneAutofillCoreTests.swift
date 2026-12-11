@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import PhoneAutofillCore
@@ -558,5 +559,296 @@ final class PhoneAutofillCoreTests: XCTestCase {
     XCTAssertEqual(PasskeyAuthenticator.clipUtf16(family, maxUnits: 5), "")
     XCTAssertEqual(PasskeyAuthenticator.clipUtf16("a" + family, maxUnits: 5), "a")
     XCTAssertEqual(PasskeyAuthenticator.clipUtf16(family, maxUnits: 11), family)
+  }
+
+  private let copyCases: [(name: String, pending: Bool)] = [("fillCopy", false), ("pendingCopy", true)]
+
+  private func sha256Hex(_ data: Data) -> String {
+    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+  }
+
+  private func assertFillError(
+    _ expected: FillCryptoError,
+    _ message: String = "",
+    file: StaticString = #filePath,
+    line: UInt = #line,
+    _ body: () throws -> Any
+  ) {
+    XCTAssertThrowsError(try body(), message, file: file, line: line) { error in
+      XCTAssertEqual(error as? FillCryptoError, expected, message, file: file, line: line)
+    }
+  }
+
+  func testSealFillCopyRawKat() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let fillKey = dataFromB64(kat["fillKeyB64"] as! String)
+    for (name, pending) in copyCases {
+      let c = kat[name] as! [String: Any]
+      let bin = dataFromB64(c["binB64"] as! String)
+      let nonce = dataFromB64(c["nonceB64"] as! String)
+      let aad = try FillCrypto.fillCopyAad(account: account, pending: pending)
+      XCTAssertEqual(String(decoding: aad, as: UTF8.self), c["aad"] as! String, name)
+      let padded = try AES.GCM.open(
+        AES.GCM.SealedBox(combined: bin.subdata(in: 5..<bin.count)),
+        using: SymmetricKey(data: fillKey),
+        authenticating: aad
+      )
+      let resealed = try FillCrypto.sealFillCopyRaw(
+        paddedPlaintext: padded,
+        account: account,
+        fillKey: fillKey,
+        pending: pending,
+        fixedNonce: nonce
+      )
+      XCTAssertEqual(resealed, bin, name)
+    }
+  }
+
+  func testPadJsonBytesFillCopyKat() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let fillKey = dataFromB64(kat["fillKeyB64"] as! String)
+    for (name, pending) in copyCases {
+      let c = kat[name] as! [String: Any]
+      let padded = try FillCrypto.padJsonBytes(Data((c["json"] as! String).utf8))
+      let sealed = try FillCrypto.sealFillCopyRaw(
+        paddedPlaintext: padded,
+        account: account,
+        fillKey: fillKey,
+        pending: pending,
+        fixedNonce: dataFromB64(c["nonceB64"] as! String)
+      )
+      XCTAssertEqual(sealed, dataFromB64(c["binB64"] as! String), name)
+    }
+  }
+
+  func testPadJsonBytesBlockEdgeKat() throws {
+    let vectors = try loadKatJson()["padJson"] as! [[String: Any]]
+    for c in vectors {
+      let body = Data(("\"" + String(repeating: "x", count: c["xCount"] as! Int) + "\"").utf8)
+      XCTAssertEqual(body.count, c["bodyBytes"] as! Int)
+      let padded = try FillCrypto.padJsonBytes(body)
+      XCTAssertEqual(padded.count, c["paddedBytes"] as! Int, "body \(body.count)")
+      XCTAssertEqual(sha256Hex(padded), c["paddedSha256Hex"] as! String, "body \(body.count)")
+    }
+  }
+
+  func testFillCopyPayloadDecodesInFull() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let fillKey = dataFromB64(kat["fillKeyB64"] as! String)
+    for (name, pending) in copyCases {
+      let c = kat[name] as! [String: Any]
+      let opened = try FillCrypto.openFillCopy(
+        dataFromB64(c["binB64"] as! String),
+        fillKey: fillKey,
+        account: account,
+        pending: pending
+      )
+      let decoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(opened))
+      XCTAssertEqual(try FillCrypto.canonicalJson(decoded), try FillCrypto.canonicalJson(c["payload"]!), name)
+    }
+  }
+
+  func testSealSecretWrapKat() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let fillKey = dataFromB64(kat["fillKeyB64"] as! String)
+    let dSec = dataFromB64(kat["deviceDSecB64"] as! String)
+    let wraps = kat["secretWraps"] as! [String: Any]
+    for (name, secretField) in [("pin", "secret"), ("passcode", "secretNfc")] {
+      let c = wraps[name] as! [String: Any]
+      let env = try JSONDecoder().decode(
+        SecretWrapEnvelope.self,
+        from: JSONSerialization.data(withJSONObject: c["envelope"]!)
+      )
+      let sealed = try FillCrypto.sealSecretWrap(
+        fillKey: fillKey,
+        secret: c[secretField] as! String,
+        secretKind: env.secretKind,
+        account: account,
+        deviceSecret: dSec,
+        fixedPbkdf2Salt: dataFromB64(env.pbkdf2Salt),
+        fixedHkdfSalt: dataFromB64(env.hkdfSalt),
+        fixedNonce: dataFromB64(env.nonce)
+      )
+      XCTAssertEqual(sealed, env, name)
+    }
+  }
+
+  func testDeriveFillSecretWrapKeyPasscodeKat() throws {
+    let kat = try loadKatJson()
+    let dSec = dataFromB64(kat["deviceDSecB64"] as! String)
+    let passCase = (kat["secretWraps"] as! [String: Any])["passcode"] as! [String: Any]
+    let env = try JSONDecoder().decode(
+      SecretWrapEnvelope.self,
+      from: JSONSerialization.data(withJSONObject: passCase["envelope"]!)
+    )
+    let expected = dataFromB64(passCase["expectedWrapKeyB64"] as! String)
+    for field in ["secretNfc", "secretNfd"] {
+      let wrapKey = try FillCrypto.deriveFillSecretWrapKey(
+        secret: passCase[field] as! String,
+        pbkdf2Salt: dataFromB64(env.pbkdf2Salt),
+        hkdfSalt: dataFromB64(env.hkdfSalt),
+        deviceSecret: dSec,
+        iterations: env.iterations
+      )
+      XCTAssertEqual(wrapKey, expected, field)
+    }
+  }
+
+  func testConstantsMatchWebPort() throws {
+    let kat = try loadKatJson()
+    let c = kat["constants"] as! [String: Any]
+    XCTAssertEqual(FillCrypto.pbkdf2Iterations, c["pbkdf2Iterations"] as! Int)
+    XCTAssertEqual(FillCrypto.padBlock, c["padBlock"] as! Int)
+    XCTAssertEqual(FillCrypto.maxItems, c["maxItems"] as! Int)
+    XCTAssertEqual(FillCrypto.maxPlaintextBytes, c["maxPlaintextBytes"] as! Int)
+    // The salt sizes have no constant of their own: they sit in the random path of sealSecretWrap.
+    let account = kat["account"] as! String
+    for (kind, saltField) in [("pin", "pinSaltBytes"), ("passcode", "passcodeSaltBytes")] {
+      let env = try FillCrypto.sealSecretWrap(
+        fillKey: try FillCrypto.randomBytes(32),
+        secret: "4829",
+        secretKind: kind,
+        account: account,
+        deviceSecret: try FillCrypto.randomBytes(32)
+      )
+      XCTAssertEqual(dataFromB64(env.pbkdf2Salt).count, c[saltField] as! Int, kind)
+      XCTAssertEqual(env.iterations, c["pbkdf2Iterations"] as! Int, kind)
+    }
+  }
+
+  func testSealInboxRandomNonceLayoutAndRoundTrip() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let inboxSecret = dataFromB64(kat["inboxSecretB64"] as! String)
+    let inboxPublic = dataFromB64(kat["inboxPublicB64"] as! String)
+    let outbox = kat["outbox"] as! [String: Any]
+    for kind in ["login", "loginedit"] {
+      let c = outbox[kind] as! [String: Any]
+      let rowId = c["rowId"] as! String
+      let webWire = c["wireB64"] as! String
+      let webRaw = dataFromB64(webWire)
+      let plain = try FillCrypto.openInbox(
+        wireB64: webWire,
+        inboxSecret: inboxSecret,
+        account: account,
+        rowId: rowId,
+        kind: kind
+      )
+      let seal = {
+        self.dataFromB64(
+          try FillCrypto.sealInbox(plaintext: plain, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: kind)
+        )
+      }
+      let first = try seal()
+      let second = try seal()
+      XCTAssertEqual(first.count, webRaw.count, kind)
+      XCTAssertEqual(first[0], webRaw[0], kind)
+      XCTAssertNotEqual(first.subdata(in: 1..<33), second.subdata(in: 1..<33), kind)
+      XCTAssertNotEqual(first.subdata(in: 33..<57), second.subdata(in: 33..<57), kind)
+      let reopened = try FillCrypto.openInbox(
+        wireB64: first.base64EncodedString(),
+        inboxSecret: inboxSecret,
+        account: account,
+        rowId: rowId,
+        kind: kind
+      )
+      XCTAssertEqual(reopened, plain, kind)
+    }
+  }
+
+  func testOpenInboxRejectsUnknownVersion() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let inboxSecret = dataFromB64(kat["inboxSecretB64"] as! String)
+    let outbox = kat["outbox"] as! [String: Any]
+    for (kind, version) in [("login", UInt8(2)), ("loginedit", UInt8(3))] {
+      let c = outbox[kind] as! [String: Any]
+      var raw = dataFromB64(c["wireB64"] as! String)
+      raw[0] = version
+      assertFillError(.invalidEnvelope, kind) {
+        try FillCrypto.openInbox(
+          wireB64: raw.base64EncodedString(),
+          inboxSecret: inboxSecret,
+          account: account,
+          rowId: c["rowId"] as! String,
+          kind: kind
+        )
+      }
+    }
+  }
+
+  func testOpenInboxRejectsLowOrderEphemeralKey() throws {
+    let kat = try loadKatJson()
+    let login = (kat["outbox"] as! [String: Any])["login"] as! [String: Any]
+    var raw = dataFromB64(login["wireB64"] as! String)
+    raw.replaceSubrange(1..<33, with: Data(count: 32))
+    assertFillError(.lowOrderPeerKey) {
+      try FillCrypto.openInbox(
+        wireB64: raw.base64EncodedString(),
+        inboxSecret: self.dataFromB64(kat["inboxSecretB64"] as! String),
+        account: kat["account"] as! String,
+        rowId: login["rowId"] as! String,
+        kind: "login"
+      )
+    }
+  }
+
+  func testOpenInboxRejectsShortRow() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let inboxSecret = dataFromB64(kat["inboxSecretB64"] as! String)
+    let login = (kat["outbox"] as! [String: Any])["login"] as! [String: Any]
+    let raw = dataFromB64(login["wireB64"] as! String)
+    let minRow = 1 + 32 + 24 + 16
+    func open(_ count: Int) throws -> Data {
+      try FillCrypto.openInbox(
+        wireB64: raw.prefix(count).base64EncodedString(),
+        inboxSecret: inboxSecret,
+        account: account,
+        rowId: login["rowId"] as! String,
+        kind: "login"
+      )
+    }
+    assertFillError(.invalidEnvelope) { try open(minRow - 1) }
+    // One byte more passes the length check and fails at the tag instead.
+    assertFillError(.decryptFailed) { try open(minRow) }
+  }
+
+  func testSealInboxRejectsLowOrderInboxKey() throws {
+    let kat = try loadKatJson()
+    let login = (kat["outbox"] as! [String: Any])["login"] as! [String: Any]
+    assertFillError(.lowOrderPeerKey) {
+      try FillCrypto.sealInbox(
+        plaintext: Data(count: 16),
+        inboxPublic: Data(count: 32),
+        account: kat["account"] as! String,
+        rowId: login["rowId"] as! String,
+        kind: "login"
+      )
+    }
+  }
+
+  func testOpenFillCopyRejectsBadHeaderAndShortEnvelope() throws {
+    let kat = try loadKatJson()
+    let account = kat["account"] as! String
+    let fillKey = dataFromB64(kat["fillKeyB64"] as! String)
+    let bin = dataFromB64((kat["fillCopy"] as! [String: Any])["binB64"] as! String)
+    func open(_ bytes: Data) throws -> FillCopyPayload {
+      try FillCrypto.openFillCopy(bytes, fillKey: fillKey, account: account)
+    }
+    // The header is outside the AAD, so only these checks refuse a changed one.
+    var badMagic = bin
+    badMagic[0] ^= 1
+    assertFillError(.invalidEnvelope, "magic") { try open(badMagic) }
+    var badVersion = bin
+    badVersion[4] = 2
+    assertFillError(.invalidEnvelope, "version") { try open(badVersion) }
+    let minEnvelope = 5 + 12 + 16
+    assertFillError(.invalidEnvelope, "short") { try open(bin.prefix(minEnvelope - 1)) }
+    assertFillError(.decryptFailed, "minimum length") { try open(bin.prefix(minEnvelope)) }
   }
 }

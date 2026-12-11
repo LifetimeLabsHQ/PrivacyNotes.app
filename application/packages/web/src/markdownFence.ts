@@ -5,13 +5,10 @@ export type Fence = { char: string; len: number };
 export const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/;
 
 /**
- * The code fence state after one markdown line, and whether the line is a
- * fence line itself. CommonMark's rule: three or more backticks or tildes
- * open a block (a backtick fence carries no backtick in its info string), and
- * only a run of the same character, at least as long, with nothing after it
- * closes it; every other line inside is code. `maxIndent` is how far a fence
- * line may be indented: three spaces at the top level, any depth for a
- * reader that does not track list containers.
+ * The fence state after one line, and whether it is a fence line. CommonMark:
+ * 3+ backticks or tildes open (no backtick in a backtick fence's info); only a
+ * run of the same character, at least as long, with nothing after, closes.
+ * `maxIndent` is 3 at the top level, any depth without list tracking.
  */
 export function nextFence(open: Fence | null, line: string, maxIndent = 3): { fence: Fence | null; isFence: boolean } {
   const m = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);

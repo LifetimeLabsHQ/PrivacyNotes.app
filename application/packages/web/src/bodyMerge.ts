@@ -10,7 +10,6 @@
  * asks the person, so every doubt refuses.
  *
  * Pure: no DOM, no database, no note text in any result but the merged body.
- * Spec: docs/contrib/sync-protocol.md
  */
 import { diffArrays } from 'diff';
 import { BASE_BODY_MAX_CHARS } from './noteMerge';
@@ -459,7 +458,7 @@ function endsTable(text: string): boolean {
 function structureOf(text: string): BodyMergeBailReason | null {
   if (/^(?:`{3,}|~{3,})/.test(text)) return 'markdown-fence';
   if (/^\$\$|\$\$\s*$/.test(text)) return 'markdown-math';
-  if (/^</.test(text)) return 'markdown-html';
+  if (text.startsWith('<')) return 'markdown-html';
   if (text.includes('|')) return 'markdown-table';
   return null;
 }
@@ -635,7 +634,7 @@ function analyze(lines: string[], level = 0): Doc {
   const n = lines.length;
   const raw = lines.map((l) => l.replace(/\r?\n$/, ''));
   const strip = raw.map(stripContainerPrefix);
-  const sig = new Array<string>(n).fill('');
+  const sig = Array.from({ length: n }, () => '');
   const doc: Doc = {
     strip,
     sig,

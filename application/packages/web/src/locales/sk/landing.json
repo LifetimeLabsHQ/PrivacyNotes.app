@@ -536,7 +536,7 @@
     "usKicker": "Všetko v jednej aplikácii, šifrované na tvojom zariadení.",
     "usFreeBig": "navždy zadarmo",
     "usProOnce": "raz a navždy tvoje",
-    "usProLine": "Každé zariadenie, až 6 prispôsobiteľných priestorov, 50 verzií každej poznámky, poznámky chránené PIN-om, postrehy o pohode a 1 GB úložiska (20-krát viac ako bezplatný tarif). Viac miesta od ${{price}} ročne, jediná vec, ktorú účtujeme ročne."
+    "usProLine": "Každé zariadenie, až 6 prispôsobiteľných priestorov, 50 verzií každej poznámky, poznámky chránené PIN-om, postrehy o pohode, 1 GB úložiska (20-krát viac ako bezplatný tarif) a súbory až do 5 GB v aplikáciách (2 GB na webe). Viac miesta od ${{price}} ročne, jediná vec, ktorú účtujeme ročne."
   },
   "extras": {
     "kicker": "A ešte",
@@ -624,7 +624,7 @@
     "tabs": {
       "about": "O aplikácii",
       "hotkeys": "Skratky",
-      "rating": "Hodnotenie"
+      "rating": "Ohodnotiť alebo zdieľať"
     },
     "intro": "<brand/> uchováva tvoje poznámky, úlohy, heslá, denník, súbory, kalendár, kontakty a záložky na jednom mieste, so sledovaním nálady a liekov. Všetko je šifrované na tvojom zariadení kľúčom vytvoreným z tvojej obnovovacej frázy a šifrované zostáva aj na našich serveroch vo <nowrap>Švajčiarsku</nowrap> a v EÚ. Funguje offline a aplikácia je open source.",
     "versionHeading": "Verzia",
@@ -673,8 +673,11 @@
   },
   "rate": {
     "title": "Vráť nám niečo späť",
-    "intro": "Väčšina ľudí nám nikdy nič nezaplatí a tak je to zámerne. Hodnotenie je milý spôsob, ako poďakovať.",
+    "intro": "Väčšina ľudí nám nikdy nič nezaplatí a tak je to zámerne. Hodnotenie alebo dobré slovo kamarátovi je milý spôsob, ako poďakovať.",
     "outro": "Čítame každú recenziu, ktorá príde, a slovo od niekoho, kto aplikáciu používa každý deň, je to, čo nás ženie dopredu.",
+    "shareHeading": "Povedz o nás kamarátovi",
+    "copyMessage": "Kopírovať správu",
+    "ratingsHeading": "Alebo nechaj hodnotenie",
     "descGithub": "Daj repozitáru hviezdičku na GitHube",
     "descAppStore": "Ohodnoť PrivacyNotes v App Store",
     "descPlay": "Ohodnoť PrivacyNotes v Google Play",

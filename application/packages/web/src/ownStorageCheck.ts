@@ -1,14 +1,6 @@
 /**
- * "Check my storage" (docs/contrib/own-storage.md 3.4, 8.11, fig 11; PR 3 & PR 6):
- * - Files (`checkStorage` / `uploadAgain`): names the notes refer to against the
- *   person's storage's own listing, and sizes where known. Nothing is downloaded.
- * - Step 3 stored notes (`checkNotesStorage` / `reuploadMissingNotes`): streams
- *   live stored `notes` rows against `n/<ab>/` shard listings with ZERO
- *   `objects.get` downloads. Missing or wrong-size copies are restored from
- *   server copy-week ciphertext fetched on demand and verified via
- *   `openWithRing` + `decryptNote` + `checkNoteBind` before `putVerified`, or
- *   safely re-sealed from clean local `db.notes` under a fresh 24-byte nonce.
- *
+ * "Check my storage": files and stored
+ * notes against the storage's own listing, with zero `objects.get` downloads.
  * Imported only by the setting's own chunk (OwnStorageTab.tsx), which a
  * release build drops (decision 8).
  */
@@ -142,7 +134,7 @@ function decodedBase64Length(b64: string): number | null {
 
 /**
  * Check all live stored note versions against `n/<ab>/` shard listings with
- * zero `objects.get` downloads (docs/contrib/own-storage.md 8.11).
+ * zero `objects.get` downloads.
  * Streams `notes` page-by-page (discarding ciphertexts after each page) and
  * returns `null` on any server query error, count mismatch, or listing failure.
  */
@@ -300,17 +292,10 @@ export async function checkNotesStorage(
 }
 
 /**
- * Re-upload missing or wrong-size stored note versions safely (docs/contrib/own-storage.md 8.11):
- * - Copy-week fast path (`hasServerCopy` set): fetches the server row on demand,
- *   verifies ciphertext via `openWithRing` + `decryptNote` + `checkNoteBind !== 'moved'`
- *   BEFORE touching storage, then uploads exact server bytes via `putVerified`.
- * - Post-copy-week re-seal path: checks `objects.head(oldObj)` FIRST (skipping
- *   non-wrong-size items if present, failing without re-sealing if `head` throws),
- *   then seals this device's clean local copy under a FRESH 24-byte nonce (never
- *   reusing an AEAD nonce), CAS-updates `notes` with `clientBindColumn()`, updates
- *   `db.notes` in a transaction preserving `editedAt`, updates the version list
- *   when the server returns `changed_at`, and queues the superseded/unused object
- *   according to the outcome.
+ * Re-upload missing or wrong-size stored note versions.
+ * A server copy is verified before storage is touched. Otherwise the old object
+ * is HEADed first, then the clean local copy is re-sealed under a FRESH nonce
+ * (an AEAD nonce is never reused) and swapped in by compare-and-set.
  */
 export async function reuploadMissingNotes(
   supabase: SupabaseClient,

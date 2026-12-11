@@ -1,23 +1,8 @@
 /**
- * Folder definitions and pure helpers (Pro folders feature).
- *
- * Folders are a small synced array on UserSettings (see userSettings.ts)
- * - a handful of { id, name, parentId, order } rows forming a tree that
- * nests to any depth. Notes point at a folder via `folderId` inside their
- * encrypted payload; the definitions here never touch the server in
- * plaintext either (they ride the encrypted user_settings blob).
- *
- * A folder is as precious as a note and merges like one. Two devices that
- * each hold part of the tree end up with all of it: `mergeFolderTrees`
- * unions by id, the later edit stamp wins a shared id, and a deletion is
- * carried as a tombstone so it can propagate without a device's mere
- * ignorance of a folder ever counting as a request to remove it. The array
- * used to be replaced wholesale by whichever device wrote last, which is
- * how one stale copy could take an account's whole filing system with it.
- *
- * The helpers are pure apart from the edit stamp they read off the clock.
- * Callers apply results through NotesView's `mutateSettings` so the
- * settings generation guard stays intact.
+ * Folder definitions and pure helpers (Pro folders feature). The tree rides the
+ * encrypted user_settings blob (userSettings.ts); notes point at a folder via
+ * `folderId`. Pure apart from the edit stamp: callers apply results through
+ * NotesView's `mutateSettings` so the settings generation guard stays intact.
  */
 
 import type { LocalNote } from './db';
@@ -37,24 +22,18 @@ export interface FolderDef {
    */
   updatedAt?: string;
   /**
-   * When `order` last changed, ISO, on the dragged folder AND on every
-   * sibling a drag renumbered. `updatedAt` cannot carry that: it is the
-   * stamp for the name too, so stamping a shifted sibling with it would let
-   * a drag overrule a rename. Without it, a sibling's new index lost every
-   * merge against the server's older copy and the drop snapped back
-   * (GitHub #855). Absent reads as older than any stamped order.
+   * When `order` last changed, ISO, on the dragged folder and every sibling a
+   * drag renumbered. `updatedAt` cannot carry it: it also stamps the name, so a
+   * drag would overrule a rename. Absent reads as older than any stamped order.
    */
   orderedAt?: string;
 }
 
 /**
- * A folder the user deleted. Deletion has to be a RECORD rather than an
- * absence, because the tree merges across devices: a device that simply
- * lacks a folder is indistinguishable from one that never heard of it, and
- * guessing wrong either resurrects a deleted folder or destroys a live one.
- * These live in `UserSettings.foldersDeleted`, beside the live tree rather
- * than inside it, so every reader of `folders` still sees exactly the
- * folders a person would expect and needs no filter of its own.
+ * A folder the user deleted, kept as a record rather than an absence: a device
+ * lacking a folder looks the same as one that never heard of it, and guessing
+ * wrong resurrects a deleted folder or destroys a live one. Stored in
+ * `UserSettings.foldersDeleted`, beside the live tree, so `folders` needs no filter.
  */
 export interface FolderTombstone {
   id: string;
@@ -68,11 +47,9 @@ export interface FolderTree {
 }
 
 /**
- * How long a tombstone is kept. A device that has been offline for longer
- * than this still holds the folder as live, and with the tombstone gone the
- * merge would take it back, so the window has to outlast any plausible
- * absence. Six months does; a week would not.
- * Spec: docs/internal/design-decisions.md (folder tombstone retention)
+ * How long a tombstone is kept. A device offline longer than this still holds
+ * the folder as live, and with the tombstone gone the merge would take it
+ * back, so the window has to outlast any plausible absence.
  */
 export const TOMBSTONE_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 
@@ -86,15 +63,9 @@ function stamp(): string {
 }
 
 /* ── Starter folder tree ────────────────────────────────────────────
- * Every new vault opens on a small tree, the same one the public demo
- * shows. The ids live here and the rest of the table lives in
- * `welcomeNote.ts`, which seeds it: the sidebar needs to recognise a
- * starter folder, and it should not carry the names and the nesting into
- * the boot path to do that.
- *
- * The ids are fixed and permanent. They are what an already-seeded vault
- * matches on, and what a seed file's `folder:` frontmatter resolves through.
- * Spec: docs/internal/specs/folders.md (starter tree)
+ * Ids are fixed and permanent: seeded vaults and a seed file's `folder:`
+ * frontmatter match on them. The sidebar needs only the ids to recognize a
+ * starter folder; names and nesting live in `welcomeNote.ts`, off the boot path.
  */
 export const SEED_FOLDER_IDS = {
   PrivacyNotes: 'f01de001-0000-4000-8000-000000000004',
@@ -104,13 +75,9 @@ export const SEED_FOLDER_IDS = {
 } as const;
 
 /**
- * How the sidebar orders sibling folders. 'custom' is the order the user
- * dragged them into, which lives in `FolderDef.order` and therefore syncs;
- * this CHOICE syncs beside it, because a hand-made order is work the user
- * did and it should follow the account rather than the device that made it.
- * Which folders are open stays per-device - that is about the screen you
- * are looking at, not about the content.
- * Spec: docs/internal/design-decisions.md (folders sort by Custom)
+ * How the sidebar orders sibling folders. 'custom' is the dragged order in
+ * `FolderDef.order`; the choice syncs with it so a hand-made order follows the
+ * account. Which folders are open stays per-device.
  */
 export type FolderSortField = 'name' | 'entries' | 'custom';
 export type FolderSortDir = 'asc' | 'desc';
@@ -120,16 +87,9 @@ export function isFolderSortField(v: unknown): v is FolderSortField {
 }
 
 /**
- * The sibling comparator every surface that draws the tree uses: name
- * (locale-aware) or direct note count, with the other axis as tie-breaker
- * so the order is stable. 'custom' returns undefined - `childrenOf` has
- * already sorted by the stored order, which is exactly what a hand-made
- * order is.
- *
- * It lives here rather than in the sidebar because the Move dialog draws
- * the same folders and must draw them in the same sequence. The dialog
- * showed the stored order whatever the sidebar was set to, so a tree
- * sorted by name in the rail read as an unsorted list the moment you filed
+ * Sibling comparator for every surface that draws the tree: name (locale-aware)
+ * or note count, the other as tie-breaker; 'custom' keeps the stored order from
+ * `childrenOf`. The Move dialog shares it so it matches the sidebar when you file
  * something. Spec: issue #242.
  */
 export function folderSiblingSorter(
@@ -166,13 +126,9 @@ export function normalizeFolderName(raw: string): string {
 }
 
 /**
- * 1-based depth of a folder (root = 1). 0 when the id is unknown.
- *
- * `byId` is the caller's index when the caller has one. Built here otherwise,
- * which is right for a single lookup and quadratic inside a loop: rebuilding
- * it per folder is what made validating an imported tree cost 369 ms at four
- * thousand folders and tens of seconds at forty, on every boot rather than
- * once.
+ * 1-based depth of a folder (root = 1). 0 when the id is unknown or in a cycle.
+ * Pass the caller's `index` inside a loop: rebuilding it per folder is
+ * quadratic and made validating an imported tree take tens of seconds.
  */
 function folderDepth(
   folders: FolderDef[],
@@ -216,11 +172,9 @@ export function subtreeIds(folders: FolderDef[], id: string): Set<string> {
 }
 
 /**
- * The folder half of the list filter: which `folderId` values belong in the
- * list of the open folder. Off, a folder holds its direct members only; on,
- * it holds its whole branch. Unfiled has no branch, so the switch never
- * reaches it. The branch is built once here, not once per note.
- * Spec: docs/internal/specs/folder-subfolders.md (section 4)
+ * Which `folderId` values belong in the open folder's list. Off, a folder holds
+ * its direct members only; on, its whole branch (built once here, not per
+ * note). Unfiled has no branch, so the switch never reaches it.
  */
 export function folderScope(
   folders: FolderDef[],
@@ -234,16 +188,9 @@ export function folderScope(
 }
 
 /**
- * The chip label of every folder below `rootId`: its path under the open
- * folder, so two subfolders that share a name read apart in a combined list.
- * More than two levels down, the leading levels give way to an ellipsis,
- * because the chip truncates and its leaf is the part that matters.
- * Spec: docs/internal/specs/folder-subfolders.md (D4)
- */
-/**
- * Full path label for every folder ("Prose / Arabic", or "… / Parent / Child"
- * beyond two levels), or relative to `rootId` when a branch is open. Used by
- * Group by Folder headers so sibling subtrees sharing leaf names read apart.
+ * Path label for every folder ("Prose / Arabic", or "… / Parent / Child" beyond
+ * two levels; the leaf is the part that matters), relative to `rootId` when a
+ * branch is open, so sibling subtrees sharing leaf names read apart.
  */
 export function folderPathLabels(folders: FolderDef[], rootId: string | null = null): Map<string, string> {
   if (rootId) return branchPathLabels(folders, rootId);
@@ -385,21 +332,9 @@ export function moveFolder(
 
 /**
  * Land a dragged folder: re-parent it if the drop crossed folders, then
- * renumber the destination's children to exactly `orderedIds`.
- *
- * The single writer of `order`, and the counterpart to `childrenOf`, which
- * is its only reader. `orderedIds` is the destination parent's children as
- * they will READ ON SCREEN after the drop, `id` included - built from the
- * rendered rows, never from stored order, because under a name or entries
- * sort the two are different lists and rearranging the stored one moves a
- * folder somewhere nobody dropped it.
- *
- * Both affected sibling lists are renumbered 0..n-1, so `order` can never
- * collide or leave a gap a later insert would have to guess at. A move the
- * tree refuses (into the folder's own subtree, or under an unknown parent)
- * and a sequence with a repeated or foreign id, or without the folder, are
- * rejected whole rather than half-applied. A sequence that leaves siblings
- * out (the tree did not show them) keeps those in their places.
+ * renumber the destination's children to `orderedIds`, as they READ ON SCREEN
+ * after the drop (stored order differs under a name or entries sort). Both
+ * lists renumber 0..n-1; a refused move or invalid sequence is rejected whole.
  */
 export function applyFolderPlacement(
   folders: FolderDef[],
@@ -421,8 +356,8 @@ export function applyFolderPlacement(
   if (new Set(orderedIds).size !== orderedIds.length) return folders;
   if (orderedIds.some((each) => !expected.has(each))) return folders;
   // The tree can show fewer siblings than there are: a space hides the
-  // folders of the other one (GitHub #621, a drop that did nothing). Each
-  // sibling the drop did not see goes back after the sibling it follows now.
+  // folders of the other one. Each sibling the drop did not see goes back
+  // after the sibling it follows now.
   const full = [...orderedIds];
   const seen = new Set(orderedIds);
   let anchor: string | null = null;
@@ -456,7 +391,7 @@ export function applyFolderPlacement(
     // was not renamed or moved by anyone, and `updatedAt` also covers the
     // name, so stamping it here would let a drag win a name conflict against
     // a real rename made on another device. Its new index gets `orderedAt`
-    // instead, which the merge reads for `order` alone (GitHub #855).
+    // instead, which the merge reads for `order` alone.
     const wanted = f.parentId === newParentId ? destination.get(f.id) : source.get(f.id);
     if (wanted === undefined || f.order === wanted) return f;
     changed = true;
@@ -468,15 +403,10 @@ export function applyFolderPlacement(
 }
 
 /**
- * Delete a folder. Child folders move up to the deleted folder's parent,
- * or, with `withSubfolders`, go too, the whole branch at once. The caller
- * must move the notes of every folder in `removed` to `reparentTo`
- * (bulkMoveToFolder). Notes are never deleted here.
- *
- * `deleted` gains one tombstone per removed folder, which carries the
- * deletion to the other devices. Removing a folder from the array is not
- * enough on its own: every other device would read the absence as a gap in
- * this device's knowledge and hand the folder back on the next merge.
+ * Delete a folder; children move up to its parent, or go too with
+ * `withSubfolders`. The caller must move the notes of every folder in `removed`
+ * to `reparentTo` (bulkMoveToFolder). `deleted` gains one tombstone per removed
+ * folder: without it other devices read the absence as a gap and hand it back.
  */
 export function deleteFolder(
   tree: FolderTree,
@@ -560,12 +490,9 @@ export function ancestorIds(folders: FolderDef[], id: string): string[] {
 
 /**
  * A folder's full name chain from the root, e.g. `['PrivacyNotes', 'Security']`.
- *
- * The PORTABLE form of a folder membership. `folderId` is a UUID that means
- * nothing outside the account that generated it, so it is the right key for
- * a restore and the wrong one for an export somebody opens in another app.
- * Returns an empty array for an unfiled note or an id with no folder, so a
- * caller can treat "no path" and "not filed" the same way.
+ * The portable form of a folder membership: `folderId` is a UUID that means
+ * nothing outside its account, so it suits a restore but not an export opened
+ * in another app. Empty for an unfiled note or an id with no folder.
  */
 export function folderNamePath(folders: FolderDef[], id: string | null): string[] {
   if (!id) return [];
@@ -577,27 +504,10 @@ export function folderNamePath(folders: FolderDef[], id: string | null): string[
 }
 
 /**
- * Merge an imported folder subtree into an existing tree, reusing any
- * folder whose full path (name chain from the root) already exists instead
- * of duplicating it. Returns the combined folders plus a map from each
- * imported folder id to its final id in the merged tree, so callers can
- * remap every note's folderId, and the ids of the folders it created, which
- * are the only ones a failed import may take back (`removeImportedFolders`).
- *
- * `originalIds` comes from our own backup: the id each imported folder had
- * in the account that wrote it. A folder `existing` still holds under that
- * id is that folder, renamed or moved since or not, and is reused before any
- * name is compared, which is the only thing that tells two same-named
- * siblings apart. A deleted folder is not in `existing`, so its id never
- * comes back; the name path builds a new folder in its place.
- *
- * `rootParent` is the folder the person chose to add the import to: the
- * source's top-level folders go under it, and the name match runs among its
- * children, so an import never joins a same-named folder elsewhere.
- *
- * Precondition: `imported` lists parents before children (every importer's
- * tree builder creates ancestors first), so a folder's parent is already
- * mapped when we reach it.
+ * Merge an imported folder subtree into `existing`, reusing any folder whose
+ * name path already exists among `rootParent`'s children, where the source's
+ * top-level folders go. Returns the folders, a map of imported id to final id,
+ * and the ids created: the only ones a failed import may take back.
  */
 export function reconcileImportedFolders(
   existing: FolderDef[],
@@ -609,7 +519,12 @@ export function reconcileImportedFolders(
   const live = new Set(existing.map((f) => f.id));
   const idMap = new Map<string, string>();
   const created: string[] = [];
+  // `imported` lists parents before children (importers build ancestors first),
+  // so a folder's parent is already mapped when we reach it.
   for (const inc of imported) {
+    // `originalIds`: the id each folder had in our own backup's account. A folder
+    // `existing` still holds under it is reused before any name is compared, the
+    // only way to tell same-named siblings apart. A deleted one is not in `existing`.
     const original = originalIds?.get(inc.id);
     if (original && live.has(original)) {
       idMap.set(inc.id, original);
@@ -637,14 +552,10 @@ export function reconcileImportedFolders(
 }
 
 /**
- * Take back the folders a failed import created (backlog 217). `created`
- * holds only ids the import made itself, each a fresh uuid, so a folder the
- * vault had is never in it. A made folder is still kept when something not
- * from the import is in it by now: a folder a pull or the person put inside
- * it, or a note filed in it (`inUse`). Its made parents are kept with it.
- * The rest go through `deleteFolder`, deepest first, so each leaves a
- * tombstone and goes from other devices too if the tree already synced.
- * Answers the input arrays unchanged when there is nothing to take back.
+ * Take back the folders a failed import created (`created`: ids it made itself).
+ * One stays when something not from the import is in it (a folder from a pull or
+ * the person, or a note: `inUse`), and so do its made parents. The rest go
+ * through `deleteFolder`, deepest first, so each leaves a tombstone for other devices.
  */
 export function removeImportedFolders(
   tree: FolderTree,
@@ -667,13 +578,10 @@ export function removeImportedFolders(
 }
 
 /**
- * Sanitize a raw folders array from a settings blob. Drops an entry with no
- * id, a repeated id or an empty name, and coerces a bad `order` to append.
- * A folder whose parent is missing from the set, or that sits in a cycle, is
- * kept and moved to the root, never dropped: a merge in which one device
- * deleted the parent while another edited the child leaves the child pointing
- * at nothing, and `deleteFolder` relies on this when its re-parent is lost
- * that way.
+ * Sanitize a raw folders array from a settings blob. Drops an entry with no id,
+ * a repeated id or an empty name; a bad `order` becomes append. A folder with a
+ * missing parent or in a cycle moves to the root, never dropped: a merge can
+ * leave a child pointing at nothing, and `deleteFolder` relies on this.
  */
 export function validateFolders(raw: unknown): FolderDef[] {
   if (!Array.isArray(raw)) return [];
@@ -697,16 +605,11 @@ export function validateFolders(raw: unknown): FolderDef[] {
   const reparented = cleaned.map((f) =>
     f.parentId && !idSet.has(f.parentId) ? { ...f, parentId: null } : f
   );
-  // Break cycles, in one pass over the whole set rather than one walk per
-  // folder. A shared index alone is not enough: the walk itself is as long as
-  // the chain, so a single deep tree stays quadratic. Each ancestor's depth is
-  // remembered as it is resolved, so every folder is visited once.
-  //
-  // A folder in a cycle is moved to the root rather than dropped. Two devices
-  // that each drag one folder into the other produce a cycle neither of them
-  // made, and deleting the pair would take a real folder, and every note
-  // filed in it, for a conflict the person never saw. A folder at the root is
-  // wrong about where it sits and right about existing.
+  // Break cycles in one pass: an index alone leaves a deep chain's walk
+  // quadratic, so each ancestor's depth is remembered as resolved and every
+  // folder is visited once. A cycle moves to the root, never drops: two devices
+  // that each drag a folder into the other make one neither saw, and deleting
+  // the pair would take real folders and their notes.
   const byId = new Map(reparented.map((f) => [f.id, f]));
   const depth = new Map<string, number>();
   for (const start of reparented) {
@@ -769,26 +672,10 @@ export function validateFolderTombstones(raw: unknown, now = Date.now()): Folder
 }
 
 /**
- * Merge two copies of the folder tree, neither of which is authoritative.
- *
- * The rules, in the order they are applied:
- * - A tombstone on either side deletes the folder, for good. Nothing brings a
- *   deleted folder back except creating a new one.
- * - A folder only one side holds is KEPT. This is the whole point: absence
- *   is not evidence, so a device cannot remove a folder by being unaware of
- *   it, and an older client that writes the array wholesale is healed by the
- *   next device to merge rather than believed.
- * - A folder both sides hold resolves to the later edit stamp. A stamped
- *   copy beats an unstamped one, because a client that records edits wrote
- *   it later than one that does not. With neither stamped, `unstampedWinner`
- *   decides, and the caller knows which side can be hiding an unpushed edit.
- * - `order` then follows the later `orderedAt`, when both copies sit under
- *   the same parent. A drag renumbers siblings nobody edited, and their new
- *   places must survive a merge against a copy from before the drag.
- *
- * A folder that a tombstone removes takes its children with it only insofar
- * as `validateFolders` re-parents them to the root; nothing here deletes a
- * folder the user did not delete.
+ * Merge two copies of the folder tree, neither authoritative. A folder only one
+ * side holds is KEPT: absence is not evidence, so a device cannot delete by being
+ * unaware, and an older client's wholesale write is healed by the next merge.
+ * A folder both sides hold takes the later edit stamp, stamped over unstamped.
  */
 export function mergeFolderTrees(
   local: FolderTree,
@@ -813,10 +700,13 @@ export function mergeFolderTrees(
     if (f.updatedAt || existing.updatedAt) {
       if ((f.updatedAt ?? '') > (existing.updatedAt ?? '')) live.set(f.id, f);
     } else if (unstampedWinner === 'local') {
+      // Neither side is stamped: the caller knows which side may hide an unpushed edit.
       live.set(f.id, f);
     }
     const winner = live.get(f.id) as FolderDef;
     const other = winner === f ? existing : f;
+    // `order` follows the later `orderedAt` under the same parent: a drag renumbers
+    // siblings nobody edited, and their new places must survive a stale copy.
     if (other.parentId === winner.parentId && (other.orderedAt ?? '') > (winner.orderedAt ?? '')) {
       live.set(f.id, { ...winner, order: other.order, orderedAt: other.orderedAt });
     }
@@ -857,16 +747,10 @@ export function folderTreesEqual(a: FolderTree, b: FolderTree): boolean {
 }
 
 /**
- * Put folders from a backup back into a tree.
- *
- * Additive by id: a folder that is already there keeps whatever it looks
- * like now, so restoring twice does nothing the second time and a restore
- * never overwrites a rename made since the backup.
- *
- * A folder this account has DELETED stays deleted. Its tombstone is final,
- * so putting the folder back would only have it removed again by the next
- * device that still holds the deletion, which reads as the restore silently
- * failing. Skipping it is the honest outcome, and the count says how many.
+ * Put folders from a backup back into a tree, additive by id: one already there
+ * keeps its current look, so a restore never overwrites a later rename. A folder
+ * this account DELETED stays deleted (its tombstone is final, so a restored copy
+ * would only be removed again) and is counted in `skipped`.
  */
 export function applyRestoredFolders(
   prev: FolderTree,

@@ -2,14 +2,9 @@ import type { JournalEntry } from './trackerStats';
 import type { TrackerDescriptor } from './wellnessTypes';
 
 /**
- * The wellness CSV: one row per logged day, one column per tracker in the
- * registry's order, from the same entries the JSON envelope writes. A
- * spreadsheet or a doctor reads it, so every cell is a plain value: a number
- * as typed, a level by its name, a yes or no and a factor as 1 or 0, a dose
- * as taken, skipped or missed, the emotions of a day joined with "; ". A
- * tracker with no value in the rows gets no column, so a journal with mood
- * alone is a two-column sheet.
- * Spec: docs/internal/specs/wellness-statistics.md (section 12)
+ * The wellness CSV: one row per logged day, one column per tracker in the registry's order. Every cell
+ * is a plain value: a number as typed, a level by its name, a yes or no and a factor as 1 or 0, a dose
+ * as taken, skipped or missed, the emotions of a day joined with "; ". No value in the rows, no column.
  */
 
 export interface CsvLabels {

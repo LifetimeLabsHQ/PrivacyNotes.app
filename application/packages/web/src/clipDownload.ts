@@ -7,7 +7,6 @@
  * in the IPv4-compatible IPv6 form, a local-looking name with a public address,
  * a redirect with no Location). This module turns their refusals into the few
  * reasons the screens explain.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
  */
 import { isDemoMode } from './demo';
 import type { TokenSource } from './sessionToken';

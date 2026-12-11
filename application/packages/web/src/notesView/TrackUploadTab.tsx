@@ -1,9 +1,8 @@
 /**
- * Lazy-loaded "Track / route" tab inside `LocationPanel` (Insert > Location).
- * Reuses the dashed upload/drop zone pattern from Custom Icons (`LookPicker`)
- * so the user can click to browse or drop a `.gpx`, `.kml`, `.kmz`, or
- * `.geojson` file straight onto the zone, preview stats, edit the label, and
- * insert an inline route map into the note.
+ * Lazy-loaded "Track / route" tab inside `LocationPanel` (Insert > Location):
+ * browse or drop a `.gpx`, `.kml`, `.kmz` or `.geojson` file onto the zone
+ * (the `LookPicker` upload pattern), preview stats, edit the label, and insert
+ * an inline route map.
  */
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

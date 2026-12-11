@@ -1,9 +1,7 @@
 /**
  * Connect: paste the one-time code from the app; with logins on, choose this
- * browser's own PIN or passcode, with the line that 10 wrong tries
- * disconnect it, and fingerprint or face on top of it, set up in the same
- * step. Then the popup opens, and its footer says Connected.
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.2 and E4)
+ * browser's own PIN or passcode (10 wrong tries disconnect it), with
+ * fingerprint or face set up in the same step. Then the popup opens.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -234,7 +232,7 @@ export function ConnectView({ onConnected }: { onConnected: (c: Connection, note
   }
 
   // Room between the parts: the title, the steps, the field and Connect
-  // each stand apart (owner, 2026-11-11).
+  // each stand apart.
   return (
     <div className="flex flex-col gap-4 p-3">
       <div className="rounded-lg border border-divider bg-surface-2 p-4 shadow-xs space-y-4">

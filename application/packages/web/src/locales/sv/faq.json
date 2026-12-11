@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Hur flyttar jag in mina anteckningar från en annan app?",
       "a": [
-        "Öppna Inställningar > Överföring och välj din källa. Listan täcker de appar folk kommer från: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes och Apple Journal. Bitwarden och de lösenord webbläsaren sparat hamnar i [Valvet](/sv/help/vault), dina bokmärken [kommer in som bokmärken](/sv/help/bookmarks), och [en generell Markdown-import](/sv/help/import/markdown) tar vilken mapp med .md-filer som helst.",
-        "Importen körs helt på din enhet: dina exportfiler tolkas, krypteras och sparas lokalt, ingenting laddas upp för bearbetning. Varje importerad anteckning taggas med sin källa så att du kan gå igenom omgången efteråt, och checklistor från Google Keep blir till och med riktiga uppgiftslistor."
+        "Öppna Inställningar > Överföring > Importera, sök efter din app och välj den. Listan innehåller anteckningsappar som Apple Notes, Evernote, Notion, OneNote och Obsidian, dagböcker som Day One, uppgiftsappar som Todoist, [webbläsarens bokmärken](/sv/help/bookmarks) och lösenordshanterare som Bitwarden och 1Password, vars inloggningar [hamnar i Valvet](/sv/help/vault). De flesta appar där har en Guide-knapp med exportstegen, som [Notion-guiden](/sv/help/import/notion). [Word-dokument](/sv/help/import-documents) och [kalkylark](/sv/help/import-spreadsheets) har egna rader, och om din app inte finns med tar [Markdown-importen](/sv/help/import/markdown) vilken mapp med .md-filer som helst.",
+        "Importer körs helt på din enhet: dina exportfiler tolkas, krypteras och sparas lokalt, ingenting laddas upp för bearbetning. Varje importerad anteckning taggas med sin källa så att du kan gå igenom omgången efteråt, och checklistor från Google Keep blir till och med riktiga uppgiftslistor."
+      ]
+    },
+    "import-documents": {
+      "q": "Kan jag importera Word-filer (.docx) eller Google Docs-filer?",
+      "a": [
+        "Ja, gratis på alla konton. Öppna Inställningar > Överföring > Importera > ”Dokumentfiler” och släpp .docx- eller .odt-filer, eller en .zip med dem, från Word, Google Docs, LibreOffice, OpenOffice eller Apple Pages, även ett Google Drive Takeout-arkiv. Varje dokument blir en anteckning med filens namn, med rubriker, formatering, listor, länkar, tabeller och bilder, och mapparna i en .zip följer med.",
+        "Ett Google-dokument eller ett Pages-dokument måste först laddas ner eller exporteras som .docx. En gammal .doc-fil eller ett lösenordsskyddat dokument går inte att öppna: spara det som .docx eller .odt utan lösenord och importera igen. Precis som [alla importer](/sv/help/import-from-other-apps) körs den på din enhet."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Kan jag importera ett kalkylark från Excel, Google Sheets eller CSV?",
+      "a": [
+        "Ja, gratis på alla konton. Öppna Inställningar > Överföring > Importera > ”Kalkylark” och släpp .xlsx-, .ods-, .csv- eller .tsv-filer, eller en .zip med dem, från Excel, Google Sheets, LibreOffice, OpenOffice eller Apple Numbers. Varje blad blir en anteckning med en tabell. En arbetsbok med flera blad blir en mapp med filens namn, med en anteckning per blad.",
+        "Formler som editorn kan räkna ut förblir levande som [tabellformler](/sv/help/table-formulas), och resten behåller resultatet från senaste sparningen i kalkylarket, så siffrorna stämmer med arket som du sparade det. Cellernas bakgrundsfärger anpassas till editorns palett. Ett Google Sheets-ark eller en Numbers-fil måste först laddas ner eller exporteras som .xlsx eller .csv. En gammal .xls-fil eller ett lösenordsskyddat ark går inte att öppna: spara det som .xlsx eller .csv utan lösenord och importera igen."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Är redigeraren Markdown-vänlig?",
       "a": [
         "Ja. [Skriv Markdown så formateras det direkt](/sv/help/markdown-syntax): # rubriker, **fetstil**, listor, - [ ] uppgiftsrutor, citat och informationsrutor. [Anteckningar exporteras också som ren Markdown](/sv/help/export), så det du skriver förblir portabelt.",
-        "Du kan också koppla ihop anteckningar: skriv [[ så föreslår en autokomplettering dina befintliga anteckningar. En anteckningslänk öppnar sitt mål med ett klick, och översiktspanelen plus sök-i-anteckning håller långa dokument navigerbara."
+        "Du kan också koppla ihop anteckningar: skriv [[ så föreslår en autokomplettering dina befintliga anteckningar. En anteckningslänk öppnar sitt mål med ett klick, och översiktspanelen plus sök-i-anteckning håller långa dokument navigerbara. Text du kopierar till en annan app tar med sin Markdown, om du inte [byter kopieringen till oformaterad text](/sv/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Varför säger App Store-integritetsetiketten att mina data är länkade till mig?",
       "a": [
         "Eftersom Apple kräver en enda etikett som täcker allt som kan nå vår server, även när det kommer fram krypterat och även när bara vissa konton skickar det. Länkade till dig betyder kopplade till ett konto, och kontot bakom en registrering med fras är en nyckel, inte ett namn. Inget används för spårning, och appen har inga annonser, ingen kraschrapportering och ingen analys av vad du skriver. Varje rad på etiketten betyder en sak:",
-        "- **Användarinnehåll**: dina anteckningar och filer, krypterade på din enhet. [Med egen nyckelförvaring](/sv/help/threat-model-levels) har servern inget som öppnar dem.\n- **Identifierare**: en publik nyckel som härleds från din återställningsfras, och en enhetshash som din enhet räknar ut och som bara upprätthåller [enhetsgränsen i gratisversionen](/sv/help/device-limit).\n- **Kontaktinformation**: en e-postadress, bara om du loggar in med Google, Apple eller GitHub.\n- **Köp**: om ditt konto har Pro. Apple hanterar betalningen och vi ser aldrig ditt kort.",
+        "- **Användarinnehåll**: dina anteckningar och filer, krypterade på din enhet. [Med egen nyckelförvaring](/sv/help/threat-model-levels) har servern inget som öppnar dem.\n- **Identifierare**: en publik nyckel som härleds från din återställningsfras, och en enhetshash som din enhet räknar ut och som bara upprätthåller [enhetsgränsen i gratisversionen](/sv/help/device-limit).\n- **Kontaktinformation**: en e-postadress, bara om du loggar in med Google, Apple eller GitHub.\n- **Köp**: om ditt konto har Pro. Apple hanterar betalningen och vi ser aldrig ditt kort.\n- **Hälsa och fitness**: valfri, skrivskyddad [synk med Apple Health](/sv/help/health-sync) till dina dagliga mätvärden i dagboken. Den är avstängd som standard och efterfrågas aldrig om du inte slår på den; allt du synkar är krypterat på din enhet som dina anteckningar.\n- **Plats**: en valfri plats som du fäster på en anteckning, krypterad på din enhet som dina anteckningar. På en telefon läses GPS bara när du väljer att lägga till din aktuella plats eller slår på automatisk plats för nya anteckningar.",
         "För att hålla listan så kort som möjligt för ditt eget konto, [registrera dig med en återställningsfras](/sv/help/signup-options) i stället för en inloggning med Google, Apple eller GitHub, och behåll egen nyckelförvaring. Inställningar > Konto > Nyckelförvaring visar ditt aktuella läge. [Vad PrivacyNotes kan se](/sv/help/what-can-you-see) förklarar resten."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "Är PrivacyNotes skyddat mot kvantdatorer (post-kvantum)?",
       "a": [
-        "Dina anteckningar, filer och Valvobjekt är redan skyddade mot attacker av typen samla nu, dekryptera senare. Med [egen förvaring](/sv/help/threat-model-levels) krypteras allt på din enhet med 256-bitars symmetrisk kryptering (XChaCha20-Poly1305) som härleds direkt från din återställningsfras, utan någon inpackning med publik nyckel som kan brytas i efterhand. För full 256-bitars rotentropi mot kvantsökning väljer du en [återställningsfras på 24 ord](/sv/help/twelve-word-phrase) när du skapar kontot, eller byter under Inställningar > Säkerhet > Fras.",
+        "Dina anteckningar, filer och Valvobjekt är redan skyddade mot attacker av typen samla nu, dekryptera senare. Med [egen förvaring](/sv/help/threat-model-levels) krypteras allt på din enhet med 256-bitars symmetrisk kryptering (XChaCha20-Poly1305) som härleds direkt från din återställningsfras, utan någon inpackning med publik nyckel som kan brytas i efterhand. Båda frasernas längder är säkra mot kvantdatorer. En kvantdator kan bara snabba upp gissandet av din fras, och även med den uppsnabbningen skulle en fras på 12 ord ta alldeles för lång tid att gissa. En [återställningsfras på 24 ord](/sv/help/twelve-word-phrase) ger en extra säkerhetsmarginal; välj den när du skapar kontot eller byt under Inställningar > Säkerhet > Fras.",
         "Signaturerna med publik nyckel som autentiserar förfrågningar (Ed25519) krypterar aldrig dina anteckningar och kan inte vändas för att nå din krypteringsnyckel. För att bryta dem krävs en kvantdator som arbetar i realtid, inte inspelad trafik, så post-kvantumsignaturer kan läggas till senare utan att lagrad data behöver krypteras om.",
         "Objekt som skickas via [webbläsartillägget](/sv/help/browser-extension-security) eller [kommandoraden](/sv/help/cli-security) använder en separat inkorgsnyckel medan de väntar på att en app ska ta emot dem. Ett hybrid-format för post-kvantum (X25519 med ML-KEM-768) är byggt för den inkorgen och aktiveras när alla klienter kan läsa det."
       ]
@@ -233,10 +247,10 @@
       "q": "Använder PrivacyNotes AI på mina anteckningar?",
       "a": [
         "Ingen AI läser dina anteckningar om du inte slår på det, och ingenting du skriver går någonsin till en AI-tjänst. Det finns ingen chattbot, ingen AI på våra servrar och ingen träning på ditt innehåll. Ninja och sökningen är vanlig kod på din enhet. [Dina anteckningar är alltid krypterade, på din enhet och på vägen till servern](/sv/help/what-can-you-see), och en moln-AI skulle ta dem ur den krypteringen, så ingen anteckning går någonsin till en.",
-        "Undantagen är frivilliga plugins under Inställningar > Nedladdningar > Plugins, och de körs bara på din enhet. Smarta kopplingar hittar anteckningar med samma innebörd. Text i bilder läser texten i en bild, en skanning eller en PDF. Översätt anteckningar översätter en anteckning. Tal till text gör om en inspelning till text. Du slår på vart och ett själv. Det laddas ner en gång, eller använder motorn som är inbyggd i din enhet, och fungerar sedan utan uppkoppling; Ta bort tar bort det från enheten. Ett plugin ändrar aldrig en anteckning på egen hand: du ser resultatet först och väljer att lägga till det. Inget det räknar ut om en anteckning sparas eller skickas."
+        "Undantagen är frivilliga plugins under Inställningar > Nedladdningar > Plugins, och de körs bara på din enhet. Smarta kopplingar hittar anteckningar med samma innebörd, Text i bilder läser texten i bilder, skanningar och PDF-filer, Översätt anteckningar översätter en anteckning, Tal till text gör om en inspelning till text och Ta bort brus rensar upp den. Tal till text är gratis; de andra kräver Pro. Vart och ett laddas ner en gång eller använder din enhets egen motor, och fungerar sedan utan uppkoppling. Ett plugin ändrar aldrig en anteckning på egen hand: det körs när du ber om det, och du ser eller ångrar resultatet. Inget det räknar ut om en anteckning sparas eller skickas."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Är PrivacyNotes byggt av AI eller av utvecklare?",
       "a": [
         "Av utvecklare. PrivacyNotes byggs av människor som har skrivit för webben sedan slutet av 1990-talet och arbetat med integritet i mer än ett decennium, bland annat på [PrivacyTools.io](https://privacytools.io). De läser och godkänner varje rad innan den släpps. AI-verktyg för kod hjälper dem, som de hjälper de flesta utvecklare i dag.",
@@ -245,6 +259,13 @@
         "Varje ändring går samma väg. En person läser den och godkänner den. Sedan körs automatiska kontroller: typkontroller, tester och spärrar för reglerna vi satt upp själva, från orden appen använder till hur mycket kod som laddas vid start. AI har hjälpt till att skriva många av de kontrollerna, och de håller varje ändring till samma standard, oavsett vem som skrev den. AI läser också varje ändring en andra gång och pekar ut specialfall som en trött granskare kan missa. Den andra läsningen kommer utöver den mänskliga granskningen och ersätter den aldrig.",
         "Ändringar i kryptering, synk och inloggning får den strängaste granskningen, rad för rad, och måste klara samma tester innan de släpps. Hur den koden är utformad, och vilka avvägningar den gör, står nedskrivet i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), så att du kan bedöma besluten och inte bara koden.",
         "Allt det här kan du kontrollera själv. Appens kod är [offentlig](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), varje version är daterad i [changelog](/changelog), och [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) visar hur du kontrollerar vårt viktigaste säkerhetspåstående i din egen webbläsare. Separat från det skickar appen aldrig dina anteckningar till en AI ([detaljer](/sv/help/no-ai)). Vi får den här frågan ofta. Den här sidan är det svar vi står för."
+      ]
+    },
+    "app-lock": {
+      "q": "Hur får jag PrivacyNotes att fråga efter en PIN-kod eller ett fingeravtryck när appen öppnas?",
+      "a": [
+        "Slå på applåset. Ställ in en PIN eller lösenkod under Inställningar > Säkerhet > PIN, öppna sedan Inställningar > Säkerhet > Lås, slå på ”Lås appen” och ange din PIN en gång för att bekräfta. Från då frågar den här enheten efter den varje gång PrivacyNotes öppnas, och igen när appen legat overksam så länge du valt under ”Lås igen efter”. Applåset är gratis.",
+        "För att öppna med fingeravtryck eller ansikte väljer du ”Aktivera biometrisk upplåsning” på samma flik, om din enhet stöder det; i en webbläsare [skapar det en passkey](/sv/help/passkey-unlock). Låset gäller per enhet, så slå på det överallt där du vill ha det, och välj **Lås appen** i sidfoten för att låsa direkt. Det kräver ”Lita på den här enheten”, som du bockar i när du loggar in. En glömd PIN [rensas med din återställningsfras](/sv/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Lägg till din reservnyckel för 2FA i valfri autentiseringsapp och ange sedan koden den visar när PrivacyNotes ber om en. Reservnyckeln är [den du sparade när du slog på 2FA](/sv/help/enable-2fa), och den fungerar varje gång du behöver den.",
         "Om du har förlorat både autentiseringsappen och reservnyckeln återställer vi inte 2FA, och vår support kan inte hjälpa till med det. Anteckningarna som redan finns på dina enheter går fortfarande att läsa.",
-        "För att behålla dem går du till Inställningar > Säkerhetskopiering > Manuellt på en enhet som fortfarande har dem. Välj där ”Allt, inte krypterat (.zip)”: de krypterade säkerhetskopiorna öppnas bara i kontot som gjorde dem. Skapa sedan ett nytt valv och [importera exporten där](/sv/help/restore-backup)."
+        "För att behålla dem går du till Inställningar > Säkerhetskopiering > Manuellt på en enhet som fortfarande har dem. Välj ”Allt, krypterat (.pnbackupz)” om du har din återställningsfras, som Inställningar > Säkerhet > Fras visar på den enheten, eller ”Allt, inte krypterat (.zip)”, som inte kräver någon fras. Skapa sedan ett nytt valv och [återställ filen där](/sv/help/restore-backup): en krypterad fil ber om din gamla återställningsfras."
       ]
     },
     "oauth-recovery": {
@@ -302,8 +323,8 @@
     "pin-lockout": {
       "q": "Vad händer efter för många felaktiga PIN-koder eller lösenkoder?",
       "a": [
-        "Fem felaktiga försök i rad spärrar inmatning av PIN-kod eller lösenkod i 30 sekunder, och varje ytterligare felaktigt försök fördubblar väntetiden upp till 1 timme. Efter 10 felaktiga försök på låsskärmen byter appen till inmatning av återställningsfras, så att du slipper sitta av långa väntetider. Räknaren finns kvar när appen startas om, delas mellan alla PIN-frågor på enheten och nollställs så fort du anger rätt PIN-kod eller lösenkod.",
-        "Felaktiga försök loggar aldrig ut dig och raderar aldrig dina anteckningar. Du kan alltid ta dig in igen eller häva spärren med din återställningsfras via [Glömt din PIN?](/sv/help/forgot-pin). Om du har ställt in en Nöd-PIN utlöses den bara när du anger just den koden, och aldrig medan inmatningen är spärrad."
+        "Fem felaktiga försök i rad spärrar inmatning av PIN-kod eller lösenkod i 30 sekunder, och varje ytterligare felaktigt försök fördubblar väntetiden upp till 1 timme. Efter 10 felaktiga försök på låsskärmen byter appen till inmatning av återställningsfras, så att du slipper sitta av långa väntetider. Räknaren finns kvar när appen startas om och delas mellan alla PIN-frågor på enheten, och nollställs så fort du anger rätt PIN-kod eller lösenkod.",
+        "Felaktiga försök loggar aldrig ut dig och raderar aldrig dina anteckningar. Du kan alltid ta dig in igen eller häva spärren med din återställningsfras via [Glömt din PIN?](/sv/help/forgot-pin). Om du har ställt in [en Nöd-PIN](/sv/help/duress-pin) utlöses den bara när du anger just den koden, och aldrig medan inmatningen är spärrad."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Allt du skulle förvänta dig, och allt krypterat på din enhet: anteckningar, uppgifter, dagboksinlägg, [ditt valv](/sv/help/vault) och filerna i det. Dina inställningar följer också med - favorittaggar, sorterings- och vyval, färgtema, din PIN (som en saltad hash, aldrig själva PIN-koden), uppsättning av mätvärden och mediciner samt [automatisk tömning av papperskorgen](/sv/help/trash-auto-delete). Ställ in något en gång så plockar varje enhet upp det.",
         "Några saker stannar medvetet på enheten: ljust eller mörkt läge (varje enhet följer sin egen systeminställning), biometrisk upplåsning (bunden till varje enhets hårdvara), applåset och hur snart appen och din PIN frågar igen (så att en telefon kan låsas tidigare än en dator hemma), [vilket utrymme sidofältet visar](/sv/help/spaces) och ditt upplåsta läge (stänger du appen låses den alltid igen). Allt som synkas lagrar servern bara krypterat."
+      ]
+    },
+    "sync-status": {
+      "q": "Varför säger PrivacyNotes ”Inte synkad” eller ”Inte säkerhetskopierad”?",
+      "a": [
+        "För att den här enheten och servern inte stämmer överens än, och synken hinner ikapp av sig själv när orsaken är borta. Klicka på synkikonen i sidfoten för att öppna Inställningar > ID & Sync. Där listar ”Inte säkerhetskopierad” varje anteckning eller fil som inte gick att ladda upp, med orsaken, och ”Inte synkad” betyder att den här enheten inte har hämtat klart från servern; ”Synka nu” försöker igen direkt.",
+        "- ”Över gränsen på 1 MB” vid en anteckning: [dela upp anteckningen](/sv/help/note-size-limit).\n- ”Kunde inte laddas upp” eller ”Får inte plats i din lagring” vid en fil: [varför en uppladdning misslyckas](/sv/help/upload-failed).\n- ”Lagringen är full”: [frigör utrymme eller lägg till lagring](/sv/help/over-quota).\n- ”Väntar på wifi”: filer väntar på wifi, anteckningar synkas ändå ([varför](/sv/help/wifi-only)).\n- ”Synk av” eller ”Endast lokalt”: [synken är pausad](/sv/help/pause-sync), eller [valvet stannar på den här enheten](/sv/help/local-only).\n- ”Offline” eller ”Uppdatering krävs”: anslut igen, eller uppdatera appen, så fortsätter synken av sig själv."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Vill du flytta anteckningarna till en annan enhet, eller ha en egen kopia, använd **Inställningar > Säkerhetskopiering > Manuellt** och välj ”Allt, krypterat (.pnbackupz)”. Den innehåller dina anteckningar, filer och inställningar (anteckningshistorik och PIN-koden för applåset ingår inte), är krypterad med din frasnyckel och [återställs med din fras på vilken enhet som helst](/sv/help/restore-backup). [Mer om säkerhetskopior](/sv/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Hur får jag tillbaka en raderad anteckning från papperskorgen?",
+      "a": [
+        "Öppna **Papperskorgen** i sidofältet, högerklicka på objektet och välj **Återställ**, så går det direkt tillbaka till sin lista. På en telefon sveper du raden åt vänster och trycker på **Återställ**. Du kan också öppna objektet och klicka på **Återställ** högst upp, eller markera flera objekt och återställa dem tillsammans från markeringsfältet. Sökfältet högst upp i listan i Papperskorgen hittar ett objekt på orden i det, och återställning är gratis.",
+        "Papperskorgen behåller ett objekt i 30 dagar och [raderar det sedan för alltid](/sv/help/trash-auto-delete), om du inte stänger av **Radera automatiskt efter 30 dagar** i vyn Papperskorgen. Efter det kan bara [en säkerhetskopia du tagit tidigare](/sv/help/restore-backup) få tillbaka det. För att ta något ur dina listor utan den klockan kan du [arkivera det](/sv/help/archive) i stället för att radera det."
+      ]
+    },
     "export": {
       "q": "Kan jag exportera mina anteckningar, eller är jag inlåst?",
       "a": [
         "Du kan exportera allt när som helst, helt genererat på din enhet, utan inlåsning. Portabla exporter finns under Inställningar > Överföring > Exportera (alla filer där är okrypterade), och fullständiga säkerhetskopior som går att återställa finns under Inställningar > Säkerhetskopiering > Manuellt. Det här tar varje alternativ med och utelämnar:",
-        "- **Endast anteckningar (.zip):** Aktiva anteckningar som Markdown-filer i sina mappar, med inbäddade bilder och bifogade filer. Utelämnar uppgifter, dagboksinlägg, händelser, valvobjekt, bokmärken, kontakter, teckningar, papperskorgen och appinställningar; importeras tillbaka via Markdown-filer, inte via Återställ.\n- **HTML-arkiv (.zip):** En utskrivbar offline-HTML-sida per objekt (anteckningar, dagböcker, uppgifter, händelser, bokmärken, kontakter och valvobjekt i klartext) med inbäddade bilder, plus `calendar.ics`. Utelämnar teckningar, ritytor, klotter, mallar och bilagor som inte är bilder; till för att läsa eller arkivera, inte för att återställa.\n- **All text (.json):** Allt textinnehåll, all metadata, alla mappar och taggar som vanlig JSON. Utelämnar bilder, ljud och bilagor.\n- **Valvobjekt (.json):** Aktiva inloggningar (med webbadresser, 2FA-nycklar, passkeys och egna fält), kort, identiteter, SSH-nycklar och Wi-Fi-nätverk i Bitwarden-kompatibel JSON, med mappar och taggar, för Bitwarden, 1Password eller KeePass ([Valvet](/sv/help/vault)). Utelämnar bilagor, bilder, anteckningar utanför valvet och papperskorgen.\n- **Exporter av en enda typ:** Bokmärken (`.html`), Kontakter (`.vcf`, med foton), Kalender (`.ics`), Teckningar (`.zip` med `.excalidraw`-filer och deras bilder) och Platser och spår (`.geojson`) visas när du har sådana objekt. Var och en exporterar aktiva objekt av den typen och utelämnar papperskorgen; Platser och spår utelämnar också PIN-skyddade objekt och valvobjekt.\n- **Fullständiga säkerhetskopior:** ”Allt, krypterat (.pnbackupz)” och ”Allt, inte krypterat (.zip)”, under Inställningar > Säkerhetskopiering > Manuellt, tar med alla objekttyper, papperskorgen, bilder, ljud, filer, mappar och inställningar ([vad en fullständig säkerhetskopia innehåller](/sv/help/trackers-in-backup)), men utelämnar PIN-koden för applåset, anteckningshistoriken och enhetslistan. ”Endast text, krypterad (.pnbackup)” utelämnar bilder och filer.",
-        "Enskilda anteckningar kan också exporteras som Markdown, HTML, PDF eller en bild från anteckningsmenyn. Bara fullständiga säkerhetskopior kan återställas via Inställningar > Säkerhetskopiering > Återställ ([så fungerar återställning](/sv/help/restore-backup)). Att flytta in fungerar på samma sätt från Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden och fler ([flytta in från en annan app](/sv/help/import-from-other-apps))."
+        "- **Endast anteckningar (.zip):** Aktiva anteckningar som Markdown-filer i sina mappar, med inbäddade bilder och bifogade filer. Utelämnar alla andra typer av objekt, papperskorgen och appinställningar; importeras tillbaka via Markdown-filer, inte via Återställ.\n- **HTML-arkiv (.zip)** och **Word-arkiv (.zip):** En utskrivbar HTML-sida eller ett redigerbart Word-dokument (.docx) per objekt, valvobjekt i klartext, med inbäddade bilder, plus `calendar.ics`. Utelämnar teckningar, ritytor, klotter, mallar och filer som inte är bilder; inte för att återställa.\n- **All text (.json):** Allt textinnehåll, all metadata, alla mappar och taggar som vanlig JSON. Utelämnar bilder, ljud och bilagor.\n- **Valvobjekt (.json):** Aktiva [Valv](/sv/help/vault)-inloggningar (med webbadresser, 2FA-nycklar, passkeys och egna fält), kort, identiteter, personor, SSH-nycklar och Wi-Fi-nätverk, som ”Bitwarden (.json)” för de flesta lösenordshanterare eller [”Credential Exchange (.json)”](/sv/help/credential-exchange); vissa iPhones och iPads erbjuder också ”Överför till en annan app”. Utelämnar bilagor och papperskorgen.\n- **Exporter av en enda typ:** Bokmärken (`.html`), Kontakter (`.vcf`, med foton), Kalender (`.ics`), Teckningar (`.zip` med `.excalidraw`-filer och bilder) och Platser och spår (`.geojson`) visas när du har sådana objekt. Var och en exporterar aktiva objekt av den typen och utelämnar papperskorgen; Platser och spår utelämnar också PIN-skyddade objekt och valvobjekt.\n- **Fullständiga säkerhetskopior:** Under Inställningar > Säkerhetskopiering > Manuellt, tar ”Allt, krypterat (.pnbackupz)” och ”Allt, inte krypterat (.zip)” med alla objekttyper, papperskorgen, bilder, ljud, filer, mappar och inställningar ([vad en fullständig säkerhetskopia innehåller](/sv/help/trackers-in-backup)), men utelämnar PIN-koden för applåset, anteckningshistoriken och enhetslistan. ”Endast text, krypterad (.pnbackup)” utelämnar bilder och filer.",
+        "En enskild anteckning exporteras från menyn Dela / Exportera som Markdown, en webbsida, en bild, ett Word-dokument (.docx) eller en PDF via Skriv ut. Bara fullständiga säkerhetskopior återställs via Inställningar > Säkerhetskopiering > Återställ ([så fungerar återställning](/sv/help/restore-backup)). [Att flytta in](/sv/help/import-from-other-apps) körs också på din enhet."
       ]
     },
     "attachment-limits": {
       "q": "Vilka filer kan jag bifoga, och hur stora får de vara?",
       "a": [
         "[Vilken filtyp som helst: bilder](/sv/help/image-quality), PDF:er, ljud, arkiv, vad du än släpper in. Varje fil är alltid krypterad, på din enhet och på vägen till servern, precis som anteckningstext, och vyn Filer samlar alla bilagor på ett ställe.",
-        "Gränsen per fil är 5 MB på gratisplanen och 50 MB med Pro. Filer räknas mot ditt totala synkutrymme (50 MB gratis, 1 GB med Pro, [utbyggbart till 101 GB med lagringstillägg](/sv/help/storage-addons)), och [lagringsmätaren](/sv/help/storage-usage) under Inställningar > Lagring visar alltid var du står."
+        "Gränsen per fil är 5 MB på gratisplanen, och med Pro upp till 5 GB i skrivbords- och mobilapparna eller 2 GB i en webbläsare (egen lagring via WebDAV är begränsad till 100 MB per fil). Filer räknas mot ditt totala synkutrymme (50 MB gratis, 1 GB med Pro, [utbyggbart till 101 GB med lagringstillägg](/sv/help/storage-addons)), och [lagringsmätaren](/sv/help/storage-usage) under Inställningar > Lagring visar alltid var du står."
       ]
     },
     "vault": {
       "q": "Vad är Valvet?",
       "a": [
-        "Valvet är en egen avdelning för strukturerade hemligheter: inloggningar med användarnamn och lösenord, kredit- och betalkort samt SSH-nycklar. Poster får riktiga fält i stället för fritext, inloggningar visar sajtens ikon, och allt är krypterat på din enhet som resten av dina data.",
-        "Det ger den handfull inloggningsuppgifter som annars hamnar utspridda i anteckningar ett prydligt och skyddat hem. [Kombinera det med applåset och PIN-skydd](/sv/help/locked-vs-protected) för en andra grind framför dina känsligaste poster. [En Bitwarden-import hamnar här automatiskt](/sv/help/import/bitwarden)."
+        "Valvet är avdelningen för strukturerade hemligheter: inloggningar med sina passkeys och 2FA-nycklar, kredit- och betalkort, identiteter med dina pass- och körkortsnummer, SSH-nycklar, Wi-Fi-nätverk och personor, påhittade identiteter för registreringsformulär. Varje objekt har riktiga fält i stället för fritext, och allt är krypterat på din enhet som resten av dina data. Valvet är gratis; att spara en ny persona kräver Pro.",
+        "Dina inloggningar fylls i på webbplatser via [webbläsartillägget](/sv/help/browser-extension) och i appar på din telefon via [autofyll på telefonen](/sv/help/phone-autofill), och [generatorn](/sv/help/password-generator) skapar nya lösenord. För en andra grind kan du [skydda hela Valvet med din PIN](/sv/help/protect-section). Kommer du från en annan lösenordshanterare? [Så här byter du](/sv/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Kan Valvet ersätta min lösenordshanterare, som Bitwarden?",
       "a": [
-        "Ja. Valvet rymmer dina inloggningar, kort och SSH-nycklar, krypterade på din enhet. Det kostnadsfria webbläsartillägget fyller i en inloggning bara på den webbplats den hör till. [En Bitwarden-import](/sv/help/import/bitwarden) flyttar över dina lösenord i ett steg.",
-        "Din [återställningsfras](/sv/help/phrase-vs-password) är huvudnyckeln, inte din PIN-kod. PIN-koden eller lösenkoden låser en enhet där du redan är inloggad, som koden på din telefon. Tillägget har sin egen PIN-kod eller lösenkod, skild från appens. Efter 10 felaktiga försök inom 30 dagar kopplar tillägget bort den webbläsaren.",
-        "För det starkaste låset väljer du en lösenkod i stället för en fyrsiffrig PIN i Inställningar > Säkerhet > PIN, och väljer en lösenkod för tillägget också. Låt datorns diskkryptering och skärmlås vara på. Detaljerna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Ja. Valvet rymmer dina inloggningar med passkeys och 2FA-nycklar, dina kort, identiteter, SSH-nycklar och Wi-Fi-nätverk, krypterade på din enhet. Det kostnadsfria [webbläsartillägget](/sv/help/browser-extension) erbjuder en inloggning bara på den webbplats den hör till, och [autofyll på telefonen](/sv/help/phone-autofill) fyller i lösenord och passkeys på iPhone och Android. Bitwarden, 1Password, KeePass och andra lösenordshanterare [flyttar över från sin export](/sv/help/import-from-other-apps), och Apple Passwords [med Credential Exchange](/sv/help/credential-exchange).",
+        "Din [återställningsfras](/sv/help/phrase-vs-password) är huvudnyckeln, inte din PIN-kod. PIN-koden eller lösenkoden låser en enhet där du redan är inloggad. Tillägget har sin egen PIN-kod eller lösenkod, skild från appens, och 10 felaktiga försök inom 30 dagar kopplar bort den webbläsaren.",
+        "För det starkaste låset väljer du en lösenkod i stället för en fyrsiffrig PIN i Inställningar > Säkerhet > PIN, och för tillägget också. Låt datorns diskkryptering och skärmlås vara på. Detaljerna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Hur flyttar jag mina lösenord och passkeys från Apple Passwords?",
+      "a": [
+        "På en iPhone med iOS 26 eller senare skickar du dem direkt med Credential Exchange, standarden som lösenordshanterare använder för att lämna över ett valv till varandra. I appen Lösenord väljer du att exportera dina data till en annan app och väljer PrivacyNotes. PrivacyNotes öppnas med en förhandsvisning av dina inloggningar och passkeys, och ingenting sparas förrän du importerar. Det är gratis.",
+        "På Android hämtar Inställningar > Överföring > Importera > ”Credential Exchange” > ”Överför från en annan app” in dem från Google Lösenordshanteraren eller en annan app på telefonen. På vilken enhet som helst tar samma rad också emot en Credential Exchange-fil (.json). På en Mac exporterar appen Lösenord en .csv med dina lösenord utan passkeys, och raden Apple Passwords i Inställningar > Överföring > Importera tar emot den ([så här](/sv/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Hur autofyller jag mina lösenord på min iPhone eller Android-telefon?",
+      "a": [
+        "Slå på autofyll på telefonen i PrivacyNotes-appen på din telefon, så fylls dina inloggningar i Valvet i andra appar och webbläsare där: lösenord, passkeys och 2FA-koder. Det är gratis och fungerar offline, och PIN-skyddade objekt hålls utanför. På Android, och på iOS 26.2 eller senare, [erbjuder det också att spara nya inloggningar](/sv/help/save-new-logins).",
+        "Öppna Inställningar > Autofyll på telefonen, och slå där på ”Autofyll med PrivacyNotes”; du får lägga till en PIN först om du inte har någon. Välj sedan ”Öppna iOS-inställningar” och slå på PrivacyNotes under Allmänt > Autofyll och lösenord, eller ”Öppna Android-inställningar” och välj PrivacyNotes som din föredragna tjänst. ”Kräv Face ID” eller ”Kräv fingeravtryck” ber om biometri före varje ifyllning. Chrome på Android behöver [ytterligare en inställning](/sv/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Varför fungerar inte autofyll från PrivacyNotes i Chrome på Android?",
+      "a": [
+        "Chrome på Android blockerar andra lösenordshanterare som standard, och det gör Brave och Vivaldi också. När du har ställt in webbläsaren på den autofylltjänst du valde i Android fyller PrivacyNotes i dina inloggningar där som i vilken annan app som helst.",
+        "Öppna PrivacyNotes-appen och sedan Inställningar > Autofyll på telefonen. När en webbläsare blockerar det nämner en notis där webbläsaren: välj ”Öppna inställningar för Chrome-autofyll” (Brave och Vivaldi får en egen knapp) och välj ”Autofyll med en annan tjänst”. Om ingen notis visas, kontrollera att ”Autofyll med PrivacyNotes” är på och att PrivacyNotes är din föredragna tjänst i Android-inställningarna ([inställning](/sv/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Erbjuder PrivacyNotes att spara mitt lösenord när jag registrerar mig någonstans?",
+      "a": [
+        "Ja, gratis. I webbläsaren på din dator frågar [tillägget](/sv/help/browser-extension) ”Spara den här inloggningen?” efter att du loggat in eller registrerat dig med en inloggning det inte känner till, och ”Uppdatera sparat lösenord?” efter att du ändrat ett. Välj ”Spara aldrig här” för att stoppa erbjudandena på en webbplats, eller stäng av ”Fråga om att spara inloggningar” eller ”Fråga om att uppdatera lösenord” i tilläggets inställningar.",
+        "På telefonen slår du på [autofyll på telefonen](/sv/help/phone-autofill). Android, och iPhone med iOS 26.2 eller senare, erbjuder då att spara ett nytt eller ändrat lösenord i PrivacyNotes. Inloggningen hamnar i ditt Valv nästa gång du öppnar appen."
+      ]
+    },
+    "password-generator": {
+      "q": "Hur skapar jag ett starkt lösenord eller en lösenfras?",
+      "a": [
+        "I Valvet öppnar du Nytt och väljer Lösenord eller Lösenfras under Generator. Ett lösenord är 4 till 128 tecken långt med de bokstäver, siffror och symboler du väljer, ”Undvik förväxlingsbara” utesluter tecken som liknar varandra, som 0 och O, och PIN-läget använder bara siffror. En lösenfras sätter ihop 3 till 20 slumpmässiga ord med en avskiljare, versaler, ett tal eller en symbol, på det ordspråk du väljer.",
+        "Mätaren under varje visar styrkan i bitar. Kopiera resultatet, eller använd genereringsknappen vid en inloggnings lösenordsfält och välj Tillämpa för att sätta in ett nytt direkt. Generatorerna för lösenord, användarnamn och e-postalias är gratis; lösenfraser kräver Pro. I [webbläsartillägget](/sv/help/browser-extension) genererar Control+Skift+G på Mac eller Alt+Skift+G på andra system ett lösenord och kopierar det."
       ]
     },
     "note-size-limit": {
       "q": "Hur lång får en enskild anteckning vara, och vad betyder storleksvarningarna?",
       "a": [
-        "Skriv så mycket du vill - för vanliga anteckningar kommer storleken aldrig på tal. När en enskild anteckning växer sig mycket stor dyker en liten upplysning upp under den och trappas upp i tre steg: runt 50 000 ord noterar den att anteckningen börjar bli lång och kan lagga på långsammare enheter; runt 75 000 ord blir den orange, vilket betyder att redigeringen kan börja hacka; och runt 100 000 ord föreslår den att du delar upp anteckningen eftersom du närmar dig synkgränsen. Det är vägledning, inte stoppklossar, och ingenting hindrar dig från att fortsätta.",
-        "Den synkgränsen är det enda verkliga taket. En enskild anteckning rymmer upp till ungefär 1 MB text i krypterat skick, mycket grovt räknat 120 000 ord vanlig engelska, och färre med icke-latinsk skrift eller tung formatering. En anteckning som passerar det fungerar fortfarande och ligger tryggt kvar på enheten du skrev den på, men just den anteckningen synkas inte till dina andra enheter (du ser meddelandet ”kunde inte synka”). Resten av dina anteckningar påverkas inte: en överdimensionerad anteckning blockerar aldrig något annat.",
-        "Lösningen är enkel: dela upp en mycket lång anteckning i några mindre. Innehållet är detsamma, det synkar utan problem, och redigeraren håller sig snabb. En löpande ordräknare under varje anteckning låter dig hålla koll på storleken medan du skriver."
+        "Skriv så mycket du vill - för vanliga anteckningar kommer storleken aldrig på tal. När en enskild anteckning växer sig mycket stor dyker en liten upplysning upp under den och trappas upp i tre steg: runt 50 000 ord noterar den att anteckningen börjar bli lång och kan lagga på långsammare enheter; runt 75 000 ord blir den orange, vilket betyder att redigeringen kan börja hacka; och från ungefär 86 000 ord visar den hur mycket av synkgränsen på 1 MB anteckningen använder och erbjuder **Dela upp anteckning**. Det är vägledning, inte hårda stopp.",
+        "Den synkgränsen är det enda verkliga taket. En enskild anteckning rymmer upp till ungefär 1 MB text i krypterat skick, mycket grovt räknat 120 000 ord vanlig engelska, och färre med icke-latinsk skrift eller tung formatering. En anteckning som passerar det fungerar fortfarande och ligger tryggt kvar på enheten du skrev den på, men just den anteckningen synkas inte till dina andra enheter. En överdimensionerad anteckning blockerar aldrig resten.",
+        "**Dela upp anteckning** klipper vid närmaste rubrik ovanför markören, eller vid markören. Resten blir en ny anteckning i samma mapp med samma taggar, den första delen slutar med en länk ”Fortsätter i” till den, och Ångra sätter tillbaka båda. Ordräknaren under varje anteckning visar storleken medan du skriver."
       ]
     },
     "shutdown": {
       "q": "Vad händer med mina anteckningar om PrivacyNotes läggs ner?",
       "a": [
-        "Du behåller dem. Dina anteckningar, uppgifter, dagboksinlägg och valvposter finns på din enhet eftersom appen är lokal först, och [att exportera dem till Markdown, JSON eller HTML fungerar offline](/sv/help/export). En bild eller fil stannar på en enhet när du har lagt till eller öppnat den där, och en som den här enheten aldrig har öppnat hämtas när du öppnar den, så [ta en fullständig säkerhetskopia](/sv/help/backup-strategy): den hämtar varje bild och fil som den här enheten saknar, och säger till om någon inte går att hämta.",
+        "Du behåller dem. Dina anteckningar, uppgifter, dagboksinlägg och valvposter finns på din enhet eftersom appen är lokal först, och [att exportera dem till Markdown, JSON eller HTML fungerar offline](/sv/help/export). En bild eller fil stannar på en enhet när du har lagt till eller öppnat den där, och en som den här enheten aldrig har öppnat hämtas när du öppnar den, så [ta en fullständig säkerhetskopia](/sv/help/backup-strategy): den hämtar varje bild och fil som den här enheten saknar, och säger till om någon inte går att hämta. Redan aktiverade enheter behåller dessutom sina lokala Pro-funktioner [offline](/sv/help/pro-offline), men att aktivera Pro på en ny installation eller återställa en inloggning där vi förvarar din fras kräver våra servrar.",
         "Krypteringskoden har dessutom [öppen källkod](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), så formatet går att läsa oberoende av oss även i en värld där våra servrar försvinner över en natt."
       ]
     },
     "free-vs-pro": {
       "q": "Vad är gratis och vad är Pro?",
       "a": [
-        "Gratis är hela produkten, inte ett smakprov: anteckningar, uppgifter, dagbok och valv, allt krypterat på din enhet, offlineanvändning, import och export - [på upp till 2 enheter](/sv/help/device-limit) med 50 MB synkutrymme.",
-        "[Pro är ett engångsköp](/sv/help/one-time-pricing) som lägger till obegränsat antal enheter, [1 GB synkutrymme (utbyggbart)](/sv/help/storage-addons), [anteckningshistorik](/sv/help/note-history), [större bilagor](/sv/help/attachment-limits), [låsning och PIN-skydd av anteckningar](/sv/help/locked-vs-protected), [avancerad uppföljning av välmående](/sv/help/statistics), [zenläge](/sv/help/zen-mode) och [alla färgteman](/sv/help/appearance)."
+        "Gratis är hela appen utan tidsgräns: anteckningar, uppgifter, dagbok, kalender, kontakter, bokmärken, filer och Valvet, krypterat på din enhet, med offlineanvändning, import och export, på [2 enheter](/sv/help/device-limit) med 50 MB synklagring; [Pro, en betalning för livet](/sv/help/pro-price), lägger till obegränsat antal enheter, [1 GB lagring som du kan utöka](/sv/help/storage-addons), [större filer](/sv/help/attachment-limits) och fler synkade objekt.",
+        "Gratiskonton får taggar, mappbläddring samt standardtemat och helgtemana; Pro lägger till att skapa [mappar](/sv/help/folders) och [utrymmen](/sv/help/spaces), ikoner och färger för mappar och taggar, [skrivskyddade och PIN-skyddade anteckningar](/sv/help/locked-vs-protected), [anteckningshistorik](/sv/help/note-history), [alla andra färgteman](/sv/help/appearance) och [egna teman](/sv/help/custom-themes), [zenläge](/sv/help/zen-mode) och att ordna verktygsfältet.",
+        "Uppgifter, kalender, tabeller, tavlor och mätvärden är gratis; Pro lägger till [påminnelser](/sv/help/reminders), tabellens formelmeny, ersätt i en anteckning, [PDF-redigering](/sv/help/edit-pdf), fler [tavelkolumner](/sv/help/kanban) och [mallar](/sv/help/templates), [egna mätvärden](/sv/help/custom-trackers) med [fullständig statistik](/sv/help/statistics), [egen lagring](/sv/help/own-storage), [kommandoraden](/sv/help/command-line), fler webbläsartillägg, några [widgetar på Hem](/sv/help/home-widgets), extrafunktioner i Valvet som [läckkontrollen](/sv/help/leak-check) och alla plugins utom gratisfunktionen Tal till text."
+      ]
+    },
+    "pro-price": {
+      "q": "Vad kostar PrivacyNotes Pro?",
+      "a": [
+        "Pro är en betalning för livet, inte en prenumeration: det förnyas aldrig och går aldrig ut. Det aktuella priset står alltid i [prisavsnittet på vår webbplats](https://privacynotes.app/#price) och i appens Uppgradera-fönster, som öppnas från Inställningar > Konto > ”Uppgradera till Pro”. Byggena i App Store och Google Play visar butikens eget pris.",
+        "Gratisplanen har ingen tidsgräns, och en Pro-betalning täcker ditt konto på alla enheter och plattformar: obegränsat antal enheter, 1 GB synklagring, mappar, utrymmen, skrivskyddade och PIN-skyddade anteckningar, anteckningshistorik, alla färgteman, zenläge och mer ([vad som är gratis och vad som är Pro](/sv/help/free-vs-pro)). Mer lagring är den enda valfria årliga avgiften ([lagringstillägg](/sv/help/storage-addons)).",
+        "Utanför appbutikerna betalar du med kort, PayPal, Apple Pay eller Google Pay, eller [med krypto](/sv/help/pay-with-crypto); butiksbyggen faktureras via Apple eller Google ([butiksköp](/sv/help/store-purchases)). En kortbetalning har [30 dagars återbetalning](/sv/help/refunds), och en kryptobetalning är slutgiltig."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Kan jag få rabatt, en kupong eller ett Black Friday-erbjudande på Pro?",
       "a": [
-        "Nej. Pro har ett rättvist pris för alla, och du betalar det en gång: [Pro är ett engångsköp](/sv/help/one-time-pricing), inte en prenumeration. Vi hoppar över Black Friday, Thanksgiving och alla andra helgrea, och vi delar inte ut några rabattkoder eller kuponger, så det finns ingen bättre dag att vänta på.",
+        "Nej. [Pro har ett rättvist pris](/sv/help/pro-price) för alla, och du betalar det en gång: [Pro är ett engångsköp](/sv/help/one-time-pricing), inte en prenumeration. Vi hoppar över Black Friday, Thanksgiving och alla andra helgrea, och vi delar inte ut några rabattkoder eller kuponger, så det finns ingen bättre dag att vänta på.",
         "Mejla oss alltså inte och fråga inte på Reddit, X eller någon annanstans efter rabatt: svaret är alltid den här sidan, och tiden som de förfrågningarna tar går ut över tiden vi lägger på appen. [Gratisplanen](/sv/help/free-vs-pro) har ingen tidsgräns, så du kan använda hela appen på den först och köpa Pro den dag du vill ha det. Betalar du med kredit- eller betalkort, eller via en appbutik, ingår [30 dagars återbetalning](/sv/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Ja. Pro är knutet till ditt konto, [inte till en enhet, en plattform eller en butik](/sv/help/store-purchases). Köp det en gång, logga in med samma fras (eller samma inloggning med Google, Apple eller GitHub) var som helst, så är Pro aktivt där också.",
         "Det gäller även plattformar som inte finns än: när en ny app lanseras följer ditt befintliga Pro med utan extra kostnad."
+      ]
+    },
+    "pro-offline": {
+      "q": "Fortsätter Pro-funktionerna fungera offline utan kontroller online?",
+      "a": [
+        "Ja. När Pro väl är aktiverat på en enhet lagras din Pro-status lokalt, utan utgångsdatum och utan återkommande kontroll online. Lokala Pro-funktioner - mappar, teman, zenläge, låsta och PIN-skyddade anteckningar, egna mätvärden, kalenderpåminnelser, tabellformler, mallar, sök och ersätt samt PDF-redigering - fortsätter fungera offline och efter omstarter så länge enheten förblir inloggad med minst en lokal anteckning.",
+        "Funktioner som beror på våra servrar - [versionshistorik för anteckningar](/sv/help/note-history) i molnet, [molnlagring](/sv/help/storage-addons) och parkoppling av fler webbläsare eller kommandoraden - kräver en uppkoppling. Valfria AI-plugins på enheten behöver en uppkoppling en gång för att ladda ner sina modellfiler och körs sedan offline.",
+        "En internetanslutning behövs bara en gång per enhet för att logga in och aktivera Pro (eller igen efter utloggning, ominstallation eller på en ny enhet). Medan du är online kontrollerar appen kontots status i bakgrunden för uppgraderingar och återbetalningar; att vara offline eller inte nå våra servrar tar aldrig bort Pro."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Jag har önskat en funktion eller rapporterat en bugg. Hur lång tid tar det innan den kommer?",
       "a": [
-        "Ofta några dagar. Små önskemål och buggrapporter hamnar oftast i nästa version, och nya versioner släpps nästan varje vecka i stället för ett par gånger om året. [Changelog](/changelog) är beviset: varje post är daterad, skriven på enkelt språk och säger vad som har ändrats. Läs en månad bakåt så vet du precis vad du kan vänta dig av oss innan du anförtror appen något.",
-        "Det tempot kommer av hur arbetet är uppdelat. Krypteringskärnan, synkprotokollet och inloggningen skrevs av människor, vid sidan av deras jobb, långt innan appen hade ett namn. När den grunden stod stadigt, våren 2026, började vi använda AI-verktyg för kod enligt ett fast protokoll ([så använder vi dem](/sv/help/vibe-coded)): först för [översättningar](/sv/help/translation-quality), sedan hjälpartiklar, sedan gränssnittsfunktioner och rättningar av icke-kritiska buggar, där de är bra på att ringa in sällsynta specialfall som annars skulle ta veckor, och på att skriva testskripten som ser till att flera utvecklare följer samma standard. Det är därför det är värt att genomföra en enda persons önskemål i stället för att låta det vänta bakom de mest efterfrågade önskemålen.",
+        "Ofta några dagar. Små önskemål och [buggrapporter](/sv/help/contact-support) hamnar oftast i nästa version, och nya versioner släpps nästan varje vecka i stället för ett par gånger om året. [Changelog](/changelog) är beviset: varje post är daterad, skriven på enkelt språk och säger vad som har ändrats. Läs en månad bakåt så vet du precis vad du kan vänta dig av oss innan du anförtror appen något.",
+        "Det tempot kommer av hur arbetet är uppdelat. Krypteringskärnan, synkprotokollet och inloggningen skrevs av människor, vid sidan av deras jobb, långt innan appen hade ett namn. När den grunden stod stadigt, våren 2026, började vi använda AI-verktyg för kod enligt ett fast protokoll ([så använder vi dem](/sv/help/how-we-build)): först för [översättningar](/sv/help/translation-quality), sedan hjälpartiklar, sedan gränssnittsfunktioner och rättningar av icke-kritiska buggar, där de är bra på att ringa in sällsynta specialfall som annars skulle ta veckor, och på att skriva testskripten som ser till att flera utvecklare följer samma standard. Det är därför ett önskemål från en enda person är värt att bygga i stället för att vänta längst bak i kön.",
         "En person läser och godkänner varje rad innan den släpps, och ändringar i kryptering, synk eller inloggning får den strängaste granskningen. Den koden är [offentlig](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) så att du kan läsa den i stället för att tro oss. Mer om teamet och hur vi arbetar finns på vår [om oss-sida](https://lifetimelabs.dev/about).",
-        "Appen själv skickar aldrig dina anteckningar till en AI, och den enda AI-funktionen den har körs bara på din enhet, om du slår på den ([detaljer](/sv/help/no-ai)). Det löftet står för sig, och det ändras inte."
+        "Appen själv skickar aldrig dina anteckningar till en AI, och dess valfria AI-plugins körs bara på din enhet, om du slår på dem ([detaljer](/sv/help/no-ai)). Det löftet står för sig, och det ändras inte."
       ]
     },
     "android-updates": {
       "q": "Uppdaterar Android-appen sig själv?",
       "a": [
-        "Installera den med [Obtainium](/sv/help/obtainium), så ja: det läser våra släpp och erbjuder varje ny version så fort den kommer, och det är just därför vi rekommenderar den vägen på Android. [En APK-fil tagen direkt från vår webbplats](/sv/help/play-vs-apk) uppdateras när du säger till, för Android uppdaterar bara appar från en butik automatiskt.",
-        "Webbplatsens APK säger till i stället. Appen kollar om det finns en nyare version och visar aviseringen \"Uppdatering tillgänglig\" med en knapp som heter \"Ladda ner\". Tryck på Ladda ner och öppna sedan den nedladdade filen för att installera den över den gamla versionen, med dina anteckningar och inställningar orörda. Kontrollen frågar bara om det finns en nyare version, den rör aldrig dina anteckningar, som förblir krypterade hela tiden."
+        "Ja, om den kom från Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) eller [Obtainium](/sv/help/obtainium): var och en håller den aktuell när nya versioner släpps. Zapstore är vägen vi rekommenderar, eftersom den kontrollerar vår signatur före varje installation. [En APK-fil tagen direkt från vår webbplats](/sv/help/play-vs-apk) uppdateras när du själv säger till.",
+        "Webbplatsens APK säger till i stället. Appen kollar om det finns en nyare version och visar aviseringen ”Uppdatering tillgänglig” med en knapp som heter ”Ladda ner”. Tryck på Ladda ner och öppna sedan den nedladdade filen för att installera den över den gamla versionen, med dina anteckningar och inställningar orörda. Kontrollen frågar bara om det finns en nyare version, den rör aldrig dina anteckningar, som förblir krypterade hela tiden."
       ]
     },
     "obtainium": {
       "q": "Hur installerar jag Android-appen med Obtainium?",
       "a": [
-        "Obtainium är en gratis Android-app med öppen källkod som installerar andra appar direkt från deras släppsidor. Det är från och med nu sättet vi rekommenderar för att installera PrivacyNotes på Android, eftersom det är den enda vägen som håller sig aktuell av sig själv. Har du den redan? Tryck på badgen så lägger den till PrivacyNotes åt dig.",
+        "Obtainium är en gratis Android-app med öppen källkod som installerar andra appar direkt från deras släppsidor och håller dem aktuella. Har du den redan? Tryck på badgen så lägger den till PrivacyNotes åt dig.",
         "[![Hämta på Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
-        "Inte än? Installera [Obtainium](https://obtainium.imranr.dev/) först, lägg till en app och klistra in det här:",
+        "Ny på det? Installera först [Obtainium](https://obtainium.imranr.dev/), lägg sedan till en app och klistra in det här:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium läser våra släpp, väljer ut APK-filen och installerar varje ny version så fort den kommer. Inget Google-konto är inblandat i något led.",
-        "Obtainium är inte vår app, och Android ber dig fortfarande bekräfta varje installation, så en uppdatering kommer som en avisering och en tryckning, inte tyst. APK-filen är samma bygge som vår nedladdningssida levererar, [signerad med samma nyckel](/sv/help/verify-download), så Obtainium tar över en app du redan har sidoladdat: inget att avinstallera, inget att logga in i igen. Utan Obtainium kan appen bara [säga till inne i appen](/sv/help/android-updates) att en version är klar."
+        "Obtainium är inte vår app, och Android ber dig fortfarande bekräfta varje installation, så en uppdatering kommer som en avisering och en tryckning, inte tyst. APK-filen är samma bygge som vår nedladdningssida och Zapstore levererar, [signerad med samma nyckel](/sv/help/verify-download), så Obtainium tar över en app du redan har sidoladdat: inget att avinstallera, inget att logga in i igen. Utan Obtainium eller [Zapstore](/sv/help/play-vs-apk) kan APK-filen bara [säga till inne i appen](/sv/help/android-updates) att en version är klar."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Du kan förbättra vilken som helst av dem. Låter en mening skev på ditt språk, [rapportera översättningen](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): ditt språk, skärmen den står på och vad det borde stå i stället. Rättelser kommer i nästa version."
       ]
     },
+    "contact-support": {
+      "q": "Hur rapporterar jag en bugg eller kontaktar PrivacyNotes support?",
+      "a": [
+        "Öppna Hjälp, frågetecknet längst ned i sidofältet, och välj Feedback. ”Rapportera en bugg” öppnar en felrapport på GitHub med din appversion redan ifylld, och raden GitHub tar emot önskemål om funktioner och översättningsrättningar. Frågor hör hemma på [Reddit](https://www.reddit.com/r/PrivacyNotes/). En [säkerhetsbrist](/sv/help/report-vulnerability) går i stället till den privata kontakten, aldrig till ett offentligt ärende.",
+        "När synk eller inloggning krånglar lägger du till en supportrapport: öppna Inställningar > ID & Sync, och tryck där på ”Supportrapport” under Konto-ID. Den kopierar en kort text med ett förkortat Konto-ID, din enhet och appversion, vad som väntar på att laddas upp samt senaste händelserna för synk och inloggning. Den innehåller inga anteckningstitlar, ingen text och inga filnamn, så den är säker att klistra in i ett offentligt ärende. Små rättningar [hamnar oftast i nästa version](/sv/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Vilken Markdown-syntax förstår redigeraren?",
       "a": [
         "Vanlig Markdown formateras direkt medan du skriver: rubriker, betoning, genomstruken text och överstrykning, punktlistor och numrerade listor, [uppgiftslistor](/sv/help/tasks) (Tab och Skift+Tab nästlar alla listor, även checklistor), citat, avdelare, infogad kod och kodblock med syntaxfärgning, matematik i löptext och som block (KaTeX) och [anteckningslänkar mellan anteckningar](/sv/help/note-links) med autokomplettering.",
-        "[Formateringsverktygsfältet](/sv/help/format-bar) och dess Infoga-meny lägger till resten: [tabeller](/sv/help/table-formulas), informationsrutor som kan fällas ihop, understrykning, upphöjd och nedsänkt text, textjustering, text- och överstrykningsfärger, typsnitt, länkar, bilder och filbilagor. Allt överlever resan till Markdown och tillbaka: ”Visa markdown” under varje anteckning visar råkällan, och [exporterna är rena .md-filer](/sv/help/export), så ingenting du skriver låses in i ett proprietärt format."
+        "[Formateringsfältet](/sv/help/format-bar) och dess Infoga-meny lägger till resten: [tabeller](/sv/help/table-formulas), informationsrutor som kan fällas ihop, understrykning, upphöjd och nedsänkt text, textjustering, text- och överstrykningsfärger, typsnitt, länkar, [bilder](/sv/help/image-toolbar) och filbilagor. Allt överlever resan till Markdown och tillbaka: ”Visa markdown” under varje anteckning visar råkällan, och [exporterna är rena .md-filer](/sv/help/export), så ingenting du skriver låses in i ett proprietärt format."
       ]
     },
     "slash-commands": {
       "q": "Kan jag använda /-kommandon för att infoga block?",
       "a": [
-        "Ja. Skriv `/` i början av en rad eller efter ett mellanslag för att öppna blockmenyn, skriv sedan ett ord som `/tabell`, `/h2`, `/kanban` eller `/varning` och tryck på Enter. Dina senaste val stannar högst upp, och du kan också skriva ett [naturligt datum](/sv/help/ninja-dates) som `/fredag` eller `/i morgon`, `/påminn` inuti en uppgift för en [påminnelse](/sv/help/reminders), eller `/formel` inuti en tabellcell för [tabellformler](/sv/help/table-formulas). Menyn är gratis; block som kräver Pro visar ett Pro-märke.",
-        "Menyn fungerar sida vid sida med [live-Markdown](/sv/help/markdown-syntax) och fortsätter fungera när du döljer knappar i [formatfältet](/sv/help/format-bar) eller skriver i [zenläget](/sv/help/zen-mode). Om inget i menyn matchar det du skrev trycker du på Enter för att skicka sökningen direkt till [Ninja](/sv/help/ninja). Om du skriver `/` inuti en webbadress, ett datum, ett bråktal, ett kodblock eller inklistrad text förblir det vanlig text och öppnar aldrig menyn; tryck på Escape eller ett mellanslag direkt efter `/` för att stänga den."
+        "Ja. Skriv `/` i början av en rad eller efter ett mellanslag för att öppna blockmenyn, skriv sedan ett ord som `/tabell`, `/h2`, `/kanban` eller `/varning` och tryck på Enter. Dina senaste val stannar högst upp, och du kan också skriva ett [naturligt datum](/sv/help/ninja-dates) som `/fredag`, namnet på en [mall](/sv/help/templates), `/påminn` inuti en uppgift för en [påminnelse](/sv/help/reminders), eller `/formel` inuti en tabellcell för [tabellformler](/sv/help/table-formulas). Slash-menyn är gratis; block som kräver Pro visar ett Pro-märke.",
+        "Menyn fungerar sida vid sida med [live-Markdown](/sv/help/markdown-syntax) och fortsätter fungera när du döljer knappar i [formateringsfältet](/sv/help/format-bar) eller skriver i [zenläget](/sv/help/zen-mode). Om inget i menyn matchar det du skrev trycker du på Enter för att skicka sökningen direkt till [Ninja](/sv/help/ninja). Om du skriver `/` inuti en webbadress, ett datum, ett bråktal, ett kodblock eller inklistrad text förblir det vanlig text och öppnar aldrig menyn; tryck på Escape eller ett mellanslag direkt efter `/` för att stänga den."
+      ]
+    },
+    "templates": {
+      "q": "Hur gör jag en mall som jag kan återanvända för nya anteckningar?",
+      "a": [
+        "Skriv en anteckning så som varje ny ska börja, och välj sedan **Spara som mall** i dess ”...”-meny. För att använda den väljer du **Mall** i menyn Nytt och väljer mallen, eller skriver / och mallens namn i en anteckning för att infoga den vid markören. Gratiskonton får behålla 3 mallar, och Pro har ingen gräns.",
+        "Inställningar > Mallar listar dina mallar, med snabbstarter medan du inte har några, och **Ny mall** skapar en från grunden. Öppna en mall för att välja vad den **Skapar**: en anteckning, en uppgift, ett dagboksinlägg eller en händelse. En växel bredvid gör mallen till standard för den typen, så att varje ny börjar från den, och **Variabel** infogar ifyllnader som dagens datum, eller en fråga som den ställer varje gång du använder den."
       ]
     },
     "tasks": {
       "q": "Hur fungerar uppgifter?",
       "a": [
         "Varje rad du skriver som - [ ] i en anteckning blir en uppgift, och vyn Uppgifter i sidofältet samlar dem alla på ett ställe. Bockar du av en uppgift där uppdateras anteckningen den bor i, och öppnar du en uppgift hoppar du till den anteckningen. Det finns ingen separat uppgiftsdatabas att underhålla: uppgifter är bara rader i dina anteckningar, krypterade som allt annat.",
-        "Enskilda kryssrutor kan ha en prioritet (`P1` Hög, `P2` Medel, `P3` Låg) och en [påminnelse eller upprepning](/sv/help/reminders). Hovra över en kryssruta och klicka på dess flagg- eller klockikon, använd `/priority` eller `/remind`, eller skriv `p1 `, `!high ` eller `!1 ` direkt på en kryssruterad. Hela uppgiftslistor kan också ha en prioritet, från deras \"...\"-meny eller från [Ninja](/sv/help/ninja-quick-add), och Uppgifter låter dig filtrera efter prioritet när det finns prioriterade uppgifter.",
-        "Snabbtilläggsfältet högst upp i Uppgifter (och i uppgiftswidgeten på Hem) lägger till i en anteckning som heter Quick Tasks (skapas åt dig första gången) och förstår både vanliga ord och [vanliga genvägar för snabbtillägg](/sv/help/ninja-short-syntax), så datum, tider, upprepningar och prioriteter blir automatiskt påminnelse- och prioritetsbrickor i texten. Samma vy erbjuder list- och rutnätslayouter, en växel för klara uppgifter och sökning bland uppgifter, och knappen + i vyn Alla kan starta en uppgiftsanteckning direkt. Var du än är kan du skriva `mjölk, ägg >> mat` i Ninja för att [lägga till uppgifter i en lista utan att öppna den](/sv/help/ninja-add-to-list)."
+        "Hovra över en uppgift och klicka på flaggan i slutet av raden (Ange prioritet) för `P1` Hög, `P2` Medel eller `P3` Låg, eller kalendern bredvid (Ange datum) för [ett förfallodatum, en upprepning eller en avisering](/sv/help/task-due-dates). `/priority`, `/remind`, eller att skriva `p1 `, `!high ` eller `!1 ` på en kryssruterad fungerar också. Hela uppgiftslistor kan ha en prioritet från sin ”...”-meny eller från [Ninja](/sv/help/ninja-quick-add), och Uppgifter filtrerar efter prioritet och datum. För kolumner med kort, se [Kanban-tavlor](/sv/help/kanban).",
+        "Snabbtilläggsfältet högst upp i Uppgifter (och i uppgiftswidgeten på Hem) lägger till i en anteckning som heter Quick Tasks (skapas åt dig första gången) och förstår både vanliga ord och [vanliga genvägar för snabbtillägg](/sv/help/ninja-short-syntax), så datum, upprepningar och prioriteter blir brickor på uppgiften. Samma vy erbjuder list- och rutnätslayouter, en växel för klara uppgifter och sökning bland uppgifter. Var du än är kan du skriva `mjölk, ägg >> mat` i Ninja för att [lägga till uppgifter i en lista utan att öppna den](/sv/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Hur anger jag ett förfallodatum eller startdatum på en uppgift?",
+      "a": [
+        "Hovra över en uppgift och klicka på kalenderikonen i slutet av raden (Ange datum), som syns svagt även på en pekskärm, eller skriv `/remind` i uppgiften. Menyn Datum och påminnelser erbjuder I dag, I morgon och Nästa vecka med en tryckning, plus Startdatum, Förfallodatum, Avisering och Upprepa. Med ett startdatum sträcker sig uppgiften över de dagarna i [kalendern](/sv/help/calendar). Datumet visas som en bricka på raden: klicka på den för att ändra datumet eller välj Ta bort datum.",
+        "Datum och [upprepningar](/sv/help/repeating-tasks) är gratis och förblir tysta; en aviseringstid som [ringer som en påminnelse](/sv/help/reminders) ingår i Pro. Du kan också skriva datumet tillsammans med uppgiften, som `Ring tandläkaren fredag`, i snabbtilläggsfältet i Uppgifter eller [i Ninja](/sv/help/ninja-add-to-list). När uppgifter har datum filtrerar Uppgifter dem efter Försenade, I dag och Kommande, och Försenade erbjuder Flytta alla till i dag."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Hur fungerar upprepade eller återkommande uppgifter?",
+      "a": [
+        "Klicka på kalenderikonen på en uppgift (Ange datum) och välj Upprepa: Varje dag, Varje vardag (måndag till fredag), Varje vecka, Varje månad, Varje år eller Egna. När du bockar av en upprepad uppgift blir den kvar i listan som en klar kopia, och en ny obockad kopia visas med nästa datum och sina deluppgifter obockade. Den klara kopian behåller din historik och upprepas aldrig mer.",
+        "Under Egna behåller Enligt schema fasta datum, som varje måndag, och hoppar framåt förbi dagar du missat; Efter slutförande räknar från dagen du bockar av uppgiften, för ett sysslo som att vattna blommor var 3:e dag. Upprepningar är gratis; en aviseringstid, som följer med till varje ny kopia, ingår i Pro. För att sluta väljer du Upprepas inte, och rensar gamla kopior med [Radera markerade punkter](/sv/help/checklists)."
       ]
     },
     "journal": {
       "q": "Hur fungerar dagboken, och vad kan jag följa?",
       "a": [
-        "Dagböcker är en egen vy för daterade inlägg: ett tryck skapar dagens inlägg, och kalenderknappen bredvid [fyller i en dag du nyligen missat](/sv/help/log-missed-day). Ett inlägg är en vanlig anteckning plus valfria mätvärden: humör på en skala 1-10 med 24 känslotaggar, sömn, aktivitet, [mediciner](/sv/help/add-medication), energi, fokus och mer. [”Ställ in mätvärden” inne i ett inlägg slår på och av de inbyggda](/sv/help/choose-trackers), och Pro lägger till [upp till 20 egna mätvärden](/sv/help/custom-trackers) (skalor, siffror, ja/nej).",
-        "Statistik (i Inställningar, eller statistikikonen i sidfoten) har tre flikar. Översikt sammanfattar i dag och din vecka; Mätvärden visar varje mätvärde du loggar i diagram, egna mätvärden inräknade, över en period du väljer, [visar vad som hänger ihop med ett bättre eller sämre humör](/sv/help/what-moves-mood) samma dag eller dagen efter, och öppnar ett mätvärdes egen sida med ett tryck; Skrivande handlar om dina ord och anteckningar. En medicin öppnar sin kalender för följsamhet. Exporterna skapas på din enhet: ”Ladda ner JSON” är gratis, och Pro lägger till [en ”Läkar-PDF”](/sv/help/doctor-pdf) att ta med till besöket, [en färdig AI-prompt att kopiera in](/sv/help/ai-prompt) i chatboten du föredrar, jämförelserna och [Veckan i återblick](/sv/help/week-in-review). Mätvärdena ligger inuti det krypterade inlägget, så [servern kan inte läsa något av dem](/sv/help/tracker-privacy)."
+        "Dagböcker är en egen vy för daterade inlägg: ett tryck skapar dagens inlägg, och kalenderknappen bredvid [fyller i en dag du nyligen missat](/sv/help/log-missed-day). Ett inlägg är en vanlig anteckning plus valfria mätvärden: humör på en skala 1-10 med 24 känslotaggar, sömn, aktivitet, [mediciner](/sv/help/add-medication), energi, fokus och mer. [”Ställ in mätvärden” inne i ett inlägg slår på och av de inbyggda](/sv/help/choose-trackers), och Pro lägger till [upp till 20 egna mätvärden](/sv/help/custom-trackers) (skalor, siffror, ja/nej). På iPhone och Android kan du också [synka dagliga värden från Apple Health eller Health Connect](/sv/help/health-sync).",
+        "Statistik (i Inställningar, eller statistikikonen i sidfoten) har tre flikar. Översikt sammanfattar i dag och din vecka; Mätvärden visar varje mätvärde du loggar i diagram, egna mätvärden inräknade, över en period du väljer, [visar vad som hänger ihop med ett bättre eller sämre humör](/sv/help/what-moves-mood) samma dag eller dagen efter, och öppnar ett mätvärdes egen sida med ett tryck; Skrivande handlar om dina ord och anteckningar. En medicin öppnar sin kalender för följsamhet. Exporterna skapas på din enhet: ”Ladda ner JSON” är gratis, och Pro lägger till [en ”Läkar-PDF”](/sv/help/doctor-pdf) att ta med till besöket, [en färdig AI-prompt att kopiera in](/sv/help/ai-prompt) i chatboten du föredrar, jämförelserna och [Veckan i återblick](/sv/help/week-in-review). Mätvärdena ligger inuti det krypterade inlägget, så [med egen förvaring har servern inget som öppnar dem](/sv/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Finns det ett webbläsartillägg för PrivacyNotes?",
       "a": [
-        "Ja, för Chromium- och Firefox-baserade webbläsare på en dator, och det är gratis. Det sparar sidan du läser som en anteckning, med huvudtext och bilder, eller som ett bokmärke, det skriver en ny egen anteckning, och det kan visa inloggningar, kort, SSH-nycklar och bokmärken för webbplatsen du är på. Kopiera ett värde med ett klick, eller välj Fyll i (eller tryck på Control+Shift+L på Mac, Alt+Shift+L på andra system) så skriver tillägget in inloggningen för webbplatsen på sidan. Det fyller aldrig i formulär av sig självt.",
+        "Ja, för Chromium- och Firefox-baserade webbläsare på en dator, och det är gratis. Det sparar sidan du läser som en anteckning eller ett bokmärke, skriver en ny egen anteckning och visar inloggningar, kort, identiteter, SSH-nycklar och bokmärken för webbplatsen du är på. Välj en inloggning i menyn på inloggningsfältet, kopiera ett värde med ett klick, eller välj **Autofyll** (Control+Skift+L på Mac, Alt+Skift+L på andra system). ”Autofyll när sidan laddas” i dess inställningar fyller i medan sidan öppnas; det är av som standard.",
         "Öppna Inställningar > Nedladdningar > Webbläsartillägg, lägg till tillägget från webbläsarens butik, välj vad det får göra och välj sedan Skapa en kod. Kopiera engångskoden och klistra in den i tillägget. Vill du ta bort det väljer du Ta bort bredvid det under Webbläsartillägg på samma sida. Ett tillägg använder inte en av dina enhetsplatser. Ett gratiskonto ansluter en webbläsare; Pro ansluter upp till 10. [Så skyddar det dina anteckningar](/sv/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Kan webbläsartillägget läsa mina anteckningar?",
       "a": [
         "Nej. Tillägget har aldrig nyckeln som öppnar dina anteckningar. Det låser varje klipp innan det lämnar din webbläsare, och en av dina appar gör om det till en anteckning vid nästa synk.",
-        "Om du slår på inloggningar ser tillägget dina inloggningar och de passkeys som sparats i dem, dina kort, den publika halvan av dina SSH-nycklar, dina bokmärken och dina upplåsta tagg- och mappnamn (mappnamn med Pro), aldrig en anteckningstext och aldrig en privat SSH-nyckel. De skyddas av en PIN-kod eller lösenkod som du ställer in för tillägget, skild från appens. Efter 10 felaktiga försök inom 30 dagar kopplas webbläsaren bort, så en kopia av din webbläsare går inte att gissa upp. Inloggningar låses när datorn inte har haft någon tangentbords- eller musinmatning under den tid du väljer i tillägget (15 minuter om du inte ändrar det), senast efter 7 dagar, och alltid när webbläsaren stängs. Detaljerna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Om du slår på inloggningar ser tillägget dina inloggningar och passkeys, dina kort, dina identiteter med personnummer, pass- och körkortsnummer, den publika halvan av dina SSH-nycklar, dina bokmärken och dina upplåsta tagg- och mappnamn (mappnamn med Pro), aldrig en anteckningstext och aldrig en privat SSH-nyckel. En PIN-kod eller lösenkod som du ställer in för tillägget, skild från appens, skyddar dem. Efter 10 felaktiga försök inom 30 dagar kopplas webbläsaren bort, så en kopia av din webbläsare går inte att gissa upp. Inloggningar låses när datorn inte har haft någon tangentbords- eller musinmatning under den tid du väljer (15 minuter om du inte ändrar det), senast efter 7 dagar, och alltid när webbläsaren stängs. Detaljerna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,7 +791,7 @@
     "protect-section": {
       "q": "Kan jag låsa bara Valv, eller ett annat avsnitt, med min PIN?",
       "a": [
-        "Ja, och det är gratis. Högerklicka på Valv i sidofältet, eller tryck länge på det på en telefon, och välj **Skydda Valv**. Anteckningar, Uppgifter, Teckningar, Filer, Dagböcker, Kalender, Kontakter, Bokmärken och Papperskorgen fungerar på samma sätt. Om du inte har någon PIN än ber appen dig att skapa en först. Du öppnar avsnittet med din PIN eller med [biometrisk upplåsning](/sv/help/biometric-unlock).",
+        "Ja, och det är gratis. Högerklicka på Valv i sidofältet, eller tryck länge på det på en telefon, och välj **Skydda Valv**. Anteckningar, Uppgifter, [Rityta](/sv/help/canvas), Filer, Dagböcker, Kalender, Kontakter, Bokmärken och Papperskorgen fungerar på samma sätt. Om du inte har någon PIN än ber appen dig att ställa in en först. Du öppnar avsnittet med din PIN eller med [biometrisk upplåsning](/sv/help/biometric-unlock).",
         "Medan ett avsnitt är låst visas dess objekt inte heller någon annanstans: inte i Alla, Hem, sökningen eller Papperskorgen. En upplåsning öppnar alla skyddade avsnitt och [alla skyddade anteckningar](/sv/help/locked-vs-protected) under den tid du ställer in i Inställningar > Säkerhet > Lås > ”Fråga efter PIN-koden igen efter”. Vill du låsa ett avsnitt tidigare klickar du på det öppna låset bredvid dess namn, eller väljer **Lås nu** i dess meny.",
         "[Webbläsartillägget](/sv/help/browser-extension-security) har en egen upplåsning, så det fyller fortfarande i dina inloggningar. Objekt som du raderar från ett låst avsnitt följer fortfarande [automatisk radering i papperskorgen](/sv/help/trash-auto-delete), och **Töm** i Papperskorgen ber om din PIN först."
       ]
@@ -684,8 +799,15 @@
     "lock-reload": {
       "q": "Varför laddas sidan om när PrivacyNotes låser sig?",
       "a": [
-        "Omladdningen är hur en låst app släpper taget om dina anteckningar. När applåset är på sparar låsningen din senaste ändring och startar sedan om appen bakom låsskärmen, så att den låsta appen inte längre håller din återställningsfras, dess nycklar eller de anteckningar du hade öppna. Det sker när du väljer **Lås appen**, och när appen låser sig själv efter den tid du har ställt in under Inställningar > Säkerhet > Lås > \"Lås igen efter\".",
-        "Lås upp som vanligt med din PIN-kod, lösenkod eller [biometrisk upplåsning](/sv/help/biometric-unlock), så kommer anteckningen du hade öppen tillbaka. Inget du skrivit går förlorat. [Påminnelser](/sv/help/reminders) ringer fortfarande medan appen är låst, som \"Påminnelse\" och klockslaget."
+        "För att omladdningen är hur en låst app släpper taget om dina anteckningar. När [applåset](/sv/help/app-lock) är på sparar låsningen din senaste ändring och startar sedan om appen bakom låsskärmen, så att den låsta appen inte längre håller din återställningsfras, dess nycklar eller de anteckningar du hade öppna. Det sker när du väljer **Lås appen**, och när appen låser sig själv efter den tid du har ställt in under Inställningar > Säkerhet > Lås > ”Lås igen efter”.",
+        "Lås upp som vanligt med din PIN-kod, lösenkod eller [biometrisk upplåsning](/sv/help/biometric-unlock), så kommer anteckningen du hade öppen tillbaka. Inget du skrivit går förlorat. [Påminnelser](/sv/help/reminders) ringer fortfarande medan appen är låst, som ”Påminnelse” och klockslaget."
+      ]
+    },
+    "duress-pin": {
+      "q": "Kan jag ställa in en nöd-PIN som raderar appen om jag tvingas låsa upp den?",
+      "a": [
+        "Ja. En nöd-PIN är en andra PIN som du uppger i stället för din riktiga. När den skrivs på låsskärmen eller på en skyddad anteckning loggar den tyst ut dig och tar bort PrivacyNotes-data från den här enheten. Dina synkade anteckningar finns kvar på servern och kommer tillbaka när du senare loggar in med din återställningsfras eller din inloggning. Det är gratis, och med en lösenkod blir det en nödlösenkod.",
+        "Ställ först in en PIN eller lösenkod, öppna sedan Inställningar > Säkerhet > PIN, och välj där ”Ställ in nöd-PIN”. Den hör till enheten där du ställde in den, och den kräver att synk är på, så att dina anteckningar kan komma tillbaka, och ”Lita på den här enheten” vid inloggning. Slå på ”Lås appen” i Inställningar > Säkerhet > Lås, så att [låsskärmen](/sv/help/app-lock) frågar vid varje öppning, och stäng av biometrisk upplåsning, eftersom ett fingeravtryck eller ett ansikte öppnar appen utan nöd-PIN."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "Jag har tappat bort en enhet. Hur skyddar jag mina anteckningar?",
       "a": [
         "Öppna Inställningar > Konto > ”Registrerade enheter” från valfri inloggad enhet och [ta bort den borttappade](/sv/help/remove-device). Nästa gång den enheten kommer online loggas den ut och dess lokala data raderas, inom ungefär en minut efter att den används igen. Den ligger kvar under ”Nyligen borttagna” i 72 timmar så att du kan bekräfta att den är borta.",
-        "Slå på applåset (PIN eller biometri) på allt som är bärbart och låt operativsystemets skärmlås vara på. En enhet raderas så fort den kopplar upp sig nästa gång, så fram till dess är det de lokala grindarna som står mellan en borttappad telefon och dina anteckningar. Den verkliga nyckeln är frasen: den som har den kan logga in igen. Misstänker du att själva frasen läckt, följ [handboken för läckt fras](/sv/help/phrase-compromised) i stället."
+        "Slå på [applåset](/sv/help/app-lock) (PIN eller biometri) på allt som är bärbart och låt operativsystemets skärmlås vara på. En enhet raderas så fort den kopplar upp sig nästa gång, så fram till dess är det de lokala grindarna som står mellan en borttappad telefon och dina anteckningar. Den verkliga nyckeln är frasen: den som har den kan logga in igen. Misstänker du att själva frasen läckt, följ [handboken för läckt fras](/sv/help/phrase-compromised) i stället."
       ]
     },
     "own-storage-lost-device": {
@@ -759,9 +881,9 @@
     "backup-strategy": {
       "q": "Vad är bästa sättet att säkerhetskopiera mina anteckningar?",
       "a": [
-        "Slå på automatiska säkerhetskopior under Inställningar > Säkerhetskopiering > Automatiskt. Välj en mapp och hur ofta, så skriver PrivacyNotes en ny fil, ”Allt, krypterat (.pnbackupz)”, dit helt själv: anteckningar, dagböcker, valvposter, uppgifter, bilder, ljud och filer. Det är gratis, och [så här fungerar det](/sv/help/automatic-backups).",
+        "Slå på automatiska säkerhetskopior under Inställningar > Säkerhetskopiering > Automatiskt. Välj en mapp och hur ofta, så skriver PrivacyNotes en ny fil, ”Allt, krypterat (.pnbackupz)”, dit helt själv: anteckningar, dagböcker, valvobjekt, uppgifter, bilder, ljud och filer. Det är gratis, och [så här fungerar det](/sv/help/automatic-backups).",
         "Välj en mapp som din molndisk eller NAS synkar, så lämnar kopian också din enhet. Filen är krypterad med din frasnyckel, så [den är säker i en molnmapp](/sv/help/backup-cloud-folder). Vill du göra en kopia för hand, använd Inställningar > Säkerhetskopiering > Manuellt > ”Allt, krypterat (.pnbackupz)”.",
-        "Spara även en ”Allt, inte krypterat (.zip)” ifall du någon gång [byter till en ny fras](/sv/help/phrase-compromised): den återställs till vilket valv som helst, så förvara den någonstans du litar på. [Synk är ingen säkerhetskopia](/sv/help/sync-not-backup), eftersom den kopierar en radering till varje enhet."
+        "En säkerhetskopia som gjorts innan du [byter din fras](/sv/help/phrase-compromised) går fortfarande att återställa efter bytet, utan något extra steg. [Synk är ingen säkerhetskopia](/sv/help/sync-not-backup), eftersom den kopierar en radering till varje enhet."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Kan någon öppna min säkerhetskopia utan min återställningsfras?",
       "a": [
-        "Nej, inte en krypterad. En ”Allt, krypterat (.pnbackupz)” eller ”Endast text, krypterad (.pnbackup)” är krypterad med din frasnyckel, så [den öppnas bara i ditt konto](/sv/help/backup-lost-phrase). Den som hittar filen ser dess namn, dess storlek och datumet, och inget innehåll.",
+        "Nej, inte en krypterad. En ”Allt, krypterat (.pnbackupz)”- eller ”Endast text, krypterad (.pnbackup)”-fil är krypterad med din frasnyckel, så [den öppnas bara med din återställningsfras](/sv/help/backup-lost-phrase). Den som hittar filen ser dess namn, dess storlek och datumet, och inget innehåll.",
         "En ”Allt, inte krypterat (.zip)” från Inställningar > Säkerhetskopiering > Manuellt är undantaget: den öppnas på vilken dator som helst, utan fras. Automatiska säkerhetskopior gör aldrig den typen ([varför inte](/sv/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Hur återställer jag en automatisk säkerhetskopia på en ny enhet?",
       "a": [
-        "Logga in på den nya enheten med samma återställningsfras, eller samma inloggning med Google, Apple eller GitHub, och vänta tills sidfoten visar ”Synkat”. De flesta av dina anteckningar är då redan tillbaka, genom synk.",
-        "Öppna sedan Inställningar > Säkerhetskopiering > Återställ, välj ”Krypterad säkerhetskopia (.pnbackup, .pnbackupz)” och välj den senaste filen i [din säkerhetskopiemapp](/sv/help/automatic-backups). Återställningen lägger till det som kontot saknar och behåller det som redan finns ([så fungerar en återställning](/sv/help/restore-backup)). En krypterad säkerhetskopia öppnas bara i kontot som gjorde den."
+        "Logga in på den nya enheten med samma återställningsfras, eller samma inloggning med Google, Apple eller GitHub, och vänta tills [sidfoten visar ”Synkat”](/sv/help/sync-status). De flesta av dina anteckningar är då redan tillbaka, genom synk.",
+        "Öppna sedan Inställningar > Säkerhetskopiering > Återställ, välj ”Krypterad säkerhetskopia (.pnbackup, .pnbackupz)” och välj den senaste filen i [din säkerhetskopiemapp](/sv/help/automatic-backups). Återställningen lägger till det som kontot saknar och behåller det som redan finns ([så fungerar en återställning](/sv/help/restore-backup)). En säkerhetskopia från ett annat konto ber först om det kontots återställningsfras."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Jag har tappat bort min återställningsfras. Kan mina säkerhetskopior ändå hjälpa mig?",
       "a": [
         "Nej, inte om ingen kan logga in dig igen. En krypterad säkerhetskopia öppnas bara med din frasnyckel, så med egen förvaring och ingen fras kan ingen öppna den, och inte vi heller. Om du lät oss lagra din nyckel när du registrerade dig med Google, Apple eller GitHub, logga in med den inloggningen, så öppnas dina säkerhetskopior som förut ([förlorad fras](/sv/help/lost-phrase)).",
-        "En ”Allt, inte krypterat (.zip)” som gjorts för hand är den enda filen som återställs till ett nytt konto, eftersom den inte behöver någon fras. Den bästa lösningen tar tio sekunder: spara din återställningsfras på papper eller i en separat lösenordshanterare i dag."
+        "En ”Allt, inte krypterat (.zip)” som gjorts för hand är den enda filen som återställs utan din fras. Den bästa lösningen tar tio sekunder: spara din återställningsfras på papper eller i en separat lösenordshanterare i dag."
       ]
     },
     "restore-backup": {
       "q": "Hur återställer jag en säkerhetskopia?",
       "a": [
-        "Öppna Inställningar > Säkerhetskopiering > Återställ och välj det format du har. ”Fullständig säkerhetskopia (.zip)” tar [hela exporten](/sv/help/export): anteckningar, dagböcker, valvposter, uppgifter, bilder, ljud och filer. ”Krypterad säkerhetskopia (.pnbackup, .pnbackupz)” tar emot båda typerna av krypterad export. Filen läses och dekrypteras på din enhet, och att återställa är gratis i alla planer.",
-        "En återställning matchar anteckningar på id. En anteckning du redan har uppdateras bara när säkerhetskopians version är nyare, en anteckning i papperskorgen tas ut ur den, en anteckning du saknar läggs till en gång, och att återställa samma fil igen ändrar ingenting, om du inte har redigerat en återställd anteckning emellan, vilket tar tillbaka den äldre versionen bredvid din ändring. En fil utan våra id:n, från en annan app eller från en säkerhetskopia gjord av en äldre version av den här, lägger till sina anteckningar som nya varje gång. Båda de krypterade formaten öppnas bara i kontot som skapade dem, eftersom de är krypterade med det kontots frasnyckel; en .zip går in i vilket valv som helst ([vilken säkerhetskopia du ska ta](/sv/help/backup-strategy))."
+        "Öppna Inställningar > Säkerhetskopiering > Återställ och välj det format du har. ”Fullständig säkerhetskopia (.zip)” tar [hela exporten](/sv/help/export): anteckningar, dagböcker, valvobjekt, uppgifter, bilder, ljud och filer. ”Krypterad säkerhetskopia (.pnbackup, .pnbackupz)” tar emot båda typerna av krypterad export. Filen läses och dekrypteras på din enhet, och att återställa är gratis i alla planer.",
+        "En återställning matchar anteckningar på id. En anteckning du redan har uppdateras bara när säkerhetskopians version är nyare, en anteckning i papperskorgen tas ut ur den, en anteckning du saknar läggs till en gång, och att återställa samma fil igen ändrar ingenting, om du inte har redigerat en återställd anteckning emellan, vilket tar tillbaka den äldre versionen bredvid din ändring. En fil utan våra id:n, från en annan app eller från en säkerhetskopia gjord av en äldre version av den här, lägger till sina anteckningar som nya varje gång. En krypterad säkerhetskopia från ett annat konto ber först om det kontots återställningsfras, medan en .zip återställs till vilket valv som helst utan fras ([vilken säkerhetskopia du ska ta](/sv/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,7 +1030,7 @@
     "upload-failed": {
       "q": "Varför misslyckades min filuppladdning?",
       "a": [
-        "Felmeddelandet säger vilken gräns du nådde. Per fil: 5 MB på Gratis, 50 MB med Pro, [100 MB med valfritt lagringstillägg](/sv/help/storage-addons). Totalt: allt du synkar måste rymmas i kontots lagring (50 MB Gratis, 1 GB Pro, mer med tillägg), så fullt lagringsutrymme får en uppladdning att misslyckas även när filen är liten. Alla filtyper accepteras.",
+        "Felmeddelandet säger vilken gräns du nådde. Per fil: 5 MB på Gratis, och med Pro upp till 5 GB i skrivbords- och mobilapparna eller 2 GB i en webbläsare (100 MB med egen lagring via WebDAV). Totalt: allt du synkar måste rymmas i kontots lagring (50 MB Gratis, 1 GB Pro, [mer med tillägg](/sv/help/storage-addons)), så fullt lagringsutrymme får en uppladdning att misslyckas även när filen är liten. Alla filtyper accepteras.",
         "Kolla lagringsmätaren i vyn Filer eller under Inställningar > Lagring och välj sedan den billigaste lösningen: [frigör utrymme](/sv/help/storage-usage), uppgradera, eller krymp filen (mobilfoton är ofta original på flera MB; [en komprimerad JPEG](/sv/help/image-quality) är en bråkdel så stor). En uppladdning som misslyckas i brist på uppkoppling sparas i stället för att gå förlorad: filen stannar på den här enheten och laddas upp av sig själv när du är online igen, och till dess räknar Inställningar > ID & Sync den som väntande."
       ]
     },
@@ -916,7 +1038,7 @@
       "q": "Varför försvann anteckningar ur min papperskorg?",
       "a": [
         "[Papperskorgen är inget arkiv](/sv/help/archive): som standard raderas allt i den permanent efter 30 dagar. Reglaget sitter i vyn Papperskorgen själv, märkt ”Radera automatiskt efter 30 dagar” - stäng av det där om du vill behålla innehållet för alltid, och inställningen synkas till alla dina enheter. Rensningen körs på din enhet när appen öppnas, eftersom servern inte kan se vilka krypterade anteckningar som ligger i papperskorgen.",
-        "Permanent raderad betyder borta: ingen enhet och ingen hos oss kan ta tillbaka den, [bara en säkerhetskopia du gjort tidigare](/sv/help/backup-strategy). Använder du papperskorgen som en kanske-någon-gång-hög, stäng av den automatiska raderingen eller återställ anteckningar före dag 30. Fram till dess räknas anteckningar i papperskorgen fortfarande mot [din lagring](/sv/help/storage-usage) - ”Töm” i samma vy frigör det utrymmet direkt."
+        "Permanent raderad betyder borta: ingen enhet och ingen hos oss kan ta tillbaka den, [bara en säkerhetskopia du gjort tidigare](/sv/help/backup-strategy). Använder du papperskorgen som en kanske-någon-gång-hög, stäng av den automatiska raderingen eller [återställ anteckningar](/sv/help/restore-from-trash) före dag 30. Fram till dess räknas anteckningar i papperskorgen fortfarande mot [din lagring](/sv/help/storage-usage) - ”Töm” i samma vy frigör det utrymmet direkt."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Hur lämnar jag PrivacyNotes helt?",
       "a": [
-        "[Exportera först](/sv/help/export), radera sedan - båda sköter du själv. Två sidor täcker varje väg ut. För en komplett kopia finns ”Allt, inte krypterat (.zip)” under Inställningar > Säkerhetskopiering > Manuellt. Till din nästa anteckningsapp finns ”Endast anteckningar (.zip)” i Markdown och HTML-arkivet, och till din nästa lösenordshanterare ”Valvobjekt (.json)” i Bitwarden-kompatibelt format, båda under Inställningar > Överföring > Exportera. Exporterna skapas på din enhet.",
+        "[Exportera först](/sv/help/export), radera sedan - båda sköter du själv. Två sidor täcker varje väg ut. Inställningar > Säkerhetskopiering > Manuellt, där finns ”Allt, inte krypterat (.zip)” för en komplett kopia. Inställningar > Överföring > Exportera, där finns ”Endast anteckningar (.zip)” i Markdown och HTML-arkivet för din nästa anteckningsapp, och ”Valvobjekt (.json)” i Bitwarden- eller Credential Exchange-format för din nästa lösenordshanterare. Exporterna skapas på din enhet.",
         "Sedan Inställningar > Konto > ”Radera konto och data...”: skriv DELETE, så tas dina synkade anteckningar, filer, enheter, inställningar och själva kontot bort permanent. Poster om en lagringsprenumeration och en minimal säkerhetsidentifierare finns kvar, och säkerhetskopior som togs före raderingen löper ut efter sju dagar, krypterade kopior av filer efter upp till 30 dagar ([detaljer](/sv/help/delete-account)). [Ett aktivt lagringstillägg måste avslutas först](/sv/help/manage-storage-addon) under Inställningar > Lagring. Inga mörka mönster och inga vinn-tillbaka-mejl - dina data är dina, även på vägen ut."
       ]
     },
@@ -979,10 +1101,10 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, direkt APK eller Google Play: vilken Android-nedladdning?",
+      "q": "Google Play, Zapstore, Obtainium eller APK: vilken Android-nedladdning?",
       "a": [
-        "Ta Google Play om du vill gå den vanliga vägen: den installerar och uppdaterar appen som vilken annan app som helst, och köp i appen faktureras av Google. Ta [Obtainium](/sv/help/obtainium) om du vill att appen ska hålla sig aktuell av sig själv utan ett Google-konto, och [den direkta APK-filen](/sv/help/android-updates) om du hellre slipper köra en andra app för det. Obtainium och APK-filen ger dig samma fil signerad med samma nyckel, så du kan byta mellan de två när som helst: Obtainium tar över en APK du redan sidoladdat, och webbplatsens APK installeras över en från Obtainium. Play-versionen är signerad med en annan nyckel, så ett byte mellan Play och någon av de andra två kräver att du avinstallerar först.",
-        "Du kan ändra dig senare utan krångel. Före varje byte som kräver att du avinstallerar först, bekräfta att appen visar \"Synkat\" och ha din återställningsfras eller [en inloggnings-QR från en annan enhet](/sv/help/add-second-device) redo, för avinstallationen rensar den lokala kopian."
+        "Vi rekommenderar [Zapstore](https://zapstore.dev/apps/app.privacynotes): den håller appen aktuell utan Google-konto, och den kontrollerar vår signatur före varje installation. Ta Google Play om du vill gå den vanliga vägen, där köp i appen faktureras av Google. [Obtainium](/sv/help/obtainium) håller också appen aktuell utan Google, och [den direkta APK-filen](/sv/help/android-updates) passar dig om du hellre slipper köra en andra app för det. Zapstore, Obtainium och APK-filen ger dig samma fil signerad med samma nyckel, så du kan byta mellan de tre när som helst. Play-versionen är signerad med en annan nyckel, så ett byte mellan Play och någon av de andra tre kräver att du avinstallerar först.",
+        "Du kan ändra dig senare utan krångel. Före varje byte som kräver att du avinstallerar först, bekräfta att appen visar ”Synkat” och ha din återställningsfras eller [en inloggnings-QR från en annan enhet](/sv/help/add-second-device) redo, för avinstallationen rensar den lokala kopian."
       ]
     },
     "markdown-folder": {
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Hur fungerar utrymmen?",
       "a": [
-        "Utrymmen [delar ditt bibliotek i separata vyer](/sv/help/organize). Privat och Arbete finns alltid, och du kan lägga till upp till fyra egna utrymmen till (upp till sex totalt) och ge varje utrymme ett eget namn och en egen ikon under **Inställningar > Listor > Utrymmen** eller via **+ Nytt utrymme** i utrymmesmenyn i sidofältet. Om du väljer **Alla utrymmen** visas varje objekt, medan ett enskilt utrymme filtrerar listor, kalender, taggar och graf till det utrymmet. Varje enhet behåller sitt eget aktiva utrymme och sitt eventuella färgtema per utrymme, och när du öppnar en länk till ett objekt i ett annat utrymme byter vyn till det. Utrymmen är bara ett vyfilter: varje objekt synkas fortfarande till alla enheter och ingår i varje säkerhetskopia.",
+        "Utrymmen [delar ditt bibliotek i separata vyer](/sv/help/organize). Privat och Arbete finns alltid, och du kan lägga till upp till fyra egna utrymmen till (upp till sex totalt) och ge varje utrymme ett eget namn och en egen ikon under **Inställningar > Listor > Utrymmen** eller via **+ Nytt utrymme** i utrymmesmenyn i sidofältet. Om du väljer **Alla utrymmen** visas varje objekt, medan ett enskilt utrymme filtrerar listor, kalender, taggar och [graf](/sv/help/graph-view) till det utrymmet. Varje enhet behåller sitt eget aktiva utrymme och sitt eventuella färgtema per utrymme, och när du öppnar en länk till ett objekt i ett annat utrymme byter vyn till det. Utrymmen är bara ett vyfilter: varje objekt synkas fortfarande till alla enheter och ingår i varje säkerhetskopia.",
         "En mapp på översta nivån hör till ett utrymme, med allt innehåll, och i menyn för vilken mapp eller vilket objekt som helst kan du flytta den till ett annat aktivt utrymme. Ett objekt utan mapp hör till Privat (det första standardutrymmet), och det gör också allt du skapar i Alla utrymmen. Du kan dölja vilket extra utrymme som helst under Inställningar utan att radera dess mappar eller objekt (de visas under Privat tills du slår på utrymmet igen), eller stänga av **Utrymmen** under Inställningar > Listor > Utrymmen för att visa allt tillsammans igen. Utrymmen kräver Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Inställningar > Listor > Sidofält och Alla har samma val som en tabell, plus ett till. Kolumnen **Sidofält** väljer vilka avsnitt sidofältet visar, och kolumnen **Alla** väljer vilka typer av objekt listan Alla innehåller, så dagboksinlägg kan lämna Alla medan Dagböcker finns kvar i sidofältet. Båda valen följer ditt konto till dina andra enheter, och båda är gratis. Vill du behålla Dagböcker men slippa kortet ”Hur mår du i dag?” döljer du det under [alternativen för incheckning](/sv/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Hur ställer jag in min Hem-sida och dess widgetar?",
+      "a": [
+        "Klicka på **Hem** i sidofältet och sedan på **Lägg till widget** för att välja kort ur ett galleri, till exempel Öppna uppgifter, Kommer snart, Nyligen redigerade, Snabbfångst, En anteckning eller Den här dagen. **Layouter** byter hela sidan mot en färdig uppsättning (Vardag, Dagbok, Planerare, Skribent eller Välmående), och dess sista rad återställer den. Varje ändring sparas direkt, Hem rymmer upp till 40 widgetar, och din layout följer ditt konto till dina andra enheter.",
+        "Dra ett kort i greppet på dess överkant för att flytta det, och med en mus drar du dess nedre hörn för att ändra storlek. Ett klick på greppet öppnar dess meny, med storlekar, flyttar och **Ta bort**, som erbjuder Ångra. För att lägga en anteckning, tagg eller mapp på Hem därifrån den finns väljer du **Visa på Hem** i dess meny. Hem och de flesta widgetar är gratis, och galleriet markerar de widgetar som kräver Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "Hur söker jag i alla mina anteckningar efter ett ord eller en fras?",
+      "a": [
+        "Skriv i sökfältet högst upp i listan, eller tryck på / för att hoppa dit. Varje ord du skriver måste finnas i ett objekts titel, text, taggar eller plats, i valfri ordning, och versaler och accenter spelar ingen roll. Ett ord hittar också längre ord som börjar med det, så ”trädgård” hittar ”trädgårdsarbete”. Sätt ord inom citattecken, som ”hyreshöjning”, för att hitta exakt den frasen. I Alla täcker sökningen alla typer av objekt, och i ett avsnitt, en mapp eller en tagg bara den listan.",
+        "De bästa träffarna kommer först, och anteckningen du öppnar visar dina ord i sitt sökfält. Skriver du ett datum, som 2026-10-14, listas också objekten som är daterade den dagen. Medan en [PIN-skyddad anteckning](/sv/help/locked-vs-protected) är låst hittar sökningen den bara på titel och taggar. [Sökningen körs på din enhet](/sv/help/search-local), även offline, och den är gratis. För att söka inuti en enda öppen anteckning använder du [sök i anteckning](/sv/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Hur sorterar eller grupperar jag min anteckningslista?",
+      "a": [
+        "Klicka på **Sorterings- och visningsalternativ**, knappen bredvid sökfältet högst upp i listan. Under **Sortera efter** väljer du Skapad, Ändrad, Titel eller Storlek, och knappen ASC eller DESC bredvid dem vänder ordningen. **Gruppera efter** delar listan under rubriker efter Datum, Första bokstav eller Mapp, och vissa listor lägger till Typ eller Webbplats. Fästa objekt ligger alltid överst, oavsett sortering.",
+        "Klicka på en grupps rubrik för att fälla ihop den, eller högerklicka på en rubrik för **Fäll ihop alla grupper**. **En rad visar** i samma panel väljer vad varje rad innehåller, till exempel förhandsvisningen, datumet eller omslaget. Inuti en mapp eller en tagg ger **Behåll för mappen** eller **Behåll för taggen** just den listan sin egen sortering, vy och layout. Din sortering och dina grupper följer ditt konto till dina andra enheter, och allt är gratis."
+      ]
+    },
+    "tabs": {
+      "q": "Kan jag öppna flera anteckningar i flikar?",
+      "a": [
+        "Ja. Högerklicka på ett objekt i en lista och välj **Öppna i flik**, eller Option-klicka på det på en Mac, Alt-klicka på det i Windows, eller mittenklicka på det. Att dra objekt till flikraden ovanför den öppna anteckningen fungerar också. Som standard följer fliken du står på det du öppnar härnäst, som en webbläsarflik, och **Fäst flik** i en fliks högerklicksmeny behåller dess objekt. Samma meny har **Stäng flik**, **Stäng andra flikar** och **Stäng alla flikar**, och fästa flikar följer ditt konto till dina andra enheter.",
+        "För att bara få flikar med avsikt stänger du av Inställningar > Listor > Allmänt > ”Ett objekt som öppnas ersätter den aktuella fliken”. Då stängs flikarna som inte är fästa, och från och med nu skapar bara **Öppna i flik** en ny. På en telefon visar flikräknaren i nedre fältet dina flikar som kort, med **Hitta anteckning** och **Ny flik** för att lägga till fler. Flikar är gratis."
+      ]
+    },
     "note-links": {
       "q": "Hur länkar jag en anteckning till en annan?",
       "a": [
-        "Skriv [[ var som helst i en anteckning och börja skriva en titel. Välj en anteckning ur listan så blir det en klickbar anteckningslänk. Passar inget, välj \"Skapa\" så skapas och länkas den nya anteckningen i ett steg. Verktygsknappen \"Länka till en annan anteckning\" gör samma sak. Vill du öppna en anteckning vid ett av dess avsnitt, skriv # efter titeln och välj rubriken. Länkikonen vid en rubrik i översikten kopierar en sådan länk åt dig.",
-        "Anteckningslänkar bor inuti anteckningen, så de följer med i en export och överlever en import: [ett Obsidian-valv behåller sina länkar](/sv/help/import/obsidian) och [Evernotes anteckningslänkar konverteras på vägen in](/sv/help/import/evernote). För att hitta vad som pekar på en anteckning, sök på dess titel: varje anteckning som länkar till den innehåller de orden."
+        "Skriv [[ var som helst i en anteckning och börja skriva en titel. Välj en anteckning ur listan så blir det en klickbar anteckningslänk. Passar inget, välj ”Skapa” så skapas och länkas den nya anteckningen i ett steg. Verktygsknappen ”Länka till en annan anteckning” gör samma sak. Vill du öppna en anteckning vid ett av dess avsnitt, skriv # efter titeln och välj rubriken. Länkikonen vid en rubrik i översiktspanelen kopierar en sådan länk åt dig.",
+        "Anteckningslänkar bor inuti anteckningen, så de följer med i en export och överlever en import: [ett Obsidian-valv behåller sina länkar](/sv/help/import/obsidian) och [Evernotes anteckningslänkar konverteras på vägen in](/sv/help/import/evernote). För att se vad som pekar på en anteckning öppnar du **Kopplingar** i dess hörn, eller trycker på Cmd+Skift+X på en Mac eller Ctrl+Skift+X i Windows och Linux: **Länkas från** [listar varje anteckning som länkar till den](/sv/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Hur ser jag vilka anteckningar som länkar till den här (bakåtlänkar)?",
+      "a": [
+        "Klicka på **Kopplingar** i hörnet av en öppen anteckning, eller tryck på Cmd+Skift+X på en Mac eller Ctrl+Skift+X i Windows och Linux; den visas när anteckningen har en länk eller ett förslag. **Länkas från** listar varje anteckning som länkar till den här, och **Länkar till** listar anteckningarna den länkar till, även sådana som inte är skapade än. En liten graf högst upp visar samma grannar ett eller två steg ut, och **Hela grafen** öppnar [hela kartan](/sv/help/graph-view). Kopplingar är gratis.",
+        "**Föreslagna kopplingar** lägger till anteckningar om samma ämne som ingen länk förenar än, och säger varför. Klicka i anteckningen där länken hör hemma och välj sedan **Länka vid markören** på ett förslag, eller **Länka som fotnot**; **Inte relaterad** slutar föreslå det paret. För att bara lista länkar stänger du av **Föreslagna kopplingar** i Inställningar > Redigerare > Beteende. Pluginet [Smarta kopplingar](/sv/help/no-ai), en del av Pro, hittar också anteckningar med samma innebörd."
+      ]
+    },
+    "graph-view": {
+      "q": "Finns det en grafvy över hur mina anteckningar hänger ihop?",
+      "a": [
+        "Ja, och den är gratis. Klicka på **Graf** i sidfoten, eller tryck på Cmd+Option+G på en Mac eller Alt+Skift+G i Windows och Linux. Dina objekt visas som prickar och dina [anteckningslänkar](/sv/help/note-links) som linjer mellan dem: scrolla för att zooma, dubbelklicka på en prick för att öppna den, och håll Option eller Alt medan du drar från en prick till en annan för att länka dem. **Fäll ihop mappar** gör varje mapp till en prick, och **Föreslagna** lägger till troliga länkar du inte har gjort än.",
+        "**Kontroller** färgar prickarna efter Utseende, Typ eller Nav och väljer vad som ska tas med, **Vyer** sparar ett filter och ett fokus att komma tillbaka till med en tryckning, och **Spela upp** spelar upp hur din graf växer över tid. Fliken **Utforska** listar föreslagna broar, saknade anteckningslänkar, oanslutna objekt och dina främsta nav. Graf och Utforska är gratis, och fliken **Platser** bredvid, en karta över dina objekt med en plats, kräver Pro. Varje öppen anteckning visar också sin egen lilla graf i [Kopplingar](/sv/help/connections)."
       ]
     },
     "appearance": {
       "q": "Kan jag ändra hur appen ser ut?",
       "a": [
-        "Ja. Inställningar > Utseende styr hur appen ser ut: **Läge** växlar mellan Ljust, Mörkt och Auto, som följer systemet, och du väljer ett färgtema för ljust läge och ett för mörkt. Inställningar > Redigerare styr hur du skriver: **Textstorlek** har fem steg och skalar bara din skrivyta, så gränssnittet runt omkring står stilla, **Teckensnitt för anteckningar** väljer mellan Sans, Serif och Mono, [eller ett teckensnitt som är installerat på din dator](/sv/help/note-font), **Nästlad numrering** avgör om en numrerad lista inuti en numrerad lista räknar 1, 1, 1 eller 1.1.1, och **Redigerare** avgör om anteckningar öppnas i läget Formaterad eller som ren Markdown. Inställningar > Listor visar objekt som Lista eller Rutnät. I skrivbordsapparna finns **Appstorlek** under Inställningar > Utseende, som [skalar hela fönstret](/sv/help/window-zoom). Knappen **Utseende** i sidfoten samlar de inställningar du ändrar oftast, med tre favoritteman för varje läge.",
-        "Färgteman kräver Pro: standardtemat är gratis och Pro låser upp resten, både ljust och mörkt, plus [egna teman](/sv/help/custom-themes). [Zenläget, som gömmer allt utom din text](/sv/help/zen-mode) (Cmd+Shift+F), är också Pro. Att flytta [formatfältet](/sv/help/format-bar) till toppen eller botten är gratis, och att ordna dess knappar är Pro. Läge, de färgteman du väljer och dina tre favoriter, textstorlek, teckensnitt för anteckningar, Lista eller Rutnät och appstorlek stannar på enheten där du ställer in dem. Redigerarläget, radavståndet, nästlad numrering, anteckningsfärgerna och dina listinställningar följer ditt konto till dina andra enheter."
+        "Ja. Inställningar > Utseende styr hur appen ser ut: **Läge** växlar mellan Ljust, Mörkt och Auto, som följer systemet, och du väljer ett färgtema för ljust läge och ett för mörkt. Inställningar > Redigerare styr hur du skriver: **Textstorlek** har fem steg och skalar bara din skrivyta, **Teckensnitt för anteckningar** väljer mellan Sans, Serif och Mono, [eller ett teckensnitt som är installerat på din dator](/sv/help/note-font), **Nästlad numrering** avgör om en numrerad lista inuti en numrerad lista räknar 1, 1, 1 eller 1.1.1, och **Redigerare** avgör om anteckningar öppnas i läget Formaterad eller som ren Markdown. Inställningar > Listor visar objekt som Lista eller Rutnät. I skrivbords- och telefonapparna [skalar](/sv/help/window-zoom) **Appstorlek** under Inställningar > Utseende hela appen. Knappen **Utseende** i sidfoten samlar de inställningar du ändrar oftast, med tre favoritteman för varje läge.",
+        "Default, Christmas Light, Christmas Dark och New Year's Eve är gratis, och Pro låser upp alla andra färgteman, både ljust och mörkt, plus [egna teman](/sv/help/custom-themes). [Zenläget, som gömmer allt utom din text](/sv/help/zen-mode) (Cmd+Skift+F), är också Pro. Att flytta [formateringsfältet](/sv/help/format-bar) till toppen eller botten är gratis, och att ordna dess knappar är Pro. Läge, de färgteman du väljer och dina tre favoriter, textstorlek, teckensnitt för anteckningar, Lista eller Rutnät och appstorlek stannar på enheten där du ställer in dem. Redigerarläget, radavståndet, nästlad numrering, anteckningsfärgerna och dina listinställningar följer ditt konto till dina andra enheter."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Ja. Öppna Inställningar > ID & Sync och tryck \"Pausa synkning\". Enheten slutar då skicka något alls till servern: anteckningar, inställningar och filer. Du skriver precis som förut, allt samlas lokalt, och i samma stund du återupptar går allt upp.",
         "Pausen hör bara till den enheten. Den reser inte till dina andra enheter och släpper aldrig av sig själv, för en brytare som behåller dina anteckningar på den här enheten får inte ångras av något annat än dig. En sak fortsätter med flit: den lilla pulsen som låter en borttagen enhet få veta att den togs bort. Så raderar en [borttappad enhet](/sv/help/lost-device) sig själv ändå.",
-        "Ett nytt konto börjar så när \"Synka mellan enheter\" är avstängt vid registreringen, som standard för ett konto som skapats med bara en fras. Tills du slår på synk finns dina anteckningar bara på den enheten: förlorar du den eller rensar webbläsarens data kan varken din fras eller din inloggning få tillbaka dem, så exportera en säkerhetskopia då och då."
+        "Ett nytt konto börjar så när \"Synka mellan enheter\" är avstängt vid registreringen, som standard för ett konto som skapats med bara en fras. Tills du slår på synk finns dina anteckningar bara på den enheten: förlorar du den eller rensar webbläsarens data kan varken din fras eller din inloggning få tillbaka dem, så exportera en säkerhetskopia då och då. Manuella exporter under Inställningar > Säkerhetskopiering > Manuellt fungerar när som helst medan synken är pausad, och [automatiska säkerhetskopior](/sv/help/automatic-backups) fortsätter köra offline när en enhet har gjort en första synk; [återställning av säkerhetskopia](/sv/help/restore-backup) i appen väntar på en synkhämtning i den aktuella sessionen så att den inte kan duplicera synkade anteckningar (bara ett [valv som är endast lokalt](/sv/help/local-only) återställs offline för alltid)."
       ]
     },
     "wifi-only": {
@@ -1080,8 +1244,15 @@
     "clear-browser-data": {
       "q": "Vad händer om jag rensar webbläsardata eller kakor?",
       "a": [
-        "Webbappen håller dina anteckningar i webbläsarens eget lagringsutrymme, så att rensa webbplatsdata för PrivacyNotes sopar bort den lokala kopian och loggar ut dig. Allt som redan synkat är i säkerhet: logga in med din återställningsfras så kommer det tillbaka. Det som inte hunnit synka är borta, för vi hade aldrig någon kopia av det.",
-        "Gör därför två saker. Kolla att sidfoten säger ”Synkat” innan du rensar något, och förvara frasen på papper eller i en separat lösenordshanterare, för en tömd webbläsare kan inte be dig snällt om den. [Skrivbords- och mobilapparna](/sv/help/platforms) berörs inte alls: [de har eget lagringsutrymme](/sv/help/data-on-disk), som en webbläsarstädning aldrig rör."
+        "Webbappen håller dina anteckningar i webbläsarens eget lagringsutrymme, så att rensa webbplatsdata för PrivacyNotes sopar bort den lokala kopian och loggar ut dig. Allt som redan synkats är i säkerhet: logga in med din återställningsfras så kommer det tillbaka. Det som inte hunnit synkas är borta, för vi hade aldrig någon kopia av det.",
+        "Gör därför två saker. Kolla att [sidfoten säger ”Synkat”](/sv/help/sync-status) innan du rensar något, och förvara frasen på papper eller i en separat lösenordshanterare, för en tömd webbläsare kan inte be dig snällt om den. [Skrivbords- och mobilapparna](/sv/help/platforms) berörs inte alls: [de har eget lagringsutrymme](/sv/help/data-on-disk), som en webbläsarstädning aldrig rör."
+      ]
+    },
+    "sign-out": {
+      "q": "Vad händer med mina anteckningar när jag loggar ut?",
+      "a": [
+        "Allt som synkats ligger kvar på servern och kommer tillbaka när du loggar in igen; bara kopian på den här enheten försvinner. Inställningar > Konto > ”Logga ut” laddar först upp de anteckningsändringar som den här enheten inte har skickat än och tar sedan bort dina anteckningar och filer här. Ha [din återställningsfras](/sv/help/lost-phrase) eller din inloggning till hands, för du behöver den för att logga in igen.",
+        "Bilder och filer som inte hunnit laddas upp skickas inte först: bekräftelsen nämner dem, och utloggningen raderar dem, så välj ”Förbli inloggad” och låt dem bli klara. Om uppladdningen av dina anteckningar inte kan slutföras, till exempel offline, frågar appen ”Vissa ändringar är inte uppladdade än”, och ”Logga ut ändå” förlorar de ändringarna. Ett valv som aldrig synkats frågar ”Radera allt på den här enheten?”, eftersom servern inte har någon kopia: välj ”Exportera säkerhetskopia” först."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Kan jag använda PrivacyNotes på en delad eller offentlig dator?",
       "a": [
         "Ja. Öppna webbappen på https://use.privacynotes.app, logga in med din återställningsfras och avmarkera **Lita på den här enheten** innan du fortsätter. Webbläsaren behåller då inloggningen bara i den fliken: när du stänger fliken eller fönstret loggas du ut, och nästa besök frågar efter hela frasen igen. Inget behöver installeras och inget behöver bäras med på ett USB-minne.",
-        "Dina anteckningar är krypterade på datorn, och frasen som öppnar dem försvinner med fliken. Applås och biometrisk upplåsning är avstängda där, eftersom båda sparar en skyddad kopia av din fras på enheten. Rutan visas bara när du loggar in med [din återställningsfras](/sv/help/lost-phrase): en inloggning med Google, Apple eller GitHub litar alltid på enheten. När du är klar loggar du ut, vilket också rensar den krypterade kopian av dina anteckningar från den webbläsaren. På dina egna enheter låter du rutan vara ikryssad för att förbli inloggad."
+        "Dina anteckningar är krypterade på datorn, och frasen som öppnar dem försvinner med fliken. Applås och biometrisk upplåsning är avstängda där, eftersom båda sparar en skyddad kopia av din fras på enheten. Rutan visas bara när du loggar in med [din återställningsfras](/sv/help/lost-phrase): en inloggning med Google, Apple eller GitHub litar alltid på enheten. När du är klar [loggar du ut](/sv/help/sign-out), vilket också rensar den krypterade kopian av dina anteckningar från den webbläsaren. På dina egna enheter låter du rutan vara ikryssad för att förbli inloggad."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Kan jag skriva ut en anteckning eller spara den som PDF?",
       "a": [
-        "Ja. Högerklicka på en anteckning, eller öppna dess delningsmeny, och välj \"Skriv ut / Spara som PDF\". Systemets utskriftsdialog öppnas, så du kan skicka till en skrivare eller spara en PDF därifrån. Sidan sätts rent på vitt med formateringen intakt, vilket tema du än använder i appen.",
-        "Den skapas på din enhet som varje annan [export](/sv/help/export), så inget laddas upp för att göra den. För flera anteckningar på en gång: markera dem och exportera som HTML, då får du en utskrivbar sida per anteckning. [\"Läkar-PDF\" under Statistik](/sv/help/doctor-pdf) är en separat välmåenderapport byggd för just det, och kräver Pro."
+        "Ja. Högerklicka på en anteckning och välj Exportera > ”Skriv ut / Spara som PDF”, eller välj **Skriv ut** i dess delningsmeny. Systemets utskriftsdialog öppnas, så du kan skicka till en skrivare eller spara en PDF därifrån. Sidan skrivs ut i ljusa färger med formateringen intakt, vilket tema du än använder i appen: på vitt, eller på en ljus version av anteckningens bakgrundsfärg när den har en.",
+        "Den skapas på din enhet som varje annan [export](/sv/help/export), så inget laddas upp för att göra den. För flera anteckningar på en gång: markera dem och exportera som HTML, då får du en utskrivbar sida per anteckning. [”Läkar-PDF” under Statistik](/sv/help/doctor-pdf) är en separat välmåenderapport byggd för just det, och kräver Pro."
       ]
     },
     "note-history": {
       "q": "Kan jag få tillbaka en äldre version av en anteckning?",
       "a": [
-        "Ja, med Pro. Öppna anteckningens \"...\"-meny och välj \"Historik\" för att bläddra bland upp till 50 tidigare versioner, jämföra en av dem med den nuvarande anteckningen och återställa den. Att återställa förlorar inget: den nuvarande texten sparas först som en version, så du kan kliva fram och tillbaka. Versionerna är krypterade på din enhet som själva anteckningen.",
+        "Ja, med Pro. Öppna anteckningens \"...\"-meny och välj \"Historik\" för att bläddra bland upp till 50 tidigare versioner, jämföra en av dem med den nuvarande anteckningen och återställa den. Att återställa förlorar inget: den nuvarande texten sparas först som en version, så du kan kliva fram och tillbaka. En version av ett valvobjekt markerar de fält som ändrats sedan den föregående. Papperskorgen bredvid en version raderar den, och \"Radera alla\" raderar hela historiken för det objektet. Versionerna är krypterade på din enhet som själva anteckningen.",
         "Varje version är anteckningen så som den såg ut före en ändring: en sparas vid din första ändring efter en paus på fem minuter, en var tionde minut medan du fortsätter skriva, och en före en ändring som tar bort mer än hälften av en anteckning på 200 tecken eller fler, om inte den senaste versionen är yngre än 30 sekunder. Historiken är den enda Pro-funktionen som går via servern, och därför [håller demon en egen lokal kopia](/sv/help/try-before-signup) i stället. Alla planer har dessutom [papperskorgen](/sv/help/trash-auto-delete), som håller en raderad anteckning i 30 dagar."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Klicka på en cell som visar ett svar så kommer formeln tillbaka, redo att ändras. Din anteckning lagrar själva formeln, aldrig resultatet, så en export och vilken annan Markdown-app som helst visar `=SUM(B2:B10)` precis som du skrev den."
       ]
     },
+    "canvas": {
+      "q": "Hur gör jag en tankekarta, ett flödesschema eller en whiteboard?",
+      "a": [
+        "Öppna **Rityta** i sidofältet och använd dess knapp Ny, eller välj **Tankekarta**, **Fri**, **Teckning** eller **Klotter** i menyn Ny var som helst i appen. En tankekarta lägger ut sig själv medan du lägger till idéer. En fri tavla är en whiteboard: placera kort, lappar, checklistor, bilder och anteckningsinbäddningar var du vill och koppla ihop dem. **Teckning** öppnar en Excalidraw-skiss, och **Klotter** är för frihandsteckning med penna. Rityta är gratis på alla konton.",
+        "Knappen Ny i Rityta startar också från färdiga layouter, som Flödesschema, Beslutsträd, Organisationsschema, Tidslinje och Moodboard. **Gör om till tavla** gör en tankekarta till en fri tavla, och Ångra byter tillbaka. Tryck på ? på en rityta för dess genvägar. Delningsmenyn exporterar en rityta som Bild (.png), Vektor (.svg) eller JSON, och en tankekarta som Markdown också."
+      ]
+    },
     "gpx-tracks": {
       "q": "Kan jag lägga till GPS-spår, rutter eller GPX-filer i en anteckning?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes ritar ut rutten på vår egen karta (`maps.privacynotes.app`) och visar bara den statistik och de diagram som finns i din fil:",
         "- Distans, rörelsetid och total tid, snitt- och maxtempo eller -hastighet samt höjdmeter upp och ner\n- Interaktiva diagram som du kan hovra eller dra över för att flytta en markör längs spåret: Höjd, Tempo / Hastighet, Puls och Effekt\n- Mellantider per kilometer eller engelsk mil som markerar varje sträcka på kartan när du klickar\n- Kadens, omgivningstemperatur, kalorier och namngivna vägpunktsbrickor när de finns i filen",
         "Växla mellan **Metriska (km, m, °C)** och **Imperiska (mi, ft, °F)** under Inställningar > Kalender > Datum och tid. Spår lagras inuti vanliga Markdown-kodblock och är krypterade på din enhet tillsammans med resten av anteckningen, och du kan exportera vilket spår som helst tillbaka till en `.gpx`-fil när som helst."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Hur ändrar jag storlek på, justerar eller ger en bild en bildtext i en anteckning?",
+      "a": [
+        "Klicka eller tryck på bilden för att visa dess verktygsfält. Storleksknapparna XS, S, M och L anger dess bredd, fältet bredvid tar valfri bredd från 10 till 100 procent av textkolumnen, och du kan också dra i ett hörn. Justeringsknapparna placerar bilden till vänster, centrerad eller till höger, och **Bildtext** lägger till en textrad under den. Länkknappen gör bilden till en länk, som Cmd-klick på en Mac eller Ctrl-klick i Windows och Linux öppnar.",
+        "Samma fält kopierar bilden, öppnar den i full storlek, laddar ner den eller raderar den. **Text** läser texten i bilden med [Text i bilder](/sv/help/ocr), som ingår i Pro, medan allt annat i fältet är gratis. På en dator högerklickar du på bilden för samma åtgärder plus **Använd som omslag**, som gör den till anteckningens omslag."
+      ]
+    },
+    "scan-documents": {
+      "q": "Kan jag skanna dokument med automatisk beskärning?",
+      "a": [
+        "Ja. PrivacyNotes har en inbyggd dokumentskanner som körs på din enhet, och skanning är gratis. Öppna menyn **Bifoga** (gem) i formatfältet i en anteckning och välj **Skanna / OCR**, eller skriv `/scan`. På iPhone och iPad används Apples dokumentkamera för att beskära och platta ut sidan; på andra enheter hittar PrivacyNotes sidans kanter från din kamera eller ditt foto, låter dig dra i ett hörn för att justera beskärningen och plattar ut den när du väljer **Använd sidan**.",
+        "Slå på **Rensa upp** i förhandsvisningen för att filtrera bort ojämn belysning och göra pappret vitt, och välj sedan **Infoga som bild** (JPEG), **Infoga som PDF** (PDF på en sida) eller **Infoga som text** (Pro, med [Text i bilder](/sv/help/ocr)). Med Text i bilder påslaget infogar **Lägg även till texten** skanningen och dess ord tillsammans. Varje skanning lägger till en sida; du kan fästa **Skanna / OCR** direkt i formatfältet under Inställningar > Formatfält."
+      ]
+    },
+    "ocr": {
+      "q": "Kan PrivacyNotes läsa text i bilder, skanningar eller PDF:er (OCR)?",
+      "a": [
+        "Ja, med det valfria pluginet **Text i bilder** (Pro). Slå på det under Inställningar > Nedladdningar > Plugins: iOS- och macOS-apparna använder Apple Vision som ingår i din enhet utan nedladdning, och Windows, Linux, Android och webbappen laddar ner OCR-modellen för offline-bruk en gång. Allt körs på din enhet och fungerar utan uppkoppling, så ingenting lämnar din enhet ([så fungerar plugins](/sv/help/no-ai)).",
+        "För att hämta ut text klickar du på **Text** på en bild eller PDF i en anteckning och väljer **Kopiera text** eller **Lägg till text i anteckningen**, eller så väljer du **Infoga som text** när du [skannar ett dokument](/sv/help/scan-documents). För PDF:er läser PrivacyNotes först inbäddad text och kör OCR på skannade sidor, upp till 50 sidor per körning. Du ser och redigerar den igenkända texten innan du väljer **Kopiera** eller **Lägg till text i anteckningen**; tryckt text fungerar bäst. För att i stället rotera, slå ihop eller komprimera en PDF använder du [Redigera PDF](/sv/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Kan jag slå ihop, dela upp, rotera eller komprimera en PDF?",
+      "a": [
+        "Ja. Att läsa PDF:er är gratis på alla konton, och att redigera dem ingår i Pro. Klicka på **Redigera** på en PDF i en anteckning, **Redigera PDF** i PDF-visaren, eller högerklicka på en PDF i Filer och välj **Redigera PDF**. Under **Sidor** markerar du sidor att rotera, ta bort eller extrahera till en ny PDF, och **Lägg till PDF** slår ihop sidorna från en annan. **Komprimera** krymper filen till Standard, Liten eller Mycket liten, och **Till bilder** gör om sidor till JPEG- eller PNG-bilder.",
+        "För att slå ihop flera PDF:er i ett steg markerar du två eller fler i Filer och väljer **Slå ihop PDF**. Markerar du i stället två eller fler bilder binder **Skapa PDF** ihop dem till en PDF. Allt körs på din enhet. När du är klar laddar du ner resultatet, sparar det som en ny kopia eller ersätter PDF:en i anteckningen. Komprimering sparar sidor som bilder, så deras text går inte längre att markera."
       ]
     },
     "statistics": {
@@ -1290,7 +1496,7 @@
       "q": "Kan jag skapa ett eget färgtema?",
       "a": [
         "Ja, med Pro. Öppna Inställningar > Utseende och välj **Nytt tema**. Välj sex färger (Bakgrund, Sidofält, Kantlinje, Text, Dämpad text och Accentfärg) så föreslår appen resten, medan appen bakom panelen visar ditt tema medan du arbetar. En kontrastkontroll flaggar text som är svår att läsa och erbjuder **Åtgärda alla**. Spara blir tillgängligt när alla kontroller går igenom.",
-        "Menyn på varje temakort har **Kopiera kod**, som kopierar temat som en kort textkod du kan skicka till vem som helst, och med **Klistra in temakod** lägger du till en kod du har fått. [Du väljer ett tema för ljust läge och ett för mörkt](/sv/help/appearance), **Favorit** i ett temakorts meny lägger upp till tre teman för varje läge i knappen **Utseende** i sidfoten, och temana du skapar synkas till alla dina enheter. Fler hittar du på [temasidan](https://privacynotes.app/themes), där du också kan skicka in ditt eget. Skriv ett temas namn, till exempel `frost`, i [Ninja](/sv/help/ninja) för att byta till det, eller `tema` för att se alla. Temat Default är gratis, och alla andra teman kräver Pro."
+        "Menyn på varje temakort har **Kopiera kod**, en kort textkod du kan skicka till vem som helst, och **Klistra in temakod** lägger till en du har fått. [Du väljer ett tema för ljust läge och ett för mörkt](/sv/help/appearance), stjärnan på ett kort lägger upp till tre teman för varje läge i sidfotens knapp **Utseende**, och temana du skapar synkas till alla dina enheter. Fler hittar du på [temasidan](https://privacynotes.app/themes), där du också kan skicka in ditt eget. Skriv ett temas namn, till exempel `frost`, i [Ninja](/sv/help/ninja) för att byta till det, eller `tema` för att se alla. Default, Christmas Light, Christmas Dark och New Year's Eve är gratis, och alla andra teman kräver Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Kan jag välja vilka knappar som visas i formatfältet?",
       "a": [
-        "Ja. Klicka på kugghjulet i slutet av formatfältet, eller öppna Inställningar > Formatfält. Varje knapp har tre platser: **I fältet**, **I +-menyn** eller **Dolda**. Dra en knapp för att flytta den, eller klicka på den för att se dess alternativ. En dold knapp fungerar fortfarande via [sitt kortkommando](/sv/help/keyboard-shortcuts) [och sin Markdown](/sv/help/markdown-syntax), så du förlorar inget på att dölja en.",
-        "Att flytta fältet till toppen eller botten är gratis på alla konton. Att ordna dess knappar ingår i Pro: på ett gratiskonto fungerar Inställningar > Formatfält som en förhandsvisning du kan prova, och din uppställning sparas när du har Pro. Din uppställning följer ditt konto till varje enhet, och **Återställ standard** tar tillbaka standardfältet. På en pekskärm är fältet en enda rad som scrollar i sidled, på alla konton, så ingen knapp göms undan på en andra rad."
+        "Ja. Klicka på kugghjulet i slutet av verktygsfältet, eller öppna Inställningar > Formatfält, vars flikar **Skrivande** och **Teckning** ordnar anteckningens verktygsfält och teckningens verktygsfält. En knapp sitter **I fältet**, **I +-menyn**, **I bifoga-menyn** (bild, fil och inspelning) eller **Dolda**. Dra en knapp för att flytta den, eller klicka på den för att se dess alternativ. En dold knapp fungerar fortfarande via [sitt kortkommando](/sv/help/keyboard-shortcuts) [och sin Markdown](/sv/help/markdown-syntax), så du förlorar inget på att dölja en.",
+        "Att flytta fältet till toppen eller botten är gratis på alla konton. Att ordna dess knappar ingår i Pro: på ett gratiskonto fungerar Inställningar > Formatfält som en förhandsvisning du kan prova, och din uppställning sparas när du har Pro. Din uppställning följer ditt konto till varje enhet, och **Återställ standard** tar tillbaka standardfältet. På en pekskärm är fältet en enda rad som scrollar i sidled, så ingen knapp göms undan på en andra rad."
       ]
     },
     "ninja": {
       "q": "Vad kan jag göra med Ninja, rutan för Cmd+K?",
       "a": [
         "Ninja öppnar vilket objekt som helst, lägger till nya och kör kommandon, allt från en enda ruta. Tryck på Cmd+K på en Mac eller Ctrl+K på Windows och Linux, K som i Katana (Cmd+P eller Ctrl+P fungerar också), eller klicka på **Ninja** i sidofältet eller i listhuvudet. Skriv en del av en titel för att hitta anteckningar, uppgifter, händelser, dagboksinlägg, objekt i Valvet, bokmärken, kontakter, filer, inställningar, taggar och mappar. Under titlarna visar **I texten** raden i en anteckning som innehåller dina ord, eller namnet på dess plats.",
-        "Det första tecknet du skriver avgör läget: `+` [lägger till ett objekt med vanliga ord](/sv/help/ninja-quick-add), `>` kör ett kommando, `#` listar dina taggar och `/` dina mappar, och `>>` efter en text [lägger till den i en lista du redan har](/sv/help/ninja-add-to-list). Tryck på Tab på en rad för objektets meny, Option+Enter eller Alt+Enter för att öppna det i en flik, och Q var som helst för att öppna rutan med `+` redan skrivet. [Matchningen sker på din enhet](/sv/help/search-local), och Ninja är gratis."
+        "Det första tecknet du skriver avgör läget: `+` [lägger till ett objekt med vanliga ord](/sv/help/ninja-quick-add), `>` kör ett kommando, `#` listar dina taggar och `/` dina mappar, och `>>` efter en text [lägger till den i en lista du redan har](/sv/help/ninja-add-to-list). Tryck på Tab på en rad för objektets meny, Option+Enter eller Alt+Enter för att [öppna det i en flik](/sv/help/tabs), och Q var som helst för att öppna rutan med `+` redan skrivet. [Matchningen sker på din enhet](/sv/help/search-local), och Ninja är gratis."
       ]
     },
     "ninja-quick-add": {
@@ -1326,7 +1532,7 @@
     "ninja-dates": {
       "q": "Vilka datum och tider kan jag skriva i Ninja?",
       "a": [
-        "Ninja läser datum så som du skulle säga dem till en person. Skriv ett datum ensamt, till exempel `i morgon` eller `31 okt`, så öppnar första raden kalendern på den dagen. Efter `+` schemalägger samma ord ett nytt objekt, och före `>>` [ställer de in en påminnelse eller upprepning i texten på en uppgift](/sv/help/ninja-add-to-list) (kl. 09:00 om du utelämnar klockslaget):",
+        "Ninja läser datum så som du skulle säga dem till en person. Skriv ett datum ensamt, till exempel `i morgon` eller `31 okt`, så öppnar första raden kalendern på den dagen. Efter `+` schemalägger samma ord ett nytt objekt, och före `>>` [ställer de in ett datum eller en upprepning på en uppgift](/sv/help/ninja-add-to-list):",
         "- Dagar: `i kväll`, `på lördag`, `i övermorgon`, `om 3 dagar`, `31 okt`, `2026-12-24`\n- Tider och längder: `klockan 12`, `kl 15`, `9-17`, `kl 15 i 30 min`, `i 3 dagar`\n- Intervall: `fre till sön`, `20-25 okt`\n- Upprepningar: `varje vardag`, `varannan fredag`, `sista fredagen i varje månad`, `varje fredag till 20 dec`, `varje måndag 10 gånger`\n- Händelseaviseringar: `1 tim före`, `påminn 1 d och 1 tim`",
         "Ett datum i siffror följer **Datumformat** under Inställningar > Kalender > Datum och tid, så `3/4` läses med månaden först eller dagen först beroende på vad du har ställt in. Ett år förblir ett år: `31 okt 2027` blir aldrig 20:27. Datumorden följer appens språk, och ordet `skapa` fungerar som `+`, liksom `add` på engelska. Föredrar du symbolgenvägar från en annan app? Se [snabbtilläggssyntax som stöds](/sv/help/ninja-short-syntax). [Ninja är gratis](/sv/help/ninja), och [påminnelser ringer med Pro](/sv/help/reminders)."
       ]
@@ -1339,21 +1545,28 @@
         "Den raden skapar ett objekt i dag kl. 13:00 till 14:00, taggat `#vänner`, med Hög prioritet (`P1`) - och Ninja viskar `Inga symboler behövs: 13:00 i 60 min hög prioritet` precis under. Klicka på förslaget för att byta till vanliga ord, eller klicka på en bricka för att behålla ordet i titeln i stället.",
         "**Syntax som stöds per app:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (längd), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` eller `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, naturliga datum\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, naturliga datum och tider\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, naturliga datum och tider\n- **Obsidian Tasks:** `#tag`, prioritet (`🔺` / `⏫` Hög, `🔼` Medel, `🔽` Låg), datum (`📅` / `🛫` / `⏳ 2026-12-12`), upprepningar (`🔁 every week`)\n- **todo.txt:** inledande `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-postadresser (`max@example.com`), koder med versaler (`Fix P1`), filtyper (`mp3`) och skiljetecken (`Klart!`) lämnas orörda i titeln. Allt körs lokalt på din enhet. [Ninja](/sv/help/ninja) och prioriteter är gratis, och [uppgiftspåminnelser](/sv/help/reminders) ingår i Pro."
+        "E-postadresser (`max@example.com`), koder med versaler (`Fix P1`), filtyper (`mp3`) och skiljetecken (`Klart!`) lämnas orörda i titeln. Allt körs lokalt på din enhet. [Ninja](/sv/help/ninja), prioriteter och datum är gratis; [aviseringstider](/sv/help/reminders) kräver Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Hur lägger jag till uppgifter i en lista utan att öppna den?",
       "a": [
-        "Skriv uppgifterna i Ninja, sedan `>>` och listans namn, och tryck på Enter: `mjölk, ägg >> mat` lägger två uppgifter sist i din lista Matvaror utan att du lämnar din anteckning. Några bokstäver av namnet räcker, och ett nytt namn skapar den listan åt dig. I en uppgiftslista förhandsvisas och sparas [datum, tider, upprepningar](/sv/help/ninja-dates) och prioriteter (som `Ring tandläkaren i morgon kl 9 p1 >> Ärenden`) som påminnelse- och prioritetsbrickor i texten (09:00 om inget klockslag anges). I en anteckning eller ett dagboksinlägg läggs texten in som ett stycke.",
-        "Kommatecken delar upp uppgifterna, och citationstecken behåller ett komma, så `\"strumpor, varma\", laddare` blir två. Ett meddelande bekräftar vad som lades till, och när listan är öppen tar ett enda Ångra tillbaka det. Ninja skriver aldrig i [ett objekt bakom din PIN](/sv/help/locked-vs-protected), ett skrivskyddat objekt eller en kanbantavla. [Uppgifter](/sv/help/tasks), prioriteter och Ninja är gratis; [uppgiftspåminnelser](/sv/help/reminders) kräver Pro."
+        "Skriv uppgifterna i Ninja, sedan `>>` och listans namn, och tryck på Enter: `mjölk, ägg >> mat` lägger två uppgifter i din lista Matvaror utan att du lämnar din anteckning. Några bokstäver av namnet räcker, och ett nytt namn skapar den listan åt dig. I en uppgiftslista förhandsvisas och sparas [datum, upprepningar](/sv/help/ninja-dates) och prioriteter (som `Ring tandläkaren i morgon p1 >> Ärenden`) som datum- och prioritetsbrickor på uppgiften. I en anteckning eller ett dagboksinlägg läggs texten in som ett stycke.",
+        "Kommatecken delar upp uppgifterna, och citationstecken behåller ett komma, så `\"strumpor, varma\", laddare` blir två. Ett meddelande bekräftar vad som lades till, och när listan är öppen tar ett enda Ångra tillbaka det. Ninja skriver aldrig i [ett objekt bakom din PIN](/sv/help/locked-vs-protected), ett skrivskyddat objekt eller en Kanban-tavla. [Uppgifter](/sv/help/tasks), prioriteter, [datum och upprepningar](/sv/help/task-due-dates) och Ninja är gratis; en tid som `9am` [ringer som en påminnelse](/sv/help/reminders) med Pro och förblir vanlig text utan det."
       ]
     },
     "window-zoom": {
-      "q": "Kan jag göra hela skrivbordsappen större eller mindre?",
+      "q": "Kan jag göra hela appen större eller mindre?",
       "a": [
-        "Ja, i skrivbordsapparna för Mac, Windows och Linux. Tryck på Cmd och plustangenten på en Mac, eller Ctrl och plustangenten på Windows och Linux, för att göra hela fönstret större. Minustangenten gör det mindre, och 0 återställer det till normal storlek. Samma inställning heter **Appstorlek** under Inställningar > Utseende, med steg från 80% till 200%.",
+        "Ja, i skrivbordsapparna för Mac, Windows och Linux och i iOS- och Android-apparna. Öppna Inställningar > Utseende och välj ett steg under **Appstorlek**: från 80% till 200% på en dator, och från 100% till 150% på en telefon eller platta. På en dator fungerar tangenterna också: Cmd och plustangenten på en Mac, eller Ctrl och plustangenten på Windows och Linux, gör den större, minustangenten gör den mindre, och 0 återställer den till normal storlek.",
         "Appstorlek skalar allt på en gång: sidofältet, listan, menyerna och din text. [Vill du bara ändra din skrivtext](/sv/help/appearance) använder du **Textstorlek** under Inställningar > Redigerare. Appstorlek gäller den enhet du ställer in den på. I en webbläsare gör webbläsarens egen zoom samma jobb."
+      ]
+    },
+    "app-icon": {
+      "q": "Kan jag byta appikon till något diskret?",
+      "a": [
+        "Ja, i apparna för Mac, Windows, Linux, iPhone, iPad och Android. Öppna Inställningar > System > Appikon och välj en: vid sidan av PrivacyNotes-stilarna har **Diskret och neutral** Tom sida, Minimalt veck, Dagbok, Väder, Verktyg och Kamera, som ser ut som en vanlig app. Skrivbordsapparna lägger också till temaikoner. Ikonen gäller enheten där du väljer den, och den är gratis.",
+        "På en dator förblir namnet PrivacyNotes i sökning och vid hovring. På Android byter Dagbok, Väder, Verktyg och Kamera även namnet under ikonen, medan aviseringar och systeminställningar fortfarande säger PrivacyNotes. En iPhone eller iPad behåller namnet under ikonen och ber dig bekräfta varje byte, så flytta appen till dockan för att visa den utan namn. För att hålla anteckningarna privata på skärmen också kan du [låsa appen](/sv/help/app-lock) och [dölja den från skärmdumpar och inspelning](/sv/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Kan jag ändra hur datum visas?",
       "a": [
         "Ja, under Inställningar > Kalender > Datum och tid. **Datumformat** erbjuder Automatiskt, Dag först, Månad först och År först (ISO), och **Tidsformat** erbjuder Automatiskt, 24 timmar och 12 timmar. Automatiskt följer appens språk och varje enhets region, och ditt val gäller på alla dina enheter.",
-        "[Dagboksinlägg får sin titel från datumet](/sv/help/journal), och **Dagbokstitlar** på samma ställe erbjuder färdiga format i ditt datumformat, eller **Eget mönster** för att bygga ditt eget av tokener som `YYYY`, `MMMM` och `ddd`, där ord inom hakparenteser behålls precis som du skriver dem. Ett nytt mönster gäller bara nya inlägg. För att infoga dagens datum i en anteckning trycker du på Cmd+; på en Mac eller Ctrl+; på Windows och Linux, och lägger till Shift för att få med tiden också. Allt detta är gratis."
+        "[Dagboksinlägg får sin titel från datumet](/sv/help/journal), och **Datumtitlar** på samma ställe erbjuder färdiga format i ditt datumformat, eller **Eget mönster** för att bygga ditt eget av tokener som `YYYY`, `MMMM` och `ddd`, där ord inom hakparenteser behålls precis som du skriver dem. Under **Använd för** slår du på det även för anteckningar, uppgiftslistor, teckningar, klotter eller ritytor: de börjar då med datumet och tiden som titel. En ändring gäller bara nya objekt. För att infoga dagens datum i en anteckning trycker du på Cmd+; på en Mac eller Ctrl+; på Windows och Linux, och lägger till Skift för att få med tiden också. Allt detta är gratis."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "För att ordna om för hand drar du i greppet i slutet av en punkt. Indragna punkter följer med, och Escape avbryter dragningen. Greppet visas när du hovrar på en dator och syns svagt hela tiden på en pekskärm. En markerad punkt flyttas som standard under de omarkerade i sin lista; ändra det till **Behåll på plats** eller **Grupperade** (i ett enda hopfällbart avsnitt för Slutförda längst ner i anteckningen) under **Vid markering** i Inställningar > Uppgifter. Allt detta är gratis."
       ]
     },
+    "kanban": {
+      "q": "Hur gör jag en Kanban-tavla?",
+      "a": [
+        "Välj Kanban i menyn Ny för en egen tavla, eller skriv `/kanban` i valfri anteckning för att lägga till en där. En tavla börjar med kolumnerna Att göra, Pågår och Klart, och varje kort är en uppgiftsrad, så det visas också i [Uppgifter](/sv/help/tasks). Dra ett kort i dess grepp till en annan kolumn, eller tryck på greppet och välj en kolumn under Flytta till. Klicka på ett kolumnnamn för att byta namn på det.",
+        "Tavlans ”...”-meny växlar mellan 3 kolumner och 4 kolumner och slår på Kryssrutor; med Flytta avbockade till Klart på flyttas ett kort du bockar av till kolumnen Klart. Varje kolumns ”...”-meny anger dess Färg och ikon, flyttar den åt vänster eller höger, eller raderar den, och dess kort går till kolumnen bredvid. Ta bort tavla gör om den till vanliga rader utan att tappa ett enda kort. Tavlor med 3 eller 4 kolumner är gratis; Lägg till kolumn, upp till 6 kolumner, ingår i Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Hur söker jag efter ett ord i en enskild anteckning?",
       "a": [
-        "Tryck på Cmd+F på en Mac eller Ctrl+F på Windows och Linux i en öppen anteckning, eller klicka på förstoringsglaset i det övre hörnet av en lång anteckning. Skriv ordet och tryck sedan på Enter för nästa träff och Shift+Enter för föregående, medan fältet räknar träffarna. Tryck på samma tangenter igen, eller klicka på X, för att stänga det. Sökningen fungerar även i skrivskyddade anteckningar.",
-        "Med Pro kan du också ersätta: tryck på Option+Cmd+F på en Mac eller Ctrl+H på Windows och Linux, eller välj **Sök och ersätt** i anteckningens \"...\"-meny. Ersätt en träff eller **Alla** på en gång, med **Matcha skiftläge** när du behöver det. Båda fälten fungerar även i **Visa markdown**, där de når råtexten, till exempel språket i ett kodblock. För att söka i alla dina anteckningar använder du i stället listsökningen, som tangenten / fokuserar. [Varje sökning körs på din enhet](/sv/help/search-local)."
+        "Tryck på Cmd+F på en Mac eller Ctrl+F på Windows och Linux i en öppen anteckning, eller klicka på förstoringsglaset i det övre hörnet av en lång anteckning. Skriv ordet och tryck sedan på Enter för nästa träff och Skift+Enter för föregående, medan fältet räknar träffarna. Tryck på samma tangenter igen, eller klicka på X, för att stänga det. Sökningen fungerar även i skrivskyddade anteckningar.",
+        "Med Pro kan du också ersätta: tryck på Option+Cmd+F på en Mac eller Ctrl+H på Windows och Linux, eller välj **Sök och ersätt** i anteckningens ”...”-meny. Ersätt en träff eller **Alla** på en gång, med **Matcha skiftläge** när du behöver det. Båda fälten fungerar även i **Visa markdown**, där de når råtexten, till exempel språket i ett kodblock. För att söka i alla dina anteckningar använder du i stället [listsökningen](/sv/help/search-notes), som tangenten / fokuserar. [Varje sökning körs på din enhet](/sv/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Varför visar text jag kopierar ** eller - [ ] i andra appar?",
+      "a": [
+        "Anteckningar skrivs i Markdown, så appar som bara tar emot ren text får Markdown bakom det du kopierade: asterisker runt fetade ord och `- [ ]` före en kryssruta. Appar som läser formatering, som e-postappar och ordbehandlare, får fortfarande formateringen. För att kopiera bara orden öppnar du Inställningar > Redigerare > Beteende och ställer in **Kopierad text** på **Ren text**, eller högerklickar på en markering och väljer **Kopiera som ren text** för en enstaka kopia.",
+        "Inklistring har sin egen växel. **Inklistrad text** på samma flik avgör vad en inklistring från en annan app behåller: **Formaterad** behåller dess formatering, och **Ren text** klistrar in den som rader med ren text. I Windows och Linux klistrar Ctrl+Skift+V in ren text en gång. Båda inställningarna är gratis och gäller enheten där du ställer in dem."
+      ]
+    },
+    "spell-check": {
+      "q": "Hur stänger jag av stavningskontrollen, eller ändrar dess språk?",
+      "a": [
+        "Stavningskontrollen kommer från din enhet: din webbläsare eller ditt operativsystem ritar de röda understrykningarna och väljer deras språk. För att stänga av dem öppnar du Inställningar > Språk och stänger av **Enhetens stavningskontroll**. För att stänga av dem i en enda anteckning stänger du av **Stavningskontroll** i den anteckningens ”...”-meny. Båda är gratis och gäller enheten där du ställer in dem.",
+        "För att kontrollera ett annat språk lägger du till eller väljer det i stavnings- eller tangentbordsinställningarna i din webbläsare eller ditt system, för det är där ordlistan finns. Språket du väljer för appen i Inställningar > Språk ändrar dess menyer, inte understrykningarna. Om din enhet fortsätter kontrollera ett språk du inte skriver på är det snabbaste att stänga av stavningskontrollen."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Finns det en kalender, och vad visas i den?",
       "a": [
-        "Ja. Kalender i sidofältet visar alla objekt med ett datum på ett ställe: händelser, [dagboksinlägg](/sv/help/journal), anteckningar och uppgiftslistor med ett datum, och [dina kontakters födelsedagar och andra datum](/sv/help/contacts). Listan bredvid är agendan för de kommande dagarna, och den stora vyn växlar mellan Dag, Vecka och Månad. Klicka på en tom dag, eller dra över tomma timmar, för att lägga till en händelse direkt i kalendern, klicka på en händelse för att redigera den på plats, använd Ninja-ikonen för snabbtillägg med text, eller dra ett objekt till en annan dag.",
-        "En händelse är en egen sorts objekt: en anteckning med en dag, en slutdag, en tid och en upprepning. Skriv en hel rad i [Ninja](/sv/help/ninja-quick-add) efter `+`, till exempel `+Tandläkare fre kl 15 1 tim före`, så läser Ninja ut dagen, tiden och [aviseringen åt dig](/sv/help/reminders). Skriv en dag ensam, till exempel `31 okt`, för att öppna kalendern där. En anteckning eller en uppgiftslista kan också ha en dag, en tid och en slutdag, via raden Datum och påminnelser i dess \"...\"-meny. Kalendern är gratis."
+        "Ja. Kalender i sidofältet visar alla objekt med ett datum på ett ställe: händelser, [dagboksinlägg](/sv/help/journal), anteckningar med datum, uppgiftslistor och [enskilda uppgifter](/sv/help/task-due-dates), och [dina kontakters födelsedagar och andra datum](/sv/help/contacts). Listan bredvid är agendan för de kommande dagarna, och den stora vyn växlar mellan Dag, Vecka och Månad. Klicka på en tom dag, eller dra över tomma timmar, för att lägga till en händelse, klicka på en händelse för att redigera den på plats, använd Ninja-ikonen för snabbtillägg med text, eller dra ett objekt till en annan dag.",
+        "En händelse är en egen sorts objekt: en anteckning med en dag, en slutdag, en tid och en upprepning. Skriv en hel rad i [Ninja](/sv/help/ninja-quick-add) efter `+`, till exempel `+Tandläkare fre kl 15 1 tim före`, så läser Ninja ut dagen, tiden och [aviseringen åt dig](/sv/help/reminders). Skriv en dag ensam, till exempel `31 okt`, för att öppna kalendern där. Anteckningar och uppgiftslistor får en dag, en tid och en slutdag via raden Datum och påminnelser i sin ”...”-meny (Inläggsdatum på en dagbok). Kalendern är gratis."
       ]
     },
     "reminders": {
       "q": "Fungerar kalenderpåminnelser när appen är stängd?",
       "a": [
         "På en telefon, ja: upp till 64 aviseringar, upp till 400 dagar framåt, lämnas över till själva telefonen, så de ringer även när PrivacyNotes är stängt; när du öppnar och låser upp appen lämnas fler över. I skrivbordsappen ringer en påminnelse medan appen körs, och i en webbläsare medan PrivacyNotes är öppet i en flik. Varje enhet planerar sina påminnelser utifrån de objekt den har, så ingen påminnelse kommer från servern, och ett objekts titel, tid och dag synkas bara inuti det krypterade objektet.",
-        "Lägg till en avisering från raden Avisering i ett objekts vy Datum och påminnelser, upp till fem per objekt, och ställ in standardvärdena under Inställningar > Kalender. Där finns även ”Visa titlar i påminnelser”, med brickor per typ så att du kan välja vilka aviseringar som visar namn på låsskärmen (Valvobjekt och mediciner förblir dolda som standard). [Objekt som skyddas med PIN och låsta avsnitt](/sv/help/locked-vs-protected) ringer alltid som ”Påminnelse” och tiden. Telefonens aviseringar ligger utanför applåset, så stäng av ”Visa titlar i påminnelser” om du vill att aviseringar ska döljas när ditt applås är på. Påminnelser ingår i Pro; [själva kalendern är gratis](/sv/help/calendar)."
+        "Lägg till en avisering från raden Avisering i ett objekts vy Datum och påminnelser, upp till fem per objekt, och ställ in standardvärdena under Inställningar > Kalender. ”Visa titlar i påminnelser” finns också där, med brickor per typ för vilka aviseringar som visar namn på [din låsskärm](/sv/help/notification-privacy); [PIN-skyddade objekt och låsta avsnitt](/sv/help/locked-vs-protected) ringer alltid som ”Påminnelse” och tiden. Telefonens aviseringar ligger utanför applåset, så stäng av titlarna om du vill att aviseringar ska döljas när ditt applås är på. Om en förblir tyst, se [varför en påminnelse inte ringer](/sv/help/reminder-not-ringing). Påminnelser ingår i Pro; [själva kalendern är gratis](/sv/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Varför ringde min påminnelse inte?",
+      "a": [
+        "Kontrollera först att objektet har en avisering: ett datum ensamt förblir tyst, och det gör också en avbockad uppgift. [Aviseringar ringer med Pro](/sv/help/reminders), medan ett gratiskonto behåller alla datum och ändå får [den dagliga incheckningspåminnelsen](/sv/help/daily-check-in). Öppna sedan Inställningar > Kalender > Allmänt > Påminnelser på den här enheten, som säger när den här enheten ringer: en telefon även medan PrivacyNotes är stängt, skrivbordsappen medan den körs, och en webbläsare medan PrivacyNotes är öppet i en flik.",
+        "Om den raden visar ”Tillåt aviseringar”, klicka på den. Om den säger att aviseringar är blockerade, tillåt dem för PrivacyNotes i inställningarna för din webbläsare eller enhet; på en telefon tar ”Öppna inställningar” dig dit. Varje enhet planerar aviseringar utifrån de objekt den har, så en avisering som lagts till på en annan enhet ringer på en telefon när PrivacyNotes har öppnats där och synkats. Efter en resa, se [tidszoner](/sv/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Är påminnelseaviseringar privata?",
+      "a": [
+        "PrivacyNotes skickar aldrig påminnelser via en server för pushnotiser. Varje avisering planeras lokalt på din enhet utifrån de objekt den håller, och på en telefon lämnas den direkt till operativsystemets lokala schemaläggare så att [aviseringar kan ringa medan appen är stängd](/sv/help/reminders). Som standard visar anteckningar, händelser, uppgifter och födelsedagar sina titlar i aviseringen, medan Valvobjekt och mediciner förblir dolda som en allmän påminnelse.",
+        "Eftersom telefonens aviseringar ligger utanför applåset och kan synas på din låsskärm kan du strama åt dem under Inställningar > Kalender > Visa titlar i påminnelser - antingen stänger du av reglaget helt, eller växlar enskilda kategorier. [PIN-skyddade objekt och låsta avsnitt](/sv/help/locked-vs-protected) ringer alltid som ”Påminnelse” och klockslaget oavsett den inställningen. På skrivbordet och i en webbläsare visar aviseringar som utlöses medan appen är låst också bara en allmän etikett och tiden.",
+        "Servern ser aldrig dina påminnelsetitlar, aviseringstider eller när en avisering utlöses - oavsett om titlar visas eller är dolda. Allt om en påminnelse stannar inuti ditt krypterade objekt på din enhet, och att ändra inställningen för titelsekretess styr bara vad din egen enhets lokala schemaläggare av aviseringar visar."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Kan jag prenumerera på en Google-, iCloud- eller Nextcloud-kalender?",
       "a": [
-        "Ja. Klicka på jordgloben högst upp i [kalendern](/sv/help/calendar), klistra in kalenderns adress och klicka på Prenumerera. Din kalenderapp ger dig adressen: i Google Kalender är det ”Hemlig adress i iCal-format”, i iCloud delar du kalendern som en offentlig kalender, och i Nextcloud kopierar du dess prenumerationslänk.",
-        "Händelserna visas i din kalender med en jordglob. Varje enhet söker efter ändringar när appen öppnas och sedan varje timme medan den är öppen. Ett flyttat eller inställt möte uppdateras också här. Prenumererade händelser är skrivskyddade och har inga påminnelser. Om du vill ändra en gör du det i kalendern den kommer från. De sparas inte som anteckningar, så de tar ingen lagring och finns inte i sökningen eller i säkerhetskopior. Vill du ha kopior som du kan redigera använder du Importera i stället.",
+        "Ja. Öppna Inställningar > Kalender > Allmänt > Prenumererade kalendrar, klistra in kalenderns adress och klicka på Prenumerera. Din kalenderapp ger dig adressen: i Google Kalender är det ”Hemlig adress i iCal-format”, i iCloud delar du kalendern som en offentlig kalender, och i Nextcloud kopierar du dess prenumerationslänk. Händelserna visas i din [kalender](/sv/help/calendar), skrivskyddade och utan påminnelser, och varje enhet söker efter ändringar när appen öppnas och sedan varje timme medan den är öppen.",
+        "För att dölja en en stund stänger du av dess reglage (Pausa kalender), där eller under globen Kalendrar högst upp i kalendern. För att avsluta den klickar du på papperskorgen bredvid och bekräftar; dess händelser försvinner från alla dina enheter. Prenumererade händelser sparas inte som anteckningar, så de tar ingen lagring och finns inte i sökningen eller i säkerhetskopior; för kopior som du kan redigera använder du Inställningar > Överföring > Importera > Webcal. Du kan prenumerera på upp till 20 kalendrar, gratis. Din adress sparas i dina krypterade inställningar, och i webbappen laddar vår server ner kalendern åt dig och sparar ingenting.",
         "Om du vill avsluta en prenumeration klickar du på Ta bort i samma fönster. Dess händelser försvinner från alla dina enheter. Du kan prenumerera på upp till 20 kalendrar, och det är gratis. Din kalenderadress sparas i dina krypterade inställningar. I webbappen laddar vår server ner kalendern åt dig och sparar ingenting."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Öppna Inställningar > Mätvärden > Allmänt. De inbyggda mätvärdena ligger i tre grupper, Humör och sinne, Kropp och hälsa och Livsstil, och ett tryck slår på eller av ett. **Välj mätvärden** i [alternativen för incheckning](/sv/help/daily-check-in) öppnar samma reglage. Ett mätvärde som är på visas som en knapp i varje dagboksinlägg och som ett steg i incheckningen.",
         "Att stänga av ett mätvärde döljer det i nya inlägg; de värden du redan loggat ligger kvar på sina dagar. Alla inbyggda mätvärden är gratis. Pro lägger till mätvärden som du definierar själv, se [egna mätvärden](/sv/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Kan jag synka Apple Health eller Health Connect med min dagbok?",
+      "a": [
+        "Ja. På iPhone och Android kan PrivacyNotes läsa dagliga värden från Apple Health eller Health Connect och fylla i dina inbyggda dagboksmätvärden åt dig, gratis på alla planer. Öppna Inställningar > Mätvärden > Allmänt på din telefon, slå på ”Synka hälsodata automatiskt” och välj de värden du vill ha: steg, sömn, vilopuls, HRV, blodtryck, syremättnad, andningsfrekvens, blodsocker, vikt, kroppsfett, vatten, koffein, mindfulness och aktivitet. Du kan också importera upp till 3 år av tidigare dagar från samma avsnitt.",
+        "Åtkomsten är valfri, skrivskyddad och efterfrågas aldrig vid start. Värdena hämtas direkt på din telefon utan något hälsomoln från tredje part, krypteras på din enhet inuti dina dagboksinlägg och synkas till dina andra enheter som dina anteckningar. PrivacyNotes skriver aldrig tillbaka till Apple Health eller Health Connect, och värden som du anger eller rensar för hand skrivs aldrig över. Se [vem som kan läsa mätvärden](/sv/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Kan jag följa något som appen inte har inbyggt?",
       "a": [
-        "Ja. Med Pro kan du skapa upp till 20 egna mätvärden i Inställningar > Mätvärden > Egna. Ge varje ett namn på högst 24 tecken, en ikon, en färg och en typ: en skala från 0 till 10, en skala från 0 till 5, en poäng från 0 till 100, ett tal eller ja eller nej. En förhandsvisning visar knappen innan du trycker på **Skapa**.",
+        "Ja. Med Pro kan du skapa upp till 20 egna mätvärden i Inställningar > Mätvärden > Egna. Ge varje ett namn på högst 24 tecken, en ikon, en färg och en typ: en skala från 0 till 10, en skala från 0 till 5, en poäng från 0 till 100, ett tal, två tal, en räknare, en varaktighet eller ja eller nej. En varaktighet anges i timmar och minuter, som knappen Sömn, för saker som läsning eller övning. En förhandsvisning visar knappen innan du trycker på **Skapa**.",
         "Ett mätvärde av typen tal kan slå på **Kom ihåg senaste värdet**, som startar varje dag från ditt förra värde: bra för något som sällan ändras, som din vikt. Du kan pausa ett eget mätvärde och återuppta det senare, och dess historik finns kvar. Egna mätvärden syns [i incheckningen](/sv/help/daily-check-in), i statistiken och [i exporterna av mätvärden](/sv/help/tracker-json-csv) som de inbyggda."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Vem kan läsa mina mätvärden och min medicindata?",
       "a": [
-        "Dina mätvärden ligger inuti dina dagboksinlägg, som är krypterade på din enhet och förblir krypterade när de synkas. Din medicinlista och dina egna mätvärden ligger i dina inställningar. De synkas krypterade precis som dina anteckningar, och kopian som den här enheten behåller är förseglad under en nyckel från din fras, precis som dina anteckningar. Statistiken, [Läkar-PDF:en](/sv/help/doctor-pdf), [AI-prompten](/sv/help/ai-prompt) och båda nedladdningarna räknas ut på din enhet.",
+        "Dina mätvärden ligger inuti dina dagboksinlägg, som är krypterade på din enhet och förblir krypterade när de synkas. Om du slår på [synk med Apple Health eller Health Connect](/sv/help/health-sync) på din telefon hämtas värdena skrivskyddat på din enhet utan något hälsomoln från tredje part och sparas inuti samma krypterade inlägg. Din medicinlista och dina egna mätvärden ligger i dina inställningar. De synkas krypterade precis som dina anteckningar, och kopian som den här enheten behåller är förseglad under en nyckel från din fras, precis som dina anteckningar. Statistiken, [Läkar-PDF:en](/sv/help/doctor-pdf), [AI-prompten](/sv/help/ai-prompt) och båda nedladdningarna räknas ut på din enhet.",
         "[Med egen förvaring](/sv/help/threat-model-levels) har servern inget som öppnar dem. Om du registrerade dig med Google, Apple eller GitHub och valde ”Håll det enkelt och bekvämt” lagras din fras på vår server under en nyckel som vi har; Inställningar > Konto > Nyckelförvaring visar ditt läge och låter dig byta. Mer i [vad PrivacyNotes kan se](/sv/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Allt du har gjort: anteckningar, dagboksinlägg med varje värde du loggade, uppgifter, händelser, valvposter, bokmärken, kontakter, teckningar, bilder, ljud och filer, även de som ligger i papperskorgen. Den innehåller också det du har ställt in för hand: mappar och deras färger, fästa taggar, egna teman, dina mediciner, egna mätvärden, faktorer och vanefrågor, de mätvärden du har slagit på och deras enheter, prenumererade kalendrar och din Hem-layout.",
         "Den lämnar utanför din PIN-kod för applåset, anteckningshistorik, listan över dina enheter och hur appen ser ut, till exempel temat och textstorleken. En [återställning](/sv/help/restore-backup) lägger till det som ditt konto saknar och behåller dina senare ändringar. En anteckning du flyttade till papperskorgen eller raderade efter säkerhetskopian kommer tillbaka. Vill du ha dina mätvärden i en fil du kan öppna, använd **Ladda ner JSON** under Inställningar > Överföring > Mätvärden ([mätvärdesfiler](/sv/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Skickar läckkontrollen mitt lösenord?",
+      "a": [
+        "Nej. Din enhet gör om lösenordet till en SHA-1-hash och skickar bara de första 5 tecknen av den till [Have I Been Pwned](https://haveibeenpwned.com). Tjänsten svarar med alla läckta hashar som börjar med de tecknen, blandade med falska poster, och din enhet letar själv efter träffen. Have I Been Pwned ser din IP-adress och de 5 tecknen, som tusentals lösenord delar, aldrig lösenordet eller resten av dess hash. PrivacyNotes ser ingenting, eftersom förfrågan går direkt från din enhet till tjänsten.",
+        "Att söka efter läckor ingår i Pro. Öppna en inloggning och tryck på **Sök efter läckor** under Lösenordsstyrka, eller kontrollera alla inloggningar på en gång från Valvets typfilter med **Sök efter läckor i alla inloggningar**. Inloggningar som skyddas av PIN-koden hoppas över, och demon kontrollerar aldrig. Med Inställningar > Redigerare > ”Fråga innan läckor söks” får du tillbaka fönstret som frågar först."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Rensar PrivacyNotes kopierade lösenord från mitt urklipp?",
+      "a": [
+        "Ja, i skrivbords- och telefonapparna, och det är gratis. Ett lösenord, en nyckel, ett kortnummer eller en 2FA-kod som du kopierar rensas efter 1 minut om inget annat ersatt den, och den markeras som känslig för urklippshanterare. Ändra tiden, eller stäng av det, i Inställningar > Säkerhet > Lås > ”Rensa kopierade hemligheter efter”; valet gäller bara den enheten.",
+        "[Webbläsartillägget](/sv/help/browser-extension) rensar också det du kopierar från det, efter tiden som anges under ”Rensa urklipp” i dess inställningar (1 minut om du inte ändrar det). Webbappen kopierar som vilken annan webbsida som helst, så där ligger en hemlighet kvar i urklippet tills du kopierar något annat."
       ]
     },
     "session-expired": {

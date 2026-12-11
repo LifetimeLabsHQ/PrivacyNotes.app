@@ -14,9 +14,7 @@ import { useFolderRefresh } from '../markdownFolder/useFolderRefresh';
 /**
  * The Markdown pillar's state and actions: the open folder and file, the rail
  * filters, saving files into the encrypted notes, and moving files to the
- * folder's `.trash/`. The panes themselves stay static imports of NotesView,
- * for the reason the comment on those imports gives.
- * Spec: docs/internal/specs/markdown-folder.md
+ * folder's `.trash/`. The panes stay static imports of NotesView (see there).
  */
 export function useMarkdownPillar({
   view,
@@ -72,32 +70,16 @@ export function useMarkdownPillar({
   useEffect(() => {
     if (view !== 'markdown') setMarkdownFilterSeed('');
   }, [view]);
-  /** The Markdown reference card, opened by the `?` on the folder row. Was also
-   *  a first-run gate in front of the picker until 2026-08-14; that mode went
-   *  when the empty state started carrying the same pitch.
-   *  Spec: docs/internal/specs/markdown-folder.md (section 12) */
+  /** The Markdown reference card, opened by the `?` on the folder row. */
   const [markdownExplain, setMarkdownExplain] = useState(false);
   const [markdownDelete, setMarkdownDelete] = useState<OpenedMarkdownFile | null>(null);
   const [markdownDeleteMany, setMarkdownDeleteMany] = useState<string[] | null>(null);
 
   /**
-   * Bodies already sitting in the encrypted notes, for "have I saved this file
-   * before?".
-   *
-   * The file's whole raw text IS the note body - `handleImportMarkdown` passes
-   * `raw` straight through - so an exact body match is a precise answer to that
-   * question rather than a heuristic. Two notes with byte-identical bodies are
-   * the same note by any definition a user would recognise.
-   *
-   * Matching on content and not on the source path is a deliberate choice, not a
-   * shortcut. A path would need a new field on `LocalNote`, which is a synced
-   * shape, so every note in every account would start carrying a filesystem path
-   * from whichever machine touched it last - a sync-protocol change and a pile of
-   * local path metadata crossing between devices, to answer a question the
-   * content already answers.
-   *
-   * Trashed notes deliberately do not count: someone who threw the note away and
-   * saves again means it.
+   * Bodies already in the encrypted notes, for "have I saved this file before?".
+   * Matching content avoids a new path field on the synced `LocalNote` shape.
+   * Trashed notes do not count: someone who threw the note away and saves
+   * again means it.
    */
   function savedNoteBodies(): Set<string> {
     const bodies = new Set<string>();
@@ -109,22 +91,15 @@ export function useMarkdownPillar({
 
   /** Copy a plaintext file into the encrypted notes. One-way on purpose: the
    *  original file is left exactly where it is, so nobody loses a copy they
-   *  still rely on in another editor.
-   *  Spec: docs/internal/specs/markdown-folder.md (section 10) */
+   *  still rely on in another editor. */
   async function handleImportMarkdown(filename: string, raw: string) {
-    // Converted the way a DROPPED .md is converted: front matter becomes the
-    // title, the tags and the trackers, and the body arrives without it. It
-    // used to be the raw file text, so the same file became two different
-    // notes depending on whether it was dropped on the app or saved from the
-    // folder view - and the saved one showed its YAML as a heading.
+    // Converted the way a DROPPED .md is: front matter becomes the title, the
+    // tags and the trackers, and the body arrives without it, so the same file
+    // gives the same note whether dropped or saved from the folder view.
     const parsed = parseMarkdownFile(filename, raw);
-    // Saving the same unchanged file twice used to make a second note, every
-    // time, with nothing on screen to say the first one existed. Open the one
-    // that is already there instead, which is what the second click was for.
-    //
-    // Matched against BOTH shapes: a note saved before the conversion above
-    // holds the file's raw text, so comparing only the converted body would
-    // read every one of them as new and duplicate it on the next click.
+    // Saving the same unchanged file twice opens the existing note instead of
+    // making a second one. Matched against BOTH shapes: an older note holds the
+    // file's raw text, so comparing only the converted body would duplicate it.
     const already = notes.find(
       (n) => n.trashed === 0 && (n.body === parsed.body || n.body === raw),
     );

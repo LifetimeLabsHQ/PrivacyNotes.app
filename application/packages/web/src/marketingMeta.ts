@@ -1,12 +1,8 @@
-// Per-locale marketing head data, shared by two consumers that must never
-// disagree: seo.ts applies it in the browser after the bundle boots, and
-// marketing-shell.ts bakes it into one pre-rendered index.html per locale at
-// build time. The build copy is the one that matters for anything that does
-// not run JavaScript - every social scraper, and most AI crawlers - so this
-// module holds no DOM references and can be imported from Node.
-//
-// Copy lives here and nowhere else. Editing a title or description is a
-// user-facing string change in every language we ship: it lands in every
+// Per-locale marketing head data for two consumers that must never disagree:
+// seo.ts applies it in the browser, and marketing-shell.ts bakes it into one
+// pre-rendered index.html per locale, the copy that scrapers and crawlers
+// without JavaScript see. No DOM references: Node imports it. Copy lives here
+// only; a title or description edit is a user-facing string change in every
 // locale catalog in the same change, never English alone.
 
 // Carries the .ts extension, unlike every other import under src/. This is
@@ -44,14 +40,9 @@ export const HREFLANG: Record<string, string> = {
 };
 
 /**
- * Extra hreflang values a locale answers to on top of its own code.
- *
- * Generic `pt` resolves to European Portuguese, not Brazilian. The readers who
- * land on a bare-language fallback are by definition the ones whose region
- * matched neither pt-BR nor pt-PT - Angola, Mozambique, Cape Verde,
- * Guinea-Bissau, Sao Tome, Timor-Leste, Macau - and every one of those follows
- * the European norm. Brazil has its own exact pt-BR match and never needs the
- * fallback. This also keeps the tags agreeing with preferredLocale() in
+ * Extra hreflang values a locale answers to. Generic `pt` resolves to European
+ * Portuguese: bare-language readers matched neither pt-BR nor pt-PT (Angola,
+ * Macau, ...) and follow the European norm. Agrees with preferredLocale() in
  * languages.tsx, which prefix-matches pt-AO and friends onto pt-PT.
  */
 const HREFLANG_ALIASES: Record<string, string[]> = {
@@ -155,18 +146,10 @@ export const META: Record<string, { title: string; description: string }> = {
 };
 
 /**
- * The indexable URL for a marketing locale.
- *
- * English is the one locale with two live URLs: the apex "/" and the
- * explicit "/en" slug. They serve the same page, so only one can be the
- * canonical - and it has to be "/", which is also the x-default and the
- * URL the marketing pages link to for English. Pointing English at "/"
- * here makes /en self-declare "/" as its canonical instead of competing
- * with it, and keeps the hreflang cluster from naming two English
- * entries. /en still works for humans who want to force English while
- * signed in - and brand marks link it on purpose, because the apex is
- * the smart entry and would open the app instead of the homepage
- * (static-page-chrome.ts).
+ * The indexable URL for a marketing locale. English has two live URLs, "/" and
+ * "/en", with one page: the canonical is "/" (also the x-default), so /en
+ * declares "/" and the hreflang cluster names one English entry. Brand marks
+ * link /en because the apex would open the app (static-page-chrome.ts).
  */
 export function marketingPath(locale: string): string {
   return locale === 'en' ? '/' : (LOCALE_TO_SLUG[locale] ?? '/');
@@ -190,11 +173,9 @@ export function hreflangPairs(): { hreflang: string; path: string }[] {
 
 /**
  * og:locale per locale. Open Graph wants language_TERRITORY and treats a bare
- * language code as malformed, so this cannot just be the hreflang tag with an
- * underscore: `de` has to become `de_DE`. The territory is a formatting
- * requirement of the spec, not a claim about which country a reader is in -
- * hreflang above is what actually targets regions, and it stays language-only
- * on purpose.
+ * language code as malformed, so `de` has to become `de_DE`. The territory is a
+ * format requirement, not a claim about where a reader is: hreflang above
+ * targets regions, and stays language-only on purpose.
  */
 const OG_LOCALE: Record<string, string> = {
   en: 'en_US',
@@ -215,14 +196,11 @@ const OG_LOCALE: Record<string, string> = {
   sk: 'sk_SK',
   tr: 'tr_TR',
   sv: 'sv_SE',
-  // Arabic is the one language with no territory to name, and the rest of the
-  // app already decided that: we ship a bare `ar` catalog and let i18next
-  // region-strip ar-SA, ar-AE and ar-EG onto it (see i18n.ts fallbackLng), and
-  // its hreflang and URL slug are language-only too. `ar_AR` is the pan-Arab
-  // value Open Graph carries for exactly this case, so it is the only one that
-  // keeps that decision intact; `ar_SA` would be the first place in the tree
-  // to pick a country for Arabic. Spec: docs/contrib/i18n-spec.md (per-locale
-  // route maps).
+  // Arabic has no territory to name: we ship a bare `ar` catalog and i18next
+  // region-strips ar-SA, ar-AE and ar-EG onto it (i18n.ts fallbackLng). `ar_AR`
+  // is the pan-Arab value Open Graph carries for this case and keeps that
+  // decision; `ar_SA` would be the first place in the tree
+  // to pick a country for Arabic.
   ar: 'ar_AR',
   uk: 'uk_UA',
   ru: 'ru_RU',

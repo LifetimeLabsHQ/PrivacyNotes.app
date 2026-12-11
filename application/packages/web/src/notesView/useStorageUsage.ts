@@ -96,7 +96,7 @@ export function useStorageSizes(args: {
   ownSeen: number;
 }) {
   const { shell, spacesBag, listedNotes, ownFilesHere, isNoteLocked, shutViews, viewQuota, ownSeen } = args;
-  const { view, allNotes, setSettingsCategory, setSettingsRow, setShowSettings } = shell;
+  const { view, allNotes, setSettingsCategory, setSettingsRow, setSettingsLanding, setShowSettings } = shell;
   const { spacesOn, spaceName, spaceOfFolder } = spacesBag;
   // Files view - extract all image + attachment references from note bodies.
   const rawFileItems = useMemo(
@@ -157,8 +157,8 @@ export function useStorageSizes(args: {
   // Storage > Usage). Falls back to server quota while a fresh sign-in has
   // not pulled yet or while unresolved image sizes are still fetching/offline.
   // An account whose files are in its own storage (a developer build only,
-  // decision 8): they do not count here (docs/contrib/own-storage.md, section
-  // 5), so the rings and gauges count the notes alone, the trash's included,
+  // decision 8): they do not count here
+  // , so the rings and gauges count the notes alone, the trash's included,
   // as the ring's label then says, and Settings > Storage > Usage the same.
   const displayStorageUsedBytes =
     ownFilesHere
@@ -174,7 +174,9 @@ export function useStorageSizes(args: {
     ? {
         usedBytes: displayStorageUsedBytes,
         maxBytes: viewQuota.maxTotalBytes,
-        onOpen: () => { setSettingsCategory('storage'); setSettingsRow(undefined); setShowSettings(true); },
+        // A new landing remounts Settings when it is already open, so the open
+        // panel moves to Storage as the Files gauge's door does (#1220).
+        onOpen: () => { setSettingsCategory('storage'); setSettingsRow(undefined); setSettingsLanding((n) => n + 1); setShowSettings(true); },
       }
     : undefined),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the setters are stable state setters
@@ -351,7 +353,6 @@ export function useStorageReads(args: {
     };
     window.addEventListener('focus', readQuota);
     document.addEventListener('visibilitychange', readQuota);
-    // Spec: docs/internal/billing-integration.md (billing panel refresh cadence)
     const timer = window.setInterval(readQuota, 5 * 60_000);
     return () => {
       stale = true;

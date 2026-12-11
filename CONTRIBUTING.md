@@ -6,7 +6,7 @@ This repository does not work the way most do, and two minutes here will save yo
 
 The client applications: web, desktop and mobile, published in full.
 
-The tree is a filtered copy of the repository we develop in, regenerated one commit at a time. The merge button is never used here.
+The tree is a filtered copy of the repository we develop in, published as one squashed commit per release. The merge button is never used here.
 
 ## Code contributions: not yet
 

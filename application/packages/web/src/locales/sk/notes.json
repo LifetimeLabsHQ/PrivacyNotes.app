@@ -95,7 +95,7 @@
     "event": "Udalosť"
   },
   "vaultFilter": {
-    "label": "Filtrovať trezor podľa typu",
+    "label": "Filtrovať Trezor podľa typu",
     "all": "Všetko",
     "logins": "Prihlasovacie údaje",
     "passkeys": "Prístupové kľúče",
@@ -103,7 +103,10 @@
     "personas": "Persony",
     "identities": "Identity",
     "keys": "Kľúče",
-    "wifi": "Siete Wi-Fi"
+    "wifi": "Siete Wi-Fi",
+    "weak": "Slabé heslá",
+    "leaked": "Uniknuté heslá",
+    "reused": "Opakované heslá"
   },
   "journal": {
     "newEntry": "Nový záznam v denníku"
@@ -127,7 +130,10 @@
     "placeholderVault": "Hľadať v trezore…",
     "placeholderNotes": "Hľadať v poznámkach…",
     "placeholderEvents": "Hľadať udalosti…",
-    "placeholderDrawings": "Hľadať v plátnach…"
+    "placeholderDrawings": "Hľadať v plátnach…",
+    "resultCount_one": "{{formatted}} výsledok",
+    "resultCount_few": "{{formatted}} výsledky",
+    "resultCount_other": "{{formatted}} výsledkov"
   },
   "selection": {
     "countOf": "Vybrané: {{selected}} z {{total}}",
@@ -591,6 +597,7 @@
     "statAvgSpeed": "Priemerná rýchlosť",
     "statMax": "Max. {{value}}",
     "statAscentDescent": "Stúpanie / Klesanie",
+    "statHeartRate": "Srdcový tep",
     "statPower": "Výkon",
     "statPowerCadence": "Výkon · Kadencia",
     "statCadence": "Kadencia",

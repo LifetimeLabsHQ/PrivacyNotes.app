@@ -1,17 +1,7 @@
 /**
- * A quick note from the Ninja box (#694 request 2, way C). The main window
- * saves it at once when the app is unlocked. Behind the lock screen it has no
- * content key, so it seals the note to the account's inbox public key, as the
- * extension and `privacynotes` do, and keeps it in `db.quickNotes` on this
- * computer. At the next unlock the app opens each row with the inbox secret
- * and adds it through the note branch of the extension inbox. Nothing goes to
- * the server until then, and the box never gets a note back.
- *
- * The inbox public key is written to `db.kv` at every unlock, with the
- * account it belongs to, so a cold start behind the lock screen has it. It is
- * public: the extension's pairing code carries it too. A full sign-out deletes
- * it and the queue (clearLocalDatabase).
- * Spec: docs/internal/specs/quick-note-694.md (section 5.2)
+ * A quick note from the Ninja box saves at once when unlocked. Behind the lock
+ * (no content key) it is sealed to the account's inbox public key and queued in
+ * `db.quickNotes` until unlock; that key is in `db.kv` for a cold start.
  */
 import { bytesToBase64, base64ToBytes, phraseToSeed } from '@notes/shared';
 import { deriveInboxKeyPair, padInboxJson, parseInboxNote, sealInbox, type InboxNote } from '@notes/shared/extension';
@@ -23,7 +13,7 @@ import { parseQuickAdd } from './quickAdd';
 import { quickAddContext } from './quickAddContext';
 import { toLocalIso } from './intlFormat';
 
-/** At most this many notes wait for an unlock. Spec: docs/internal/specs/quick-note-694.md (section 5.2 step 5) */
+/** At most this many notes wait for an unlock. */
 export const QUICK_NOTE_MAX = 100;
 
 interface InboxKeyEntry {
@@ -126,16 +116,9 @@ export async function queueQuickNote(input: QuickNoteInput): Promise<QuickNoteAn
 }
 
 /**
- * At unlock: add the waiting notes of this account, oldest first, and delete
- * each row once its note is in the local database. A row opens with the
- * current inbox secret or the secret of an earlier epoch (the key it was
- * sealed to can be the one before a phrase change), and its note takes the
- * id of the secret that opened it. A row that opens under none, or fails the
- * shape check, is deleted, as a bad inbox row is; one that opens under none
- * while this device lacks the key of an epoch the account has had waits for
- * it. Rows of another account are left alone; a full sign-out deletes them.
- * Returns the ids of the notes it made.
- * Spec: docs/internal/plans/phrase-change.md (6.2, inbox rows)
+ * At unlock: add this account's waiting notes, deleting each row once its note is
+ * local. A row that fails the shape check is deleted; so is one no epoch's inbox
+ * secret opens, unless this device lacks a key of an epoch the account has had.
  */
 export async function adoptQuickNotes(
   account: string,

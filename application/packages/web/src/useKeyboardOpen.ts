@@ -14,7 +14,7 @@
  * move while someone types reads that instead of a viewport unit, because
  * `interactive-widget=resizes-content` in index.html resizes the layout
  * viewport itself: on Android every unit, `svh` included, follows the keyboard
- * down. Spec: docs/internal/design/ui-patterns.md (stable viewport height)
+ * down.
  *
  * While the keyboard is open it also publishes `--pn-app-h`, the height
  * left above the keyboard, which the app shell takes as its height. Android
@@ -26,10 +26,9 @@
  * caret is kept in view by scrolling the note instead.
  * In the iOS app the native side also pins the page (`scroll_pin.rs`): the
  * move and the reset here made the whole view jump in a short note (GitHub #767).
- * Spec: docs/internal/specs/format-bar.md (section 7)
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { detectPlatform } from './devices';
 import { setSoftKeyboardUp } from './softKeyboard';
 
@@ -224,11 +223,13 @@ export function useKeyboardOpen(): boolean {
     activeKeyboardHooks += 1;
     vv.addEventListener('resize', onResize);
     vv.addEventListener('scroll', onScroll);
+    window.addEventListener('resize', onResize);
     document.addEventListener('focusin', onFocusIn);
     onResize();
     return () => {
       vv.removeEventListener('resize', onResize);
       vv.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       document.removeEventListener('focusin', onFocusIn);
       activeKeyboardHooks = Math.max(0, activeKeyboardHooks - 1);
       if (activeKeyboardHooks === 0) {
@@ -266,4 +267,28 @@ export function useKeyboardRect(enabled: boolean): { top: number; height: number
     };
   }, [enabled, open]);
   return rect;
+}
+
+/**
+ * Keep an expanded inline form scrolled into view when the soft keyboard rises
+ * on Android/iOS (e.g. Duress PIN setup at the bottom of Settings > PIN, #1192).
+ */
+export function useRevealOnKeyboard(active: boolean, ref: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    if (!active) return;
+    const reveal = () => {
+      ref.current?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    };
+    const raf = requestAnimationFrame(reveal);
+    const timer = window.setTimeout(reveal, 280);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', reveal);
+    window.addEventListener('resize', reveal);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      vv?.removeEventListener('resize', reveal);
+      window.removeEventListener('resize', reveal);
+    };
+  }, [active, ref]);
 }

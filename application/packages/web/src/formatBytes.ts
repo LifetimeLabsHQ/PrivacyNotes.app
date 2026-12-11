@@ -1,10 +1,7 @@
 /**
- * Format a byte count as a human-readable string (B / KB / MB / GB) using
- * decimal (SI) units, where 1 KB = 1000 bytes - matching what the OS file
- * browser (macOS Finder, GNOME Files) and cloud storage show. Single source
- * of truth for every size the user sees, so per-file sizes and the storage
- * quota can never drift apart.
- * Spec: docs/internal/design-decisions.md (decimal storage units)
+ * Format a byte count as B / KB / MB / GB in decimal (SI) units, 1 KB = 1000
+ * bytes, as the OS file browser and cloud storage show. The one source for every
+ * size the user sees, so file sizes and the storage quota never drift apart.
  */
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;

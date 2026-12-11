@@ -1,17 +1,7 @@
 /**
- * Lightweight device fingerprint for dedup.
- *
- * Prevents the same physical machine from consuming multiple device
- * slots after a cache clear or browser switch. Signals are chosen for
- * stability (survive cache wipes, browser switches, travel) and
- * discrimination (distinguish two machines owned by the same user).
- *
- * Raw values stay in this module. Callers receive only hashed output
- * via `hashFingerprint`; the server never sees the underlying OS, GPU,
- * cores, or language strings.
- *
- * See docs/internal/device-fingerprint.md for collection rationale and
- * docs/internal/specs/device-fingerprint-hash.md for the hashing design.
+ * Lightweight device fingerprint, so one machine does not take several device
+ * slots after a cache clear or browser switch. Raw values stay in this module:
+ * callers get only `hashFingerprint` output; the server never sees them.
  */
 
 import { computeFpHashes, type FpHashes } from '@notes/shared';
@@ -38,16 +28,10 @@ export function collectFingerprint(): DeviceFingerprint {
 }
 
 /**
- * Stable OS/device identifier from User-Agent.
- *
- * `navigator.platform` is deprecated and unreliable:
- *   - Returns "MacIntel" on ALL Macs (including Apple Silicon)
- *   - Returns "MacIntel" on iPads (iOS 13+ desktop mode)
- *   - `navigator.userAgentData` only works on Chrome/Edge, not Safari
- *
- * UA string parsing is the only reliable cross-browser method. Order
- * matters: iPhone/iPad must come before "Macintosh" because iPads in
- * desktop mode include "Macintosh" in the UA.
+ * Stable OS/device identifier from the User-Agent: `navigator.platform` says
+ * "MacIntel" on all Macs and on iPads in desktop mode, and `userAgentData` is
+ * Chrome/Edge only. The iPhone/iPad checks come before "Macintosh" because iPads
+ * in desktop mode include it in the UA.
  */
 export function detectDeviceOs(): string {
   const ua = navigator.userAgent;
@@ -66,7 +50,6 @@ export function detectDeviceOs(): string {
  * DeviceFingerprint stays inside this module - callers only see the
  * four opaque per-field hashes.
  */
-// Spec: docs/internal/specs/device-fingerprint-hash.md (per-field client-side hashing)
 export function hashFingerprint(
   fp: DeviceFingerprint,
   pepper: Uint8Array,
@@ -75,19 +58,9 @@ export function hashFingerprint(
 }
 
 /**
- * GPU renderer string via gl.RENDERER.
- *
- * We intentionally skip WEBGL_debug_renderer_info (deprecated in Firefox,
- * blocked by Brave). gl.RENDERER is less specific but consistent across
- * browsers on the same machine - which is exactly what we need for
- * same-device grouping.
- *
- * Typical values:
- *   Chrome/Edge: "ANGLE (Apple, Apple M4, OpenGL 4.1)"
- *   Firefox:     "Apple M4" or "ANGLE (...)" (varies by version)
- *   Safari:      "Apple GPU"
- *
- * Spec: docs/internal/device-fingerprint.md (section 3.6)
+ * GPU renderer via gl.RENDERER. WEBGL_debug_renderer_info is skipped (deprecated
+ * in Firefox, blocked by Brave); gl.RENDERER is less specific but consistent
+ * across browsers on one machine, which same-device grouping needs.
  */
 function getGpuRenderer(): string {
   try {

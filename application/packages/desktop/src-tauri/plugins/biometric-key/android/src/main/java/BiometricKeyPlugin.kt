@@ -149,8 +149,6 @@ private class SheetColours(dark: Boolean) {
  * Rejections carry one code, which the web side reads: `unsupported` (said
  * before any prompt: no strong biometric, or the Keystore refused the key),
  * `cancelled`, `gone` (the key is destroyed and never comes back) and `failed`.
- * Spec: docs/internal/plans/biometric-key-binding.md (section 8.2),
- * docs/internal/plans/biometric-new-finger.md (section 2.2)
  */
 @TauriPlugin
 class BiometricKeyPlugin(private val activity: Activity) : Plugin(activity) {
@@ -283,7 +281,6 @@ class BiometricKeyPlugin(private val activity: Activity) : Plugin(activity) {
      * ciphertext, so a copy of the app's storage holds only ciphertext. It
      * wraps the stored phrase while the app lock is off. Rejections:
      * `unsupported` (the Keystore refused the key) and `failed`.
-     * Spec: docs/internal/plans/device-bound-phrase-key.md (section 3)
      */
     @Command
     fun deviceCreate(invoke: Invoke) {

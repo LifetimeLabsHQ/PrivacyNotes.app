@@ -3,7 +3,7 @@ id: 1e1c
 title: Benvingut a PrivacyNotes
 ---
 
-![Globus aerostàtics sobre una vall ampla amb la llum del matí.](/onboarding/welcome.webp)
+![Globus aerostàtics sobre una vall ampla amb la llum del matí.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Aquest és el teu espai privat</span></h1>
 

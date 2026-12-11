@@ -1,15 +1,7 @@
-/**
- * The theme code of each hand-tuned built-in palette, by mode and palette id:
- * its six colors, plus an override wherever the palette in index.css differs
- * from the color the code would suggest, so the code paints the palette
- * exactly. Copy code, Duplicate and New theme read these, a pasted code that
- * equals one picks the built-in palette, and /themes shows them.
- * tests/builtinThemeCodes.test.ts proves each code against index.css, so a
- * palette change there fails until its code here follows. The two Default
- * codes carry the mode in their names, because a theme name is unique.
- *
- * Import-free: themes-page.ts loads this file on its own.
- * Spec: docs/contrib/color-themes.md (section 6)
+/** The theme code of each hand-tuned built-in palette, by mode and id: six
+ * colors plus overrides where index.css differs. A palette change there fails
+ * a test until its code here follows. Import-free:
+ * themes-page.ts loads this file on its own.
  */
 export const BUILTIN_THEME_CODES: Record<'light' | 'dark', Record<string, string>> = {
   light: {

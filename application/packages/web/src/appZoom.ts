@@ -1,36 +1,7 @@
 /**
- * App size: the whole app, as a scale on every pixel in it, on desktop and
- * on phones (#834).
- *
- * The desktop app runs in a webview, so the engine under the page can scale
- * the page the way a browser does. That is what makes this reach the app
- * chrome, which the editor text size next to it cannot. The chrome's text
- * is in rem (typeScale.css), but its spacing, borders and pictures are not
- * all, so a root font size would still move part of the UI and freeze the
- * rest. Zoom happens below our stylesheet instead of inside it, so no
- * component is aware of it, and it multiplies the type roles as they are.
- *
- * One ladder owns the level and both the Appearance row and the keyboard step
- * along it. Tauri's own `zoomHotkeysEnabled` is deliberately off, even though
- * it would give the keystrokes for nothing: it keeps a level of its own that
- * nothing can read back, so after one keypress the Appearance row would state
- * a size the window no longer has. On macOS and Linux that level also lives
- * in an injected script, which forgets it on every start.
- *
- * Phones have no such engine call, so there the level goes into the viewport
- * tag instead: `initial-scale` without a width makes the layout viewport the
- * screen width divided by the level, and the engine scales it back up. That
- * is a phone browser's own page zoom, so vh units, touch points, popovers and
- * the keyboard all agree with no component aware of it. CSS `zoom` on the
- * root was tried first and dropped: every 100dvh in the app overflowed by the
- * level. The one leak is the safe-area insets, which the engine reports
- * unscaled; `--pn-page-scale` divides them back (index.css).
- *
- * Device-local, like the editor text size, and for the same reason: a 13 inch
- * laptop and a 27 inch monitor want different answers, so one synced value
- * would fix one screen and break the other.
- *
- * Spec: docs/internal/design-decisions.md (app zoom)
+ * App size: a scale on every pixel, on desktop and phones. The desktop webview
+ * scales the page itself, which reaches chrome whose spacing is not all rem;
+ * phones scale through the viewport tag. Device-local: screens differ in size.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
@@ -39,31 +10,17 @@ import { createListeners } from './listeners';
 const KEY = 'privacynotes.appZoom';
 
 /**
- * The offered levels, smallest first. 1 is unscaled and is the default.
- *
- * Two steps below 1 and three above it. The row is one button wider than
- * the editor text size beside it and 1 therefore sits left of its middle,
- * which is the price of keeping both ends: the steps below are for a laptop
- * screen with too little on it, and the steps above are what the feature is
- * for.
- *
- * 2 is the top because it is the number an accessibility review asks for
- * (WCAG 2.1, resize text) and because zoom narrows the window's CSS width:
- * the app takes its narrow layout under 768 of them, so at 2 a window must
- * be 1536 points wide to stay on the wide one, which the default 1440 is
- * not. A higher step would make the narrow layout the normal result at
- * every window size rather than an edge of the range.
+ * Offered levels, smallest first; 1 is unscaled and the default. Below 1 is
+ * for small laptop screens. 2 is the top: an accessibility review asks for it
+ * (WCAG 2.1, resize text), and zoom narrows the CSS width, so at 2 the narrow
+ * layout (under 768) takes any window under 1536 points. Higher makes it normal.
  */
 const DESKTOP_LEVELS = [0.8, 0.9, 1, 1.25, 1.5, 2] as const;
 
 /**
- * The phone ladder. Small steps, because on a phone every step costs width:
- * the layout viewport is the screen width divided by the level, so 1.5 on a
- * 402 point iPhone lays the app out in 268. A higher step would squeeze the
- * phone layout below what it is built for; the phone's own text size setting
- * is the way past it. Nothing below 1: Android's webview refuses a page scale
- * under 1 (it keeps the page at the screen width), so a 90% step did nothing
- * there, and the phone row is for going bigger.
+ * The phone ladder, in small steps because each costs width: the layout viewport
+ * is the screen width divided by the level, so 1.5 on a 402 point iPhone lays
+ * out in 268. Nothing below 1: Android's webview keeps the page at screen width.
  */
 const PHONE_LEVELS = [1, 1.1, 1.2, 1.3, 1.4, 1.5] as const;
 
@@ -81,16 +38,10 @@ export const APP_ZOOM_LEVELS: readonly AppZoom[] = isPhoneBuild() ? PHONE_LEVELS
 export const DEFAULT_APP_ZOOM: AppZoom = 1;
 
 /**
- * True in a desktop build and nowhere else. Other desktop-only rows (System,
- * the tray, the Ninja key) gate on this too, so it keeps that meaning; the App
- * size row itself gates on `appSizeSupported`.
- *
- * `__PN_BUILD_PLATFORM__` is baked in at build time, so on the web the
- * Appearance row, the key handler and the dynamic import behind them never
- * run; the web build still carries them as unreachable code and lazy chunks
- * it never loads. It repeats the platform test in `devices.ts`
- * instead of calling it, because this module runs before React mounts and
- * that one reaches the whole sync and crypto graph.
+ * True in a desktop build only; other desktop-only rows (System, the tray, the
+ * Ninja key) gate on it too, the App size row on `appSizeSupported`. It repeats
+ * the platform test of `devices.ts` instead of calling it: this module runs
+ * before React mounts and that one reaches the whole sync and crypto graph.
  */
 export function appZoomSupported(): boolean {
   return (
@@ -172,13 +123,9 @@ export function applyAppZoom(level: AppZoom): void {
 }
 
 /**
- * Apply the stored level at start.
- *
- * It pushes even at 1, rather than treating 1 as nothing to do, because the
- * webview can start at a level we did not set: WebView2 keeps a zoom factor
- * of its own in the user data folder. Pushing unconditionally is what makes
- * the stored value the one that decides, so the Appearance row never
- * describes a window somebody else scaled.
+ * Apply the stored level at start. It pushes even at 1, because the webview
+ * can start at a level we did not set (WebView2 keeps its own zoom factor in
+ * the user data folder), so the stored value decides.
  */
 export function initAppZoom(): void {
   if (!appSizeSupported()) return;
@@ -186,11 +133,10 @@ export function initAppZoom(): void {
 }
 
 /**
- * Move one step along the ladder and stop at either end.
- *
- * The ends are silent on purpose. A keystroke that already sits at the top
- * has nothing to report, and a toast on every extra press of a held key
- * would be the loudest thing in the app.
+ * Step along the ladder, stopping at both ends without a toast: a held key
+ * would make it the loudest thing in the app. Tauri's `zoomHotkeysEnabled`
+ * stays off: its own level cannot be read back, so the row would state a
+ * size the window no longer has.
  */
 export function stepAppZoom(direction: 1 | -1): void {
   const at = APP_ZOOM_LEVELS.indexOf(activeAppZoom);

@@ -92,7 +92,7 @@
     "event": "Etkinlik"
   },
   "vaultFilter": {
-    "label": "Kasayı türe göre filtrele",
+    "label": "Kasa öğelerini türe göre filtrele",
     "all": "Tümü",
     "logins": "Giriş bilgileri",
     "passkeys": "Geçiş anahtarları",
@@ -100,7 +100,10 @@
     "personas": "Personalar",
     "identities": "Kimlikler",
     "keys": "Anahtarlar",
-    "wifi": "Wi-Fi ağları"
+    "wifi": "Wi-Fi ağları",
+    "weak": "Zayıf parolalar",
+    "leaked": "Sızdırılmış parolalar",
+    "reused": "Yeniden kullanılan parolalar"
   },
   "journal": {
     "newEntry": "Yeni günlük kaydı"
@@ -124,7 +127,9 @@
     "placeholderVault": "Kasada arayın…",
     "placeholderNotes": "Notlarda arayın…",
     "placeholderEvents": "Etkinliklerde arayın…",
-    "placeholderDrawings": "Tuvallerde arayın…"
+    "placeholderDrawings": "Tuvallerde arayın…",
+    "resultCount_other": "{{formatted}} sonuç",
+    "resultCount_one": "{{formatted}} sonuç"
   },
   "selection": {
     "countOf": "{{total}} öğeden {{selected}} tanesi seçildi",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Ort. hız",
     "statMax": "En yüksek {{value}}",
     "statAscentDescent": "Tırmanış / İniş",
+    "statHeartRate": "Kalp atış hızı",
     "statPower": "Güç",
     "statPowerCadence": "Güç · Kadans",
     "statCadence": "Kadans",

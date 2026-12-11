@@ -9,14 +9,17 @@
  * written. So the setup offers the types only once no client below that
  * version can write to the server: when the release floor
  * (`minVersion` in packages/desktop/update-policy.json) is at or above it.
- * `tests/customTypesLaunch.test.ts` fails a switch set before that, and
+ * A test fails a switch set before that, and
  * `pnpm health` and the floor step of /changelog-publish ask for the flip
  * until it is made. Web builds update themselves and need no wait.
+ *
+ * A type added once the floor had passed TYPE_GUARD_VERSION (Duration,
+ * GitHub #1195) needs no switch: every client that can still write shows it
+ * and never writes it.
  *
  * A dev build (5173) always offers the types, for review;
  * `import.meta.env.DEV` folds to false in every shipped build. A tracker of
  * these types made in a dev build still works everywhere this version runs.
- * Spec: docs/internal/mood-wellness-tracker.md section 16.1 (launch)
  */
 import type { CustomTrackerType } from './trackerTypes';
 

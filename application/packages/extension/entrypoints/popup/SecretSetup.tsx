@@ -2,7 +2,6 @@
  * Compact PIN vs Passcode picker and live passcode requirements, mirroring
  * Settings > Security > PIN in miniature for the 480 px extension popup
  * (ChangeSecretView and ConnectView).
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 2)
  */
 import { useTranslation } from 'react-i18next';
 import { Check } from '@web/icons';
@@ -47,7 +46,7 @@ export function SecretKindCards({ value, onChange, disabled = false }: {
                 {selected && <span className="h-2 w-2 rounded-full bg-accent" />}
               </span>
               <span className="text-small font-semibold text-pn truncate">{c.title}</span>
-              {c.badge && <Badge tone="success" className="ms-auto shrink-0">{c.badge}</Badge>}
+              {c.badge && <span className="ms-auto shrink-0"><Badge tone="success">{c.badge}</Badge></span>}
             </div>
             <p className="mt-1 text-meta text-pn-muted leading-snug">{c.hint}</p>
           </button>

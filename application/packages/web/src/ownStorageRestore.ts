@@ -1,5 +1,5 @@
 /**
- * Restore from my storage (docs/contrib/own-storage.md, 8.2 S6 and 8.9): a
+ * Restore from my storage: a
  * vault built on this device from a person's own storage, with the recovery
  * phrase and nothing from our server.
  *

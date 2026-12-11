@@ -2,7 +2,6 @@
  * What Home reads from the app shell: the notes every widget reads, the
  * handlers that open things, and the prebuilt cards. NotesView builds it
  * once per render; the widgets never reach into NotesView.
- * Spec: docs/internal/specs/dashboard.md (section 5)
  */
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import type { LocalNote } from '../db';
@@ -15,7 +14,7 @@ import type { FileItem } from '../FilesList';
 import type { TaskItem } from '../tasks';
 import type { TrackerSetupTab } from '../TrackerConfig';
 import type { FactorDef, JournalTrackerData, MedicationTemplate, TrackerSettings } from '../trackerTypes';
-import type { View } from '../views';
+import type { VaultFilter, View } from '../views';
 
 export type QuickCaptureMode = 'journal' | 'task' | 'note';
 
@@ -80,6 +79,8 @@ export interface DashboardEnv {
   /** Makes today's journal entry and opens it. */
   startToday: () => void;
   goTo: (view: View) => void;
+  /** The Vault with its type picker set: the Vault score's rows. */
+  openVault: (filter: VaultFilter) => void;
   /** All, filtered to a tag or a folder: a tag or folder widget's link. */
   openTag: (tag: string) => void;
   openFolder: (id: string) => void;

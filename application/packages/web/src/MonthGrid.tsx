@@ -15,13 +15,13 @@ import { moodColor } from './moodColors';
 import { moodAnchor } from './moodMark';
 import { TOUCH_ACTIVE_PILL, TOUCH_ROW } from './touchTarget';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useSwipeStep, useWheelStep } from './calendarStep';
 
 /**
  * One month of days. It draws and reports a click, nothing else: the hosts
  * own the data and decide what a picked day does. It replaces the browser
  * date field, whose calendar is a separate window the page cannot place,
  * mark or connect to an entry.
- * Spec: docs/internal/specs/journal-calendar.md
  */
 
 export { addDays, addMonths, dayAtNoon, monthCells, weekCells };
@@ -48,7 +48,7 @@ const MAX_DOTS = 3;
 
 /** A day's dot. `color` paints it in a tone of its own and `bar` makes it a
  *  short bar: the tracker in focus in Journals, and the trackers the
- *  Calendar's phone strip shows. Spec: docs/internal/specs/tracker-focus-771.md */
+ *  Calendar's phone strip shows. */
 type Dot = { space: SpaceId | null; kind?: LocalNote['type'] | DayKind; color?: string; bar?: boolean };
 
 /** The color of an item type in a calendar: the app's type color, except a
@@ -80,7 +80,7 @@ export function pickDots(found: readonly Dot[]): Dot[] {
 type Props = {
   /** The days that get a dot. With `entriesOf`, a dot per space: Personal
    *  round, non-Personal spaces square, so the shape tells them apart without
-   *  color. Spec: docs/internal/specs/spaces.md (section 9) */
+   *  color. */
   marked: { has(day: string): boolean; entriesOf?(day: string): readonly Dot[] };
   /** The day drawn with a ring. */
   selected?: string;
@@ -117,8 +117,7 @@ type Props = {
   /** Large: an overlay over one week row, for items that run across days. */
   renderWeek?: (days: readonly string[]) => ReactNode;
   /** Large month: what sits beside a day's number (the trackers the Calendar
-   *  shows), within the number row's height.
-   *  Spec: docs/internal/specs/tracker-focus-771.md (section 6) */
+   *  shows), within the number row's height. */
   renderDayBadge?: (day: string) => ReactNode;
   /** Large: a click on a cell's empty space or its plus, to create on that day. */
   onAdd?: (day: string) => void;
@@ -138,8 +137,7 @@ type Props = {
   drop?: { accepts: (e: React.DragEvent) => boolean; onDrop: (day: string, e: React.DragEvent) => void };
   /** Small: the mood look of the Journals calendar. A day with a mood is a
    *  disc in its color, a day written without one a ring, a day with only
-   *  health or check-in data a quiet muted dot; the dots give way to mood/ring.
-   *  Spec: docs/internal/issues/0439.md (Spec) */
+   *  health or check-in data a quiet muted dot; the dots give way to mood/ring. */
   moodOf?: (day: string) => number | 'written' | 'tracked' | undefined;
   /** Large: the day counter (#815). */
   counter?: DayCounter;
@@ -155,14 +153,16 @@ type Props = {
  *  marks the day that moves with its count. The days that count are filled:
  *  `hi` is only outlined unless `hiCounted`, so the filled days always match
  *  the number. `hover` follows the pointer, so the count can show where a
- *  click would land.
- *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 15) */
+ *  click would land. */
 export type DayCounter = {
   active: boolean;
   lo: string | null;
   hi: string | null;
   hiCounted: boolean;
   badge: { day: string; text: string } | null;
+  /** The moving day is not locked yet; a swipe leaves the calendar where it
+   *  is meanwhile (#1244). */
+  picking: boolean;
   pick: (day: string) => void;
   hover: (day: string | null) => void;
 };
@@ -182,60 +182,6 @@ function isoWeek(day: string): number {
   const thursday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - ((d.getDay() + 6) % 7), 12);
   const jan4 = new Date(thursday.getFullYear(), 0, 4, 12);
   return 1 + Math.round(((thursday.getTime() - jan4.getTime()) / 86_400_000 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
-}
-
-// One wheel turn is one step. A trackpad flick sends a long run of small
-// deltas; the run must add up to a step, and after a step the rest of the run
-// is ignored until a short pause. A mouse wheel turned on and on repeats after
-// WHEEL_REPEAT_MS; a flick's momentum, whose deltas fade under half of the
-// run's largest delta, does not.
-// Spec: docs/internal/specs/calendar-pillar-spec.md (step 3, #810)
-const WHEEL_STEP_PX = 40;
-const WHEEL_PAUSE_MS = 120;
-const WHEEL_REPEAT_MS = 450;
-
-/**
- * The wheel over a calendar steps it (#810): down or away is the next month,
- * week or day, up is the previous one. `canStep` lets a host keep the wheel
- * for its own scroll (a large month taller than its pane, or an overflowing
- * popover). Passing `enabled = false` omits the non-passive listener so an
- * inline mini-calendar never blocks or hijacks column scrolling (#899). Pinch
- * zoom (ctrlKey) and a horizontal swipe pass through.
- */
-function useWheelStep(ref: React.RefObject<HTMLElement | null>, onStep: (n: 1 | -1) => void, canStep?: (el: HTMLElement) => boolean, enabled = true) {
-  const latest = useRef({ onStep, canStep });
-  latest.current = { onStep, canStep };
-  useEffect(() => {
-    if (!enabled) return;
-    const el = ref.current;
-    if (!el) return;
-    let sum = 0;
-    let last = -Infinity;
-    let stepped = -Infinity;
-    let stepDelta = 0;
-    const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      // A part inside the header that is no place to change the month (the
-      // day counter's strip, #815) is marked and left alone.
-      if (e.target instanceof Element && e.target.closest('[data-no-wheel-step]')) return;
-      if (latest.current.canStep && !latest.current.canStep(el)) return;
-      e.preventDefault();
-      const now = e.timeStamp;
-      const delta = e.deltaMode === 0 ? e.deltaY : e.deltaY * 16;
-      if (now - last > WHEEL_PAUSE_MS) { sum = 0; stepped = -Infinity; stepDelta = 0; }
-      last = now;
-      stepDelta = Math.max(stepDelta, Math.abs(delta));
-      if (now - stepped < WHEEL_REPEAT_MS || (stepped > -Infinity && Math.abs(delta) < stepDelta / 2)) return;
-      sum += delta;
-      if (Math.abs(sum) < WHEEL_STEP_PX) return;
-      latest.current.onStep(sum > 0 ? 1 : -1);
-      sum = 0;
-      stepped = now;
-    };
-    // Not passive: the page under the calendar must not scroll as well.
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, [ref, enabled]);
 }
 
 /** A calendar steps on the wheel only when neither it nor a scrollable
@@ -269,7 +215,6 @@ function yearPageStart(y: number): number {
  * pick keeps the day of the month (clamped to the month's length), so a week
  * or day view stays where it was in the month. The month/year shown is filled,
  * the current month/year has a ring.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 3), docs/internal/design/patterns/181-190.md (182)
  */
 function MonthYearPanel({ focus, onPick, onMove, onClose, wheelStep = true, fill = false }: { focus: string; onPick: (day: string) => void; onMove: (day: string) => void; onClose: () => void; wheelStep?: boolean; fill?: boolean }) {
   const { t } = useTranslation('shell');
@@ -452,6 +397,8 @@ export function MonthGrid({
   const showToday = weeks === 1 ? !cells.includes(today) : !sameMonth(focus, today);
   const step = (n: number) => (weeks === 1 ? addDays(focus, 7 * n) : addMonths(focus, n));
   useWheelStep(gridRef, (n) => setFocus(step(n)), size === 'large' ? fitsLargeMonth : fitsSmallGrid, wheelStep);
+  // A finger's sideways swipe over the days steps as the arrows do (#1244).
+  useSwipeStep(gridRef, (n) => setFocus(step(n)), () => !counter?.picking);
   const title = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(dayAtNoon(focus)); // date-ok: a month heading carries no day, so no date-order setting applies
   const shortTitle = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(dayAtNoon(focus)); // date-ok: the same heading, short
   // A narrow host (a tight list pane, a grid tile) shows the short month, so
@@ -771,7 +718,6 @@ export function MonthGrid({
  * button (the roving tab stop), the content under it is the host's chips,
  * the empty space and the plus create. Weekends take a tint, other months
  * fade, today's number is a filled square.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 1)
  */
 function LargeMonth({
   focus, today, title, cells, weekStart, weeks, gridRef, onKeyDown, onPrev, onNext, onJump, onToday, onPick,
@@ -875,7 +821,7 @@ function LargeMonth({
                   onDragOver={drop ? (e) => { if (drop.accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropDay !== day) setDropDay(day); } } : undefined}
                   onDragLeave={drop ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDay((d) => (d === day ? null : d)); } : undefined}
                   onDrop={drop ? (e) => { if (drop.accepts(e)) { e.preventDefault(); setDropDay(null); drop.onDrop(day, e); } } : undefined}
-                  className={`@container/cell group/cell relative hover:z-[3] min-w-0 min-h-0 flex flex-col gap-px p-0.5 sm:p-1 border-e border-divider last:border-e-0 transition-colors ${counting ? 'cursor-pointer' : ''} ${
+                  className={`@container/cell group/cell relative has-[[data-cell-head]:hover]:z-[3] min-w-0 min-h-0 flex flex-col gap-px p-0.5 sm:p-1 border-e border-divider last:border-e-0 transition-colors ${counting ? 'cursor-pointer' : ''} ${
                     dropDay === day ? 'ring-2 ring-inset ring-accent bg-accent/10'
                       : countOpen ? `ring-2 ring-inset ring-accent ${restBg}`
                       : countEnd ? 'ring-2 ring-inset ring-accent bg-accent/25'
@@ -883,7 +829,7 @@ function LargeMonth({
                       : restBg
                   }`}
                 >
-                  <div className="shrink-0 flex items-center justify-between gap-1 pointer-events-none">
+                  <div data-cell-head="" className="shrink-0 flex items-center justify-between gap-1 pointer-events-none">
                     <button
                       type="button"
                       data-day={day}

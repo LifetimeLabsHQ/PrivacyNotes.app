@@ -48,6 +48,9 @@
     "biweekly": "tvåveckorsvis, varannan vecka",
     "quarterly": "kvartalsvis",
     "halfPast": "",
+    "priorityHigh": "hög prioritet",
+    "priorityMedium": "medelhög prioritet, medel prioritet",
+    "priorityLow": "låg prioritet",
     "numbers": "ett, två, tre, fyra, fem, sex, sju, åtta, nio, tio, elva, tolv",
     "a": "en, ett"
   }

@@ -150,7 +150,6 @@ export async function createBurnLink(
   // One call, no retry: a lost answer to a stored row would come back as
   // id_taken. The old direct insert on burn_notes stays open only for builds
   // from before this function, and closes once none of them is supported.
-  // Spec: docs/contrib/supabase.md (Burn notes)
   const { error } = await supabase.functions.invoke('burn-create', {
     body: { id, ciphertext: ciphertextB64, lifetime_hours: lifetimeHours },
   });
@@ -170,7 +169,6 @@ export async function createBurnLink(
   // https origin. On native platforms window.location.origin is tauri://localhost
   // (broken once shared), so use the canonical web origin; on web keep the live
   // origin (for local dev) but strip www to avoid a redirect hop.
-  // Spec: docs/contrib/gotchas.md (canonical domain privacynotes.app, no www)
   const origin =
     detectPlatform() === 'web'
       ? window.location.origin.replace('://www.', '://')
@@ -192,7 +190,6 @@ export function prepareBurnPayload(
   note: LocalNote,
 ): { body: string; stripped: boolean; fields?: VaultField[] } | null {
   // A drawing or template has no shareable burn payload.
-  // Spec: docs/internal/specs/drawing.md (section 4, no burn link), docs/internal/specs/templates.md
   if (note.type === 'drawing' || note.type === 'canvas' || note.type === 'doodle' || note.type === 'template') return null;
   // A vault item's body is the JSON blob its form reads, so send the
   // labelled rows instead and let the item's own notes be the body.

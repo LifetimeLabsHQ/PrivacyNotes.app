@@ -3,7 +3,7 @@ id: 1e1c
 title: Benvenuto in PrivacyNotes
 ---
 
-![Mongolfiere sopra un'ampia valle nella luce del mattino.](/onboarding/welcome.webp)
+![Mongolfiere sopra un'ampia valle nella luce del mattino.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Questo è il tuo spazio privato</span></h1>
 

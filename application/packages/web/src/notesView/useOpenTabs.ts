@@ -12,25 +12,16 @@ import {
 } from '../pinnedTabs';
 
 /**
- * The items open as tabs above the editor: an ordered list of ids. Unpinned
- * open tabs and the side-by-side pair stay per device (localStorage); pinned
- * tabs sync across devices via the encrypted settings blob (`pinnedTabs`). The
- * list is all there is to a tab; which one is active is simply whichever id is
- * `selectedId`. A tab changes its item only through `followTab`, when "Open
- * items in tabs" is on.
- *
- * A pinned tab sits in a group at the start of the strip and cannot be closed,
- * one by one or in bulk, until it is unpinned. Only its item leaving the app
- * (trash, delete) removes it.
- * Spec: docs/internal/specs/note-tabs.md
+ * The open items as tabs: an ordered list of ids. Unpinned tabs and the pair
+ * stay per device (localStorage); pinned tabs sync via the encrypted settings
+ * blob (`pinnedTabs`) and cannot be closed until unpinned.
  */
 
 const KEY = 'privacynotes.openTabs';
 
 /** Two items side by side: the ids on the left and on the right. Both always
  *  have a tab, so the pair goes when either tab goes. Which side is focused is
- *  not stored: it is the side whose id is `selectedId`.
- *  Spec: docs/internal/specs/side-by-side-notes.md (section 8) */
+ *  not stored: it is the side whose id is `selectedId`. */
 export type SidePair = { left: string; right: string };
 
 /** Synced pinned-tabs store passed by NotesView (backed by userSettings.pinnedTabs). */
@@ -113,8 +104,7 @@ function read(remember: boolean): Stored {
 
 /** `notes` is the list the strip draws from; `everything` is every item, the
  *  ones of a shut section included, and only an item gone from it takes its
- *  tab away: a section that shuts hides its tabs and keeps them.
- *  Spec: docs/internal/specs/section-lock.md (section 5) */
+ *  tab away: a section that shuts hides its tabs and keeps them. */
 export function useOpenTabs(
   notes: LocalNote[],
   everything: LocalNote[] = notes,
@@ -372,12 +362,9 @@ export function useOpenTabs(
 }
 
 /**
- * "Open items in tabs": the open item always has a tab, and the tab you are
- * on follows the item you open, the way a browser tab follows a link. A
- * pinned tab keeps its item, so the next item opens in a new tab. On by
- * default, per device like the tabs. The settings window can be a second window, so the store
- * listens to `storage` as well as to its own change event.
- * Spec: docs/internal/specs/note-tabs.md (section 2)
+ * "Open items in tabs": the tab you are on follows the item you open; a
+ * pinned tab keeps its item. On by default, per device. The settings window
+ * can be a second window, so the store also listens to `storage`.
  */
 const OPEN_IN_TABS_KEY = 'privacynotes.ui.openItemsInTabs';
 const OPEN_IN_TABS_EVENT = 'pn:open-items-in-tabs';

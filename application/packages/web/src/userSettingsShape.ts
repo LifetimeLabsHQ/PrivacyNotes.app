@@ -3,7 +3,7 @@ import type { RegisterMap } from './registers';
 import { DEFAULT_STORE as DEFAULT_LIST_PREFS_STORE, type ScopedListPrefsStore, type ListPrefsStore } from './listPrefs';
 import { defaultTrackerSettings, type FactorDef, type TrackerSettings, type MedicationTemplate } from './trackerTypes';
 import type { CheckedTaskStyle, ColorTheme, LineSpacing, NestedNumbers } from './theme';
-import type { JournalTitleFormat } from './notesViewUtils';
+import type { DateTitleType, JournalTitleFormat } from './notesViewUtils';
 import type { Clock, DateOrder, MeasurementUnits, WeekStart } from './intlFormat';
 import type { View } from './views';
 import type { FolderDef, FolderSortDir, FolderSortField, FolderTombstone } from './folders';
@@ -29,7 +29,6 @@ import type { TaskCheckboxEffectChoice } from './checkboxEffectsCatalog';
 /**
  * One app-wide image switch. A string rather than a boolean so a third
  * state can be added later without a migration.
- * Spec: docs/internal/specs/image-quality-handoff.md (section 3)
  */
 export type ImageSwitch = 'on' | 'off';
 
@@ -37,9 +36,14 @@ export type ImageSwitch = 'on' | 'off';
  * How tightly Space saver shrinks new images when enabled. Kept separate
  * from `imageSpaceSaver` so turning Space saver off and back on remembers
  * the chosen level, and older clients keep compressing at standard.
- * Spec: docs/internal/specs/image-quality-handoff.md (section 3)
  */
 export type SpaceSaverLevel = 'standard' | 'small' | 'tiny';
+
+/** The last "Check all logins for leaks" (#1158): when, how many it checked
+ *  and missed, and the logins found leaked (by it or by a login's own check),
+ *  each stamped with the `updatedAt` it was checked at, so an edited login
+ *  drops out, and with when it was checked (`on`). */
+export type LeakResults = { at: string; checked: number; failed: number; leaked: Record<string, { at: string; count: number; on?: string }> };
 
 /**
  * Every field here is part of ONE encrypted row that every device shares,
@@ -48,7 +52,7 @@ export type SpaceSaverLevel = 'standard' | 'small' | 'tiny';
  * deletes what the others put in it. That has cost user data three times:
  * medication templates, custom trackers, and folders twice.
  *
- * `tests/settingsFieldRules.test.ts` fails when a field is added here
+ * A test fails when a field is added here
  * without being classified, which is the only thing that has ever made
  * somebody ask the question before shipping rather than after.
  */
@@ -88,8 +92,7 @@ export type CalendarSettings = {
 /** Settings › Date & Time › Calendar as it starts: 10 minutes before a timed item, 09:00 on
  *  the day of an all-day one, 09:00 the day before a birthday, 7 days before a
  *  Vault expiration at 09:00, no week numbers, the hours 07:00 to 22:00,
- *  titles shown for notes/tasks/birthdays, hidden for Vault items and medications.
- *  Spec: docs/internal/specs/calendar-pillar-spec.md (decision 11) */
+ *  titles shown for notes/tasks/birthdays, hidden for Vault items and medications. */
 export function defaultCalendarSettings(): CalendarSettings {
   return {
     alertTimed: 10,
@@ -110,7 +113,6 @@ export function defaultCalendarSettings(): CalendarSettings {
  * pills follow the mood, and whether the Journals and All lists show entries
  * that hold tracker values and no text. One preferences object, rebuilt in a
  * few taps, so the newest writer owns it.
- * Spec: docs/internal/issues/0439.md (Spec)
  */
 export type CheckInSettings = {
   /** Kept for the blobs older versions wrote and never read: All follows
@@ -124,8 +126,7 @@ export type CheckInSettings = {
 
 /** Check-ins hidden from the lists. The card's own switch is device-local
  *  (checkInCardSwitch.ts). The two unread fields keep
- *  their old defaults so a blob merges the same on every version.
- *  Spec: docs/internal/issues/0439.md (Decisions) */
+ *  their old defaults so a blob merges the same on every version. */
 export function defaultCheckInSettings(): CheckInSettings {
   return { all: true, askTrackers: true, showTextless: false };
 }
@@ -195,7 +196,6 @@ export type UserSettings = {
   /**
    * The folders and tags that remember their own list settings and layout. A
    * top-level key so that an older client carries it; see `listPrefs.ts`.
-   * Spec: docs/internal/design-decisions.md (per-folder and per-tag list settings)
    */
   scopedListPrefs: ScopedListPrefsStore;
   /**
@@ -243,7 +243,7 @@ export type UserSettings = {
   /**
    * The folder the command line `privacynotes` saves into (Settings > CLI),
    * or null while that is off. A folder id that no longer exists reads as
-   * off. Spec: docs/internal/plans/agent-cli.md (C4)
+   * off.
    */
   agentFolder: string | null;
   /**
@@ -256,13 +256,12 @@ export type UserSettings = {
    * Whether Connections lists link suggestions: notes on the same topic that
    * no link joins (`relatedNotes.ts`). Off, the Connections icon shows only
    * on notes with links, as before. Synced; on by default.
-   * Spec: docs/internal/specs/related-notes.md
    */
   linkSuggestions: boolean;
   /**
    * Link suggestions the user marked "Not related": each a pair of note ids,
    * sorted and joined by "|" (`suggestionPairKey`). A union across devices,
-   * so a dismissal anywhere holds everywhere. Spec: docs/internal/specs/related-notes.md
+   * so a dismissal anywhere holds everywhere.
    */
   dismissedSuggestions: string[];
   /**
@@ -276,6 +275,14 @@ export type UserSettings = {
    */
   confirmArchive: boolean;
   /**
+   * Whether a login's leak check asks first, saying what is sent. On by
+   * default; the window's "Don't ask again" box turns it off (#1158).
+   */
+  confirmLeakCheck: boolean;
+  /** The last check of every login for leaks, on every device; null before
+   *  the first (`passwordLeaks.ts`). */
+  leakResults: LeakResults | null;
+  /**
    * Own storage step 3, S10 (a developer build only, decision 8; PR 7a, D5):
    * the person turned the dead man's switch on while the account's notes
    * were in its own storage. Only then does a device that sees the switch
@@ -288,13 +295,13 @@ export type UserSettings = {
   dmsWipesStorage?: boolean;
   /**
    * Whether Spaces are on (Pro). On by default; off shows every item and
-   * hides the switch. Spec: docs/internal/specs/spaces.md
+   * hides the switch.
    */
   spaces: boolean;
   /**
    * Per-slot configuration (`<slot>.on`, `<slot>.name`, `<slot>.icon`) for the
    * 6 fixed spaces (`personal`, `work`, `s1`-`s4`). Merged per register at
-   * every sync point (`spaces.ts`). Spec: docs/internal/specs/spaces.md
+   * every sync point (`spaces.ts`).
    */
   spaceSlots: RegisterMap;
   /**
@@ -389,14 +396,12 @@ export type UserSettings = {
    * would not contain a pillar added next year, so that pillar would be
    * invisible on every existing account while the code looked correct.
    * 'home' is never in here - All cannot be hidden.
-   * Spec: docs/internal/specs/sidebar-views.md (synced account-wide, not per-device)
    */
   hiddenViews: View[];
   /**
    * Sections behind the PIN gate, from the row menu in the sidebar. A
    * client-only organizational flag, as `pinProtected` on a note. Members a
    * build cannot protect are ignored at render, never dropped.
-   * Spec: docs/internal/specs/section-lock.md (section 3)
    */
   protectedViews: View[];
   /**
@@ -412,7 +417,6 @@ export type UserSettings = {
    * different wishes. Applies to the mixed lists only (All, plus the tag
    * and folder views, which are All with a filter on top); a single-type
    * pillar never filters itself.
-   * Spec: docs/internal/specs/sidebar-views.md (synced account-wide, not per-device)
    */
   hiddenInAll: View[];
   /**
@@ -420,14 +424,12 @@ export type UserSettings = {
    * hold archived items. The one All switch stored as ON rather than as a
    * removal: archived items are out of All by default, and a removal list
    * could only express the opposite default.
-   * Spec: docs/internal/issues/archive/0388.md (archived items in All, off by default)
    */
   archivedInAll: boolean;
   /**
    * Whether an open folder lists the items of its subfolders too. One switch
    * for every folder and every section, because the folder filter scopes all
    * of them at once. Off lists the direct members only.
-   * Spec: docs/internal/specs/folder-subfolders.md (D1, D2)
    */
   includeSubfolders: boolean;
   /**
@@ -440,7 +442,6 @@ export type UserSettings = {
    * hidden list leaves a repair no code path can perform - hide a view on
    * one device, and another device's stored start view is invalid with
    * nothing able to reach it.
-   * Spec: docs/internal/specs/start-view.md (cold start only, All is the default)
    */
   startView: View;
   /**
@@ -459,7 +460,7 @@ export type UserSettings = {
    * screen they write on, and a note typed on a phone is read on a
    * laptop. A blob with no value means compact, so every account lands
    * there until somebody changes it.
-   * GitHub #255. Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
+   * GitHub #255.
    */
   lineSpacing: LineSpacing;
   /**
@@ -480,7 +481,7 @@ export type UserSettings = {
    * viewMode: someone who prefers ISO dates prefers them on every
    * device. Only new entries are affected - existing titles are free
    * text the user may already have edited, so nothing rewrites them.
-   * GitHub #200. Spec: docs/internal/design-decisions.md (journal entry titles)
+   * GitHub #200.
    */
   journalTitleFormat: JournalTitleFormat;
   /**
@@ -493,7 +494,6 @@ export type UserSettings = {
    * follows the app language plus the device region, so it resolves on each
    * device. Synced, as a top-level key of its own, so an older client copies
    * it through. Anything else reads as 'auto'. GitHub #251.
-   * Spec: docs/internal/specs/dates.md (section 3.3)
    */
   dateOrder: DateOrder;
   /** 24-hour or 12-hour clock; 'auto' follows the device, as `dateOrder` does. */
@@ -509,9 +509,15 @@ export type UserSettings = {
    * is the active choice over the preset and takes no suffix; picking a preset
    * clears it. A new key rather than a new `journalTitleFormat` value, which
    * an older client would revert. GitHub #200.
-   * Spec: docs/internal/specs/dates.md (section 3.5)
    */
   journalTitlePattern: string;
+  /**
+   * The item types a new one of is titled with the date (Settings > Date
+   * titles): journal entries alone by default. Unknown members are kept, as
+   * in `viewOrder`, so an older client never drops a newer type. GitHub #1262.
+   * New items of other types can take a date title.
+   */
+  dateTitleTypes: DateTitleType[];
   /**
    * Pro: folder definitions for the sidebar Folders tree. Small array,
    * nests to any depth; notes point at an entry via their encrypted
@@ -533,27 +539,23 @@ export type UserSettings = {
    * `f:<folder id>` or `t:<tag>`. A map of registers that merges per value at
    * every sync point, beside the folder tree rather than inside it - see
    * itemStyles.ts for why.
-   * Spec: docs/internal/specs/folder-tag-icons.md (section 5)
    */
   itemStyles: ItemStyles;
   /**
    * The names a person gave their registered devices, by device id. Merged
    * per device at every sync point, like the looks - see deviceLabels.ts.
-   * Spec: docs/internal/design-decisions.md (device labels live in the settings blob)
    */
   deviceLabels: DeviceLabels;
   /**
    * The browser extension's logins key and each extension's browser half,
    * wrapped under a key derived from the content key; never plain. Merged
    * per entry at every sync point - see extensionKeys.ts.
-   * Spec: docs/internal/plans/browser-extension-build.md (section 3.1)
    */
   extensionKeys: ExtensionKeys;
   /**
    * Pro: the color themes a person made, one theme code per id. Merged per
    * theme at every sync point; which theme a device shows stays on the
    * device. See customThemes.ts.
-   * Spec: docs/contrib/color-themes.md (section 6)
    */
   customThemes: CustomThemes;
   /**
@@ -561,7 +563,6 @@ export type UserSettings = {
    * as validated raster data URLs keyed by 12-char id and referenced via
    * `custom:<id>` in `itemStyles`. Merged per icon at every sync point, like
    * `customThemes`. See customIcons.ts.
-   * Spec: docs/internal/specs/folder-tag-icons.md (section 3.9)
    */
   customIcons: CustomIcons;
   /**
@@ -574,7 +575,6 @@ export type UserSettings = {
    * Named saved Graph workspace views (filters, search, focus, color mode,
    * collapse, spread). Merged per view at every sync point, like `customThemes`,
    * so names and search queries stay encrypted and follow across devices.
-   * Spec: docs/internal/specs/graph-view.md (section 4.1)
    */
   graphViews: GraphViews;
   /**
@@ -582,47 +582,40 @@ export type UserSettings = {
    * Merged per feed at every sync point; sealed in the device cache, since
    * a private calendar address is a secret. Each device downloads them
    * itself. See calendarFeeds.ts.
-   * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
    */
   calendarFeeds: CalendarFeeds;
   /**
    * Pro: the format bar a person arranged, as one stamped register, merged at
    * every sync point like the looks. Empty or reset is the stock bar.
-   * Spec: docs/internal/specs/format-bar.md (section 8)
    */
   formatBar: FormatBarSetting;
   /**
    * The widgets on Home, their order and sizes, as one stamped register,
    * merged at every sync point like the format bar. Empty or reset is the
    * stock layout. Sealed at rest: it names tags.
-   * Spec: docs/internal/specs/dashboard.md (section 7)
    */
   dashboard: DashboardSetting;
   /**
    * Item ids pinned to the start of the tab strip, in order, as one stamped
    * register, merged at every sync point like the format bar and Home layout.
    * Unpinned open tabs stay per device.
-   * Spec: docs/internal/specs/note-tabs.md (section 7)
    */
   pinnedTabs: PinnedTabsSetting;
   /**
    * Default template id per target type (`note`, `task`, `journal`, `event`),
    * synced as a stamped register map merged at every sync point.
-   * Spec: docs/internal/specs/templates.md (section 2.3)
    */
   defaultTemplates: DefaultTemplatesSetting;
   /**
    * Whether a note takes its folder or tag color as its background: the open
    * note, its list row and its grid tile. One switch for all notes, synced
    * like the theme.
-   * Spec: docs/internal/specs/folder-tag-icons.md (section 4.6)
    */
   tintNotes: boolean;
   /**
    * How strongly a note shows its color: as a background, or only on its
    * icon. A field of its own beside `tintNotes`, which keeps its meaning for
    * older clients; the Appearance control writes both.
-   * Spec: docs/internal/specs/note-color-style.md (section 4)
    */
   noteColorStyle: NoteColorStyle;
   /**
@@ -631,7 +624,7 @@ export type UserSettings = {
    * dragged the folders into, that order lives in `FolderDef.order` above
    * and therefore syncs, and a device that did not know to ask for Custom
    * would show an alphabetical list instead of the arrangement its owner
-   * built. Spec: docs/internal/design-decisions.md (folders sort by Custom)
+   * built.
    */
   folderSort: { field: FolderSortField; dir: FolderSortDir };
   /**
@@ -650,7 +643,6 @@ export type UserSettings = {
    * imported archive cannot fire them on day one. Monotonic - merges
    * take the larger value, and saveLocalSettings refuses to regress
    * it (React state can hold a copy older than the last bump).
-   * Spec: docs/internal/specs/rating-prompt-handoff.md (step 2)
    */
   notesCreated: number;
   /**
@@ -659,7 +651,6 @@ export type UserSettings = {
    * this lived in localStorage every milestone re-fired the first time
    * someone opened the app on their second device - the rating ask
    * included. Union-merged, so it can only ever grow.
-   * Spec: docs/internal/specs/rating-prompt-handoff.md (step 1)
    */
   milestonesSeen: string[];
   /**
@@ -671,7 +662,6 @@ export type UserSettings = {
    * reports ~2400 days for a one-day-old account that imported a 2019
    * archive. Merges keep the OLDER value (mirror image of notesCreated):
    * two devices stamping independently must settle on the first one.
-   * Spec: docs/internal/specs/rating-prompt-handoff.md (step 3)
    */
   firstSeenAt: string | null;
   /**
@@ -683,7 +673,7 @@ export type UserSettings = {
   /**
    * Whether the user closed the import offer that the list panes show. One
    * dismissal hides it in every pillar and on every device, and it never
-   * comes back. Spec: docs/internal/design-decisions.md (the import offer lives in the list)
+   * comes back.
    */
   importPromptDismissed: boolean;
   /**
@@ -696,21 +686,19 @@ export type UserSettings = {
    * item (minutes before), an all-day item and a birthday (days before, at a
    * time), null for none; the week numbers column; the hours the hour grid
    * opens on; and whether a reminder shows the item's title.
-   * Spec: docs/internal/specs/calendar-pillar-spec.md (decisions 11 and 15)
    */
   calendar: CalendarSettings;
-  /** The check-in card and the check-in rows. Spec: docs/internal/issues/0439.md (Spec) */
+  /** The check-in card and the check-in rows. */
   checkIn: CheckInSettings;
   /**
    * The person's own factors, the parts of a day the Factors pill offers.
    * Top-level and merged by id with tombstones, because an older app keeps an
    * unknown top-level key and drops an unknown key inside `trackerSettings`.
-   * Spec: docs/internal/issues/0439.md (Spec)
    */
   factors: FactorDef[];
   /**
    * The person's own habit questions, beside the built-in ones. Top-level and
-   * merged by id with tombstones, like `factors`. Spec: docs/internal/issues/0439.md (Spec)
+   * merged by id with tombstones, like `factors`.
    */
   customHabits: CustomHabitDef[];
   /**
@@ -729,7 +717,6 @@ export type UserSettings = {
    * refused too, and until then a rollback of exactly one step is what this
    * does not catch.
    *
-   * Spec: docs/internal/plans/security-residuals-handoff.md (section 3)
    */
   settingsRev: number;
   /**
@@ -737,7 +724,6 @@ export type UserSettings = {
    * the ceiling in imageProcessing.ts and re-encodes it; metadata removal
    * drops EXIF and every other metadata block. Both apply to new images
    * only: nothing rewrites a blob that is already stored.
-   * Spec: docs/internal/specs/image-quality-handoff.md (section 3)
    */
   imageSpaceSaver: ImageSwitch;
   imageSpaceSaverLevel: SpaceSaverLevel;
@@ -751,7 +737,6 @@ export type UserSettings = {
    * Keep contact photos small: a contact photo fits inside the ceiling in
    * imageProcessing.ts whatever the two switches above say. Off, it follows
    * them like any other image. Read by the contacts photo path.
-   * Spec: docs/internal/specs/image-quality-handoff.md (section 7)
    */
   imageContactCeiling: ImageSwitch;
   /**
@@ -764,7 +749,6 @@ export type UserSettings = {
    * The country the next new persona starts on: the last one chosen, as a
    * two-letter code, `''` until one is. Sealed and synced like the rest of
    * the blob, so it follows the account to each device.
-   * Spec: docs/contrib/personas.md (section 16.6)
    */
   personaCountry: string;
 };
@@ -806,6 +790,8 @@ export function defaultSettings(): UserSettings {
     dismissedSuggestions: [],
     confirmTrash: true,
     confirmArchive: true,
+    confirmLeakCheck: true,
+    leakResults: null,
     spaces: true,
     spaceSlots: {},
     autoProtectLogins: false,
@@ -822,20 +808,18 @@ export function defaultSettings(): UserSettings {
     pinWrapCiphertext: null,
     pinWrapIterations: null,
     colorTheme: 'default',
-    viewMode: 'list', // Spec: docs/internal/specs/grid-view.md (default view mode)
+    viewMode: 'list',
     hiddenViews: [],
     protectedViews: [],
     viewOrder: [],
     hiddenInAll: [],
     archivedInAll: false,
     includeSubfolders: false,
-    startView: 'home', // Spec: docs/internal/specs/start-view.md (All is the default)
-    editorMode: 'formatted', // Spec: docs/internal/specs/editor-mode-toggle.md (default editor mode)
-    // Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
+    startView: 'home',
+    editorMode: 'formatted',
     lineSpacing: 'compact',
     nestedNumbers: 'flat',
     pageNumbers: defaultPageNumbers(),
-    // Spec: docs/internal/design-decisions.md (journal entry titles)
     journalTitleFormat: 'long',
     journalTitleSuffix: '',
     dateOrder: 'auto',
@@ -843,6 +827,7 @@ export function defaultSettings(): UserSettings {
     weekStart: 'auto',
     measurementUnits: 'metric',
     journalTitlePattern: '',
+    dateTitleTypes: ['journal'],
     folders: [],
     foldersDeleted: [],
     itemStyles: {},
@@ -857,13 +842,10 @@ export function defaultSettings(): UserSettings {
     dashboard: {},
     pinnedTabs: {},
     defaultTemplates: {},
-    // Spec: docs/internal/specs/folder-tag-icons.md (decision D10, on)
     tintNotes: true,
-    // Spec: docs/internal/specs/note-color-style.md (decision N5, accent)
     noteColorStyle: 'accent',
     folderSort: { field: 'name', dir: 'asc' },
-    sidebarBrowse: 'tags', // Spec: docs/internal/specs/folders.md (sidebarBrowse default)
-    // Spec: docs/internal/specs/image-quality-handoff.md (section 3, both default on)
+    sidebarBrowse: 'tags',
     imageSpaceSaver: 'on',
     imageSpaceSaverLevel: 'standard',
     imageStripMetadata: 'on',
@@ -875,9 +857,7 @@ export function defaultSettings(): UserSettings {
     ratingDone: false,
     importPromptDismissed: false,
     clipperHintDismissed: false,
-    // Spec: docs/internal/specs/calendar-pillar-spec.md (decision 11)
     calendar: defaultCalendarSettings(),
-    // Spec: docs/internal/issues/0439.md (Decisions)
     checkIn: defaultCheckInSettings(),
     factors: [],
     customHabits: [],
@@ -893,7 +873,7 @@ export function defaultSettings(): UserSettings {
  * Two surfaces write these: the rail's own menus (the eye on the Content
  * caption, the funnel on the All row) and the Sidebar table in Appearance.
  * Same field, shown twice, so the flip lives here rather than in either one.
- * Spec: docs/internal/specs/sidebar-views.md (single toggle shared by every write surface, never duplicated)
+ * Single toggle shared by every write surface, never duplicated.
  */
 export function toggleHiddenView(
   prev: UserSettings,

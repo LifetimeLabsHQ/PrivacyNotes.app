@@ -15,32 +15,10 @@ import { taskPriorityMarkdown } from '../taskPrioritySyntax';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:todoist.${key}`, options);
 
 /**
- * Todoist importer.
- *
- * Reads either a Todoist full-account backup `.zip` (Settings > Backups >
- * Download, containing one `.csv` per active project) or a single project's
- * `.csv` (project menu > Import & export > Export as CSV).
- *
- * Format facts come from real exports made in the importer lab (Todoist Web
- * at app.todoist.com; `skills/importer-lab/apps/todoist.md`):
- *
- *   Columns: TYPE, CONTENT, DESCRIPTION, ICON, IS_COLLAPSED, PRIORITY, INDENT,
- *            AUTHOR, RESPONSIBLE, DATE, DATE_LANG, TIMEZONE, DURATION,
- *            DURATION_UNIT, DEADLINE, DEADLINE_LANG, REMINDER_TYPE,
- *            REMINDER_OFFSET, REMINDER_DATE, REMINDER_DATE_LANG
- *
- *   One `type: 'task'` note per project CSV:
- *     meta          -> view style (`list` / `board`); ignored cleanly
- *     project_note  -> blockquote at the top of the note
- *     section       -> `## <Section name>` heading
- *     task          -> `- [ ]` task indented by `INDENT` (or non-checkable
- *                      `- **...**` for `* ` uncompletable header tasks),
- *                      keeping `[P1]`-`[P3]` (P4 omitted), `(due: ...)`,
- *                      duration, deadline, inline `@labels` (also collected
- *                      into `note.tags`), and indented description
- *     note          -> comment attached under the preceding task
- *
- * Todoist excludes completed tasks and archived projects from CSV exports.
+ * Todoist importer: a full-account backup `.zip` (one `.csv` per active
+ * project) or one project's `.csv`, each project becoming one `task` note
+ * (sections as `##`, tasks as indented `- [ ]`, `note` rows as comments).
+ * Format facts: `skills/importer-lab/apps/todoist.md`.
  */
 
 const REQUIRED_COLS = ['type', 'content'] as const;

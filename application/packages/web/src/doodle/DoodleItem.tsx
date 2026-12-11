@@ -1,10 +1,6 @@
 /**
- * Standalone Doodle ('doodle') pane editor, full-screen Modal, and read-only
- * History preview (`DoodleVersion`). Reuses `DoodleBoard` and `doodleFormat.ts`
- * so standalone Doodles share the exact same drawing feel and pen engine as
- * inline TipTap doodle blocks.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 1.3 / 2.5)
+ * Standalone Doodle pane editor, full-screen Modal and read-only History
+ * preview (`DoodleVersion`), on the same `DoodleBoard` pen engine as the block.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

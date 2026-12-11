@@ -1,28 +1,8 @@
 /**
- * Reads a OneNote revision store file: a section (`.one`) or a notebook's
- * table of contents (`.onetoc2`), the files inside a `.onepkg`.
- *
- * Format facts are from [MS-ONESTORE] (OneNote Revision Store File Format),
- * the section number of each structure is named where it is read. A file is
- * a tree of file node lists. The root list names the object spaces; each
- * object space has revisions; a revision declares objects (directly, or in
- * object groups) and names its root objects by role. An object is a JCID (its
- * type) and a property set, or a file data object (an embedded file or a
- * picture). References between objects are CompactIDs, which a global
- * identification table turns into ExtendedGUIDs.
- *
- * What this file returns is that graph, resolved: for each object space the
- * current revision (default context, revision role 1), its root objects by
- * role, and every object it holds by ExtendedGUID, with object references
- * already turned into ExtendedGUIDs. What the objects MEAN is [MS-ONE], read
- * in `oneNoteModel.ts`.
- *
- * Not read: the FSSHTTPB packaging ([MS-ONESTORE] 2.8), which is how a
- * section is stored on a server, refused with a typed error; and encrypted
- * object spaces (a password-protected section), which come back with
- * `encrypted: true` and no objects. CRCs and reference counts are not checked:
- * a reader that only reads does not need them, and a damaged structure still
- * fails its bounds checks.
+ * Reads a OneNote revision store file ([MS-ONESTORE]): a section (`.one`) or a notebook's `.onetoc2`.
+ * Returns the resolved graph (each object space's current revision, root objects by role, every object
+ * by ExtendedGUID); what they MEAN is read in `oneNoteModel.ts`. Not read: FSSHTTPB packaging (typed
+ * error), encrypted spaces (`encrypted: true`), CRCs and reference counts (bounds checks still catch damage).
  */
 
 import { OneNoteError } from './oneNoteCab';
@@ -218,7 +198,7 @@ const FRAGMENT_MAGIC_HI = 0xa4567ab1;
 const FRAGMENT_FOOTER_LO = 0x8233ba4b;
 const FRAGMENT_FOOTER_HI = 0x8bc215c3;
 
-/** Per-store bounds far above a real file (`tests/oneNoteStore.test.ts`). */
+/** Per-store bounds far above a real file. */
 const FRAGMENT_LIMIT = 1_000_000;
 const NODE_LIMIT = 20_000_000;
 const GID_LIMIT = 1_000_000;

@@ -1,13 +1,10 @@
 import { bytesToHex, deriveSigningKey, phraseToSeed } from '@notes/shared';
 
 /**
- * Public keys of phrases that are printed in public: the demo's own phrase
- * and the BIP-39 test vectors that wallet docs and developer tools publish.
- * Anyone can type one of these, so an account under it would be readable by
- * everyone. The server refuses the same list (packages/supabase/functions/
- * _shared/refusedPubkeys.ts), which also covers older clients; this copy only lets sign-in say why before any
- * network call. tests/refusedPhrases.test.ts derives both lists from the
- * phrases and fails when they drift.
+ * Public keys of phrases printed in public (the demo's and the BIP-39 test
+ * vectors): anyone can type one, so an account under it is readable by all.
+ * The server refuses the same list (_shared/refusedPubkeys.ts); this copy lets
+ * sign-in say why early.
  */
 export const REFUSED_PUBKEYS: ReadonlySet<string> = new Set([
   'd17e432722fd2da0334dc89e653f70726cf4b948b8d31619490ab86075a31a85',

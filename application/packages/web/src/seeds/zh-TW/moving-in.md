@@ -3,7 +3,7 @@ id: 9110
 title: 搬家
 ---
 
-![夜裡一條安靜的街。只有一家店亮著燈，門邊掛著一盞紙燈籠。](/onboarding/moving-in.webp)
+![夜裡一條安靜的街。只有一家店亮著燈，門邊掛著一盞紙燈籠。](/onboarding/moving-in.webp){width=100 cover=50}
 
 你可以搬四種東西過來：筆記、日誌紀錄、書籤和密碼。
 

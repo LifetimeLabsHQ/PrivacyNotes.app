@@ -16,7 +16,6 @@
  * address and ends on a public one is kept). A linked page gets 20 seconds
  * and is read up to 5 MB (`fetchLinkedPage`). A public name is not looked up:
  * the extension has no lookup to ask.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
  */
 import { isPrivateHost } from '@notes/clipper';
 

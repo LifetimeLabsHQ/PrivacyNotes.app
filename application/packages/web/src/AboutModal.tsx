@@ -17,7 +17,7 @@ import { FOLLOW_LINKS, GITHUB_ISSUES } from './followLinks';
 import { HelpChip } from './HelpChip';
 import { usesOfficialServer } from './hosts';
 import { LinksList } from './LinksList';
-import { RateOutro, useRateLinks } from './rateLinks';
+import { RateOutro, TellAFriend, useRateLinks } from './rateLinks';
 import { siteHref } from './siteLinks';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
 import { Button, Callout, CopyButton, FeedbackButton, Modal, ProgressBar, StatusLine } from './ui';
@@ -356,13 +356,14 @@ function AboutTab() {
   );
 }
 
-/** The review platforms, sharing one list with the Rate modal. */
+/** The share block and the review platforms, shared with the Rate modal. */
 function RatingTab() {
   const { t } = useTranslation('landing');
   const links = useRateLinks();
   return (
     <div>
       <p className={`${SETTINGS_HELP} mb-3`}>{t('rate.intro')}</p>
+      <TellAFriend />
       <LinksList links={links} grid />
       <p className="mt-3 pt-3 border-t border-divider text-small leading-relaxed text-pn-muted">
         <RateOutro />

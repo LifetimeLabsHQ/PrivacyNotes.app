@@ -13,31 +13,13 @@ import { executeDuressWipe } from './duressWipe';
 import { Button, ButtonRow, Callout, Divider, GateCard, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
- * Inline gate for protected notes. Renders in the editor pane when
- * the selected note is gated. Unlock bubbles up via `onUnlock` so the
- * parent can refresh the shared session timer and all other protected
- * notes become accessible.
- *
- * Handles three modes automatically:
- *
- *   1. **Biometric** - device has biometric enrolled; prompt fingerprint/face.
- *      The PIN screen is one tap away, and so is the way back.
- *   2. **Verify** - a PIN is set; user enters it to unlock.
- *   3. **Bootstrap** - no PIN or biometric. Inline "Set a PIN" prompt.
- *
- * The verify screens draw the field of the secret the account holds, a PIN or
- * a passcode, from the cached hash (`pinIsPasscode`). The bootstrap stays four
- * digits: a passcode is set only in the PIN tab.
- * Spec: docs/internal/plans/app-lock-passcode.md (section 4.4)
- *
- * A fourth screen sits behind all of them: the recovery phrase, for a PIN
- * nobody remembers. Without it a forgotten PIN shuts these notes forever,
- * because the hash is synced and every screen that changes it asks for the
- * old one. Spec: docs/internal/specs/pin-recovery.md
- */
-/**
- * A whole protected section behind the gate: the same checks, worded for a
- * section instead of one item. Spec: docs/internal/specs/section-lock.md (section 7)
+ * Gate for protected notes: biometric, verify (PIN or passcode, by
+ * `pinIsPasscode`) or bootstrap (four digits only).
+ * A forgotten PIN falls back to the phrase: every screen that changes the
+ * synced hash asks for the
+ * old one.
+ * With `section`, the same checks worded for a whole protected
+ * section instead of one item.
  */
 type GateProps = {
   /** The account's phrase, so a forgotten PIN has a way out. */

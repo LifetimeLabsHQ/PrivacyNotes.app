@@ -14,7 +14,7 @@ type FolderActions = ReturnType<typeof useFolderActions>;
 /**
  * Moving folders and items between active spaces, and the space menu state
  * the sidebar draws. Spaces filter the lists only; nothing here touches sync
- * or export. Spec: docs/internal/specs/spaces.md
+ * or export.
  */
 export function useSpaceMoves({
   t,
@@ -77,13 +77,15 @@ export function useSpaceMoves({
     spaceToastTimer.current = window.setTimeout(() => setSpaceToast(null), 5000);
   };
 
-  /** Move one or more items into another space via its FolderPicker. When a
-   *  non-Personal space has no folder yet, creates one named after it atomically
-   *  and moves the items straight in. */
+  /** Move one or more items into another space via its FolderPicker. A
+   *  non-Personal space has no Unfiled row, so with one folder there is no
+   *  choice to ask for: the items go straight in. With none, a folder named
+   *  after the space is created atomically first. */
   const spaceMoveLabel = (to: SpaceId) => spaceMoveText(t, spaceName(to));
   const moveItemsToSpace = (ids: string[], to: SpaceId) => {
-    if (to !== 'personal' && foldersIn(folders, spaceOfFolder, to).length === 0) {
-      const id = handleCreateFolder(spaceName(to), null, to);
+    const inSpace = to === 'personal' ? null : foldersIn(folders, spaceOfFolder, to);
+    if (inSpace && inSpace.length <= 1) {
+      const id = inSpace[0]?.id ?? handleCreateFolder(spaceName(to), null, to);
       if (!id) return;
       void handleMoveNotesToFolder(ids, id);
       flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(to) }));

@@ -38,18 +38,9 @@ function roundPhotoEstimate(n: number): number {
 }
 
 /**
- * Images settings pane: the two switches every image door obeys, the
- * compression preset that unfolds while Space saver is on, plus the ceiling
- * a contact photo keeps on top of them.
- *
- * All settings are synced, so a choice made on one device holds on every
- * device. The rows say what the code does, numbers included: the ceilings
- * and the JPEG quality are read from imageProcessing.ts so the copy cannot
- * drift from the constant it describes. The switches apply to new images
- * only, which the footer states, because a user who turns the space saver on
- * to free space frees nothing.
- *
- * Spec: docs/internal/specs/image-quality-handoff.md (section 9)
+ * The ceilings and JPEG quality in the copy are read from imageProcessing.ts
+ * so the copy cannot drift. The footer says the switches apply to new images
+ * only, because a user who turns the space saver on to free space frees nothing.
  */
 export function ImagesSheet({
   spaceSaver,
@@ -78,8 +69,7 @@ export function ImagesSheet({
         {/* Boolean rows: the whole row is the label, the switch sits beside
             it at every width. Space saver and its Compression sub-row share
             one wrapper so the divided list draws no rule between them
-            (ui-patterns.md section 185).
-            Spec: docs/internal/design/ui-patterns.md section 36 */}
+            (ui-patterns.md section 185). */}
         <div className="divide-y divide-divider">
           <div>
             <Switch

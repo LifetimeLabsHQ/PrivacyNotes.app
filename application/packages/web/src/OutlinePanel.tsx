@@ -66,14 +66,9 @@ const hasOutlineTarget = (node: PMNode) =>
 
 /**
  * The rows the panel shows once some branches are folded. A heading folds the
- * rows after it up to the next heading at its level or higher. Heading depths
- * are normalized against the distinct heading levels present in the document
- * (so a note with only H2s or H3s starts flush at depth 1 instead of wasting
- * empty indent columns). A callout is content of the section above it: it
- * hides with that section, never ends one, and never folds anything itself, so
- * its row indents one step under the heading above it. `shownAs` maps a hidden
- * row to the folded heading that stands in for it, so the scroll-spy still
- * marks a row.
+ * rows after it up to the next heading at its level or higher. A callout hides
+ * with its section and never folds. `shownAs` maps a hidden row to the folded
+ * heading standing in for it, so the scroll-spy still marks a row.
  */
 export function foldOutline(items: OutlineItem[], folded: ReadonlySet<number>) {
   const rows: { item: OutlineItem; hasKids: boolean; depth: number }[] = [];
@@ -134,17 +129,9 @@ type Props = {
 
 /**
  * Document outline. A twin of the FindBar: it lives in the same zero-height
- * sticky slot pinned top-right of the note body, and the parent (Editor)
- * keeps it mutually exclusive with find. Collapsed it is a single toggle
- * button; open it is a Card panel listing the note's headings. Clicking a
- * heading scrolls it into view; a scroll-spy marks the section you're in.
- * A heading or callout row carries a link icon with two copies:
- * `[[Note#Heading]]`, the note-link that opens this note at that heading or
- * callout, and the shortcut that opens it from other apps. It shows on
- * hover and on the active row, and on every row of a touch screen, which
- * has no hover.
- *
- * Renders nothing when the note has no headings - there is nothing to outline.
+ * sticky slot top-right of the note body, exclusive with find. A heading or
+ * callout row carries a link icon with two copies: the `[[Note#Heading]]`
+ * note-link, and the shortcut that opens it from other apps.
  */
 export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
   const { t } = useTranslation('editor');
@@ -387,7 +374,6 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
                     }
                     // Two links to the same heading: the note-link for inside
                     // the notes, the shortcut for other apps.
-                    // Spec: docs/internal/specs/note-shortcuts.md (4)
                     const r = e.currentTarget.getBoundingClientRect();
                     const rtl = document.documentElement.dir === 'rtl';
                     linkMenu.open(

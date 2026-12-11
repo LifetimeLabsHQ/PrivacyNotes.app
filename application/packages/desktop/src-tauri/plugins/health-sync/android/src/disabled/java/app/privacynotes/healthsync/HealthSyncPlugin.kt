@@ -10,7 +10,6 @@ import app.tauri.plugin.Plugin
 /**
  * Disabled stub compiled when PN_ENABLE_HEALTH_SYNC != 1.
  * Pulls zero Health Connect SDK classes or manifest permissions.
- * Spec: docs/internal/plans/health-sync.md (section 5.1)
  */
 @TauriPlugin
 class HealthSyncPlugin(activity: Activity) : Plugin(activity) {

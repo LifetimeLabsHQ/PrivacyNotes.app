@@ -39,7 +39,7 @@ import { textMatcher } from './textMatch';
 /**
  * Inline SVG Japan flag for the Japan category chip.
  * Never use the U+1F1EF U+1F1F5 emoji pair: Windows draws letters "JP" and
- * color emoji fonts historically triggered WebKitGTK crashes on Linux (#387, #863).
+ * color emoji fonts historically triggered WebKitGTK crashes on Linux.
  */
 function JapanFlag() {
   return (

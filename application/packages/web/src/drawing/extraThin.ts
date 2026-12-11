@@ -1,16 +1,7 @@
 /**
- * Adds an "Extra thin" (0.5) stroke width option to Excalidraw's Stroke width
- * row, right before Thin (1). Excalidraw 0.18.1 renders only Thin (1), Bold (2)
- * and Extra bold (4) in its panel, while its renderer and `.excalidraw` scene
- * format accept any positive `strokeWidth` directly (`strokeWidth * 4.25` for
- * freedraw, `strokeWidth` for shapes).
- *
- * Mounted on the canvas host via a MutationObserver (like `linkPopup.ts`), so
- * both the wide panel and the phone bottom sheet get the button whenever
- * Excalidraw mounts the Stroke width fieldset, without patching the package.
- * `tests/excalidrawContract.test.ts` pins the `strokeWidth-thin` anchor and
- * `stroke-width` group this relies on.
- * Spec: docs/internal/specs/drawing.md (section 0)
+ * Adds an "Extra thin" (0.5) option before Thin in Excalidraw 0.18.1's Stroke
+ * width row (which shows only Thin, Bold, Extra bold; any positive width works),
+ * via a MutationObserver.
  */
 
 const ATTR = 'data-pn-extra-thin';

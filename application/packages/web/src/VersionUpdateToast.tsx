@@ -14,16 +14,10 @@ const RELOAD_FLUSH_MAX_MS = 2_000;
 const RELOAD_FLUSH_POLL_MS = 50;
 
 /**
- * Bottom-right toast that appears when the server is running a newer
- * version than the currently loaded client. Slides up on first detection
- * and on every re-detection after dismiss. The Update button flushes any open
- * editors (including Markdown folder files that have no flush stash) and
- * reloads the page; the dismiss × hides the toast until the next poll
- * re-detects the mismatch, so a long-running session can't permanently
- * silence updates.
- *
- * Skipped in Tauri builds - desktop apps bundle their own version and
- * shouldn't compare against the web deployment.
+ * Bottom-right toast for when the server runs a newer version than this
+ * client. Update flushes open editors (including Markdown folder files,
+ * which have no flush stash) and reloads; dismiss hides it until the next
+ * poll re-detects the mismatch. Skipped in Tauri: the app bundles its own.
  */
 export function VersionUpdateToast() {
   const { t } = useTranslation('common');

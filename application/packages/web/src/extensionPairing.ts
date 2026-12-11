@@ -12,8 +12,6 @@
  * own for the connection, and the hash of the account's ML-KEM public key:
  * the connection then seals signed, quantum-safe rows. Its sender key is in
  * the synced settings before the code shows, for every kind of code.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.2);
- * docs/internal/plans/inbox-signed-hybrid.md (sections 4.4 and 5.1)
  */
 import { bytesToBase64, phraseToSeed, type SupabaseClient } from '@notes/shared';
 import {
@@ -38,8 +36,7 @@ export interface PairingInput {
   contentKey: Uint8Array;
   clips: boolean;
   logins: boolean;
-  /** A code for the command line `privacynotes`: clips only, never logins.
-   *  Spec: docs/internal/plans/agent-cli.md (section 3.2) */
+  /** A code for the command line `privacynotes`: clips only, never logins. */
   client?: 'cli';
   readKeys: () => ExtensionKeys;
   saveKeys: (update: (keys: ExtensionKeys) => ExtensionKeys) => void;
@@ -53,7 +50,7 @@ export interface PairingInput {
  * Make version 2 codes. Off until the app release floor is at the release
  * that reads signed rows (an older app drops the sender entries and leaves
  * signed rows waiting), and the extension and command line releases that
- * read a `pnx2` code are live. Spec: docs/internal/plans/inbox-signed-hybrid.md (section 9, step 4)
+ * read a `pnx2` code are live.
  */
 export const PAIRING_CODE_SIGNED = false;
 

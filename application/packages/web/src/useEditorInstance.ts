@@ -1,8 +1,6 @@
 // The TipTap instance of a note editor: the one `useEditor` call of `Editor.tsx`, whole. It holds
 // the extensions in their order, the load half of the Markdown sandwich (`content`), the DOM
 // event handlers (`beforeinput`, Tab) and the first keyboard layer (`handleKeyDown`).
-// Read docs/internal/refactor-editor.md ("Do not touch without a plan") before changing the
-// order of the extensions, the `content` line or a handler.
 import type { RefObject } from 'react';
 import type { CommandPaletteContextValue } from './commandPalette';
 import { useEditor, type Editor as TipTapEditor, type JSONContent } from '@tiptap/react';
@@ -20,7 +18,8 @@ import { Color } from '@tiptap/extension-color';
 import { FontSize } from '@tiptap/extension-text-style/font-size';
 import { FontFamily } from '@tiptap/extension-text-style/font-family';
 import { Fragment } from '@tiptap/pm/model';
-import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
+import type { MarkdownStorage } from 'tiptap-markdown';
+import { MarkdownByBlock } from './markdownByBlock';
 import { invisibleCharacterBuilders, LazyInvisibleCharacters } from './editorInvisibles';
 import { FaviconChips } from './editorFavicons';
 import { BlockDirection } from './editorDirection';
@@ -116,6 +115,12 @@ declare module '@tiptap/core' {
   }
 }
 
+// The last keydown the editor saw, read by the beforeinput insertParagraph
+// handler to tell a duplicate of an already-handled Enter from a real one.
+// One editor has focus at a time, so module scope is enough.
+let lastKeydown: KeyboardEvent | null = null;
+const ENTER_ECHO_MS = 500;
+
 /**
  * Builds the editor on first render and returns it. Every argument is the value `EditorInner`
  * holds under the same name; the refs are read when a handler or an extension option runs.
@@ -188,10 +193,13 @@ export function useEditorInstance({
   onFocusChange: EditorProps['onFocusChange'];
 }) {
   // VITE_PERF span over editor creation - the markdown parse happens
-  // synchronously inside the first useEditor render (#150); later renders
+  // synchronously inside the first useEditor render; later renders
   // reuse the instance and the span reads ~0.
   const endEditorCreate = perfSpan('editorCreate');
   const editor = useEditor({
+    // TipTap's base CSS lives in editor-unlayered.css without the rules that
+    // restyled the whole note on every node or cell selection.
+    injectCSS: false,
     extensions: [
       StarterKit.configure({
         // Disable StarterKit's codeBlock - we register CodeBlockWithCopy
@@ -200,16 +208,11 @@ export function useEditorInstance({
         // Inline code copies on a modifier click (editorCodeCopy); the hint
         // says so on hover.
         code: { HTMLAttributes: { title: inlineCodeHint() } },
-        // TipTap 3's StarterKit absorbed extensions we already ship our own
-        // way. Disable the overlaps so nothing registers twice:
-        // - link: our Link.extend below carries the favicon renderHTML and
-        //   the non-inclusive mark behavior.
-        // - underline: registered standalone right after this block.
-        // - trailingNode: our TrailingParagraph implements the same idea
-        //   tuned to our media blocks; two trailing-node extensions fight.
-        // - listKeymap: new list Backspace/Delete behavior in v3; keep the
-        //   v2-equivalent behavior our custom Tab handling was built around,
-        //   revisit deliberately if wanted.
+        // TipTap 3's StarterKit absorbed extensions we ship our own way; disable
+        // them so nothing registers twice: link (our Link.extend carries the
+        // favicon renderHTML and non-inclusive mark), underline (standalone below),
+        // trailingNode (our TrailingParagraph is tuned to media blocks; two fight),
+        // listKeymap (keeps the v2 behavior our custom Tab handling relies on).
         link: false,
         underline: false,
         trailingNode: false,
@@ -235,7 +238,6 @@ export function useEditorInstance({
         // the gap cursor had in dark and sepia - invisible against the surface
         // it is drawn on. Match the gap cursor's treatment: accent-colored and
         // thick enough to read as a real insertion point.
-        // Spec: docs/internal/design-decisions.md (Drop cursor visibility)
         dropcursor: { color: 'rgb(var(--pn-accent))', width: 2 },
       }),
       ParagraphWithMarkdown,
@@ -282,14 +284,11 @@ export function useEditorInstance({
         },
         addStorage() { return { ...this.parent?.(), markdown: LINK_MARKDOWN }; },
       }).configure({
-        // Who opens a clicked link is decided in one place, and it is not
-        // here: `LinkModifierOpen` reads the pointer, the modifier and
-        // whether the note is being edited, then hands the URL to
-        // `openExternal`. This option cannot make any of those
-        // distinctions - it is fixed when the editor is built, and it
-        // opens through window.open, which Android's WebView turns into an
-        // in-place navigation that replaces the app with the web page
-        // (#241) while WKWebView merely swallows the call.
+        // Who opens a clicked link is decided in `LinkModifierOpen`, which reads
+        // the pointer, the modifier and edit state, then calls `openExternal`.
+        // This option is fixed at build time and opens through window.open, which
+        // Android's WebView turns into an in-place navigation that replaces the
+        // app with the web page (WKWebView merely swallows the call).
         openOnClick: false,
         autolink: true,
         linkOnPaste: true,
@@ -321,7 +320,7 @@ export function useEditorInstance({
         onOpenReminder: (anchor, taskPos) => openTaskReminderRef.current(anchor, taskPos),
         onOpenPriority: (anchor, taskPos) => openTaskPriorityRef.current(anchor, taskPos),
       }),
-      // Enter on an empty item that holds a sub-list ends the list (#709).
+      // Enter on an empty item that holds a sub-list ends the list.
       EmptyListItemEnter,
       TaskListInputRule,
       TypedSymbols.configure({ enabled: () => typedSymbolsRef.current }),
@@ -335,19 +334,10 @@ export function useEditorInstance({
       TableRow,
       TableCell,
       TableHeader,
-      // ALWAYS registered, including when `hideEncryptedMedia` is set. It is
-      // tempting to drop these two for the Markdown pillar so no event route
-      // can reach the encrypted blob stores, and it silently destroys files:
-      // `EncryptedImage` is the only thing that defines the `image` NODE TYPE,
-      // so without it `![](path.png)` has nothing to parse into, every image in
-      // the document is dropped on load, and the next keystroke writes the file
-      // back to disk with its images gone. `hideEncryptedMedia` therefore stays
-      // what its name says - a toolbar affordance - and the plaintext boundary
-      // is held where it can be held without breaking the document model: the
-      // Markdown pane's own paste and drop capture handlers.
-      // Spec: docs/internal/specs/markdown-folder.md (section 5, isolation)
+      // ALWAYS registered, even with `hideEncryptedMedia`: `EncryptedImage` alone
+      // defines the `image` NODE TYPE, so without it every image is dropped on
+      // load and the next keystroke saves the file without them.
       // The paste guard on the upload itself rides on the same flag:
-      // docs/internal/specs/paste-pictures.md (section 3.3)
       EncryptedImage.configure({ plaintextOnly: !!hideEncryptedMedia, getNoteTitle: () => noteTitleRef.current, onEditLink: askForLink }),
       EncryptedAttachment.configure({
         onRename: (name: string) => {
@@ -446,33 +436,31 @@ export function useEditorInstance({
       // attribute suffix instead (`![](src){width=50 align=center}`), which is
       // why `image` belongs here rather than getting its own command.
       TextAlignOurLeft.configure({ types: ['heading', 'paragraph', 'image'] }),
-      // Proofreading overlay: pilcrows, space dots, line-break arrows. Purely
-      // decorations - it never touches the document. `visible` is seeded from
-      // the persisted preference; the footer toggle drives it after mount.
-      // `builders` is the stock list with our space builder swapped in, so a
-      // space dot inside a link stops splitting the <a> - see editorInvisibles.
-      // The Lazy variant defers ALL decoration work until the toggle is on -
-      // upstream built the whole-document set at creation even while hidden,
-      // which was ~600 ms of every huge-note open (#150). injectCSS is dead
-      // in the lazy plugin; the base rules are vendored in index.css.
+      // Proofreading overlay, decorations only. `visible` is seeded from the
+      // persisted preference; the footer toggle drives it after mount. `builders`
+      // swaps in our space builder so a dot inside a link stops splitting the <a>
+      // (editorInvisibles). The Lazy variant defers all decoration work until the
+      // toggle is on (upstream built the whole set at creation: ~600 ms of a huge
+      // note's open). injectCSS is dead in it; the base rules are in index.css.
       LazyInvisibleCharacters.configure({ visible: invisibles, builders: invisibleCharacterBuilders(), injectCSS: false }),
       // Website icons on links. Decorations only, and only for icons that
       // actually downloaded - see editorFavicons.
       FaviconChips,
       // A list, quote, callout or the footnotes read the way their own text
-      // does, so the bullets, numbers and checkboxes sit on that side (#725).
+      // does, so the bullets, numbers and checkboxes sit on that side.
       // Decorations only - see editorDirection.
       BlockDirection,
       // One draw of the note on mount instead of two - see editorNodeViewMount.
       NodeViewMount,
-      Markdown.configure({
+      // Saves a big note in linear time - see markdownByBlock.
+      MarkdownByBlock.configure({
         html: true,
         breaks: true,
         transformPastedText: true,
         transformCopiedText: true,
       }),
     ],
-    // A cached parsed doc skips the markdown parse entirely (#150) - the
+    // A cached parsed doc skips the markdown parse entirely - the
     // JSON was produced from THIS exact body string by a previous mount,
     // so the two forms are interchangeable. The markdown branch keeps the
     // load half of the round-trip sandwich (collapseMediaGaps +
@@ -488,7 +476,7 @@ export function useEditorInstance({
     editable: !readOnly,
     editorProps: {
       // Keep two lines of breathing room below the caret when typing near the
-      // bottom of a long note (paired with the editor's bottom padding, #1125).
+      // bottom of a long note (paired with the editor's bottom padding).
       scrollThreshold: { top: 0, right: 0, bottom: 56, left: 0 },
       scrollMargin: { top: 5, right: 5, bottom: 56, left: 5 },
       attributes: {
@@ -500,22 +488,19 @@ export function useEditorInstance({
         // is broken.
         ...(isMobile ? { tabindex: '-1' } : {}),
         ...(placeholder ? { 'data-custom-placeholder': 'true' } : {}),
-        // spellcheck is inherited, so one attribute on the contenteditable
-        // root covers headings, tables, callouts, code blocks and task items
-        // alike. Emitted ONLY in the off case: with spell check on we leave
-        // the engine's own default alone, so an Android WebView that ships
-        // it off is never switched on by someone who just installed an
-        // update. Spec: docs/internal/design-decisions.md (Spell check is the
-        // engine's, not ours)
+        // spellcheck is inherited, so one attribute on the root covers every
+        // block type. Emitted ONLY in the off case: with spell check on we leave
+        // the engine's own default alone, so an Android WebView that ships it off
+        // is never switched on by someone who just installed an
+        // update.
         ...(spellcheck ? {} : { spellcheck: 'false' }),
       },
-      // Copying to another app: lines of unformatted text as typed, and
-      // anything else as the note's markdown, with its line breaks written as
-      // two trailing spaces instead of a backslash and only the escapes its
-      // text needs (editorClipboard.ts). tiptap-markdown
-      // supplies this prop too, and editorProps is consulted before any
-      // plugin, so this wins; an empty string falls back to its version, which
-      // is what the first paint before the editor lands would get.
+      // Copying to another app: lines of unformatted text as typed, anything else
+      // as the note's markdown, line breaks as two trailing spaces (not a
+      // backslash) and only the escapes its text needs (editorClipboard.ts).
+      // tiptap-markdown supplies this prop too; editorProps is consulted before
+      // any plugin, so this wins. An empty string falls back to its version,
+      // which is what the first paint before the editor lands would get.
       clipboardTextSerializer: (slice) => {
         // `serializer` and `parser` are real but missing from tiptap-markdown's published
         // types, which declare getMarkdown() alone - and getMarkdown() is no
@@ -541,59 +526,41 @@ export function useEditorInstance({
       // Sort the pictures of pasted HTML: ours stay, the ones whose bytes the
       // device holds become pending pictures, the rest go, so no broken image
       // node is ever made. A Markdown folder note stores none of them.
-      // Spec: GitHub #67, docs/internal/specs/paste-pictures.md (section 3.2)
       transformPastedHTML: (html) => sanitizePastedHtml(html, { store: !hideEncryptedMedia, report: true }),
       // Long-press-to-paste shouldn't drag the keyboard up with it: the user
-      // is reaching for the Cut/Copy/Paste bubble, not for the keys, and an
-      // accidental long press shouldn't cost them the screen either. The
+      // is reaching for the Cut/Copy/Paste bubble, not for the keys. The
       // selection handles and the bubble are unaffected by inputmode.
-      // Fix: GitHub #223 (avoid opening keyboard for a long press)
       handleDOMEvents: {
-        // Gboard's clipboard panel does not paste - it commits the whole clip
-        // through the IME as ordinary typed text. No paste event fires, so
-        // none of the paste handling above runs: not transformPastedHTML, and
-        // not tiptap-markdown's text parser. The browser then applies the
-        // newlines literally, and the blank line between two paragraphs
-        // becomes a real empty paragraph, which the note stores as `&nbsp;`
-        // (see ParagraphWithMarkdown). That is the extra blank line in #204,
-        // and why the same clip is clean through long-press > Paste and dirty
-        // through the keyboard's clipboard chip.
-        //
-        // `beforeinput` is the only place the clip is still whole: it carries
-        // the entire string, newlines intact, while the `input` events that
-        // follow are already split into per-line insertions. Handing it to
-        // pasteText() puts it back on the paste path, where the markdown
-        // parser reads `\n\n` as one paragraph break instead of two splits -
-        // so a clip whose paragraphs are separated by a blank line lands as
-        // paragraphs, the same way that clip does through long-press > Paste.
-        // Ordinary typing carries no newline and never reaches the second
-        // line of this handler.
-        //
-        // The two gestures still disagree on a SINGLE newline, and not in
-        // this handler's favour to fix: a real paste of "a\nb" currently
-        // joins the lines into "ab" (the newline is swallowed on the paste
-        // path), while this lands them as two paragraphs. Two paragraphs is
-        // the better answer of the two, so it stays; the swallowing is a
-        // separate, older defect and belongs in its own change.
-        // Fix: GitHub #204 (extra blank line pasting from the keyboard clipboard)
+        // Gboard's clipboard panel commits the clip through the IME as typed text:
+        // no paste event, so the paste handling above never runs and the blank line
+        // between paragraphs becomes a real empty paragraph (`&nbsp;`, see
+        // ParagraphWithMarkdown). `beforeinput` still carries the whole string, so
+        // pasteText() puts it back on the paste path, where `\n\n` is one break.
+        // A lone newline lands as two paragraphs here but joins in a real paste; kept.
         beforeinput: (view, event) => {
           const input = event as InputEvent;
           if (!view.editable) return false;
-          // On WebKit/WebKitGTK, ProseMirror treats the 500 ms after every
-          // compositionend as Safari's Japanese confirm-Enter and ignores
-          // keydown Enter. For Korean IMEs (which fire compositionend on every
-          // syllable), pressing Enter to continue a nested checklist skips
-          // splitListItem/EmptyListItemEnter and lets WebKit split the custom
-          // taskItem DOM natively. Real Enter still fires beforeinput
-          // `insertParagraph` (confirm-Enter does not), so route it back
-          // through ProseMirror's Enter keymaps before WebKit mutates the DOM.
-          // Skip soft-keyboard devices where iOS/Android own native Enter.
-          // Fix: GitHub #1102
+          // On WebKit/WebKitGTK, ProseMirror ignores keydown Enter for 500 ms after
+          // every compositionend (Safari's Japanese confirm-Enter). Korean IMEs fire
+          // compositionend per syllable, so Enter in a nested checklist skips
+          // splitListItem/EmptyListItemEnter and WebKit splits the taskItem DOM
+          // natively. Real Enter still fires beforeinput `insertParagraph`; route it
+          // back through ProseMirror's Enter keymaps. Skip soft-keyboard devices.
           if (
             input.inputType === 'insertParagraph' &&
             !isSoftKeyboardDevice() &&
             !isImeComposing(view, input)
           ) {
+            // Dictation, assistive input, some IMEs and CDP can fire insertParagraph
+            // after a keydown Enter a keymap already handled and prevented. Running
+            // Enter again would split the item and lift the new empty one out of the
+            // list, so the duplicate is swallowed. The WebKit case above is untouched:
+            // there ProseMirror ignores the keydown and never prevents it.
+            const kd = lastKeydown;
+            if (kd?.key === 'Enter' && kd.defaultPrevented && input.timeStamp - kd.timeStamp < ENTER_ECHO_MS) {
+              input.preventDefault();
+              return true;
+            }
             readDomSelection(view);
             if (inListItem(view.state)) {
               const enter = Object.assign(new Event('keydown', { bubbles: true, cancelable: true }), {
@@ -608,15 +575,12 @@ export function useEditorInstance({
             return false;
           }
           if (input.inputType !== 'insertText' || !input.data?.includes('\n')) return false;
-          // Drop the blank lines the selection happened to start and end on.
-          // They are an artifact of how the text was picked up, not content
-          // anyone asked for, and on this path a blank line is a real empty
-          // paragraph (#101) - so a clip ending in one newline too many adds
-          // an `&nbsp;` line under the paste. The paste menu never showed it
-          // because the browser hands that gesture text/html as well, where
-          // boundary whitespace is discarded before we ever see it. Only
-          // whole blank lines go: indentation on the first real line is
-          // content and survives.
+          // Drop the blank lines the selection started and ended on: an artifact of
+          // how the text was picked up, and on this path a blank line is a real empty
+          // paragraph, so one newline too many adds an `&nbsp;` line. The paste menu
+          // never showed it: the browser hands text/html there, where boundary
+          // whitespace is discarded. Only whole blank lines go; indentation on the
+          // first real line is content and survives.
           const clip = input.data
             .replace(/^(?:[ \t]*\r?\n)+/, '')
             .replace(/(?:\r?\n[ \t]*)+$/, '');
@@ -625,19 +589,19 @@ export function useEditorInstance({
           return view.pasteText(clip);
         },
         // Tab inside the editor body must NEVER escape focus to the next form
-        // field (iOS Safari form-chaining stuck-zoom regression v0.28.1, and
-        // WebKit/WebKitGTK's 500 ms post-compositionend keydown skip jumping
-        // focus onto the task checkbox input, #1102). Running in
-        // handleDOMEvents puts Tab ahead of ProseMirror's Safari composition
-        // window while still refusing to mutate the doc mid-composition.
+        // field (iOS Safari form-chaining stuck-zoom; WebKit/WebKitGTK's 500 ms
+        // post-compositionend keydown skip jumping focus onto the task checkbox).
+        // Running in handleDOMEvents puts Tab ahead of ProseMirror's Safari
+        // composition window while still refusing to mutate the doc mid-composition.
         keydown: (view, event) => {
+          lastKeydown = event;
           if (!view.editable || event.key !== 'Tab') return false;
           event.preventDefault();
           if (!editor || isImeComposing(view, event)) return true;
           readDomSelection(view);
           // Inside a table, Tab/Shift+Tab moves between cells. Use our own
           // cell-stepper (stepTableCell) instead of prosemirror-tables'
-          // goToNextCell, which gets stuck on image-only cells. See #145.
+          // goToNextCell, which gets stuck on image-only cells.
           if (editor.isActive('table')) {
             stepTableCell(editor, event.shiftKey ? -1 : 1);
             return true;
@@ -668,12 +632,9 @@ export function useEditorInstance({
           editor?.chain().focus().toggleTaskList().run();
           return true;
         }
-        // Cmd/Ctrl+Shift+K asks for a link. It was plain ⌘K until
-        // 2026-08-21; ⌘K now focuses search everywhere (the modern search
-        // convention won over the link convention), so link took the
-        // shifted variant. Plain ⌘K must NOT be handled here - returning
-        // false lets it bubble to the window search listener. Works with
-        // or without a selection; LinkSheet handles all three states.
+        // Cmd/Ctrl+Shift+K asks for a link; plain ⌘K focuses search everywhere, so it
+        // must NOT be handled here: returning false lets it bubble to the window
+        // search listener. Works with or without a selection; LinkSheet handles all three states.
         if (matchesKey(event, APP_KEYS.insertLink)) {
           event.preventDefault();
           askForLink();

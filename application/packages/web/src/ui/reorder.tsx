@@ -6,30 +6,15 @@ import { SIDEBAR_DROP_INSIDE } from '../sidebarUI';
 import { pushEscapeHandler } from '../useEscapeToClose';
 
 /**
- * Drag to reorder: one engine and one look for every list a person arranges
- * (the folder tree, the sidebar rows, the toolbar board, the tab strip), so
- * they all feel the same. GitHub #621.
- *
- * Pointer events, not HTML5 drag: they work with a finger, they fire no
- * dragleave on child elements, and Firefox exposes no data mid-drag. A list
- * whose rows must also take something from outside (a note dropped on a tab)
- * keeps an HTML5 drop target for that alone.
- *
- * The engine owns what every list got wrong once: a threshold before a press
- * becomes a drag, pointer capture only from then on (an earlier capture eats
- * the click on a control in the row), the move and release listened for on
- * the window (a release outside the list still ends the drag), Escape and
- * pointercancel abort and never drop, a move with no button held ends a drag
- * that lost its release, the edge auto-scroll, no text selection, and a
- * re-render only when the target changes. The site says only where a point
- * lands (`resolve`) and what a drop does (`onDrop`).
- * Spec: docs/internal/design/patterns/151-160.md (section 158)
+ * One drag-to-reorder engine. Pointer events, not HTML5 drag: they work with a
+ * finger, fire no dragleave on children, and Firefox exposes no data mid-drag.
+ * Capture starts after the threshold: an earlier capture eats a control's click.
  */
 
 /** Pointer travel before a press is a drag, not a shaky click. */
 const THRESHOLD_PX = 8;
 /** Hold duration on a touch grip before a press becomes a drag, so fast thumb
- *  swipes over the grip still scroll the list natively (#1175). */
+ *  swipes over the grip still scroll the list natively. */
 export const TOUCH_HOLD_MS = 250;
 /** How near a scroll edge the drag pulls the list, and how fast. */
 const AUTOSCROLL_EDGE_PX = 36;
@@ -61,7 +46,7 @@ export interface PointerReorderOptions<T> {
   /**
    * Milliseconds a finger must hold still on a grip before dragging starts.
    * When > 0, touch grips use `touch-action: pan-y` so a fast vertical thumb
-   * swipe scrolls the list natively instead of grabbing the row (#1175).
+   * swipe scrolls the list natively instead of grabbing the row.
    * Mouse and pen stay instant.
    */
   touchHoldMs?: number;
@@ -226,7 +211,7 @@ export function usePointerReorder<T>({ resolve, targetKey, onDrop, onMove, enabl
       if (!d.active) {
         if (Math.hypot(d.x - d.startX, d.y - d.startY) <= THRESHOLD_PX) return;
         // Moved before the touch hold elapsed: the user is scrolling, not
-        // reordering, so cancel the hold and let native scroll continue (#1175).
+        // reordering, so cancel the hold and let native scroll continue.
         if (d.holding) return finish(false);
         activate(d);
         return;
@@ -261,7 +246,7 @@ export function usePointerReorder<T>({ resolve, targetKey, onDrop, onMove, enabl
     if (watchTouchHold) {
       window.addEventListener('touchmove', touchMove, { passive: false });
       // Capture phase runs before React's root listener so a long-press on a
-      // grip never bubbles into the row's own onContextMenu sheet (#1175).
+      // grip never bubbles into the row's own onContextMenu sheet.
       window.addEventListener('contextmenu', contextMenu, { capture: true });
     }
     detach.current = () => {
@@ -450,17 +435,10 @@ export function DropLine({ edge, inset = 0 }: { edge: 'top' | 'bottom' | 'start'
 }
 
 /**
- * The canonical drag handle for every reorderable surface in the app:
- * - `variant="card"` (default): the Home-screen floating pill straddling the
- *   top-center border of a `relative group/drag` card (`DotsSix`). Hidden on
- *   desktop until hover/focus so cards stay quiet at rest; always shown on
- *   touch (`pn-card-grip` also opts out of pull-to-sync).
- * - `variant="row"`: a compact hover-revealed pill at the start of a
- *   `group/drag` list or table row (`DotsSixVertical`).
- *
- * Pair with `usePointerReorder`'s `pressProps(id, { grip: true })` and a
- * click `ContextMenu` (Move up / Move down) for keyboard and touch. Never draw
- * a raw `<DotsSix>` / `<DotsSixVertical>` grip by hand (enforced by ui-lint).
+ * The canonical drag handle: `card` is a floating pill on a `relative
+ * group/drag` card (`pn-card-grip` opts out of pull-to-sync), `row` one in a
+ * list row. Pair with `pressProps(id, { grip: true })` and a ContextMenu for
+ * touch and keyboard. Never hand-draw a `<DotsSix>` grip (enforced by ui-lint).
  */
 type DragGripBaseProps = {
   /** `card`: floating top-center pill on a bordered card; `row`: compact inline pill in a list/table row. */

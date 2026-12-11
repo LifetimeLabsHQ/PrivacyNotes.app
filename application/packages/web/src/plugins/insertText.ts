@@ -7,11 +7,9 @@ export type TextTarget = {
 };
 
 /**
- * A plugin's text into the note, as plain paragraphs right after the node at
- * `pos` (the picture or the file chip it came from), one paragraph per line.
- * Plain text nodes, never parsed as HTML or Markdown: the text came from a
- * picture or a recording, not from the person.
- * Spec: docs/internal/plans/plugins.md (sections 6.4 and 6.6)
+ * A plugin's text into the note, one plain paragraph per line right after the
+ * node at `pos` (the picture or file chip it came from). Plain text nodes, never
+ * parsed as HTML or Markdown: it came from a picture or recording, not the person.
  */
 export function insertTextAfter(editor: TextTarget, pos: number, text: string): void {
   const node = editor.state.doc.nodeAt(pos);

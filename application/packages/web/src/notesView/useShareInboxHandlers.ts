@@ -1,7 +1,7 @@
 import { normalizeTag, listNotes, updateNoteFrom, createNote, updateNote, getNote } from '../notesRepo';
-import { toLocalIso, journalTitle, estimateBlobBytes } from '../notesViewUtils';
+import { toLocalIso, estimateBlobBytes } from '../notesViewUtils';
+import { newJournalTitle } from '../newItem';
 import { checkInEntry } from '../checkIn';
-import { activeLocale } from '../languages';
 import { useShareInbox, type ShareOrg } from '../useShareInbox';
 import { hasLiveSignIn, isLivePhrase } from '../liveSignIn';
 import { duplicateBookmarkId, buildLinkKeyMap, buildLinkBody, updateLinkBody } from '../linkBody';
@@ -113,7 +113,7 @@ export function useShareInboxHandlers(args: {
     }
     const date = new Date(`${today}T12:00:00`);
     const created = await createNote(
-      journalTitle(date, userSettings.journalTitleFormat, userSettings.journalTitleSuffix, activeLocale(), userSettings.journalTitlePattern),
+      newJournalTitle(date, userSettings),
       clean,
       tags,
       false,
@@ -128,7 +128,7 @@ export function useShareInboxHandlers(args: {
     return created.id;
   };
 
-  // What other apps shared into the phone app through the share sheet (#357, #870, #967).
+  // What other apps shared into the phone app through the share sheet.
   useShareInbox((stillLive) => {
     const canWrite = () => stillLive() && hasLiveSignIn() && isLivePhrase(auth.phrase);
     return {
@@ -291,7 +291,7 @@ export function useShareInboxHandlers(args: {
           if ('uuid' in out) {
             reserved += estimateBlobBytes(out.bytes);
             handled.push(source);
-            const alt = out.name.replace(/[\[\]\r\n]/g, '');
+            const alt = out.name.replace(/[[\]\r\n]/g, '');
             imageLines.push(`![${alt}](${IMAGE_REF_PREFIX}${out.uuid})`);
           } else if (out.refused) {
             handled.push(source);
@@ -349,7 +349,7 @@ export function useShareInboxHandlers(args: {
           if ('uuid' in out) {
             reserved += estimateBlobBytes(out.bytes);
             handled.push(source);
-            const alt = out.name.replace(/[\[\]\r\n]/g, '');
+            const alt = out.name.replace(/[[\]\r\n]/g, '');
             imageLines.push(`![${alt}](${IMAGE_REF_PREFIX}${out.uuid})`);
           } else if (out.refused) {
             handled.push(source);

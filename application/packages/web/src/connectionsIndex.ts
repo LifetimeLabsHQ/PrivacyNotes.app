@@ -2,20 +2,9 @@ import { noteLinkEntries, noteLinkKey, noteLinkTargets, parseNoteLinkTarget } fr
 import { extractAttachmentIds } from './mediaRefs';
 
 /**
- * Which items link to which, read from the note bodies on this device: the
- * data behind the Connections panel (backlinks).
- *
- * A link counts only when a click on it would open one item. That is the
- * resolution `navigateToNoteByTitle` runs (whole title first, then the key),
- * so a title two notes share links to neither of them here, as a click
- * offers a choice instead of following it.
- *
- * Sources are the notes whose body is markdown, and the items whose form has a
- * notes field (a contact, a login): `textOf` hands over the text to read, the
- * body or that field. Any item can be a target. A
- * PIN-protected source is never listed, only counted, so the panel says how
- * many it left out without naming them.
- * Spec: docs/internal/issues/0351.md (Spec)
+ * Which items link to which, read from note bodies on this device (the
+ * Connections panel). A link counts only when a click would open one item, so
+ * a title two notes share links to neither. A PIN-protected source is only counted.
  */
 
 type Item = { id: string; title: string; body: string; pinProtected?: number };
@@ -153,14 +142,9 @@ export function buildLinkIndex<T extends Item>(
 export type FileUse = { ids: string[]; hidden: number; templateIds?: string[] };
 
 /**
- * Which notes use each file item (#852): the items that hold one of its files
- * (a file chip, or a picture placed from Files, both `pn:file/<uuid>`) and the
- * items that note-link to it. Files shows the first one on the file's row,
- * and the file's Connections panel lists them all. A file item with no use is
- * an unused file. A PIN-protected item is only counted, as in the backlinks,
- * so a file it uses is still in use. Templates referencing a file keep it out
- * of Unused via `templateIds` without adding template rows to backlinks.
- * Spec: docs/internal/issues/0852.md, docs/internal/specs/templates.md (section 2.4)
+ * Which items use each file item: holders of its `pn:file/<uuid>` and note-links
+ * to it. PIN-protected users are only counted. Templates referencing a file
+ * keep it out of Unused via `templateIds`, with no backlink rows.
  */
 export function buildFileUses<T extends Item & { type?: string }>(
   items: readonly T[],

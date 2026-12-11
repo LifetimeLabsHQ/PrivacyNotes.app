@@ -89,7 +89,7 @@
     "event": "กิจกรรม"
   },
   "vaultFilter": {
-    "label": "กรองตู้นิรภัยตามประเภท",
+    "label": "กรองรายการในตู้นิรภัยตามประเภท",
     "all": "ทั้งหมด",
     "logins": "ล็อกอิน",
     "passkeys": "พาสคีย์",
@@ -97,7 +97,10 @@
     "personas": "ตัวตนสมมติ",
     "identities": "ตัวตน",
     "keys": "คีย์",
-    "wifi": "เครือข่าย Wi-Fi"
+    "wifi": "เครือข่าย Wi-Fi",
+    "weak": "รหัสผ่านที่อ่อน",
+    "leaked": "รหัสผ่านที่รั่วไหล",
+    "reused": "รหัสผ่านที่ใช้ซ้ำ"
   },
   "journal": {
     "newEntry": "บันทึกประจำวันใหม่"
@@ -121,7 +124,8 @@
     "placeholderVault": "ค้นหาในตู้นิรภัย…",
     "placeholderNotes": "ค้นหาโน้ต…",
     "placeholderEvents": "ค้นหากิจกรรม…",
-    "placeholderDrawings": "ค้นหาผืนผ้าใบ…"
+    "placeholderDrawings": "ค้นหาผืนผ้าใบ…",
+    "resultCount_other": "{{formatted}} ผลลัพธ์"
   },
   "selection": {
     "countOf": "เลือกแล้ว {{selected}} จาก {{total}}",
@@ -522,6 +526,7 @@
     "statAvgSpeed": "ความเร็วเฉลี่ย",
     "statMax": "สูงสุด {{value}}",
     "statAscentDescent": "ขึ้น / ลง",
+    "statHeartRate": "อัตราการเต้นหัวใจ",
     "statPower": "กำลัง",
     "statPowerCadence": "กำลัง · รอบขา",
     "statCadence": "รอบขา",

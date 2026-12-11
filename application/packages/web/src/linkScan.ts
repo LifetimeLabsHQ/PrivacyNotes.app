@@ -1,16 +1,8 @@
 /**
- * Markdown links and pictures found in one forward pass.
- *
- * Every pattern here opens on `[` (or `![`) and has fields that each end at
- * their first stop character: the text at the first `]`, the target at the
- * first `)`. So a link opening at a bracket has one possible shape. A regex
- * finds it by reading from every bracket to the stop, and a long run of
- * brackets with no stop cost quadratic time, cubic for a lazy pattern
- * (external report, 2026-10-24, bug report 23.1). `nextStop` remembers the
- * stop it found, so the text between two stops is read once.
- *
- * Each caller names the regex it replaced, and `tests/linkScan.test.ts`
- * compares the two on random strings.
+ * Markdown links and pictures in one forward pass. Each field ends at its
+ * first stop (`]`, `)`), so a regex re-reads from every bracket: a long run
+ * with no stop costs quadratic time, cubic when lazy. `nextStop` remembers the
+ * stop. A test compares each caller to its old regex.
  */
 
 /**

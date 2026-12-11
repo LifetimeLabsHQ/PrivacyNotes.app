@@ -21,7 +21,7 @@ import type { CustomHabitDef } from './habitList';
 type TrackerSetup = Pick<TrackerSettings, 'activeBuiltins' | 'habits' | 'archivedMedications' | 'weightUnit' | 'waterUnit' | 'caffeineUnit' | 'bloodGlucoseUnit'>;
 
 /** The settings a full backup carries beside the items (`buildFullBackupZip`
- *  in export.ts). tests/backupSettingsInventory.test.ts holds every settings
+ *  in export.ts). A test holds every settings
  *  key to this list or to a written reason for staying out. */
 export interface CarriedSettings {
   itemStyles?: ItemStyles;
@@ -78,8 +78,7 @@ export function carriedSettings(s: UserSettings): CarriedSettings {
 /** The settings a backup holds, as text: the folders and `carriedSettings`.
  *  The automatic backup hashes it for "no changes", so a write to any other
  *  setting (a dismissed hint, a milestone, this counter's `settingsRev`), or
- *  a restore that changes nothing, does not make the next run write a file.
- *  Spec: docs/internal/plans/auto-backup.md (section 6, No changes) */
+ *  a restore that changes nothing, does not make the next run write a file. */
 export function backupSettingsKey(s: UserSettings): string {
   return JSON.stringify({ folders: s.folders, ...carriedSettings(s) });
 }
@@ -91,10 +90,9 @@ export type BackupSettingName = 'calendarFeeds' | 'dashboard' | 'itemStyles' | '
 
 /**
  * The settings a backup file brings, in the order the restore preview names
- * them: each carried group that holds something a restore can take. A file is
- * read as the restore reads it (the same validators), so a deleted calendar
- * or a stock Home layout is not named, and the tracker setup only when it is
- * not the setup of a new account.
+ * them: each carried group holding something a restore can take. Read with
+ * the restore's own validators, so a deleted calendar or stock Home layout is
+ * not named, nor the tracker setup unless it differs from a new account's.
  */
 export function backupSettingsNames(raw: RawCarriedSettings): BackupSettingName[] {
   const filled = (v: unknown) => Array.isArray(v) && v.length > 0;
@@ -119,16 +117,10 @@ export function backupSettingsNames(raw: RawCarriedSettings): BackupSettingName[
 }
 
 /**
- * The setup a backup carries, laid over the account's. A restore repairs
- * what is missing and never turns back what the person set since:
- *   - pinned tags and archived medications: the ones the account lacks are added;
- *   - subscribed calendars and the Home layout: merged entry by entry, the
- *     way two devices merge them, so the newer entry wins;
- *   - the trackers that are on, the habit questions and the units: taken
- *     only while the account still has the value of a new account;
- *   - the command line's folder: taken only while the account has none, and
- *     only when that folder came back (the caller passes its final id).
- * Answers only the fields that change.
+ * The setup a backup carries, laid over the account's: a restore repairs what
+ * is missing, never what the person set since. Calendars and the Home layout
+ * merge as two devices do; trackers, habits and units only while the account
+ * has new-account values; the folder only while unset, and if it came back.
  */
 function restoredSetup(
   prev: UserSettings,
@@ -190,13 +182,10 @@ function restoredSetup(
 }
 
 /**
- * The settings a restore of an encrypted text backup leaves: its folders, the
- * looks of folders and tags, the custom themes and the factor names, each
- * merged the way sync merges them. Folders are additive by id, and one this account deleted stays
- * deleted, because its tombstone is final. Looks and themes merge per value:
- * a later change here wins over the backup's, a value deleted since the backup
- * stays deleted, and a deleted folder does not get its look back. Answers
- * `prev` itself when nothing changes, so a second restore writes nothing.
+ * The settings an encrypted text backup restore leaves, merged as sync does.
+ * Folders are additive by id; a deleted one stays deleted (final tombstone).
+ * Looks and themes merge per value: a later change here wins, nothing deleted
+ * since comes back. Answers `prev` itself when nothing changes: no rewrite.
  */
 export function settingsAfterRestore(
   prev: UserSettings,
@@ -257,12 +246,10 @@ export function settingsAfterRestore(
 }
 
 /**
- * The looks of a full backup zip, with each folder look moved to the id the
- * restore gave its folder. The zip rebuilds its folders from the paths its
- * notes carry, so a folder comes back under a new id, or under its saved one
- * when that folder is still live; `savedToFinal` maps one to the other. A
- * look whose folder did not come back is dropped; tag and note looks keep
- * their keys (tags by name, notes by the id the restore keeps).
+ * The looks of a full backup zip, each folder look moved to the id the restore
+ * gave its folder (`savedToFinal` maps saved to final). The zip rebuilds
+ * folders from note paths, so one gets a new id, or its saved one if still
+ * live. A look whose folder is gone is dropped; tag and note looks keep keys.
  */
 export function remapFolderLooks(raw: unknown, savedToFinal: ReadonlyMap<string, string>): unknown {
   if (!raw || typeof raw !== 'object') return raw;

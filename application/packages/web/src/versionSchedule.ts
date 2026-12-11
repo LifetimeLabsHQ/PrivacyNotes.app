@@ -1,19 +1,7 @@
 /**
- * When an edit makes a note history version. A version is always the note
- * as it stood BEFORE the edit, so it holds a finished state, never a word
- * typed halfway, and the text an edit removes is what the history keeps.
- *
- * Three moments take one:
- * - the first edit of a session, a session being edits less than
- *   SESSION_IDLE_MS apart;
- * - an edit CHECKPOINT_MS after the session's last version, so a long
- *   writing session keeps points along the way;
- * - an edit that removes most of the text, at most once per LOSS_GAP_MS,
- *   because "I deleted it by mistake" is what history is for.
- *
- * The end of a session needs no version: it is the note itself, and the
- * next session's first edit records it.
- * Spec: docs/contrib/supabase.md (Note history: when a version is made)
+ * A history version is the note as it stood BEFORE an edit, so it keeps the text
+ * the edit removes. Taken on a session's first edit (edits < SESSION_IDLE_MS apart),
+ * CHECKPOINT_MS after the last, and on an edit removing most of the text (once per LOSS_GAP_MS).
  */
 
 export const SESSION_IDLE_MS = 5 * 60_000;

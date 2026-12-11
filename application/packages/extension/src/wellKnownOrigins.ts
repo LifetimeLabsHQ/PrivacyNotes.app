@@ -1,11 +1,7 @@
 /**
  * The origins a site's `/.well-known/webauthn` file lets use its passkeys
- * (W3C WebAuthn Level 3, Related Origin Requests). One parser for the passkey
- * door, which honors the file at sign-in, and for the shared-login list
- * update (`scripts/shared-logins.mjs`), which reads the same files to learn
- * which sites share one account. It has no relative import, so Node loads
- * this file as it is, with its types stripped.
- * Spec: docs/contrib/passkeys.md (section 5.4)
+ * (WebAuthn Level 3, Related Origin Requests). Shared by the passkey door and
+ * `scripts/shared-logins.mjs`; Node loads this file as is, so no relative import.
  */
 import { getDomain, parse } from 'tldts';
 

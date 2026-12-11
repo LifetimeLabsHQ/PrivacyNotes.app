@@ -32,12 +32,9 @@ class ReadDaysArgs {
 }
 
 /**
- * Enabled Android Health Connect plugin (compiled when PN_ENABLE_HEALTH_SYNC=1).
- *
- * Keeps all Health Connect / java.time types isolated in `@RequiresApi(28) HealthConnectBridge`
- * so Android 7.0-8.1 (API 24-27) devices cleanly return `unsupported-device` without
- * verifier failures. Reached from Rust (`src/health_sync.rs`) only.
- * Spec: docs/internal/plans/health-sync.md (section 5.4)
+ * Health Connect plugin, compiled when PN_ENABLE_HEALTH_SYNC=1. Health Connect and
+ * java.time types stay in `@RequiresApi(28) HealthConnectBridge` so API 24-27 devices
+ * return `unsupported-device` without verifier failures. Reached from Rust (`src/health_sync.rs`) only.
  */
 @TauriPlugin
 class HealthSyncPlugin(private val activity: Activity) : Plugin(activity) {

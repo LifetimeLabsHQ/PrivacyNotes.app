@@ -28,11 +28,9 @@ export function useTrackerFocusList(args: {
   const { notes, userSettings } = settingsBag;
   const { inScope, hideCheckIns, checkInIds } = scopeBag;
   /**
-   * The focus engine (`trackerFocus.ts`), loaded on demand like Statistics:
-   * the tracker in focus in Journals, and the trackers the Calendar shows.
-   * Built on the same notes, lock predicate and settings as Statistics, so
-   * a value's tone matches the page beside it.
-   * Spec: docs/internal/specs/tracker-focus-771.md (section 3)
+   * The focus engine (`trackerFocus.ts`), loaded on demand like Statistics: the tracker in
+   * focus in Journals, and the trackers the Calendar shows. Same notes, lock predicate and
+   * settings as Statistics, so a value's tone matches the page beside it.
    */
   const focusWanted = (view === 'journal' && trackerFocus !== null) || view === 'calendar';
   const [focusModule, setFocusModule] = useState<typeof import('../trackerFocus') | null>(null);
@@ -58,7 +56,7 @@ export function useTrackerFocusList(args: {
   }, [focusModule, focusWanted, notes, gatedIdsKey, userSettings.trackerSettings, userSettings.medications, userSettings.factors, t]);
   /** The focus the Journals list applies: only once the engine knows the tracker. */
   const listFocus: TrackerFocus | null = view === 'journal' && trackerFocus && focusEngine?.byId(trackerFocus.id) ? trackerFocus : null;
-  /** The focus as the Journals list draws it. Spec: docs/internal/specs/tracker-focus-771.md (section 4) */
+  /** The focus as the Journals list draws it. */
   const listTrackerFocus = useMemo((): ListTrackerFocus | null => {
     if (!listFocus || !focusEngine || !focusModule) return null;
     const d = focusEngine.byId(listFocus.id);

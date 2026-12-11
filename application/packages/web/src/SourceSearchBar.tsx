@@ -31,9 +31,8 @@ type Props = {
 /**
  * The find and replace bars of the Markdown source view: the same two bars as
  * FindBar and ReplaceBar, in the same slot and with the same strings, over the
- * raw text instead of the rich editor's document. Find is one row, replace
- * adds the match-case toggle and the replacement row. The parent gates
- * replace on Pro and on an editable note before this mounts.
+ * raw text instead of the rich editor's document. The parent gates replace on
+ * Pro and on an editable note before this mounts.
  */
 export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, onReplaceOne, onReplaceAll, onSwap, swapPro = false, onClose }: Props) {
   const { t } = useTranslation('editor');

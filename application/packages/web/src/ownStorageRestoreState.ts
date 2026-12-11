@@ -1,20 +1,8 @@
 /**
- * The record that ties a restore's mark to the local database the mark
- * vouches for (ownStorageRestore.ts; docs/contrib/own-storage.md, 8.2 S6).
- *
- * A restore sets a mark in localStorage before its first write, and from
- * then on everything local is the restore's until its vault has opened. The
- * mark alone can outlive that: a sign-in in another tab wipes the database
- * and leaves localStorage's mark, and a start much later would take the mark
- * for a restore left half done and wipe an account's kept notes. So the
- * restore writes the mark's random token here too, into the database itself,
- * and every wipe of the database takes this record with it (`notesRepo.ts`,
- * `clearLocalDatabase`, a forced sign-out's included). A mark whose token is
- * not in the database it finds vouches for nothing.
- *
- * Imports only `./db`, with no top-level side effect, and is imported
- * statically behind the literal `import.meta.env.DEV`, so a release build
- * drops every byte of it (decision 8).
+ * The record that ties a restore's mark to the database it vouches for
+ * A mark alone can outlive its database:
+ * a sign-in in another tab wipes it, and a later start would wipe kept notes.
+ * So the token is stored here too, and every wipe takes it.
  */
 import { db } from './db';
 

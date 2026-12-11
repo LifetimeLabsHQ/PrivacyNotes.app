@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">การกรอกอัตโนมัติของ PrivacyNotes</string>
     <string name="pn_af_config_body">จัดการกรอกอัตโนมัติบนโทรศัพท์ ไบโอเมตริก และคำแนะนำบนแป้นพิมพ์ใน PrivacyNotes &gt; การตั้งค่า &gt; กรอกอัตโนมัติบนโทรศัพท์</string>
     <string name="pn_af_biometric_prompt_reason">ปลดล็อก PrivacyNotes เพื่อกรอกข้อมูลรับรองของคุณ</string>
+    <string name="pn_af_cxp_export_account_sub">ล็อกอินและพาสคีย์ที่บันทึกไว้</string>
+    <string name="pn_af_cxp_export_title">ส่งออกไปยัง {{app}} หรือไม่?</string>
+    <string name="pn_af_cxp_export_body">ปลดล็อก PrivacyNotes เพื่อส่งล็อกอินและพาสคีย์ที่บันทึกไว้ของคุณไปยัง {{app}} ({{packageName}})</string>
+    <string name="pn_af_cxp_export_action">ปลดล็อกและส่งออก</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN ไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง</string>
     <string name="pn_af_wrong_passcode_remaining_one">รหัสล็อกไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง</string>
     <string name="pn_af_title">PrivacyNotes</string>

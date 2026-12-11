@@ -7,10 +7,9 @@ import type { View } from './views';
 
 /**
  * One state over an item, in the editor's notice row: its icon and name in the
- * muted tone, then the one action that undoes it. Read-only, Archived and
- * Unlocked all draw through this, so the three look and act alike (#723).
- * Every action carries a short tip, opened start-aligned below it, so the
- * three tips land the same way. The caller sets the spacing.
+ * muted tone, then the one action that undoes it, with a short tip below.
+ * Read-only, Archived and Unlocked all draw through this. The caller sets the
+ * spacing.
  */
 function StateHint({ icon, label, action, onAction, tip, className = '' }: {
   icon: ReactNode;
@@ -40,13 +39,9 @@ function StateHint({ icon, label, action, onAction, tip, className = '' }: {
 export type NoteState = 'readOnly' | 'archived' | 'unlocked';
 
 /**
- * The states the editor names over an item, in the order the row draws them:
- * Read-only (#706), Archived (#712), Unlocked (#723). None in the Trash.
- * Unlocked reads the `pinProtected` flag for display only: an item the PIN
- * gate guards shows the gate instead of a body, and the gate's own check
- * (`isNoteLocked`, `ProtectedNoteGate`) is not here. `deviceReadOnly` is this
- * device's "Open notes read-only" (#824): the same hint, over a note that is
- * not read-only itself.
+ * The states the editor names over an item, in row order; none in the Trash.
+ * Unlocked reads `pinProtected` for display only: the gate's own check is
+ * `isNoteLocked`. `deviceReadOnly` is this device's "Open notes read-only".
  */
 export function noteStates(note: Pick<LocalNote, 'locked' | 'archived' | 'pinProtected'>, view: View, deviceReadOnly = false): NoteState[] {
   if (view === 'trash') return [];
@@ -60,18 +55,16 @@ export function noteStates(note: Pick<LocalNote, 'locked' | 'archived' | 'pinPro
 /**
  * Where the row sits: `block` over a form item or a drawing, one hint under
  * another; `source` over the markdown source view, with Read-only pinned
- * under the tag row (#830); `editor` in the rich editor's notice row, beside
- * its corner pills.
+ * under the tag row; `editor` in the rich editor's notice row, beside its
+ * corner pills.
  */
 export type NoteStatePlace = 'block' | 'source' | 'editor';
 
 /**
  * The hints of `noteStates`, drawn alike in every body branch of the editor
- * pane. Turn off runs the menu switch's own Pro check, Unarchive is the
- * menu's action, and Lock shuts this open protected item before the timer
- * does. Each action has a short tip. Draws nothing when no state applies.
- * `deviceReadOnly` says Read-only comes from this device's setting (#824), so
- * Turn off edits the note for now and its tip says so.
+ * pane. Turn off runs the menu switch's own Pro check; Lock shuts this open
+ * protected item before the timer does. With `deviceReadOnly`, Turn off
+ * edits the note for now and its tip says so.
  */
 export function NoteStateRow({ states, place, deviceReadOnly = false, onTurnOff, onUnarchive, onLock }: {
   states: readonly NoteState[];

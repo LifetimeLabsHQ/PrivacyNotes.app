@@ -26,11 +26,9 @@ import { checkAppleSpeech, modelLanguageName, pluginEntry, RUNTIME_FILES, TRANSL
 import type { UpgradeTrigger } from '../UpgradeModal';
 
 /**
- * Settings > Plugins: the intro, the storage strip, then the plugins on this
- * device and the ones to add, each as a card (ui-patterns, "Plugin card").
- * Every plugin is Pro; a free account sees the Pro mark and the upgrade
- * button on each card, and kept files stay (D23).
- * Spec: docs/internal/plans/plugins.md (section 5)
+ * Settings > Plugins: the intro, the storage strip, then the plugins on this device
+ * and the ones to add, each a card (ui-patterns, "Plugin card"). Every plugin is Pro:
+ * a free account sees the Pro mark and upgrade button, and kept files stay.
  */
 
 /** The public pages of the engines a card names. Brand names, the same in every language. */
@@ -298,7 +296,8 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
 
   const upgrade = (trigger: UpgradeTrigger) => () => onUpgrade(trigger);
 
-  const smart = (
+  const smartRows = meaning.status === 'on' && unlocked;
+  const smartCard = (
     <PluginCard
       key="smart"
       setting="plugins.smartConnections"
@@ -323,7 +322,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
       onToggle={(on) => (on ? void turnMeaningOn() : turnMeaningOff())}
       onUpgrade={upgrade('smartConnections')}
     >
-      {meaning.status === 'on' && unlocked && (
+      {smartRows && (
         <div className="@sm:ps-11 flex flex-col divide-y divide-divider">
           <Switch
             setting="plugins.suggestions"
@@ -348,6 +347,13 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
         </div>
       )}
     </PluginCard>
+  );
+  // Suggestions and Find duplicates live inside this card once it is on.
+  // Until then a settings search for either lands on the card itself.
+  const smart = smartRows ? smartCard : (
+    <div key="smart" data-setting="plugins.duplicates">
+      <div data-setting="plugins.suggestions">{smartCard}</div>
+    </div>
   );
 
   const simpleCard = (id: SimpleId) => {

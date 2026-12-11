@@ -1,15 +1,7 @@
 /**
- * The vault's engine. The copy waits in extension storage as the apps
- * sealed it, under the key P. P exists only after an unlock: the server
- * checks the proof of the extension's own PIN or passcode, counts a wrong
- * one (the tenth disconnects this browser), and returns its half Ksrv;
- * P = Kext xor Ksrv then lives in session storage, which trusted extension
- * pages alone can read and the browser forgets when it closes. The chosen
- * idle time locks it again.
- *
- * An unlock returns as soon as the server says yes: the rows of the last
- * session show at once, and the delta pull runs behind them.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4)
+ * The vault's engine: the sealed copy waits in extension storage under key P = Kext xor Ksrv.
+ * Ksrv comes only under an unlock's ticket (the unlock, then its pulls); the server counts the PIN or passcode proofs (10 wrong in 30 days
+ * disconnect this browser); P lives in session storage (trusted pages only) until a lock or browser close.
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, bytesToHex, decryptJsonAad } from '@notes/shared';
@@ -27,6 +19,7 @@ import { activeTab } from './tabs';
 import { notSavedEdits, overlayPending, readPending, rekeyPending, writePending, type NotSavedEdit, type PendingSyncState } from './pending';
 import { clearNoMatchHolds, PASSKEY_COUNT_KEY } from './passkeyDoor';
 import { passkeysReleased } from './passkeyRelease';
+import { PASSKEY_TRACE_KEY } from './passkeyWire';
 import { enqueue, flush, queuedIds } from './queue';
 
 /** Session keys owned by post-submit save prompts, wiped deterministically on lock. */
@@ -128,7 +121,7 @@ export async function lockLogins(): Promise<void> {
   if (draft && typeof draft === 'object' && draft.folderId) {
     await browser.storage.session.set({ noteDraft: { ...draft, folderId: null } });
   }
-  const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY];
+  const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, PASSKEY_TRACE_KEY];
   if (isVaultOnlyView(savedView)) drop.push(POPUP_VIEW_KEY);
   await browser.storage.session.remove(drop);
   await browser.alarms.clear(KEEP_ALARM);
@@ -198,11 +191,9 @@ export async function unlock(input: { secret: string } | { proof: Uint8Array }):
 }
 
 /**
- * The browser half the server's half belongs to. The server names a fresh
- * half by `half_id`; when it names the one this browser sent, that half
- * becomes the browser's own. Otherwise the half it holds: the code's, or a
- * fresh one taken before.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4 step 7)
+ * The browser half the server's half belongs to. When the server's `half_id`
+ * names the half this browser sent, that half becomes the browser's own;
+ * otherwise the half it holds (the code's, or a fresh one taken before).
  */
 async function halfFor(connection: Connection, halfId: string | null | undefined): Promise<Uint8Array> {
   if (halfId && connection.kextNext && browserHalfId(base64ToBytes(connection.kextNext)) === halfId) {
@@ -219,14 +210,9 @@ function needsFreshHalf(body: { key_tag: string; account_tag?: string | null }):
 }
 
 /**
- * A browser removed elsewhere made the apps change the logins key. They give
- * this browser no server half under its old half, since the server's halves
- * from before and after would then give the new key to whoever kept the
- * removed browser's key. So this browser makes a fresh half once, keeps it
- * before anything is sent, and sends it sealed to the apps' inbox key (kind
- * `keyhalf`) at each unlock until an app has written its server half. The
- * vault shows nothing meanwhile.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4 step 7)
+ * A removed browser made the apps change the logins key; a server half under the old half
+ * would give the new key to whoever kept that browser's key. So a fresh half is made once and
+ * stored before anything is sent, then sent sealed (`keyhalf`) at each unlock until an app writes its half.
  */
 async function sendFreshHalf(): Promise<void> {
   let connection = await readConnection();
@@ -280,6 +266,7 @@ async function pullNow(): Promise<PullResult> {
   if (!connection || !state) return 'locked';
   let stored = await readRows();
   let rowsChanged = !stored || stored.tag !== state.tag;
+  let anyPasskeyDataChanged = rowsChanged;
   if (!stored || stored.tag !== state.tag) stored = { tag: state.tag, cursor: null, rows: {} };
   let after: { at: string; id: string | null } | null = stored.cursor
     ? { at: new Date(Date.parse(stored.cursor.at) - 60_000).toISOString(), id: null }
@@ -295,9 +282,10 @@ async function pullNow(): Promise<PullResult> {
         return 'disconnected';
       }
       // Only the server's "locked" ends the unlock: the ticket ran out (24
-      // hours with no request, or 7 days) or another unlock replaced it.
+      // hours with no request, or 7 days) or another unlock replaced it. Check
+      // the session ticket first so a stale pull cannot wipe a newer unlock.
       if (answer.error === 'locked') {
-        await lockLogins();
+        if ((await session())?.ticket === state.ticket) await lockLogins();
         return 'locked';
       }
       return 'failed';
@@ -315,6 +303,7 @@ async function pullNow(): Promise<PullResult> {
       await browser.storage.session.set({ [SESSION_KEY]: state });
       stored = { tag: body.key_tag, cursor: null, rows: {} };
       rowsChanged = true;
+      anyPasskeyDataChanged = true;
       after = null;
       continue;
     }
@@ -329,6 +318,7 @@ async function pullNow(): Promise<PullResult> {
         if (!prev || prev.ciphertext !== row.ciphertext || prev.nonce !== row.nonce || prev.at !== row.changed_at) {
           stored.rows[row.id] = { ciphertext: row.ciphertext, nonce: row.nonce, at: row.changed_at };
           rowsChanged = true;
+          anyPasskeyDataChanged = true;
         }
       }
       if (stored.cursor?.at !== row.changed_at || stored.cursor?.id !== row.id) {
@@ -352,7 +342,10 @@ async function pullNow(): Promise<PullResult> {
       await browser.storage.local.set({ [SYNCED_AT_KEY]: answer.serverTime });
     }
     if (!body.more) {
-      if (passkeysReleased()) await countPasskeys();
+      if (passkeysReleased()) {
+        await countPasskeys();
+        if (anyPasskeyDataChanged) void clearNoMatchHolds().catch(() => undefined);
+      }
       return 'ok';
     }
     const last = body.rows[body.rows.length - 1]!;
@@ -448,13 +441,17 @@ const SHORTCUT_KEY = 'shortcutStep';
  *  seconds on the same page, the password. Only a login of the page's own
  *  site counts, as for the fill (`SAME_SITE_TIER`). With none, or two or
  *  more, it opens the popup instead of guessing. */
-export async function copyLoginShortcut(): Promise<void> {
+export async function copyLoginShortcut(openFallback?: (url: string) => void): Promise<void> {
   const tab = await activeTab();
   const url = tab?.url;
   const found = url && (await isUnlocked()) ? await allEntries() : null;
   const matches = found && url ? keyLogins(loginsOf(found.entries), url) : [];
   if (matches.length !== 1) {
-    await browser.action.openPopup?.().catch(() => undefined);
+    if (openFallback) {
+      openFallback(url ?? '');
+    } else {
+      await browser.action.openPopup?.().catch(() => undefined);
+    }
     return;
   }
   const login = matches[0]!;

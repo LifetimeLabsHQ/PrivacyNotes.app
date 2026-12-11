@@ -2,25 +2,11 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-/// The iOS share extension: PrivacyNotes in the system share sheet.
-///
-/// It runs in its own process and cannot reach the app, and it never holds the
-/// vault keys. It presents one unified compact share sheet for web links, text,
-/// photos, and files so the user can pick the destination (Bookmark, Clip page,
-/// Note, Task, Journal, or Files), edit the title/note, and organize with a
-/// Task list, Folder (Pro), or Tags before saving into the app group's inbox.
-/// The app drains the inbox once the user has signed in and cleared the app
-/// lock, encrypting every item like any other.
-///
-/// While App Lock is off, the main app mirrors non-PIN-protected task list
-/// titles, Pro folder names, and tags into `ShareMeta/ShareCatalog.json` under
-/// complete file protection and excluded from backups. When App Lock is on (or
-/// after sign-out), that file is removed and the sheet falls back to Quick Tasks
-/// and Unfiled without disclosing any vault names.
-///
-/// All UI strings come from the web catalogs: `packages/desktop/scripts/sync-version.mjs`
-/// writes them into the `.lproj` folders beside this file.
-/// Spec: docs/internal/specs/share-into-app.md
+/// The iOS share extension. It runs in its own process and never holds the vault keys; the
+/// app encrypts each inbox item once the user has signed in and cleared the app lock.
+/// The app writes non-PIN vault names to `ShareMeta/ShareCatalog.json` only while App Lock is off
+/// and removes it on lock or sign-out, so a locked app's sheet discloses none.
+/// `packages/desktop/scripts/sync-version.mjs` writes the UI strings into the `.lproj` folders.
 final class ShareViewController: UIViewController, UITextFieldDelegate, UITextViewDelegate {
     private static let appGroup = "group.app.privacynotes"
     /// The largest per-file limit the app grants (the storage add-on); the app's
@@ -126,7 +112,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private let stack = UIStackView()
     private var started = false
 
-    // Unified sheet state
     private var composeSheet: UIView?
     private var segmented: UISegmentedControl?
     private var urlPreviewLabel: UILabel?
@@ -217,11 +202,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty }
 
-        // Classify incoming attachments up to the activation limit.
         var urls: [URL] = []
         var texts: [String] = []
         var imageProviders: [(NSItemProvider, UTType)] = []
         var otherFileProviders: [(NSItemProvider, UTType)] = []
+        // `maxFiles` is the activation limit in Info.plist; change both together.
         for provider in providers.prefix(Self.maxFiles + 1) {
             if let url = await Self.webURL(provider) {
                 urls.append(url)
@@ -241,7 +226,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             }
         }
 
-        // Plain text containing only one valid http(s) URL is treated as a web link.
         if urls.isEmpty && imageProviders.isEmpty && otherFileProviders.isEmpty {
             let combined = texts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
             let candidate = combined.isEmpty ? (itemText ?? "") : combined
@@ -256,7 +240,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let lastPick = Self.readLastPick(inboxInfo.group)
         let initialClipPictures = Self.readClipPictures(inboxInfo.group, catalog: loadedCatalog.catalog, catalogDate: loadedCatalog.modified)
 
-        // 1. Single web link (no files).
         if urls.count == 1 && imageProviders.isEmpty && otherFileProviders.isEmpty {
             let url = urls[0]
             let rawTitle = itemText ?? (sharedNote == url.absoluteString ? "" : sharedNote)
@@ -276,7 +259,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             return
         }
 
-        // 2. Text / mail snippet (no URLs, no files).
         if urls.isEmpty && imageProviders.isEmpty && otherFileProviders.isEmpty {
             let body = sharedNote.isEmpty ? (itemText ?? "") : sharedNote
             if !body.isEmpty {
@@ -295,7 +277,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             }
         }
 
-        // 3. Photo-only share (1..maxFiles images, no URLs or non-image files).
         if urls.isEmpty && !imageProviders.isEmpty && otherFileProviders.isEmpty {
             var staged: [StagedFile] = []
             var tooLarge = 0
@@ -327,7 +308,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             return
         }
 
-        // 4. Other files (or mixed photos + documents), no URLs.
         if urls.isEmpty && !otherFileProviders.isEmpty {
             let allFileProviders = imageProviders + otherFileProviders
             var staged: [StagedFile] = []
@@ -409,7 +389,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         dismissTap.cancelsTouchesInView = false
         view.addGestureRecognizer(dismissTap)
 
-        // Header: Cancel (X) | PrivacyNotes | Save
         let cancelBtn = UIButton(type: .system)
         var cancelConfig = UIButton.Configuration.filled()
         cancelConfig.baseBackgroundColor = .secondarySystemFill
@@ -455,14 +434,12 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         headerDivider.backgroundColor = .separator
         headerDivider.translatesAutoresizingMaskIntoConstraints = false
 
-        // Segmented target picker
         let seg = UISegmentedControl(items: availableTargets.map { $0.label })
         seg.selectedSegmentIndex = 0
         seg.addTarget(self, action: #selector(targetChanged), for: .valueChanged)
         seg.translatesAutoresizingMaskIntoConstraints = false
         segmented = seg
 
-        // Editable title + body fields
         let titleInput = UITextField()
         titleInput.placeholder = Self.localized("titlePlaceholder", fallback: "Title (optional)")
         titleInput.font = .preferredFont(forTextStyle: .headline)
@@ -507,7 +484,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             placeholder.trailingAnchor.constraint(lessThanOrEqualTo: noteView.trailingAnchor),
         ])
 
-        // Populate initial content based on payload kind.
         let urlLabel = UILabel()
         urlLabel.font = .preferredFont(forTextStyle: .footnote)
         urlLabel.adjustsFontForContentSizeCategory = true
@@ -587,19 +563,15 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         orgDivider.translatesAutoresizingMaskIntoConstraints = false
         orgDivider.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
 
-        // Save pictures toggle (Clip page mode)
         let picturesRow = buildClipPicturesRow()
         clipPicturesRow = picturesRow
 
-        // Task list pull-down menu button (Task mode)
         let taskBtn = Self.makeMenuButton()
         taskListButton = taskBtn
 
-        // Folder pull-down menu button (Pro accounts when folders are available)
         let fldBtn = Self.makeMenuButton()
         folderButton = fldBtn
 
-        // Tags row: chips scroll view + inline input + optional existing tags menu
         let tagsContainer = buildTagsRow()
         tagsRow = tagsContainer
 
@@ -1404,7 +1376,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         var written = files
         for url in urls {
             let title = itemText ?? (shared == url.absoluteString ? "" : shared)
-            if write(["kind": "url", "url": url.absoluteString, "title": String(title.prefix(maxTextChars))], inbox: inbox) { written += 1 }
+            if write(["kind": "url", "url": url.absoluteString, "title": String(title.prefix(maxShortChars))], inbox: inbox) { written += 1 }
         }
         let note = shared.isEmpty && files == 0 ? (itemText ?? "") : shared
         if urls.isEmpty && !note.isEmpty {

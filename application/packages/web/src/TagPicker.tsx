@@ -52,7 +52,6 @@ export function countSelectedTags<T extends TagBearingNote>(
  * It is the same centred window the folder picker uses, and deliberately
  * so. The two sit next to each other in the note menu and do the same job
  * (search a list, take one, or make a new one), so one shape serves both.
- * Spec: docs/internal/design/ui-patterns.md
  */
 export function TagPicker({
   allTags,

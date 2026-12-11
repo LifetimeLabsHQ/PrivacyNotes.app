@@ -1,13 +1,7 @@
 /**
- * The node views of a Kanban board and its columns. Both are callouts
- * (Callout.tsx draws them through here), so the stored form, copy, paste,
- * export and the importers need nothing of their own. Every edit is a
- * function of kanban.ts, run as one transaction.
- *
- * The board menu holds Color, Icons & logos, Columns (3, 4, Add column) and Remove board;
- * the column menu holds Color, Icons & logos, Move left, Move right and Delete column; a tap on a
- * card's grip opens Move to. Add column is Pro.
- * Spec: docs/internal/issues/0270.md (Spec)
+ * Board and column are callouts (drawn through here by Callout.tsx), so the
+ * stored form, copy, paste, export and importers need nothing of their own.
+ * Every edit is a function of kanban.ts, run as one transaction.
  */
 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';

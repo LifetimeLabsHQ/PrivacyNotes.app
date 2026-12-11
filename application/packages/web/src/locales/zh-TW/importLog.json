@@ -19,6 +19,7 @@
     "tags_other": "已保留 {{count}} 篇筆記上的標籤。",
     "droppedAlign": "編輯器無法對齊的區塊已移除對齊設定，文字保留。",
     "lostPasskeys_other": "略過了 {{count}} 個與登入資訊一起儲存的密碼金鑰。請將它們留在你原本的應用程式中，或在那些網站上新增密碼金鑰。",
+    "passkeysOverLimit_other": "超過單次匯入檢查的 10,000 個上限，略過了 {{count}} 個密碼金鑰。請從第二個檔案匯入其餘的部分。",
     "foldersFromNotebooks_other": "已依你的筆記本重建 {{count}} 個資料夾（{{filed}}）。",
     "parsingJson": "正在解析 JSON…",
     "buildingNotes": "正在建立筆記…",
@@ -205,6 +206,16 @@
     "droppedFolders_other": "有 {{count}} 個資料夾無法建立。其中的筆記已歸入上方最接近的資料夾。",
     "unsupportedFiles_other": "有 {{count}} 個連結的檔案屬於 Markdown 匯入無法帶過來的類型，例如 .txt 檔。其檔名已保留。以 SiYuan .sy.zip 匯出則會把它們一起帶過來。",
     "tooDeep": "部分區塊巢狀層級太深而無法讀取，已略過。"
+  },
+  "cxf": {
+    "notCxf": "這個檔案不是 Credential Exchange 檔案。請在你的密碼管理器中，以 Credential Exchange（CXF）格式匯出 .json 檔案。",
+    "tooLarge": "這個檔案大於 16 MB，超過 Credential Exchange 匯入能讀取的上限。",
+    "truncatedItems_other": "超過單次匯入的 10,000 個上限，略過了 {{count}} 個項目。",
+    "truncatedCollections_other": "{{count}} 個集合的巢狀層級超過 32 層，沒有變成資料夾。",
+    "skippedDuplicatePasskeys_other": "略過了檔案中重複出現的 {{count}} 個密碼金鑰，已匯入它們的第一份。",
+    "skippedUncertifiedApps_other": "略過了 {{count}} 個沒有指定簽署憑證的 Android 應用程式連結，因為無法分辨這些應用程式與其仿冒版本。",
+    "skippedSshKeys_other": "略過了 {{count}} 把 SSH 金鑰，因為它們的私密金鑰格式是這個應用程式無法讀取的。",
+    "unknownTypes_other": "略過了 {{count}} 個這個應用程式不認得的項目類型。"
   },
   "bitwarden": {
     "convertingItems": "正在轉換項目…",

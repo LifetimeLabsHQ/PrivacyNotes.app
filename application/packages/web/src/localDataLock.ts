@@ -3,7 +3,6 @@
  * start wipe of an untrusted device's leftover (untrustedLeftover.ts) never
  * runs under a sign-in in any tab. Imports only the demo check: the sign-in
  * paths (auth.tsx, authOAuth.ts) take it at their first step.
- * Spec: docs/internal/plans/untrusted-device-memory.md (section 2.2)
  */
 import { isDemoMode } from './demo';
 

@@ -193,7 +193,6 @@ interface EditorDocCacheEntry {
  * calls. So demo keeps its snapshots here, in the throwaway demo database,
  * in the same plaintext form the notes themselves are stored in locally.
  * They die with the tab session like everything else in that database.
- * Spec: docs/internal/pro-features.md (note history: Pro-only, 50 versions per note)
  */
 interface DemoNoteVersion {
   id: string;
@@ -203,10 +202,13 @@ interface DemoNoteVersion {
   title: string;
   body: string;
   tags: string[];
-  /** A vault item's extras (login, card, ssh), as noteVersions.ts records them. Unindexed. */
+  /** A vault item's extras, as noteVersions.ts records them. Unindexed. */
   login?: unknown;
   card?: unknown;
   ssh?: unknown;
+  identity?: unknown;
+  wifi?: unknown;
+  persona?: unknown;
   /** A journal entry's tracker values, as noteVersions.ts records them. Unindexed. */
   trackers?: Record<string, unknown>;
 }
@@ -237,16 +239,14 @@ interface QueuedVersion {
   nonce: string;
   queuedAt: string;
   /** The key epoch of the sync key that sealed it, absent at epoch 1: a
-   *  version queued before a phrase change goes out under its own epoch.
-   *  Spec: docs/internal/plans/phrase-change.md (6.3) */
+   *  version queued before a phrase change goes out under its own epoch. */
   key_epoch?: number;
   /** Step 3: client-generated version UUID so retries after a lost reply reuse the same id and nonce. */
   versionId?: string;
 }
 
 /** A quick note the Ninja box saved while the app was locked: sealed to the
- *  inbox public key, so it is never sealed at rest a second time.
- *  Spec: docs/internal/specs/quick-note-694.md (section 5.2) */
+ *  inbox public key, so it is never sealed at rest a second time. */
 interface QueuedQuickNote {
   id: string;
   /** The account whose inbox key sealed it, hex. */
@@ -271,7 +271,6 @@ export const KEY_RING_CACHE_KEY = 'keyRingCache';
  * replayed older ciphertext, so this device keeps what it showed and the
  * note's History window offers it back. The content fields are sealed at
  * rest like a note's; the rest stays plain for the indexes and the purge.
- * Spec: docs/contrib/sync-protocol.md (section 3, replaced copies)
  */
 /**
  * An inbox row of kind `loginedit` this device applied to the Vault: the row
@@ -279,7 +278,6 @@ export const KEY_RING_CACHE_KEY = 'keyRingCache';
  * once: a later pass only settles it, once that login is on the server, so an
  * edit the user made after it is never written over by the same row again.
  * No note text, so the at-rest seal does not cover the table.
- * Spec: docs/contrib/passkeys.md (section 6, Adoption)
  */
 interface AppliedInboxRow {
   id: string;
@@ -334,7 +332,6 @@ export interface MultipartUploadPart {
  * device can test a known file against: the key and the part digests are
  * HMACs under the local data key, the rest is the blob uuid, the server
  * upload id, random per-file salt/noncePrefix, sizes and receipts. Not sealed.
- * Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
  */
 export interface MultipartUploadState {
   /** `k1:` + HMAC of name|size|lastModified|mime under the local data key; `reencrypt:<uuid>` for a rewrite's row. A bare 64-hex key (v0.927.0) is dropped unread. */
@@ -388,8 +385,6 @@ class NotesDb extends Dexie {
     // upgrades read or backfill content and are safe only because they run
     // below 13. A change to sealed
     // content runs after unlock instead, the way the sweep does.
-    // Test: tests/dbUpgradeSealed.test.ts
-    // Spec: docs/internal/specs/local-at-rest.md (section 5.1)
     // v1 - original schema.
     this.version(1).stores({
       notes: 'id, updatedAt, dirty, deleted',
@@ -592,7 +587,6 @@ class NotesDb extends Dexie {
 
     // v14 - the day ledger (dayLedger.ts): counts per local day, never note
     // text, so it is not sealed. New table, nothing to back-fill.
-    // Spec: docs/internal/specs/wellness-statistics.md (section 20)
     this.version(14).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, type, folderId',
       imageCache: 'id, cachedAt',
@@ -609,7 +603,7 @@ class NotesDb extends Dexie {
     // v15 - History versions waiting for the server (noteVersions.ts). The
     // rows are already encrypted with the account key, as the server's are,
     // so the at-rest seal does not cover the table. New table, nothing to
-    // back-fill. Spec: docs/internal/design-decisions.md (offline History versions)
+    // back-fill.
     this.version(15).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, type, folderId',
       imageCache: 'id, cachedAt',
@@ -627,7 +621,6 @@ class NotesDb extends Dexie {
     // v16 - quick notes the Ninja box saved behind the lock screen
     // (quickNoteQueue.ts). Already sealed to the inbox key, so the at-rest
     // seal does not cover the table. New table, nothing to back-fill.
-    // Spec: docs/internal/specs/quick-note-694.md (section 5.2)
     this.version(16).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, type, folderId',
       imageCache: 'id, cachedAt',
@@ -646,7 +639,6 @@ class NotesDb extends Dexie {
     // v17 - the copies a sync pull replaced (replacedCopies.ts). Sealed at rest
     // like the notes (localSeal.ts). New table, nothing to back-fill, so no
     // upgrade reads a sealed row (see the rule above).
-    // Spec: docs/contrib/sync-protocol.md (section 3, replaced copies)
     this.version(17).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, type, folderId',
       imageCache: 'id, cachedAt',
@@ -666,7 +658,6 @@ class NotesDb extends Dexie {
     // v18 - the `loginedit` inbox rows this device applied (extensionSync.ts).
     // Ids and a time, no note text, so not sealed. New table, nothing to
     // back-fill, so no upgrade reads a sealed row.
-    // Spec: docs/contrib/passkeys.md (section 6, Adoption)
     this.version(18).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, type, folderId',
       imageCache: 'id, cachedAt',
@@ -694,7 +685,6 @@ class NotesDb extends Dexie {
     // index back when it opens the database (Dexie moves it to native version
     // 191); it then holds no entry for a row whose type is sealed, and the seal
     // stops moving types in while it is there (`rowTypeSealActive`).
-    // Spec: docs/internal/specs/row-type-seal.md (3.3)
     this.version(19).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, folderId',
       imageCache: 'id, cachedAt',
@@ -716,7 +706,6 @@ class NotesDb extends Dexie {
     // ROW_TYPE_SEALED_IN_PRODUCTION on: opening at v20 removes a `type`
     // index that a bundle older than v19 added back, so the row type seal's
     // gate (`rowTypeSealActive`) opens again. No upgrade function, no key.
-    // Spec: docs/internal/specs/row-type-seal.md (3.3)
     this.version(20).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, folderId',
       imageCache: 'id, cachedAt',
@@ -740,7 +729,6 @@ class NotesDb extends Dexie {
     // v0.927.0, dropped by chunkedUpload.ts); never user filenames or MIME
     // types, so not sealed at rest.
     // New table, no upgrade function, no key needed at boot.
-    // Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
     this.version(21).stores({
       notes: 'id, updatedAt, dirty, deleted, trashed, starred, folderId',
       imageCache: 'id, cachedAt',
@@ -764,20 +752,17 @@ class NotesDb extends Dexie {
     // sealed writes on. Inert in demo mode. The raw escape hatch below
     // skips it for exactly two callers with a legitimate need to see
     // stored bytes: the sweep's scan and its conversions.
-    // Spec: docs/internal/specs/local-at-rest.md (section 3.3)
     if (!raw) this.use(localSealMiddleware());
 
     // The synced body of a text note while it holds an unsynced body edit,
     // for the line merge of a body conflict. Above the seal (level 20), so
     // the base it writes goes into the sealed envelope, never to disk plain.
-    // Spec: docs/contrib/sync-protocol.md
     if (!raw) this.use(syncBaseCaptureMiddleware());
 
     // A journal entry's trackers come out in the shape every reader assumes,
     // whatever an import or an older build stored: one wrong-typed field in
     // one entry otherwise stops the app from starting on every device. Here,
     // after the seal opens the row, so it covers every read and the demo.
-    // Pinned by tests/journalTrackerShape.test.ts.
     if (!raw) {
       // A read of an id with no row hands the hook undefined.
       this.notes.hook('reading', (note: LocalNote | undefined) => {

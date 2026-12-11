@@ -1,9 +1,8 @@
 /**
- * Shared client-side serializer that renders any lazy theme logo React
- * component into a standalone SVG string for rasterization (used by both
- * Settings > System > App icon and Persona `icons` PNG export).
- *
- * Lives off the boot path and keeps `themeIconTile.tsx` DOM-free for SSR.
+ * Renders a lazy theme logo component into a standalone SVG string for
+ * rasterization (Settings > System > App icon and the Persona `icons` PNG
+ * export). Lives off the boot path and keeps `themeIconTile.tsx` DOM-free
+ * for SSR.
  */
 import { createElement, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';

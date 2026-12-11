@@ -1,10 +1,7 @@
-/**
- * A passkey for another website, as a Vault login holds it and the browser
- * extension uses it. The private key and the PRF secret are as sensitive as a
- * password: they live only inside the login's encrypted body and the
- * extension's logins copy, never in search text or a printable view.
- * Spec: docs/contrib/passkeys.md (section 5.1)
- */
+/** A passkey for another website, as a Vault login holds it and the extension
+ *  uses it. The private key and PRF secret are as sensitive as a password: they
+ *  live only in the login's encrypted body and the extension's logins copy,
+ *  never in search text or a printable view. */
 
 import { base64urlToBytesStrict } from './crypto.js';
 
@@ -27,13 +24,12 @@ export interface SitePasskey {
 }
 
 /** Field limits, in characters. A credential id of 1366 characters is 1024
- *  bytes; a user handle of 88 holds WebAuthn's 64 bytes.
- *  Spec: docs/contrib/passkeys.md (section 5.1) */
+ *  bytes; a user handle of 88 holds WebAuthn's 64 bytes. */
 export const SITE_PASSKEY_LIMITS = { credentialId: 1366, userHandle: 88, name: 256, rpId: 253 } as const;
 
 // WebAuthn's own limit: a `user.id` is 1 to 64 bytes.
 const USER_HANDLE_MAX_BYTES = 64;
-/** The length of `prfSecret`. Spec: docs/contrib/passkeys.md (section 5.1, 32 random bytes) */
+/** The length of `prfSecret`. */
 export const SITE_PASSKEY_PRF_SECRET_BYTES = 32;
 
 // The two DER spellings of a P-256 PKCS#8 key (RFC 5208, RFC 5915): with the
@@ -113,11 +109,10 @@ function isRpId(v: unknown): v is string {
 const isName = (v: unknown): v is string => typeof v === 'string' && v.length <= SITE_PASSKEY_LIMITS.name;
 
 /**
- * The shape check of a site passkey from anywhere outside this process (a
- * login body, a copy row, an inbox row): every field present with its type
- * and length, the ids and secrets strict base64url that decode, the key a
- * P-256 PKCS#8 key. Returns a fresh object with the known fields only, or
- * null.
+ * The shape check of a site passkey from outside this process (a login body, a
+ * copy row, an inbox row): every field typed and bounded, ids and secrets
+ * strict base64url, the key a P-256 PKCS#8 key. Returns a fresh object of the
+ * known fields, or null.
  */
 export function parseSitePasskey(x: unknown): SitePasskey | null {
   const r = x as Record<string, unknown> | null;

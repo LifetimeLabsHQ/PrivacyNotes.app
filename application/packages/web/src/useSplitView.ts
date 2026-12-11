@@ -6,17 +6,9 @@ import { useSteppedWidth } from './useElementSize';
 import { useIsPhoneLayout } from './useIsMobile';
 
 /**
- * Split view (the formatted preview beside the Markdown text, GitHub #727)
- * and line numbers, for any pane that shows `MarkdownSourceEditor` and
- * `Editor`: the note editor and the Markdown folder's file pane. One home, so
- * the two panes cannot drift apart.
- *
- * Whether split view is on is this device's choice; the pane's width decides
- * whether it shows, so a narrowed window closes the split and a widened one
- * brings it back. Hiding the Split view item on Settings > Toolbar turns it
- * off, so it never stays on with no button to close it. The phone layout has
- * room for neither.
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2)
+ * Split view and line numbers for every pane showing `MarkdownSourceEditor`
+ * and `Editor`; one home so the panes cannot drift. Hiding the Split view
+ * toolbar item turns it off, so it never stays on with no button to close it.
  */
 export function useSplitView({ pane, markdownShown, showMarkdown }: {
   /** The pane's scroller, measured for the 600 px fit. */

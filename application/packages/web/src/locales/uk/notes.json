@@ -95,7 +95,7 @@
     "event": "Подія"
   },
   "vaultFilter": {
-    "label": "Фільтрувати сейф за типом",
+    "label": "Фільтрувати елементи сейфа за типом",
     "all": "Усі",
     "logins": "Логіни",
     "passkeys": "Ключі доступу",
@@ -103,7 +103,10 @@
     "personas": "Персони",
     "identities": "Особисті дані",
     "keys": "Ключі",
-    "wifi": "Мережі Wi-Fi"
+    "wifi": "Мережі Wi-Fi",
+    "weak": "Слабкі паролі",
+    "leaked": "Скомпрометовані паролі",
+    "reused": "Повторювані паролі"
   },
   "journal": {
     "newEntry": "Новий запис у щоденнику"
@@ -127,7 +130,10 @@
     "placeholderVault": "Пошук у сейфі…",
     "placeholderNotes": "Пошук нотаток…",
     "placeholderEvents": "Пошук подій…",
-    "placeholderDrawings": "Пошук на полотнах…"
+    "placeholderDrawings": "Пошук на полотнах…",
+    "resultCount_one": "{{formatted}} результат",
+    "resultCount_few": "{{formatted}} результати",
+    "resultCount_many": "{{formatted}} результатів"
   },
   "selection": {
     "countOf": "Вибрано {{selected}} з {{total}}",
@@ -593,6 +599,7 @@
     "statAvgSpeed": "Середня швидкість",
     "statMax": "Макс. {{value}}",
     "statAscentDescent": "Набір / спуск",
+    "statHeartRate": "Пульс",
     "statPower": "Потужність",
     "statPowerCadence": "Потужність · Каденс",
     "statCadence": "Каденс",

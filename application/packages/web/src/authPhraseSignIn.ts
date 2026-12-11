@@ -2,8 +2,7 @@
 // screen, the trust choice, and the one write of the phrase at rest that follows it.
 // The function is the provider's own. AuthProvider (auth.tsx) calls buildPhraseSignIn on every
 // render, so it closes over that render. No state, no hook and no client is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import { isValidPhrase, type SupabaseClient } from '@notes/shared';
 import { phraseSignsFor, PhraseReplacedError } from './identity';
 import i18n from './i18n';
@@ -40,16 +39,10 @@ export function buildPhraseSignIn(deps: {
   } = deps;
 
   /**
-   * `freshVault` must be passed explicitly by the caller that knows the
-   * phrase was just generated (Onboarding's create flow). It used to be
-   * inferred here from the ambient `privacynotes.phraseImport` session
-   * marker, which only Onboarding ever sets - so every other caller
-   * (lock-screen unlock, QR sign-in, the domain-move handoff) read the
-   * absent marker as "fresh vault" and re-seeded the onboarding notes
-   * into an established account. The seed ids are deterministic per
-   * pubkey, so that resurrected welcome notes the user had deleted and
-   * overwrote edits they had made to them. The default is false so a
-   * new call site can only ever be too conservative, never destructive.
+   * `freshVault` is passed only by the caller that just generated the phrase
+   * (Onboarding's create flow). A wrong true re-seeds the onboarding notes
+   * into an established account (deterministic ids: deleted notes return,
+   * edits are overwritten), so the default is false.
    */
   async function signInWithPhrase(
     phrase: string,
@@ -59,14 +52,8 @@ export function buildPhraseSignIn(deps: {
     byHand = true,
   ) {
     return withBackendNetworkAllowed(async () => {
-    // The demo authenticates itself from a fixed phrase and holds no server
-    // session, so every server call it could make is guarded at its own site.
-    // This one is guarded here instead, because the demo can reach it: `?demo=1`
-    // runs on the same origin as a real install, an app lock armed there
-    // survives an in-tab refresh, and an unlock that completes before the
-    // demo's own asynchronous authentication lands falls through to the
-    // sign-in path. A successful call would claim the pubkey-owner marker
-    // this origin shares with the real account.
+    // Invariant: the demo never signs in here (a demo app lock unlock can reach it); it would claim
+    // the owner marker this origin shares with the real account.
     if (isDemoMode()) {
       return { ok: false as const, error: 'Sign-in is disabled in the demo.' };
     }
@@ -103,42 +90,23 @@ export function buildPhraseSignIn(deps: {
       // write that happens during sign-in (session row, refresh token)
       // lands in the correct backing store from the first write.
       setTrustedDevice(trust);
-      // Keep a live OAuth session when this phrase belongs to it.
-      //
-      // hydrateFromOAuthSession branch (b) routes a self-custody OAuth
-      // user here to unlock with their phrase. Passing no session made
-      // _authenticateWithPhrase treat them as a phrase-only caller: on
-      // a device whose PUBKEY_OWNER_KEY held a different vault,
-      // wipePrior fires, the `if (!oauthSession)` guard runs
-      // signOut({scope:'local'}) on the very session they just created,
-      // getSession() then finds nothing, and it falls through to
-      // signInAnonymously. The user signed in with Google and landed on
-      // an anonymous session, with their pubkey linked to a fresh
-      // auth.users row - so one pubkey spanned two accounts and
-      // everything keyed on auth_uid (custodial storage, devices,
-      // quotas) pointed at the anonymous one. Backlog #115.
-      //
-      // Deliberately narrow: the session is reused ONLY when its
-      // app_metadata.pubkey already equals the pubkey this phrase
-      // derives, i.e. the phrase provably belongs to the signed-in
-      // account. That is exactly branch (b)'s case. Any other
-      // combination (different vault's phrase typed under someone's
-      // OAuth session, QR handoff, domain move) keeps the old
-      // anonymous path rather than re-pointing a live OAuth account's
-      // app_metadata at a different vault.
+      // Keep a live OAuth session when this phrase belongs to it (branch (b)
+      // of hydrateFromOAuthSession): without it a device that held another
+      // vault signs that session out and falls to signInAnonymously, splitting
+      // one pubkey across two auth users. Reused only when the session's
+      // pubkey is the phrase's, so another vault's phrase never re-points a
+      // live OAuth account at a different vault.
       let oauthSession: { accessToken: string; authUid: string } | undefined;
       // The session reused is a provider login's (not a connected account's
       // phrase session): this is that account signing in, so it signs in as
       // the provider login it is, and its custody stays as the server says.
       // The unlock of a locked custodial device runs here.
-      // Spec: docs/internal/plans/custodial-release-hardening.md (section 3.2)
       let reusesProviderLogin = false;
       try {
         const { data } = await supabase.auth.getSession();
         const session = data.session;
         // The phrase signs for the account this session carries: its own key
         // until a phrase change, the device's record or the server after one.
-        // Spec: docs/internal/plans/phrase-change.md (4.6)
         const claim = session?.access_token ? jwtPayloadPubkey(session.access_token) : null;
         const phraseIsAccount = claim !== null && (await phraseSignsFor(trimmed, claim, true));
         const provider = session?.user?.app_metadata?.provider;
@@ -166,14 +134,13 @@ export function buildPhraseSignIn(deps: {
           reusesProviderLogin = isOAuth;
         }
       } catch {
-        // Offline, unreadable session, whatever: fall back to the
-        // pre-existing behaviour rather than blocking sign-in.
+        // Offline or an unreadable session: take the plain phrase path
+        // rather than block sign-in.
       }
       // A provider login whose session the app lock sealed, and that this
       // phrase does not open: the phrase holds no credential of that login,
       // so a mint would make an anonymous user. It takes the provider path
       // ("OAuth session lost", sign in with the provider again) instead.
-      // Spec: docs/internal/specs/session-under-app-lock.md (section 2.4)
       const sealedProviderLost = !oauthSession && trustAwareStorage.getItem(OAUTH_FLAG_KEY) === '1'
         && trustAwareStorage.getItem(AUTH_STORAGE_KEY) === null
         && (() => { try { return localStorage.getItem(sealedName(AUTH_STORAGE_KEY)) !== null; } catch { return false; } })();
@@ -185,35 +152,25 @@ export function buildPhraseSignIn(deps: {
       // safe because it runs after the pull, when the client knows
       // whether the server actually had data.
       const ran = await authenticateWithPhrase(trimmed, reusesProviderLogin || sealedProviderLost ? 'oauth' : 'phrase', reusesProviderLogin ? undefined : false, oauthSession, freshVault, captchaToken, startedAt, byHand);
-      // A swallowed call (mutex held by a concurrent handshake) must
-      // not read as success: the persist below writes shared storage
-      // over whatever that handshake is signing in, and the caller
-      // would report a sign-in that never happened - the QR / domain-
-      // move confirm would close over nothing. Same discipline as
-      // completeCustodyChoice (v0.262.3).
+      // A swallowed call (another handshake holds the mutex) must not read
+      // as success: the persist below would write over that handshake's
+      // account, and the QR or domain-move confirm would close over nothing.
       if (!ran) {
         return {
           ok: false as const,
           error: 'Sign-in is already in progress. Please try again.',
         };
       }
-      // Persist as a wrapped envelope - with ONE exception. When app
-      // lock is armed (the setting on and a PIN or biometric wrap
-      // present), the stored copy was deliberately stripped when the
-      // lock was enabled, and this call is the post-unlock re-sign-in.
-      // Writing the phrase back here silently un-did the lock's whole
-      // promise on the first unlock, permanently (pre-launch audit
-      // 2026-08-28, finding 8). The phrase stays memory-only; the next
-      // boot goes through the lock screen again, which is the promise.
-      // The same test now runs on the OAuth custodial path, which
-      // reaches this write too. See appLockArmed in phraseAtRest.ts.
+      // Persist as a wrapped envelope, unless the app lock is armed: arming
+      // strips the stored copy, and writing it back on the post-unlock
+      // sign-in would silently undo the lock. The phrase then stays in
+      // memory and the next boot goes through the lock screen (appLockArmed).
       if (appLockArmed()) {
         logAuthEvent('auth:phrase-persist-skipped-applock');
       } else {
         // Named because a write landing here AFTER a sign-out is how an
         // install ends up holding a phrase it is not using, and the log is
         // the only place that race is visible.
-        // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.8)
         logAuthEvent('auth:phrase-persisted', { by: 'authenticate' });
         await persistStoredPhrase(trimmed);
       }

@@ -1,6 +1,6 @@
 import Highlight from '@tiptap/extension-highlight';
-import { InlineMath, BlockMath } from '@tiptap/extension-mathematics';
-import { InputRule } from '@tiptap/core';
+import type { BlockMathOptions, InlineMathOptions } from '@tiptap/extension-mathematics';
+import { InputRule, Node, mergeAttributes } from '@tiptap/core';
 import { mathNodeView } from './editorMath';
 import { finishSkipDelimiterTrim, skipDelimiterTrim } from './editorTextStyle';
 
@@ -166,10 +166,71 @@ interface MathMarkdownIt {
   };
 }
 
-export const InlineMathWithMarkdown = InlineMath.extend({
+// Built directly with Node.create rather than InlineMath.extend: upstream's
+// runtime imports `katex` statically for a node view we already replace, which
+// pinned KaTeX (76 kB gz) onto the boot path even when no note holds math.
+export const InlineMathWithMarkdown = Node.create<InlineMathOptions>({
+  name: 'inlineMath',
+  group: 'inline',
+  inline: true,
+  atom: true,
+
+  addOptions() {
+    return { onClick: undefined, katexOptions: undefined };
+  },
+
+  addAttributes() {
+    return {
+      latex: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-latex'),
+        renderHTML: (attributes) => ({ 'data-latex': attributes.latex }),
+      },
+    };
+  },
+
+  addCommands() {
+    return {
+      insertInlineMath:
+        (options) =>
+        ({ editor, tr }) => {
+          const { latex } = options;
+          const from = options.pos ?? editor.state.selection.from;
+          if (!latex) return false;
+          tr.replaceWith(from, from, this.type.create({ latex }));
+          return true;
+        },
+      deleteInlineMath:
+        (options) =>
+        ({ editor, tr }) => {
+          const pos = options?.pos ?? editor.state.selection.$from.pos;
+          const node = editor.state.doc.nodeAt(pos);
+          if (!node || node.type.name !== this.name) return false;
+          tr.delete(pos, pos + node.nodeSize);
+          return true;
+        },
+      updateInlineMath:
+        (options) =>
+        ({ editor, tr }) => {
+          const pos = options?.pos ?? editor.state.selection.$from.pos;
+          const node = editor.state.doc.nodeAt(pos);
+          if (!node || node.type.name !== this.name) return false;
+          tr.setNodeMarkup(pos, this.type, { ...node.attrs, latex: options?.latex ?? node.attrs.latex });
+          return true;
+        },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'span[data-type="inline-math"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['span', mergeAttributes(HTMLAttributes, { 'data-type': 'inline-math' })];
+  },
+
   addStorage() {
     return {
-      ...(this.parent?.() ?? {}),
       markdown: {
         serialize(
           state: { write: (s: string) => void },
@@ -231,10 +292,68 @@ export const InlineMathWithMarkdown = InlineMath.extend({
  * BlockMath with the matching `$$latex$$` markdown spec. Serializes onto its
  * own line so blockMathRule reads it back as a block on the next load.
  */
-export const BlockMathWithMarkdown = BlockMath.extend({
+export const BlockMathWithMarkdown = Node.create<BlockMathOptions>({
+  name: 'blockMath',
+  group: 'block',
+  atom: true,
+
+  addOptions() {
+    return { onClick: undefined, katexOptions: undefined };
+  },
+
+  addAttributes() {
+    return {
+      latex: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-latex'),
+        renderHTML: (attributes) => ({ 'data-latex': attributes.latex }),
+      },
+    };
+  },
+
+  addCommands() {
+    return {
+      insertBlockMath:
+        (options) =>
+        ({ commands, editor }) => {
+          const { latex, pos } = options;
+          if (!latex) return false;
+          return commands.insertContentAt(pos ?? editor.state.selection.from, {
+            type: this.name,
+            attrs: { latex },
+          });
+        },
+      deleteBlockMath:
+        (options) =>
+        ({ editor, tr }) => {
+          const pos = options?.pos ?? editor.state.selection.$from.pos;
+          const node = editor.state.doc.nodeAt(pos);
+          if (!node || node.type.name !== this.name) return false;
+          tr.delete(pos, pos + node.nodeSize);
+          return true;
+        },
+      updateBlockMath:
+        (options) =>
+        ({ editor, tr }) => {
+          const pos = options?.pos ?? editor.state.selection.$from.pos;
+          const node = editor.state.doc.nodeAt(pos);
+          if (!node || node.type.name !== this.name) return false;
+          tr.setNodeMarkup(pos, this.type, { ...node.attrs, latex: options?.latex ?? node.attrs.latex });
+          return true;
+        },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-type="block-math"]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'block-math' })];
+  },
+
   addStorage() {
     return {
-      ...(this.parent?.() ?? {}),
       markdown: {
         serialize(
           state: { text: (s: string, escape: boolean) => void; closeBlock: (n: unknown) => void },

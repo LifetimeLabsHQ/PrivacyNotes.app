@@ -1,17 +1,14 @@
 /**
- * Apple's on-device engines through the app's `apple-ml` Tauri plugin (iOS
- * and macOS only, D9): Vision reads text, VisionKit scans a page,
- * SpeechAnalyzer turns speech into text. Every input
- * goes as bytes in memory, never as a file (D16). The page calls these: a Web
- * Worker has no Tauri IPC.
- * Spec: docs/internal/plans/plugins.md (section 6.7), docs/internal/specs/plugins-apple.md (section 4)
+ * Apple's on-device engines through the `apple-ml` Tauri plugin (iOS and
+ * macOS only): Vision reads, VisionKit scans, SpeechAnalyzer transcribes.
+ * Input is bytes in memory, never a file. The page calls these: a Worker has no Tauri IPC.
  */
 
 type OcrAnswer = { lines: { text: string }[] };
 
 /**
  * One native call of each kind at a time. Rust answers `busy` to a second
- * `ocr` or `transcribe` (beta #242 entry 5), and a stopped job's native call
+ * `ocr` or `transcribe`, and a stopped job's native call
  * runs until it settles, so the next one waits for it here.
  */
 const lanes = new Map<'ocr' | 'transcribe', Promise<unknown>>();
@@ -71,7 +68,7 @@ export async function appleSpeechInstall(locale: string, onProgress: (fraction: 
 /**
  * The text of 16 kHz mono 16-bit PCM, as segments with their times in
  * seconds. The signal stops it: Swift cancels the analyzer, and the call
- * fails `canceled` (beta #242 entry 2).
+ * fails `canceled`.
  */
 export async function appleTranscribe(pcm16: Uint8Array, locale: string, signal: AbortSignal): Promise<{ segments: { text: string; start: number; end: number }[] }> {
   const { invoke } = await import('@tauri-apps/api/core');

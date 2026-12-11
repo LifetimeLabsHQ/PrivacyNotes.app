@@ -3,7 +3,7 @@ id: 1e1c
 title: Willkommen bei PrivacyNotes
 ---
 
-![Heißluftballons über einem weiten Tal im Morgenlicht.](/onboarding/welcome.webp)
+![Heißluftballons über einem weiten Tal im Morgenlicht.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Das ist dein privater Arbeitsplatz</span></h1>
 

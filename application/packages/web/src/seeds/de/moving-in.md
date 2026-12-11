@@ -3,7 +3,7 @@ id: 9110
 title: Einzug
 ---
 
-![Eine stille Straße bei Nacht. Ein Laden ist beleuchtet, mit einer Papierlaterne an der Tür.](/onboarding/moving-in.webp)
+![Eine stille Straße bei Nacht. Ein Laden ist beleuchtet, mit einer Papierlaterne an der Tür.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Du kannst vier Arten von Dingen mitbringen: Notizen, Tagebucheinträge, Lesezeichen und Passwörter.
 

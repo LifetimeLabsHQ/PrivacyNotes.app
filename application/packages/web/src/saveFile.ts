@@ -1,27 +1,7 @@
 /**
- * Cross-platform "save a Blob to disk".
- *
- * On web we use the classic hidden-anchor + `download` attribute trick. In the
- * native (Tauri) webview that trick is a silent no-op - the webview has no
- * download handler - so exports, "Save QR", and phrase backups all did nothing
- * on desktop. On native we instead open a Save As dialog and write the bytes
- * with the fs plugin.
- *
- * The web branch runs synchronously up to the anchor click, so the download
- * starts inside the user-gesture task that made the call.
- *
- * The native branch verifies what actually landed on disk before it resolves.
- * On Android `save()` is ACTION_CREATE_DOCUMENT, which creates the file the
- * moment the user taps Save, and on iOS the dialog exports an empty placeholder
- * before the app writes - so every way the following write can fail leaves a
- * real, empty or partial file behind. A caller that does not hear about the
- * failure is worse than useless here: the user walks away holding a backup
- * that will not restore. Reported as issue #193. So `saveBlob` never throws:
- * it resolves to what became of the file, and the sink check refuses any call
- * whose result is dropped.
- *
- * Spec: docs/contrib/gotchas.md (native webview has no download handler; Android
- * SAF writes need a truncate-free retry and a size check)
+ * Save a Blob to disk. Web clicks a hidden anchor in the user-gesture task; the native webview has no
+ * download handler, so native writes via Save As and the fs plugin and verifies what landed: a failed write
+ * leaves a real empty or partial file. So `saveBlob` never throws: it resolves to what became of the file.
  */
 import { detectPlatform } from './devices';
 import { cleanFileName } from './fileNames';
@@ -43,10 +23,9 @@ export type SaveResult =
   | { ok: false; reason: 'failed'; error: unknown; blockedFolder?: string };
 
 /**
- * The folders under the home folder that the desktop app never writes into:
- * credential folders, places where a file runs on its own, and the app's own
- * data. The write deny list in capabilities/default.json refuses them whatever
- * the Save As dialog allows; this copy only lets the app say why (issue #673).
+ * Folders under home the desktop app never writes into: credential folders, places where a file
+ * runs on its own, the app's own data. The write deny list in capabilities/default.json refuses
+ * them whatever Save As allows; this copy only lets the app say why.
  * Spec: packages/desktop/src-tauri/capabilities/default.json (fs:allow-write-file deny)
  */
 export const PROTECTED_FOLDERS = [
@@ -89,8 +68,7 @@ const SAVE_REASON_MAX = 200;
 
 /**
  * The sentence for a failed save: why a protected folder refused it, or the
- * caller's own followed by what the system said. Without that reason a save
- * that failed once could not be told apart from any other (#719).
+ * caller's own followed by what the system said, so one failure can be told from another.
  */
 export function saveFailureText(saved: { blockedFolder?: string; error?: unknown }, fallback: string): string {
   if (saved.blockedFolder) return i18n.t('importExport:saveErrors.protectedFolder', { folder: saved.blockedFolder });
@@ -183,14 +161,9 @@ async function writeAndCheck(
   try {
     await fs.writeFile(path, bytes);
   } catch (err) {
-    // plugin-fs opens the target in "wt" (write + truncate) mode. On Android
-    // that mode reaches the DocumentsProvider behind the content:// URI, and
-    // providers are free not to implement truncate - Drive-style ones reject
-    // the open outright. The document the picker just created is empty by
-    // definition, so appending is equivalent to writing: retry without the
-    // truncate flag rather than hand back a 0-byte file. Only retry when the
-    // target is confirmed still empty, so a write that died halfway can never
-    // be appended to.
+    // plugin-fs opens the target in "wt" (truncate) mode, which an Android DocumentsProvider may not
+    // implement. The document the picker just created is empty, so appending is equivalent: retry
+    // without truncate, only when the target is confirmed still empty, never after a write died halfway.
     if ((await fileSize(fs, path)) !== 0) throw err;
     await fs.writeFile(path, bytes, { append: true });
   }
@@ -238,12 +211,9 @@ interface FilePickerWindow extends Window {
 }
 
 /**
- * Stream decrypted bytes directly to disk without buffering the whole file in
- * memory. Prompts for the destination first (so user gestures stay live and
- * cancelling costs zero network traffic), then runs `produce(sink)`.
- *
- * Never throws: resolves to `SaveResult` (`tools/sinks.mjs` enforces reading
- * it, matching `saveBlob`).
+ * Stream decrypted bytes directly to disk without buffering the whole file. Prompts for the
+ * destination first (user gestures stay live, cancelling costs no network traffic), then runs `produce(sink)`.
+ * Never throws: resolves to `SaveResult` (`tools/sinks.mjs` enforces reading it, as for `saveBlob`).
  */
 export async function saveStreamToDisk(
   filename: string,
@@ -502,13 +472,10 @@ async function tryOpenOpfsTemp(): Promise<{
 }
 
 /**
- * Remove the temp files of browser saves (`pn-dl-*`) from the origin private
- * file system: a page that ended before its 30 second timer left one behind,
- * decrypted. A wipe and a sign-out remove every one; `keepRunning` (the start
- * sweep, and the demo, which shares the origin with a real install) leaves
- * the file of a save that still runs in some tab: its lock is held, or,
- * without Web Locks, it is younger than a day. This tab's own files whose
- * download has started go at once in every case. Never throws.
+ * Remove the temp files of browser saves (`pn-dl-*`) from the origin private file system: a page
+ * that ended before its 30 second timer left one, decrypted. A wipe and a sign-out remove every one;
+ * `keepRunning` (start sweep, demo) keeps a save still running in some tab (lock held, or younger than a
+ * day without Web Locks). This tab's started downloads always go. Never throws.
  */
 export async function removeDownloadTemps(opts: { keepRunning?: boolean } = {}): Promise<void> {
   try {

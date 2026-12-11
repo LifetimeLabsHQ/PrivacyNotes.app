@@ -1,18 +1,8 @@
 /**
- * Lazy-loaded Edit PDF modal (Pro).
- *
- * One calm window that covers:
- * - Single PDF editing (`kind: 'edit'`): Pages (reorder, rotate, delete,
- *   extract/split selected, + Add PDF to merge), Compress (Standard / Small /
- *   Tiny with exact before/after size), and To images (JPEG / PNG -> Download
- *   or Insert into note).
- * - Multi-PDF merge (`kind: 'merge'`): opens directly on the Pages grid with
- *   every selected PDF pre-loaded so pages can be arranged before saving.
- * - Images to PDF (`kind: 'imagesToPdf'`): reorder selected images, pick
- *   Fit / A4 / Letter, and save or download one combined PDF.
- *
- * Never statically imported on the boot path (`MediaOverlays` loads it lazily
- * via `settingsCategories.tsx`).
+ * Lazy-loaded Edit PDF modal (Pro): single-PDF editing (`kind: 'edit'`: Pages,
+ * Compress, To images), merge (`'merge'`, opens on the Pages grid) and Images
+ * to PDF (`'imagesToPdf'`). Never statically imported on the boot path
+ * (`MediaOverlays` loads it lazily via `settingsCategories.tsx`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

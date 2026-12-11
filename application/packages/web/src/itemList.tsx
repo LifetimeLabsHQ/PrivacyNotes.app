@@ -1,16 +1,59 @@
 /**
- * The list a pane draws its items into, shared by every list pane: the one
- * grid class, the progressive reveal, the scroll position across a hide and
- * show of the pane (#186), the right-click highlight and its release, and the
- * one routing of a click on an item. A behavior belongs to the list, not to a
- * pane: each of these lived in one or two panes, and the others lacked it.
- * `pnpm check:house` refuses the `pn-notes-grid` class anywhere else.
- * Spec: docs/internal/plans/list-grid-parity.md (section 5, LG2)
+ * What every list pane shares: the one grid class, progressive reveal, scroll
+ * restore, right-click highlight and click routing belong to the list, not a
+ * pane. `pnpm check:house` refuses `pn-notes-grid` anywhere else.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useProgressiveReveal, type ProgressiveReveal } from './useProgressiveReveal';
 import { listTop, rememberListTop } from './notesView/listPlace';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
+import type { ListPrefs, ListPrefsStore } from './listPrefs';
+import type { View } from './views';
+
+/**
+ * The shared prop core every encrypted pillar list pane extends (NotesList,
+ * TasksList, FilesList, BookmarksList, ContactsList), enforced by
+ * tools/lint-house-rules.mjs.
+ */
+export interface PillarListProps {
+  /** The view and space this list draws, so a return lands where it was;
+   *  null under a search. */
+  place?: string | null;
+  onSelectView: (next: View) => void;
+  /** Passed straight to ListNav; see userSettings.hiddenViews. */
+  hiddenViews?: View[] | undefined;
+  onOpenDrawer: () => void;
+  activeFolderName: string | null;
+  onClearFolder: () => void;
+  onClearTag: () => void;
+  listPrefs: ListPrefs;
+  listPrefsStore: ListPrefsStore;
+  onListPrefsChange: (next: ListPrefsStore) => void;
+  /** Global layout: narrow rows ('list') or full-width tiles ('grid'). */
+  viewMode: 'list' | 'grid';
+  search: string;
+  setSearch: (v: string) => void;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  mobileTabIndex?: number | undefined;
+  selectionMode: boolean;
+  selectedIds: Set<string>;
+  selectionAllStarred: boolean;
+  selectionAllArchived: boolean;
+  onRowClick: (e: MouseEvent, id: string) => void;
+  onToggleSelected: (id: string) => void;
+  onRangeSelect: (id: string) => void;
+  onLongPressStart: (id: string) => void;
+  onLongPressEnd: () => void;
+  onClearSelection: () => void;
+  onSelectAllVisible: () => void;
+  onBulkFavorite: () => void;
+  onBulkArchive: () => void;
+  onBulkTag: () => void;
+  onBulkMoveToFolder: () => void;
+  foldersUnlocked: boolean;
+  onBulkExport: () => void;
+  onBulkTrash: () => void;
+}
 
 /** The grid of tiles. `pn-notes-grid` scopes the container-query column count
  *  and every mini-tile rule in index.css; `content-start` keeps a short grid
@@ -38,16 +81,10 @@ export function useContextTarget(): [string | null, (id: string | null) => void]
 }
 
 /**
- * The scroll position across a hide and show of the pane (#186). On a phone,
- * opening an item puts the list pane at `display: none`. That destroys the
- * `.pn-list-panel` query container, so every `@container pn-list` rule stops
- * matching at once: the grid drops to its one-column fallback and the tiles
- * lose their compact layout. The content is then far taller than what the
- * person was looking at, and the offset the browser restores on the way back
- * is measured against that wrong layout. The offset is remembered while the
- * pane is on screen and applied again on the render where the pane gets its
- * box back; reading clientHeight first forces the layout that resolves the
- * container queries. A different list (`resetKey`) starts at the top.
+ * The scroll position across a hide and show of the pane. On a phone,
+ * `display: none` destroys the `.pn-list-panel` query container, so the
+ * browser restores an offset measured against the wrong layout. The offset
+ * is set again once the pane is back; reading clientHeight forces the layout.
  */
 export function useScrollRestore(resetKey: readonly unknown[]) {
   const ref = useRef<HTMLElement | null>(null);
@@ -91,7 +128,7 @@ export interface ItemListState {
 export function useItemList(resetKey: readonly unknown[], total: number, place: string | null = null): ItemListState {
   // `place` names the view and space the pane draws, null under a search. A
   // list that was open earlier this session comes back at its offset, with
-  // its rows drawn down to it first. Spec: docs/internal/specs/keep-my-place.md
+  // its rows drawn down to it first.
   const key = place === null ? null : `${place}|${JSON.stringify(resetKey)}`;
   const reveal = useProgressiveReveal(() => key === null ? undefined : listTop(key)?.revealed);
   const scroll = useScrollRestore(resetKey);
@@ -102,6 +139,9 @@ export function useItemList(resetKey: readonly unknown[], total: number, place: 
     const saved = key === null ? null : listTop(key);
     reveal.reset(saved?.revealed);
     back.current = saved && { ...saved, tries: 0 };
+    // A list with no saved place starts at the top, not at the offset of the
+    // list it left.
+    if (!saved && scroll.ref.current) scroll.ref.current.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...resetKey, key]);
   // The rows of the new list, and the cards above them, can grow for a few

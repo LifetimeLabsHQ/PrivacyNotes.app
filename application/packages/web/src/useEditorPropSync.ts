@@ -59,7 +59,7 @@ export function useEditorPropSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
 
-  // The plugin doors inside (pictures, PDF and audio chips) give their job this note (beta #240 item 4).
+  // The plugin doors inside (pictures, PDF and audio chips) give their job this note.
   useEffect(() => {
     if (editor) setEditorNote(editor, noteId ?? '');
   }, [editor, noteId]);

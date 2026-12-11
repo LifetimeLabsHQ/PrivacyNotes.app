@@ -54,6 +54,10 @@
     <string name="pn_af_config_title">التعبئة التلقائية لـ PrivacyNotes</string>
     <string name="pn_af_config_body">أدر التعبئة التلقائية على الهاتف والفتح البيومتري واقتراحات لوحة المفاتيح من داخل PrivacyNotes &gt; «الإعدادات» &gt; «التعبئة التلقائية على الهاتف».</string>
     <string name="pn_af_biometric_prompt_reason">افتح قفل PrivacyNotes لتعبئة بيانات الاعتماد</string>
+    <string name="pn_af_cxp_export_account_sub">بيانات تسجيل الدخول ومفاتيح المرور المحفوظة</string>
+    <string name="pn_af_cxp_export_title">التصدير إلى {{app}}؟</string>
+    <string name="pn_af_cxp_export_body">افتح قفل PrivacyNotes لإرسال بيانات تسجيل الدخول ومفاتيح المرور المحفوظة إلى {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">فتح القفل والتصدير</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">إلغاء</string>
     <string name="pn_af_done">تم</string>

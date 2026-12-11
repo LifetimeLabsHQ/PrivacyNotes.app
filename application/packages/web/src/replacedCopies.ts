@@ -1,29 +1,13 @@
 /**
- * The copies a sync pull replaced, and the login as it was before each
- * applied extension edit (`extensionSync.ts`, through `keepCurrentText`).
- *
- * A pull cannot tell another device's edit from an older ciphertext of the
- * same account replayed onto the row by a session that holds no key: both open under the account key and carry a newer stamp. So
- * when a pull replaces the title or the body of a clean note, this device
- * keeps the text it showed for 30 days, and the note's History window offers
- * it back. A restore is an ordinary edit that syncs.
- *
- * Local only, for every plan: nothing here reaches the server. Sealed at rest
- * like the notes (localSeal.ts, table tag `replaced`). The demo never pulls,
- * so it never keeps a copy.
- *
- * Bounds: a copy older than 30 days goes, a text already kept for the note is
- * not kept twice, and a note keeps 10. At 10, a new copy replaces the newest
- * one when that is less than a day old, and the oldest one otherwise: a run
- * of replays, or of another device's saves, cannot push out the text from
- * before the run.
- * Spec: docs/contrib/sync-protocol.md (section 3, replaced copies)
+ * The copies a sync pull replaced, and the login before each applied extension edit: a pull cannot tell
+ * another device's edit from an older ciphertext replayed by a keyless session, so the replaced text is
+ * kept 30 days, local only, 10 per note; at 10 a run of replays cannot push out the text from before it.
  */
 import { db, type LocalNote, type ReplacedCopy } from './db';
 import { isDemoMode } from './demo';
 import { createNote } from './notesRepo';
 
-/** How long a copy stays. Spec: docs/contrib/sync-protocol.md (section 3) */
+/** How long a copy stays. */
 export const REPLACED_COPY_DAYS = 30;
 const KEEP_MS = REPLACED_COPY_DAYS * 24 * 60 * 60 * 1000;
 /** The copies one note keeps; the oldest go first. */
@@ -87,7 +71,7 @@ export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.
   for (const c of kept) byNote.set(c.noteId, [...(byNote.get(c.noteId) ?? []), c]);
   const add: ReplacedCopy[] = [];
   const drop: string[] = [];
-  for (const { old, next } of changed) {
+  for (const { old } of changed) {
     const list = (byNote.get(old.id) ?? []).sort((a, b) => b.at.localeCompare(a.at));
     if (list.some((c) => c.title === old.title && c.body === old.body)) continue;
     add.push(copyOf(old, nowMs));
@@ -124,12 +108,20 @@ export async function listReplacedCopies(noteId: string, nowMs = Date.now()): Pr
   return list.filter((c) => c.at >= since).sort((a, b) => b.at.localeCompare(a.at));
 }
 
+/** Delete one kept copy from its note's History. Local, on every plan. */
+export async function deleteReplacedCopy(id: string): Promise<void> {
+  await db.replacedCopies.delete(id);
+}
+
+/** Delete every copy this device keeps of a note: its History's "Delete
+ *  all". Copies other devices kept stay there until they expire. */
+export async function deleteReplacedCopies(noteId: string): Promise<void> {
+  await db.replacedCopies.where('noteId').equals(noteId).delete();
+}
+
 /**
- * The copies within 30 days whose note no longer exists on this device,
- * newest first: the Trash lists them, because the History window that shows
- * a copy opens only from its note. A tombstone deletes a note's server
- * History with it, so after a delete these can be the last text left
- * (beta #203 item 2).
+ * The copies within 30 days whose note is gone, newest first: the Trash lists them,
+ * because History opens only from a note, and a tombstone deletes the server History.
  */
 export async function listCopiesOfGoneNotes(nowMs = Date.now()): Promise<ReplacedCopy[]> {
   if (isDemoMode()) return [];

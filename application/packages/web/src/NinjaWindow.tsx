@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NinjaIcon } from './NinjaIcon';
 import { morph, pathOf } from './ninjaMorph';
-import { NINJA_KEYS, type NinjaFrame, type NinjaInput, type NinjaKey, type NinjaNote, type NinjaNoteResult, type NinjaPointer, isNinjaDragHandle } from './ninjaHost';
+import { NINJA_PICK_MOD, isNinjaKey, type NinjaFrame, type NinjaInput, type NinjaKey, type NinjaNote, type NinjaNoteResult, type NinjaPointer, isNinjaDragHandle } from './ninjaHost';
 import { QuickNoteView, type QuickNoteDraft } from './QuickNoteView';
 import type { QuickNoteAnswer } from './quickNoteQueue';
 import { APP_KEYS, matchesKey } from './shortcutMatch';
@@ -10,17 +10,9 @@ import { isImeComposing } from './imeComposing';
 import { Button } from './ui';
 
 /**
- * The Ninja box (GitHub #694): the page of the small `ninja` window that the
- * global key shows above any app (ninja.rs). main.tsx routes here on
- * ?ninja-window=1, with no sign-in and no data. It draws the Ninja that the
- * main window runs hidden (ninjaHost.ts): each frame patches its copy of the
- * dialog, and its own field stays in place, so the caret and the typing are
- * never interrupted. What the person does goes back: the value, the keys
- * Ninja reads, a click or a pointer move on a node named by its path.
- * Its note mode (QuickNoteView) is its own view, not the mirror's: Mod+N or
- * the row "Write a note" opens it, and a locked app that can keep a note
- * opens it at once. Only the finished note goes to the main window.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 3); docs/internal/specs/quick-note-694.md (section 5)
+ * The page of the small `ninja` window (ninja.rs), routed on ?ninja-window=1,
+ * no sign-in, no data. It draws the Ninja the main window runs hidden
+ * (ninjaHost.ts); note mode (QuickNoteView) is its own view.
  */
 
 async function send(event: string, payload?: unknown): Promise<void> {
@@ -103,12 +95,20 @@ export default function NinjaWindow() {
         openNote(input.value);
         return;
       }
-      if (!NINJA_KEYS.has(e.key)) return;
+      if (!isNinjaKey(e)) return;
       if (e.key === 'Backspace' && input.value) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') e.preventDefault();
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== NINJA_PICK_MOD) e.preventDefault();
       const { key, code, shiftKey, altKey, ctrlKey, metaKey } = e;
       void send('pn-ninja-key', { key, code, shiftKey, altKey, ctrlKey, metaKey, ...caret() } satisfies NinjaKey);
     });
+    // Letting go of Mod hides the pick keys the app drew.
+    const modUp = (e: KeyboardEvent) => {
+      if (e.key !== NINJA_PICK_MOD) return;
+      const { key, code, shiftKey, altKey, ctrlKey, metaKey } = e;
+      void send('pn-ninja-key', { key, code, shiftKey, altKey, ctrlKey, metaKey, ...caret(), up: true } satisfies NinjaKey);
+    };
+    input.addEventListener('keyup', modUp);
+    input.addEventListener('blur', () => modUp(new KeyboardEvent('keyup', { key: NINJA_PICK_MOD })));
 
     const apply = (frame: NinjaFrame) => {
       if (frame.locked || !frame.html) {
@@ -137,7 +137,7 @@ export default function NinjaWindow() {
         // first frame shows a bare input with the system focus ring.
         const mirrored = next.querySelector('input');
         if (mirrored) {
-          for (const { name, value } of [...mirrored.attributes]) if (name !== 'value') input.setAttribute(name, value);
+          for (const { name, value } of Array.from(mirrored.attributes)) if (name !== 'value') input.setAttribute(name, value);
           mirrored.replaceWith(input);
         }
         input.focus();

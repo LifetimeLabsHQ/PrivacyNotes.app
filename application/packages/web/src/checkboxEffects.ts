@@ -13,9 +13,8 @@ import { playJapanEffect } from './checkboxEffects/japan';
 /**
  * Canvas 2D renderer entry point for task checkbox special effects.
  * Lazy-loaded on the first checkbox tick (`checkboxConfetti.ts`) or Settings
- * preview (`CheckboxEffectsPicker.tsx`) as a single chunk so boot stays at
- * zero bytes while source files remain cleanly split by category under
- * `checkboxEffects/`.
+ * preview (`CheckboxEffectsPicker.tsx`) as a single chunk, so boot stays at
+ * zero bytes.
  */
 
 export type { CheckboxEffectOptions };

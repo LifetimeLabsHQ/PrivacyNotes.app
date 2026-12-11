@@ -7,7 +7,6 @@ import { cleanPaper } from './paperCleanup';
  * The scan step off the main thread, so the corner editor never stutters:
  * the photo stays here after `photo`, `warp` flattens it, `clean` makes a
  * cleaned copy of the flat page. Pixels only: no network, no storage.
- * Spec: docs/internal/specs/plugins-scan.md (section 2)
  */
 
 export type ScanRequest =

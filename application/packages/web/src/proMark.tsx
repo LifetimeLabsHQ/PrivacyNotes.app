@@ -21,7 +21,6 @@ export function IconUpgrade({ size = 18, onFill = false }: { size?: number; onFi
   //
   // FILLED, not outline. A hairline of a light colour has almost no ink
   // in it at 11px; the solid body is what makes the mark legible.
-  // Spec: docs/internal/design-decisions.md (Pro mark colour)
   return <RocketLaunch size={size} weight="fill" className={onFill ? 'text-white' : 'text-pro'} aria-hidden="true" data-type-exempt="" />;
 }
 

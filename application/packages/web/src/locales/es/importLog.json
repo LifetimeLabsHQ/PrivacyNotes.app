@@ -21,6 +21,8 @@
     "lostPasskeys_one": "Se dejó fuera {{count}} passkey guardada con un inicio de sesión. Consérvala en tu app anterior, o añade una passkey nueva en ese sitio.",
     "lostPasskeys_many": "Se dejaron fuera {{count}} passkeys guardadas con inicios de sesión. Consérvalas en tu app anterior, o añade passkeys nuevas en esos sitios.",
     "lostPasskeys_other": "Se dejaron fuera {{count}} passkeys guardadas con inicios de sesión. Consérvalas en tu app anterior, o añade passkeys nuevas en esos sitios.",
+    "passkeysOverLimit_other": "Se dejaron fuera {{count}} passkeys que superan las 10.000 que revisa una importación. Importa el resto desde un segundo archivo.",
+    "passkeysOverLimit_one": "Se dejó fuera {{count}} passkey que supera las 10.000 que revisa una importación. Importa el resto desde un segundo archivo.",
     "foldersFromNotebooks_other": "Se reconstruyeron {{count}} carpetas a partir de tus libretas ({{filed}}).",
     "parsingJson": "Analizando el JSON…",
     "buildingNotes": "Creando las notas…",
@@ -325,6 +327,22 @@
     "rebuiltNotebooks_one": "Se reconstruyó {{count}} libreta o documento padre como carpeta.",
     "damagedDocs_one": "Se omitió {{count}} documento que no se pudo leer.",
     "encryptedDocs_one": "Se omitió {{count}} documento cifrado. Desbloquea su libreta en SiYuan y expórtala como .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Este archivo no es un archivo de Credential Exchange. En tu gestor de contraseñas, exporta un archivo .json en formato Credential Exchange (CXF).",
+    "tooLarge": "Este archivo supera los 16 MB, lo máximo que lee una importación de Credential Exchange.",
+    "truncatedItems_other": "Se dejaron fuera {{count}} elementos que superan los 10.000 que admite una importación.",
+    "truncatedCollections_other": "{{count}} colecciones están anidadas a más de 32 niveles y no se convirtieron en carpetas.",
+    "skippedDuplicatePasskeys_other": "Se dejaron fuera {{count}} passkeys que el archivo contiene dos veces. Sus primeras copias sí se importaron.",
+    "skippedUncertifiedApps_other": "Se dejaron fuera {{count}} enlaces a apps de Android que no indican ningún certificado de firma, así que no se pueden distinguir las apps de sus copias.",
+    "skippedSshKeys_other": "Se dejaron fuera {{count}} claves SSH cuyas claves privadas no están en ningún formato que esta app lea.",
+    "unknownTypes_other": "Se omitieron {{count}} entradas de un tipo que esta app no conoce.",
+    "unknownTypes_one": "Se omitió {{count}} entrada de un tipo que esta app no conoce.",
+    "skippedSshKeys_one": "Se dejó fuera {{count}} clave SSH cuya clave privada no está en ningún formato que esta app lea.",
+    "skippedUncertifiedApps_one": "Se dejó fuera {{count}} enlace a una app de Android que no indica ningún certificado de firma, así que no se puede distinguir la app de una copia.",
+    "skippedDuplicatePasskeys_one": "Se dejó fuera {{count}} passkey que el archivo contiene dos veces. Su primera copia sí se importó.",
+    "truncatedCollections_one": "{{count}} colección está anidada a más de 32 niveles y no se convirtió en carpeta.",
+    "truncatedItems_one": "Se dejó fuera {{count}} elemento que supera los 10.000 que admite una importación."
   },
   "bitwarden": {
     "convertingItems": "Convirtiendo elementos…",

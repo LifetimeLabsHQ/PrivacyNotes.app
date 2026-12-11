@@ -5,11 +5,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
-import android.text.InputFilter
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -63,27 +61,15 @@ import androidx.credentials.provider.ProviderGetCredentialRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/**
- * Translucent, FLAG_SECURE native Credential Manager activity for Android 14+ (API 34+).
- *
- * Handles:
- * - Get passkey (`GetPublicKeyCredentialOption`) and get password (`GetPasswordOption`)
- * - Create passkey (`CreatePublicKeyCredentialRequest`) and create password (`CreatePasswordRequest`)
- *
- * Security invariants:
- * - Browser origins resolved ONLY via `CallingAppInfo.getOrigin(fido2_privileged_google.json)`.
- * - Native APK callers compute `android:apk-key-hash:` directly from `callingAppInfo.signingInfo`
- *   (single signer only; zero PackageManager TOCTOU).
- * - `extensions.prf` is ALWAYS refused for `android:apk-key-hash:` callers (Trap 9).
- * - When `clientDataHash != null`, signs `authData || clientDataHash` directly without double-hashing.
- * - New passkeys seal `InboxLoginEdit` (with `F`-keyed `phoneProof`) into `files/fill/outbox/`.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3, traps 4 & 9)
+/** Security invariants: browser origins come ONLY from `CallingAppInfo.getOrigin` with the privileged allowlist;
+ * a native caller's `android:apk-key-hash:` comes from its single signer (no PackageManager race) and is ALWAYS
+ * refused `extensions.prf`, so no app can pose as a site or read its PRF secret. A given `clientDataHash`
+ * is signed as `authData || clientDataHash`, never hashed twice.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasskeyActivity : AppCompatActivity() {
@@ -120,7 +106,7 @@ class PasskeyActivity : AppCompatActivity() {
             },
         )
 
-        store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        store = FillStore.forApp(this)
         meta = store.readMeta()
         beginGetRequest = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)
         getRequest = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
@@ -207,7 +193,6 @@ class PasskeyActivity : AppCompatActivity() {
                 )
             }
             OriginResolution.NativeApk -> {
-                // Native app: derive android:apk-key-hash directly from request.callingAppInfo.signingInfo.
                 val signingInfo = callingAppInfo.signingInfo
                 if (signingInfo.hasMultipleSigners()) return null
                 val sigs = signingInfo.apkContentsSigners
@@ -541,7 +526,7 @@ class PasskeyActivity : AppCompatActivity() {
         }
 
         val totalCount = pendingPasskeyEntries.size + pendingPasswordEntries.size
-        // Never allow auto-select on a registrable-domain (eTLD+1) fallback password match.
+        // No auto-select on a registrable-domain fallback match.
         val allowAutoSelect = totalCount == 1 && (pendingPasskeyEntries.size == 1 || passwordExactMatchOnly)
         debugLog(
             "handleBeginGet: pkg=$callingPkg host=${caller.host ?: "native-apk"} rpId=${lastRpId ?: "-"} " +
@@ -832,7 +817,7 @@ class PasskeyActivity : AppCompatActivity() {
                 finishGetError(GetCredentialUnknownException("Native caller may not supply clientDataHash"))
                 return
             }
-            // Trap 9: ALWAYS refuse extensions.prf for native android:apk-key-hash callers.
+            // PRF is refused for native apk callers.
             val (_, prfEval) = CredManVerifier.extractPrfRequest(
                 requestJson = reqJson,
                 credentialIdB64Url = passkey.credentialId,
@@ -1048,7 +1033,7 @@ class PasskeyActivity : AppCompatActivity() {
             } else {
                 null
             }
-            // Trap 9: ALWAYS refuse extensions.prf for native android:apk-key-hash callers.
+            // PRF is refused for native apk callers.
             val (prfRequested, prfEval) = CredManVerifier.extractPrfRequest(
                 requestJson = reqJson,
                 credentialIdB64Url = null,
@@ -1104,6 +1089,8 @@ class PasskeyActivity : AppCompatActivity() {
                 }
                 if (attachTarget != null) {
                     put("item", attachTarget.item)
+                    // A new passkey leaves only sealed into the outbox. The app changes an existing login only with
+                    // this F-keyed proof, so another process that can write the outbox cannot edit a vault item.
                     val proof = FillCrypto.phoneLoginEditProof(
                         fillKey = fillKey,
                         account = account,
@@ -1227,7 +1214,7 @@ class PasskeyActivity : AppCompatActivity() {
             Button(this).apply {
                 text = getString(R.string.pn_af_done)
                 isAllCaps = false
-                background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                 setTextColor(color(R.color.pn_af_accent_text))
                 setOnClickListener {
                     if (onDone != null) onDone() else finishCancelled()
@@ -1253,7 +1240,7 @@ class PasskeyActivity : AppCompatActivity() {
                 Button(this).apply {
                     text = getString(R.string.pn_af_unlock_with_fingerprint)
                     isAllCaps = false
-                    background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                    background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                     setTextColor(color(R.color.pn_af_accent_text))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1331,7 +1318,7 @@ class PasskeyActivity : AppCompatActivity() {
                     Button(this).apply {
                         text = getString(R.string.pn_af_unlock_title)
                         isAllCaps = false
-                        background = roundedFill(color(R.color.pn_af_accent), dp(10))
+                        background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
                         setTextColor(color(R.color.pn_af_accent_text))
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2147,12 +2134,6 @@ class PasskeyActivity : AppCompatActivity() {
             setResult(Activity.RESULT_CANCELED)
         }
         finish()
-    }
-
-    private fun roundedFill(fillColor: Int, radiusPx: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = radiusPx.toFloat()
-        setColor(fillColor)
     }
 
     private fun color(resId: Int): Int = ContextCompat.getColor(this, resId)

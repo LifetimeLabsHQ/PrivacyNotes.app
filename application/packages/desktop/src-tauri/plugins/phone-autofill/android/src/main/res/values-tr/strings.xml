@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes Otomatik Doldurma</string>
     <string name="pn_af_config_body">Telefonda otomatik doldurma, biyometrik kilit ve klavye önerilerini PrivacyNotes &gt; Ayarlar &gt; Telefonda otomatik doldurma bölümünden yönetin.</string>
     <string name="pn_af_biometric_prompt_reason">Kimlik bilgilerinizi doldurmak için PrivacyNotes kilidini açın</string>
+    <string name="pn_af_cxp_export_account_sub">Kayıtlı giriş bilgileri ve geçiş anahtarları</string>
+    <string name="pn_af_cxp_export_title">{{app}} uygulamasına dışa aktarılsın mı?</string>
+    <string name="pn_af_cxp_export_body">Kayıtlı giriş bilgilerinizi ve geçiş anahtarlarınızı {{app}} ({{packageName}}) uygulamasına göndermek için PrivacyNotes kilidini açın.</string>
+    <string name="pn_af_cxp_export_action">Kilidi aç ve dışa aktar</string>
     <string name="pn_af_wrong_passcode_remaining_one">Yanlış geçiş kodu - {{count}} deneme kaldı</string>
     <string name="pn_af_wrong_pin_remaining_one">Yanlış PIN - {{count}} deneme kaldı</string>
     <string name="pn_af_title">PrivacyNotes</string>

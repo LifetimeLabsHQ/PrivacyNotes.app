@@ -1,12 +1,8 @@
-//! The names of the objects and folders under one account's folder
-//! (own-storage.md, 8.3), built from typed values only: a lowercase uuid, a
-//! nonce of 48 lowercase hex characters, a shard of two. Nothing else becomes
-//! part of a key, so a key never holds `/`, `.` or `%` beyond the ones its
-//! shape has. A file keeps step 2's `<account>/<uuid>`; everything of step 3
-//! sits one level down, in `n/`, `h/`, `s/` and `i/`, and the note and history
-//! folders are split by the id's first two characters.
+//! The names of the objects and folders under one account's folder, built
+//! from typed values only: a lowercase uuid, a nonce of 48 lowercase hex
+//! characters, a shard of two. Nothing else becomes part of a key, so a key
+//! never holds `/`, `.` or `%` beyond the ones its shape has.
 //!
-//! Spec: docs/contrib/own-storage.md (8.3, 8.10)
 
 /// The folders of step 3.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,7 +119,7 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
-    /// The same vectors `tests/ownStorageNames.test.ts` reads for the web side.
+    /// The same vectors a test reads for the web side.
     const VECTORS: &str = include_str!("../../tests/fixtures/own_storage_names.json");
     const ACCOUNT: &str = "d17e432722fd2da0334dc89e653f70726cf4b948b8d31619490ab86075a31a85";
     const UUID: &str = "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab";

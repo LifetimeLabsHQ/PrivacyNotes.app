@@ -3,9 +3,9 @@ id: 7f22
 title: "Cumartesi: Fuji Dağı"
 ---
 
-Otelden beşte çıktım. İki saat tren, ve şehir öylece yok oldu.
+![Zirvesinde kar olan Fuji Dağı, kiraz çiçekleriyle çerçevelenmiş.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Zirvesinde kar olan Fuji Dağı, kiraz çiçekleriyle çerçevelenmiş.](/onboarding/fuji.webp)
+Otelden beşte çıktım. İki saat tren, ve şehir öylece yok oldu.
 
 ```map
 35.3606, 138.7274

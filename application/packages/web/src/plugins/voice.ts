@@ -9,13 +9,9 @@ import { loadInWorker, runInWorker, workerHas } from './workerHost';
 import type { VoiceResult } from './voiceEngine';
 
 /**
- * Voice to text on the main thread: the recording decoded to 16 kHz mono
- * PCM with WebAudio, then SpeechAnalyzer in the iOS and macOS apps (the PCM
- * goes to Swift in memory, D16) or Whisper in the plugin worker. A Mac below
- * macOS 26 has no SpeechAnalyzer and uses Whisper once its files are on the
- * device; an iPhone or iPad below 26 never runs Whisper (D24). The text
- * exists only in memory until the user adds it to the note.
- * Spec: docs/internal/plans/plugins.md (section 6.6)
+ * Voice to text on the main thread: SpeechAnalyzer in the apps (PCM goes to
+ * Swift in memory, D16) or Whisper in the worker. A Mac below macOS 26 uses
+ * Whisper once its files are here; an iPhone or iPad below 26 never does (D24).
  */
 
 /** Whisper's language code for an app locale: "pt-BR" and "pt-PT" are "pt", "zh-TW" is "zh". */
@@ -57,16 +53,15 @@ export type VoiceProgress =
 
 /**
  * The text of a recording. `language` is an app locale, or null for "Auto"
- * (Whisper only: SpeechAnalyzer needs one). Throws a short code:
- * `audio-format`, `apple-no-language`, `apple-too-many`, `audio-too-long`
- * (over an hour), `os-too-old` (below 26 with no Whisper on the
- * device), `canceled`, or another failure.
+ * (Whisper only: SpeechAnalyzer needs one). Throws a short code: `audio-format`,
+ * `apple-no-language`, `apple-too-many`, `audio-too-long`, `os-too-old` (below
+ * 26 with no Whisper on the device), `canceled`, or another failure.
  */
 export async function transcribe(bytes: ArrayBuffer, language: string | null, engine: 'apple' | 'web', signal: AbortSignal, progress: (p: VoiceProgress) => void): Promise<string> {
   const pcm = await decodeAudio(bytes, SAMPLE_RATE);
   // The sheet refuses it from the header first; a file whose header gives no
   // length (or a wrong one) is refused here, on either engine, matching the
-  // Apple plugin's cap (Rust answers `bad-size`). Beta #240 item 13.
+  // Apple plugin's cap (Rust answers `bad-size`).
   if (pcm.length > MAX_AUDIO_S * SAMPLE_RATE) throw new Error('audio-too-long');
   signal.throwIfAborted();
   if (engine === 'apple' && language) {

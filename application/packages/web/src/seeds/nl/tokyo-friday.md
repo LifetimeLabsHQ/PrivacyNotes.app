@@ -3,9 +3,9 @@ id: 7f21
 title: "Vrijdag: geland"
 ---
 
-Om twaalf uur geland op drie uur slaap.
+![Een smal steegje in Tokio bij nacht, behangen met rode papieren lampionnen.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Een smal steegje in Tokio bij nacht, behangen met rode papieren lampionnen.](/onboarding/tokyo-night.webp)
+Om twaalf uur geland op drie uur slaap.
 
 De trein de stad in was het eerste dat me verraste. Niemand praatte. Hij kwam op de seconde aan. Op het perron stond een automaat met warme koffie in blik.
 

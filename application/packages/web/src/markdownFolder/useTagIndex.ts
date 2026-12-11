@@ -1,24 +1,7 @@
 /**
- * Tags for a whole folder, read in the background.
- *
- * The directory scan deliberately reads no file contents - it walks names, which
- * is what makes a large vault open instantly. But tags live INSIDE files, in
- * front matter and inline, so the rail cannot show them without reading
- * everything. That read is this hook, and it is a background pass on purpose:
- * the file list is usable immediately and the tag section fills in behind it,
- * rather than the folder appearing to hang on a thousand reads.
- *
- * Results arrive incrementally, so a vault that takes a while still shows its
- * common tags early. Nothing here writes, and nothing blocks the editor.
- *
- * A LATER pass is incremental too. The entry list changes identity on every
- * rescan, so creating or deleting a single file re-runs this hook - and reading
- * the whole folder again for it used to blank every row's tags, excerpt, date
- * and size while it ran. What has already been read therefore survives the
- * re-run: each pass fingerprints what it knows and only reads what is new or
- * has changed underneath us.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 9)
+ * Tags for a whole folder, read in a background pass: the scan reads names
+ * only, but tags live inside files. Later passes are incremental and keep what
+ * was already read, so one new file does not blank every row.
  */
 import { useEffect, useRef, useState } from 'react';
 import { adaptFile } from './adapter';
@@ -32,12 +15,10 @@ const CONCURRENCY = 8;
 /** Results are published every this many files rather than per file, so a big
  *  vault does not re-render the rail thousands of times. */
 const PUBLISH_EVERY = 50;
-/** A file larger than this is listed but not read by the pass. Every pattern
- *  the pass runs reads the whole body on the main thread, and one 50 MB file
- *  blocked it for half a minute and then took the desktop webview down,
- *  before any file was opened, on every launch while the folder was
- *  remembered (external report, 2026-10-24, bug report 34). Far above any
- *  note a person writes; a log or an export is what crosses it. */
+/** A file larger than this is listed but not read by the pass: every pattern
+ *  reads the whole body on the main thread, and one 50 MB file froze it and took
+ *  the desktop webview down on every launch. Far above any note; a log or an
+ *  export crosses it. */
 const TAG_PASS_MAX_BYTES = 4 * 1024 * 1024;
 
 /** Everything the list needs about a file that only its CONTENTS can answer.
@@ -124,7 +105,7 @@ export function useTagIndex(entries: DirectoryEntry[] | null): TagIndex {
     // nothing. Nothing survived means this is a folder we have not read, so
     // `done` starts false again.
     const live = new Set(entries.map((e) => e.relPath));
-    for (const relPath of [...read.keys()]) if (!live.has(relPath)) read.delete(relPath);
+    for (const relPath of read.keys()) if (!live.has(relPath)) read.delete(relPath);
     if (read.size === 0) doneRef.current = false;
 
     let scanned = 0;

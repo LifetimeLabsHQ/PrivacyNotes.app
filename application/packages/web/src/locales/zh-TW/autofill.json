@@ -42,5 +42,9 @@
   "pinAppConfirmButton": "填入並連結應用程式",
   "configTitle": "PrivacyNotes 自動填入",
   "configBody": "在「PrivacyNotes > 設定 > 手機自動填入」中管理手機自動填入、生物辨識與鍵盤建議。",
-  "biometricPromptReason": "解鎖 PrivacyNotes 以填入你的憑證"
+  "biometricPromptReason": "解鎖 PrivacyNotes 以填入你的憑證",
+  "cxpExportAccountSub": "已儲存的登入資訊和密碼金鑰",
+  "cxpExportTitle": "要匯出到 {{app}} 嗎？",
+  "cxpExportBody": "解鎖 PrivacyNotes，將你已儲存的登入資訊和密碼金鑰傳送到 {{app}}（{{packageName}}）。",
+  "cxpExportAction": "解鎖並匯出"
 }

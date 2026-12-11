@@ -26,6 +26,16 @@
     "captionClearAria": "Esborra el peu de foto",
     "captionHint": "Retorn per desar · Esc per cancel·lar"
   },
+  "cover": {
+    "use": "Fes-la servir de portada",
+    "first": "Fes servir la primera imatge",
+    "plain": "Mostra com a imatge normal",
+    "change": "Canvia la portada",
+    "remove": "Elimina la portada",
+    "dragHint": "Arrossega la imatge per col·locar-la",
+    "reposition": "Recol·loca",
+    "savePosition": "Desa la posició"
+  },
   "attachment": {
     "fallbackName": "Adjunt",
     "renamePlaceholder": "Nom del fitxer",

@@ -16,31 +16,10 @@ import { PhoneSheet } from './ui/misc';
 import { swallowNextTouchClick } from './usePopoverPosition';
 
 /**
- * App-wide right-click context menu primitive.
- *
- * Why this exists: on native (Tauri) the default browser right-click
- * menu makes the app feel like a website. We take over right-click on
- * app chrome and list rows, but *intentionally* leave it alone on
- * editable text (inputs, textareas, contenteditable) so copy/paste,
- * spellcheck, and dictionary lookups still work. The note body makes two
- * exceptions of its own in Editor.tsx: a link, and a click inside a
- * selection the reader made before the click. A picture in the desktop app
- * is a third, in EncryptedImage.tsx (#719).
- *
- * On touch a long-press is the platform's own gesture (select + copy) and
- * the app's multi-select gesture on list rows, so it does not open this
- * menu there - see isTouchContextMenu. Touch reaches it four ways: an
- * explicit button that calls `open` from its click (the "..." a bookmark
- * row wears on touch), a note-link's long press (NoteLink.tsx), a long
- * press on a URL link in the note body (Editor.tsx), which leaves the
- * platform's word selection in place, and a sidebar section row's long
- * press via `useLongPressContextMenu` (iOS WebKit never fires `contextmenu`
- * on touch long press).
- *
- * Usage:
- *   const ctx = useContextMenu();
- *   <div onContextMenu={(e) => ctx.open(e, buildMenu())}>…</div>
- *   <ContextMenu state={ctx.state} onClose={ctx.close} />
+ * App-wide right-click menu; editable text keeps the native one (Editor.tsx and
+ * EncryptedImage.tsx add exceptions). A touch long press is the platform's
+ * (isTouchContextMenu); touch opens it via a button calling `open`, a note-link
+ * or URL link long press (NoteLink.tsx, Editor.tsx), and useLongPressContextMenu.
  */
 
 export type ContextMenuItem =
@@ -49,6 +28,9 @@ export type ContextMenuItem =
       label: ReactNode;
       onSelect: () => void;
       shortcut?: string;
+      /** Trailing text that is not a key, like a version. Unlike `shortcut`,
+       *  it stays on touch screens. */
+      detail?: string;
       destructive?: boolean;
       success?: boolean;
       disabled?: boolean;
@@ -124,17 +106,14 @@ function isSelectable(it: ContextMenuItem): it is Extract<
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || !(target instanceof HTMLElement)) return false;
   return !!target.closest(
-    'input, textarea, [contenteditable="true"], [contenteditable=""]',
+    'input, textarea, [contenteditable="true"]:not([data-pn-ro-select="1"]), [contenteditable=""]:not([data-pn-ro-select="1"])',
   );
 }
 
 /**
- * Right-click suppression rule (Strategy B - partial).
- * Returns true when the browser's native menu should win - editable
- * text (paste, spellcheck), a note body even when it is read-only
- * (Copy), images (Save image as…), and links (Open in new tab, Copy
- * link). Everywhere else, the app menu wins. Spec:
- * docs/internal/backlog.md #74.
+ * True when the native menu wins: editable text (paste, spellcheck), a note
+ * body even when read-only (Copy), images, and links (Open in new tab, Copy
+ * link). Everywhere else, the app menu wins.
  */
 export function shouldUseBrowserDefault(target: EventTarget | null): boolean {
   if (!target || !(target instanceof HTMLElement)) return false;
@@ -146,20 +125,9 @@ export function shouldUseBrowserDefault(target: EventTarget | null): boolean {
 }
 
 /**
- * True when a `contextmenu` event came from a touch long-press rather
- * than a mouse right-click. Long-press already belongs to the platform
- * (select text, copy) and to the app's multi-select gesture, so the app
- * menu must stay out of its way. Chromium reports `pointerType` on the
- * event; WebKit and Firefox fire a plain MouseEvent, so fall back to
- * asking whether the device has a pointer that can right-click at all.
- *
- * Android's WebView fires a second `contextmenu` after the long press has
- * selected a word, from its own selection controller, and labels that one
- * `pointerType: "mouse"` with `button: -1`. A mouse right-click reports
- * button 2, so on a device that cannot hover the second event is the same
- * long press. Taking it opened the link menu over the new selection and
- * cancelled it, so a note of links alone could not be selected (issue #454).
- * Spec: docs/internal/backlog.md #74 (issue #208).
+ * True when a `contextmenu` came from a touch long press, which belongs to the
+ * platform and multi-select. Without `pointerType` (WebKit, Firefox), no hover
+ * means touch. Android's echo counts too: taking it cancels the word selection.
  */
 export function isTouchContextMenu(e: React.MouseEvent): boolean {
   if (isLongPressEcho(e.nativeEvent)) return true;
@@ -169,7 +137,7 @@ export function isTouchContextMenu(e: React.MouseEvent): boolean {
     && window.matchMedia('(hover: none)').matches;
 }
 
-/** The second `contextmenu` of an Android long press, described above. */
+/** The second `contextmenu` Android's WebView sends, as "mouse" with button -1, after a long press selects a word. */
 export function isLongPressEcho(e: MouseEvent): boolean {
   return (e as PointerEvent).pointerType === 'mouse' && e.button === -1
     && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -236,16 +204,10 @@ const LONG_PRESS_MOVE_PX = 10;
 const LONG_PRESS_CLICK_GUARD_MS = 500;
 
 /**
- * Bind right-click (`contextmenu`) and touch long-press to one row menu.
- *
- * iOS Safari and WKWebView never fire `contextmenu` on a touch long press, so
- * a row whose only way into its menu is `onContextMenu` cannot be reached on
- * iPhone or iPad. Desktop right-click and the Menu key run `onContextMenu`
- * directly; a 500ms touch hold (within 10px of travel) opens the menu clear of
- * the pressed row so lifting the finger cannot tap a menu item, and drops the
- * trailing click so the row itself does not also navigate. On Android, a native
- * `contextmenu` cancels any pending timer when it arrives first, or re-anchors
- * to the same row band when it arrives just after.
+ * One row menu for right-click and touch long press: iOS never fires
+ * `contextmenu` on a long press. The menu opens clear of the pressed row and
+ * the trailing click is dropped, so lifting the finger taps nothing. An Android
+ * `contextmenu` cancels a pending hold, or re-anchors to the row just after.
  */
 export function useLongPressContextMenu<T>(
   open: (e: ContextMenuAnchorEvent, target: T) => void,
@@ -581,7 +543,7 @@ export function ContextMenu({
       if (ref.current && !isInsideMenu(e.target)) {
         lastDismiss = { target: e.target as Node, at: performance.now() };
         // On touch, tapping outside the menu dismisses it without activating
-        // whatever link or row sits underneath (#1090). Swallow only the
+        // whatever link or row sits underneath. Swallow only the
         // trailing click of this gesture; clear on the next press or timeout
         // so a scroll-dismiss never eats the following tap.
         if (e.pointerType !== 'mouse') swallowNextTouchClick();
@@ -606,13 +568,10 @@ export function ContextMenu({
       }
       onClose();
     };
-    // A soft keyboard sliding in or out changes the viewport height and leaves
-    // the width alone. That is chrome moving, not the page under the menu, and
-    // it is the ordinary case on a phone: a long press takes focus off the
-    // editor, the keyboard retracts, and the resize lands about 20ms after the
-    // menu opened. Closing on it makes the menu flash and vanish on the first
-    // try, then work on the second, once the keyboard is already down. A
-    // rotation or a real window resize changes the width, and still closes.
+    // A soft keyboard sliding in or out changes only the viewport height: chrome
+    // moving, not the page. On a phone a long press takes focus off the editor and
+    // the keyboard retracts about 20ms after the menu opens; closing on that makes
+    // the menu flash and vanish. A width change (rotation, window resize) closes it.
     let lastWidth = window.innerWidth;
     const onResize = () => {
       if (window.innerWidth === lastWidth) {
@@ -893,6 +852,11 @@ export function ContextMenu({
             {(item.more || item.submenu) && (
               <span className={`shrink-0 ms-2 ${active ? 'text-white/70' : 'text-pn-muted'}`}>
                 <CaretRight className="rtl:-scale-x-100" aria-hidden="true" />
+              </span>
+            )}
+            {item.detail && (
+              <span className={`text-meta ms-4 tabular-nums ${active ? 'text-white/70' : 'text-pn-muted'}`}>
+                {item.detail}
               </span>
             )}
             {item.shortcut && (

@@ -1,12 +1,7 @@
 /**
- * Sandboxed inline autofill dropdown UI (classic IIFE, zero React, origin: null).
- *
- * Renders matching logins, live 2FA codes with circular countdown rings,
- * generated passwords with Regenerate + Save login, locked unlock card, and
- * 0-match empty card. Enforces `event.isTrusted` and `guardUntilMs` (350 ms)
- * on every pointer activation, never injects raw HTML, and supports full
- * keyboard navigation.
- * Spec: docs/internal/specs/inline-autofill-menu.md (sections 2.3, 6.2, 7 and 8.1)
+ * Sandboxed inline autofill dropdown UI (classic IIFE, zero React, origin:
+ * null). Enforces `event.isTrusted` and `guardUntilMs` (350 ms) on every
+ * pointer activation and never injects raw HTML.
  */
 import { buildBrandSvg, svgEl, type InlineListRender, type InlineLoginItem, type InlineTotpItem, type PasswordSegment } from '../src/inlineTypes';
 

@@ -20,6 +20,7 @@ import { deriveExcerpt, entryDayOf, hasStructuredBody, isKnownNoteType, noteLink
 import { Banner } from '../ui';
 import { canOpenFullScreen } from '../fullScreen';
 import { readPageNumbers } from '../pageNumbers';
+import { sameSelectionCounts, type SelectionCounts } from '../wordCountUtils';
 import type { NoteEditorPaneProps } from './noteEditorPane/types';
 import { useTextViews } from './noteEditorPane/useTextViews';
 import { useBodyFocus } from './noteEditorPane/useBodyFocus';
@@ -51,6 +52,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
    *  outlive the edit that spelled it. */
   const [contactDraftName, setContactDraftName] = useState('');
   const [personaDraftName, setPersonaDraftName] = useState('');
+  /** The Vault item showing in View mode, whose title is read-only so its
+   *  single-key shortcuts never type into it. */
+  const [vaultViewingId, setVaultViewingId] = useState<string | null>(null);
   // The last sync pass could not push this note (pushFailures.ts).
   const pushFailure = usePushFailure(props.selected.id);
   const { theme, contentWidth, cycleContentWidth, openReadOnly } = useTheme();
@@ -114,7 +118,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     onPinUnlocked,
     onLockProtected,
     setFolderPicker,
-    layout: { gridMode, isMobile, mobileTabIndex, mobileEditing, footerVisible, keyboardUp, noteJump },
+    layout: { gridMode, isMobile, mobileTabIndex, mobileEditing, footerVisible, keyboardUp, noteJump, barOver },
     zen: { zenMode, setZenMode, zenToolbar, setZenToolbar },
     fullScreen,
     headerNav: { quickActionsTier, headerCompact, headerShowCalendar, canGoBack, canGoForward, onHistoryStep },
@@ -146,13 +150,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   const hasPhoneBar = useHasPhoneBar();
   const structuredBody = hasStructuredBody(selected.type);
   /**
-   * True when the markdown editor is the thing under the header, so Zen's
-   * markdown toggle has a toolbar to switch. Two states fail that test.
-   * Bookmarks, contacts and vault items replace the editor with a structured
-   * form, which has no toolbar at any width, and a type this build does not
-   * know replaces it with a notice. A PIN-protected note replaces it with the
-   * unlock gate until the user enters the PIN. In both the toggle shows and
-   * switches a bar that is not on screen.
+   * True when the markdown editor is under the header, so Zen's markdown toggle
+   * has a toolbar to switch. A structured form or the PIN gate has none, and
+   * the toggle would switch a bar that is not on screen.
    */
   const markdownBody = !structuredBody && !isNoteLocked(selected);
   // Full-screen reading/presenting mode: desktop text notes only (drawings
@@ -169,10 +169,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   const showEditorPageNumbers = !zenMode && !inFullScreen && pageNumbers.placement !== 'off' && pageNumbers.editor;
   const fsPagePlacement = pageNumbers.placement === 'off' ? 'center' : pageNumbers.placement;
   /**
-   * "Open notes read-only" (#824): this device opens a text note read-only
-   * without writing a thing to it. Turn off edits it until the note is left;
-   * a note written here this session opens for editing. The note's own
-   * Read-only flag stays apart and still wins.
+   * "Open notes read-only": this device opens a text note read-only. Turn off
+   * edits it until the note is left; a note written here this session opens
+   * for editing. The note's own Read-only flag still wins.
    */
   const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => { setEditingId(null); }, [selected.id]);
@@ -181,23 +180,19 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     && editingId !== selected.id && !createdHere(selected.id);
   /** No edits to the text (readOnlyText) or to the header title (titleLocked). */
   const readOnlyText = selected.locked === 1 || deviceReadOnly, titleLocked = readOnlyText || !knownType || isNoteLocked(selected) || removingProtection;
+  /** A Vault item in View mode: the title reads as usual but takes no typing. */
+  const titleReadOnly = vaultViewingId === selected.id;
   /**
-   * The open note's editing session (useNoteEditing.ts): each markdown editor
-   * mount saves under a key of its own and records the body it mounted with,
-   * so a save from an editor whose row was rewritten under it is refused
-   * (#497). A new key comes with every new mount: another note, a remount,
-   * the other editor mode, or the editor coming back from behind the PIN
-   * gate, the one that takes the protection off included. A drawing's canvas
-   * saves under the same key, so a restore or a pull that rewrote its row is
-   * refused the same way. The session also holds the text the editor sent
-   * last (`liveBody`) for everything here that shows it.
+   * The open note's editing session (useNoteEditing.ts): each mount saves
+   * under its own key and records the body it mounted with, so a save from an
+   * editor whose row was rewritten under it is refused. A drawing's canvas
+   * shares the key; `liveBody` is the last text the editor sent.
    */
   const editorShown = markdownBody && knownType && !removingProtection;
   // Undo and redo are format bar items (Settings > Toolbar). The tag row's
   // pair, for a touch screen with no keys, stands in only where this note
   // shows no format bar (the bar turned off, a read-only note), and not for
   // a person who hid both: hidden in Settings means hidden everywhere.
-  // Spec: docs/internal/specs/format-bar.md
   const isCanvasLike = selected.type === 'drawing' || selected.type === 'canvas' || selected.type === 'doodle';
   const isCanvasSelected = selected.type === 'canvas';
   const embedSource = liveLinkNotes ?? notes;
@@ -273,7 +268,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     locationOpenFor, setLocationOpenFor, photoPlaceOffer, setPhotoPlaceOffer, handlePhotoGps, folderChip, touchHistoryInRow,
     tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, toolbarSwitch, canToggleTagRow,
   } = useTagRow({
-    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef,
+    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
   });
   // What the header, the menu and the notice row do (noteEditorPane/usePaneActions.ts)
   const {
@@ -302,13 +297,15 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   const barBelow = !inFullScreen && barPosition === 'bottom' && (isCanvasLike
     || ((zenMode ? zenToolbar : toolbarVisible) && view !== 'trash' && !readOnlyText));
 
-  // The format bar's row when it sits at the bottom: outside the scrolling
-  // column, so the note scrolls and bounces under it and the bar never
-  // moves. It keeps clear of the home indicator only when it is the last
-  // thing on the screen: over the keyboard there is none, and iOS still
-  // reports the inset there (GitHub #533). A drawing's toolbar uses it too.
+  // The format bar's row at the bottom: outside the scrolling column, so the
+  // bar never moves. It clears the home indicator only when last on screen
+  // (over the keyboard there is none, yet iOS still reports the inset).
+  // Under a floating phone bar (barOver) it rides above the bar with a
+  // transform, so its height never changes while the note scrolls.
   const barRow = barBelow && (
-    <div className={`shrink-0 border-t border-divider bg-surface-2 ${footerVisible || keyboardUp ? '' : 'pb-[var(--pn-safe-bottom)]'}`}>
+    <div className={`shrink-0 border-t border-divider bg-surface-2 ${barOver
+      ? `relative z-10 pb-[var(--pn-safe-bottom)] transition-transform duration-200 ease-out motion-reduce:transition-none ${barOver.away ? '' : 'translate-y-[calc(var(--pn-safe-bottom)-var(--pn-phone-bar-h,3.5rem))]'}`
+      : footerVisible || keyboardUp ? '' : 'pb-[var(--pn-safe-bottom)]'}`}>
       <div ref={setBarSlot} className="pn-content-col" data-split={split ? '' : undefined} />
     </div>
   );
@@ -317,28 +314,33 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // When pinned on desktop, it lives as a sibling below the scrolling column
   // (like `barRow`) rather than `sticky bottom-0` inside it, so typing near
   // the end of a long note, split preview and side-by-side panes never slide
-  // under it (GitHub #1125).
+  // under it.
+  const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
+  const onSelectionChange = useCallback((next: SelectionCounts | null) => {
+    setSelectionCounts((prev) => (sameSelectionCounts(prev, next) ? prev : next));
+  }, []);
+  useEffect(() => {
+    setSelectionCounts(null);
+  }, [selected.id, selectedEditorMode, editorRevision, editorShown, inFullScreen]);
+
   const showStatusBar = !zenMode && !inFullScreen;
   const pinStatusBar = showStatusBar && footerPinned && footerScreen;
   const statusBarRow = renderStatusBar({
     showStatusBar, footerDivider, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
     onOverSyncLimit, selectedEditorMode, invisibles, setInvisibles, showEditorPageNumbers, mutateSettings, footerScreen,
-    footerPinned, readOnlyText, toggleEditorMode, t,
+    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts,
   });
 
   return (
     <>
-      {/* Editor header - fixed h-14 so its bottom border lines up
-          with the sidebar brand row and the notes list header across
-          all three columns. The title is a single line (it truncates
-          with a soft fade rather than wrapping) so the header height
-          never changes and the dividers stay aligned. In Zen the
-          per-note actions collapse into the "..." menu and the
-          markdown-toolbar + Exit Zen toggles sit at the row's end. */}
-      {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
+      {/* Editor header - fixed h-14 so its bottom border lines up with the
+          sidebar brand row and list header. The title is one line (it truncates)
+          so the height never changes. In Zen the per-note actions collapse into
+          the "..." menu. */}
+      {/* data-pn-dock-header: the docked Settings panel starts below it. */}
       {renderPaneHeader({
         inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, onHistoryStep,
-        canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
+        canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleReadOnly, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
         canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, titleLongPress, titleSpellcheck,
         isNoteLocked, traits, contactDraftName, personaDraftName, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
         handleDuplicate, setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share,
@@ -357,7 +359,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
       {/* Not backed up: the server refused this note on the last pass. Sits
           under the header so the header keeps its fixed height, and has no
           dismiss - the only thing that clears it is a pass that pushes the
-          note. Spec: docs/internal/design/ui-patterns.md (the not-backed-up state) */}
+          note. */}
       {!inFullScreen && pushFailure && (
         <Banner tone="warning">
           {pushFailure.reason === 'too_large'
@@ -439,13 +441,13 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         renderStructuredBody({
           keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef,
           tagCounts, handleTagsChange, handleSelectTag, focusFirstField, folderChipFor, suggestChipsFor, states, stateActions,
-          setContactDraftName, setPersonaDraftName, handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys,
-          bookmarkClip, handleVaultSave, setShowUpgrade, userSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
+          setContactDraftName, setPersonaDraftName, setVaultViewingId, handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys,
+          bookmarkClip, handleVaultSave, setShowUpgrade, userSettings, mutateSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
         })
       ) : (
         renderTextBody({
           inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement,
-          setScroller, pinStatusBar, footerVisible, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts,
+          setScroller, pinStatusBar, footerVisible, barOver, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts,
           handleTagsChange, handleSelectTag, focusBody, isTemplate, suggestChipsFor, folderChip, locationOpenFor, setLocationOpenFor,
           handleTrackersPatch, onOpenGraph, auth, traits, touchHistoryInRow, t, isMobile, handleHistory, zenMode, view,
           photoPlaceOffer, setPhotoPlaceOffer, schedule, mobileEditing, session, openScheduleAt, setShowUpgrade,
@@ -454,6 +456,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           toolbarVisible, toggleEditorMode, barPosition, barSlot, props, sourceControls, lineNumbers, paneEl, previewFirst, findPill,
           connections, editorRef, handlePhotoGps, setEditorFocused, setCursorNoteId, handleTitleChange, bodyControls,
           canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow, barRow,
+          onSelectionChange,
         })
       )}
     </>

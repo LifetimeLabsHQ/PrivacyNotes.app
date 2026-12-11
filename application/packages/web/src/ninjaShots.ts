@@ -3,7 +3,6 @@
 // thumbnails reserve their space. The pictures live under
 // public/marketing/ninja/, which app builds strip (pn-strip-marketing-assets).
 // The caption of a shot is `ninja.shots.<key>` in the landing catalog.
-// Spec: docs/internal/marketing/ninja.md (the screenshot protocol)
 export const NINJA_SHOTS: readonly { key: string; src: string; width: number; height: number }[] = [
   { key: 'event', src: '/marketing/ninja/event.webp', width: 1296, height: 1054 },
   { key: 'append', src: '/marketing/ninja/append.webp', width: 1296, height: 904 },

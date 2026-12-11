@@ -1,30 +1,17 @@
 /**
- * One list item, two layouts. An adapter builds a `ListItem` from what the
- * pane holds (a note, a file, a link found in a note, a Markdown file), and
- * `ItemRow` and `ItemTile` only arrange it. A field belongs to the item, not
- * to a layout, so a part cannot show in the row and be missing from the tile:
- * `tests/listItemParity.test.ts` renders both and compares every `data-slot`.
- *
- * Both layouts keep the CSS hooks of `index.css` (`pn-row`, `pn-card`,
- * `pn-card-head`, `pn-card-glyph`, `pn-card-title`, `pn-card-titletext`,
- * `pn-card-preview`, `pn-card-meta`, `pn-card-status`, `pn-card-actions`,
- * `pn-card--select`, `pn-lazy-row`, `pn-lazy-card`), so the mini tile and
- * the lazy-paint gate work unchanged.
- *
- * There is one row and one tile. The roomy row with a boxed icon and the
- * "Compact rows" switch between the two went on 2026-12-04: one switch for
- * one question confused people, and the row kept is the short one, with the
- * item's icon back on it.
- * Spec: docs/internal/plans/list-grid-parity.md (sections 5 and 10)
+ * One list item, two layouts: an adapter builds a `ListItem`, `ItemRow` and
+ * `ItemTile` only arrange it, so no part shows in one and not the other
+ * Both keep the `index.css` `pn-*` hooks.
  */
 import { createContext, type CSSProperties, type HTMLAttributes, type ReactNode, type RefCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Bell, Check, CloudSlash, Image, Paperclip, PencilSimpleSlash, PushPin, Shield, Warning, type Icon } from './icons';
+import { Archive, Bell, Check, CloudSlash, Fingerprint, Image, Paperclip, PencilSimpleSlash, PushPin, Shield, Warning, type Icon } from './icons';
 import { PILL_TONE, type PillTone } from './trackerTone';
 import { SwipeRow, type SwipeRowAction } from './swipeRow';
 import { HoverLabel } from './HoverLabel';
+import { LazyPicture } from './LazyPicture';
 
-export type ItemFlag = 'notBackedUp' | 'pinned' | 'pinProtected' | 'readOnly' | 'archived' | 'localOnly';
+export type ItemFlag = 'notBackedUp' | 'pinned' | 'pinProtected' | 'readOnly' | 'archived' | 'localOnly' | 'passkey';
 
 /** Every flag in its one draw order, with its glyph, its name and its tone.
  *  A flag missing here does not compile. */
@@ -35,19 +22,18 @@ const FLAGS: Record<ItemFlag, { Icon: Icon; label?: string; ns?: string; warn?: 
   readOnly: { Icon: PencilSimpleSlash, label: 'noteRow.readOnly' },
   archived: { Icon: Archive, label: 'noteRow.archived' },
   localOnly: { Icon: CloudSlash, label: 'attachment.localOnly', ns: 'media', warn: true },
+  passkey: { Icon: Fingerprint, label: 'vaultPasskey.hasPasskey' },
 };
 const FLAG_ORDER = Object.keys(FLAGS) as ItemFlag[];
 
 /** The flags an item shows under the list's "Status icons" setting. A warning
- *  is not a status icon: it shows whatever the setting says.
- *  Spec: docs/internal/design/ui-patterns.md section 224 */
+ *  is not a status icon: it shows whatever the setting says. */
 export function shownFlags(flags: ItemFlag[], showStatus: boolean): ItemFlag[] {
   return showStatus ? flags : flags.filter((f) => FLAGS[f].warn);
 }
 
 /** True inside a list row, where the folder and the tags keep to one line and
- *  what does not fit folds into "+N" (`TagChips`). A tile lets them wrap.
- *  Spec: docs/internal/design/ui-patterns.md section 224 */
+ *  what does not fit folds into "+N" (`TagChips`). A tile lets them wrap. */
 export const ChipsOneLineContext = createContext(false);
 
 type ItemCountKind = 'files' | 'pictures' | 'reminders';
@@ -73,8 +59,9 @@ export interface ListItem {
   /** Null when the row carries no preview line. */
   preview: { text: string; long: boolean; dir: 'auto' | 'ltr' } | null;
   /** The short date both layouts print (`tile`), and the label and the long
-   *  date a pointer reads on it ("Modified Fri, Dec 4, 5:13 PM"). */
-  date: { label: string; row: string; tile: string } | null;
+   *  date a pointer reads on it ("Modified Fri, Dec 4, 5:13 PM"). `long` marks
+   *  a date + time string so narrow list panes can drop it below the title. */
+  date: { label: string; row: string; tile: string; long?: boolean } | null;
   size: string | null;
   flags: ItemFlag[];
   /** The files, pictures and reminders the item holds; a zero is left out. */
@@ -83,6 +70,10 @@ export interface ListItem {
   chips: ReactNode;
   /** The tag or folder color, from `useNoteLook`. */
   look: { color?: string; style?: string; css?: CSSProperties } | null;
+  /** The note's cover (`noteCover.ts`), or none: a wash behind the item's end,
+   *  or with `large` a picture across its top. `y` is the part of the picture
+   *  the note's own banner shows. */
+  cover?: { src: string; y: number; large: boolean } | null;
 }
 
 /** What the pane knows about the item that the item does not. */
@@ -96,20 +87,20 @@ export interface ItemState {
 export function itemStateClass(s: ItemState, layout: 'row' | 'tile'): string {
   if (layout === 'row') {
     return s.selected
-      ? 'pn-on-tint bg-accent/15 hover:bg-accent/20 border-s-2 border-s-accent dark:bg-accent/20 dark:hover:bg-accent/25'
+      ? 'pn-on-tint bg-accent/15 hover:bg-accent/20 active:bg-accent/25 border-s-2 border-s-accent dark:bg-accent/20 dark:hover:bg-accent/25 dark:active:bg-accent/30'
       : s.open
-        ? 'pn-on-tint bg-accent/10 hover:bg-accent/15 border-s-2 border-s-accent dark:bg-accent/15 dark:hover:bg-accent/20'
+        ? 'pn-on-tint bg-accent/10 hover:bg-accent/15 active:bg-accent/20 border-s-2 border-s-accent dark:bg-accent/15 dark:hover:bg-accent/20 dark:active:bg-accent/25'
         : s.contextTarget
-          ? 'pn-on-tint bg-pn/10 hover:bg-pn/10'
-          : 'hover:bg-pn/5';
+          ? 'pn-on-tint bg-pn/10 hover:bg-pn/10 active:bg-pn/15'
+          : 'hover:bg-pn/5 active:bg-pn/12';
   }
   return s.selected
-    ? 'pn-on-tint bg-accent/15 border-accent dark:bg-accent/20'
+    ? 'pn-on-tint bg-accent/15 active:bg-accent/25 border-accent dark:bg-accent/20 dark:active:bg-accent/30'
     : s.open
-      ? 'pn-on-tint bg-accent/10 border-accent dark:bg-accent/15'
+      ? 'pn-on-tint bg-accent/10 active:bg-accent/20 border-accent dark:bg-accent/15 dark:active:bg-accent/25'
       : s.contextTarget
-        ? 'pn-on-tint bg-pn/10 border-divider'
-        : 'bg-surface-2 border-divider hover:border-accent/60 hover:bg-pn/5';
+        ? 'pn-on-tint bg-pn/10 active:bg-pn/15 border-divider'
+        : 'bg-surface-2 border-divider hover:border-accent/60 hover:bg-pn/5 active:bg-pn/10 active:border-accent/50';
 }
 
 /** The flag icons, in their one order. `onImage` is the white-on-photo tone of
@@ -121,13 +112,15 @@ export function ItemFlags({ flags, size, onImage = false }: { flags: readonly It
       {FLAG_ORDER.filter((f) => flags.includes(f)).map((f) => {
         const { Icon, label, ns, warn } = FLAGS[f];
         const tone = warn ? (onImage ? 'text-amber-400' : 'text-warning') : '';
+        const text = label ? t(label, ns ? { ns } : {}) : undefined;
         return (
-          <Icon
-            key={f}
-            size={size}
-            className={`${onImage ? 'shrink-0 ' : ''}${tone}`.trim() || undefined}
-            aria-label={label ? t(label, ns ? { ns } : {}) : undefined}
-          />
+          <span key={f} className="inline-flex items-center" title={text}>
+            <Icon
+              size={size}
+              className={`${onImage ? 'shrink-0 ' : ''}${tone}`.trim() || undefined}
+              aria-label={text}
+            />
+          </span>
         );
       })}
     </>
@@ -224,10 +217,21 @@ export function SelectBox({ selected, onToggle, layout }: { selected: boolean; o
   );
 }
 
+/** The item's cover, the same element in the row and in the tile; the CSS of
+ *  each layout places it (`.pn-cover-fade`, `.pn-cover-top` in list-cards.css).
+ *  Decrypted only once the item is near the screen. */
+function ItemCover({ cover }: { cover: NonNullable<ListItem['cover']> }) {
+  return (
+    <span data-slot="cover" className={cover.large ? 'pn-cover-top' : 'pn-cover-fade'} aria-hidden="true">
+      <LazyPicture src={cover.src} position={`50% ${cover.y}%`} bare={!cover.large} />
+    </span>
+  );
+}
+
 function rootAttrs(item: ListItem, state: ItemState) {
   return {
     // Read by the list pane's one middle-click and Alt-click handler, which
-    // opens the item as a tab. Spec: docs/internal/specs/note-tabs.md
+    // opens the item as a tab.
     'data-item-id': item.id,
     'aria-current': state.open || undefined,
     style: item.look?.css,
@@ -242,13 +246,9 @@ function dateTitle(date: NonNullable<ListItem['date']>): string {
 }
 
 /**
- * The list row: the icon, the title and the short date on the first line; the
- * preview below; then the folder and the tags, on one line. The flags, the
- * counts and the size never take a line of their own: they close the row's
- * last line, under the date, and on a row of one line they sit before the
- * date. `item.chips` is null when the row draws none, which is how the row
- * knows its last line.
- * Spec: docs/internal/design/ui-patterns.md section 224
+ * The list row: icon, title and short date, then the preview, then folder and
+ * tags. Flags, counts and size close the last line (before the date on a
+ * one-line row); `item.chips` is null when none, which is how it finds that line.
  */
 export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, swipeActions }: LayoutProps) {
   const status = (item.flags.length > 0 || hasCounts(item) || !!item.size) && (
@@ -270,14 +270,15 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
   const body = (
     <>
       {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="row" />}
-      <div className="flex items-center gap-2">
+      {item.cover && <ItemCover cover={item.cover} />}
+      <div className={`pn-row-head flex items-center gap-2${item.date?.long ? ' pn-row-head--long-date' : ''}`}>
         {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
         <div data-slot="title" className="min-w-0 flex-1 text-body font-semibold truncate text-pn" dir="auto">
           {item.title}
         </div>
         {statusOn === 'title' && status}
         {item.date && (
-          <HoverLabel label={dateTitle(item.date)} position="below-end" inline className="shrink-0">
+          <HoverLabel label={dateTitle(item.date)} position="below-end" inline className="pn-row-date shrink-0">
             <span data-slot="date" className="text-small text-pn-muted whitespace-nowrap tabular-nums">
               {item.date.tile}
             </span>
@@ -355,7 +356,7 @@ function MetaLine({ item }: { item: ListItem }) {
     <>
       {item.date && (
         <HoverLabel label={dateTitle(item.date)} position="above-start" inline className="shrink-0">
-          <span data-slot="date" className="text-small text-pn-muted whitespace-nowrap">
+          <span data-slot="date" className="text-small text-pn-muted whitespace-nowrap tabular-nums">
             {item.date.tile}
           </span>
         </HoverLabel>
@@ -394,6 +395,7 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
       }${itemStateClass(state, 'tile')}`}
     >
       {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="tile" />}
+      {item.cover && <ItemCover cover={item.cover} />}
       <div className="pn-card-head flex items-center gap-2.5 min-w-0">
         <div className={`pn-card-title${item.glyph ? '' : ' pn-card-title--bare'} min-w-0 flex-1 text-body font-semibold truncate flex items-center gap-1.5 text-pn`}>
           {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
@@ -420,7 +422,7 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
 }
 
 /** The tracker value a Journals row shows while a tracker is in focus, in
- *  the tone of the Statistics pills. Spec: docs/internal/specs/tracker-focus-771.md (section 4) */
+ *  the tone of the Statistics pills. */
 export function ValueBadge({ text, tone, icon, name }: { text: string; tone: PillTone; icon?: ReactNode; name?: string }) {
   // The tracker's icon says which value this is; its name rides as the tip.
   return (

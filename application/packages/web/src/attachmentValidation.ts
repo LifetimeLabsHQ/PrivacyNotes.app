@@ -16,7 +16,6 @@ import i18n from './i18n';
 /** Per-file size limits in bytes (decimal SI, matching formatBytes and server caps). */
 const FILE_SIZE_LIMIT_FREE = 5 * 1000 * 1000;            // 5 MB
 const FILE_SIZE_LIMIT_PRO_WEB = 2 * 1000 * 1000 * 1000;  // 2 GB
-// Spec: docs/internal/plans/r2-migration-spec.md (section 8: Phase A3 multipart ceiling)
 export const FILE_SIZE_LIMIT_PRO_APP = 5 * 1000 * 1000 * 1000; // 5 GB
 /** WebDAV has no S3 multipart upload, so Own Storage over WebDAV stays capped at 100 MB. */
 export const FILE_SIZE_LIMIT_WEBDAV = 100 * 1000 * 1000;       // 100 MB

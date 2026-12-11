@@ -1,14 +1,7 @@
 /**
- * The keys of every command, on each OS and in each app: the data the key
- * handlers read (through `APP_KEYS` in shortcutMatch.ts) and the formatter
- * that writes a key for the help and for a tooltip. The help rows that show
- * them live in hotkeysData.ts, which only the help needs, so they stay out of
- * the app's first load.
- *
- * help-page.ts evaluates this file on its own, so it MUST stay free of
- * imports, and nothing at the top level may read a build constant.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (sections 4.1 and 5)
+ * The keys of every command, per OS and app: the data the key handlers read (via
+ * `APP_KEYS` in shortcutMatch.ts) and the formatter for help and tooltips. help-page.ts
+ * evaluates this file alone, so it MUST stay import-free, with no top-level build constant.
  */
 
 export type KeyOs = 'mac' | 'pc';
@@ -65,7 +58,7 @@ export const COMMAND_KEYS = {
   ],
   // Back and forward through the opened items, as in a browser. Option+Left
   // moves the caret by a word on a Mac, so the Alt keys are for Windows and
-  // Linux only. Spec: docs/internal/issues/archive/0331.md
+  // Linux only.
   historyBack: [
     { mod: true, key: '[', repeat: true },
     { alt: true, key: 'ArrowLeft', os: 'pc', repeat: true },
@@ -76,9 +69,8 @@ export const COMMAND_KEYS = {
   ],
   // A browser keeps Mod+1 to 9 for its tabs.
   goToSection: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ mod: true, key: String(n), desktop: true })),
-  // Personal and Work (#738). No browser, OS or editor gives Mod+Shift+Space
+  // Personal and Work. No browser, OS or editor gives Mod+Shift+Space
   // a meaning; an F-key is a media key on a Mac laptop.
-  // Spec: docs/internal/specs/spaces.md (section 6)
   switchSpace: [{ mod: true, shift: true, key: 'Space' }],
   nextPane: [{ key: 'F6' }],
   previousPane: [{ shift: true, key: 'F6' }],
@@ -114,7 +106,7 @@ export const COMMAND_KEYS = {
   calendarMonth: [{ key: 'm' }],
   calendarNew: [{ key: 'n' }],
   // Vault item view keys, while viewing a read-only Login, Card, or SSH key
-  // with no field focused (#1056, #1057).
+  // with no field focused.
   vaultCopyUser: [{ key: 'u' }],
   vaultCopySecret: [{ key: 'p' }],
   vaultCopyCode: [{ key: 'c' }],
@@ -129,7 +121,7 @@ export const COMMAND_KEYS = {
     { mod: true, key: 'Delete', alias: true },
   ],
   // The Delete window even with the question turned off: the way to Delete
-  // forever from the keyboard (#630).
+  // forever from the keyboard.
   deleteAsk: [
     { mod: true, shift: true, key: 'Backspace' },
     { mod: true, shift: true, key: 'Delete', alias: true },
@@ -176,7 +168,7 @@ export const COMMAND_KEYS = {
   // A browser opens its developer tools on Mod+Shift+I.
   invisibles: [{ mod: true, shift: true, key: 'i', desktop: true }],
   taskList: [{ mod: true, shift: true, key: '9' }],
-  // Types `[!`, which opens the callout grid at the caret (#680). A browser
+  // Types `[!`, which opens the callout grid at the caret. A browser
   // opens its developer tools on Mod+Shift+C, so the web app has the typed
   // `[!` alone.
   insertCallout: [{ mod: true, shift: true, key: 'c', desktop: true }],
@@ -191,11 +183,10 @@ export const COMMAND_KEYS = {
 
   // ── View ──
   openSettings: [{ mod: true, key: ',' }],
-  // Force a sync pass; suppresses the browser's Save Page dialog (#995).
+  // Force a sync pass; suppresses the browser's Save Page dialog.
   syncNow: [{ mod: true, key: 's' }],
-  // Lock the app immediately (#1088). A browser keeps Mod+L for its address
-  // bar, so desktop takes Mod+L and web uses Alt+Shift+L (same pattern as
-  // Mod+N / Mod+W).
+  // Lock the app immediately. A browser keeps Mod+L for its address bar, so
+  // desktop takes Mod+L and web uses an Alt+Shift key (as for Mod+N / Mod+W).
   lockApp: [
     { mod: true, key: 'l', desktop: true },
     { alt: true, shift: true, key: 'l', alias: true },
@@ -218,7 +209,7 @@ export const COMMAND_KEYS = {
     { alt: true, shift: true, key: 'g', os: 'pc' },
   ],
   zen: [{ mod: true, shift: true, key: 'f' }],
-  // Full-screen reading/presenting mode (#911). F11 is the standard key on
+  // Full-screen reading/presenting mode. F11 is the standard key on
   // Windows and Linux; on Mac laptops F11 is a system/media key, so Mac
   // leads with Mod+Shift+Enter and keeps F11 as an alias (and PC keeps
   // Mod+Shift+Enter as an alias when a browser claims F11).

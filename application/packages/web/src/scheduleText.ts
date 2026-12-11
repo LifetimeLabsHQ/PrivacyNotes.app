@@ -6,12 +6,9 @@ import { isLastDayOfMonth, isLastWeekdayOfMonth, isMonthlyLastDay, isTime, minut
 import { timeLabel } from './JournalCalendar';
 
 /**
- * The words of a schedule: the repeat presets computed from the item's own
- * day (the Google list), the sentence a repeat reads as, the label of an
- * alert, and the one-line summary under the Schedule view and in the quick
- * add. Every date and time through `intlFormat.ts`, every word from the
- * `shell` catalog. `t` is bound to `shell`.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (steps 6 and 7)
+ * The words of a schedule: the repeat presets computed from the item's own day (the Google list), the
+ * sentence a repeat reads as, the label of an alert, and the one-line summary under the Schedule view and
+ * in the quick add. Dates and times go through `intlFormat.ts`, words from the `shell` catalog (`t` is bound to it).
  */
 
 function weekdayName(w: number, width: 'long' | 'short' = 'long'): string {
@@ -35,11 +32,9 @@ function nthWord(nth: number, t: TFunction): string {
 const WORKWEEK = [1, 2, 3, 4, 5];
 
 /**
- * Pick the explicit singular key on interval 1 when the active locale carries
- * it, falling back to the plural key so locales awaiting translation keep
- * their existing `_one` text instead of dropping to English. Needed for
- * locales without a CLDR `one` plural (zh-CN, zh-TW, ja, ko, th) and Slavic
- * locales where `one` also fires on 21.
+ * Pick the explicit singular key on interval 1 when the active locale carries it, falling back to the
+ * plural key so locales awaiting translation keep their `_one` text instead of dropping to English.
+ * Needed for locales without a CLDR `one` plural (zh-CN, zh-TW, ja, ko, th) and Slavic ones where `one` fires on 21.
  */
 export function repeatIntervalText(
   t: TFunction,
@@ -132,7 +127,7 @@ const FALLBACK_ALL_DAY_ALERT_AT = '09:00';
 
 /** Resolve the initial alert time for an all-day item or task reminder picker:
  *  reads Settings > Calendar > Default alerts > All-day items (`alertAllDay.at`),
- *  falling back to `09:00` when that setting is None or invalid (#1076). */
+ *  falling back to `09:00` when that setting is None or invalid. */
 export function defaultAllDayAlertAt(calendar?: { alertAllDay?: { days?: number; at: string } | null } | null): string {
   const at = calendar?.alertAllDay?.at;
   return at && isTime(at) ? at : FALLBACK_ALL_DAY_ALERT_AT;

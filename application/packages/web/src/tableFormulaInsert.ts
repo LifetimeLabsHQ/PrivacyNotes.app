@@ -2,17 +2,12 @@ import type { EditorState } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { FORMULA_NAMES, cellNumber, evaluateTable } from './tableFormula';
+import { tableCells } from './tableCells';
 
 /**
- * What the insert menu offers, and what it writes.
- *
- * The menu's whole job is to save a person from working out that the three
- * numbers above them are `B2:B4`. So picking SUM in an empty cell writes
- * `=SUM(B2:B4)` already filled in, guessed from the numbers it can see. The
- * guess is the feature; a menu that wrote `=SUM()` and left the user counting
- * rows would be slower than typing.
- *
- * Spec: docs/internal/specs/table-formulas.md
+ * What the insert menu writes: picking SUM in an empty cell writes `=SUM(B2:B4)`
+ * already filled in, guessed from the numbers it can see. The guess is the
+ * feature; a menu that wrote `=SUM()` would be slower than typing.
  */
 
 /** A function that takes a range reads the cells around the caret; the rest do not. */
@@ -38,12 +33,13 @@ export type CellAddress = { row: number; col: number };
 /** Every cell of a table as plain strings, the same shape the engine reads. */
 function gridOf(table: ProseMirrorNode): string[][] {
   const map = TableMap.get(table);
+  const byPos = tableCells(table);
   const grid: string[][] = [];
   for (let row = 0; row < map.height; row++) {
     const cells: string[] = [];
     for (let col = 0; col < map.width; col++) {
       const pos = map.map[row * map.width + col];
-      cells.push(pos === undefined ? '' : (table.nodeAt(pos)?.textContent ?? ''));
+      cells.push(pos === undefined ? '' : (byPos.get(pos)?.textContent ?? ''));
     }
     grid.push(cells);
   }
@@ -68,15 +64,10 @@ export function caretCell(state: EditorState): { grid: string[][]; at: CellAddre
 }
 
 /**
- * The run of numbers the person most likely means.
- *
- * Looks up the column first, because a total sits under its column far more
- * often than beside its row, and falls back to the left along the row. The run
- * stops at the first cell that is not a number, which is what keeps a header
- * and a blank spacer row out of it without either being a special case.
- *
- * Returns null when there is nothing numeric to point at, and the caller then
- * writes empty brackets and puts the caret inside them.
+ * The run of numbers the person most likely means: up the column first (a total
+ * sits under its column far more often), else left along the row. The run stops
+ * at the first non-number, which keeps a header or blank row out of it. Null
+ * when nothing is numeric; the caller then writes empty brackets.
  */
 export function guessRange(grid: readonly (readonly string[])[], at: CellAddress): string | null {
   // A cell holding a formula is a number as far as the guess is concerned.
@@ -106,11 +97,8 @@ export function guessRange(grid: readonly (readonly string[])[], at: CellAddress
 }
 
 /**
- * The text a menu choice writes, and where the caret lands inside it.
- *
- * `caret` is an offset from the start of the inserted text. It points inside
- * the brackets whenever there was no range to guess, so the next keystroke
- * goes where it is needed.
+ * The text a menu choice writes, and where the caret lands: `caret` is an offset
+ * from the start of the inserted text, inside the brackets when no range was guessed.
  */
 export function formulaInsertion(name: string, grid: readonly (readonly string[])[] | null, at: CellAddress | null): { text: string; caret: number } {
   if (IS_CONSTANT.has(name)) return { text: `=${name}`, caret: name.length + 1 };

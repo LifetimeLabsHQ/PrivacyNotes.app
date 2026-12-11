@@ -20,7 +20,6 @@ allprojects {
 // today 36, and take AGP's default Build-Tools. finalizeDsl runs after their build
 // scripts, so every library uses the app's platform and Build-Tools, and the SDK
 // needs one of each, not one per crate.
-// Spec: docs/internal/android-setup.md (toolchain versions)
 subprojects {
     pluginManager.withPlugin("com.android.library") {
         extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {

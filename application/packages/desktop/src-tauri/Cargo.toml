@@ -1,6 +1,6 @@
 [package]
 name = "privacynotes"
-version = "0.974.1"
+version = "0.991.1"
 description = "PrivacyNotes - private notes, encrypted on your device"
 authors = ["Lifetime Labs LLC <hi@lifetimelabs.dev>"]
 homepage = "https://privacynotes.app"
@@ -10,7 +10,6 @@ edition = "2021"
 # 1.90 and time/serde_with need 1.88, so cargo rejects anything older outright.
 # A floor below the true one is not harmless - it advertises Windows 7 support (the
 # last Rust with it was 1.77.2) that no shipped build has ever had.
-# Spec: docs/contrib/gotchas.md (pinned release toolchains)
 rust-version = "1.97.0"
 
 [lib]
@@ -29,21 +28,19 @@ plist = "1"
 serde_json = "1"
 
 [dependencies]
-# Pinned to the 2.12 minor: Tauri's build rejects a Rust-crate vs @tauri-apps/api
+# Pinned to the 2.13 minor: Tauri's build rejects a Rust-crate vs @tauri-apps/api
 # major.minor mismatch. Bump this together with @tauri-apps/api in package.json.
 # protocol-asset backs the `assetProtocol` block in tauri.conf.json, which is
 # how the Markdown pillar will render an image a note references by relative
 # path. Enabling the config without this feature is a build error, by design.
-# Spec: docs/internal/specs/markdown-folder.md (section 8, media)
-tauri = { version = "~2.12", features = ["protocol-asset", "tray-icon", "image-png"] }
+tauri = { version = "~2.13", features = ["protocol-asset", "tray-icon", "image-png"] }
 tauri-plugin-deep-link = "2"
 tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2"
-tauri-plugin-fs = "2"
+tauri-plugin-dialog = "~2.9"
+tauri-plugin-fs = "~2.8"
 # Calendar reminders: a local notification each device schedules from its own
 # items (phones), or shows from a timer while the app runs (desktop). The
 # server never sees a title, a time or a day.
-# Spec: docs/internal/specs/calendar-pillar-spec.md (section 8)
 tauri-plugin-notification = "~2.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -52,7 +49,6 @@ serde_json = "1"
 # names them directly with only the features the command needs: no proxy,
 # no cookies, no HTTP/2, the ring provider, and the connection pinned to an
 # address the command checked.
-# Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
@@ -64,7 +60,6 @@ webpki-roots = "1"
 # The hash of a staged backup and of the placed file read back
 # (src/backup_dest.rs). Already in the tree through tauri-codegen; this names
 # it directly.
-# Spec: docs/internal/plans/auto-backup.md (section 7)
 sha2 = "0.10"
 # A backup piece from Android's web view arrives as base64 text
 # (backup_dest_chunk). Already in the tree through tauri; this names it.
@@ -73,7 +68,6 @@ base64 = "0.22"
 # made on this side so the secret never reaches the web view
 # (src/own_storage/sigv4.rs). In the tree on every target through rustls's
 # ring provider; Linux named it already, this names it everywhere.
-# Spec: docs/contrib/own-storage.md (PR 4, rule 16)
 ring = "0.17"
 
 # Self-updater is desktop-only (macOS/Windows/Linux). iOS/Android update
@@ -87,23 +81,20 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-process = "2"
 # The Ninja key from any app (src/ninja.rs). Registered from Rust only: the
 # web view gets no permission of this plugin, so a script cannot take keys.
-# Spec: docs/internal/plans/ninja-anywhere-694.md (section 2)
 tauri-plugin-global-shortcut = "2"
 # Open at login (Settings > System, src/autostart.rs): a LaunchAgent on macOS,
 # the Run key on Windows, an autostart .desktop file on Linux. Called directly,
 # not through tauri-plugin-autostart, so the LaunchAgent names our bundle id
 # and macOS lists it as PrivacyNotes. Driven from Rust commands only.
-# Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
 auto-launch = "0.6"
 tauri-plugin-window-state = "2"
 # The fs grants carry no static allow, so the folder the user picked
 # lives only in the runtime scope; this saves that scope and restores it at
-# the next start. Exact pin: 2.4.1 and later need tauri-plugin-fs 2.7, and the
-# fs plugin moves together with @tauri-apps/plugin-fs and the copy of its
-# `is_forbidden` in tests/fs_scope_casefold.rs. No JS package: it has no
-# commands, and the webview gets no permission for it.
-# Spec: docs/internal/plans/desktop-fs-casefold.md (section 2, option A)
-tauri-plugin-persisted-scope = "=2.4.0"
+# the next start. Exact pin: moves together with tauri-plugin-fs,
+# @tauri-apps/plugin-fs, and the copy of `resolve_path`'s scope checks in
+# tests/fs_scope_casefold.rs. No JS package: it has no commands, and the
+# webview gets no permission for it.
+tauri-plugin-persisted-scope = "=2.5.0"
 # Clean PNG re-encoding for theme app icons (src/app_icon.rs). Already in the
 # tree via tauri's `image-png` feature; naming it directly lets Rust decode and
 # re-encode incoming webview PNGs from raw RGBA with zero new crate downloads.
@@ -114,33 +105,29 @@ png = "0.18"
 # APIs are the replacement: LocalAuthentication here, Windows Hello below.
 # Every crate involved is already in the tree via tauri/tao/wry, so these add
 # dependency edges and features, never packages.
-# Spec: docs/contrib/biometric-unlock.md, backlog #101
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "io-util"] }
 # tests/fs_scope_casefold.rs builds the fs plugin's scope on a mock app, and
 # matches deny globs the way the plugin does. Both are already in the tree.
-# Spec: docs/internal/plans/desktop-fs-casefold.md (section 4)
-tauri = { version = "~2.12", features = ["test"] }
+tauri = { version = "~2.13", features = ["test"] }
 glob = "0.3"
 
 # AVIF pictures on Linux (src/avif.rs): WebKitGTK there has no AVIF decoder.
 # avif-native is dav1d, built from source and linked statically through
 # SYSTEM_DEPS_DAV1D_BUILD_INTERNAL in .cargo/config.toml, because Ubuntu
 # 22.04 (the release runner) ships a dav1d older than the binding accepts.
-# Spec: docs/contrib/gotchas.md (AppImage AVIF)
 [target.'cfg(target_os = "linux")'.dependencies]
 image = { version = "0.25", default-features = false, features = ["avif-native", "png"] }
 # The Ninja box on GNOME (src/ninja.rs): a window shown again gets the focus
 # only with the X server's current time. Both are in the tree through Tauri.
-gtk = "0.18"
-gdkx11 = "0.18"
+gtk = "0.19"
+gdkx11 = "0.19"
 # src/lib.rs gate_script_dialogs: the web view's own prompt() box stays shut
 # (own-storage.md, PR 4, rule 13). In the tree through wry.
-webkit2gtk = "2.0"
+webkit2gtk = "3"
 # src/device_key_linux.rs: the device key in the Secret Service over D-Bus,
 # and HMAC-SHA256 for its per-handle secret. Both are in the tree already
 # (zbus through the notification and opener plugins, ring through rustls).
-# Spec: docs/internal/plans/device-bound-phrase-key.md (section 3)
 zbus = "5"
 ring = "0.17"
 
@@ -152,7 +139,6 @@ libc = "0.2"
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = "0.6"
 # Apple Vision and VisionKit for Settings > Plugins (plugins/apple-ml).
-# Spec: docs/internal/plans/plugins.md (section 6.7)
 tauri-plugin-apple-ml = { path = "plugins/apple-ml" }
 block2 = "0.6"
 # NSGeometry + objc2-core-foundation are for src/print.rs (view frames, and the
@@ -190,7 +176,6 @@ windows = { version = "0.62", features = [
   # draws in its own look: GDI for its text, GDI+ for its smooth corners, the
   # main window disabled under it, its size at the window's DPI, its field's
   # name for screen readers (oleacc's dynamic annotation).
-  # Spec: docs/contrib/own-storage.md (PR 4, rule 12)
   "Win32_Graphics_Gdi",
   "Win32_Graphics_GdiPlus",
   "Win32_System_LibraryLoader",
@@ -202,25 +187,21 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
   # src/biometric.rs, tpm_missing: the TPM service says whether this PC has a
   # TPM, so the Lock tab can say when Windows Hello keeps its key in software.
-  # Spec: docs/internal/plans/hello-tpm-status.md (section 3.1)
   "Win32_System_TpmBaseServices",
   # src/file_assoc.rs: AssocQueryStringW reads which app owns .md, and
   # ShellExecuteW opens the Default apps page in Settings. Windows forbids an app
   # setting its own default, so reading and signposting is the whole surface.
-  # Spec: docs/internal/specs/markdown-folder.md (section 11)
   "Win32_Storage_FileSystem",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
   # src/cli_install.rs: the folder of the pn launcher goes on the user PATH
   # (HKCU\Environment), then WM_SETTINGCHANGE tells running programs.
-  # Spec: docs/internal/plans/agent-cli.md (section 3.7)
   "Win32_System_Registry",
   # src/pasteboard.rs: secret clipboard writes with history-exclusion formats
   # and sequence-number-checked auto-clear.
   "Win32_System_DataExchange",
   "Win32_System_Memory",
   # src/bridge.rs: current-user DACL for the local CLI/MCP named pipe.
-  # Spec: docs/internal/specs/cli-local-access.md (section 4.1)
   "Win32_Security",
   "Win32_Security_Authorization",
   "Win32_System_Threading",
@@ -229,7 +210,6 @@ windows-future = "0.3"
 # src/lib.rs disable_browser_accelerator_keys: the WebView2 settings interface
 # that turns off the webview's own browser keys (F5, Ctrl+R, Ctrl+P). The same
 # version Tauri's runtime already builds against.
-# Spec: docs/internal/specs/keyboard-shortcuts.md (decision D8)
 webview2-com = "0.39"
 
 # The third biometric backend. Android has no OS-level API this crate can call
@@ -239,41 +219,34 @@ webview2-com = "0.39"
 # backends expose (src/biometric.rs). Its commands are never granted to the
 # webview: only our own `biometric_available` / `biometric_authenticate` reach
 # it, from Rust.
-# Spec: docs/contrib/biometric-unlock.md (section 3.2 native path)
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-biometric = "2"
 # The bound key: an Android Keystore key a strong biometric
 # releases through a CryptoObject, which the plugin above cannot do. Our own
 # Kotlin, reached from src/biometric.rs only.
-# Spec: docs/internal/plans/biometric-key-binding.md (section 8.2)
 tauri-plugin-biometric-key = { path = "plugins/biometric-key" }
 # Phone Health Sync (Health Connect on Android). Unconditional dep on Android
 # so Tauri's Gradle settings stay consistent across clean checkouts; inside
 # android/build.gradle.kts, PN_ENABLE_HEALTH_SYNC=1 switches between src/enabled
 # (Health Connect SDK + manifest) and src/disabled (zero-dep stub). Reached from
 # src/health_sync.rs only; build.rs lists zero commands.
-# Spec: docs/internal/plans/health-sync.md (section 5.1)
 tauri-plugin-health-sync = { path = "plugins/health-sync" }
 
 # Native in-app purchase: StoreKit (iOS) + Google Play Billing (Android) via one
 # plugin. The notarized DMG / Windows / Linux never compile it. The macOS App
 # Store build adds it for macOS under the `mas` feature (MAS track).
-# Spec: docs/internal/billing-integration.md
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-iap = "0.9"
 # One position reading for "Use my current location" in a note's place
 # popover. Phones only: the plugin has no desktop build. It asks for the
 # permission inside the call, never when it loads, so nothing asks at launch.
-# Spec: docs/internal/specs/note-location.md (section 3)
 tauri-plugin-geolocation = "2.5"
 # The folder automatic backups go to on a phone: a tree URI on Android, a
 # security-scoped bookmark on iOS. Our own Kotlin and Swift, reached from
 # src/backup_dest.rs only; desktop writes the folder with std::fs.
-# Spec: docs/internal/plans/auto-backup.md (section 7)
 tauri-plugin-backup-folder = { path = "plugins/backup-folder" }
 # Phone Autofill & Passkeys bridge (iOS + Android). Reached from src/fill_copy.rs
 # only; build.rs lists zero commands so no capability grants it to the web view.
-# Spec: docs/internal/plans/mobile-password-manager.md (section 4.1)
 tauri-plugin-phone-autofill = { path = "plugins/phone-autofill" }
 
 # In-app OAuth presentation (ASWebAuthenticationSession). iOS only: App Review
@@ -283,18 +256,16 @@ tauri-plugin-phone-autofill = { path = "plugins/phone-autofill" }
 # compiled there. A path dependency, never the registry crate: the fork in
 # plugins/auth-session completes the sheet on an https return address bound
 # to this app, and no version bump may swap the custom scheme back in.
-# Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-auth-session = { path = "plugins/auth-session" }
 # Phone Health Sync (Apple Health / HealthKit on iOS). Optional behind the
 # `health-sync` feature so unlaunched builds link zero HealthKit symbols.
-# Spec: docs/internal/plans/health-sync.md (section 5.1)
 tauri-plugin-health-sync = { path = "plugins/health-sync", optional = true }
 
 # swift-rs compiles the Swift half of every Tauri iOS plugin. Xcode 27 keeps a
-# Swift package's C entry points internal, and 1.0.8 re-exports them for each
+# Swift package's C entry points internal, and 1.0.9 re-exports them for each
 # package's own object but not for the shared runtime shim, so the iOS link
-# fails on _retain_object and friends. patches/swift-rs is 1.0.8 plus the
+# fails on _retain_object and friends. patches/swift-rs is 1.0.9 plus the
 # two-line fix of upstream pull request 82. Drop the directory and this
 # section once a release carries the fix. Only the iOS targets compile it.
 [patch.crates-io]
@@ -321,6 +292,11 @@ tauri-plugin-notification = { path = "patches/tauri-plugin-notification" }
 # on the Mac cannot create it (beta issue #174). Drop it once a release keeps
 # the socket out of `/tmp` or checks who answers before sending the arguments.
 tauri-plugin-single-instance = { path = "patches/tauri-plugin-single-instance" }
+# patches/tauri-plugin-geolocation is 2.5.0 with onPause guarded: Android can
+# pause the activity after the plugin is registered but before the WebView
+# exists, and onPause then reads an unset lateinit and closes the app (beta
+# issue #279). Drop it once an upstream release checks isInitialized there.
+tauri-plugin-geolocation = { path = "patches/tauri-plugin-geolocation" }
 # patches/tauri-plugin-opener is 2.7.0 with two fixes for silent dead links:
 # on Linux, strips AppImage library/GTK/GIO/fontconfig environment variables
 # before spawning xdg-open/gio/kde-open, checks fast non-zero exits instead of
@@ -340,7 +316,7 @@ health-sync = ["dep:tauri-plugin-health-sync"]
 # opens (release A of the opening order turns it on); the test builds of own
 # storage turn it on. The Android half also needs the Gradle property
 # ownStorage=true (ORG_GRADLE_PROJECT_ownStorage=true), since Gradle starts
-# before Cargo. Spec: docs/contrib/own-storage.md (PR 4, decision 8)
+# before Cargo.
 own-storage = []
 
 # A byte range over a `str` panics when it ends inside a character, and with
@@ -350,6 +326,7 @@ own-storage = []
 # its reason.
 [lints.clippy]
 string_slice = "deny"
+undocumented_unsafe_blocks = "deny"
 
 [profile.release]
 panic = "abort"

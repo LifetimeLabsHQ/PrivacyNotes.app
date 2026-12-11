@@ -24,7 +24,6 @@ function PatternCard({ text, icon: Glyph }: { text: string; icon: Icon }) {
   );
 }
 
-/** Spec: docs/internal/specs/wellness-statistics.md (section 11) */
 export function PatternsSubTab({ model, stats, unlocked, isPro, onOpenUpgrade }: {
   model: WellnessModel;
   stats: TrackerStats;

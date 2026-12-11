@@ -1,12 +1,8 @@
 /**
  * Upload manager - dockable, fullscreen-capable, minimizable window for file
  * uploads (Format 1 <= 50 MB and streaming Format 2 up to 5 GB / 2 GB web).
- *
- * Defaults to normal centered `DockableWindow` (`privacynotes.uploads`), with
- * optional side docking (left/right) and full-window mode matching Settings,
- * Graph, and Templates. Minimizing collapses into the shared corner
- * `UpdateToast` with a live progress bar so multi-GB uploads never block the
- * workspace or crowd the app footer.
+ * Minimizing collapses into the shared corner `UpdateToast` with a live
+ * progress bar so multi-GB uploads never block the workspace.
  */
 
 import { useEffect, useState, type DragEvent } from 'react';
@@ -80,7 +76,7 @@ export interface FileUploadEntry {
   /** Structured failure class - preferred over sniffing `error` text.
    *  'storage-full' = refused up-front, nothing was created;
    *  'storage-full-kept' = server rejected mid-race, blob + note stay
-   *  on this device until space frees (backlog #143). */
+   *  on this device until space frees. */
   errorCode?: 'storage-full' | 'storage-full-kept';
   /** Set on a shared file the upload kept: drops it from the share inbox. */
   discard?: () => Promise<void>;

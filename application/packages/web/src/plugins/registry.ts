@@ -10,7 +10,6 @@ import type { PluginId } from './pluginState';
 /**
  * One entry per plugin of Settings > Plugins. Loaded with the pane and the
  * manager, never at boot: it carries the pinned file list.
- * Spec: docs/internal/plans/plugins.md (section 3, Registry)
  */
 
 export type PluginFile = {
@@ -49,10 +48,9 @@ const appleOrWeb = (): Engine => (appleNative() ? 'apple' : 'web');
 
 /**
  * The OS's own answer, not the platform's: below iOS and macOS 26 the plugin
- * answers `os-too-old`, and Voice to text is then the web engine on a Mac
- * (its size and Download on the card) and not offered on an iPhone or iPad
- * (D24). The answer lives in `pluginState.ts` (`speechIsTooOld`), where the
- * audio chip's door reads it too (beta #242 entry 1).
+ * answers `os-too-old`, and Voice to text is then the web engine on a Mac and
+ * not offered on an iPhone or iPad (D24). The answer lives in `pluginState.ts`
+ * (`speechIsTooOld`), read by the audio chip's door too.
  */
 let speechAsked: Promise<void> | null = null;
 
@@ -83,7 +81,6 @@ export const RUNTIME_FILES: readonly PluginFile[] = PLUGIN_FILES.runtime;
  * App locale to Firefox model code, for picking the default "To" language
  * (`pt-PT` and `pt-BR` share `pt`, `zh-TW` uses `zh-Hant`). English is the
  * bridge, so it has no entry.
- * Spec: docs/internal/specs/plugins-files.md (section 1.3)
  */
 export const TRANSLATE_MODEL: Partial<Record<Locale, string>> = {
   de: 'de', fr: 'fr', it: 'it', es: 'es', nl: 'nl', pl: 'pl', 'pt-PT': 'pt', 'pt-BR': 'pt',
@@ -132,14 +129,12 @@ export const PLUGINS: readonly PluginEntry[] = [
     id: 'voice',
     files: PLUGIN_FILES.voice,
     needsRuntime: true,
-    // Spec: docs/internal/plans/plugins.md (D25)
     pro: false,
     // Below macOS 26 the Mac app uses the web engine (plugins.md section 6.6).
     engine: voiceEngine,
   },
   {
     // DPDFNet2 48 kHz on every platform, the Apple apps too (SE1).
-    // Spec: docs/internal/specs/plugins-speech-enhancement.md (section 0)
     id: 'cleanup',
     files: PLUGIN_FILES.cleanup,
     needsRuntime: true,

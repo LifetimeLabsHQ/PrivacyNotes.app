@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: een item of instelling vinden, iets toevoegen, een opdracht uitvoeren",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja tot je dienst: een titel, + om toe te voegen, > voor opdrachten",
+    "placeholder": "Vraag het Ninja: zoeken, + toevoegen, > uitvoeren",
     "placeholderCompact": "Zoeken, + toevoegen, > opdrachten",
     "recent": "Recent geopend",
     "empty": "Geen item of instelling met die naam",
@@ -197,6 +197,7 @@
     "goToFolder": "Naar een map gaan",
     "searchHelp": "Help doorzoeken",
     "searchHelpFor": "Help doorzoeken op “{{query}}”",
+    "searchWebFor": "Op het web zoeken naar “{{query}}”",
     "openHelpCenter": "Het helpcentrum openen",
     "createTag": "Tag #{{name}} aanmaken",
     "createFolder": "Map ‘{{name}}’ aanmaken",

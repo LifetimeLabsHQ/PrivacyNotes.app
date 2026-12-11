@@ -13,30 +13,9 @@ import { cleanPath, num, str } from './importHelpers';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:daylio.${key}`, options);
 
 /**
- * Daylio importer.
- *
- * The primary input is the backup file (More > Backup & Restore > Advanced
- * Options > Export): a zip holding `backup.daylio`, which is the base64 of one
- * JSON document, and the photos and voice memos under `assets/`. The entry
- * names in that zip start with a slash. The fallback is the CSV of More >
- * Export Entries, which has no ids, no mood groups and no attachments.
- *
- * Format facts come from a real export made in the importer lab (the
- * app file of the importer-lab skill); Daylio is closed source.
- *
- *   dayEntries[]       -> one journal entry each, several on a day allowed
- *   mood -> customMoods[].mood_group_id 1..5 (1 best) -> mood 10, 7, 5, 3, 1;
- *                         a mood the person named or renamed opens the body
- *   tags[] (activities) -> factors, the activity group kept on new factors
- *   scaleValues[]      -> a list at the end of the body (text, number, time)
- *   note_title, note   -> title and body; the note is HTML
- *   assets[]           -> photos as pictures, voice memos as files
- *   isFavorite         -> starred
- *   goals, milestones  -> not imported, counted in a warning
- *
- * Daylio does not escape a quick note: typed `<b>` is stored as markup and
- * imports as bold. The converter drops script and unsafe markup.
- * Spec: docs/internal/issues/0494.md (Spec)
+ * Daylio importer. Input is the backup (a zip with `backup.daylio`, the base64 of one JSON document; entry
+ * names start with a slash) or, as fallback, the CSV, which has no ids, mood groups or attachments. Daylio
+ * does not escape a quick note: typed `<b>` is stored as markup and imports as bold.
  */
 
 /** Daylio's five mood groups, best first, on our 1-10 mood scale. */

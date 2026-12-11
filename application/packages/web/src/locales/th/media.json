@@ -26,6 +26,16 @@
     "captionClearAria": "ล้างคำบรรยายภาพ",
     "captionHint": "Enter เพื่อบันทึก · Esc เพื่อยกเลิก"
   },
+  "cover": {
+    "use": "ใช้เป็นภาพปก",
+    "first": "ใช้รูปภาพแรก",
+    "plain": "แสดงเป็นรูปภาพปกติ",
+    "change": "เปลี่ยนภาพปก",
+    "remove": "นำภาพปกออก",
+    "dragHint": "ลากรูปภาพเพื่อจัดตำแหน่ง",
+    "reposition": "จัดตำแหน่งใหม่",
+    "savePosition": "บันทึกตำแหน่ง"
+  },
   "attachment": {
     "fallbackName": "ไฟล์แนบ",
     "renamePlaceholder": "ชื่อไฟล์",

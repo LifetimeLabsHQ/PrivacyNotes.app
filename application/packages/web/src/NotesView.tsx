@@ -49,7 +49,7 @@ import { EmptyState, Snackbar } from './ui';
 import { type UpgradeTrigger } from './UpgradeModal';
 import { PinGateModal } from './ProtectedNoteGate';
 import { clearNoteRelock } from './pin';
-import { canLockNow, lockAppNow } from './appReLock';
+import { canLockNow, lockAppNow, rememberZen, reopenZen } from './appReLock';
 import { clearLastOpen, rememberSelection } from './notesView/listPlace';
 import { HoverLabel } from './HoverLabel';
 import { useNoteEditing } from './useNoteEditing';
@@ -102,7 +102,9 @@ import {
   canSortTasksByStatus,
   sortTasksByStatusInNote,
 } from './tasks';
-import { useIsMobile, useIsTouchDevice } from './useIsMobile';
+import { useIsMobile, useIsPhoneLayout, useIsTouchDevice } from './useIsMobile';
+import { hasOpenOverlay } from './useEscapeToClose';
+import { usePhoneNoteTransition } from './usePhoneNoteTransition';
 import { FloatingNewMenu, NewButtonDock } from './NewButton';
 import { useKeyboardOpen } from './useKeyboardOpen';
 import { PullToSyncContext } from './pullToSync';
@@ -175,6 +177,7 @@ import { renderUploadProgress, renderShareApproval, renderImportPrompt, renderCl
 import { renderFolderPicker, renderTagPicker, renderCalendarQuestion, renderBulkTrashEmpty, renderBulkTrash, renderArchiveConfirm, renderDuplicateConfirm, renderDeleteChecked, renderTagConfirm } from './notesView/confirmLayer';
 import { renderQuickSwitcher } from './notesView/quickSwitcherLayer';
 import { useLockGateCore, usePinGateState, useLockGateWrappers } from './notesView/useLockGate';
+import { useCredentialExchange } from './notesView/useCredentialExchange';
 import { useDisplayNotes } from './notesView/useDisplayNotes';
 import { useNoteReveal, useNoteNavigation } from './notesView/useNoteNavigation';
 import { useBookmarkContactActions } from './notesView/useBookmarkContactActions';
@@ -205,7 +208,6 @@ const SpacePickerModalLazy = lazyModal(() => import('./SpacePickerModal').then((
 const FeedEventModalLazy = lazyModal(() => import('./FeedEventModal').then((m) => m.default));
 // The automatic backup pane imports Settings parts (CommandLinePane's Step and
 // what it pulls), so its toast and its after-export line load only when shown.
-// Spec: docs/internal/plans/auto-backup.md (section 10)
 const AutoBackupToastLazy = lazyPart(() => import('./autoBackup/AutomaticPane').then((m) => m.AutoBackupToast));
 const AutomaticAfterExportLazy = lazyPart(() => import('./autoBackup/AutomaticPane').then((m) => m.AutomaticAfterExport));
 /** Mounts the backup toast only while there is a message, so NotesView itself
@@ -219,8 +221,6 @@ function AutoBackupToastSlot({ onOpenSettings }: { onOpenSettings: () => void })
     </Suspense>
   );
 }
-// Spec: docs/internal/specs/note-shortcuts.md (6.1): only a shortcut opened in a
-// computer browser loads it.
 const ShortcutDesktopBar = lazyPart(() => import('./ShortcutOffer').then((m) => m.ShortcutDesktopBar));
 
 import { NEW_MENU_PICKS } from './notesView/contextMenus';
@@ -287,15 +287,7 @@ const TemplateFillModalLazy = lazyModal(() => import('./templates/TemplateFillMo
 const QrScannerModalLazy = lazyModal(() => import('./QrScannerModal').then((m) => m.QrScannerModal));
 const TotpAttachModalLazy = lazyModal(() => import('./TotpAttachModal').then((m) => m.TotpAttachModal));
 import { FolderDeleteConfirm } from './notesView/FolderDeleteConfirm';
-// Static, NOT lazy. Making these four lazy is the obvious way to keep the
-// pillar out of the boot chunk, and it crashes the app: a Suspense boundary
-// anywhere above `MarkdownFilePane` lets React disconnect and reconnect the
-// subtree, TipTap's `useEditor` destroys the editor on the disconnect and does
-// not rebuild it, and the reconnected effects then reach through a destroyed
-// instance (`editor.commands` throws inside TipTap's own getter, where the
-// `if (!editor)` guard cannot see it - a destroyed editor is still truthy).
-// The cost of keeping them static is recorded in the two budgets in
-// vite.config.ts. Spec: docs/contrib/bundle-size.md (chunk gzip budgets raised to cover these four staying static)
+// Static, never lazy: a test holds the rule and why.
 import { MarkdownFilePane } from './markdownFolder/MarkdownFilePane';
 import { MarkdownRail } from './markdownFolder/MarkdownRail';
 import { MarkdownExplainer, MarkdownPitch } from './markdownFolder/MarkdownExplainer';
@@ -341,6 +333,7 @@ function AuthenticatedView({
   const { t } = useTranslation('notes');
 
   const isMobile = useIsMobile();
+  const isPhoneLayout = useIsPhoneLayout();
   const touchScreen = useIsTouchDevice();
   const updateAvailable = useUpdateAvailable();
   const keyboardOpen = useKeyboardOpen();
@@ -431,8 +424,14 @@ function AuthenticatedView({
   });
   // Zen mode is intentionally NOT persisted: it's a "get out of my way
   // right now" gesture, not a layout preference. Reloads exit it so the
-  // user isn't stuck wondering where the UI went.
-  const [zenMode, setZenMode] = useState(false);
+  // user isn't stuck wondering where the UI went. The one exception is an
+  // app-lock re-lock (curtain or reload): the unlock puts back the screen
+  // the lock took (`reopenZen` in appReLock.ts, GitHub #1225).
+  const [zenMode, setZenMode] = useState(reopenZen);
+  useEffect(() => {
+    rememberZen(zenMode);
+    return () => rememberZen(false);
+  }, [zenMode]);
   // Full-screen reading/presenting mode (free, desktop; GitHub #911).
   // Never persisted across reloads, like Zen; its text scale is remembered per device.
   const [fullScreenMode, setFullScreenMode] = useState(false);
@@ -451,7 +450,7 @@ function AuthenticatedView({
   // Demo conversion banner, dismissable for the session. Owned here rather
   // than in App because it is the first child of this component's h-dvh flex
   // column, so the shell below has to reflow when it closes.
-  // Spec: docs/internal/design/ui-patterns.md section 39 (persistent chrome sits in the flow, never floating)
+  // Persistent chrome sits in the flow, never floating.
   const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
   // Hidden on a local dev server: the bar takes a row from every layout under
   // test, and the "Not saved" status still says the demo holds nothing.
@@ -513,7 +512,7 @@ function AuthenticatedView({
   const ctxMenu = useContextMenu();
   // The full New menu, opened from the right-click menu's New row at the
   // point that menu stands. The ref reads the menu's place at the click: the
-  // row was built in an earlier render. Spec: docs/internal/design/ui-patterns.md section 225
+  // row was built in an earlier render.
   const [newMenuAt, setNewMenuAt] = useState<{ x: number; y: number; beside?: DOMRect } | null>(null);
   const ctxMenuStateRef = useRef(ctxMenu.state);
   ctxMenuStateRef.current = ctxMenu.state;
@@ -668,6 +667,8 @@ function AuthenticatedView({
     restoreSettingsBackup,
     resetAllSettings,
     exportVault,
+    exportVaultCxf,
+    exportVaultCxp,
     exportBookmarks,
     exportContacts,
     exportDrawings,
@@ -685,7 +686,7 @@ function AuthenticatedView({
     setExportProgress,
   });
   // Automatic backups (#566) read the vault through these at the moment a
-  // run starts. Spec: docs/internal/plans/auto-backup.md (section 6)
+  // run starts.
   useAutoBackupRunner({
     notes: () => allNotes,
     loaded: () => localReadDone && !loadError,
@@ -811,7 +812,6 @@ function AuthenticatedView({
    * so adding a pillar meant four edits before its number appeared anywhere.
    * Markdown is deliberately absent when no folder is open: the row then shows
    * no count at all, where a 0 would read as an empty folder.
-   * Spec: docs/internal/specs/start-view.md (one counts object)
    */
   const viewCounts = useMemo<Partial<Record<View, number>>>(() => ({
     starred: starredCount,
@@ -836,10 +836,10 @@ function AuthenticatedView({
 
   // Tag rail (notesView/useTagRail.ts)
   const tagRail = useTagRail({ shell, settingsBag, spacesBag, noteLists, graphIsNoteLocked, gatedIdsKey, allTasks, rawFileItems });
-  const { tagCounts, railNotes } = tagRail;
+  const { tagCounts, railNotes, railTagSet } = tagRail;
 
   // List scope (notesView/useListScope.ts)
-  const scopeBag = useListScope({ shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked });
+  const scopeBag = useListScope({ shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet });
   const { hiddenTypesInAll, inScope } = scopeBag;
   // Tracker focus (notesView/useTrackerFocusList.tsx)
   const focusList = useTrackerFocusList({
@@ -873,7 +873,7 @@ function AuthenticatedView({
 
   // List scope, auto-select, keep-my-place, and browser-style tab follow (notesView/useSelection.ts)
   const { listScope, closedScopeRef, placeScope, lastOpenRef, tabFollowRef } = useSelectionEffects({
-    shell, noteLists, scopeBag, displayState, filterSpace, notes, listFocus, gridMode, refresh, runSync,
+    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, refresh, runSync,
     discardIfEmpty: (...a) => discardIfEmpty(...a),
   });
   // Draft discard, editor close, new-item inheritance, and selection handlers (notesView/useSelection.ts)
@@ -948,7 +948,6 @@ function AuthenticatedView({
   // reasoning assumed the server could re-derive the phrase if the
   // user lost their device. Post oauth-zk-fix the phrase is the only
   // way back - surfacing it once on signup is the right trade.
-  // See docs/internal/specs/oauth-zk-fix.md.
   useEffect(() => {
     let flag: string | null = null;
     try {
@@ -1008,7 +1007,7 @@ function AuthenticatedView({
   });
   const {
     chromeHidden, footerVisible, canFullScreen, flushBeforeFullScreenRef, exitFullScreen, toggleFullScreen, phoneBarRef,
-    barHideable, barAway, noteJump, setNewSlot, setSideNewSlot, selectedEditorMode, setHeaderRow,
+    barOver, barAway, noteJump, setNewSlot, setSideNewSlot, selectedEditorMode, setHeaderRow,
   } = editorChrome;
 
   // Calendar data (notesView/useCalendarData.ts)
@@ -1254,7 +1253,7 @@ function AuthenticatedView({
    * a search hit opens its pillar), where the user chose no such thing.
    * Unhiding is left alone, so ticking the open view back on does not
    * throw the user out of it.
-   * Spec: docs/internal/specs/sidebar-views.md (hiding the open view bounces to home, an app-opened view stays put)
+   * Hiding the open view bounces to home, an app-opened view stays put.
    */
   function handleToggleHiddenView(field: 'hiddenViews' | 'hiddenInAll', key: View) {
     const hiding = field === 'hiddenViews' && !userSettings.hiddenViews.includes(key);
@@ -1266,7 +1265,7 @@ function AuthenticatedView({
   const { pendingProtectedAction, setPendingProtectedAction, requestPinGate } = usePinGateState({ markUnlocked });
 
   // A persona that logins use always asks before it goes to the trash, so the question can say what happens to
-  // them. Spec: docs/contrib/personas.md (section 6.4)
+  // them.
   const askFirst = (id: string) => personasInUse([id], personaIndexRef.current).length > 0;
   // Trash actions (notesView/useTrashActions.ts)
   const { handleTrash, handleRestore, handlePermanentlyDelete } = useTrashActions({
@@ -1306,7 +1305,6 @@ function AuthenticatedView({
     handleBulkFavorite,
     handleBulkArchive,
     handleBulkExport,
-    handleBulkAddTag,
     handleAddTagTo,
     handleRemoveTagFrom,
     handleBulkSetLocked,
@@ -1447,8 +1445,9 @@ function AuthenticatedView({
 
   // Back gestures (notesView/useBackGestures.ts)
   useBackGestures({
-    shell, ctxMenu, selectionMode, clearSelection, fullScreenMode, setFullScreenMode, zenMode, setZenMode, handleCloseEditor,
-    userSettings, handleSelectView, chromeHidden, isMobile, mobileKeyboard,
+    shell, ctxMenu, selectionMode, clearSelection, fullScreenMode, setFullScreenMode, zenMode, setZenMode,
+    userSettings, handleSelectView,
+    requestAnimatedClose: (...a) => requestAnimatedClose(...a),
   });
 
   // Ref on the sidebar search input so the ⌘K / ⌘F shortcut can focus it
@@ -1626,7 +1625,6 @@ function AuthenticatedView({
       const target = rows[n - 1];
       if (target) void handleSelectView(target);
     },
-    // Spec: docs/internal/specs/spaces.md (section 6)
     switchSpace: () => {
       if (!foldersUnlocked) return setShowUpgrade({ trigger: 'spaces' });
       if (!spacesOn) return;
@@ -1721,9 +1719,11 @@ function AuthenticatedView({
     isNoteLocked, requestPinGate, notes, selectedId, editorRef, drawingFlushRef, sideNoteId, sideEditorRef, sideDrawingFlushRef,
     editingBodyRef: { get current() { return editingBodyRef.current; } }, exportSingleMarkdown, exportSingleHtml,
     exportSingleImage, exportSingleDocx, printNote, handleBurnShare, exportDrawing, exportCanvas, exportDoodle, exportAllMarkdownZip,
-    isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportBookmarks, exportContacts, exportCalendar,
-    exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup, exportEncryptedFullBackup,
+    isItemProtected, exportAllHtmlZip, exportAllDocxZip, exportAllJson, exportVault, exportVaultCxf, exportVaultCxp, exportBookmarks,
+    exportContacts, exportCalendar, exportDrawings, exportNotesMarkdownZip, exportEncryptedBackup, exportEncryptedFullBackup,
   });
+  // iOS 26 Credential Exchange import handed over by another app (notesView/useCredentialExchange.ts)
+  useCredentialExchange({ firstSyncDone, setShowSettings, setImportExportModal, flashToast });
 
   const resetPaneWidths = () => {
     setSidebarWidth(SIDEBAR_WIDTH_DEFAULT);
@@ -1745,7 +1745,10 @@ function AuthenticatedView({
       view,
       handleSelectView,
       onQuickAdd: () => openQuickAdd(view === 'calendar' ? { defaultDay: calendar.focus } : {}),
-      onOpenInTab: tabsPane ? openInTab : undefined,
+      // The row shows wherever the tab strip can (md and up), not only while
+      // it is drawn: one open item draws no strip, and this row is a way to
+      // make the second tab. Phones open tabs from their tab switcher (#1214).
+      onOpenInTab: tabsShown ? openInTab : undefined,
       sideBySide: sideRoom ? { offers: (n) => offersSideBySide(n.id), open: (n) => openSideBySide(n.id) } : undefined,
       onHome: fromLockedRead(userSettings) ? undefined : {
         has: (id) => homeTargets('note').has(id),
@@ -1847,6 +1850,41 @@ function AuthenticatedView({
     shell, settingsBag, flushEditingBodyRef, openSetPinForProtect, mutateSettings, t, tShell, newForView, handleSelectView,
     handleToggleHiddenView, ctxMenu, markdownEntry, auth,
   });
+
+  const shellPanesRef = useRef<HTMLDivElement | null>(null);
+  const listPaneRef = useRef<HTMLElement | null>(null);
+  const listScrimRef = useRef<HTMLDivElement | null>(null);
+  const editorPaneRef = useRef<HTMLElement | null>(null);
+  const setEditorMainRef = useCallback((el: HTMLElement | null) => {
+    editorPaneRef.current = el;
+    setEditorAreaEl(el);
+  }, [setEditorAreaEl]);
+  const { requestAnimatedClose } = usePhoneNoteTransition({
+    enabled: isPhoneLayout && !listHidden,
+    paneOccupied,
+    localReadDone,
+    blocked: drawerOpen || showSettings,
+    isBlocked: () => hasOpenOverlay() || !!ctxMenuStateRef.current,
+    canPredictiveBack: () => !selectionMode && !fullScreenMode && !zenMode && !!selectedId,
+    onCloseImmediate: () => {
+      if (view === 'markdown' && markdownFile) {
+        setMarkdownFile(null);
+        return;
+      }
+      void handleCloseEditor();
+    },
+    shellRef: shellPanesRef,
+    listRef: listPaneRef,
+    scrimRef: listScrimRef,
+    editorRef: editorPaneRef,
+  });
+  const phoneCloseEditor = useCallback(async () => {
+    if (isPhoneLayout && !listHidden) {
+      requestAnimatedClose();
+      return;
+    }
+    await handleCloseEditor();
+  }, [isPhoneLayout, listHidden, requestAnimatedClose, handleCloseEditor]);
 
 
   // Title long-press and history (notesView/useEditorChrome.ts)
@@ -1986,7 +2024,6 @@ function AuthenticatedView({
   });
 
   // The tag and folder suggestions of Smart connections in a note's tag row.
-  // Spec: docs/internal/plans/plugins.md (section 6.2)
   const notesById = useMemo(() => new Map(allNotes.map((n) => [n.id, n])), [allNotes]);
   const suggestChipsFor = useCallback(
     (note: LocalNote) => (
@@ -2028,9 +2065,9 @@ function AuthenticatedView({
   }, [handleTrackersPatch]);
 
   // Calendar menus and schedule writes (notesView/useCalendarMenus.tsx)
-  const { scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions } = useCalendarMenus({
-    shell, settingsBag, sidePane, calendarItems, tShell, openInTab, tabsPane, liveNotes, ctxMenu, spacesOn, spaceMove, auth,
-    handleDuplicate, requestTrash, openQuickAdd, calendar, isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate,
+  const { scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions, calendarMove, calendarResize } = useCalendarMenus({
+    shell, settingsBag, sidePane, calendarItems, tShell, openInTab, tabsShown, liveNotes, ctxMenu, spacesOn, spaceMove, auth,
+    handleDuplicate, requestTrash, openQuickAdd, calendar, isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate, taskActions,
   });
   // Reminders (notesView/useReminderPlan.ts)
   const { calendarDefaults, checkInCardList, checkInEntryOn, openAutomaticBackups, reminders, calendarExtras } = useReminderPlan({
@@ -2159,7 +2196,7 @@ function AuthenticatedView({
     return new Set(homeWidgets.filter((w) => w.k === kind && w.r).map((w) => w.r!));
   }
   /** "Show on Home" from a menu: a widget for the target at the start, or
-   *  every widget of it removed. Spec: docs/internal/specs/dashboard.md (section 6) */
+   *  every widget of it removed. */
   function toggleOnHome(kind: 'note' | 'tag' | 'folder', target: string) {
     const shown = homeTargets(kind).has(target);
     const list = homeWidgets;
@@ -2189,7 +2226,7 @@ function AuthenticatedView({
   // Logins and personas: one index per notes change (and PIN state), and the
   // actions across items. The gated set keys it too: a gate can shut while the
   // predicate keeps its identity (between expiry polls, a PIN changed on
-  // another device, the app lock). Spec: docs/contrib/personas.md (section 6)
+  // another device, the app lock).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedIdsKey carries what graphIsNoteLocked reads.
   const personaIndex = useMemo(() => buildPersonaIndex(notes, graphIsNoteLocked), [notes, graphIsNoteLocked, gatedIdsKey]);
   personaIndexRef.current = personaIndex;
@@ -2258,7 +2295,7 @@ function AuthenticatedView({
     handleBulkRestore, requestBulkDelete, handleRowClick, openRowMenu, ctxMenu, buildNoteMenu, beginLongPress, cancelLongPress,
     handleNew, calendar, buildPillarTemplateOptions, tShell, openQuickAdd, onUploadTotp, onScanTotp, auth, calendarDays,
     calendarExtras, calendarItemMenu, tabsShown, handleEmptyTrash, canvasNewOptions, displayStorageUsedBytes, openStorageUsage,
-    bind,
+    bind, setShowUpgrade,
   });
 
   // The personas that logins use among the items a trash question names, a line each (spec 6.4). The bulk
@@ -2280,7 +2317,7 @@ function AuthenticatedView({
       // the banners, the list pane, or the editor renders first. The root is
       // the one ancestor of all three. env() is 0 on Android (the system
       // already insets the WebView) and the real notch inset on iOS.
-      // Spec: docs/internal/design/ui-patterns.md section 54 (the safe-area inset lives on the root, not per pane)
+      // The safe-area inset lives on the root, not per pane.
       ref={shellRootRef}
       // No `lg:pt-0` here, deliberately. It used to zero the safe-area padding at
       // the lg breakpoint on the assumption that lg means desktop, where there is
@@ -2299,7 +2336,7 @@ function AuthenticatedView({
       // aside, the docked editor, the grid floor, and the footer settings
       // zone that must stay pixel-aligned with the sidebar edge - renders
       // from one definition, and window shrink never rewrites a stored
-      // value. Spec: docs/internal/design-decisions.md (pane resize clamps)
+      // value.
       style={{
         '--pn-sidebar-w': `${sidebarWidth}px`,
         '--pn-list-w': `${notesListWidth}px`,
@@ -2318,7 +2355,7 @@ function AuthenticatedView({
         // Strategy B - partial suppression. App menu wins in chrome and
         // on list rows; the browser's native menu wins on editable text
         // (paste, spellcheck), images (Save image as…), and links (Open
-        // in new tab, Copy link). Spec: docs/internal/backlog.md #74 (named 'Strategy B - Partial' in the approved menu design).
+        // in new tab, Copy link).
         // A tag chip (the note's tag row, the list's filter chip) opens the
         // rail's own tag menu at the cursor, with the rail shown, because
         // Rename edits the tag on its rail row. Issue #537.
@@ -2347,7 +2384,7 @@ function AuthenticatedView({
       {/* Top-of-shell banners ONLY. Keep hidden <input> elements and fixed
           overlays outside this wrapper: macOS overlay title bar CSS uses
           :has(.pn-mac-banners > *) to move traffic-light spacing onto the first
-          active banner. Spec: docs/internal/design/patterns/221-230.md (section 222) */}
+          active banner. */}
       <div className="pn-mac-banners shrink-0 flex flex-col" {...MAC_DRAG_PROPS}>
       <MoveBanner onConflict={enqueueConflict} />
       {showDemoBanner && !fullScreenMode && <DemoBanner onDismiss={() => setDemoBannerDismissed(true)} />}
@@ -2431,11 +2468,11 @@ function AuthenticatedView({
       )}
 
       {/* A crypto payment confirms in minutes, not seconds, so it has a
-          wait of its own. Spec: docs/internal/plans/crypto-payments.md (11b) */}
+          wait of its own. */}
       <CryptoPaymentBanner pubkey={auth.pubkey} isPro={!!auth.isPro} onPaid={() => void refreshProStatus()} />
 
       {/* The browser could not wrap the phrase, so this tab holds it in memory
-          only (#844). Spec: docs/internal/plans/phrase-lock-hardening.md (1.2 C) */}
+          only (#844). */}
       <PhraseNotSavedBanner />
 
       {/* Shown while comparing a pair opened from Find duplicates (#1181). */}
@@ -2443,16 +2480,13 @@ function AuthenticatedView({
         <DuplicatesReturnBanner notes={notes} dismissed={userSettings.dismissedSuggestions} />
       )}
 
-      {/* A custodial account's phrase went to another sign-in. Spec:
-          docs/internal/plans/custodial-release-hardening.md (13.1) */}
+      {/* A custodial account's phrase went to another sign-in. Spec: */}
       <ReleaseNoticeBanner onOpenDevices={openDevices} />
 
-      {/* A new sign-in asks for the phrase and waits for this device's answer.
-          Spec: docs/internal/plans/custodial-release-hardening.md (13.2) */}
+      {/* A new sign-in asks for the phrase and waits for this device's answer. */}
       <ReleaseApprovalBanner />
 
-      {/* An unlock removed a browser presence gate beside the PIN wrap (#842).
-          Spec: docs/internal/plans/phrase-lock-hardening.md (2.2 B) */}
+      {/* An unlock removed a browser presence gate beside the PIN wrap (#842). */}
       <PresenceGateRemovedBanner />
 
       {snapshotForbidden && !snapshotBannerDismissed && (
@@ -2493,8 +2527,7 @@ function AuthenticatedView({
           type": the vault takes any file, and WebKit turns a wildcard MIME
           accept into a dynamic UTI that no file on disk conforms to, so the
           picker greys out everything and offers folders alone.
-          Spec: docs/contrib/gotchas.md (a wildcard MIME accept is a dead filter
-          in WebKit) */}
+          A wildcard MIME accept is a dead filter in WebKit. */}
       <input
         ref={filesUploadRef}
         type="file"
@@ -2503,19 +2536,18 @@ function AuthenticatedView({
         onChange={handleFilesSelected}
       />
 
-      <div className="flex flex-1 min-h-0">
+      <div ref={shellPanesRef} className="pn-shell-panes flex flex-1 min-h-0 max-md:relative max-md:overflow-hidden">
         {/* Tags rail - visible lg+ only. Hidden in zen mode or when
             sidebarCollapsed is true; in the collapsed case a slim expand
             handle appears flush against the left edge so the rail is
             one click away. Width picks the RESTING state (collapsed in
             the lg-xl band, expanded at xl+, see xlScreen), but the
             collapse handle renders at every lg+ width - width chooses
-            the default, never the capability.
-            Spec: docs/internal/design/ui-patterns.md section 40 (canonical breakpoints) */}
+            the default, never the capability. */}
         {!chromeHidden && !sidebarCollapsed && (
           // Width formulas live in the --pn-sidebar-render vars on the root
           // div; the dock variant tightens the cap in docked-grid so the
-          // grid keeps its floor. Spec: docs/internal/design-decisions.md (pane resize clamps)
+          // grid keeps its floor.
           <aside data-pane="sidebar" className={`pn-sidebar hidden lg:flex w-[var(--pn-sidebar-render)] ${gridMode && selected ? 'min-[1400px]:w-[var(--pn-sidebar-render-dock)] ' : ''}flex-col shrink-0 bg-surface-0 select-none`}>
             <NewButtonDock.Provider value={sideNewDock}>{tagsRail}</NewButtonDock.Provider>
           </aside>
@@ -2600,16 +2632,18 @@ function AuthenticatedView({
             In zen mode this stays visible while no note is open (the grid/list
             is the focus) and hides only once a note is opened. Also hidden when
             notesListCollapsed; an expand handle mirrors the sidebar one. */}
-        {!listHidden && (!chromeHidden || !paneOccupied) && (!notesListCollapsed || (gridMode && !paneOccupied)) && (
+        {!listHidden && (!chromeHidden || !paneOccupied || isPhoneLayout) && (!notesListCollapsed || (gridMode && !paneOccupied) || isPhoneLayout) && (
           <aside
+            ref={listPaneRef}
             // Swipe-right anywhere in this pane opens the mobile drawer
             // (the useEdgeSwipe eligibility guard keys off this attribute).
             data-drawer-swipe
             data-pane="list"
             data-selection-mode={selectionMode ? '' : undefined}
+            inert={isPhoneLayout && paneOccupied ? true : undefined}
+            aria-hidden={isPhoneLayout && paneOccupied ? true : undefined}
             // Middle-click and Alt-click on any row or tile open it as a tab.
             // Cmd-click stays the multi-select gesture it already is.
-            // Spec: docs/internal/specs/note-tabs.md (section 2)
             onClickCapture={(e) => {
               if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
               const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
@@ -2635,11 +2669,11 @@ function AuthenticatedView({
             // crush the tiles. notesListCollapsed now applies in docked grid
             // too (collapse = editor full width); without a note open the
             // grid is the only content, so collapse is ignored there.
-            // Spec: docs/internal/design-decisions.md (pane resize clamps)
+            data-row-dividers={listPrefs.showDividers ? 'on' : undefined}
             className={`pn-list-panel select-none ${
               gridMode
-                ? `${paneOccupied ? 'hidden min-[1400px]:flex min-[1400px]:min-w-[var(--pn-grid-min)]' : tabsPane ? `flex min-[1400px]:min-w-[var(--pn-grid-min)]${notesListCollapsed ? ' min-[1400px]:hidden' : ''}` : 'flex'} flex-1 min-w-0 flex-col bg-surface-1`
-                : `${paneOccupied ? 'hidden md:flex' : 'flex'} w-full md:w-[var(--pn-list-render)] flex-col shrink-0 bg-surface-1`
+                ? `${paneOccupied ? 'flex max-md:invisible max-md:pointer-events-none max-md:absolute max-md:inset-0 max-md:z-0 md:hidden min-[1400px]:flex min-[1400px]:min-w-[var(--pn-grid-min)]' : tabsPane ? `flex min-[1400px]:min-w-[var(--pn-grid-min)]${notesListCollapsed ? ' min-[1400px]:hidden' : ''}` : 'flex'} flex-1 min-w-0 flex-col bg-surface-1`
+                : `${paneOccupied ? 'flex max-md:invisible max-md:pointer-events-none max-md:absolute max-md:inset-0 max-md:z-0 md:flex' : 'flex'} w-full md:w-[var(--pn-list-render)] flex-col shrink-0 bg-surface-1`
             }`}
           >
             {/* Every list pane in one provider: the folder chip on a row or a
@@ -2663,6 +2697,13 @@ function AuthenticatedView({
             </SwipeRowActionsContext.Provider>
             </PullToSyncContext.Provider>
             </NewButtonDock.Provider>
+            {isPhoneLayout && (
+              <div
+                ref={listScrimRef}
+                aria-hidden="true"
+                className="pn-slide-scrim hidden pointer-events-none absolute inset-0 z-20 bg-black opacity-0 md:hidden"
+              />
+            )}
           </aside>
         )}
         {/* Both strips act on the list column, so neither exists while the
@@ -2735,7 +2776,7 @@ function AuthenticatedView({
             In docked grid the width comes from --pn-editor-render-dock;
             with the grid collapsed it stays flex-1 (full width). */}
         <main
-          ref={setEditorAreaEl}
+          ref={setEditorMainRef}
           data-pane="editor"
           data-pn-has-tabs={!fullScreenMode && tabStripShown ? 'on' : undefined}
           data-pn-list-hidden={chromeHidden || notesListCollapsed || listHidden || gridMode ? 'on' : undefined}
@@ -2756,8 +2797,7 @@ function AuthenticatedView({
               strip on screen, the same line runs along the top of the pane,
               but only while the list is not beside the editor: there the
               row's icon already carries the color, and a line that starts at
-              the list's edge reads as a pane that does not line up.
-              Spec: docs/internal/specs/note-color-style.md (decision N6) */}
+              the list's edge reads as a pane that does not line up. */}
           {!fullScreenMode && noteLook?.style === 'accent' &&
             !tabStripShown &&
             !(tabsShown && !zenMode && !gridMode && !notesListCollapsed && !listHidden) && (
@@ -2809,7 +2849,10 @@ function AuthenticatedView({
                 dir={markdownDir}
                 onDelete={markdownDir ? () => setMarkdownDelete(markdownFile) : null}
                 onImportToNotes={(filename, raw) => void handleImportMarkdown(filename, raw)}
-                onClose={() => setMarkdownFile(null)}
+                onClose={() => {
+                  if (isPhoneLayout && !listHidden) requestAnimatedClose();
+                  else setMarkdownFile(null);
+                }}
                 gridMode={gridMode}
                 onNotice={flashToast}
               />
@@ -2829,7 +2872,6 @@ function AuthenticatedView({
               // handing the widest pane in the app back its one grey sentence.
               // The pitch is still one click away either way, on the `?` in the
               // folder row.
-              // Spec: docs/internal/specs/markdown-folder.md (section 11)
               <div className="flex-1 overflow-y-auto flex flex-col px-6 py-10">
                 <div className="w-full max-w-md mx-auto my-auto">
                   <p className="text-row text-pn-muted text-center mb-5">
@@ -2859,8 +2901,8 @@ function AuthenticatedView({
                     ? { day: calendarModal.day, start: calendarModal.time, end: calendarModal.timeEnd }
                     : null
                 }
-                onMove={(m) => calendarActions.edit(m.id, m.occurrence, { shiftDays: m.days, ...(m.time ? { time: m.time } : {}) })}
-                onResize={(id, occurrence, end) => calendarActions.edit(id, occurrence, { end })}
+                onMove={calendarMove}
+                onResize={calendarResize}
                 onDropItems={(ids, day, time) => void calendarActions.scheduleItems(liveItemIds(ids, liveNotes), day, time)}
                 weekNumbers={userSettings.calendar.weekNumbers}
                 firstHour={Number(userSettings.calendar.hourStart.slice(0, 2))}
@@ -2899,8 +2941,7 @@ function AuthenticatedView({
             <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
             {/* One side, or two side by side. The focused side is the open
                 item; the columns are keyed by side, so a focus swap, opening
-                a second side and closing one never remount an editor.
-                Spec: docs/internal/specs/side-by-side-notes.md */}
+                a second side and closing one never remount an editor. */}
             <div className="flex min-h-0 flex-1">
             {(['left', 'right'] as const).map((at) => {
               const showPaired = paired && !fullScreenMode;
@@ -2960,7 +3001,7 @@ function AuthenticatedView({
                   onRevealNote={revealNote}
                   onOpenNoteLink={navigateToNoteByTitle}
                   handleSelectTag={handleSelectTag}
-                  handleCloseEditor={handleCloseEditor}
+                  handleCloseEditor={phoneCloseEditor}
                   focused={paired ? focused : undefined}
                   onCloseSide={paired ? () => closeSide(at) : undefined}
                   handleHistory={handleHistory}
@@ -2993,7 +3034,8 @@ function AuthenticatedView({
                     isMobile,
                     mobileTabIndex,
                     mobileEditing,
-                    footerVisible: footerVisible && !barAway,
+                    footerVisible,
+                    barOver: barOver ? { away: barAway } : undefined,
                     keyboardUp: softKeyboardUp,
                     noteJump: focused ? noteJump : undefined,
                   }}
@@ -3134,8 +3176,7 @@ function AuthenticatedView({
           below wide (1400) the spelled-out hotkey hint goes; below xl the
           controls go icon-only (HoverLabels carry the words), the hotkey
           chips merge into one, and the stats drop their unit words; below
-          lg the stats go entirely.
-          Spec: docs/internal/design/ui-patterns.md section 40 (canonical breakpoints) */}
+          lg the stats go entirely. */}
       {footerVisible && (
         <FullFooter
           zenMode={zenMode}
@@ -3187,22 +3228,19 @@ function AuthenticatedView({
           MainActivity pad the decor view and CONSUME the insets, so the webview
           no longer draws under the system bars and env() reads 0 there - the
           floor became 24px of dead space on Android (GitHub #205). iOS still
-          reports a real inset and still clears the home indicator.
-          Spec: docs/internal/design/ui-patterns.md section 40 (canonical breakpoints) */}
+          reports a real inset and still clears the home indicator. */}
       {footerVisible && (
-        // The bar collapses its row rather than sliding over the note, so the
-        // text below it gains the space; useBarAway keeps that from moving the
-        // text. Clipped only while it can leave: on a list the New menu opens
-        // upward out of it. The clip cuts the bottom and the sides only, so
-        // the bar can still slide down out of its row while the tips of its
-        // buttons open upward over the note; overflow-hidden cut every tip
-        // away and left a sliver of the sync status tip.
+        // While a note's text is read (barOver) the bar floats over the note
+        // from a zero-height row and slides off with a transform, so the text
+        // column never changes size under a scrolling finger (#1255); the
+        // shell's overflow clips it once it is away. Everywhere else it keeps
+        // its own row.
+        <div className={barOver ? 'relative z-20 h-0 shrink-0' : 'shrink-0'}>
         <div
           ref={phoneBarRef}
           inert={barAway}
-          className={`shrink-0 ${barHideable ? `grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${barAway ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}` : ''}`}
+          className={barOver ? `absolute inset-x-0 bottom-0 bg-surface-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${barAway ? 'translate-y-full' : 'translate-y-0'}` : undefined}
         >
-        <div className={barHideable ? 'min-h-0 [clip-path:inset(-100vh_0_0_0)]' : 'contents'}>
         <MiniFooter
           setZenMode={setZenMode}
           zenUnlocked={zenUnlocked}
@@ -3244,16 +3282,21 @@ function AuthenticatedView({
       )}
 
       {/* Phone tab switcher (< md): reuses ItemList + NoteCard inside a
-          full-screen tile grid. Spec: docs/internal/specs/note-tabs.md (section 9) */}
+          full-screen tile grid. */}
       {renderPhoneTabs({
         shell, noteLists, folderNames, checkInUnits, tabsShown, listPrefs, isNoteLocked, showTab, closeTab, closeAllTabs,
         handleNewTab, setQuickSwitcherQuery,
       })}
 
       {/* Mobile drawer - contains tags rail only (notes list is native md+).
-          MobileDrawer owns the slide animation, Escape, backdrop tap, and
-          swipe-left-to-close; edge-swipe-to-open is wired above. */}
-      <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+          MobileDrawer owns the 1:1 drag open/close, Escape, and backdrop tap. */}
+      <MobileDrawer
+        open={drawerOpen}
+        onOpen={() => setDrawerOpen(true)}
+        onClose={() => setDrawerOpen(false)}
+        canDragOpen={!showSettings && (!paneOccupied || !isPhoneLayout) && !chromeHidden && !mobileKeyboard}
+        hasContextMenu={() => !!ctxMenuStateRef.current}
+      >
         {tagsRail}
       </MobileDrawer>
 
@@ -3278,7 +3321,7 @@ function AuthenticatedView({
         shell, storageQuota, picturesInFiles, auth, attachmentStoreRef, t, spaceFolderForNew, refresh, runSync,
       })}
       {/* The sheets of Text in pictures, Translate notes and Voice to text,
-          opened from a note's doors. Spec: docs/internal/plans/plugins.md (section 6) */}
+          opened from a note's doors. */}
       {pluginsShown() && (
         <PluginSheetHost
           noteId={pluginRequest?.noteId ?? selectedId}
@@ -3342,7 +3385,7 @@ function AuthenticatedView({
         />
       )}
       {renderUploadProgress({
-        shell, uploadEntries, auth, viewQuota, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
+        shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
         pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow,
       })}
       {/* After the upload window, so the question is on top of it. */}
@@ -3511,7 +3554,7 @@ function AuthenticatedView({
       )}
       {renderTagPicker({ tagPickerFor, notes, isNoteLocked, tagCounts, setTagPickerFor, applyTagTo, removeTagFrom })}
       {/* "Change this item?" for a repeating event, from every schedule
-          path. Spec: docs/internal/specs/calendar-pillar-spec.md (step 6) */}
+          path. */}
       {renderCalendarQuestion({ calendarActions, t })}
       {renderBulkTrashEmpty({ bulkTrashPending, t, dismissBulkTrash })}
       {renderBulkTrash({

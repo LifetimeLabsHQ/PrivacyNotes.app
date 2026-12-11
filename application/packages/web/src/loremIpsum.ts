@@ -1,17 +1,8 @@
 /**
- * Pure, zero-dependency Lorem ipsum generator and query parser shared by
- * Ninja (`QuickSwitcher.tsx`) and the note editor `/` slash menu
- * (`SlashSuggestion.tsx`).
- *
- * Accepts queries like:
- * - `lorem`, `lorem ipsum`, `ipsum` (default: 1 paragraph, `explicit: false`)
- * - `lorem 3`, `lorem 3p`, `lorem 3 paragraphs`, `lorem p3`
- * - `lorem 50w`, `lorem 50 words`, `lorem w50`
- * - `lorem 4s`, `lorem 4 sentences`, `lorem s4`
- * - unit-only (`lorem sentence`, `lorem sentences`, `lorem words`, `lorem paragraphs`)
- *
- * Any unambiguous prefix of `paragraphs`, `sentences`, or `words` is accepted
- * so typing `/lorem 3 paragraphs` in the slash menu stays open on every keystroke.
+ * Pure, zero-dependency Lorem ipsum generator and query parser shared by Ninja
+ * (`QuickSwitcher.tsx`) and the editor `/` slash menu (`SlashSuggestion.tsx`).
+ * Queries: `lorem`, `lorem 3p`, `lorem 50 words`, `lorem s4`, `lorem sentences`.
+ * Any unambiguous unit prefix works, so the slash menu stays open per keystroke.
  */
 
 export type LoremUnit = 'paragraphs' | 'sentences' | 'words';

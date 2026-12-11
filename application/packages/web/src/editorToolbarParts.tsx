@@ -15,29 +15,19 @@ import { WORD_CHAR } from './textMatch';
 // composes them.
 
 /**
- * Compare two CSS colors as the swatch grid needs to: the value we wrote
- * into the mark comes back from the DOM re-spelled (`rgba(64,192,87,.35)`
- * vs `rgba(64, 192, 87, 0.35)`), so a raw === would show no swatch as
- * selected on a note reopened from storage. Whitespace and case are the
- * only differences the browser introduces between two spellings of the
- * same palette entry, which is all this has to absorb.
+ * Compare two CSS colors as the swatch grid needs to: the DOM re-spells the
+ * value we wrote into the mark (whitespace, case), so a raw === would show no
+ * swatch selected on a note reopened from storage.
  */
 export function normalizeCssColor(value: string | undefined): string {
   return (value ?? '').replace(/\s+/g, '').toLowerCase();
 }
 
 /**
- * The colour strip of a split colour button. It names the colour the button's
- * main half will apply, so a reader can see it without opening the popover.
- * It is positioned, never in the flow, so the glyph stays centred in its box
- * at the same height as every other glyph in the row.
- *
- * `underline` lies over the bar of the `TextAUnderline` glyph (18px glyph in
- * the 32px box): with no colour it is transparent and the glyph's own bar
- * shows. `below` sits under a glyph that has no bar of its own.
- *
- * `className` carries `pn-hl-default` for the highlight palette's default
- * entry, which has no stored colour and takes its themed pair from CSS.
+ * The color strip of a split color button, positioned so the glyph stays
+ * centered. `underline` lies over the bar of the `TextAUnderline` glyph (18px
+ * in the 32px box), transparent with no color; `below` sits under a glyph
+ * without a bar. `pn-hl-default` marks the highlight default, which CSS themes.
  */
 export function ColorBar({ color, place, className = '' }: { color?: string | null; place: 'underline' | 'below'; className?: string }) {
   const at = place === 'underline' ? 'start-[9px] top-[20.5px] w-3.5' : 'start-2 bottom-[3px] w-4';
@@ -52,10 +42,9 @@ export function ColorBar({ color, place, className = '' }: { color?: string | nu
 
 /**
  * Make the keyboard commit the word it is still composing. Gboard keeps the
- * last typed word open until the next space; a toolbar command that redraws
- * that block (a heading) takes away the node the composition lives in, and
- * the commit then types the word a second time. A blur and refocus makes the
- * browser end the composition while the node is still there.
+ * last word open until the next space; a command that redraws that block (a
+ * heading) removes the composition's node and the commit types the word
+ * twice. A blur and refocus ends the composition while the node is there.
  */
 export function endComposition(editor: TipTapEditor): void {
   const { view } = editor;
@@ -67,7 +56,7 @@ export function endComposition(editor: TipTapEditor): void {
 /**
  * Start a toolbar command chain that focuses the editor on desktop and while
  * the soft keyboard is already up, but leaves focus untouched when the soft
- * keyboard is closed so formatting buttons never raise it on iOS or Android (#1173).
+ * keyboard is closed so formatting buttons never raise it on iOS or Android.
  */
 export function toolbarChain(editor: TipTapEditor): ChainedCommands {
   const chain = editor.chain();
@@ -126,9 +115,8 @@ export function stepEditorFontSize(editor: TipTapEditor, direction: 1 | -1, focu
 
 // ------------------------------------------------------------------
 // Smart heading toggle - splits hard breaks into separate paragraphs
-// before applying heading so only the cursor's line is affected.
-// Fixes: H1/H2/H3 applying to entire note when content has hard breaks
-// (from paste, Shift+Enter, or imported single-newline text).
+// before applying heading so only the cursor's line is affected, not the
+// whole block (hard breaks come from paste, Shift+Enter or imports).
 // ------------------------------------------------------------------
 
 export function smartToggleHeading(editor: TipTapEditor, level: 1 | 2 | 3 | 4 | 5 | 6) {
@@ -168,23 +156,11 @@ export function smartToggleHeading(editor: TipTapEditor, level: 1 | 2 | 3 | 4 | 
 // across Toolbar re-renders (prevents CSS :hover flicker on keystrokes).
 // ------------------------------------------------------------------
 
-// Chip button system: uniform 36px rounded-square tap target, ghost at
-// rest, subtle neutral fill on hover, ACCENT TINT when toggled on - a
-// low-opacity accent wash plus an accent-colored icon, not a solid fill.
-// Solid fills were too loud: several marks are commonly active at once
-// (bold + italic + a list), and a row of saturated chips read as noise
-// rather than state. The tint still separates "on" from "hover" - hover
-// is neutral, on is colored - while staying quiet at four active chips.
-//
-// BASE carries LAYOUT ONLY; REST and ACTIVE each own their colors and are
-// mutually exclusive. Do not move a color back into BASE: rest and active
-// colors then collide at equal specificity inside the same variant, and
-// the winner is decided by Tailwind's internal utility order rather than
-// by anything in this file. That is not theoretical - the old solid-fill
-// active state paired `dark:text-white` against a BASE `dark:text-neutral-300`
-// and silently lost, which nobody caught because #d4d4d4 and #fff are
-// indistinguishable on a saturated blue chip. On a 15% tint the same loss
-// is glaring: the wash appears but the icon stays grey.
+// Chip buttons: accent tint (not a solid fill) when on, so many active marks
+// stay quiet. BASE carries LAYOUT ONLY; REST and ACTIVE each own their colors
+// and are mutually exclusive. Do not move a color back into BASE: the two would
+// collide at equal specificity and Tailwind's utility order, not this file,
+// would pick the winner (the wash shows but the icon stays grey).
 /** A button inside a toolbar popover (the align picker): its 32px, on any screen. */
 export const TB_BTN_PLAIN =
   'flex items-center justify-center w-8 h-8 rounded-md active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed outline-none shrink-0';
@@ -196,23 +172,12 @@ export const TB_BTN_ACTIVE = 'bg-accent/15 text-accent-strong [@media(hover:hove
 /** Active state for a 44px `TB_BTN_BASE` button: keeps the 44px tap box while
  *  painting a sleek 32px pill inside on touch instead of a 44px brick. */
 export const TB_BTN_STRIP_ACTIVE = `${TB_BTN_ACTIVE} ${TOUCH_ACTIVE_PILL}`;
-// The two halves of a colour button. The wide half keeps the standard 32px
-// box and glyph, so the row still reads as one instrument; the caret takes
-// the extra width. Only the outer corners round, so the pair reads as a
-// single control, and the corners are logical, so the caret stays on the
-// trailing side under RTL.
-//
-// The caret is 20px under a mouse and 24px under a finger, and the hairline is
-// what makes the pair read as one control rather than as two neighbours.
-//
-// Both numbers were measured on a Pixel 10 rather than chosen. A 32px caret,
-// matching every other button in the row, is the most tappable option and it
-// looks broken: the glyph centres in its own box, which leaves 18px between the
-// two GLYPHS against 19px between two unrelated buttons. Pushing the glyph to
-// the near edge closes that gap and moves the dead space to the far side, where
-// it reads as a hole in the row. 24px is the width where the caret carries no
-// visible slack on either side, and the hairline then does the grouping that
-// spacing alone cannot. Spec: docs/internal/design/ui-patterns.md (split colour buttons)
+// The two halves of a color button. The wide half keeps the standard 32px box
+// and glyph; only the outer corners round, and they are logical so the caret
+// stays trailing under RTL. The caret is 20px under a mouse and 24px under a
+// finger (measured on a Pixel 10): a 32px caret leaves a hole in the row, and
+// at 24px the hairline does the grouping that
+// spacing alone cannot.
 export const TB_SPLIT_MAIN =
   'relative flex items-center justify-center w-8 h-8 rounded-s-md active:scale-95 transition outline-none shrink-0';
 export const TB_SPLIT_CARET =
@@ -236,7 +201,7 @@ export const TipSideContext = createContext<'below' | 'above'>('below');
 /**
  * Getter for the active editable DOM node (`editor.view.dom` or Markdown
  * `<textarea>`) so every `ToolbarBtn` can arm `suppressSoftKeyboard` on a
- * touch/pen tap while the keyboard is closed (#1173).
+ * touch/pen tap while the keyboard is closed.
  */
 export const ToolbarSoftKeyboardContext = createContext<(() => HTMLElement | null | undefined) | null>(null);
 
@@ -291,12 +256,10 @@ export function ToolbarBtn({
 
 
 /**
- * One of the toolbar's portaled popovers: its open flag, the wrapper it lines
- * up with or the button inside it, the panel, and the two ways it closes. A
- * pointerdown outside both the wrapper and the panel closes it (the panel is
- * portaled to document.body, so the wrapper alone cannot tell), and so does
- * Escape, through the shared overlay stack, which also hands it to the Android
- * back button. A closed popover registers no listener at all.
+ * One of the toolbar's portaled popovers: its open flag, anchor, panel, and
+ * the two ways it closes. A pointerdown outside both the wrapper and the panel
+ * closes it (the panel is portaled to document.body, so the wrapper alone
+ * cannot tell), and so does Escape, through the shared overlay stack.
  */
 export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferAbove?: boolean; shrink?: boolean }) {
   const [open, setOpen] = useState(false);

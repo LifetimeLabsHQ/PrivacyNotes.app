@@ -1,15 +1,8 @@
-// The homepage's copy of Ninja, the ⌘K box, drawn in the washi palette for
-// the Ninja tile (LandingPage.tsx). It plays four typed scenes in a loop: a
-// title, a plain-words event, two tasks into a list and a command. The box
-// paints the real switcher's shape (the field with the mode sign and its X,
-// the group headers, the rows with a toned icon tile and the detail under the
-// title, the Enter cap on the selected row, the key hints) with --wl-* so it
-// inverts with the page. Every word comes from `ninja.*` in the landing
-// catalog, so a reader sees the box in their language. Decorative: the box
-// is aria-hidden; the tile text beside it carries the meaning.
-// The loop runs only while the tile is on screen and stops under reduced
-// motion, where the box rests on the event scene, fully typed.
-// Spec: docs/internal/design/patterns/145-150.md section 145
+// The homepage's copy of Ninja, the ⌘K box, in the washi palette for the Ninja
+// tile (LandingPage.tsx). It loops four typed scenes, painted with --wl-* so it
+// inverts with the page; every word comes from `ninja.*` in the landing catalog.
+// Decorative: aria-hidden. The loop runs only while the tile is on screen and
+// stops under reduced motion, resting on the event scene, fully typed.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ComponentType } from 'react';

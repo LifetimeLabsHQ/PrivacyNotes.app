@@ -388,6 +388,7 @@ export function WifiForm({
         <PasswordGeneratorModal
           isPro={isPro}
           initialMode="password"
+          tabs={generatorTarget.kind === 'password' ? 'secret' : 'all'}
           onOpenUpgrade={() => onOpenUpgrade?.('passphrase')}
           onGenerate={(val) => {
             if (generatorTarget.kind === 'password') {
@@ -590,7 +591,7 @@ export function WifiViewBody({
   const expiryDay = vaultExpiryDay(note);
   const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
   const qrPayload = buildWifiQrPayload(data);
-  const copyTip = (id: string) => (copied === id ? t('shell:vaultItem.copied') : t('shell:vaultItem.copy'));
+  const copyTip = (id: string) => (copied === id ? t('shell:vaultItem.copied') : t('common:actions.copy'));
   const copyAll = () => {
     const lines = [
       data.ssid && `${t('common:wifiForm.ssid')}: ${data.ssid}`,
@@ -603,7 +604,7 @@ export function WifiViewBody({
     <div className={`flex-1 overflow-y-auto p-6 ${DETAIL_COLUMN}`}>
       <DetailHero
         tile={<DetailTile><WifiHigh size={24} /></DetailTile>}
-        title={note.title || data.ssid || t('shell:vaultItem.untitledWifi')}
+        title={data.ssid || note.title || t('shell:vaultItem.untitledWifi')}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {badge}

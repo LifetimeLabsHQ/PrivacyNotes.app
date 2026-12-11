@@ -3,7 +3,7 @@ id: 1e1c
 title: Välkommen till PrivacyNotes
 ---
 
-![Luftballonger över en vid dal i morgonljuset.](/onboarding/welcome.webp)
+![Luftballonger över en vid dal i morgonljuset.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Det här är din privata yta</span></h1>
 

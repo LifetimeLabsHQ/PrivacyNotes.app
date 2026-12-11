@@ -1,14 +1,7 @@
 /**
- * Multi-pin Places map for notes, journals, and contacts. Its own lazy chunk:
- * MapLibre, the pmtiles reader, and the Protomaps style never load on the boot
- * path or before the Places lens opens.
- *
- * Tiles come in byte ranges from one world file on our own host
+ * Multi-pin Places map, its own lazy chunk: MapLibre and the pmtiles reader
+ * never load before the Places lens opens. Tiles come from our own host
  * (`mapSource()` in noteLocation.ts), so no third party sees the request.
- * Screen-space clustering groups nearby pins on the live projection, and
- * viewport changes report visible item IDs so the parent side list stays synced.
- *
- * Spec: docs/internal/specs/graph-view.md (section 4.4)
  */
 import { useEffect, useRef, useState } from 'react';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';

@@ -1,16 +1,9 @@
 /**
- * One drawing out of the app: as a `.excalidraw` file (which excalidraw.com
- * and Obsidian open, with every picture's bytes back inside it), as a PNG,
- * or as an SVG (with self-hosted fonts inlined via `stubs/excalidraw-subset.js`,
- * no WebAssembly). A lazy module reached from the share menu through
- * `useExports.ts`, which builds the file: this chunk imports nothing of the
- * NotesView chunk (docs/contrib/bundle-size.md section 8).
- *
- * Full backup keeps the body as stored, references included.
- * Spec: docs/internal/specs/drawing.md (section 7, Export)
+ * One drawing out as `.excalidraw` (pictures' bytes inside), PNG or SVG (fonts
+ * inlined via `stubs/excalidraw-subset.js`, no WebAssembly). Lazy chunk: it
+ * imports nothing of NotesView.
  */
 
-import './assetPath';
 import { exportToBlob, exportToCanvas, exportToSvg } from '@excalidraw/excalidraw';
 import {
   applyColorFilters,

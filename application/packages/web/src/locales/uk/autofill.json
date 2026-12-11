@@ -45,6 +45,10 @@
   "configTitle": "Автозаповнення PrivacyNotes",
   "configBody": "Керуйте автозаповненням на телефоні, біометрією та підказками над клавіатурою в PrivacyNotes > Налаштування > Автозаповнення на телефоні.",
   "biometricPromptReason": "Розблокуйте PrivacyNotes, щоб заповнити облікові дані",
+  "cxpExportAccountSub": "Збережені логіни та ключі доступу",
+  "cxpExportTitle": "Експортувати в {{app}}?",
+  "cxpExportBody": "Розблокуйте PrivacyNotes, щоб надіслати збережені логіни та ключі доступу в {{app}} ({{packageName}}).",
+  "cxpExportAction": "Розблокувати й експортувати",
   "wrongPasscodeRemaining_few": "Неправильний код доступу - залишилося {{count}} спроби",
   "wrongPinRemaining_few": "Неправильний PIN - залишилося {{count}} спроби"
 }

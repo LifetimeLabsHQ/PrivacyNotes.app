@@ -127,7 +127,7 @@ function TintedLogo({ size, className }: { size: number; className: string }) {
  * `.pn-logo-host` shows the real colors. When the active theme has a custom
  * uploaded icon it takes precedence; otherwise selected community themes swap
  * in their bespoke mark (lazy-loaded from `themeLogos.tsx` so other themes pay
- * zero boot cost). Spec: docs/contrib/color-themes.md (section 6)
+ * zero boot cost).
  */
 export function LogoIcon({ size = 24, className = '', tint = false }: { size?: number; className?: string; tint?: boolean }) {
   if (tint) return <TintedLogo size={size} className={className} />;

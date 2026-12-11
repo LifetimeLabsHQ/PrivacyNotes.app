@@ -1,15 +1,16 @@
 import { BackRow } from './ui/BackRow';
+import { CoverOptionsView } from './image/coverMenu';
+import type { EditorView } from '@tiptap/pm/view';
 import { ActionItem, Group, OptionsMenu, ToggleItem, ToggleTrack, TONE_TEXT, type Tone } from './OptionsMenu';
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import type { LocalNote } from './db';
 import { proUnlocked } from './demo';
 import { noteActionGuards, type NoteActionGuardDeps } from './noteActionGuards';
 import { formatInstant } from './intlFormat';
 import { prepareBurnPayload } from './burnShare';
 import { COLOR_MENU_WIDTH, ColorSwatchRow } from './ColorSwatch';
 import { NOTE_NO_COLOR, type LookColor, type NoteOwnColor } from './itemStyles';
-import { ArrowsOut, ClipboardText, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, TextT, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, MapPin, Info, CaretRight, Calendar, Check, Translate, Flag, X, UserPlus, iconArchive } from './icons';
+import { ArrowsOut, ClipboardText, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, TextT, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, Panorama, MapPin, Info, CaretRight, Calendar, Check, Translate, Flag, X, UserPlus, iconArchive } from './icons';
 import type { NoteFontOverride } from './noteFont';
 import { NoteFontPicker } from './FontNamePicker';
 import { IconUpgrade } from './proMark';
@@ -24,35 +25,9 @@ import { PathGlyph, useNoteIconPaths } from './looks/LookGlyph';
 import { CONVERT_TARGETS, isConvertSource, traitsOf, type ConvertTarget } from './noteTypes';
 
 /**
- * Per-note options dropdown, anchored to the "..." button in the
- * editor top bar. It is the ONE surface that carries every per-note
- * action, at every width.
- *
- * Layout, top to bottom: a strip of the three most-used actions (pin,
- * burn, duplicate, plus share where the header hides its own copy), the
- * color row, the editor rows, the organising rows, the per-note state
- * rows, the details row, and trash as the last, red row on its own.
- * The rows carry a label and at most a short value; the longer
- * explanations live with each feature, not here, so the menu fits a
- * short phone screen.
- *
- * Color, Entry date, Convert to and Details open a second view inside the same popover, with a
- * Back row, rather than a second floating layer. Escape and the Android
- * back button step back from that view before they close the menu.
- *
- * The markdown switch has a second home under the word count, a small
- * grey link that is easy to miss, which is why it is repeated here. Both
- * surfaces flip the same per-note, session-only override; neither writes
- * the synced default in Settings > Editor.
- *
- * In the trash view the menu carries Restore and Delete forever and
- * nothing else - the same two actions, the same two colours and the
- * same glyphs as the right-click menu on a trashed row.
- *
- * The Pro rows stay tappable for a free user: the tap opens the
- * UpgradeModal instead of applying the change, so the features are
- * discoverable without the free UI feeling crippled.
- * Spec: docs/internal/design/ui-patterns.md (section 80)
+ * Per-note options dropdown on the "..." button: the ONE surface for every
+ * per-note action, at every width; rows stay short to fit a phone screen.
+ * Color, Entry date, Convert to and Details open a second view in the popover.
  */
 export interface NoteColorInfo {
   /** The color set on the note itself; null when it takes its tag's or folder's. */
@@ -65,7 +40,7 @@ export interface NoteColorInfo {
 export type SpaceMove = { label: React.ReactNode; icon: React.ReactNode; run: (ids: string[]) => void };
 
 type Props = NoteActionGuardDeps & {
-  /** The space move, while spaces are on. Spec: docs/internal/specs/spaces.md */
+  /** The space move, while spaces are on. */
   spaceMove?: SpaceMove;
   /** Anchor so clicks on the "..." button don't count as outside. */
   anchorRef: React.RefObject<HTMLElement | null>;
@@ -74,7 +49,7 @@ type Props = NoteActionGuardDeps & {
   onDuplicate: () => void;
   /** Save a copy of this note/task/journal/event as a reusable template. */
   onSaveAsTemplate?: () => void;
-  /** Translate notes (a plugin); absent where the note cannot be translated. Spec: docs/internal/plans/plugins.md (section 6.5) */
+  /** Translate notes (a plugin); absent where the note cannot be translated. */
   onTranslate?: () => void;
   /** "Save as contact" on a Vault identity; absent on every other type. */
   onSaveAsContact?: () => void;
@@ -84,7 +59,7 @@ type Props = NoteActionGuardDeps & {
   onTrash?: () => void;
   /** Archive or unarchive. */
   onToggleArchive?: () => void;
-  /** Lock this protected note now (#723). Passed only while this protected
+  /** Lock this protected note now. Passed only while this protected
    *  note is open. */
   onLockProtected?: () => void;
   /** Open share/export UI. Passed only where the header hides its own copy. */
@@ -99,12 +74,10 @@ type Props = NoteActionGuardDeps & {
   onSetJournalDate?: (day: string) => void;
   /** The days that hold a journal entry, dotted in the Entry date calendar. */
   journalDays?: JournalDays;
-  /** Attach a note or a task list to a day, or take it away (null).
-   *  Spec: docs/internal/specs/note-date.md */
+  /** Attach a note or a task list to a day, or take it away (null). */
   onSetNoteDate?: (day: string | null) => void;
   /** The Schedule view's edits (end day, time, repeat, alerts) and the
-   *  occurrence a repeating event was opened on.
-   *  Spec: docs/internal/specs/calendar-pillar-spec.md (step 4) */
+   *  occurrence a repeating event was opened on. */
   schedule?: {
     occurrence: string | null;
     onEdit: (edit: ScheduleEdit) => void;
@@ -120,13 +93,12 @@ type Props = NoteActionGuardDeps & {
   editorMode?: 'formatted' | 'markdown';
   /** Flip this note between the rich editor and the markdown source. */
   onToggleEditorMode?: () => void;
-  /** Enter full-screen reading/presenting mode on desktop (GitHub #911). */
+  /** Enter full-screen reading/presenting mode on desktop. */
   onFullScreen?: () => void;
   /** The "Spell check" switch of this one note. Present only while the
-   *  device switch is on, on an editable markdown body.
-   *  Spec: docs/internal/specs/note-spell-check.md */
+   *  device switch is on, on an editable markdown body. */
   spellcheck?: { on: boolean; onToggle: () => void };
-  /** Per-note font override (`note.trackers.font`, GitHub #1099). */
+  /** Per-note font override (`note.trackers.font`). */
   noteFont?: NoteFontOverride;
   /** Sets or clears this note's per-note font override. */
   onSetNoteFont?: (font: NoteFontOverride | null) => void;
@@ -163,8 +135,10 @@ type Props = NoteActionGuardDeps & {
    *  account to the upgrade window. Absent where a note has no color. */
   onPickIcon?: () => void;
   /** Opens the place popover in the tag row. Passed only where the note can
-   *  take a place and has none yet. Spec: docs/internal/specs/note-location.md (section 4) */
+   *  take a place and has none yet. */
   onAddLocation?: () => void;
+  /** The rich editor, for the Cover view (image/coverMenu.tsx); only on a text note that can change. */
+  coverEditor?: EditorView;
   /** Trash view: the menu carries only the two trash actions. */
   isTrash?: boolean;
   onRestore?: () => void;
@@ -186,7 +160,7 @@ const TYPE_LABEL = {
  */
 const CONVERT_WIDTH = 'w-max min-w-48';
 
-export type NoteOptionsView = 'main' | 'color' | 'font' | 'details' | 'schedule' | 'convert' | 'priority';
+export type NoteOptionsView = 'main' | 'color' | 'font' | 'details' | 'schedule' | 'convert' | 'priority' | 'cover';
 
 // The Schedule view loads with the menu, outside the boot chunk.
 const loadScheduleView = () => import('./ScheduleView');
@@ -238,6 +212,7 @@ export function NoteOptionsMenu({
   onOpenColorSettings,
   onPickIcon,
   onAddLocation,
+  coverEditor,
   isTrash,
   onRestore,
   onDeleteForever,
@@ -323,14 +298,8 @@ export function NoteOptionsMenu({
       onClick: () => { onClose(); onPickIcon(); },
     });
   }
-  if (onAddLocation) {
-    designItems.push({
-      key: 'location',
-      label: t('notes:location.add'),
-      icon: <MapPin aria-hidden="true" />,
-      onClick: () => { onClose(); onAddLocation(); },
-    });
-  }
+  if (coverEditor) designItems.push({ key: 'cover', label: t('listPrefs.chipCover'), icon: <Panorama aria-hidden="true" />, chevron: true, onClick: () => setView('cover') });
+  if (onAddLocation) designItems.push({ key: 'location', label: t('notes:location.add'), icon: <MapPin aria-hidden="true" />, onClick: () => { onClose(); onAddLocation(); } });
 
   const organizeItems: NoteMenuEntry[] = [];
   if (showPriorityRow) {
@@ -660,7 +629,8 @@ export function NoteOptionsMenu({
             <p className="px-4 py-2 text-small text-pn-muted">{t('noteOptionsMenu.repeatRemoved')}</p>
           )}
         </>
-      ) : view === 'details' ? (
+      ) : view === 'cover' && coverEditor ? <CoverOptionsView view={coverEditor} title={t('listPrefs.chipCover')} onBack={() => setView('main')} onClose={onClose} />
+      : view === 'details' ? (
         <>
           <BackRow title={t('noteOptionsMenu.details')} onBack={() => setView('main')} />
           <div className="px-4 py-3 text-compact text-pn-muted space-y-1 leading-relaxed">
@@ -761,7 +731,7 @@ export function NoteOptionsMenu({
                       label={t('notes:noteRow.readOnly')}
                       icon={<PencilSimpleSlash aria-hidden="true" />}
                       checked={note.locked === 1}
-                      pro={!isPro}
+                      pro={!isPro && note.locked !== 1}
                       onClick={act.toggleLock}
                     />
                     <ToggleItem
@@ -797,7 +767,7 @@ export function NoteOptionsMenu({
                       label={t('notes:noteRow.readOnly')}
                       icon={<PencilSimpleSlash aria-hidden="true" />}
                       checked={note.locked === 1}
-                      pro={!isPro}
+                      pro={!isPro && note.locked !== 1}
                       onClick={act.toggleLock}
                     />
                     <TogglePill
@@ -833,12 +803,9 @@ export function NoteOptionsMenu({
  * ──────────────────────────────────────────────────────────────── */
 
 /**
- * The note's color, one tap per swatch. A color the note takes from its
- * tag or folder wears a dashed ring and names its source; a pick of its
- * own wears the solid ring, and "Use default" hands the note back to its
- * tag or folder. The menu stays open, so a pick can be seen on the note
- * before it closes. Free, unlike the folder and tag looks.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.9)
+ * The note's color, one tap per swatch: a color taken from the tag or folder
+ * wears a dashed ring and names its source, an own pick the solid ring. The menu
+ * stays open so a pick can be seen on the note. Free, unlike folder/tag looks.
  */
 function NoteColorPanel({
   color,

@@ -35,7 +35,6 @@ export function useSideBySide(args: {
   // focused side; the pair's other id is drawn beside it. Every path that
   // opens an item keeps acting on `selectedId`, so it lands on the focused
   // side, and a click in the other side selects that side's item.
-  // Spec: docs/internal/specs/side-by-side-notes.md
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLElement | null>(null);
   const [editorAreaWidth] = useSteppedWidth(editorAreaEl, (w) => (fitsSourcePreview(w) ? 'wide' : 'narrow'));
   const lastFocusRef = useRef<Side>('left');

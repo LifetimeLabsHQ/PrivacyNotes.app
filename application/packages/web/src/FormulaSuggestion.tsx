@@ -1,23 +1,7 @@
 /**
- * The table formula menu.
- *
- * Typing `=` at the start of a table cell opens a list of every function,
- * filtered as the person keeps typing. Picking one writes the formula with
- * its range already guessed from the numbers above the caret, so the menu's
- * real job is done before the list even closes: a person should never have to
- * work out that the three numbers above them are `B2:B4`.
- *
- * The same list is the table toolbar's button, which simply types `=` into the
- * cell. One menu, one set of behaviour, two ways in.
- *
- * It is a near-twin of NoteLinkSuggestion.tsx on purpose. Both are a
- * `@tiptap/suggestion` run rendering a plain DOM popup through a
- * `ReactRenderer`, and every awkward detail in there was earned by a bug
- * (a mousedown that stole focus, an Android backspace that blurs the editor,
- * Escape meaning "stay away for the rest of this run"). Copying the shape is
- * cheaper than rediscovering them.
- *
- * Spec: docs/internal/specs/table-formulas.md
+ * The table formula menu, a near-twin of NoteLinkSuggestion.tsx on purpose:
+ * every awkward detail there (a mousedown that stole focus, an Android
+ * backspace that blurs the editor) was earned by a bug.
  */
 
 import { ReactRenderer } from '@tiptap/react';
@@ -103,11 +87,9 @@ const FormulaList = forwardRef<ListRef, ListProps>(({ items, command }, ref) => 
 FormulaList.displayName = 'FormulaList';
 
 /**
- * Build the suggestion options. Called from the table extension, which owns
- * the Pro flag.
- *
- * `unlocked` is read inside `allow` rather than captured, so an upgrade during
- * the session opens the menu without rebuilding the extension set.
+ * Called from the table extension, which owns the Pro flag. `unlocked` is
+ * read inside `allow` rather than captured, so an upgrade during the session
+ * opens the menu without rebuilding the extension set.
  */
 export function formulaSuggestion(editor: Editor, unlocked: () => boolean): ReturnType<typeof Suggestion> {
   const options: SuggestionOptions<FormulaItem, FormulaItem> = {
@@ -117,19 +99,10 @@ export function formulaSuggestion(editor: Editor, unlocked: () => boolean): Retu
     allowedPrefixes: null,
 
     /**
-     * Three conditions, and the third is the one that is easy to miss.
-     *
-     * The `=` must be at the very start of a table cell, because a formula is
-     * the whole cell or it is not a formula, and without that test an `=`
-     * anywhere in prose would open the menu while somebody wrote "x = y".
-     *
-     * And what follows the `=` must still be a bare name. Every cell that
-     * already HOLDS a formula starts with `=` at the cell start, so without
-     * this the menu reopened over a finished `=SUM(B2:B4)` the moment the
-     * caret entered the cell to edit it, offering a list that matched nothing
-     * and covering the text being edited. Letters only means the menu is open
-     * exactly while the person is still choosing a function, and gone the
-     * moment they type a bracket.
+     * The `=` must be at the very start of a table cell: a formula is the
+     * whole cell, and an `=` in prose ("x = y") must not open the menu. What
+     * follows must still be a bare name, or the menu reopens over a finished
+     * `=SUM(B2:B4)` the moment the caret enters the cell to edit it.
      */
     allow: ({ state, range }) => {
       if (!unlocked()) return false;

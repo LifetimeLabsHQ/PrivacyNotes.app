@@ -2,7 +2,7 @@
  * CZ: towns of 5,000 people or more with their region and postal codes
  * (GeoNames, CC BY 4.0, adapted), and given and family names (Wikidata,
  * CC0). Built by tools/build-persona-countries.mjs; generated, do not edit by
- * hand. Spec: docs/contrib/personas.md (section 16)
+ * hand.
  */
 
 /** One town per line: name, region, postal codes (comma-separated), and the

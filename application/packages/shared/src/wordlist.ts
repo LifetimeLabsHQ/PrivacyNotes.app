@@ -1,11 +1,7 @@
 /**
- * The BIP-39 English word list, exported for the passphrase generator, plus
- * lazy loaders for the other official BIP-39 wordlists shipped by
- * `@scure/bip39` (2,048 words each, 11 bits per word).
- *
- * English stays eager because the recovery phrase already bundles it. Every
- * other list loads on demand via dynamic import so the boot path grows
- * by zero bytes.
+ * BIP-39 wordlists for the passphrase generator (2,048 words, 11 bits each).
+ * English stays eager because the recovery phrase already bundles it; every
+ * other list loads by dynamic import so the boot path does not grow.
  */
 import { wordlist as BIP39_WORDS } from '@scure/bip39/wordlists/english.js';
 

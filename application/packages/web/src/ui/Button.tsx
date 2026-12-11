@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Kbd } from './misc';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel, ProTip } from '../HoverLabel';
 import { X } from '../icons';
@@ -32,6 +33,7 @@ export function Button({
   icon,
   pro = false,
   iconEnd = false,
+  keys,
   className = '',
   type = 'button',
   children,
@@ -43,6 +45,8 @@ export function Button({
   /** The glyph follows the label, as Next's arrow does: for a button that
    *  moves a flow on to its next step. */
   iconEnd?: boolean;
+  /** The action's keyboard shortcut, shown after the label (Save's Mod+Enter). */
+  keys?: string;
   children?: ReactNode;
 } & (
   /** The action this button does: its icon, label and look come from the map. */
@@ -64,6 +68,7 @@ export function Button({
       {children ?? (spec?.label ? t(`actions.${spec.label}`) : null)}
       {after && (Glyph ? <Glyph aria-hidden="true" className="shrink-0" /> : icon)}
       {pro && <IconUpgrade size={12} />}
+      {keys && <Kbd>{keys}</Kbd>}
     </button>
   );
   return pro ? (

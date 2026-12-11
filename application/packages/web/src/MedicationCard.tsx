@@ -17,16 +17,9 @@ import type { JournalTrackerData, MedicationLogEntry, MedicationTemplate } from 
 import type { TrackerSetupTab } from './TrackerConfig';
 
 /**
- * The medication card under the check-in card (GitHub #649): today's doses
- * with Taken and Skip, without the mood step first. It shows only while
- * the medication tracker is on and today asks about a medication, so a
- * person with none never sees it. On Home (`home`) it stays in its tile even
- * when folded or empty, and carries Home's arranging tools (`controls`).
- * Every write goes through the check-in's save (`onSave`), as the pill in
- * the entry would. A guarded entry shows a lock, and a tap opens the entry
- * and its gate. With every scheduled dose taken it folds to one line, and a
- * tap opens it again, for an as-needed dose too.
- * Spec: docs/internal/mood-wellness-tracker.md section 6.7, docs/internal/issues/0439.md (Spec)
+ * The medication card under the check-in card: today's doses with Taken and
+ * Skip. Shown only while the tracker is on and today asks about a medication;
+ * on Home it stays in its tile even when folded. Writes go through `onSave`.
  */
 type Props = {
   grid: boolean;
@@ -80,10 +73,8 @@ export function MedicationCard(p: Props) {
     if (!hidden) return;
     const timer = window.setTimeout(() => { landHide(); setHidden(false); }, 6000);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the timer belongs to the notice
   }, [hidden]);
   useEffect(() => () => landHide(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount only
     []);
 
   const history = useTrackerHistory();

@@ -2,21 +2,20 @@
  * Tag and folder suggestions and the duplicate line, over the meaning vectors
  * of Smart connections. Pure: the neighbors come in with their scores, so the
  * votes are tested without a model.
- * Spec: docs/internal/specs/plugins-tuning.md (sections 1.7, 2.4, 3.3)
  */
 
 import { linkDedupeKey, parseLinkBody } from '../linkBody';
 
-/** Two notes at or above this cosine are shown as a possible duplicate. Spec: docs/internal/specs/plugins-tuning.md (1.7) */
+/** Two notes at or above this cosine are shown as a possible duplicate. */
 export const DUPLICATE_LINE = 0.85;
-/** Default page size of duplicate pairs shown at once before "Show more" (#1179). Spec: docs/internal/specs/plugins-tuning.md (1.7) */
+/** Default page size of duplicate pairs shown at once before "Show more" (#1179). */
 export const DUPLICATE_CAP = 50;
-/** The neighbors that vote. Spec: docs/internal/specs/plugins-tuning.md (2.4, 3.3) */
+/** The neighbors that vote. */
 export const SUGGEST_NEIGHBORS = 20;
 const MIN_VOTES = 2;
-/** A tag's weight against the weight of the neighbors that have any tag. Spec: docs/internal/specs/plugins-tuning.md (2.4) */
+/** A tag's weight against the weight of the neighbors that have any tag. */
 const TAG_SHARE = 0.3;
-/** A folder's weight against the weight of the neighbors in any folder. Spec: docs/internal/specs/plugins-tuning.md (3.3) */
+/** A folder's weight against the weight of the neighbors in any folder. */
 const FOLDER_SHARE = 0.5;
 const MAX_TAG_CHIPS = 3;
 
@@ -87,10 +86,10 @@ export interface DuplicatePair {
 }
 
 /**
- * Exact-URL duplicate bookmark pairs (GitHub #998): groups live, unlocked
+ * Exact-URL duplicate bookmark pairs: groups live, unlocked
  * bookmarks by `linkDedupeKey` and excludes dismissed pairs. Optional `cap`
  * bounds the returned list (unbounded by default so the UI can show the real
- * total and paginate, #1179).
+ * total and paginate).
  */
 export function findBookmarkDuplicates(
   notes: readonly BookmarkDuplicateInput[],

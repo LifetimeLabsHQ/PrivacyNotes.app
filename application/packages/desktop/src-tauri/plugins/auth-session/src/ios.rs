@@ -87,13 +87,11 @@ thread_local! {
 }
 
 /// Present the sheet and resolve with the callback URL it completes on.
-///
 /// The callback is an https host and path, which iOS matches against every
 /// main-frame navigation in the sheet. The host has to be one of the app's
-/// associated web-credentials domains, and that is what binds the return
-/// address to this app and to no other. A custom scheme is not offered,
-/// because any app can claim one. The exact origin-and-path check on the URL
-/// that comes back belongs to the caller, which owns the code exchange.
+/// associated web-credentials domains, which binds the return address to this
+/// app alone; a custom scheme is not offered, because any app can claim one.
+/// The caller owns the exact origin-and-path check on the returned URL.
 pub async fn start_session(
     auth_url: String,
     callback_host: String,

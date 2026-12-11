@@ -3,9 +3,9 @@ id: 7f21
 title: "Vendredi : atterrissage"
 ---
 
-Atterri à midi après trois heures de sommeil.
+![Une ruelle étroite de Tokyo la nuit, garnie de lanternes en papier rouges.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Une ruelle étroite de Tokyo la nuit, garnie de lanternes en papier rouges.](/onboarding/tokyo-night.webp)
+Atterri à midi après trois heures de sommeil.
 
 Le train vers la ville a été la première surprise. Personne ne parlait. Il est arrivé à la seconde près. Sur le quai, une machine vendait du café chaud en canette.
 

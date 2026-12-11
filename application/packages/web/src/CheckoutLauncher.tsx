@@ -1,21 +1,7 @@
 /**
- * Standalone /checkout page. The native (desktop) app can't run the Paddle
- * overlay in its webview (CSP blocks Paddle's CDN script - see billing.ts), so
- * it opens this page in the system browser, where Paddle works normally.
- *
- * Reads the purchase from the URL: `?product=pro&pubkey=...` or
- * `?product=storage&gb=2&pubkey=...`. The pubkey is forwarded to Paddle as
- * customData so the webhook attaches the purchase to the right account. We take
- * GB (not a price ID) for storage and resolve it to this build's live price ID,
- * so a sandbox-built desktop app can't push a sandbox ID into live Paddle.
- *
- * Rendered outside AuthProvider (main.tsx pathname routing) - it needs no
- * session, only the pubkey from the URL.
- *
- * Also Paddle's default-payment-link target: Paddle-sent emails (update
- * payment method, dunning for the storage subs) append `?_ptxn=<txn>`,
- * and Paddle.js auto-opens that transaction's checkout once initialized.
- * Spec: docs/internal/domain-split.md (Paddle default payment link -> /checkout)
+ * /checkout in the system browser, for the desktop app whose webview CSP
+ * blocks Paddle (billing.ts). Storage takes GB, resolved to this build's live
+ * price ID, so a sandbox-built app can't push a sandbox ID into live Paddle.
  */
 
 import { useEffect, useState } from 'react';
@@ -61,11 +47,9 @@ const AUTH_RESPONSE_PARAMS = [
 
 /**
  * The address this page may hold while Paddle's script runs, or null when
- * `href` already is that address. This is the one page that loads a payment
- * script, and that script never runs while the address holds a fragment or
- * the query parameters of a sign-in response, which is where an auth server
- * puts tokens and codes. Everything else in the query stays: `_ptxn` is how
- * Paddle.js finds its transaction, and the purchase parameters are read below.
+ * `href` already is that address: no fragment and no sign-in response
+ * parameters, where an auth server puts tokens and codes. The rest of the
+ * query stays; `_ptxn` is how Paddle.js finds its transaction.
  */
 export function scrubbedCheckoutUrl(href: string): string | null {
   const url = new URL(href);
@@ -97,15 +81,11 @@ export default function CheckoutLauncher() {
     const product = params.get('product');
     const pubkey = params.get('pubkey') ?? '';
 
-    // Paddle-sent payment links land here with `?_ptxn=<transaction id>`
-    // - no product, no pubkey, no session. Paddle.js auto-opens the
-    // checkout for that transaction once initialized, so initialize and
-    // get out of the way. Until the Paddle dashboard's default payment
-    // link points at /checkout, these emails dead-ended on the homepage.
-    // No confirm step here: the person is answering their own dunning
-    // email about a subscription they already hold, and the transaction
-    // names the account rather than the URL.
-    // Spec: docs/internal/domain-split.md (Paddle default payment link -> /checkout)
+    // Paddle-sent payment links land here with `?_ptxn=<transaction id>` and
+    // no product or pubkey; Paddle.js opens that checkout once initialized.
+    // No confirm step here: the person is answering their own dunning email
+    // about a subscription they already hold, and the transaction names the
+    // account rather than the URL.
     if (params.get('_ptxn')) {
       initPaddleForTransaction(onDone).catch(() => setState('error'));
       return;

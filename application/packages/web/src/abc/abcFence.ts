@@ -1,5 +1,5 @@
 /**
- * ABC music notation fence helpers (issue #541). Kept free of `abcjs` so the
+ * ABC music notation fence helpers. Kept free of `abcjs` so the
  * editor boot path, search, Markdown source folds, and `prepareRender` checks
  * stay tiny when a note has no music notation block.
  */

@@ -34,10 +34,15 @@ export type TotpScanResult =
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const MAX_TOTP_SCAN_LEN = 2048;
 const MAX_TOTP_URI_LEN = 1024;
+// eslint-disable-next-line no-control-regex -- strip ASCII control characters from TOTP URI
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 function normalizeBase32(raw: string): string {
-  return raw.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  const s = raw.toUpperCase().replace(/[\s-]/g, '');
+  // Trailing padding by index: `/=+$/` backtracks on a long run of `=` (CodeQL js/polynomial-redos).
+  let end = s.length;
+  while (end > 0 && s[end - 1] === '=') end--;
+  return s.slice(0, end);
 }
 
 function decodeBase32(raw: string): Uint8Array | null {
@@ -60,6 +65,26 @@ function decodeBase32(raw: string): Uint8Array | null {
   return new Uint8Array(bytes);
 }
 
+/**
+ * Base32 of these bytes without padding: RFC 4648's upper-case alphabet, or
+ * another 32-character one (the pairing code's Crockford letters).
+ */
+export function encodeBase32(bytes: Uint8Array, alphabet: string = BASE32_ALPHABET): string {
+  let out = '';
+  let acc = 0;
+  let bits = 0;
+  for (const byte of bytes) {
+    acc = (acc << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[(acc >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += alphabet[(acc << (5 - bits)) & 31];
+  return out;
+}
+
 function safeDecodePart(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -75,7 +100,6 @@ function cleanLabelText(s: string, maxLen: number): string {
 /**
  * Parse a scanned 2FA QR payload (or inbound `otpauth://` deep link) into
  * validated TOTP parameters, issuer/account metadata, and a clean canonical URI.
- * Spec: docs/internal/specs/totp-qr-scanning.md (section 1)
  */
 export function parseTotpScan(raw: string, opts?: { allowBareSecret?: boolean }): TotpScanResult {
   const trimmed = raw.trim();

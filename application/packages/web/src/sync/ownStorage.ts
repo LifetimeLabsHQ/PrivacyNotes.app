@@ -12,7 +12,6 @@ export const resolveServerModeMismatch = async (ctx: PassCtx): Promise<NotesStor
   mod.resetOwnStorage(pubkey);
   ctx.state.serverMismatch.current = await mod.notesStore(pubkey, { supabase, key: () => encryptionKey });
   return ctx.state.serverMismatch.current;
-  return { where: 'server' };
 };
 /** A call to the person's storage, counted toward storageDown. */
 export const fromStore = async <T>(ctx: PassCtx, call: () => Promise<T>): Promise<T> => {

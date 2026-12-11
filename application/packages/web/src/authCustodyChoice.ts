@@ -2,8 +2,7 @@
 // signed in, and stored with us only when the person chose that.
 // The function is the provider's own. AuthProvider (auth.tsx) calls buildCustodyChoice on every
 // render, so it closes over that render. No state, no hook and no client is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
 import { phraseToSeed, deriveSigningKey, bytesToHex, generatePhrase, type SupabaseClient } from '@notes/shared';
 import { trustAwareStorage } from './trustStorage';
@@ -37,7 +36,7 @@ export function buildCustodyChoice(deps: {
   /**
    * Complete the custody choice for a new OAuth user.
    * Called from the KeyCustodyChoice onboarding component.
-   * Spec: docs/contrib/custodial-key-spec.md (server encrypts the phrase with AES-256-GCM, key held outside the database)
+   * Server encrypts the phrase with AES-256-GCM, key held outside the database.
    */
   async function completeCustodyChoice(
     choice: 'custodial' | 'self-custody',
@@ -63,19 +62,12 @@ export function buildCustodyChoice(deps: {
       if (await switchWouldWipe(phrase) && !(await askAccountSwitch())) {
         return { ok: false, error: '' };
       }
-      // Pass the OAuth session explicitly so _authenticateWithPhrase
-      // never falls through to signInAnonymously (#131). The phrase was
-      // generated this second, so this is a fresh vault: seed during
-      // authentication instead of after the first sync round trip.
-      //
-      // Self-custody until the server confirms it holds the phrase. The
-      // custodial flag says the account can be recovered without the
-      // phrase, and a flag raised before a store that then fails leaves
-      // that claim on the device with nothing behind it: the phrase is
-      // never shown and the sign-out reminder stays quiet. The store needs
-      // the linked pubkey this call creates, so the order cannot be the
-      // other way round; the flag is raised below, after the store, the
-      // way adoptCustody in authCustody.ts does it.
+      // Pass the OAuth session so _authenticateWithPhrase never falls through to
+      // signInAnonymously; the phrase is seconds old, so seed during authentication.
+      // Self-custody until the server confirms it holds the phrase: a custodial flag
+      // raised before a store that then fails claims recovery with nothing behind
+      // it, and the phrase is never shown. The store needs the pubkey this call links,
+      // so the flag is raised after the store, as adoptCustody does.
       const authenticated = await authenticateWithPhrase(phrase, 'oauth', false, {
         accessToken,
         authUid,
@@ -99,15 +91,10 @@ export function buildCustodyChoice(deps: {
         // have triggered a session refresh during authenticateWithPhrase).
         const storeToken = sessionRef.current?.accessToken ?? accessToken;
         const storeUid = sessionRef.current?.authUid ?? authUid;
-        // link-pubkey ran inside authenticateWithPhrase above, so the
-        // pubkey is linked and the signature the endpoint now demands
-        // can be produced. Derive the signing key from the phrase
-        // rather than plumbing it out of the auth state.
-        // The phrase was generated this second, so it is its own account
-        // (identity.ts, freshVault): its key is the account id the cache
-        // and the state below are keyed on, and the server checks that the
-        // stored phrase derives the account's current signing key.
-        // Spec: docs/internal/plans/phrase-change.md (4.6)
+        // link-pubkey ran above, so the signature the endpoint demands can be made;
+        // derive the signing key from the phrase. A fresh phrase is its own account
+        // (identity.ts, freshVault): its key is the account id, and the server checks
+        // the stored phrase derives the account's current signing key.
         const { privateKey: storeSigningKey, publicKey: storePublicKey } = await deriveSigningKey(
           phraseToSeed(phrase),
         );
@@ -124,7 +111,7 @@ export function buildCustodyChoice(deps: {
         } catch (storeErr) {
           // The account is self-custody, because that is what it is: the
           // server holds no phrase, so a new device has nothing to sign in
-          // with but the words (#131). The choice screen is gone by now,
+          // with but the words. The choice screen is gone by now,
           // so the phrase is shown the way the self-custody branch shows
           // it, and the one copy in existence gets seen.
           trustAwareStorage.setItem(SHOW_PHRASE_ONCE_KEY, '1');

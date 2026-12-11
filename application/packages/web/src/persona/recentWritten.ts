@@ -2,7 +2,6 @@
  * Recent in Gender and Language: values written by hand on saved personas,
  * offered again. The persona index gives every value, newest first; a value
  * on the field's own list is a choice, not a written one, in any case.
- * Spec: docs/contrib/personas.md (section 15.1)
  */
 
 /** The values of `values` not on `listed` (trimmed, ignoring case), in order,

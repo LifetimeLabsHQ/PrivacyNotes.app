@@ -2,11 +2,9 @@ import { foldForMatch } from './textMatch';
 import { FACTORS_MAX, activeFactors, cleanFactorName, type FactorDef } from './trackerTypes';
 
 /**
- * The edits of the person's factor list, shared by the Factors pill and the
- * Factors tab of Settings > Trackers so both write the same rows. Every edit
- * stamps `updatedAt`, and a removal is a tombstone, because the list merges
- * by id across devices and a day that holds a removed factor keeps its name.
- * Spec: docs/internal/issues/0439.md (Spec)
+ * The edits of the factor list, shared by the Factors pill and the Settings >
+ * Trackers tab. Every edit stamps `updatedAt`; a removal is a tombstone, as the
+ * list merges by id across devices and a day keeps a removed factor's name.
  */
 
 /** A live factor with the same name, case and accents aside. */

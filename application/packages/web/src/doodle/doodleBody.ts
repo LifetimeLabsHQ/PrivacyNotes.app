@@ -2,7 +2,6 @@
  * Standalone Doodle ('doodle') body helpers reusing `doodleFormat.ts` with
  * zero format fork.
  *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 1.3)
  */
 import { newDoodleId, parseDoodle, serializeDoodle } from './doodleFormat';
 import { DEFAULT_PAPER, DEFAULT_STYLE } from './doodleStyle';

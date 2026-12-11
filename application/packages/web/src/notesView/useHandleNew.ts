@@ -9,7 +9,7 @@ import { emptyDrawingBody } from '../drawing/scene';
 import i18n from '../i18n';
 import { kanbanEmptyBody } from '../kanbanLayout';
 import { activeLocale } from '../languages';
-import { makeNewItem, newEventAlerts, newItemBody, newItemDates, newJournalTitle } from '../newItem';
+import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newJournalTitle } from '../newItem';
 import { getNote, updateNote } from '../notesRepo';
 import { isNoteEmpty, journalTitle, toLocalIso, VAULT_EMPTY_BODIES } from '../notesViewUtils';
 import type { Alert } from '../schedule';
@@ -25,18 +25,15 @@ import type { useSettingsState, useShellState } from './useShellState';
 
 /** Does a plain note created from this pillar land somewhere the user can see
  *  it? A pillar that answers `false` renders something other than the notes
- *  list, so the note is made silently in the background and the click looks
- *  like it did nothing - `handleNew` bounces to 'all' first (#46b). Written as
- *  a total Record rather than an `if` on one view name so that adding a pillar
- *  to `View` fails to compile until it answers here: the Files-only condition
- *  shipped the identical bug a second time when the Markdown pillar arrived.
- *  Journal, tasks, starred and vault answer `true` - each creates its own type
- *  and shows it in place - and trash hides its "New Note" button entirely. */
+ *  list, so the note is made silently and the click looks like it did
+ *  nothing: `handleNew` bounces to 'all' first. A total Record, not an `if`,
+ *  so a new `View` fails to compile until it answers here. Journal, tasks,
+ *  starred and vault answer `true`; trash hides its New Note button. */
 const NEW_NOTE_IS_VISIBLE: Record<View, boolean> = {
   all: true,
   home: true,
   // Home lists no items, but a new item opens beside it and Home stays the
-  // view. Spec: docs/internal/specs/dashboard.md (section 2)
+  // view.
   dashboard: true,
   journal: true,
   starred: true,
@@ -93,14 +90,14 @@ export function useHandleNew(args: {
     // overrideView: when the context menu "New X" fires from a different
     // pillar, the React closure's `view` is stale (re-render hasn't
     // happened yet). The caller passes the intended target so we create
-    // the right type regardless. Fix: docs/internal/backlog.md #94.
+    // the right type regardless.
     const effectiveView = overrideView ?? view;
     const effectiveCanvasKind: CanvasItemKind | null = effectiveView === 'drawings' ? (canvasKind ?? 'mindmap') : null;
     const targetItemType = effectiveView === 'drawings'
       ? (effectiveCanvasKind === 'drawing' ? 'drawing' : effectiveCanvasKind === 'doodle' ? 'doodle' : 'canvas')
       : newItemType(effectiveView, vaultType);
     // A new item in a shut section would vanish the moment it is made: the
-    // section's gate opens instead, and nothing is made (beta #139).
+    // section's gate opens instead, and nothing is made.
     const newSection = sectionOf({ type: targetItemType });
     if (newSection && shutViews.has(newSection)) {
       void handleSelectView(newSection);
@@ -117,13 +114,12 @@ export function useHandleNew(args: {
       : null;
     const hasDefaultTemplate = defaultTemplateTarget !== null && templates.findDefaultTemplate(defaultTemplateTarget) !== null;
 
-    // ── Bug fix #46a: reuse current empty note instead of creating duplicates ──
-    // If the user is already looking at an empty untouched note (type='note'),
-    // just keep them there. Prevents Alt+Shift+N spam from creating duplicates.
-    // Only reuse when the new item would ALSO be a plain note. When the caller
-    // asked for a different type (task, journal, or a vault item - e.g. from
-    // the All-view "New" type picker or the global menu), fall through and
-    // create that type instead; the empty draft is discarded below (#190).
+    // Reuse the current empty note instead of creating duplicates: if the user
+    // is already looking at an empty untouched note (type='note'), keep them
+    // there (Alt+Shift+N spam). Only when the new item would ALSO be a plain
+    // note; for another type (task, journal, vault item - e.g. from the All-view
+    // "New" picker or the global menu) fall through and create it; the empty
+    // draft is discarded below.
     const reuseEmptyDraft =
       !skipEmptyReuse &&
       !hasDefaultTemplate &&
@@ -131,7 +127,7 @@ export function useHandleNew(args: {
       effectiveView !== 'vault' && effectiveView !== 'tasks' && effectiveView !== 'journal' && effectiveView !== 'calendar' && effectiveView !== 'drawings';
     if (selectedId && reuseEmptyDraft) {
       const current = await getNote(selectedId);
-      if (current && current.trashed === 0 && isNoteEmpty(current) && current.type === 'note') {
+      if (current && current.trashed === 0 && isNoteEmpty(current, userSettings) && current.type === 'note') {
         // File the reused draft where the user is now looking, so "New
         // note here" on a folder never leaves the draft unfiled.
         if ((current.folderId ?? null) !== inheritFolderId) {
@@ -155,31 +151,12 @@ export function useHandleNew(args: {
       setView('all');
       setSelectedTag(null);
     }
-    // Empty title on purpose - the placeholder below reads
-    // "Untitled (click to edit or let it autogenerate)" and the list view
-    // derives a title from the first body line if nothing is set.
-    //
-    // Discard any empty draft the user had open before creating a new
-    // one, so rapidly clicking "+ New Note" multiple times doesn't
-    // leave a trail of empties. No runSync() here: the new note
-    // starts dirty but we don't push until there's content, so users
-    // who bail never touch the network.
-    //
-    // Inherit the active filter so the new note actually shows up in
-    // the list the user is currently looking at. Without this, hitting
-    // "+ New Note" from the Starred view or a specific tag filter
-    // creates a note that's invisible in the current view - it exists
-    // in the DB, the editor opens, but the list looks unchanged and
-    // the user thinks nothing happened. Rules:
-    //   - Starred view   → starred=1
-    //   - Tag filter X   → tags=[X] (X is the real tag name, not the
-    //                       __untagged__ sentinel)
-    //   - Untagged filter, All, everything else → plain empty note
-    // Trash view has its "+ New Note" button hidden elsewhere, so we
-    // don't need to special-case it.
-    // overrideStarred lets a caller force the starred flag regardless of the
-    // pillar being created into - the Pinned view's "New" picker sets it so a
-    // new task/journal/login stays visible in that (starred-only) list (#190).
+    // Empty title on purpose: the list view derives one from the first body line.
+    // No runSync() here: the new note starts dirty but is not pushed until it has
+    // content, so users who bail never touch the network. Inherit the active
+    // filter so the new note shows in the current list (Starred view: starred=1;
+    // tag filter X: tags=[X], never the __untagged__ sentinel). overrideStarred
+    // lets a caller force the flag; the Pinned view's New picker sets it.
     const inheritStarred = overrideStarred ?? (effectiveView === 'starred');
     // Journal view: auto-title with today's date, auto-tag 'journal'.
     const isJournal = effectiveView === 'journal';
@@ -193,28 +170,25 @@ export function useHandleNew(args: {
     const isVault = effectiveView === 'vault';
     // Calendar: an event on the day the calendar shows, or today.
     const isCalendar = effectiveView === 'calendar';
-    // Drawings: an empty Excalidraw scene. Spec: docs/internal/specs/drawing.md (section 2)
-    const isDrawing = effectiveView === 'drawings';
     const inheritTags = inheritedTags();
     // Titles are written in the app's language, never a hardcoded en-US:
     // a German account creating today's entry gets a German date. The
-    // journal shape is the user's setting (GitHub #200); tasks keep the
+    // journal shape is the user's setting; tasks keep the
     // long date so the two pillars stay recognisably related.
     const today = new Date();
     const locale = activeLocale();
     // A Kanban task starts as a board, named after it.
     const kanban = isTasks && template === 'kanban';
-    // A name typed in the quick add wins over every default title.
+    // A name typed in the quick add wins over every default title, and a
+    // board keeps its name. Date titles (#1262) come next; a type they leave
+    // out keeps the title it always had.
     const inheritTitle = titleOverride?.trim() ? titleOverride.trim()
       : kanban
       ? t('newMenu.kanban')
-      : isTasks
-      ? t('tasks.newTitle', {
-          date: journalTitle(today, 'long', '', locale),
-        })
       : isJournal
-        ? newJournalTitle(today, userSettings, locale)
-        : '';
+      ? newJournalTitle(today, userSettings, locale)
+      : newDateTitle(targetItemType, today, userSettings, locale)
+        || (isTasks ? t('tasks.newTitle', { date: journalTitle(today, 'long', '', locale) }) : '');
     const effectiveVaultType = isVault ? (vaultType ?? 'login') : null;
     // A task list opens with one empty checkbox, written now so the untouched
     // list still reads as a draft. Markdown source mode starts it blank.
@@ -285,7 +259,7 @@ export function useHandleNew(args: {
     // is what the Week in Review card matches on - titles are the user's
     // to rename and their shape is a setting. See notesViewUtils.ts.
     // An event is all-day, on the day the calendar shows. Written as a
-    // draft, so the stamp is no edit (#122).
+    // draft, so the stamp is no edit.
     const dated = isJournal || isCalendar
       ? newItemDates(targetItemType, undefined, {
           day: toLocalIso(today),
@@ -318,7 +292,7 @@ export function useHandleNew(args: {
 
   /** Create a fresh note in its own new tab (phone tab switcher's "New tab").
    *  Detaches `tabFollowRef` first so the new note opens alongside the active
-   *  tab instead of replacing it, even when "Show the open item in a tab" is on.
+   *  tab instead of replacing it, even when "Opening an item replaces the current tab" is on.
    *  Restores `tabFollowRef` if creation bails out (e.g. a shut section). */
   async function handleNewTab() {
     const prevFollow = tabFollowRef.current;

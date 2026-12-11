@@ -15,19 +15,9 @@ export const PillExpandContext = createContext<HTMLDivElement | null>(null);
 export const PillCloseOutsideContext = createContext(true);
 
 /**
- * Shared pill chrome used by every tracker. Renders a compact button;
- * when expanded, the picker content portals into the PillExpandContext
- * container (rendered by TrackerPills below the pill row) so it appears
- * inline without floating/positioning issues.
- *
- * The tag chip's shape (6 px corners), not a round pill, so the row reads
- * like the tags above it. Three looks, the same in the check-in card and in
- * the journal entry: an empty pill is a dashed outline with a plus, a logged pill is a soft success tint
- * with its tracker icon, the open pill is the accent. The tracker's own color
- * stays on the charts and the calendar dots, where it tells trackers apart;
- * on one row of logged pills it only shouted. `mark` replaces the icon on a
- * logged pill (the Mood pill's number chip).
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * Shared pill chrome for every tracker. When expanded, the picker portals
+ * into the PillExpandContext container (below the pill row). Empty is a
+ * dashed outline, logged a soft tint with its icon, open the accent.
  */
 export function PillShell({
   label,
@@ -131,18 +121,10 @@ export function PillShell({
 }
 
 /**
- * Save a picker's in-progress value when the picker closes.
- *
- * A number pill committed only on Enter or the Save button, while
- * `PillShell` closes on any outside pointerdown - so a typed value was
- * discarded silently and the reopen reset the field as if nothing had
- * been entered. `onBlur` does NOT fix it: pointerdown closes the picker
- * and React unmounts the input before the browser dispatches blur.
- *
- * The cleanup of an effect that only runs while expanded does fire, and
- * it fires for every way out - outside click, Escape, a note switch, an
- * unmount. `commit` is read through a ref so the cleanup always sees the
- * latest draft rather than the closure from the render that opened it.
+ * Save a picker's in-progress value when it closes. `PillShell` closes on
+ * any outside pointerdown and React unmounts the input before blur fires,
+ * so `onBlur` cannot save it; an effect cleanup runs for every way out.
+ * `commit` is read through a ref so the cleanup sees the latest draft.
  */
 export function useCommitOnCollapse(expanded: boolean, commit: () => void): void {
   const commitRef = useRef(commit);

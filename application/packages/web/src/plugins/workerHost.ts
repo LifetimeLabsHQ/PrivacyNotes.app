@@ -1,13 +1,9 @@
 import type { WorkerReply, WorkerRequest } from './workerProtocol';
 
 /**
- * The main thread's side of the plugin workers: one worker per plugin (OCR,
- * Translate with its language check, Voice), each started on first use.
- * Cancel and the end of a job end that plugin's worker (`endPluginWorker`),
- * because a WASM call cannot stop halfway; the next use starts a new one and
- * loads again. One worker each, so stopping one plugin's job never fails
- * another plugin's call (beta #218).
- * Spec: docs/internal/plans/plugins.md (sections 3.1 and 4)
+ * Main thread's side of the plugin workers: one per plugin, started on use.
+ * Cancel or the end of a job ends that worker (`endPluginWorker`): a WASM call
+ * cannot stop halfway. Separate workers keep one plugin's stop from failing another's.
  */
 
 /** A request before its id: Omit over each member of the union. */

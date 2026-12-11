@@ -2,14 +2,9 @@ import { PALETTE } from './editorColors';
 import { MOOD_COLORS } from './moodColors';
 
 /**
- * Confetti tossed up from the top edge of a rectangle, then falling past it:
- * the check-in card's reward after Finish. Each piece rises and drifts aside
- * for the first sixth of its flight, then sways down and fades out, about
- * five seconds in all, as long as the card holds its success state. A piece
- * is not drawn before it starts, so no band waits on the screen. The layer
- * catches no pointer, is hidden from screen readers and removes itself; with
- * reduced motion nothing is thrown.
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * Confetti tossed up from a rectangle's top edge, then falling past it (the check-in
+ * card's reward): rises for the first sixth of its flight, then sways down and fades,
+ * about five seconds in all. The layer catches no pointer; reduced motion throws none.
  */
 const COLORS = [...MOOD_COLORS, PALETTE.purple, PALETTE.pink];
 /** One piece per 14 px of width, from 30 on a phone to 80 on a wide card. */

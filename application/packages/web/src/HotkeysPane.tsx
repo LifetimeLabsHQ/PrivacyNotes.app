@@ -1,9 +1,8 @@
 /**
- * Settings > Hotkeys: the app's keys on the Typing tab, the drawing canvas's
- * keys on the Drawing tab, the same split as Settings > Toolbar, plus the
- * Ninja overview tab. Touch-only devices skip the keyboard shortcut tabs and
- * show the Ninja overview directly. In-app rows translate; only the printable
- * cheat sheet stays in English.
+ * Settings > Hotkeys: Typing and Drawing tabs (the same split as Settings >
+ * Toolbar) plus the Ninja overview tab. Touch-only devices skip the keyboard
+ * shortcut tabs. In-app rows translate; only the printable cheat sheet stays
+ * in English.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

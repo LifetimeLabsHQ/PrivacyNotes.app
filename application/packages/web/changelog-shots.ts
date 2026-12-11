@@ -3,15 +3,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-// Screenshots for the /changelog page. The pictures live under
-// public/marketing/changelog/<version>/, which the app build deletes, so they
-// never reach a binary; the app bundle carries only the `shot` key on an item.
-//
-// Every picture enters through tools/internal/changelog-shots/ingest.mjs, which encodes
-// it and records its size and SHA-256 in shots.json. This module refuses a
-// file the manifest does not describe byte for byte, so a hand-copied PNG or a
-// re-saved WebP cannot bypass the house encoding.
-// Spec: docs/internal/plans/changelog-screenshots.md
+// Screenshots for the /changelog page, under public/marketing/changelog/<version>/,
+// which the app build deletes; the app bundle carries only the `shot` key on an item.
+// Every picture enters through tools/internal/changelog-shots/ingest.mjs, which records
+// its size and SHA-256 in shots.json. A file the manifest does not describe byte for
+// byte is refused, so a hand-copied PNG or re-saved WebP cannot bypass the encoding.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS_DIR = path.resolve(__dirname, 'public/marketing/changelog');
@@ -38,8 +34,7 @@ type Release = { version: string; items: Array<{ text: string; shot?: string | s
 /** Thrown for any state the ingest script would never produce. */
 class ShotsError extends Error {}
 
-/** The most shots one release may carry: the thumbnail row holds this many on one line.
- *  Spec: docs/internal/plans/changelog-screenshots.md */
+/** The most shots one release may carry: the thumbnail row holds this many on one line. */
 const MAX_SHOTS = 7;
 
 const FIX = 'Add pictures with node tools/internal/changelog-shots/ingest.mjs, never by hand.';
@@ -49,11 +44,10 @@ function fileName(key: string, dark: boolean): string {
 }
 
 /**
- * Reads the manifest and the folder, checks one against the other and both
- * against the releases, and returns the shots per release version in item
- * order. Orphan pictures (in the manifest, named by no item) are returned in
- * `orphans` and left off the page: a half-finished drop must not block a
- * release. A missing, unlisted or altered file throws.
+ * Checks the manifest, the folder and the releases against each other and returns
+ * the shots per release version in item order. Orphans (in the manifest, named by
+ * no item) go in `orphans` and stay off the page: a half-finished drop must not
+ * block a release. A missing, unlisted or altered file throws.
  */
 export function loadShots(
   releases: Release[],

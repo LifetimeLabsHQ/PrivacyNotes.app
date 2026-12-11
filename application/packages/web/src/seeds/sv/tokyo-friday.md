@@ -3,9 +3,9 @@ id: 7f21
 title: "Fredag: landat"
 ---
 
-Landade vid lunch på tre timmars sömn.
+![En smal gränd i Tokyo på natten, behängd med röda papperslyktor.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![En smal gränd i Tokyo på natten, behängd med röda papperslyktor.](/onboarding/tokyo-night.webp)
+Landade vid lunch på tre timmars sömn.
 
 Tåget in till stan var det första som förvånade mig. Ingen pratade. Det kom på sekunden. På perrongen stod en automat som sålde varmt kaffe på burk.
 

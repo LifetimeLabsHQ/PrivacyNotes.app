@@ -1,11 +1,7 @@
 /**
- * Automatic backups, what this device remembers: the setup, the files it
- * placed, and the last runs. Device-local and never synced, because a folder
- * belongs to one machine. It lives outside the encrypted store, like the tray
- * switch (trayMode.ts), and every key goes through the demo bucket: `?demo=1`
- * shares the origin with a real account, and an unbucketed demo tab would
- * prune a real person's backups with demo data.
- * Spec: docs/internal/plans/auto-backup.md (section 9)
+ * Automatic backups, what this device remembers. Device-local, never synced
+ * (a folder belongs to one machine). Every key goes through the demo bucket:
+ * `?demo=1` shares the origin, so an unbucketed key would prune real backups.
  */
 import { useSyncExternalStore } from 'react';
 import { credentialKey } from '../demo';
@@ -57,7 +53,6 @@ export interface AutoBackupState {
   log: RunLogEntry[];
 }
 
-// Spec: docs/internal/plans/auto-backup.md (section 9, the run history)
 const LOG_MAX = 20;
 
 export const AUTO_BACKUP_CONFIG_KEY = () => credentialKey('privacynotes.autoBackup');
@@ -65,8 +60,7 @@ const CONFIG_KEY = AUTO_BACKUP_CONFIG_KEY;
 const FILES_KEY = () => credentialKey('privacynotes.autoBackup.files');
 const LOG_KEY = () => credentialKey('privacynotes.autoBackup.log');
 
-/** Phones back up weekly and keep three; a computer daily and seven.
- *  Spec: docs/internal/plans/auto-backup.md (section 9, Defaults) */
+/** Phones back up weekly and keep three; a computer daily and seven. */
 function defaultConfig(phone: boolean): AutoBackupConfig {
   return phone
     ? { on: false, type: 'full', period: 'week', keep: 3, wifiOnly: true, notify: true }
@@ -81,7 +75,7 @@ function load(): AutoBackupState {
   if (state) return state;
   const stored = readJson<Partial<AutoBackupConfig> | null>(CONFIG_KEY(), null);
   state = {
-    config: { ...defaultConfig(phoneDefault), ...(stored ?? {}) },
+    config: { ...defaultConfig(phoneDefault), ...stored },
     files: readJson<PlacedFile[]>(FILES_KEY(), []),
     log: readJson<RunLogEntry[]>(LOG_KEY(), []),
   };

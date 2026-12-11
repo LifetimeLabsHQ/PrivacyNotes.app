@@ -55,6 +55,8 @@ fn restores_saved_host_snapshot_and_strips_appimage_markers() {
         ("FONTCONFIG_FILE", "/home/user/.cache/app.privacynotes.appimage/emoji/fonts.conf"),
         ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
         ("PN_SET_WEBKIT_DISABLE_DMABUF", "1"),
+        ("GTK_USE_PORTAL", "1"),
+        ("PN_SET_GTK_USE_PORTAL", "1"),
     ];
 
     let cleaned = to_map(tauri_plugin_opener::clean_host_env(polluted));
@@ -92,6 +94,8 @@ fn restores_saved_host_snapshot_and_strips_appimage_markers() {
         "PN_HOST_PATH",
         "PN_HOST_SET_PATH",
         "PN_SET_WEBKIT_DISABLE_DMABUF",
+        "GTK_USE_PORTAL",
+        "PN_SET_GTK_USE_PORTAL",
     ] {
         assert!(
             !cleaned.contains_key(removed),
@@ -158,6 +162,7 @@ fn preserves_non_appimage_deb_environment_and_user_fontconfig() {
         ("FONTCONFIG_FILE", "/etc/fonts/custom.conf"),
         ("GTK_THEME", "Breeze"),
         ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
+        ("GTK_USE_PORTAL", "0"),
     ];
 
     let cleaned = to_map(tauri_plugin_opener::clean_host_env(deb_env));
@@ -169,6 +174,8 @@ fn preserves_non_appimage_deb_environment_and_user_fontconfig() {
         cleaned.get("WEBKIT_DISABLE_DMABUF_RENDERER").map(String::as_str),
         Some("1")
     );
+    // So does a GTK_USE_PORTAL the user set (no PN_SET_GTK_USE_PORTAL marker).
+    assert_eq!(cleaned.get("GTK_USE_PORTAL").map(String::as_str), Some("0"));
 }
 
 #[test]

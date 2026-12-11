@@ -92,7 +92,7 @@
     "event": "Evento"
   },
   "vaultFilter": {
-    "label": "Filtra la Cassaforte per tipo",
+    "label": "Filtra gli elementi della Cassaforte per tipo",
     "all": "Tutti",
     "logins": "Accessi",
     "passkeys": "Passkey",
@@ -100,7 +100,10 @@
     "personas": "Personaggi",
     "identities": "Identità",
     "keys": "Chiavi",
-    "wifi": "Reti Wi-Fi"
+    "wifi": "Reti Wi-Fi",
+    "weak": "Password deboli",
+    "leaked": "Password trapelate",
+    "reused": "Password riutilizzate"
   },
   "journal": {
     "newEntry": "Nuova pagina di diario"
@@ -124,7 +127,9 @@
     "placeholderVault": "Cerca nella cassaforte…",
     "placeholderNotes": "Cerca tra le note…",
     "placeholderEvents": "Cerca tra gli eventi…",
-    "placeholderDrawings": "Cerca tra i canvas…"
+    "placeholderDrawings": "Cerca tra i canvas…",
+    "resultCount_other": "{{formatted}} risultati",
+    "resultCount_one": "{{formatted}} risultato"
   },
   "selection": {
     "countOf": "{{selected}} di {{total}} selezionati",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Velocità media",
     "statMax": "Max {{value}}",
     "statAscentDescent": "Salita / Discesa",
+    "statHeartRate": "Frequenza cardiaca",
     "statPower": "Potenza",
     "statPowerCadence": "Potenza · Cadenza",
     "statCadence": "Cadenza",

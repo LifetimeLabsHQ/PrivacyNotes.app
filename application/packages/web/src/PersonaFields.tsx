@@ -2,7 +2,6 @@
  * A persona form's field row: a text field with its label, its die and its copy, each in a tool slot that is
  * always there (an empty one holds an unseen glyph), so every input in a column ends on one edge; a choice from a
  * list (Country, Language, Gender) sits in the same row as the app's menu under the field.
- * Spec: docs/contrib/personas.md (sections 8, 15.1)
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACTIONS } from './ui/actions';

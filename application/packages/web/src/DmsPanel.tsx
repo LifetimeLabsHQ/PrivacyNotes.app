@@ -12,23 +12,16 @@ import { Button, Callout, HelpChip, Modal, ModalFooter, Select, StatTile } from 
 import { loadLocalSettings, updateLocalSettings } from './userSettings';
 
 /**
- * Settings > ID & Sync > Dead man's switch: the toggle, the period, and the
- * date the server would delete on. Turning it on asks first; turning it off
- * and changing the period do not. The demo keeps everything in local state.
- * Spec: docs/internal/specs/dead-mans-switch.md (section 4)
+ * Settings > ID & Sync > Dead man's switch. Turning it on asks first; turning
+ * it off and changing the period do not.
  */
-// Spec: docs/internal/specs/dead-mans-switch.md (section 4, default 12 months)
 const DEFAULT_PERIOD: DmsPeriod = 12;
 
 /**
- * `ownFiles`: the account's files are in its own storage (a developer build only; docs/contrib/own-storage.md, O6).
- * `ownNotes`: its notes are too (step 3, S10): turning the switch on then writes `dmsWipesStorage` into the sealed
- * settings, the person's own word that a device may empty the storage when the switch fires, and turning it off clears it.
- * `armStorage`: what to write for the switch's new state, as the file layer's chooser says for this device
- * (ownStorageUse.ts, `storageArmingNow`): true or false, or null to write nothing. A device that cannot reach the
- * storage gets null: its settings are an object in the storage it cannot write, so an arming written here would
- * reach no other device. The panel then says where the switch can be armed for the storage. Without it nothing is
- * written for an account whose notes are in its storage.
+ * `ownFiles`: files live in the account's own storage. `ownNotes`: notes too
+ * (S10); switching on writes `dmsWipesStorage` (consent to empty the storage when it fires) to the sealed settings, switching off
+ * clears it. `armStorage` (ownStorageUse.ts, `storageArmingNow`): what to write, or null on a device that cannot write the storage,
+ * since the settings live there and an arming written here reaches no other device. Without it an `ownNotes` account writes nothing.
  */
 export function DmsPanel({ ownFiles = false, ownNotes = false, armStorage }: { ownFiles?: boolean; ownNotes?: boolean; armStorage?: (switchOn: boolean) => boolean | null }) {
   const { t } = useTranslation('settings');

@@ -1,21 +1,9 @@
 /**
- * The client side of the crypto checkout: the calls to the `crypto-checkout`
- * edge function, the order the app is waiting on, and how a coin is named.
- *
- * The app makes a random order id and a random secret beside it, registers
- * both with its session (so the order can only ever pay for this account),
- * and opens /crypto-checkout on the apex with them and the pubkey. The page
- * asks the server to open a BlockBee checkout for that order, and the app
- * polls the same order until the payment confirms. The order id travels to
- * BlockBee in the return address; nothing the server answers for an order id
- * names the account, so the page shows the Account ID it was opened with.
- * The secret never goes to BlockBee: every call that names the Account ID
- * sends it, so an order id alone cannot test a guessed Account ID (beta #172).
- *
- * Nothing here names Paddle: the crypto route stays separate from theirs.
- * In the demo no call is made at all (docs/internal/agent-rules.md, section 4).
- * Spec: docs/internal/plans/crypto-payments.md (section 11b)
+ * Client side of the crypto checkout (`crypto-checkout` calls, the pending order, coin
+ * names); names no Paddle. The order and its secret are registered to the session, so
+ * the order pays for this account only; the secret never goes to BlockBee.
  */
+import { pinFunctionRegion } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { isBackendNetworkAllowed, isLocalOnly } from './localOnly';
 import { detectPlatform } from './devices';
@@ -45,7 +33,7 @@ async function call<T>(body: Record<string, unknown>, accessToken?: string): Pro
   if (isDemoMode()) return { ok: false, code: 'demo' };
   if (isLocalOnly() && !isBackendNetworkAllowed()) return { ok: false, code: 'local_only' };
   try {
-    const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crypto-checkout`, {
+    const res = await fetch(pinFunctionRegion(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/crypto-checkout`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -71,12 +59,9 @@ async function call<T>(body: Record<string, unknown>, accessToken?: string): Pro
 }
 
 /**
- * The /crypto-checkout page link for an order: its id, the Account ID and the
- * order's secret (none for an order an older app made). The secret goes only
- * here and to `register`, never into BlockBee's return address, which names
- * the order only (beta #172). The page lives on the apex, apart from the app
- * origin like the card checkout. A web dev build uses its own origin, so the
- * flow can be tried on localhost before the apex serves it.
+ * The /crypto-checkout page link for an order. The secret goes only here and to
+ * `register`, never into BlockBee's return address. The page lives on the apex,
+ * apart from the app origin; a web dev build uses its own origin.
  */
 export function cryptoCheckoutLink(order: string, pubkey: string, secret: string | null): string {
   const origin = detectPlatform() === 'web' && import.meta.env.DEV ? window.location.origin : APEX_ORIGIN;
@@ -108,8 +93,7 @@ export const createCryptoCheckout = (order: string, pubkey: string, secret: stri
 
 /**
  * With `pubkey`, the order's secret goes too: a wrong Account ID or secret
- * reads as `none`, like an unknown order (beta #172). With no pubkey, the
- * state alone.
+ * reads as `none`, like an unknown order. With no pubkey, the state alone.
  */
 export async function cryptoCheckoutStatus(
   order: string,
@@ -124,12 +108,10 @@ export async function cryptoCheckoutStatus(
 }
 
 // ── The order the app waits on ──────────────────────────────────────
-//
-// Kept in this device's storage so that closing and opening the app keeps
-// the wait going. It holds the order id, its secret, the account it pays
-// for, whether the server took the registration, and when its link closes as
-// last heard; nothing about the payment. It goes when the order is paid or expired, on
-// sign-out (authStorage.ts), or when another account is signed in.
+// Kept in this device's storage so the wait survives closing the app: the order
+// id, its secret, the account, whether the server took the registration, the
+// last-heard close time; nothing about the payment. It goes when the order is
+// paid or expired, on sign-out (authStorage.ts), or when another account signs in.
 
 const PENDING_KEY = 'privacynotes.cryptoOrder';
 
@@ -139,18 +121,15 @@ export const CRYPTO_ORDER_EVENT = 'privacynotes:crypto-order';
 /** The wait ends this long after the link expires, so a payment seen at the last minute can still confirm. */
 const WAIT_AFTER_EXPIRY_MS = 60 * 60 * 1000;
 /**
- * The latest a link can close, from the click: the registration waits an
- * hour for the confirm (REGISTRATION_TTL_SECONDS in crypto-checkout), and the
- * link then lives 24 hours (CHECKOUT_TTL_SECONDS). Past that and the hour
- * after it, an order is dropped even with no server answer; before it, the
- * server's `expires_at` decides (`cryptoWaitGoesOn`).
- * Spec: docs/internal/plans/crypto-payments.md (section 11b)
+ * The latest a link can close: the registration waits an hour (REGISTRATION_TTL_SECONDS
+ * in crypto-checkout), the link lives 24 hours (CHECKOUT_TTL_SECONDS), plus the wait
+ * above. Past that an order is dropped with no server answer; before, `expires_at` decides.
  */
 const MAX_WAIT_MS = 60 * 60 * 1000 + 24 * 60 * 60 * 1000 + WAIT_AFTER_EXPIRY_MS;
 
 type PendingOrder = {
   order: string;
-  /** Made beside the order id (beta #172); null for an order an older app remembered. */
+  /** Made beside the order id; null for an order an older app remembered. */
   secret: string | null;
   pubkey: string;
   startedAt: number;
@@ -257,7 +236,7 @@ export function cryptoWaitGoesOn(status: CryptoStatus): boolean {
 
 /** The coins the BlockBee page takes, as the Pro window names them: tickers,
  *  the same in every language. Add a coin here when it is turned on in the
- *  BlockBee dashboard. Spec: docs/internal/plans/crypto-payments.md (11b) */
+ *  BlockBee dashboard. */
 export const CRYPTO_TICKERS = ['BTC', 'ETH', 'LN', 'USDC', 'USDT', 'LTC', 'BCH', 'DOGE', 'TON'] as const;
 
 // ── How a coin is named ─────────────────────────────────────────────

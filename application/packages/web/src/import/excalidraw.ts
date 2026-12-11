@@ -1,23 +1,7 @@
 /**
- * Excalidraw importer: drawings saved from excalidraw.com (`.excalidraw`, a
- * JSON scene) and from Obsidian's Excalidraw plugin (`.excalidraw.md`, the
- * same JSON in a fenced block under `## Drawing`), one file or a .zip of
- * them. Each file becomes one drawing item (type `drawing`).
- *
- * Format facts: the `.excalidraw` file is the body format our drawings use
- * (`drawing/scene.ts`), except that each picture carries its bytes as
- * `files[id].dataURL`. The body never holds bytes, so every picture travels
- * as an `ImportBlob` keyed by a placeholder `src`, and the shared blob import
- * swaps the placeholder for its `pn:img/` reference, with the image switches,
- * the quota preflight and the dedupe every importer's pictures get. A `src`
- * the file brought is dropped: only a picture with bytes is kept.
- *
- * Not read: Obsidian's `compressed-json` block (LZ-String, which this build
- * has no decoder for; a warning names the files), and Obsidian's embedded
- * files, which sit beside the drawing in the vault rather than inside it
- * (the drawing shows Excalidraw's empty box; a warning counts them).
- * Synthetic only: built from the public format, with no lab fixture.
- * Spec: docs/internal/specs/drawing.md (section 0, Exports)
+ * Excalidraw importer: `.excalidraw` and Obsidian's `.excalidraw.md` (the same JSON in a fenced block). A
+ * drawing body never holds bytes, so each picture travels as an `ImportBlob` keyed by a placeholder `src`.
+ * Not read: Obsidian's `compressed-json` block (no LZ-String decoder) and embedded files.
  */
 
 import { parseScene, serializeScene } from '../drawing/scene';

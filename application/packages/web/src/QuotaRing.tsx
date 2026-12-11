@@ -12,9 +12,10 @@ export function usedPct(usedBytes: number, maxBytes: number): number {
 
 /**
  * The ring itself: the track and the used arc, amber over 80%. One drawing
- * for Settings, the list panes and the footer.
+ * for Settings, the list panes, the footer and Home's Vault score, which
+ * colors its own arc (`arcClass`).
  */
-export function Ring({ pct, stroke, radius = 43, className, size }: { pct: number; stroke: number; radius?: number; className?: string; size?: number }) {
+export function Ring({ pct, stroke, radius = 43, className, size, arcClass }: { pct: number; stroke: number; radius?: number; className?: string; size?: number; arcClass?: string }) {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - Math.max(pct, 0.5) / 100);
   return (
@@ -30,7 +31,7 @@ export function Ring({ pct, stroke, radius = 43, className, size }: { pct: numbe
         strokeDasharray={circumference}
         strokeDashoffset={dashOffset}
         transform="rotate(-90 50 50)"
-        className={`transition-all ${pct > 80 ? 'stroke-warning' : 'stroke-accent'}`}
+        className={`transition-all ${arcClass ?? (pct > 80 ? 'stroke-warning' : 'stroke-accent')}`}
       />
     </svg>
   );
@@ -123,10 +124,9 @@ export function QuotaRing({
 }
 
 /**
- * The footer's storage gauge (#791): the ring alone, no text, so it fits a
+ * The footer's storage gauge: the ring alone, no text, so it fits a
  * footer on any screen and needs no translation. The tip says "15% used
  * (7.4 MB / 50 MB)"; a click opens Settings > Storage.
- * Spec: docs/internal/design/ui-patterns.md section 205
  */
 export function QuotaRingButton({ usedBytes, maxBytes, onOpen, size = 20, tipPosition = 'above', tipHostClassName }: {
   usedBytes: number;

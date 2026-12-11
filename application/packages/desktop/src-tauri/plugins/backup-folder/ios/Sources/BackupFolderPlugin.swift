@@ -35,7 +35,6 @@ struct Failure: Error {
 /// Reached from Rust only; the web view holds no permission for this plugin.
 /// Rejections carry one code: `no-destination`, `bad-name`, `gone`,
 /// `denied`, `full` or `io`.
-/// Spec: docs/internal/plans/auto-backup.md (section 7)
 class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   private static let bookmarkKey = "backup-folder.bookmark"
   private static let labelKey = "backup-folder.label"

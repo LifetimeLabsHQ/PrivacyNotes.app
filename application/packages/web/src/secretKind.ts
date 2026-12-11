@@ -1,16 +1,7 @@
 /**
- * The two kinds of app lock secret: the 4-digit PIN and the longer passcode.
- *
- * One account holds one secret. Its kind is a fact of the secret itself (a
- * PIN is exactly four digits, a passcode never is), and every hash or wrap
- * records it in the length of its own salt: 16 bytes for a PIN, 24 for a
- * passcode. The salt travels with its hash or its wrap through every app
- * version and every settings merge, so the kind can never be separated from
- * the thing it describes. Pinned by tests/passcode.test.ts.
- *
- * No imports: `pin.ts` and `biometric.ts` both read it, and tests mock each of
- * those on its own.
- * Spec: docs/internal/plans/app-lock-passcode.md (section 4.1)
+ * The two kinds of app lock secret: the 4-digit PIN and the longer passcode. Every hash or wrap records
+ * its kind in the length of its own salt (16 bytes for a PIN, 24 for a passcode), so the kind travels with
+ * it. No imports: `pin.ts` and `biometric.ts` both read it, and tests mock each alone.
  */
 
 import { base64ToBytes } from '@notes/shared';
@@ -20,14 +11,12 @@ export type SecretKind = 'pin' | 'passcode';
 const PIN_SALT_BYTES = 16;
 const PASSCODE_SALT_BYTES = 24;
 
-// Spec: docs/internal/plans/app-lock-passcode.md (section 5, passcode length)
 export const PASSCODE_MIN_CHARS = 8;
 export const PASSCODE_MAX_CHARS = 256;
 
 /** The PBKDF2 count of a PIN wrap written before the count was recorded
  *  beside the blob; such a blob is a legacy one, and the lock screen
- *  re-wraps it at the current count once it opens.
- *  Spec: docs/contrib/biometric-unlock.md */
+ *  re-wraps it at the current count once it opens. */
 export const LEGACY_PIN_WRAP_ITERATIONS = 100_000;
 
 /** The kind of a secret, from the secret itself. */
@@ -76,7 +65,7 @@ export function isValidPasscode(value: string): boolean {
 }
 
 // The PINs people pick most. The browser extension refuses them for a new
-// PIN, because its wrong tries a month would reach them first (beta #202 item 3).
+// PIN, because its wrong tries a month would reach them first.
 const COMMON_PINS: ReadonlySet<string> = new Set([
   '1234', '1111', '0000', '1212', '7777', '1004', '2000', '4444', '2222', '6969',
   '9999', '3333', '5555', '6666', '1122', '1313', '8888', '4321', '2001', '1010',

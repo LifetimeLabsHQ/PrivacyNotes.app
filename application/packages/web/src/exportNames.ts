@@ -52,7 +52,7 @@ export function slugify(title: string): string {
  * time (`deriveDisplayTitle`), which is both what the user saw in the app they
  * came from and a line that keeps following the body when they edit it. Any
  * importer that falls back to a filename asks this first. The four that do are
- * pinned together in tests/importUntitledNames.test.ts; a new one joins that
+ * pinned together in a test; a new one joins that
  * table. Reported as GitHub #337, where a restore renamed 3,684 notes.
  *
  * Both separators are accepted because the callers differ: some hand over a

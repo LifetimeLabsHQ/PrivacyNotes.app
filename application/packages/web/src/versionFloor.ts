@@ -3,44 +3,15 @@ import { compareSemver } from './versionCheck';
 import { VERSION } from './version';
 
 /**
- * "This build is below the release floor" as app-wide state.
- *
- * The floor (`minVersion` in packages/desktop/update-policy.json, published
- * per platform) used to drive presentation only: it decided whether the
- * update toast had a dismiss button. Since the sync-pause work it is also an
- * enforcement input: a below-floor client keeps working locally but stops
- * writing to the server (sync, settings, note versions, blob uploads and
- * deletes, blob GC), because the floor is only ever raised for a sync/auth
- * protocol change, a client security fix, or a data-corruption fix - exactly
- * the cases where an old client's writes can damage server data that newer
- * devices then pull.
- *
- * Who reports: whichever updater already fetches the floor for this channel
- * (AndroidUpdateToast for the direct APK, DesktopUpdater for the Linux .deb,
- * StoreUpdateToast for Play/iOS). Web and the self-updating desktops never
- * report, so they can never pause. Each of them reports only a floor from a
- * policy file the release signed for its channel (policySignature.ts): this
- * state stops server writes, so the file that sets it must be ours.
- *
- * Persistence: the last reported floor is kept in localStorage so the pause
- * holds from t=0 on the next launch instead of racing the manifest fetch.
- * The comparison always runs against the CURRENT bundled VERSION, so
- * installing the update un-pauses immediately with no cleanup step. No
- * report and unreadable storage mean "not below"; an unreadable policy after
- * a floor is known keeps that floor.
- *
- * The stored floor lives under a new key since the policy signature: the old
- * key could hold a floor from a policy nobody signed, and a build that checks
- * signatures must not keep it. The old key is removed on load. Beside the
- * floor sits the `issued` time of the signed policy it came from, and a
- * policy issued earlier than that is ignored, so an old signed file served
- * again cannot move the floor back. One issued at the same time with another
- * floor is ignored too: sign-policy.sh never signs two floors at one time.
- *
- * Spec: docs/internal/android-update-check.md (sync pause below the floor;
- * The policy signature)
+ * "This build is below the release floor" as app-wide state. A below-floor
+ * client works locally but stops writing to the server: the floor is only
+ * raised when an old client's writes could damage data newer devices pull.
  */
 
+/**
+ * The stored floor is compared against the CURRENT VERSION, so updating
+ * un-pauses at once; no report and unreadable storage mean "not below".
+ */
 const STORAGE_KEY = 'privacynotes.versionFloor.signed';
 const UNSIGNED_STORAGE_KEY = 'privacynotes.versionFloor';
 
@@ -69,12 +40,10 @@ let issued: number | null = stored.issued;
 const listeners = new Set<() => void>();
 
 /**
- * Record the floor this channel's signed policy reported (null when a policy
- * that was read carries none), with the policy's `issued` time. Persisted so
- * the next launch enforces it before any network round trip. A policy that
- * cannot be read or is not signed, a 404 included, is no report at all:
- * callers keep the floor they hold, and a floor is lowered only by publishing
- * a lower one. A report issued before the last one taken is ignored.
+ * Record the floor this channel's signed policy reported (null when it carries
+ * none), with its `issued` time, persisted so the next launch enforces it at
+ * once. An unreadable or unsigned policy is no report: callers keep their floor,
+ * and only a published lower floor lowers it. An older `issued` report is ignored.
  */
 export function reportVersionFloor(minVersion: string | null, issuedAt?: number): void {
   if (issuedAt !== undefined && issued !== null) {

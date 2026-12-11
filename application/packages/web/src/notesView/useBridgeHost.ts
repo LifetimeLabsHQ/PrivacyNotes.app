@@ -36,9 +36,8 @@ export function useBridgeHost(args: {
     editingBodyRef, flushEditingBodyRef, imageStoreRef, userSettings,
   } = args;
   const { allNotes, latestSelectedIdRef, setSelectedFolder } = shell;
-  // Desktop local CLI/MCP bridge host (GitHub #1035). Mounted only while
+  // Desktop local CLI/MCP bridge host. Mounted only while
   // NotesView is live; any unmount stops the listener (L15).
-  // Spec: docs/internal/specs/cli-local-access.md (section 5.2)
   const [bridgeStatus, setBridgeStatus] = useState<BridgeRuntimeStatus>('off');
   const [bridgeError, setBridgeError] = useState<string | null>(null);
   const [bridgeActivityTick, setBridgeActivityTick] = useState(0);

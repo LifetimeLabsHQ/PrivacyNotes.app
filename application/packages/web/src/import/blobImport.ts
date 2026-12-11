@@ -271,7 +271,6 @@ const VAULT_FILE_ENTRY = /^\[[^\]]*\]\(([^()\s]+)\)$/;
  * `[name](KEY)`; only an exact key is swapped, and only for a file, never a
  * picture, because the Files section holds files. Returns null when no
  * entry changed.
- * Spec: docs/internal/issues/0563.md
  */
 function rewriteVaultFiles(
   body: string,

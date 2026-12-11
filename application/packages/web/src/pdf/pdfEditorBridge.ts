@@ -1,9 +1,8 @@
 /**
- * Light boot-path bridge for opening the lazy Edit PDF modal from any door
- * (PDF chip, MediaViewer, Files context menu, Files multi-select).
- *
- * Keeps `pdf-lib` and `PdfEditorModal` completely off the boot path: callers
- * send a request here, and `MediaOverlays` hosts the Pro gate and lazy modal.
+ * Light bridge for opening the lazy Edit PDF modal from any door (PDF chip,
+ * MediaViewer, Files context menu, Files multi-select). It keeps `pdf-lib` and
+ * `PdfEditorModal` off the boot path: callers send a request here, and
+ * `MediaOverlays` hosts the Pro gate and lazy modal.
  */
 
 export type PdfSaveOutcome =

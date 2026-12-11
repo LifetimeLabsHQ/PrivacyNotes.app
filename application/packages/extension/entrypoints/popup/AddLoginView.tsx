@@ -1,18 +1,7 @@
 /**
- * Add a login: the Vault's own fields and parts. Name and website come from
- * the page; the username offers the ones this account already uses; the
- * password has show, copy and the full generator; the 2FA key is checked as
- * it is typed; custom fields, notes, pin and PIN protection go with it. A
- * login the site already has under the same username is pointed out before it
- * is saved twice. Save seals it into the inbox, and the app adds it to the
- * Vault at its next sync. Save says Saved for a moment, then the footer says
- * where the login went (pattern 177).
- *
- * Edit mode (`edit`): the same form on a login of the copy, with the five
- * fields the copy carries (name, website, username, password, 2FA key; no
- * notes, P31) plus pin toggle, optional new custom fields (`addFields`), and
- * one-way PIN protection. Save sends only what changed, as a `loginedit` row.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, Add login); docs/contrib/passkeys.md (section 6)
+ * Add a login with the Vault's own fields; Save seals it into the inbox and
+ * the app adds it at its next sync. Edit mode (`edit`) sends only what
+ * changed, as a `loginedit` row.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +17,7 @@ import { groupTotpCode } from '@web/TotpRing';
 import { HoverLabel } from '@web/HoverLabel';
 import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
 import { PasswordField } from '@web/PasswordText';
+import { StrengthWord, usePasswordStrength } from '@web/PasswordStrengthLine';
 import { copyAndClear } from '../../src/copy';
 import type { LoginFormDraft } from '../../src/draft';
 import { displayHost } from '../../src/favicon';
@@ -125,6 +115,7 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   const [extraSites, setExtraSites] = useState<string[]>(() => initialDraft?.extraSites ?? initialEditExtraUrls(edit));
   const [username, setUsername] = useState(initialDraft?.username ?? edit?.username ?? '');
   const [password, setPassword] = useState(initialDraft?.password ?? edit?.password ?? '');
+  const strength = usePasswordStrength(password, username, site);
   const [reveal, setReveal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [totp, setTotp] = useState(initialDraft?.totp ?? edit?.totp ?? '');
@@ -420,7 +411,7 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
       </div>
       {twin && <Callout look="card" tone="warning">{t('logins.duplicate')}</Callout>}
       <div>
-        <FieldLabel icon={<Lock />} htmlFor="pn-password">{t('auth:loginForm.passwordLabel')}</FieldLabel>
+        <FieldLabel icon={<Lock />} htmlFor="pn-password" end={<StrengthWord strength={strength} />}>{t('auth:loginForm.passwordLabel')}</FieldLabel>
         <div className="flex gap-1.5">
           <PasswordField
             id="pn-password"
@@ -429,6 +420,7 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
             revealed={reveal}
             placeholder={t('auth:loginForm.passwordPlaceholder')}
             fieldClass={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
+            strength={strength}
           />
           <VaultFieldAction kind="reveal" active={reveal} title={reveal ? t('auth:loginForm.hidePassword') : t('auth:loginForm.showPassword')} onClick={() => setReveal(!reveal)} />
           <VaultFieldAction

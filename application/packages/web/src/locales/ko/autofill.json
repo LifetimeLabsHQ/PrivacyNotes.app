@@ -42,5 +42,9 @@
   "pinAppConfirmButton": "채우고 앱 연결",
   "configTitle": "PrivacyNotes 자동 완성",
   "configBody": "휴대폰 자동 완성, 생체 인증, 키보드 제안은 PrivacyNotes > 설정 > 휴대폰 자동 완성에서 관리하세요.",
-  "biometricPromptReason": "자격 증명을 채우려면 PrivacyNotes 잠금을 해제하세요"
+  "biometricPromptReason": "자격 증명을 채우려면 PrivacyNotes 잠금을 해제하세요",
+  "cxpExportAccountSub": "저장된 로그인 항목과 패스키",
+  "cxpExportTitle": "{{app}}(으)로 내보낼까요?",
+  "cxpExportBody": "저장된 로그인 항목과 패스키를 {{app}}({{packageName}})(으)로 보내려면 PrivacyNotes 잠금을 해제하세요.",
+  "cxpExportAction": "잠금 해제 후 내보내기"
 }

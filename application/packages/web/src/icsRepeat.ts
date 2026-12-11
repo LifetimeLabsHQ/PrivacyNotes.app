@@ -1,14 +1,9 @@
 import { isMonthlyLastDay, nthOf, type Repeat, weekdayOf } from './schedule';
 
 /**
- * RRULE (RFC 5545 section 3.3.10) to the calendar's `Repeat` and back. The
- * reading side is a whitelist: a rule is accepted only when every part of it
- * has a meaning `occurrencesOf` reproduces exactly, and anything else is
- * refused, so a series never lands on days its source did not have. The
- * start day is always the first occurrence, as in RFC 5545, so it is never
- * moved. `UNTIL` is returned raw: turning it into a day needs the event's
- * time and zone, which the caller holds.
- * Spec: docs/internal/specs/google-calendar-import.md (section 4.5)
+ * RRULE (RFC 5545 section 3.3.10) to the calendar's `Repeat` and back. Reading
+ * is a whitelist: a rule is accepted only when `occurrencesOf` reproduces every
+ * part exactly. `UNTIL` is returned raw (the caller holds time and zone).
  */
 
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;

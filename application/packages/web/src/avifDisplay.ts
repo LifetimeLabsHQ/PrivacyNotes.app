@@ -1,13 +1,7 @@
 /**
- * AVIF pictures in the Linux app.
- *
- * WebKitGTK is built without an AVIF decoder on Ubuntu, Linux Mint and
- * Debian, so an AVIF picture stored from a phone or a browser drew as a
- * broken image in the Linux app (GitHub #687). There the bytes go to the
- * native side, which answers a PNG. Every other platform draws AVIF itself,
- * and the content security policy rules out a WebAssembly decoder here.
- *
- * Spec: docs/contrib/gotchas.md (AppImage AVIF)
+ * AVIF pictures in the Linux app. WebKitGTK is built without an AVIF decoder
+ * on Ubuntu, Mint and Debian, so the bytes go to the native side, which
+ * answers a PNG. The CSP rules out a WebAssembly decoder.
  */
 import { isLinuxNative } from './devices';
 

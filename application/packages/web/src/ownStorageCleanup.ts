@@ -1,11 +1,8 @@
 /**
- * Step 3 7-day copy retire (`S8` our copies & `left` storage copies) and Step 3
- * clean-up (`pending_storage_gc` drain + T5 folder sweep across `n/`, `h/`, `s/`, `i/`).
- *
- * Statically imported by `imageGC.ts` behind literal `import.meta.env.DEV`
- * (zero top-level side effects, zero `./ownStorageUse` imports) so release
- * builds tree-shake every byte (decision 8) and simulated devices keep
- * per-device Dexie isolation.
+ * Step 3 7-day copy retire and clean-up (`pending_storage_gc` drain, T5 sweep of `n/`,
+ * `h/`, `s/`, `i/`). Imported by `imageGC.ts` behind literal `import.meta.env.DEV` with no
+ * top-level side effects or `./ownStorageUse` imports: release builds tree-shake every byte
+ * (decision 8) and simulated devices keep per-device Dexie isolation.
  */
 import { base64ToBytes, type SupabaseClient } from '@notes/shared';
 import { recalculateQuota } from './devices';
@@ -49,10 +46,9 @@ type SettingsRow = {
 
 /**
  * Collect every live storage object name referenced by `notes` (live),
- * `note_versions`, and `user_settings` (`#settingsObject`) in the same pass.
- * Fails closed (`null`) on any error, count mismatch, malformed settings
- * pointer, decrypt error, unknown settings epoch, or >100,000 rows (recording
- * `gc-cap-exceeded`).
+ * `note_versions`, and `user_settings` (`#settingsObject`). Fails closed
+ * (`null`) on any error, count mismatch, malformed settings pointer, decrypt
+ * error, unknown settings epoch, or >100,000 rows (recording `gc-cap-exceeded`).
  */
 export async function collectLiveStorageRefs(
   supabase: SupabaseClient,
@@ -228,11 +224,10 @@ async function recheckBatchLive(
 }
 
 /**
- * Determine which `i/` version list objects must be kept. Invoked ONLY when at
- * least one `i/` candidate is aged past `graceMs`. Keeps each device's newest
- * valid list, every unreadable / unknown-schema list, and every unaged list.
- * Returns `null` (aborting all `i/` deletions) on listing failure or any
- * `objects.get` throw.
+ * The `i/` version lists to keep. Invoked ONLY when an `i/` candidate is aged
+ * past `graceMs`. Keeps each device's newest valid list, every unreadable /
+ * unknown-schema list, and every unaged list. Returns `null` (aborting all `i/`
+ * deletions) on listing failure or any `objects.get` throw.
  */
 async function keptVersionListNames(
   ctx: CleanupContext,
@@ -485,8 +480,7 @@ export async function sweepStorageFolders(
  * S8 our-copies 7-day retire: copies any stragglers via `moveNotesInRun`, and
  * once 7 days have elapsed verifies stored sizes via shard listings (stopping
  * after 3 consecutive listing failures; zero per-row HEAD calls) before
- * retiring `notes.ciphertext` (with `clientBindColumn()` and explicit guards)
- * and calling `note_version_retire`.
+ * retiring `notes.ciphertext` and calling `note_version_retire`.
  */
 export async function retireOurNotesCopies(
   ctx: CleanupContext,
@@ -723,11 +717,10 @@ async function listAllStep3Folders(
 }
 
 /**
- * `left` storage-copies 7-day retire: copies back any stragglers first, lists
- * `n/`, `h/`, `s/`, `i/`, re-reads `hasAnyStoredRows` after listing, deletes
- * ONLY objects aged past `graceMs` by BOTH clocks (`T5`), re-checking
- * `sameRecord` and `hasAnyStoredRows === false` before every batch of 50, and
- * re-lists + re-checks before returning `{ empty: true }`.
+ * `left` storage-copies 7-day retire: copies back any stragglers, lists `n/`,
+ * `h/`, `s/`, `i/`, and deletes ONLY objects aged past `graceMs` by BOTH clocks
+ * (`T5`), re-checking `sameRecord` and `hasAnyStoredRows === false` before every
+ * batch of 50, and re-lists + re-checks before returning `{ empty: true }`.
  */
 export async function retireLeftNotesCopies(
   ctx: CleanupContext,

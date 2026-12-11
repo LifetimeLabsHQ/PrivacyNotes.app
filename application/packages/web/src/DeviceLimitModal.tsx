@@ -14,13 +14,9 @@ import { DeviceIcon } from './DeviceIcon';
 import { Badge, Button, Callout, IconUpgrade, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
- * Blocking modal shown immediately after sign-in when the free-tier
- * active-device cap is hit. No app chrome is rendered behind it - the
- * user must revoke one of the active devices (which immediately frees
- * the slot) or upgrade before they can see any notes.
- *
- * Recently revoked devices are listed for transparency only - they
- * stay in the table for a 72h cooldown window for ghost-row hygiene
+ * Blocking modal after sign-in when the free-tier active-device cap is hit:
+ * revoke an active device (which frees its slot at once) or upgrade. Revoked
+ * devices are listed for transparency; they stay in the table for a 72h cooldown
  * but no longer occupy a slot. Spec: migration 0043.
  */
 export function DeviceLimitModal() {
@@ -32,13 +28,10 @@ export function DeviceLimitModal() {
   const [showPhrase, setShowPhrase] = useState(false);
   const configured = isPaddleConfigured();
 
-  // No Escape binding on purpose. Escape used to run the same signOut
-  // as the button, and signOut erases the stored phrase, the wrapped
-  // blobs and the local database - a user who never wrote the phrase
-  // down loses the vault on one keypress. That is the exact
-  // Escape-to-wipe pattern backlog #121 removed from
-  // SessionExpiredModal; the explicit button below (next to the phrase
-  // backup link) is the only way out.
+  // No Escape binding on purpose: signOut erases the stored phrase, the
+  // wrapped blobs and the local database, so a user who never wrote the
+  // phrase down would lose the vault on one keypress. The explicit button
+  // below is the only way out.
 
   // A paid checkout whose webhook outlives refreshProStatus's ~15 s poll
   // dispatches pro-activation-pending - and the only other listener
@@ -71,7 +64,7 @@ export function DeviceLimitModal() {
   // anything (the existing devices may be unreachable) - and signing
   // out only loops them back to OAuth. Their recovery phrase is the
   // escape hatch: writing it down gives them a permanent way back if
-  // OAuth ever fails. See gap #22.
+  // OAuth ever fails.
   const isOAuth = auth.method === 'oauth';
 
   const activeDevices = auth.devices.filter((d) => !d.revoked_at);
@@ -173,7 +166,7 @@ export function DeviceLimitModal() {
                         void refreshProStatus({ silent: true });
                       },
                       // Native IAP failure: reuse the modal's error box so the
-                      // tap never fails silently (Play internal test).
+                      // tap never fails silently.
                       (reason) => setError(t(`billing:purchaseError.${reason}`)),
                     );
                   await (auth.localOnly ? withBackendNetworkAllowed(runCheckout) : runCheckout());
@@ -193,7 +186,7 @@ export function DeviceLimitModal() {
           // OAuth users may have signed up without ever seeing their
           // recovery phrase. If they hit the device cap and their other
           // devices are unreachable, the phrase is their only way to
-          // recover. Reveal on demand. See gap #22.
+          // recover. Reveal on demand.
           <Callout tone="warning" title={t('deviceLimit.saveRecoveryHeading')}>
             <p>{t('deviceLimit.saveRecoveryBody')}</p>
             {showPhrase ? (

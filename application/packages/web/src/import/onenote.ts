@@ -1,28 +1,8 @@
 /**
- * OneNote importer.
- *
- * Reads the notebook package OneNote for Windows writes with File > Export >
- * Notebook > OneNote Package (`.onepkg`), a single section file (`.one`), or
- * a zip of a local notebook folder (the `.one` and `.onetoc2` files on disk).
- * The binary layers live in their own files: `oneNoteCab.ts` (the cabinet and
- * its MSZIP or LZX folders), `oneNoteStore.ts` ([MS-ONESTORE]) and
- * `oneNoteModel.ts` ([MS-ONE]), which hand this file a neutral tree of
- * sections, pages and blocks.
- *
- * Mapping (lab run 2026-11-19, the importer lab app file for onenote):
- * - The notebook, its section groups and its sections become nested folders.
- *   A page becomes a note in its section's folder; a subpage too, in the same
- *   order, since a note has no children.
- * - Paragraphs become HTML first and then Markdown through the shared
- *   converter (`htmlNoteToMarkdown`), so marks, palette colors, alignment,
- *   lists, task lists and tables follow the rules every HTML importer uses.
- * - A to-do note tag becomes a task list item with its done state. Every
- *   other note tag (Important, Question, ...) becomes a tag on the note.
- * - A OneNote link to a page in the package becomes a note-link; a link to a
- *   section or another notebook keeps its text.
- * - Pictures and attached files become blobs under fixed-width keys.
- * - Ink, audio and password-protected sections are not readable from the
- *   package and are named in the warnings.
+ * OneNote importer: a notebook package (`.onepkg`), a single section (`.one`), or a zip of a local
+ * notebook folder. Notebook, section groups and sections become nested folders; a page or subpage
+ * becomes a note in its section's folder. Paragraphs go through the shared `htmlNoteToMarkdown`; a
+ * to-do tag becomes a task item, other tags become note tags. Ink, audio and protected sections warn.
  */
 
 import { openZip } from './zipOpen';
@@ -392,7 +372,7 @@ async function readOneNoteExport(file: File, onProgress?: (msg: string) => void)
     });
   }
 
-  for (const key of [...ctx.blobs.keys()]) if (!notes.some((n) => isBlobReferenced(key, n.body))) ctx.blobs.delete(key);
+  for (const key of ctx.blobs.keys()) if (!notes.some((n) => isBlobReferenced(key, n.body))) ctx.blobs.delete(key);
 
   const transforms: string[] = [];
   const warnings: string[] = [];

@@ -22,7 +22,6 @@ import {
  * covering web links, text snippets, photos, and files, with smart defaults and
  * organization (Task list, Folder, Tags). Mixed multi-kind batches keep the
  * full item list for review.
- * Spec: docs/internal/specs/share-into-app.md
  */
 /** Text from another app, with the direction controls that could make it
  *  show something other than what it holds taken out. */

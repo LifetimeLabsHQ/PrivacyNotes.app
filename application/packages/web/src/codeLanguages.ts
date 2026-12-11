@@ -1,13 +1,7 @@
 /**
- * The language a code block is highlighted as, and the menu that picks it.
- * The choice is the fence's info string (```html), so it is plain Markdown
- * that every other tool reads the same way. A block with no language stays
- * plain on purpose (`defaultLanguage: 'plaintext'` in Editor.tsx).
- *
- * The menu offers no automatic guess: highlight.js detection read an HTML
- * block with inline styles as CSS and a line of prose as Kotlin, so a
- * "detected" row would mislead on exactly the blocks that need it.
- * Spec: docs/internal/design-decisions.md (code blocks name their language)
+ * A code block's language is the fence's info string (```html), plain Markdown any
+ * tool reads; none stays plain on purpose. The menu offers no auto-detect:
+ * highlight.js read inline-styled HTML as CSS and prose as Kotlin.
  */
 import i18n from './i18n';
 import { isImeComposing } from './imeComposing';
@@ -36,11 +30,10 @@ const CLEAR_ICON =
 let closeOpen: (() => void) | null = null;
 
 /**
- * Opens the language menu under `anchor`. Plain DOM, because the code block
- * is a node view; it hangs off <body>, because the block's pre clips. A
- * search field on top filters through the shared matcher; arrows and Enter
- * pick from it, and Escape clears the search, then closes the menu.
- * `onPick(null)` means plain text. `action` adds one row above the list.
+ * Opens the language menu under `anchor`. Plain DOM (the code block is a node
+ * view), hung off <body> because the block's pre clips. A search field filters
+ * through the shared matcher; Escape clears it, then closes the menu.
+ * `onPick(null)` means plain text; `action` adds one row above the list.
  */
 const LAST_LANGUAGE_KEY = 'privacynotes.codeLanguage';
 

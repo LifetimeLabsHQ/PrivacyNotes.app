@@ -1,10 +1,6 @@
 /**
- * What the Vault knows about logins and personas, handed down by NotesView:
- * the index (built once per notes change), and the actions a login or a
- * persona offers across items (open one, start a login from a persona, make
- * a persona from a login, unlock a gated persona). Read by NoteRow, VaultItem,
- * LoginForm and the persona view; absent outside the notes view.
- * Spec: docs/contrib/personas.md (section 6)
+ * The persona index and the cross-item actions of logins and personas, handed
+ * down by NotesView; absent outside the notes view.
  */
 import { createContext, useContext, useSyncExternalStore, useRef } from 'react';
 import type { AvatarStyle } from './personaBody';
@@ -68,6 +64,7 @@ export interface PersonaChip {
   name: string;
   style: AvatarStyle;
   n: number;
+  icon?: string;
 }
 
 /** The persona a login links to, as its row shows it, or null (gated login, none, gone). The same object comes back
@@ -77,9 +74,9 @@ export function usePersonaOf(login: { id: string; type?: string | null; body: st
   const last = useRef<PersonaChip | null>(null);
   const read = () => {
     const s = skip || !names ? null : names.index()?.personaOf(login as never) ?? null;
-    const next: PersonaChip | null = s && s.title ? { title: s.title, gated: s.gated, name: s.name, style: s.avatar.style, n: s.avatar.n } : null;
+    const next: PersonaChip | null = s && s.title ? { title: s.title, gated: s.gated, name: s.name, style: s.avatar.style, n: s.avatar.n, ...(s.avatar.icon ? { icon: s.avatar.icon } : {}) } : null;
     const prev = last.current;
-    if (prev && next && prev.title === next.title && prev.gated === next.gated && prev.name === next.name && prev.style === next.style && prev.n === next.n) return prev;
+    if (prev && next && prev.title === next.title && prev.gated === next.gated && prev.name === next.name && prev.style === next.style && prev.n === next.n && prev.icon === next.icon) return prev;
     last.current = next;
     return next;
   };

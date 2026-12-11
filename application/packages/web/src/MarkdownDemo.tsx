@@ -11,12 +11,9 @@ const SCRIPT = [
 ] as const;
 
 /**
- * The Markdown slab's window, live: one file seen two ways. In Preview the
- * tasks tick; in Markdown the same file shows as the text on disk, so a tick
- * turns `- [ ]` into `- [x]` on the line it belongs to, and the footer saves.
- * Until the visitor touches it the window plays that loop by itself (paused
- * off screen, still under reduced motion); the first click hands it over.
- * Spec: docs/internal/design/patterns/151-160.md section 151
+ * The Markdown slab's window, live: one file seen two ways. A tick in Preview
+ * turns `- [ ]` into `- [x]` on its line in Markdown. It plays that loop by
+ * itself until touched (paused off screen, still under reduced motion).
  */
 export function MarkdownDemo() {
   const { t } = useTranslation('landing');
@@ -70,7 +67,7 @@ export function MarkdownDemo() {
   const lines = [
     <><span className="text-[var(--wl-muted)]"># </span><span className="font-bold">{t('mdEditor.sampleTitle')}</span></>,
     ...tasks.map((task, i) => <><span className="text-[var(--wl-muted)]">- [</span><span className={done[i] ? 'font-bold text-[var(--wl-emerald)]' : ''}>{done[i] ? 'x' : ' '}</span><span className="text-[var(--wl-muted)]">] </span>{task}</>),
-    <span className="text-accent">{t('mdEditor.sampleTag')}</span>,
+    <span key="tag" className="text-accent">{t('mdEditor.sampleTag')}</span>,
   ];
   const tab = (v: 'preview' | 'source') =>
     `cursor-pointer rounded-md px-2 py-0.5 text-meta font-bold transition ${view === v ? 'bg-[var(--wl-ink)] text-[var(--wl-bg)]' : 'text-[var(--wl-sub)] hover:text-[var(--wl-ink)]'}`;

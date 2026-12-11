@@ -1,9 +1,7 @@
 /**
- * The app's `useContextMenu`, for a popup that is only as high as its screen
- * (at most 600 px). A menu cannot make the popup grow, so a menu that needs
- * more room than the popup has grows it first, waits for the browser to
- * resize the window, then opens. Closing the menu gives the room back.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E17)
+ * The app's `useContextMenu`, for a popup only as high as its screen (600 px
+ * at most): a menu that needs more room grows the popup first, waits for the
+ * browser to resize the window, then opens. Closing the menu gives it back.
  */
 import { useEffect } from 'react';
 import { useContextMenu, type ContextMenuItem } from '@web/ContextMenu';

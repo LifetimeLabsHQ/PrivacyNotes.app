@@ -91,6 +91,7 @@ const APPIMAGE_META_VARS: &[&str] = &[
     "APPIMAGE_EXTRACT_AND_RUN",
     "PN_HOST_ENV_SAVED",
     "PN_SET_WEBKIT_DISABLE_DMABUF",
+    "PN_SET_GTK_USE_PORTAL",
     "XDG_ACTIVATION_TOKEN",
     "DESKTOP_STARTUP_ID",
 ];
@@ -198,6 +199,10 @@ where
         .get(OsStr::new("PN_SET_WEBKIT_DISABLE_DMABUF"))
         .and_then(|v| v.to_str())
         == Some("1");
+    let we_set_portal = map
+        .get(OsStr::new("PN_SET_GTK_USE_PORTAL"))
+        .and_then(|v| v.to_str())
+        == Some("1");
 
     let in_appimage = host_saved
         || appdir.is_some()
@@ -232,6 +237,12 @@ where
         }
 
         if name == "WEBKIT_DISABLE_DMABUF_RENDERER" && we_set_dmabuf {
+            continue;
+        }
+
+        // lib.rs sets it for this app's own file dialogs (#1250); a browser
+        // or file manager started from here keeps the host's choice.
+        if name == "GTK_USE_PORTAL" && we_set_portal {
             continue;
         }
 

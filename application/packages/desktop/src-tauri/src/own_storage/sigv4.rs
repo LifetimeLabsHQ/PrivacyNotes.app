@@ -1,12 +1,8 @@
 //! AWS Signature Version 4 for a request to a person's own S3 storage, made on
 //! the native side so the secret key never reaches the web view (own-storage.md,
-//! PR 4, rules 3 and 16; D6). The same algorithm as `signS3` of the files
-//! Worker, with what a bucket client needs: the query sorted and encoded, any
-//! path encoded, and the host with a port other than 443.
+//! rules 3 and 16). Same algorithm as `signS3` of the files Worker.
 //!
-//! This signs what it is given. The command decides what may be signed
-//! (rule 7); the tests call this below the command, with the published AWS
-//! examples, one of which signs a header the command never sends.
+//! This signs what it is given; the command decides what may be signed (rule 7).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -205,7 +201,7 @@ mod tests {
 
     #[test]
     fn the_aws_list_example_sorts_and_encodes_the_query() {
-        // The value botocore's S3 signer gives for the same request, key and time (checked 2026-11-23).
+        // The value botocore's S3 signer gives for the same request, key and time.
         let url = Url::parse("https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J").unwrap();
         let s = sign("GET", &url, &[], b"", &KEY, at(MAY_24_2013));
         assert_eq!(signature(&s.authorization), "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7");

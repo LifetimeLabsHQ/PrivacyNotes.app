@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Jak przenieść notatki z innej aplikacji?",
       "a": [
-        "Otwórz Ustawienia > Przenoszenie i wybierz swoje źródło. Lista obejmuje aplikacje, z których ludzie przychodzą: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes i Apple Journal. Bitwarden oraz hasła zapisane w przeglądarce [trafiają do Sejfu](/pl/help/vault), zakładki przeglądarki [przychodzą jako zakładki](/pl/help/bookmarks), a [ogólny importer Markdown](/pl/help/import/markdown) przyjmuje dowolny folder z plikami .md.",
-        "Importy działają w całości na Twoim urządzeniu: wyeksportowane pliki są parsowane, szyfrowane i zapisywane lokalnie, nic nie jest wysyłane do przetworzenia. Każda zaimportowana notatka dostaje tag swojego źródła, żebyś mógł później przejrzeć całą partię, a listy kontrolne z Google Keep zamieniają się nawet w natywne listy zadań."
+        "Otwórz Ustawienia > Przenoszenie > Import, wyszukaj swoją aplikację i wybierz ją. Lista obejmuje aplikacje do notatek, takie jak Apple Notes, Evernote, Notion, OneNote i Obsidian, dzienniki, takie jak Day One, aplikacje do zadań, takie jak Todoist, [zakładki przeglądarki](/pl/help/bookmarks) oraz menedżery haseł, takie jak Bitwarden i 1Password, których loginy [trafiają do Sejfu](/pl/help/vault). Większość tych aplikacji ma przycisk Poradnik z krokami eksportu, jak [poradnik do Notion](/pl/help/import/notion). [Dokumenty Word](/pl/help/import-documents) i [arkusze kalkulacyjne](/pl/help/import-spreadsheets) mają własne wiersze, a gdy Twojej aplikacji nie ma na liście, [importer Markdown](/pl/help/import/markdown) przyjmie dowolny folder z plikami .md.",
+        "Importy działają w całości na Twoim urządzeniu: wyeksportowane pliki są parsowane, szyfrowane i zapisywane lokalnie, nic nie jest wysyłane do przetworzenia. Każda zaimportowana notatka dostaje tag swojego źródła, żeby można było później przejrzeć całą partię, a listy kontrolne z Google Keep zamieniają się nawet w natywne listy zadań."
+      ]
+    },
+    "import-documents": {
+      "q": "Czy mogę zaimportować pliki Word (.docx) lub Dokumentów Google?",
+      "a": [
+        "Tak, za darmo na każdym koncie. Otwórz Ustawienia > Przenoszenie > Import > „Dokumenty” i upuść pliki .docx lub .odt albo ich archiwum .zip z Worda, Dokumentów Google, LibreOffice, OpenOffice lub Apple Pages, w tym archiwum Google Drive Takeout. Każdy dokument staje się notatką nazwaną jak jego plik, z nagłówkami, formatowaniem, listami, linkami, tabelami i obrazami, a foldery z archiwum .zip zostają zachowane.",
+        "Dokument Google lub Pages trzeba najpierw pobrać albo wyeksportować jako .docx. Stary plik .doc lub dokument chroniony hasłem się nie otworzy: zapisz go jako .docx lub .odt bez hasła i zaimportuj ponownie. Jak [każdy import](/pl/help/import-from-other-apps), działa na Twoim urządzeniu."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Czy mogę zaimportować arkusz z Excela, Arkuszy Google lub plik CSV?",
+      "a": [
+        "Tak, za darmo na każdym koncie. Otwórz Ustawienia > Przenoszenie > Import > „Arkusze kalkulacyjne” i upuść pliki .xlsx, .ods, .csv lub .tsv albo ich archiwum .zip z Excela, Arkuszy Google, LibreOffice, OpenOffice lub Apple Numbers. Każdy arkusz staje się notatką z tabelą. Skoroszyt z kilkoma arkuszami staje się folderem nazwanym jak plik, z jedną notatką na arkusz.",
+        "Formuły, które edytor potrafi obliczyć, zostają aktywne jako [formuły tabel](/pl/help/table-formulas), a pozostałe zachowują wynik ostatnio zapisany w arkuszu, więc liczby zgadzają się z arkuszem w stanie, w jakim go zapisano. Kolory tła komórek są dopasowywane do palety edytora. Arkusz Google lub plik Numbers trzeba najpierw pobrać albo wyeksportować jako .xlsx lub .csv. Stary plik .xls lub arkusz chroniony hasłem się nie otworzy: zapisz go jako .xlsx lub .csv bez hasła i zaimportuj ponownie."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Czy edytor jest przyjazny Markdownowi?",
       "a": [
         "Tak. [Piszesz Markdown, a on formatuje się na żywo](/pl/help/markdown-syntax): # nagłówki, **pogrubienie**, listy, - [ ] pola wyboru zadań, cytaty i ramki. [Notatki eksportują się też jako czysty Markdown](/pl/help/export), więc to, co piszesz, pozostaje przenośne.",
-        "Możesz też łączyć notatki ze sobą: wpisz [[, a autouzupełnianie podpowie Twoje istniejące notatki. Link do notatki otwiera swój cel jednym kliknięciem, a panel konspektu plus wyszukiwanie w notatce trzymają długie dokumenty w ryzach."
+        "Możesz też łączyć notatki ze sobą: wpisz [[, a autouzupełnianie podpowie Twoje istniejące notatki. Link do notatki otwiera swój cel jednym kliknięciem, a panel konspektu plus wyszukiwanie w notatce trzymają długie dokumenty w ryzach. Tekst skopiowany do innej aplikacji zachowuje swój Markdown, chyba że [przełączysz kopiowanie na zwykły tekst](/pl/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Dlaczego etykieta prywatności w App Store mówi, że moje dane są ze mną powiązane?",
       "a": [
         "Ponieważ Apple wymaga jednej etykiety, która obejmuje wszystko, co może trafić na nasz serwer, nawet jeśli dociera zaszyfrowane i nawet jeśli wysyłają to tylko niektóre konta. Powiązane z tobą znaczy przypisane do konta, a konto utworzone za pomocą frazy to klucz, a nie imię i nazwisko. Nic nie służy do śledzenia, a aplikacja nie zawiera reklam, raportów o awariach ani analityki tego, co piszesz. Każdy wiersz etykiety oznacza jedną rzecz:",
-        "- **Treści użytkownika**: twoje notatki i pliki, zaszyfrowane na twoim urządzeniu. [Przy samodzielnym przechowywaniu](/pl/help/threat-model-levels) serwer nie przechowuje niczego, co je otwiera.\n- **Identyfikatory**: klucz publiczny wyprowadzony z twojej frazy odzyskiwania oraz skrót urządzenia obliczany na twoim urządzeniu, który służy wyłącznie do egzekwowania [limitu urządzeń w darmowej wersji](/pl/help/device-limit).\n- **Dane kontaktowe**: adres e-mail, tylko jeśli logujesz się przez Google, Apple lub GitHub.\n- **Zakupy**: czy twoje konto ma Pro. Płatność obsługuje Apple i nigdy nie widzimy twojej karty.",
+        "- **Treści użytkownika**: twoje notatki i pliki, zaszyfrowane na twoim urządzeniu. [Przy samodzielnym przechowywaniu](/pl/help/threat-model-levels) serwer nie przechowuje niczego, co je otwiera.\n- **Identyfikatory**: klucz publiczny wyprowadzony z twojej frazy odzyskiwania oraz skrót urządzenia obliczany na twoim urządzeniu, który służy wyłącznie do egzekwowania [limitu urządzeń w darmowej wersji](/pl/help/device-limit).\n- **Dane kontaktowe**: adres e-mail, tylko jeśli logujesz się przez Google, Apple lub GitHub.\n- **Zakupy**: czy twoje konto ma Pro. Płatność obsługuje Apple i nigdy nie widzimy twojej karty.\n- **Zdrowie i kondycja**: opcjonalna, tylko do odczytu [synchronizacja z Apple Health](/pl/help/health-sync) do twoich codziennych trackerów w dzienniku. Jest domyślnie wyłączona i nigdy nie jest wymagana, dopóki jej nie włączysz; wszystko, co zsynchronizujesz, jest zaszyfrowane na twoim urządzeniu tak jak twoje notatki.\n- **Lokalizacja**: opcjonalne miejsce, które dołączasz do notatki, zaszyfrowane na twoim urządzeniu tak jak twoje notatki. Na telefonie GPS jest odczytywany tylko wtedy, gdy sam zdecydujesz się dodać swoją bieżącą lokalizację albo włączysz automatyczną lokalizację dla nowych notatek.",
         "Aby ta lista była dla twojego konta jak najkrótsza, [zarejestruj się za pomocą frazy odzyskiwania](/pl/help/signup-options) zamiast logowania przez Google, Apple lub GitHub i zachowaj samodzielne przechowywanie. Ustawienia > Konto > Zarządzanie kluczem pokazuje obecny tryb. [Co widzi PrivacyNotes](/pl/help/what-can-you-see) wyjaśnia resztę."
       ]
     },
@@ -210,8 +224,8 @@
     "post-quantum": {
       "q": "Czy PrivacyNotes jest chronione przed komputerami kwantowymi (post-quantum)?",
       "a": [
-        "Twoje notatki, pliki i wpisy w sejfie są już chronione przed atakami typu „zbieraj teraz, odszyfruj później”. Przy [samodzielnym przechowywaniu](/pl/help/threat-model-levels) wszystko jest szyfrowane na Twoim urządzeniu 256-bitowym szyfrowaniem symetrycznym (XChaCha20-Poly1305), wyprowadzonym bezpośrednio z frazy odzyskiwania, bez opakowywania kluczem publicznym, które dałoby się później złamać. Aby mieć pełną 256-bitową entropię korzenia wobec wyszukiwania kwantowego, wybierz [24-słowową frazę odzyskiwania](/pl/help/twelve-word-phrase) przy zakładaniu konta albo przełącz w Ustawienia > Bezpieczeństwo > Fraza.",
-        "Podpisy kluczem publicznym, które uwierzytelniają żądania (Ed25519), nigdy nie szyfrują Twoich notatek i nie da się ich odwrócić, by dotrzeć do klucza szyfrowania. Złamanie ich wymaga działającego komputera kwantowego w czasie rzeczywistym, a nie nagranego ruchu, więc podpisy post-quantum można dodać później bez ponownego szyfrowania zapisanych danych.",
+        "Twoje notatki, pliki i wpisy w sejfie są już chronione przed atakami typu „zbieraj teraz, odszyfruj później”. Przy [samodzielnym przechowywaniu](/pl/help/threat-model-levels) wszystko jest szyfrowane na Twoim urządzeniu 256-bitowym szyfrowaniem symetrycznym (XChaCha20-Poly1305), wyprowadzonym bezpośrednio z frazy odzyskiwania, bez opakowywania kluczem publicznym, które dałoby się później złamać. Obie długości frazy są bezpieczne wobec komputerów kwantowych. Komputer kwantowy mógłby jedynie przyspieszyć zgadywanie frazy, a nawet z tym przyspieszeniem zgadywanie 12-słowowej frazy trwałoby zdecydowanie za długo. [24-słowowa fraza odzyskiwania](/pl/help/twelve-word-phrase) daje dodatkowy margines bezpieczeństwa; wybierz ją przy zakładaniu konta albo przełącz w Ustawienia > Bezpieczeństwo > Fraza.",
+        "Podpisy kluczem publicznym, które uwierzytelniają żądania (Ed25519), nigdy nie szyfrują Twoich notatek i nie da się ich odwrócić, by dotrzeć do klucza szyfrowania. Ich złamanie wymaga działającego komputera kwantowego w czasie rzeczywistym, a nie nagranego ruchu, więc podpisy post-quantum można dodać później bez ponownego szyfrowania zapisanych danych.",
         "Elementy wysłane przez [rozszerzenie przeglądarki](/pl/help/browser-extension-security) lub [wiersz poleceń](/pl/help/cli-security) używają osobnego klucza skrzynki odbiorczej, dopóki aplikacja ich nie przejmie. Dla tej skrzynki zbudowano hybrydowy format post-quantum (X25519 z ML-KEM-768), który włączy się, gdy każdy klient będzie go czytać."
       ]
     },
@@ -233,10 +247,10 @@
       "q": "Czy PrivacyNotes używa AI do przetwarzania moich notatek?",
       "a": [
         "Żadne AI nie czyta twoich notatek, dopóki go nie włączysz, a nic, co piszesz, nigdy nie trafia do usługi AI. Nie ma czatbota, AI na naszych serwerach ani trenowania na twoich treściach. Ninja i wyszukiwanie to zwykły kod na twoim urządzeniu. [Twoje notatki są zawsze zaszyfrowane, na twoim urządzeniu i w drodze na serwer](/pl/help/what-can-you-see), a AI w chmurze wyjęłoby je spod tego szyfrowania, więc żadna notatka nigdy do niego nie trafia.",
-        "Wyjątkiem są opcjonalne wtyczki w Ustawienia > Do pobrania > Wtyczki, które działają tylko na twoim urządzeniu. Inteligentne powiązania znajdują notatki o tym samym znaczeniu. Tekst na obrazach odczytuje tekst z obrazu, skanu lub pliku PDF. Tłumaczenie notatek tłumaczy notatkę. Mowa na tekst zamienia nagranie na tekst. Każdą z nich włączasz samodzielnie. Pobierasz ją raz albo korzysta ona z silnika wbudowanego w twoje urządzenie, a potem działa bez połączenia; Usuń zdejmuje ją z urządzenia. Wtyczka nigdy sama nie zmienia notatki: najpierw widzisz jej wynik i decydujesz, czy go dodać. Nic, co wyliczy o notatce, nie jest zapisywane ani wysyłane."
+        "Wyjątkiem są opcjonalne wtyczki w Ustawienia > Do pobrania > Wtyczki, które działają tylko na twoim urządzeniu. Inteligentne powiązania znajdują notatki o tym samym znaczeniu, Tekst na obrazach odczytuje słowa z obrazów, skanów i plików PDF, Tłumaczenie notatek tłumaczy notatkę, Mowa na tekst zamienia nagranie na tekst, a Usuwanie szumu je oczyszcza. Mowa na tekst jest darmowa; pozostałe wymagają Pro. Każda pobiera się raz albo korzysta z silnika wbudowanego w twoje urządzenie, a potem działa offline. Wtyczka nigdy sama nie zmienia notatki: uruchamia się, gdy o to poprosisz, a jej wynik widzisz albo cofasz. Nic, co wyliczy o notatce, nie jest zapisywane ani wysyłane."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Czy PrivacyNotes tworzy AI, czy programiści?",
       "a": [
         "Programiści. PrivacyNotes tworzą ludzie, którzy piszą dla internetu od końca lat 90. i od ponad dziesięciu lat zajmują się prywatnością, także w [PrivacyTools.io](https://privacytools.io). Czytają i zatwierdzają każdą linijkę, zanim trafi do wydania. Pomagają im narzędzia AI do kodowania, tak jak dziś pomagają większości programistów.",
@@ -245,6 +259,13 @@
         "Każda zmiana przechodzi tę samą drogę. Człowiek ją czyta i zatwierdza. Potem uruchamiają się zautomatyzowane kontrole: kontrola typów, testy i bramki dla zasad, które sami ustaliliśmy, od słów używanych w aplikacji po ilość kodu ładowanego przy starcie. AI pomogło napisać wiele z tych kontroli, a one trzymają każdą zmianę tego samego standardu, bez względu na to, kto ją napisał. AI czyta też każdą zmianę po raz drugi i wskazuje przypadki brzegowe, które może przeoczyć zmęczony recenzent. To drugie czytanie uzupełnia przegląd przez człowieka i nigdy go nie zastępuje.",
         "Zmiany w szyfrowaniu, synchronizacji i logowaniu przechodzą najsurowszy przegląd, linijka po linijce, i muszą przejść te same testy, zanim trafią do wydania. Projekt tego kodu i kompromisy, na które idzie, są opisane w naszym [modelu zagrożeń](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), więc możesz ocenić decyzje, a nie tylko kod.",
         "Możesz to wszystko sprawdzić samodzielnie. Kod aplikacji jest [jawny](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), każde wydanie ma datę w [Changelogu](/changelog), a [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) pokazuje, jak sprawdzić naszą główną obietnicę bezpieczeństwa we własnej przeglądarce. Osobną sprawą jest to, że aplikacja nigdy nie wysyła twoich notatek do AI ([szczegóły](/pl/help/no-ai)). Dostajemy to pytanie często. Ta strona to odpowiedź, za którą ręczymy."
+      ]
+    },
+    "app-lock": {
+      "q": "Jak sprawić, żeby PrivacyNotes prosiło o PIN lub odcisk palca przy otwieraniu?",
+      "a": [
+        "Włącz blokadę aplikacji. Ustaw PIN lub kod dostępu w Ustawienia > Bezpieczeństwo > PIN, potem otwórz Ustawienia > Bezpieczeństwo > Blokada, włącz „Blokuj aplikację” i wpisz swój PIN jeszcze raz dla potwierdzenia. Od tej pory to urządzenie prosi o niego przy każdym otwarciu PrivacyNotes, a także po bezczynności trwającej tyle, ile wybierzesz w polu „Zablokuj ponownie po”. Blokada aplikacji jest darmowa.",
+        "Aby otwierać aplikację odciskiem palca lub twarzą, wybierz „Włącz odblokowanie biometryczne” w tej samej karcie, o ile Twoje urządzenie to obsługuje; w przeglądarce to [tworzy passkey](/pl/help/passkey-unlock). Blokadę ustawia się osobno na każdym urządzeniu, więc włącz ją tam, gdzie jej chcesz, a **Zablokuj aplikację** w stopce blokuje od razu. Wymaga opcji „Ufaj temu urządzeniu”, którą zaznaczasz przy logowaniu. Zapomniany PIN [da się wyczyścić frazą odzyskiwania](/pl/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Dodaj klucz zapasowy 2FA do dowolnej aplikacji uwierzytelniającej, a potem wpisz pokazany kod, gdy PrivacyNotes o niego poprosi. Klucz zapasowy to [ten zapisany przy włączaniu 2FA](/pl/help/enable-2fa) i działa za każdym razem, gdy go potrzebujesz.",
         "Jeśli utracisz zarówno aplikację uwierzytelniającą, jak i klucz zapasowy, nie resetujemy 2FA, a nasze wsparcie nie może w tym pomóc. Notatki, które są już na Twoich urządzeniach, pozostają czytelne.",
-        "Aby je zachować, przejdź do Ustawienia > Kopia zapasowa > Ręczne na urządzeniu, które nadal je ma, i wybierz „Wszystko, bez szyfrowania (.zip)”: zaszyfrowane kopie otwierają się tylko na koncie, które je utworzyło. Potem utwórz nowy sejf i [zaimportuj tam eksport](/pl/help/restore-backup)."
+        "Aby je zachować, przejdź do Ustawienia > Kopia zapasowa > Ręczne na urządzeniu, które nadal je ma. Wybierz „Wszystko, zaszyfrowane (.pnbackupz)”, jeśli masz frazę odzyskiwania, którą na tym urządzeniu pokazuje Ustawienia > Bezpieczeństwo > Fraza, albo „Wszystko, bez szyfrowania (.zip)”, które nie wymaga frazy. Potem utwórz nowy sejf i [przywróć tam plik](/pl/help/restore-backup): zaszyfrowany poprosi o Twoją starą frazę odzyskiwania."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Co się dzieje po zbyt wielu błędnych próbach wpisania PIN-u lub kodu dostępu?",
       "a": [
         "Pięć błędnych prób z rzędu blokuje wpisywanie PIN-u lub kodu dostępu na 30 sekund, a każda kolejna błędna próba podwaja czas oczekiwania, maksymalnie do 1 godziny. Po 10 błędnych próbach na ekranie blokady aplikacja przechodzi do wpisywania frazy odzyskiwania, żeby nie trzeba było czekać przez długie blokady. Licznik zostaje po ponownym uruchomieniu aplikacji i jest wspólny dla każdego pytania o PIN na tym urządzeniu, a zeruje się, gdy tylko wpiszesz właściwy PIN lub kod dostępu.",
-        "Błędne próby nigdy Cię nie wylogują ani nie usuną Twoich notatek. Zawsze możesz wrócić do aplikacji albo zdjąć blokadę frazą odzyskiwania, przez [Nie pamiętasz PIN-u?](/pl/help/forgot-pin). Jeśli ustawisz PIN alarmowy, uruchomi się on tylko po wpisaniu właśnie tego kodu alarmowego i nigdy nie działa, gdy wpisywanie jest zablokowane."
+        "Błędne próby nigdy Cię nie wylogują ani nie usuną Twoich notatek. Zawsze możesz wrócić do aplikacji albo zdjąć blokadę frazą odzyskiwania, przez [Nie pamiętasz PIN-u?](/pl/help/forgot-pin). Jeśli ustawisz [PIN alarmowy](/pl/help/duress-pin), uruchomi się on tylko po wpisaniu właśnie tego kodu alarmowego i nigdy nie działa, gdy wpisywanie jest zablokowane."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Wszystko, czego można się spodziewać, i wszystko to zaszyfrowane na Twoim urządzeniu: notatki, zadania, wpisy w dzienniku, [Twój sejf](/pl/help/vault) i pliki w nim. Ustawienia też idą za Tobą - ulubione tagi, preferencje sortowania i widoku, motyw kolorystyczny, Twój PIN (jako solony skrót, nigdy sam PIN), konfiguracja trackerów i leków oraz [automatyczne czyszczenie kosza](/pl/help/trash-auto-delete). Ustaw coś raz, a każde urządzenie to podchwyci.",
         "Kilka rzeczy zostaje celowo lokalnie: tryb jasny lub ciemny (każde urządzenie idzie za własnym ustawieniem systemowym), odblokowanie biometryczne (powiązane ze sprzętem każdego urządzenia), blokada aplikacji i to, jak szybko aplikacja i Twój PIN pytają ponownie (dzięki temu telefon może blokować się szybciej niż komputer w domu), [przestrzeń pokazywana na pasku bocznym](/pl/help/spaces) oraz stan odblokowania (zamknięcie aplikacji zawsze blokuje ją ponownie). Wszystko, co się synchronizuje, serwer przechowuje wyłącznie zaszyfrowane."
+      ]
+    },
+    "sync-status": {
+      "q": "Dlaczego PrivacyNotes pokazuje „Niezsynchronizowane” lub „Bez kopii zapasowej”?",
+      "a": [
+        "Bo to urządzenie i serwer jeszcze się nie zgadzają, a synchronizacja nadrabia sama, gdy przyczyna zniknie. Kliknij ikonę synchronizacji w stopce, aby otworzyć Ustawienia > ID & Sync. „Bez kopii zapasowej” wymienia każdą notatkę lub plik, których nie udało się przesłać, z powodem, a „Niezsynchronizowane” oznacza, że to urządzenie nie skończyło pobierać z serwera; „Synchronizuj teraz” próbuje od razu jeszcze raz.",
+        "- „Powyżej limitu 1 MB” przy notatce: [podziel notatkę](/pl/help/note-size-limit).\n- „Nie udało się przesłać” lub „Nie mieści się w Twojej pamięci” przy pliku: [dlaczego przesyłanie się nie udaje](/pl/help/upload-failed).\n- „Pamięć pełna”: [zwolnij miejsce albo dodaj pamięć](/pl/help/over-quota).\n- „Czeka na wi-fi”: pliki czekają na wi-fi, notatki nadal się synchronizują ([dlaczego](/pl/help/wifi-only)).\n- „Synchronizacja wyłączona” lub „Tylko lokalnie”: [synchronizacja jest wstrzymana](/pl/help/pause-sync) albo [sejf zostaje na tym urządzeniu](/pl/help/local-only).\n- „Offline” lub „Wymagana aktualizacja”: połącz się z siecią albo zaktualizuj aplikację, a synchronizacja wznowi się sama."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Żeby przenieść notatki na inne urządzenie albo zachować własną kopię, użyj **Ustawienia > Kopia zapasowa > Ręczne** i wybierz „Wszystko, zaszyfrowane (.pnbackupz)”. Zawiera Twoje notatki, pliki i ustawienia (historia notatki i PIN blokady aplikacji zostają poza nią), jest zaszyfrowana kluczem Twojej frazy i [przywraca się Twoją frazą na dowolnym urządzeniu](/pl/help/restore-backup). [Więcej o kopiach zapasowych](/pl/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Jak odzyskać usuniętą notatkę z kosza?",
+      "a": [
+        "Otwórz **Kosz** na pasku bocznym, kliknij element prawym przyciskiem i wybierz **Przywróć**, a wróci prosto na swoją listę. Na telefonie przesuń wiersz w lewo i dotknij **Przywróć**. Możesz też otworzyć element i kliknąć **Przywróć** u góry albo zaznaczyć kilka elementów i przywrócić je razem z paska zaznaczenia. Pole wyszukiwania na górze listy Kosza znajduje element po jego słowach, a przywracanie jest darmowe.",
+        "Kosz trzyma element przez 30 dni, a potem [usuwa go na zawsze](/pl/help/trash-auto-delete), chyba że wyłączysz **Automatycznie usuwaj po 30 dniach** w widoku Kosza. Potem przywrócić go może już tylko [kopia zapasowa zrobiona wcześniej](/pl/help/restore-backup). Aby zabrać coś z list bez tego zegara, [zarchiwizuj to](/pl/help/archive) zamiast usuwać."
+      ]
+    },
     "export": {
       "q": "Czy mogę wyeksportować swoje notatki, czy jestem uwięziony?",
       "a": [
         "Możesz w każdej chwili wyeksportować wszystko, bez uzależnienia od dostawcy, a eksport powstaje w całości na Twoim urządzeniu. Przenośne eksporty są w Ustawienia > Przenoszenie > Eksport (każdy plik tam jest niezaszyfrowany), a pełne kopie zapasowe, które da się przywrócić, w Ustawienia > Kopia zapasowa > Ręczne. Co obejmuje i czego nie obejmuje każda opcja:",
-        "- **Tylko notatki (.zip):** Aktywne notatki jako pliki Markdown w swoich folderach, z osadzonymi obrazami i załączonymi plikami. Pomija zadania, wpisy w dzienniku, wydarzenia, elementy Sejfu, zakładki, kontakty, rysunki, kosz i ustawienia aplikacji; wraca przez import plików Markdown, a nie przez Przywracanie.\n- **Archiwum HTML (.zip):** Jedna strona HTML do druku i czytania offline na każdy element (notatki, dzienniki, zadania, wydarzenia, zakładki, kontakty i elementy Sejfu jako zwykły tekst) z osadzonymi obrazami, plus `calendar.ics`. Pomija rysunki, płótna, szkice odręczne, szablony i załączniki, które nie są obrazami; służy do czytania albo archiwizacji, nie do przywracania.\n- **Cały tekst (.json):** Cała treść tekstowa, metadane, foldery i tagi jako zwykły JSON. Pomija obrazy, nagrania audio i załączniki.\n- **Elementy sejfu (.json):** Aktywne loginy (z adresami URL, kluczami 2FA, passkeyami i polami własnymi), karty, tożsamości, klucze SSH i sieci Wi-Fi w formacie JSON zgodnym z Bitwarden, z folderami i tagami, dla Bitwarden, 1Password albo KeePass ([Sejf](/pl/help/vault)). Pomija załączone pliki, obrazy, notatki spoza Sejfu i kosz.\n- **Eksporty jednego typu:** Zakładki (`.html`), Kontakty (`.vcf`, ze zdjęciami), Kalendarz (`.ics`), Rysunki (`.zip` z plikami `.excalidraw` i obrazami) oraz Miejsca i ślady (`.geojson`) pojawiają się, gdy masz takie elementy. Każdy eksportuje aktywne elementy danego rodzaju i pomija kosz; Miejsca i ślady pomijają też elementy chronione PIN-em i elementy Sejfu.\n- **Pełne kopie zapasowe:** W Ustawienia > Kopia zapasowa > Ręczne „Wszystko, zaszyfrowane (.pnbackupz)” i „Wszystko, bez szyfrowania (.zip)” obejmują każdy typ elementu, kosz, obrazy, nagrania audio, pliki, foldery i konfigurację ([co obejmuje pełna kopia zapasowa](/pl/help/trackers-in-backup)), a pomijają PIN blokady aplikacji, historię notatki i listę urządzeń. „Tylko tekst, zaszyfrowane (.pnbackup)” pomija obrazy i pliki.",
-        "Pojedyncze notatki można też wyeksportować z menu notatki jako Markdown, HTML, PDF albo obraz. Tylko pełne kopie zapasowe da się przywrócić w Ustawienia > Kopia zapasowa > Przywracanie ([jak działa przywracanie](/pl/help/restore-backup)). Przenoszenie danych działa tak samo z Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden i nie tylko ([przenoszenie z innej aplikacji](/pl/help/import-from-other-apps))."
+        "- **Tylko notatki (.zip):** Aktywne notatki jako pliki Markdown w swoich folderach, z osadzonymi obrazami i załączonymi plikami. Pomija wszystkie inne rodzaje elementów, kosz i ustawienia aplikacji; wraca przez import plików Markdown, a nie przez Przywracanie.\n- **Archiwum HTML (.zip)** i **Archiwum Word (.zip):** Jedna strona HTML do druku albo edytowalny dokument Word (.docx) na każdy element, z elementami Sejfu jako zwykłym tekstem i z osadzonymi obrazami, plus `calendar.ics`. Pomija rysunki, płótna, szkice odręczne, szablony i pliki, które nie są obrazami; nie służy do przywracania.\n- **Cały tekst (.json):** Cała treść tekstowa, metadane, foldery i tagi jako zwykły JSON. Pomija obrazy, nagrania audio i załączniki.\n- **Elementy sejfu (.json):** Aktywne loginy z [Sejfu](/pl/help/vault) (z adresami URL, kluczami 2FA, passkeyami i polami własnymi), karty, tożsamości, persony, klucze SSH i sieci Wi-Fi, jako „Bitwarden (.json)” dla większości menedżerów haseł albo [„Credential Exchange (.json)”](/pl/help/credential-exchange); niektóre iPhone'y i iPady oferują też „Przenieś do innej aplikacji”. Pomija załączone pliki i kosz.\n- **Eksporty jednego typu:** Zakładki (`.html`), Kontakty (`.vcf`, ze zdjęciami), Kalendarz (`.ics`), Rysunki (`.zip` z plikami `.excalidraw` i obrazami) oraz Miejsca i ślady (`.geojson`) pojawiają się, gdy masz takie elementy. Każdy eksportuje aktywne elementy danego rodzaju i pomija kosz; Miejsca i ślady pomijają też elementy chronione PIN-em i elementy Sejfu.\n- **Pełne kopie zapasowe:** W Ustawienia > Kopia zapasowa > Ręczne „Wszystko, zaszyfrowane (.pnbackupz)” i „Wszystko, bez szyfrowania (.zip)” obejmują każdy typ elementu, kosz, obrazy, nagrania audio, pliki, foldery i konfigurację ([co obejmuje pełna kopia zapasowa](/pl/help/trackers-in-backup)), a pomijają PIN blokady aplikacji, historię notatki i listę urządzeń. „Tylko tekst, zaszyfrowane (.pnbackup)” pomija obrazy i pliki.",
+        "Pojedyncza notatka eksportuje się z menu Udostępnij / eksportuj jako Markdown, strona internetowa, obraz, dokument Word (.docx) albo PDF przez Drukuj. Tylko pełne kopie zapasowe przywracasz w Ustawienia > Kopia zapasowa > Przywracanie ([jak działa przywracanie](/pl/help/restore-backup)). [Przenoszenie z innej aplikacji](/pl/help/import-from-other-apps) też działa na Twoim urządzeniu."
       ]
     },
     "attachment-limits": {
       "q": "Jakie pliki mogę załączać i jak duże mogą być?",
       "a": [
         "[Dowolny typ pliku: obrazy](/pl/help/image-quality), PDF-y, dźwięk, archiwa, cokolwiek upuścisz. Każdy plik jest zawsze zaszyfrowany, na Twoim urządzeniu i w drodze na serwer, dokładnie tak jak tekst notatki, a widok Pliki zbiera wszystkie załączniki w jednym miejscu.",
-        "Limit na plik to 5 MB w planie darmowym i 50 MB w Pro. Pliki liczą się do Twojej całkowitej pamięci synchronizacji (50 MB za darmo, 1 GB w Pro, [rozszerzalne do 101 GB dodatkami pamięci](/pl/help/storage-addons)), a [pasek pamięci](/pl/help/storage-usage) w Ustawienia > Pamięć zawsze pokazuje, ile miejsca wykorzystujesz."
+        "Limit na plik to 5 MB w planie darmowym, a w Pro do 5 GB w aplikacjach na komputer i telefon albo 2 GB w przeglądarce (własna pamięć WebDAV ma limit 100 MB na plik). Pliki liczą się do Twojej całkowitej pamięci synchronizacji (50 MB za darmo, 1 GB w Pro, [rozszerzalne do 101 GB dodatkami pamięci](/pl/help/storage-addons)), a [pasek pamięci](/pl/help/storage-usage) w Ustawienia > Pamięć zawsze pokazuje, ile miejsca wykorzystujesz."
       ]
     },
     "vault": {
       "q": "Czym jest Sejf?",
       "a": [
-        "Sejf to osobna sekcja na ustrukturyzowane sekrety: loginy z nazwami użytkownika i hasłami, karty kredytowe i debetowe oraz klucze SSH. Wpisy dostają porządne pola zamiast dowolnego tekstu, loginy pokazują ikonę strony, a wszystko jest szyfrowane na Twoim urządzeniu jak reszta Twoich danych.",
-        "Daje to garstce danych logowania, które inaczej rozłażą się po notatkach, uporządkowany i chroniony dom. [Połącz go z blokadą aplikacji i ochroną PIN-em](/pl/help/locked-vs-protected), aby postawić drugą bramkę przed najwrażliwszymi wpisami. [Import z Bitwarden ląduje tu automatycznie](/pl/help/import/bitwarden)."
+        "Sejf to sekcja na ustrukturyzowane sekrety: loginy z passkeyami i kluczami 2FA, karty kredytowe i debetowe, tożsamości z numerami paszportu i prawa jazdy, klucze SSH, sieci Wi-Fi oraz persony, czyli zmyślone tożsamości do formularzy rejestracyjnych. Każdy element ma porządne pola zamiast dowolnego tekstu, a wszystko jest zaszyfrowane na Twoim urządzeniu jak reszta Twoich danych. Sejf jest darmowy; zapisanie nowej persony to Pro.",
+        "Twoje loginy wypełniają się na stronach przez [rozszerzenie przeglądarki](/pl/help/browser-extension) i w aplikacjach na telefonie przez [autouzupełnianie na telefonie](/pl/help/phone-autofill), a [generator](/pl/help/password-generator) tworzy nowe hasła. Jako drugą bramkę [chroń cały Sejf swoim PIN-em](/pl/help/protect-section). Przechodzisz z innego menedżera haseł? [Oto jak się przełączyć](/pl/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Czy Sejf może zastąpić mój menedżer haseł, na przykład Bitwarden?",
       "a": [
-        "Tak. Sejf przechowuje twoje loginy, karty i klucze SSH, zaszyfrowane na twoim urządzeniu. Darmowe rozszerzenie przeglądarki wypełnia login tylko na stronie, do której należy. [Import z Bitwardena](/pl/help/import/bitwarden) przenosi twoje hasła jednym krokiem.",
-        "Twoja [fraza odzyskiwania](/pl/help/phrase-vs-password) jest kluczem głównym, a nie twój PIN. PIN lub kod dostępu blokuje urządzenie, na którym już jesteś zalogowany, jak kod w telefonie. Rozszerzenie ma własny PIN lub kod dostępu, osobny od aplikacji. Po 10 błędnych próbach w ciągu 30 dni rozszerzenie odłącza tę przeglądarkę.",
-        "Dla najmocniejszej blokady wybierz kod dostępu zamiast 4-cyfrowego PIN-u w Ustawienia > Bezpieczeństwo > PIN i wybierz kod dostępu także dla rozszerzenia. Zostaw włączone szyfrowanie dysku i blokadę ekranu w swoim komputerze. Szczegóły są w naszym [modelu zagrożeń](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Tak. Sejf przechowuje Twoje loginy z passkeyami i kluczami 2FA, karty, tożsamości, klucze SSH i sieci Wi-Fi, zaszyfrowane na Twoim urządzeniu. Darmowe [rozszerzenie przeglądarki](/pl/help/browser-extension) podpowiada login tylko na stronie, do której należy, a [autouzupełnianie na telefonie](/pl/help/phone-autofill) wypełnia hasła i passkeye na iPhonie i Androidzie. Bitwarden, 1Password, KeePass i inne menedżery haseł [przenoszą się z własnego eksportu](/pl/help/import-from-other-apps), a Hasła Apple [przez Credential Exchange](/pl/help/credential-exchange).",
+        "Twoja [fraza odzyskiwania](/pl/help/phrase-vs-password) jest kluczem głównym, a nie Twój PIN. PIN lub kod dostępu blokuje urządzenie, na którym już jesteś zalogowany. Rozszerzenie ma własny PIN lub kod dostępu, osobny od aplikacji. Po 10 błędnych próbach w ciągu 30 dni rozszerzenie odłącza tę przeglądarkę.",
+        "Dla najmocniejszej blokady wybierz kod dostępu zamiast 4-cyfrowego PIN-u w Ustawienia > Bezpieczeństwo > PIN, a także dla rozszerzenia. Zostaw włączone szyfrowanie dysku i blokadę ekranu w swoim komputerze. Szczegóły są w naszym [modelu zagrożeń](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Jak przenieść hasła i passkeye z Haseł Apple?",
+      "a": [
+        "Na iPhonie z iOS 26 lub nowszym wyślij je bezpośrednio przez Credential Exchange, standard, którym menedżery haseł przekazują sobie sejf. W aplikacji Hasła wybierz eksport danych do innej aplikacji i wskaż PrivacyNotes. PrivacyNotes otworzy się na podglądzie Twoich loginów i passkeyów, a nic nie jest zapisywane, dopóki tego nie zaimportujesz. To jest darmowe.",
+        "Na Androidzie Ustawienia > Przenoszenie > Import > „Credential Exchange” > „Przenieś z innej aplikacji” sprowadza je z Menedżera haseł Google lub innej aplikacji na telefonie. Na każdym urządzeniu ten sam wiersz przyjmuje też plik Credential Exchange (.json). Na Macu aplikacja Hasła eksportuje plik .csv z hasłami bez passkeyów, a przyjmuje go wiersz Apple Passwords w Ustawienia > Przenoszenie > Import ([jak](/pl/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Jak włączyć autouzupełnianie haseł na iPhonie lub telefonie z Androidem?",
+      "a": [
+        "Włącz autouzupełnianie na telefonie w aplikacji PrivacyNotes na telefonie, a Twoje loginy z Sejfu będą się tam wypełniać w innych aplikacjach i przeglądarkach: hasła, passkeye i kody 2FA. Jest darmowe, działa offline, a elementy chronione PIN-em zostają poza nim. Na Androidzie i na iOS 26.2 lub nowszym [proponuje też zapisanie nowych loginów](/pl/help/save-new-logins).",
+        "Otwórz Ustawienia > Autouzupełnianie na telefonie i włącz „Autouzupełnianie przez PrivacyNotes”; jeśli nie masz PIN-u, najpierw poprosi o jego dodanie. Potem wybierz „Otwórz Ustawienia iOS” i włącz PrivacyNotes w Ogólne > Autouzupełnianie i hasła albo „Otwórz Ustawienia Androida” i wskaż PrivacyNotes jako preferowaną usługę. „Wymagaj Face ID” lub „Wymagaj odcisku palca” prosi o biometrię przed każdym wypełnieniem. Chrome na Androidzie potrzebuje [jeszcze jednego przełącznika](/pl/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Dlaczego autouzupełnianie PrivacyNotes nie działa w Chrome na Androidzie?",
+      "a": [
+        "Chrome na Androidzie domyślnie blokuje inne menedżery haseł, a Brave i Vivaldi robią to samo. Gdy przełączysz tę przeglądarkę na usługę autouzupełniania wybraną w Androidzie, PrivacyNotes wypełnia tam Twoje loginy tak jak w każdej innej aplikacji.",
+        "Otwórz Ustawienia > Autouzupełnianie na telefonie w aplikacji PrivacyNotes. Gdy przeglądarka je blokuje, widać tam komunikat z jej nazwą: wybierz „Otwórz ustawienia autouzupełniania Chrome” (Brave i Vivaldi mają własny przycisk) i wskaż „Autouzupełnianie za pomocą innej usługi”. Jeśli komunikatu nie ma, sprawdź, czy „Autouzupełnianie przez PrivacyNotes” jest włączone i czy PrivacyNotes jest Twoją preferowaną usługą w Ustawieniach Androida ([konfiguracja](/pl/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Czy PrivacyNotes proponuje zapisanie mojego hasła, gdy gdzieś się rejestruję?",
+      "a": [
+        "Tak, za darmo. W przeglądarce na komputerze [rozszerzenie](/pl/help/browser-extension) pyta „Zapisać ten login?” po zalogowaniu lub rejestracji z loginem, którego nie zna, i „Zaktualizować zapisane hasło?” po jego zmianie. Wybierz „Nigdy nie zapisuj tutaj”, aby przestać dostawać propozycje na jednej stronie, albo wyłącz „Pytaj o zapisanie loginów” lub „Pytaj o aktualizację haseł” w ustawieniach rozszerzenia.",
+        "Na telefonie włącz [autouzupełnianie na telefonie](/pl/help/phone-autofill). Android oraz iPhone z iOS 26.2 lub nowszym proponują wtedy zapisanie nowego lub zmienionego hasła w PrivacyNotes. Login trafia do Twojego Sejfu przy następnym otwarciu aplikacji."
+      ]
+    },
+    "password-generator": {
+      "q": "Jak wygenerować silne hasło lub frazę hasłową?",
+      "a": [
+        "W Sejfie otwórz Nowy i wybierz Hasło lub Fraza hasłowa w Generatorze. Hasło ma od 4 do 128 znaków z wybranymi literami, cyframi i symbolami, „Unikaj podobnych znaków” pomija sobowtóry takie jak 0 i O, a tryb PIN używa tylko cyfr. Fraza hasłowa składa się z 3 do 20 losowych słów z separatorem, wielkimi literami, liczbą lub symbolem, w wybranym języku słów.",
+        "Miernik pod każdym pokazuje siłę w bitach. Skopiuj wynik albo użyj przycisku generowania obok pola hasła loginu i wybierz Zastosuj, aby od razu wstawić świeże. Generatory haseł, nazw użytkownika i aliasów e-mail są darmowe; frazy hasłowe to Pro. W [rozszerzeniu przeglądarki](/pl/help/browser-extension) Control+Shift+G na Macu lub Alt+Shift+G gdzie indziej generuje hasło i je kopiuje."
       ]
     },
     "note-size-limit": {
       "q": "Jak długa może być pojedyncza notatka i co oznaczają ostrzeżenia o rozmiarze?",
       "a": [
-        "Pisz, ile chcesz - przy normalnych notatkach rozmiar nigdy nie jest tematem. Gdy pojedyncza notatka robi się bardzo duża, pod spodem pojawia się mała podpowiedź i narasta w trzech krokach: przy około 50 000 słów zauważa, że notatka robi się długa i może zwalniać na słabszych urządzeniach; przy około 75 000 słów robi się bursztynowa, co znaczy, że edycja może zacząć przycinać; a przy około 100 000 słów sugeruje podzielenie notatki, bo zbliżasz się do limitu synchronizacji. To wskazówki, a nie twarde bariery, i nic nie powstrzymuje Cię przed pisaniem dalej.",
-        "Ten limit synchronizacji to jedyny prawdziwy sufit. Pojedyncza notatka może pomieścić około 1 MB tekstu po zaszyfrowaniu - z grubsza 120 000 słów typowego angielskiego, a mniej przy piśmie innym niż łacińskie albo przy dużej ilości formatowania. Notatka powyżej tego działa dalej i pozostaje bezpieczna na urządzeniu, na którym ją napisałeś, ale ta jedna notatka nie zsynchronizuje się z pozostałymi urządzeniami (zobaczysz komunikat o nieudanej synchronizacji). Reszta notatek jest tym nietknięta: jedna przerośnięta notatka nigdy niczego innego nie blokuje.",
-        "Rozwiązanie jest proste: podziel bardzo długą notatkę na kilka mniejszych. Treść jest identyczna, synchronizuje się bez kłopotów, a edytor pozostaje szybki. Licznik słów na żywo pod każdą notatką pozwala śledzić rozmiar na bieżąco."
+        "Pisz, ile chcesz - przy normalnych notatkach rozmiar nigdy nie jest tematem. Gdy pojedyncza notatka robi się bardzo duża, pod spodem pojawia się mała podpowiedź i narasta w trzech krokach: przy około 50 000 słów zauważa, że notatka robi się długa i może zwalniać na słabszych urządzeniach; przy około 75 000 słów robi się bursztynowa, co znaczy, że edycja może zacząć przycinać; a od około 86 000 słów pokazuje, jaką część limitu synchronizacji 1 MB zajmuje notatka, i proponuje **Podziel notatkę**. To wskazówki, a nie twarde bariery.",
+        "Ten limit synchronizacji to jedyny prawdziwy sufit. Pojedyncza notatka może pomieścić około 1 MB tekstu po zaszyfrowaniu - z grubsza 120 000 słów typowego angielskiego, a mniej przy piśmie innym niż łacińskie albo przy dużej ilości formatowania. Notatka powyżej tego działa dalej i pozostaje bezpieczna na urządzeniu, na którym ją napisano, ale ta jedna notatka nie zsynchronizuje się z pozostałymi urządzeniami. Jedna przerośnięta notatka nigdy nie blokuje reszty.",
+        "**Podziel notatkę** tnie ją przy najbliższym nagłówku nad kursorem albo w miejscu kursora. Reszta staje się nową notatką w tym samym folderze z tymi samymi tagami, pierwsza część kończy się linkiem „Ciąg dalszy w” do niej, a Cofnij przywraca obie. Licznik słów pod każdą notatką pokazuje rozmiar na bieżąco."
       ]
     },
     "shutdown": {
       "q": "Co stanie się z moimi notatkami, jeśli PrivacyNotes zniknie?",
       "a": [
-        "Zostają z Tobą. Twoje notatki, zadania, wpisy w dzienniku i wpisy sejfu żyją na Twoim urządzeniu, bo aplikacja jest local-first, a [eksport do Markdown, JSON albo HTML działa offline](/pl/help/export). Obraz albo plik zostaje na urządzeniu, gdy tylko go na nim dodasz albo otworzysz, a taki, którego to urządzenie nigdy nie otworzyło, jest pobierany przy otwarciu, więc [rób pełną kopię zapasową](/pl/help/backup-strategy): pobiera ona każdy obraz i plik, którego brakuje na tym urządzeniu, i mówi Ci, jeśli któregoś nie da się pobrać.",
+        "Zostają z Tobą. Twoje notatki, zadania, wpisy w dzienniku i wpisy sejfu żyją na Twoim urządzeniu, bo aplikacja jest local-first, a [eksport do Markdown, JSON albo HTML działa offline](/pl/help/export). Obraz albo plik zostaje na urządzeniu, gdy tylko go na nim dodasz albo otworzysz, a taki, którego to urządzenie nigdy nie otworzyło, jest pobierany przy otwarciu, więc [rób pełną kopię zapasową](/pl/help/backup-strategy): pobiera ona każdy obraz i plik, którego brakuje na tym urządzeniu, i mówi Ci, jeśli któregoś nie da się pobrać. Urządzenia, które już zostały aktywowane, zachowują też swoje lokalne funkcje Pro [offline](/pl/help/pro-offline), choć aktywacja Pro na nowej instalacji albo odzyskanie logowania w trybie z przechowywaniem klucza przez nas wymaga naszych serwerów.",
         "Kod szyfrowania też jest [open source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), więc format pozostaje niezależnie czytelny nawet w świecie, w którym nasze serwery znikają z dnia na dzień."
       ]
     },
     "free-vs-pro": {
       "q": "Co jest darmowe, a co jest w Pro?",
       "a": [
-        "Darmowy plan to pełny produkt, a nie zajawka: notatki, zadania, dziennik i sejf, wszystko szyfrowane na Twoim urządzeniu, praca offline, import i eksport - [na maksymalnie 2 urządzeniach](/pl/help/device-limit) z 50 MB pamięci synchronizacji.",
-        "[Pro to jednorazowy zakup](/pl/help/one-time-pricing), który dokłada nieograniczoną liczbę urządzeń, [1 GB pamięci synchronizacji (rozszerzalnej)](/pl/help/storage-addons), [historię wersji notatki](/pl/help/note-history), [większe załączniki](/pl/help/attachment-limits), [blokowanie notatek i ochronę PIN-em](/pl/help/locked-vs-protected), [zaawansowane śledzenie samopoczucia](/pl/help/statistics), [tryb Zen](/pl/help/zen-mode) i [wszystkie motywy kolorystyczne](/pl/help/appearance)."
+        "Darmowy plan to cała aplikacja bez limitu czasu: notatki, zadania, dziennik, kalendarz, kontakty, zakładki, pliki i Sejf, zaszyfrowane na Twoim urządzeniu, z pracą offline, importem i eksportem, na [2 urządzeniach](/pl/help/device-limit) z 50 MB pamięci synchronizacji; [Pro, jedna płatność na całe życie](/pl/help/pro-price), dokłada nieograniczoną liczbę urządzeń, [1 GB pamięci, którą można rozszerzyć](/pl/help/storage-addons), [większe pliki](/pl/help/attachment-limits) i więcej synchronizowanych elementów.",
+        "Konta darmowe mają tagi, przeglądanie folderów oraz motywy domyślne i świąteczne; Pro dodaje tworzenie [folderów](/pl/help/folders) i [przestrzeni](/pl/help/spaces), ikony i kolory folderów i tagów, [notatki tylko do odczytu i chronione PIN-em](/pl/help/locked-vs-protected), [historię notatki](/pl/help/note-history), [każdy inny motyw kolorystyczny](/pl/help/appearance) i [własne](/pl/help/custom-themes), [tryb zen](/pl/help/zen-mode) oraz układanie paska narzędzi.",
+        "Zadania, kalendarz, tabele, tablice i trackery są darmowe; Pro dodaje [przypomnienia](/pl/help/reminders), menu formuł tabel, zamianę tekstu w notatce, [edycję PDF](/pl/help/edit-pdf), więcej [kolumn tablicy](/pl/help/kanban) i [szablonów](/pl/help/templates), [własne trackery](/pl/help/custom-trackers) z [pełnymi statystykami](/pl/help/statistics), [własną pamięć](/pl/help/own-storage), [wiersz poleceń](/pl/help/command-line), więcej rozszerzeń przeglądarki, kilka [widżetów Pulpitu](/pl/help/home-widgets), dodatki do Sejfu, takie jak [sprawdzanie wycieków](/pl/help/leak-check), oraz każdą wtyczkę poza darmową Mową na tekst."
+      ]
+    },
+    "pro-price": {
+      "q": "Ile kosztuje PrivacyNotes Pro?",
+      "a": [
+        "Pro to jedna płatność na całe życie, a nie subskrypcja: nigdy się nie odnawia i nigdy nie wygasa. Aktualna cena zawsze jest w [sekcji z cennikiem na naszej stronie](https://privacynotes.app/#price) oraz w oknie Przejdź na Pro w aplikacji, które otwiera się z Ustawienia > Konto > „Przejdź na Pro”. Wersje z App Store i Google Play pokazują cenę własnego sklepu.",
+        "Plan darmowy nie ma limitu czasu, a jedna płatność za Pro obejmuje Twoje konto na każdym urządzeniu i platformie: nieograniczoną liczbę urządzeń, 1 GB pamięci synchronizacji, foldery, przestrzenie, notatki tylko do odczytu i chronione PIN-em, historię notatki, każdy motyw kolorystyczny, tryb zen i więcej ([co jest darmowe, a co w Pro](/pl/help/free-vs-pro)). Dodatkowa pamięć to jedyna opcjonalna opłata roczna ([dodatki pamięci](/pl/help/storage-addons)).",
+        "Poza sklepami z aplikacjami płacisz kartą, PayPal, Apple Pay lub Google Pay albo [kryptowalutą](/pl/help/pay-with-crypto); wersje sklepowe rozliczają się przez Apple lub Google ([zakupy w sklepach](/pl/help/store-purchases)). Płatność kartą ma [30-dniowy zwrot pieniędzy](/pl/help/refunds), a płatność kryptowalutą jest ostateczna."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Czy mogę dostać zniżkę, kupon albo ofertę na Black Friday na Pro?",
       "a": [
-        "Nie. Pro ma uczciwą cenę dla wszystkich i płacisz ją raz: [Pro to zakup na całe życie](/pl/help/one-time-pricing), a nie subskrypcja. Pomijamy Black Friday, Święto Dziękczynienia i każdą inną świąteczną wyprzedaż, nie rozdajemy kodów rabatowych ani kuponów, więc nie ma lepszego dnia, na który warto czekać.",
+        "Nie. [Pro ma uczciwą cenę](/pl/help/pro-price) dla wszystkich i płacisz ją raz: [Pro to zakup na całe życie](/pl/help/one-time-pricing), a nie subskrypcja. Pomijamy Black Friday, Święto Dziękczynienia i każdą inną świąteczną wyprzedaż, nie rozdajemy kodów rabatowych ani kuponów, więc nie ma lepszego dnia, na który warto czekać.",
         "Proszę, nie pisz do nas e-maili ani nie pytaj na Reddit, X czy gdziekolwiek indziej o zniżkę: odpowiedź to zawsze ta strona, a czas, który zajmują takie prośby, odbiera się czasowi, który poświęcamy aplikacji. [Plan darmowy](/pl/help/free-vs-pro) nie ma limitu czasu, więc możesz najpierw używać na nim całej aplikacji i kupić Pro w dniu, w którym będziesz go chcieć. Płatność kartą kredytową lub debetową albo przez sklep z aplikacjami daje [30-dniowy zwrot pieniędzy](/pl/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Tak. Pro jest przypisane do Twojego konta, [nie do urządzenia, platformy czy sklepu](/pl/help/store-purchases). Kup je raz, zaloguj się tą samą frazą (albo tym samym kontem Google, Apple czy GitHub) gdziekolwiek, a Pro będzie tam aktywne.",
         "Dotyczy to też platform, które jeszcze nie istnieją: gdy pojawi się nowa aplikacja, Twoje obecne Pro pojedzie z Tobą bez dodatkowych kosztów."
+      ]
+    },
+    "pro-offline": {
+      "q": "Czy funkcje Pro działają offline bez sprawdzania online?",
+      "a": [
+        "Tak. Gdy Pro zostanie aktywowane na urządzeniu, twój status Pro jest zapisany lokalnie, bez daty wygaśnięcia i bez okresowego sprawdzania online. Lokalne funkcje Pro - foldery, motywy, tryb Zen, notatki zablokowane i chronione PIN-em, własne trackery, przypomnienia w kalendarzu, formuły w tabelach, szablony, znajdź i zamień oraz edycja PDF - działają offline i po restartach, dopóki urządzenie pozostaje zalogowane z co najmniej jedną lokalną notatką.",
+        "Funkcje zależne od naszych serwerów - [historia wersji notatek](/pl/help/note-history) w chmurze, [pamięć w chmurze](/pl/help/storage-addons) oraz parowanie dodatkowych przeglądarek lub wiersza poleceń - wymagają połączenia. Opcjonalne wtyczki AI na urządzeniu potrzebują połączenia jednorazowo, żeby pobrać pliki modelu, a potem działają offline.",
+        "Połączenie z internetem jest potrzebne tylko raz na urządzenie, żeby się zalogować i aktywować Pro (albo ponownie po wylogowaniu, reinstalacji lub na nowym urządzeniu). Gdy jesteś online, aplikacja w tle sprawdza status konta pod kątem zmian planu i zwrotów; brak połączenia lub brak dostępu do naszych serwerów nigdy nie odbiera Pro."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Poprosiłam o funkcję albo zgłosiłam błąd. Jak długo trzeba czekać?",
       "a": [
-        "Często kilka dni. Drobne prośby i zgłoszenia błędów zwykle trafiają do następnego wydania, a wydania wychodzą niemal co tydzień, a nie kilka razy w roku. [Changelog](/changelog) jest na to dowodem: każdy wpis ma datę, jest napisany prostym językiem i mówi, co się zmieniło. Przeczytaj miesiąc wstecz, a będziesz dokładnie wiedzieć, czego się po nas spodziewać, zanim powierzysz aplikacji cokolwiek.",
-        "To tempo bierze się z tego, jak podzielona jest praca. Rdzeń szyfrowania, protokół synchronizacji i logowanie napisali ludzie, po godzinach pracy, na długo zanim aplikacja miała nazwę. Kiedy ten fundament był solidny, wiosną 2026, zaczęliśmy używać narzędzi AI do kodowania według stałego protokołu ([jak ich używamy](/pl/help/vibe-coded)): najpierw do [tłumaczeń](/pl/help/translation-quality), potem do artykułów pomocy, potem do funkcji interfejsu i poprawek niekrytycznych błędów, gdzie dobrze radzą sobie z namierzaniem rzadkich przypadków brzegowych, które inaczej zajęłyby tygodnie, i z pisaniem skryptów testowych, które pomagają kilku programistom przestrzegać wspólnego standardu. Dlatego warto realizować nawet prośbę jednej osoby, zamiast odkładać ją, aż przyjdzie jej kolej na liście.",
+        "Często kilka dni. Drobne prośby i [zgłoszenia błędów](/pl/help/contact-support) zwykle trafiają do następnego wydania, a wydania wychodzą niemal co tydzień, a nie kilka razy w roku. [Changelog](/changelog) jest na to dowodem: każdy wpis ma datę, jest napisany prostym językiem i mówi, co się zmieniło. Przeczytaj miesiąc wstecz, a będziesz dokładnie wiedzieć, czego się po nas spodziewać, zanim powierzysz aplikacji cokolwiek.",
+        "To tempo bierze się z tego, jak podzielona jest praca. Rdzeń szyfrowania, protokół synchronizacji i logowanie napisali ludzie, po godzinach pracy, na długo zanim aplikacja miała nazwę. Kiedy ten fundament był solidny, wiosną 2026, zaczęliśmy używać narzędzi AI do kodowania według stałego protokołu ([jak ich używamy](/pl/help/how-we-build)): najpierw do [tłumaczeń](/pl/help/translation-quality), potem do artykułów pomocy, potem do funkcji interfejsu i poprawek niekrytycznych błędów, gdzie dobrze radzą sobie z namierzaniem rzadkich przypadków brzegowych, które inaczej zajęłyby tygodnie, i z pisaniem skryptów testowych, które pomagają kilku programistom przestrzegać wspólnego standardu. Dlatego warto realizować nawet prośbę jednej osoby, zamiast odkładać ją, aż przyjdzie jej kolej na liście.",
         "Człowiek czyta i zatwierdza każdą linijkę, zanim trafi do wydania, a zmiany w szyfrowaniu, synchronizacji i logowaniu przechodzą najsurowszy przegląd. Ten kod jest [jawny](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), żeby można było go przeczytać, zamiast nam wierzyć. Więcej o zespole i o tym, jak pracujemy, na naszej [stronie o nas](https://lifetimelabs.dev/about).",
-        "Sama aplikacja nigdy nie przekazuje twoich notatek żadnemu AI, a jedyna jej funkcja AI działa tylko na twoim urządzeniu, jeśli ją włączysz ([szczegóły](/pl/help/no-ai)). Ta obietnica stoi osobno i się nie zmienia."
+        "Sama aplikacja nigdy nie przekazuje twoich notatek żadnemu AI, a jej opcjonalne wtyczki AI działają tylko na twoim urządzeniu, jeśli je włączysz ([szczegóły](/pl/help/no-ai)). Ta obietnica stoi osobno i się nie zmienia."
       ]
     },
     "android-updates": {
       "q": "Czy aplikacja na Androida będzie się sama aktualizować?",
       "a": [
-        "Zainstaluj ją przez [Obtainium](/pl/help/obtainium) i wtedy tak: czyta ono nasze wydania i proponuje każdą nową wersję, gdy tylko się pojawi, i właśnie dlatego polecamy tę drogę na Androidzie. [Plik APK pobrany prosto z naszej strony](/pl/help/play-vs-apk) aktualizuje się na Twoje skinienie, bo Android aktualizuje automatycznie tylko aplikacje pochodzące ze sklepu.",
-        "Zamiast tego mówi Ci o tym sam plik APK ze strony. Aplikacja sprawdza, czy istnieje nowsza wersja, i pokazuje komunikat „Dostępna aktualizacja” z przyciskiem „Pobierz”. Dotknij Pobierz, a potem otwórz pobrany plik, żeby zainstalować go na starej wersji, notatki i ustawienia zostają nietknięte. Sprawdzenie pyta tylko, czy istnieje nowsza wersja, nigdy nie dotyka Twoich notatek, które przez cały czas pozostają zaszyfrowane."
+        "Tak, jeśli pochodzi z Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) lub [Obtainium](/pl/help/obtainium): każde z nich utrzymuje ją w aktualnej wersji, gdy wychodzą nowe. Zapstore to droga, którą polecamy, bo przed każdą instalacją sprawdza nasz podpis. [Plik APK pobrany prosto z naszej strony](/pl/help/play-vs-apk) aktualizuje się na Twoje skinienie.",
+        "Zamiast tego mówi Ci o tym sam plik APK ze strony. Aplikacja sprawdza, czy istnieje nowsza wersja, i pokazuje komunikat „Dostępna aktualizacja” z przyciskiem „Pobierz”. Dotknij Pobierz, a potem otwórz pobrany plik, żeby zainstalować go na starej wersji, a notatki i ustawienia zostają nietknięte. Sprawdzenie pyta tylko, czy istnieje nowsza wersja, i nigdy nie dotyka Twoich notatek, które przez cały czas pozostają zaszyfrowane."
       ]
     },
     "obtainium": {
       "q": "Jak zainstalować aplikację na Androida przez Obtainium?",
       "a": [
-        "Obtainium to darmowa aplikacja open source na Androida, która instaluje inne aplikacje prosto z ich stron z wydaniami. Od teraz to nasz zalecany sposób instalowania PrivacyNotes na Androidzie, bo to jedyna droga, która sama utrzymuje aplikację w aktualnej wersji. Masz ją już? Stuknij odznakę, a doda PrivacyNotes za Ciebie.",
+        "Obtainium to darmowa aplikacja open source na Androida, która instaluje inne aplikacje prosto z ich stron z wydaniami i utrzymuje je w aktualnej wersji. Masz ją już? Stuknij odznakę, a doda PrivacyNotes za Ciebie.",
         "[![Pobierz w Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Jeszcze jej nie masz? Zainstaluj najpierw [Obtainium](https://obtainium.imranr.dev/), dodaj aplikację i wklej to:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium czyta nasze wydania, wybiera plik APK i instaluje każdą nową wersję, gdy tylko się pojawi. Konto Google nie jest potrzebne na żadnym etapie.",
-        "Obtainium nie jest naszą aplikacją, a Android nadal prosi o potwierdzenie każdej instalacji, więc aktualizacja przychodzi jako powiadomienie i jedno dotknięcie, a nie po cichu. Plik APK to ta sama kompilacja co na naszej stronie pobierania, [podpisana tym samym kluczem](/pl/help/verify-download), więc jeśli masz już aplikację zainstalowaną ręcznie, Obtainium przejmuje tę instalację: nic nie odinstalowujesz i nie logujesz się ponownie. Bez niego aplikacja może tylko [powiadomić Cię w środku](/pl/help/android-updates), że nowa wersja jest gotowa."
+        "Obtainium nie jest naszą aplikacją, a Android nadal prosi o potwierdzenie każdej instalacji, więc aktualizacja przychodzi jako powiadomienie i jedno dotknięcie, a nie po cichu. Plik APK to ta sama kompilacja, którą serwują nasza strona pobierania i Zapstore, [podpisana tym samym kluczem](/pl/help/verify-download), więc Obtainium przejmuje aplikację zainstalowaną ręcznie: nic nie odinstalowujesz i nie logujesz się ponownie. Bez Obtainium lub [Zapstore](/pl/help/play-vs-apk) plik APK może tylko [powiadomić Cię w aplikacji](/pl/help/android-updates), że nowa wersja jest gotowa."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Każde z nich możesz poprawić. Jeśli jakieś zdanie brzmi krzywo w twoim języku, [zgłoś tłumaczenie](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): swój język, ekran, na którym się pojawia, i to, co powinno tam być. Poprawki wychodzą w kolejnej wersji."
       ]
     },
+    "contact-support": {
+      "q": "Jak zgłosić błąd lub skontaktować się ze wsparciem PrivacyNotes?",
+      "a": [
+        "Otwórz Pomoc, znak zapytania na dole paska bocznego, i wybierz Opinie. „Zgłoś błąd” otwiera zgłoszenie błędu na GitHubie z już wpisaną wersją aplikacji, a wiersz GitHub przyjmuje prośby o funkcje i poprawki tłumaczeń. Pytania zadawaj na [Reddit](https://www.reddit.com/r/PrivacyNotes/). [Lukę w zabezpieczeniach](/pl/help/report-vulnerability) zgłaszasz na prywatny kontakt, nigdy w publicznym zgłoszeniu.",
+        "Gdy synchronizacja lub logowanie nie działa jak trzeba, dodaj raport dla wsparcia: otwórz Ustawienia > ID & Sync i naciśnij „Raport dla wsparcia” pod ID konta. Kopiuje krótki tekst ze skróconym ID konta, Twoim urządzeniem i wersją aplikacji, tym, co czeka na przesłanie, oraz ostatnimi zdarzeniami synchronizacji i logowania. Nie zawiera tytułów notatek, tekstu ani nazw plików, więc można go bezpiecznie wkleić do publicznego zgłoszenia. Drobne poprawki [zwykle trafiają do następnego wydania](/pl/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Jaką składnię Markdown rozumie edytor?",
       "a": [
         "Standardowy Markdown formatuje się na żywo, gdy piszesz: nagłówki, pogrubienie i kursywa, przekreślenie i podświetlenie, listy punktowane i numerowane, [listy zadań](/pl/help/tasks) (Tab i Shift+Tab zagnieżdżają każdą listę, także listy zadań), cytaty, separatory, kod w tekście i bloki kodu z podświetlaniem składni, wzory matematyczne w tekście i w bloku (KaTeX) oraz [linki do notatek](/pl/help/note-links) z autouzupełnianiem.",
-        "[Pasek formatowania](/pl/help/format-bar) i jego menu Wstaw dodają resztę: [tabele](/pl/help/table-formulas), ramki informacyjne, które można zwijać, podkreślenie, indeks górny i dolny, wyrównanie tekstu, kolory tekstu i podświetlenia, czcionki, linki, obrazy i załączniki plików. Wszystko zapisuje się z powrotem jako Markdown: „Pokaż markdown” pod każdą notatką odsłania surowe źródło, a [eksporty to czyste pliki .md](/pl/help/export), więc nic, co napiszesz, nie zostaje zamknięte w zastrzeżonym formacie."
+        "[Pasek formatowania](/pl/help/format-bar) i jego menu Wstaw dodają resztę: [tabele](/pl/help/table-formulas), ramki, które można zwijać, podkreślenie, indeks górny i dolny, wyrównanie tekstu, kolory tekstu i podświetlenia, czcionki, linki, [obrazy](/pl/help/image-toolbar) i załączniki plików. Wszystko zapisuje się z powrotem jako Markdown: „Pokaż markdown” pod każdą notatką odsłania surowe źródło, a [eksporty to czyste pliki .md](/pl/help/export), więc nic, co napiszesz, nie zostaje zamknięte w zastrzeżonym formacie."
       ]
     },
     "slash-commands": {
       "q": "Czy mogę używać poleceń po ukośniku /, aby wstawiać bloki?",
       "a": [
-        "Tak. Wpisz `/` na początku wiersza albo po spacji, aby otworzyć menu bloków, a potem wpisz słowo, na przykład `/tabela`, `/h2`, `/kanban` albo `/warn`, i naciśnij Enter. Twoje ostatnie wybory zostają na górze; możesz też wpisać [naturalną datę](/pl/help/ninja-dates), taką jak `/piątek` albo `/jutro`, `/remind` wewnątrz zadania, aby dodać [przypomnienie](/pl/help/reminders), albo `/formula` w komórce tabeli dla [formuł w tabelach](/pl/help/table-formulas). Menu po ukośniku jest darmowe; bloki wymagające Pro mają odznakę Pro.",
+        "Tak. Wpisz `/` na początku wiersza albo po spacji, aby otworzyć menu bloków, a potem wpisz słowo, na przykład `/tabela`, `/h2`, `/kanban` albo `/warn`, i naciśnij Enter. Twoje ostatnie wybory zostają na górze; możesz też wpisać [naturalną datę](/pl/help/ninja-dates), taką jak `/piątek`, nazwę [szablonu](/pl/help/templates), `/remind` wewnątrz zadania, aby dodać [przypomnienie](/pl/help/reminders), albo `/formula` w komórce tabeli dla [formuł tabel](/pl/help/table-formulas). Menu po ukośniku jest darmowe; bloki wymagające Pro mają odznakę Pro.",
         "Menu działa równolegle z [Markdownem na żywo](/pl/help/markdown-syntax) i pozostaje dostępne, gdy ukryjesz przyciski na [pasku formatowania](/pl/help/format-bar) albo piszesz w [trybie Zen](/pl/help/zen-mode). Jeśli nic w menu nie pasuje do tego, co wpisano, naciśnij Enter, aby przekazać wyszukiwanie prosto do [Ninja](/pl/help/ninja). Wpisanie `/` w adresie strony, dacie, ułamku, bloku kodu albo wklejonym tekście pozostaje zwykłym tekstem i nigdy nie otwiera menu; naciśnij Escape albo spację zaraz po `/`, aby je zamknąć."
+      ]
+    },
+    "templates": {
+      "q": "Jak zrobić szablon, którego użyję do nowych notatek?",
+      "a": [
+        "Napisz notatkę tak, jak powinna zaczynać się każda nowa, a potem wybierz **Zapisz jako szablon** w jej menu „...”. Aby go użyć, wybierz **Szablon** w menu Nowa i wskaż go albo wpisz / i nazwę szablonu w notatce, aby wstawić go w miejscu kursora. Konta darmowe mają 3 szablony, a Pro bez limitu.",
+        "Ustawienia > Szablony wymieniają Twoje szablony, ze startowymi propozycjami, gdy nie masz żadnego, a **Nowy szablon** tworzy go od zera. Otwórz szablon, aby wybrać, co **Tworzy**: notatkę, zadanie, wpis w dzienniku lub wydarzenie. Przełącznik obok czyni szablon domyślnym dla tego typu, więc każdy nowy element zaczyna się od niego, a **Token** wstawia wypełniacze, takie jak dzisiejsza data, albo pytanie zadawane za każdym razem, gdy go użyjesz."
       ]
     },
     "tasks": {
       "q": "Jak działają zadania?",
       "a": [
         "Każda linia, którą zapiszesz jako - [ ] w dowolnej notatce, staje się zadaniem, a widok Zadania na pasku bocznym zbiera je wszystkie w jednym miejscu. Odhaczenie zadania tam aktualizuje notatkę, w której ono żyje, a otwarcie zadania przeskakuje do tej notatki. Nie ma osobnej bazy zadań do utrzymywania: zadania to po prostu linie w Twoich notatkach, zaszyfrowane jak wszystko inne.",
-        "Pojedyncze pola wyboru mogą mieć priorytet (`P1` Wysoki, `P2` Średni, `P3` Niski) oraz [przypomnienie lub powtarzanie](/pl/help/reminders). Najedź na dowolne pole wyboru, aby kliknąć ikonę flagi lub dzwonka, użyj `/priority` albo `/remind`, albo wpisz `p1 `, `!high ` lub `!1 ` prosto w wierszu z polem wyboru. Priorytet mogą mieć też całe listy zadań - z ich menu „...” albo przez [Ninja](/pl/help/ninja-quick-add), a widok Zadania pozwala filtrować według priorytetu, gdy masz zadania z priorytetem.",
-        "Pole szybkiego dodawania na górze widoku Zadania (oraz w widżecie Otwarte zadania na pulpicie) dopisuje do notatki o nazwie Quick Tasks (tworzonej dla Ciebie przy pierwszym użyciu) i rozumie zarówno zwykłe słowa, jak i [popularne skróty szybkiego dodawania](/pl/help/ninja-short-syntax), automatycznie zamieniając daty, godziny, powtarzanie i priorytety w znaczniki przypomnień i priorytetów w wierszu. Ten sam widok oferuje układ listy i siatki, przełącznik ukończonych zadań oraz wyszukiwanie zadań, a przycisk + w widoku Wszystkie może od razu utworzyć notatkę z zadaniami. Z dowolnego miejsca wpisz w Ninja `mleko, jajka >> zak`, aby [dodać zadania do listy bez jej otwierania](/pl/help/ninja-add-to-list)."
+        "Najedź na zadanie i kliknij flagę na końcu jego wiersza (Ustaw priorytet), aby wybrać `P1` Wysoki, `P2` Średni lub `P3` Niski, albo kalendarz obok niej (Ustaw datę), aby dodać [termin, powtarzanie lub alert](/pl/help/task-due-dates). Działają też `/priority`, `/remind` oraz wpisanie `p1 `, `!high ` lub `!1 ` w wierszu z polem wyboru. Priorytet mogą mieć też całe listy zadań, z ich menu „...” albo przez [Ninja](/pl/help/ninja-quick-add), a widok Zadania filtruje według priorytetu i daty. Kolumny kart znajdziesz w [tablicach Kanban](/pl/help/kanban).",
+        "Pole szybkiego dodawania na górze widoku Zadania (oraz w widżecie Otwarte zadania na Pulpicie) dopisuje do notatki o nazwie Quick Tasks (tworzonej dla Ciebie przy pierwszym użyciu) i rozumie zarówno zwykłe słowa, jak i [popularne skróty szybkiego dodawania](/pl/help/ninja-short-syntax), zamieniając daty, powtarzanie i priorytety w znaczniki na zadaniu. Ten sam widok oferuje układ listy i siatki, przełącznik ukończonych zadań oraz wyszukiwanie zadań. Z dowolnego miejsca wpisz w Ninja `mleko, jajka >> zak`, aby [dodać zadania do listy bez jej otwierania](/pl/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Jak ustawić termin lub datę rozpoczęcia zadania?",
+      "a": [
+        "Najedź na zadanie i kliknij ikonę kalendarza na końcu jego wiersza (Ustaw datę), która na ekranie dotykowym pozostaje lekko widoczna, albo wpisz `/remind` w zadaniu. Menu Data i przypomnienia oferuje Dzisiaj, Jutro i Następny tydzień jednym dotknięciem, a także Datę rozpoczęcia, Termin wykonania, Alert i Powtarzaj. Przy dacie rozpoczęcia zadanie obejmuje te dni w [kalendarzu](/pl/help/calendar). Data pokazuje się jako znacznik w wierszu: kliknij go, aby zmienić datę albo wybrać Usuń datę.",
+        "Daty i [powtarzanie](/pl/help/repeating-tasks) są darmowe i milczą; godzina alertu, który [dzwoni jako przypomnienie](/pl/help/reminders), jest częścią Pro. Datę możesz też wpisać razem z zadaniem, na przykład `Zadzwonić do dentysty w piątek`, w polu szybkiego dodawania w Zadaniach lub [w Ninja](/pl/help/ninja-add-to-list). Gdy zadania mają daty, Zadania filtrują je według Zaległe, Dzisiaj i Nadchodzące, a Zaległe oferuje Przenieś wszystkie na dziś."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Jak działają zadania powtarzalne lub cykliczne?",
+      "a": [
+        "Kliknij ikonę kalendarza na zadaniu (Ustaw datę) i wybierz Powtarzaj: Codziennie, W dni robocze (od poniedziałku do piątku), Co tydzień, Co miesiąc, Co roku albo Niestandardowe. Gdy odhaczysz powtarzające się zadanie, zostaje na liście jako wykonana kopia, a pojawia się nowa, nieodhaczona kopia z następną datą i nieodhaczonymi podzadaniami. Wykonana kopia zachowuje Twoją historię i nigdy się już nie powtarza.",
+        "W opcji Niestandardowe Według harmonogramu trzyma stałe daty, na przykład każdy poniedziałek, i pomija dni, w których zadania nie zrobiono; Po ukończeniu liczy od dnia, w którym odhaczysz zadanie, dla obowiązku takiego jak podlewanie roślin co 3 dni. Powtarzanie jest darmowe; godzina alertu, która przechodzi na każdą nową kopię, jest częścią Pro. Aby przestać, wybierz Nie powtarza się, a stare kopie wyczyścisz przez [Usuń zaznaczone elementy](/pl/help/checklists)."
       ]
     },
     "journal": {
       "q": "Jak działa dziennik i co mogę śledzić?",
       "a": [
-        "Dzienniki to dedykowany widok na wpisy z datą: jedno dotknięcie tworzy dzisiejszy wpis, a przycisk kalendarza obok [uzupełnia niedawny dzień, który został pominięty](/pl/help/log-missed-day). Wpis to zwykła notatka plus opcjonalne trackery: nastrój w skali 1-10 z 24 tagami emocji, sen, aktywność, [leki](/pl/help/add-medication), energia, skupienie i więcej. [„Skonfiguruj trackery” w dowolnym wpisie włącza i wyłącza te wbudowane](/pl/help/choose-trackers), a Pro dodaje [do 20 własnych trackerów](/pl/help/custom-trackers) (skale, liczby, tak/nie).",
-        "Statystyki (w Ustawieniach albo pod ikoną statystyk w stopce) mają trzy karty. Przegląd podsumowuje dzisiejszy dzień i Twój tydzień; Trackery pokazują na wykresach każdy tracker, który zapisujesz, własne trackery też, w wybranym przez Ciebie zakresie, [pokazują, co wiąże się z lepszym albo gorszym nastrojem](/pl/help/what-moves-mood) tego samego dnia lub dzień później, a dotknięcie trackera otwiera jego własną stronę; Pisanie obejmuje Twoje słowa i notatki. Lek otwiera kalendarz regularności przyjmowania. Eksporty powstają na Twoim urządzeniu: „Pobierz JSON” jest darmowy, a Pro dodaje [„PDF dla lekarza”](/pl/help/doctor-pdf) na wizyty, [gotowy do skopiowania prompt AI](/pl/help/ai-prompt) do dowolnego chatbota, porównania oraz [podsumowanie tygodnia](/pl/help/week-in-review). Dane z trackerów żyją wewnątrz zaszyfrowanego wpisu, więc [serwer nie odczyta z nich niczego](/pl/help/tracker-privacy)."
+        "Dzienniki to dedykowany widok na wpisy z datą: jedno dotknięcie tworzy dzisiejszy wpis, a przycisk kalendarza obok [uzupełnia niedawny dzień, który został pominięty](/pl/help/log-missed-day). Wpis to zwykła notatka plus opcjonalne trackery: nastrój w skali 1-10 z 24 tagami emocji, sen, aktywność, [leki](/pl/help/add-medication), energia, skupienie i więcej. [„Skonfiguruj trackery” w dowolnym wpisie włącza i wyłącza te wbudowane](/pl/help/choose-trackers), a Pro dodaje [do 20 własnych trackerów](/pl/help/custom-trackers) (skale, liczby, tak/nie). Na iPhonie i Androidzie możesz też [synchronizować dzienne wskaźniki z Apple Health lub Health Connect](/pl/help/health-sync).",
+        "Statystyki (w Ustawieniach albo pod ikoną statystyk w stopce) mają trzy karty. Przegląd podsumowuje dzisiejszy dzień i Twój tydzień; Trackery pokazują na wykresach każdy tracker, który zapisujesz, własne trackery też, w wybranym przez Ciebie zakresie, [pokazują, co wiąże się z lepszym albo gorszym nastrojem](/pl/help/what-moves-mood) tego samego dnia lub dzień później, a dotknięcie trackera otwiera jego własną stronę; Pisanie obejmuje Twoje słowa i notatki. Lek otwiera kalendarz regularności przyjmowania. Eksporty powstają na Twoim urządzeniu: „Pobierz JSON” jest darmowy, a Pro dodaje [„PDF dla lekarza”](/pl/help/doctor-pdf) na wizyty, [gotowy do skopiowania prompt AI](/pl/help/ai-prompt) do dowolnego chatbota, porównania oraz [podsumowanie tygodnia](/pl/help/week-in-review). Dane z trackerów żyją wewnątrz zaszyfrowanego wpisu, więc [przy samodzielnym przechowywaniu serwer nie ma niczego, co pozwoliłoby je otworzyć](/pl/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Czy jest rozszerzenie przeglądarki PrivacyNotes?",
       "a": [
-        "Tak, do przeglądarek opartych na Chromium i Firefoksie na komputerze, i jest bezpłatne. Zapisuje stronę, którą czytasz, jako notatkę (jej główny tekst i obrazy) albo jako zakładkę, tworzy nową notatkę napisaną przez ciebie, a do tego może pokazać loginy, karty, klucze SSH i zakładki dla strony, na której jesteś. Skopiuj wartość jednym kliknięciem albo wybierz Wypełnij (lub naciśnij Control+Shift+L na Macu, a Alt+Shift+L na innych systemach), a rozszerzenie wpisze na stronie login dla tej witryny. Nigdy samo nie wypełnia formularzy.",
+        "Tak, w przeglądarkach opartych na Chromium i Firefoksie na komputerze, i jest bezpłatne. Zapisuje stronę, którą czytasz, jako notatkę albo zakładkę, tworzy nową, własną notatkę i pokazuje loginy, karty, tożsamości, klucze SSH i zakładki dla strony, na której jesteś. Wybierz login z menu w polu logowania, skopiuj wartość jednym kliknięciem albo wybierz **Autouzupełnij** (Control+Shift+L na Macu, Alt+Shift+L gdzie indziej). „Autouzupełnianie po wczytaniu strony” w jego ustawieniach wypełnia dane, gdy strona się otwiera; domyślnie jest wyłączone.",
         "Otwórz Ustawienia > Do pobrania > Rozszerzenie przeglądarki, dodaj rozszerzenie ze sklepu swojej przeglądarki, wybierz, co może robić, a potem wybierz Utwórz kod. Skopiuj jednorazowy kod i wklej go w rozszerzeniu. Aby je usunąć, wybierz Usuń obok niego w sekcji Rozszerzenia przeglądarki na tej samej stronie. Rozszerzenie nie zajmuje jednego z twoich miejsc na urządzenie. Konto darmowe łączy jedną przeglądarkę; Pro łączy do 10. [Jak chroni twoje notatki](/pl/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Czy rozszerzenie przeglądarki może czytać moje notatki?",
       "a": [
         "Nie. Rozszerzenie nigdy nie ma klucza, który otwiera twoje notatki. Każde przechwycenie zamyka na klucz, zanim opuści przeglądarkę, a jedna z twoich aplikacji zamienia je w notatkę przy najbliższej synchronizacji.",
-        "Jeśli włączysz loginy, rozszerzenie widzi twoje loginy i zapisane w nich passkey, karty, publiczną połowę kluczy SSH, zakładki oraz nazwy twoich odblokowanych tagów i folderów (nazwy folderów w Pro), nigdy tekstu notatki ani prywatnego klucza SSH. Chroni je PIN lub kod dostępu, który ustawiasz dla rozszerzenia, osobny od tego w aplikacji. Po 10 błędnych próbach w ciągu 30 dni przeglądarka zostaje odłączona, więc kopii twojej przeglądarki nie da się odgadnąć. Loginy blokują się, gdy komputer nie dostał żadnego wejścia z klawiatury ani myszy przez czas, który wybierzesz w rozszerzeniu (15 minut, o ile tego nie zmienisz), najpóźniej po 7 dniach i zawsze po zamknięciu przeglądarki. Szczegóły znajdziesz w naszym [modelu zagrożeń](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Jeśli włączysz loginy, rozszerzenie widzi twoje loginy i passkeye, karty, tożsamości z numerami ubezpieczenia społecznego, paszportu i prawa jazdy, publiczną połowę kluczy SSH, zakładki oraz nazwy twoich odblokowanych tagów i folderów (nazwy folderów w Pro), nigdy tekstu notatki ani prywatnego klucza SSH. Chroni je PIN lub kod dostępu ustawiony dla rozszerzenia, osobny od tego w aplikacji. Po 10 błędnych próbach w ciągu 30 dni przeglądarka zostaje odłączona, więc kopii twojej przeglądarki nie da się odgadnąć. Loginy blokują się, gdy komputer nie dostał żadnego wejścia z klawiatury ani myszy przez wybrany przez ciebie czas (15 minut, o ile tego nie zmienisz), najpóźniej po 7 dniach i zawsze po zamknięciu przeglądarki. Szczegóły znajdziesz w naszym [modelu zagrożeń](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,7 +791,7 @@
     "protect-section": {
       "q": "Czy mogę zablokować PIN-em tylko Sejf albo inną sekcję?",
       "a": [
-        "Tak, i to za darmo. Kliknij Sejf prawym przyciskiem na pasku bocznym albo przytrzymaj go na telefonie i wybierz **Chroń Sejf**. Notatki, Zadania, Rysunki, Pliki, Dzienniki, Kalendarz, Kontakty, Zakładki i Kosz działają tak samo. Jeśli nie masz jeszcze PIN-u, aplikacja najpierw poprosi cię o jego ustawienie. Sekcję otwierasz PIN-em lub [odblokowaniem biometrycznym](/pl/help/biometric-unlock).",
+        "Tak, i to za darmo. Kliknij Sejf prawym przyciskiem na pasku bocznym albo przytrzymaj go na telefonie i wybierz **Chroń Sejf**. Notatki, Zadania, [Płótno](/pl/help/canvas), Pliki, Dzienniki, Kalendarz, Kontakty, Zakładki i Kosz działają tak samo. Jeśli nie masz jeszcze PIN-u, aplikacja najpierw poprosi o jego ustawienie. Sekcję otwierasz PIN-em lub [odblokowaniem biometrycznym](/pl/help/biometric-unlock).",
         "Gdy sekcja jest zablokowana, jej elementy nie pojawiają się też nigdzie indziej: ani w widoku Wszystkie, ani na Pulpicie, ani w wyszukiwaniu, ani w Koszu. Jedno odblokowanie otwiera każdą chronioną sekcję i [każdą chronioną notatkę](/pl/help/locked-vs-protected) na czas ustawiony w Ustawienia > Bezpieczeństwo > Blokada > „Pytaj ponownie o PIN po”. Aby zablokować sekcję wcześniej, kliknij otwartą kłódkę obok jej nazwy albo wybierz **Zablokuj teraz** w jej menu.",
         "[Rozszerzenie przeglądarki](/pl/help/browser-extension-security) ma własne odblokowanie, więc nadal wypełnia twoje loginy. Elementy usunięte z zablokowanej sekcji nadal podlegają [automatycznemu czyszczeniu kosza](/pl/help/trash-auto-delete), a **Opróżnij** w Koszu najpierw prosi o PIN."
       ]
@@ -684,8 +799,15 @@
     "lock-reload": {
       "q": "Dlaczego strona przeładowuje się, gdy PrivacyNotes się blokuje?",
       "a": [
-        "Bo właśnie przez przeładowanie zablokowana aplikacja wypuszcza twoje notatki. Gdy blokada aplikacji jest włączona, blokowanie zapisuje twoją ostatnią zmianę, a potem uruchamia aplikację od nowa za ekranem blokady, więc zablokowana aplikacja nie trzyma już twojej frazy odzyskiwania, jej kluczy ani otwartych notatek. Dzieje się tak, gdy wybierzesz **Zablokuj aplikację**, a także gdy aplikacja blokuje się sama po czasie ustawionym w Ustawienia > Bezpieczeństwo > Blokada > „Zablokuj ponownie po”.",
+        "Bo właśnie przez przeładowanie zablokowana aplikacja wypuszcza twoje notatki. Gdy [blokada aplikacji](/pl/help/app-lock) jest włączona, blokowanie zapisuje twoją ostatnią zmianę, a potem uruchamia aplikację od nowa za ekranem blokady, więc zablokowana aplikacja nie trzyma już twojej frazy odzyskiwania, jej kluczy ani otwartych notatek. Dzieje się tak, gdy wybierzesz **Zablokuj aplikację**, a także gdy aplikacja blokuje się sama po czasie ustawionym w Ustawienia > Bezpieczeństwo > Blokada > „Zablokuj ponownie po”.",
         "Odblokuj jak zwykle za pomocą PIN-u, kodu dostępu lub [odblokowania biometrycznego](/pl/help/biometric-unlock), a otwarta wcześniej notatka wróci. Nic z tego, co zapisano, nie ginie. [Przypomnienia](/pl/help/reminders) nadal dzwonią, gdy aplikacja jest zablokowana, jako „Przypomnienie” i godzina."
+      ]
+    },
+    "duress-pin": {
+      "q": "Czy mogę ustawić PIN alarmowy, który czyści aplikację, gdy ktoś zmusza mnie do jej odblokowania?",
+      "a": [
+        "Tak. PIN alarmowy to drugi PIN, który podajesz zamiast prawdziwego. Wpisany na ekranie blokady lub przy chronionej notatce po cichu Cię wylogowuje i usuwa dane PrivacyNotes z tego urządzenia. Twoje zsynchronizowane notatki zostają na serwerze i wracają, gdy później zalogujesz się frazą odzyskiwania lub swoim loginem. Jest darmowy, a przy kodzie dostępu to alarmowy kod dostępu.",
+        "Najpierw ustaw PIN lub kod dostępu, potem otwórz Ustawienia > Bezpieczeństwo > PIN i wybierz „Skonfiguruj PIN alarmowy”. Należy do urządzenia, na którym go ustawisz, wymaga włączonej synchronizacji, aby notatki mogły wrócić, oraz opcji „Ufaj temu urządzeniu” przy logowaniu. Włącz „Blokuj aplikację” w Ustawienia > Bezpieczeństwo > Blokada, aby [ekran blokady](/pl/help/app-lock) pytał przy każdym otwarciu, i wyłącz odblokowanie biometryczne, bo odcisk palca lub twarz otwierają aplikację bez PIN-u alarmowego."
       ]
     },
     "passkey-unlock": {
@@ -731,8 +853,8 @@
     "lost-device": {
       "q": "Zgubiłem urządzenie. Jak chronić notatki?",
       "a": [
-        "Z dowolnego zalogowanego urządzenia otwórz Ustawienia > Konto > „Zarejestrowane urządzenia” i [usuń to zgubione](/pl/help/remove-device). Przy następnym wejściu tego urządzenia do sieci zostaje ono wylogowane, a jego dane lokalne wymazane, w jakąś minutę od kolejnego użycia. Pozostaje na liście w „Niedawno usunięte” przez 72 godziny, żebyś mógł potwierdzić, że go nie ma.",
-        "Włącz blokadę aplikacji (PIN lub biometria) na wszystkim, co przenośne, i zostaw włączoną systemową blokadę ekranu. Urządzenie czyści się przy następnym połączeniu, więc do tego czasu to te lokalne bramki stoją między zgubionym telefonem a Twoimi notatkami. Prawdziwym kluczem jest fraza: każdy, kto ją ma, może zalogować się ponownie. Jeśli podejrzewasz, że wyciekła sama fraza, zamiast tego trzymaj się [instrukcji przy wycieku frazy](/pl/help/phrase-compromised)."
+        "Z dowolnego zalogowanego urządzenia otwórz Ustawienia > Konto > „Zarejestrowane urządzenia” i [usuń to zgubione](/pl/help/remove-device). Przy następnym połączeniu tego urządzenia z siecią zostaje ono wylogowane, a jego dane lokalne wymazane, w ciągu około minuty od kolejnego użycia. Pozostaje na liście w „Niedawno usunięte” przez 72 godziny, żeby można było potwierdzić, że go nie ma.",
+        "Włącz [blokadę aplikacji](/pl/help/app-lock) (PIN lub biometria) na wszystkim, co przenośne, i zostaw włączoną systemową blokadę ekranu. Urządzenie czyści się przy następnym połączeniu, więc do tego czasu to te lokalne bramki stoją między zgubionym telefonem a Twoimi notatkami. Prawdziwym kluczem jest fraza: każdy, kto ją ma, może zalogować się ponownie, więc jeśli podejrzewasz, że wyciekła sama fraza, zamiast tego trzymaj się [instrukcji przy wycieku frazy](/pl/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -759,9 +881,9 @@
     "backup-strategy": {
       "q": "Jak najlepiej robić kopię zapasową notatek?",
       "a": [
-        "Włącz automatyczne kopie zapasowe w Ustawienia > Kopia zapasowa > Automatyczne. Wybierz folder i częstotliwość, a PrivacyNotes sam zapisze tam świeży plik „Wszystko, zaszyfrowane (.pnbackupz)”: notatki, dzienniki, wpisy sejfu, zadania, obrazy, dźwięk i pliki. Jest bezpłatne, a [tak to działa](/pl/help/automatic-backups).",
+        "Włącz automatyczne kopie zapasowe w Ustawienia > Kopia zapasowa > Automatyczne. Wybierz folder i częstotliwość, a PrivacyNotes sam zapisze tam świeży plik „Wszystko, zaszyfrowane (.pnbackupz)”: notatki, dzienniki, elementy Sejfu, zadania, obrazy, dźwięk i pliki. Jest bezpłatne, a [tak to działa](/pl/help/automatic-backups).",
         "Wybierz folder, który synchronizuje Twój dysk w chmurze albo NAS, a kopia opuści też Twoje urządzenie. Plik jest zaszyfrowany kluczem Twojej frazy, więc [jest bezpieczny w folderze w chmurze](/pl/help/backup-cloud-folder). Aby zrobić jedną kopię ręcznie, użyj Ustawienia > Kopia zapasowa > Ręczne > „Wszystko, zaszyfrowane (.pnbackupz)”.",
-        "Trzymaj też jedną kopię „Wszystko, bez szyfrowania (.zip)”, na wypadek [przejścia na nową frazę](/pl/help/phrase-compromised): można ją przywrócić do dowolnego sejfu, więc przechowuj ją w miejscu, któremu ufasz. [Synchronizacja to nie kopia zapasowa](/pl/help/sync-not-backup), bo kopiuje usunięcie na każde urządzenie."
+        "Kopia zapasowa zrobiona przed [zmianą frazy](/pl/help/phrase-compromised) nadal się przywraca po tej zmianie, bez żadnego dodatkowego kroku. [Synchronizacja to nie kopia zapasowa](/pl/help/sync-not-backup), bo kopiuje usunięcie na każde urządzenie."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Czy ktoś może otworzyć mój plik kopii zapasowej bez mojej frazy odzyskiwania?",
       "a": [
-        "Nie, jeśli jest zaszyfrowany. Plik „Wszystko, zaszyfrowane (.pnbackupz)” albo „Tylko tekst, zaszyfrowane (.pnbackup)” jest zaszyfrowany kluczem Twojej frazy, więc [otwiera się tylko na Twoim koncie](/pl/help/backup-lost-phrase). Kto znajdzie plik, zobaczy jego nazwę, rozmiar i datę, a w środku nic.",
+        "Nie, jeśli jest zaszyfrowany. Plik „Wszystko, zaszyfrowane (.pnbackupz)” albo „Tylko tekst, zaszyfrowane (.pnbackup)” jest zaszyfrowany kluczem Twojej frazy, więc [otwiera się tylko Twoją frazą odzyskiwania](/pl/help/backup-lost-phrase). Kto znajdzie plik, zobaczy jego nazwę, rozmiar i datę, a w środku nic.",
         "Wyjątkiem jest „Wszystko, bez szyfrowania (.zip)” z Ustawienia > Kopia zapasowa > Ręczne: otwiera się na każdym komputerze, bez frazy. Automatyczne kopie zapasowe nigdy nie tworzą tego typu ([dlaczego](/pl/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Jak przywrócić automatyczną kopię zapasową na nowym urządzeniu?",
       "a": [
-        "Zaloguj się na nowym urządzeniu tą samą frazą odzyskiwania albo tym samym loginem Google, Apple lub GitHub i poczekaj, aż stopka pokaże „Zsynchronizowano”. Większość Twoich notatek jest już wtedy z powrotem dzięki synchronizacji.",
-        "Potem otwórz Ustawienia > Kopia zapasowa > Przywracanie, wybierz „Zaszyfrowana kopia zapasowa (.pnbackup, .pnbackupz)” i wskaż najnowszy plik z [folderu kopii zapasowych](/pl/help/automatic-backups). Przywracanie dodaje to, czego brakuje na koncie, i zachowuje to, co już tam jest ([jak działa przywracanie](/pl/help/restore-backup)). Zaszyfrowana kopia zapasowa otwiera się tylko na koncie, które ją utworzyło."
+        "Zaloguj się na nowym urządzeniu tą samą frazą odzyskiwania albo tym samym loginem Google, Apple lub GitHub i poczekaj, aż [stopka pokaże „Zsynchronizowano”](/pl/help/sync-status). Większość Twoich notatek jest już wtedy z powrotem dzięki synchronizacji.",
+        "Potem otwórz Ustawienia > Kopia zapasowa > Przywracanie, wybierz „Zaszyfrowana kopia zapasowa (.pnbackup, .pnbackupz)” i wskaż najnowszy plik z [folderu kopii zapasowych](/pl/help/automatic-backups). Przywracanie dodaje to, czego brakuje na koncie, i zachowuje to, co już tam jest ([jak działa przywracanie](/pl/help/restore-backup)). Kopia z innego konta najpierw prosi o frazę odzyskiwania tego konta."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Zgubiła mi się fraza odzyskiwania. Czy kopie zapasowe nadal mogą mi pomóc?",
       "a": [
         "Nie, jeśli nikt nie może Cię ponownie zalogować. Zaszyfrowana kopia zapasowa otwiera się tylko kluczem Twojej frazy, więc przy samodzielnym przechowywaniu i bez frazy nikt jej nie otworzy, my również. Jeśli przy rejestracji przez Google, Apple lub GitHub wybrano przechowywanie klucza przez nas, zaloguj się tym loginem, a Twoje kopie otworzą się jak dawniej ([zgubiona fraza](/pl/help/lost-phrase)).",
-        "„Wszystko, bez szyfrowania (.zip)” zrobiona ręcznie to jedyny plik, który przywraca się do nowego konta, bo nie potrzebuje frazy. Najlepsze rozwiązanie zajmuje dziesięć sekund: zapisz dziś swoją frazę odzyskiwania na papierze albo w osobnym menedżerze haseł."
+        "„Wszystko, bez szyfrowania (.zip)” zrobione ręcznie to jedyny plik, który przywraca się bez Twojej frazy. Najlepsze rozwiązanie zajmuje dziesięć sekund: zapisz dziś swoją frazę odzyskiwania na papierze albo w osobnym menedżerze haseł."
       ]
     },
     "restore-backup": {
       "q": "Jak przywrócić kopię zapasową?",
       "a": [
-        "Otwórz Ustawienia > Kopia zapasowa > Przywracanie i wybierz format, który masz. „Pełna kopia zapasowa (.zip)” przyjmuje [cały eksport](/pl/help/export): notatki, dzienniki, wpisy sejfu, zadania, obrazy, dźwięk i pliki. „Zaszyfrowana kopia zapasowa (.pnbackup, .pnbackupz)” przyjmuje oba zaszyfrowane eksporty. Twój plik jest czytany i odszyfrowywany na Twoim urządzeniu, a przywracanie jest bezpłatne w każdym planie.",
-        "Przywracanie dopasowuje notatki po identyfikatorze. Notatka, którą już masz, zostaje zaktualizowana tylko wtedy, gdy wersja w kopii jest nowsza, notatka w koszu wraca z niego, notatka, której nie masz, zostaje dodana raz, a ponowne przywrócenie tego samego pliku niczego nie zmienia, chyba że w międzyczasie zmienisz przywróconą notatkę: wtedy starsza wersja wraca obok Twojej zmiany. Plik bez naszych identyfikatorów, z innej aplikacji albo z kopii zrobionej starszą wersją tej aplikacji, za każdym razem dodaje swoje notatki jako nowe. Oba zaszyfrowane formaty otworzysz tylko na koncie, które je stworzyło, bo są zaszyfrowane kluczem jego frazy; .zip wejdzie do dowolnego sejfu ([jaką kopię robić](/pl/help/backup-strategy))."
+        "Otwórz Ustawienia > Kopia zapasowa > Przywracanie i wybierz format, który masz. „Pełna kopia zapasowa (.zip)” przyjmuje [cały eksport](/pl/help/export): notatki, dzienniki, elementy Sejfu, zadania, obrazy, dźwięk i pliki. „Zaszyfrowana kopia zapasowa (.pnbackup, .pnbackupz)” przyjmuje oba zaszyfrowane eksporty. Twój plik jest czytany i odszyfrowywany na Twoim urządzeniu, a przywracanie jest bezpłatne w każdym planie.",
+        "Przywracanie dopasowuje notatki po identyfikatorze. Notatka, którą już masz, zostaje zaktualizowana tylko wtedy, gdy wersja w kopii jest nowsza, notatka w koszu wraca z niego, notatka, której nie masz, zostaje dodana raz, a ponowne przywrócenie tego samego pliku niczego nie zmienia, chyba że w międzyczasie zmienisz przywróconą notatkę: wtedy starsza wersja wraca obok Twojej zmiany. Plik bez naszych identyfikatorów, z innej aplikacji albo z kopii zrobionej starszą wersją tej aplikacji, za każdym razem dodaje swoje notatki jako nowe. Zaszyfrowana kopia z innego konta najpierw prosi o frazę odzyskiwania tego konta, a plik .zip przywraca się do dowolnego sejfu bez frazy ([jaką kopię zrobić](/pl/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,7 +1030,7 @@
     "upload-failed": {
       "q": "Dlaczego przesyłanie pliku się nie powiodło?",
       "a": [
-        "Błąd podaje, który pułap został osiągnięty. Na plik: 5 MB w planie darmowym, 50 MB w Pro, [100 MB z dowolnym dodatkiem pamięci](/pl/help/storage-addons). Łącznie: wszystko, co synchronizujesz, musi zmieścić się w pamięci Twojego konta (50 MB za darmo, 1 GB w Pro, więcej z dodatkami), więc pełny limit blokuje przesłanie, nawet gdy plik jest mały. Akceptowany jest dowolny typ pliku.",
+        "Błąd podaje, który pułap został osiągnięty. Na plik: 5 MB w planie darmowym, a w Pro do 5 GB w aplikacjach na komputer i telefon albo 2 GB w przeglądarce (100 MB we własnej pamięci WebDAV). Łącznie: wszystko, co synchronizujesz, musi zmieścić się w pamięci Twojego konta (50 MB za darmo, 1 GB w Pro, [więcej z dodatkami](/pl/help/storage-addons)), więc pełny limit blokuje przesłanie, nawet gdy plik jest mały. Akceptowany jest dowolny typ pliku.",
         "Sprawdź pasek pamięci w widoku Pliki albo w Ustawienia > Pamięć, a potem wybierz najtańsze rozwiązanie: [zwolnij miejsce](/pl/help/storage-usage), przejdź na wyższy plan albo zmniejsz plik (zdjęcia z telefonu to często oryginały po kilka MB; [skompresowany JPEG](/pl/help/image-quality) waży ułamek tego). Przesyłanie, które nie udało się z braku połączenia, nie przepada: plik zostaje na tym urządzeniu i sam trafi na serwer, gdy wrócisz online, a do tego czasu Ustawienia > ID & Sync liczą go jako oczekujący."
       ]
     },
@@ -916,7 +1038,7 @@
       "q": "Dlaczego notatki zniknęły z mojego kosza?",
       "a": [
         "[Kosz to nie archiwum](/pl/help/archive): domyślnie wszystko, co w nim jest, zostaje trwale usunięte po 30 dniach. Przełącznik siedzi w samym widoku Kosz, podpisany „Automatycznie usuwaj po 30 dniach” - wyłącz go tam, jeśli chcesz trzymać kosz w nieskończoność, a ustawienie zsynchronizuje się na wszystkie Twoje urządzenia. Czyszczenie działa na Twoim urządzeniu przy otwarciu aplikacji, bo serwer nie widzi, które zaszyfrowane notatki są w koszu.",
-        "Trwale usunięte znaczy przepadłe: nie przywróci tego żadne urządzenie ani nikt po naszej stronie, [tylko wcześniej zrobiona kopia zapasowa](/pl/help/backup-strategy). Jeśli traktujesz kosz jak stertę „może kiedyś”, wyłącz automatyczne usuwanie albo przywróć notatki przed 30. dniem. Do tego czasu notatki w koszu wciąż liczą się do [Twojej pamięci](/pl/help/storage-usage) - „Opróżnij” w tym samym widoku od razu zwalnia to miejsce."
+        "Trwale usunięte znaczy przepadłe: nie przywróci tego żadne urządzenie ani nikt po naszej stronie, [tylko wcześniej zrobiona kopia zapasowa](/pl/help/backup-strategy). Jeśli traktujesz kosz jak stertę „może kiedyś”, wyłącz automatyczne usuwanie albo [przywróć notatki](/pl/help/restore-from-trash) przed 30. dniem. Do tego czasu notatki w koszu wciąż liczą się do [Twojej pamięci](/pl/help/storage-usage) - „Opróżnij” w tym samym widoku od razu zwalnia to miejsce."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Jak całkowicie odejść z PrivacyNotes?",
       "a": [
-        "[Najpierw eksport](/pl/help/export), potem usunięcie - jedno i drugie samoobsługowe. Dwie strony obejmują każdą drogę wyjścia. Ustawienia > Kopia zapasowa > Ręczne ma „Wszystko, bez szyfrowania (.zip)” na kompletną kopię. Ustawienia > Przenoszenie > Eksport ma „Tylko notatki (.zip)” w Markdownie oraz archiwum HTML do Twojej następnej aplikacji na notatki i „Elementy sejfu (.json)” w formacie zgodnym z Bitwarden do Twojego następnego menedżera haseł. Eksporty powstają na Twoim urządzeniu.",
+        "[Najpierw eksport](/pl/help/export), potem usunięcie - jedno i drugie samoobsługowe. Dwie strony obejmują każdą drogę wyjścia. Ustawienia > Kopia zapasowa > Ręczne ma „Wszystko, bez szyfrowania (.zip)” na kompletną kopię. Ustawienia > Przenoszenie > Eksport ma „Tylko notatki (.zip)” w Markdownie oraz archiwum HTML do Twojej następnej aplikacji na notatki i „Elementy sejfu (.json)” w formacie Bitwarden lub Credential Exchange do Twojego następnego menedżera haseł. Eksporty powstają na Twoim urządzeniu.",
         "Potem Ustawienia > Konto > „Usuń konto i dane...”: wpisz DELETE, a Twoje zsynchronizowane notatki, pliki, urządzenia, ustawienia i samo konto zostają trwale usunięte. Zostają rekordy subskrypcji pamięci i minimalny identyfikator bezpieczeństwa, a kopie zapasowe zrobione przed usunięciem wygasają po siedmiu dniach, zaszyfrowane kopie plików po maksymalnie 30 dniach ([szczegóły](/pl/help/delete-account)). [Aktywny dodatek pamięci trzeba najpierw anulować](/pl/help/manage-storage-addon) w Ustawienia > Pamięć. Żadnych mrocznych wzorców i żadnych e-maili z prośbą o powrót - Twoje dane są Twoje, także przy wyjściu."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, plik APK czy Google Play: co pobrać na Androida?",
+      "q": "Google Play, Zapstore, Obtainium czy plik APK: co pobrać na Androida?",
       "a": [
-        "Wybierz Google Play, jeśli chcesz zwykłej drogi: instaluje i aktualizuje aplikację jak każdą inną, a zakupy w aplikacji rozlicza Google. Wybierz [Obtainium](/pl/help/obtainium), jeśli chcesz, żeby aplikacja sama się aktualizowała bez konta Google, albo [plik APK](/pl/help/android-updates), jeśli wolisz nie trzymać do tego drugiej aplikacji. Obtainium i plik APK dają Ci ten sam plik podpisany tym samym kluczem, więc między tymi dwoma możesz przechodzić w dowolnym momencie: Obtainium przejmuje plik APK zainstalowany wcześniej ręcznie, a plik APK ze strony instaluje się na wersji z Obtainium. Wersja z Google Play jest podpisana innym kluczem, więc przejście między Google Play a którąkolwiek z dwóch pozostałych wymaga najpierw odinstalowania.",
+        "Polecamy [Zapstore](https://zapstore.dev/apps/app.privacynotes): utrzymuje aplikację w aktualnej wersji bez konta Google i sprawdza nasz podpis przed każdą instalacją. Wybierz Google Play, jeśli chcesz zwykłej drogi, w której zakupy w aplikacji rozlicza Google. [Obtainium](/pl/help/obtainium) też utrzymuje aplikację w aktualnej wersji bez Google, a [plik APK](/pl/help/android-updates) pasuje Ci, jeśli wolisz nie trzymać do tego drugiej aplikacji. Zapstore, Obtainium i plik APK dają Ci ten sam plik podpisany tym samym kluczem, więc między tymi trzema możesz przechodzić w dowolnym momencie. Wersja z Google Play jest podpisana innym kluczem, więc przejście między Google Play a którąkolwiek z pozostałych trzech wymaga najpierw odinstalowania.",
         "Później bez trudu zmienisz zdanie. Przed każdym przejściem, które wymaga najpierw odinstalowania, upewnij się, że aplikacja pokazuje „Zsynchronizowano”, i przygotuj swoją frazę odzyskiwania albo [kod QR do logowania z innego urządzenia](/pl/help/add-second-device), bo odinstalowanie czyści lokalną kopię."
       ]
     },
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Jak działają przestrzenie?",
       "a": [
-        "Przestrzenie [dzielą Twoją bibliotekę na osobne widoki](/pl/help/organize). Osobiste i Praca są zawsze gotowe, a do tego możesz dodać do czterech własnych przestrzeni (łącznie do sześciu) i nadać każdej własną nazwę i ikonę w **Ustawienia > Listy > Przestrzenie** albo przez **+ Nowa przestrzeń** w menu przestrzeni na pasku bocznym. Wybranie **Wszystkie przestrzenie** pokazuje każdy element, a wybranie jednej przestrzeni zawęża do niej listy, kalendarz, tagi i graf. Każde urządzenie pamięta własną aktywną przestrzeń i opcjonalny motyw kolorów dla każdej przestrzeni, a otwarcie linku do elementu z innej przestrzeni przełącza na nią. Przestrzenie to tylko filtr widoku: każdy element nadal synchronizuje się ze wszystkimi urządzeniami i trafia do każdej kopii zapasowej.",
+        "Przestrzenie [dzielą Twoją bibliotekę na osobne widoki](/pl/help/organize). Osobiste i Praca są zawsze gotowe, a do tego możesz dodać do czterech własnych przestrzeni (łącznie do sześciu) i nadać każdej własną nazwę i ikonę w **Ustawienia > Listy > Przestrzenie** albo przez **+ Nowa przestrzeń** w menu przestrzeni na pasku bocznym. Wybranie **Wszystkie przestrzenie** pokazuje każdy element, a wybranie jednej przestrzeni zawęża do niej listy, kalendarz, tagi i [graf](/pl/help/graph-view). Każde urządzenie pamięta własną aktywną przestrzeń i opcjonalny motyw kolorów dla każdej przestrzeni, a otwarcie linku do elementu z innej przestrzeni przełącza na nią. Przestrzenie to tylko filtr widoku: każdy element nadal synchronizuje się ze wszystkimi urządzeniami i trafia do każdej kopii zapasowej.",
         "Folder najwyższego poziomu należy do jednej przestrzeni razem z całą zawartością, a menu dowolnego folderu lub elementu pozwala przenieść go do innej aktywnej przestrzeni. Element bez folderu należy do przestrzeni Osobiste (pierwszej domyślnej przestrzeni), tak samo jak wszystko, co tworzysz w widoku Wszystkie przestrzenie. Każdą dodatkową przestrzeń możesz ukryć w Ustawieniach bez usuwania jej folderów ani elementów (pojawiają się one w przestrzeni Osobiste, dopóki nie włączysz tej przestrzeni ponownie), albo wyłączyć **Przestrzenie** w Ustawienia > Listy > Przestrzenie, aby znów pokazywać wszystko razem. Przestrzenie wymagają Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Ustawienia > Listy > Pasek boczny i Wszystkie zawierają ten sam wybór w formie tabeli, plus drugi. Kolumna **Pasek boczny** wybiera sekcje, które pokazuje pasek boczny, a kolumna **Wszystkie** wybiera, jakie rodzaje elementów zawiera lista Wszystkie, więc wpisy w dzienniku mogą zniknąć z Wszystkie, a Dzienniki zostają na pasku bocznym. Oba wybory idą za Twoim kontem na inne urządzenia i oba są darmowe. Żeby zachować Dzienniki, ale pozbyć się karty „Jak się dziś czujesz?”, ukryj ją w [opcjach check-inu](/pl/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Jak ustawić Pulpit i jego widżety?",
+      "a": [
+        "Kliknij **Pulpit** na pasku bocznym, potem **Dodaj widżet**, aby wybrać karty z galerii, takie jak Otwarte zadania, Wkrótce, Ostatnio edytowane, Szybkie dodawanie, Notatka albo Tego dnia. **Układy** zamieniają całą stronę na gotowy zestaw (Na co dzień, Dziennik, Planowanie, Pisanie lub Samopoczucie), a jego ostatni wiersz ją resetuje. Każda zmiana zapisuje się od razu, Pulpit mieści do 40 widżetów, a Twój układ podąża za kontem na Twoje inne urządzenia.",
+        "Przeciągnij kartę za uchwyt na jej górnej krawędzi, aby ją przenieść, a myszą przeciągnij jej dolny róg, aby zmienić rozmiar. Kliknięcie uchwytu otwiera jej menu z rozmiarami, przenoszeniem i **Usuń**, co oferuje Cofnij. Aby postawić na Pulpicie notatkę, tag lub folder z miejsca, w którym leży, wybierz **Pokaż na pulpicie** w jego menu. Pulpit i większość widżetów jest darmowa, a galeria oznacza widżety wymagające Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "Jak przeszukać wszystkie notatki w poszukiwaniu słowa lub frazy?",
+      "a": [
+        "Wpisz w polu wyszukiwania na górze listy albo naciśnij /, aby tam przeskoczyć. Każde wpisane słowo musi pojawić się w tytule, tekście, tagach lub miejscu elementu, w dowolnej kolejności, a wielkość liter i akcenty nie mają znaczenia. Słowo znajduje też dłuższe słowa, które od niego się zaczynają, więc „dom” znajduje „domek”. Ujmij słowa w cudzysłów, na przykład „podwyżka czynszu”, aby znaleźć dokładnie tę frazę. W widoku Wszystkie wyszukiwanie obejmuje każdy rodzaj elementu, a w sekcji, folderze lub tagu tylko tę listę.",
+        "Najlepsze dopasowania są na początku, a otwarta notatka pokazuje Twoje słowa w pasku wyszukiwania w notatce. Wpisanie daty, na przykład 2026-10-14, wyświetla też elementy z tego dnia. Gdy [notatka chroniona PIN-em](/pl/help/locked-vs-protected) jest zablokowana, wyszukiwanie znajduje ją tylko po tytule i tagach. [Wyszukiwanie działa na Twoim urządzeniu](/pl/help/search-local), nawet offline, i jest darmowe. Aby szukać wewnątrz jednej otwartej notatki, użyj [wyszukiwania w notatce](/pl/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Jak posortować lub pogrupować listę notatek?",
+      "a": [
+        "Kliknij **Opcje sortowania i widoku**, przycisk obok pola wyszukiwania na górze listy. W sekcji **Sortuj według** wybierz Data utworzenia, Data modyfikacji, Tytuł lub Rozmiar, a przycisk ROSN lub MAL obok nich odwraca kolejność. **Grupuj według** dzieli listę nagłówkami według Daty, Pierwszej litery lub Folderu, a niektóre listy dodają Typ lub Stronę. Przypięte elementy zawsze zostają na górze, bez względu na sortowanie.",
+        "Kliknij nagłówek grupy, aby ją zwinąć, albo kliknij nagłówek prawym przyciskiem i wybierz **Zwiń wszystkie grupy**. **Wiersz pokazuje** w tym samym panelu wybiera, co niesie każdy wiersz, na przykład podgląd, datę lub okładkę. Wewnątrz folderu lub tagu **Zachowaj dla folderu** albo **Zachowaj dla tagu** nadaje tej jednej liście własne sortowanie, widok i układ. Twoje sortowanie i grupy podążają za kontem na Twoje inne urządzenia, a wszystko to jest darmowe."
+      ]
+    },
+    "tabs": {
+      "q": "Czy mogę otwierać kilka notatek w kartach?",
+      "a": [
+        "Tak. Kliknij element na liście prawym przyciskiem i wybierz **Otwórz w karcie**, albo kliknij go z Option na Macu, z Alt w Windows lub środkowym przyciskiem. Działa też przeciągnięcie elementów na pasek kart nad otwartą notatką. Domyślnie karta, na której jesteś, podąża za tym, co otworzysz następne, jak karta przeglądarki, a **Przypnij kartę** w menu prawego przycisku karty zatrzymuje jej element. To samo menu ma **Zamknij kartę**, **Zamknij pozostałe karty** i **Zamknij wszystkie karty**, a przypięte karty podążają za kontem na Twoje inne urządzenia.",
+        "Aby karty powstawały tylko celowo, wyłącz Ustawienia > Listy > Ogólne > „Otwarcie elementu zastępuje bieżącą kartę”. To zamyka karty, które nie są przypięte, a od tej chwili nową kartę tworzy tylko **Otwórz w karcie**. Na telefonie licznik kart w dolnym pasku pokazuje Twoje karty jako kafelki, z **Znajdź notatkę** i **Nowa karta** do dodawania kolejnych. Karty są darmowe."
+      ]
+    },
     "note-links": {
       "q": "Jak połączyć jedną notatkę z drugą?",
       "a": [
-        "Wpisz [[ w dowolnym miejscu notatki i zacznij pisać tytuł. Wybierz notatkę z listy, a powstanie klikalny link do notatki. Jeśli nic nie pasuje, wybierz „Utwórz”, a nowa notatka powstanie i połączy się w jednym kroku. Przycisk paska narzędzi „Link do innej notatki” robi to samo. Aby otworzyć notatkę w jednej z jej sekcji, wpisz # po tytule i wybierz nagłówek. Ikona linku przy nagłówku w konspekcie skopiuje taki link za ciebie.",
-        "Linki do notatek siedzą w samej notatce, więc eksportują się razem z nią i przeżywają import: [skarbiec Obsidiana zachowuje swoje linki](/pl/help/import/obsidian), a [linki notatek z Evernote są konwertowane po drodze](/pl/help/import/evernote). Żeby znaleźć, co wskazuje na notatkę, wyszukaj jej tytuł: każda notatka, która do niej linkuje, zawiera te słowa."
+        "Wpisz [[ w dowolnym miejscu notatki i zacznij pisać tytuł. Wybierz notatkę z listy, a powstanie klikalny link do notatki. Jeśli nic nie pasuje, wybierz „Utwórz”, a nowa notatka powstanie i połączy się w jednym kroku. Przycisk paska narzędzi „Link do innej notatki” robi to samo. Aby otworzyć notatkę w jednej z jej sekcji, wpisz # po tytule i wybierz nagłówek. Ikona linku przy nagłówku w konspekcie skopiuje taki link za Ciebie.",
+        "Linki do notatek siedzą w samej notatce, więc eksportują się razem z nią i przeżywają import: [skarbiec Obsidiana zachowuje swoje linki](/pl/help/import/obsidian), a [linki do notatek z Evernote są konwertowane po drodze](/pl/help/import/evernote). Aby zobaczyć, co wskazuje na notatkę, otwórz **Powiązania** w jej rogu albo naciśnij Cmd+Shift+X na Macu lub Ctrl+Shift+X w Windows i Linuksie: **Linki przychodzące** [wymieniają każdą notatkę, która do niej linkuje](/pl/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Jak zobaczyć, które notatki linkują do tej (linki zwrotne)?",
+      "a": [
+        "Kliknij **Powiązania** w rogu otwartej notatki albo naciśnij Cmd+Shift+X na Macu lub Ctrl+Shift+X w Windows i Linuksie; panel pojawia się, gdy notatka ma link lub sugestię. **Linki przychodzące** wymieniają każdą notatkę, która linkuje do tej, a **Linki wychodzące** wymieniają notatki, do których ona linkuje, także te, które jeszcze nie powstały. Mały graf u góry pokazuje tych samych sąsiadów o jeden lub dwa kroki dalej, a **Pełny graf** otwiera [całą mapę](/pl/help/graph-view). Powiązania są darmowe.",
+        "**Sugerowane powiązania** dodają notatki na ten sam temat, których nie łączy jeszcze żaden link, i mówią, dlaczego. Kliknij w notatce miejsce, w którym ma być link, a potem wybierz **Wstaw link w miejscu kursora** przy sugestii albo **Wstaw link jako przypis**; **Niepowiązane** przestaje sugerować tę parę. Aby wyświetlać tylko linki, wyłącz **Sugerowane powiązania** w Ustawienia > Edytor > Zachowanie. Wtyczka [Inteligentne powiązania](/pl/help/no-ai), część Pro, znajduje też notatki o tym samym znaczeniu."
+      ]
+    },
+    "graph-view": {
+      "q": "Czy jest widok grafu pokazujący, jak moje notatki się łączą?",
+      "a": [
+        "Tak, i jest darmowy. Kliknij **Graf** w stopce albo naciśnij Cmd+Option+G na Macu lub Alt+Shift+G w Windows i Linuksie. Twoje elementy pokazują się jako punkty, a Twoje [linki do notatek](/pl/help/note-links) jako linie między nimi: przewijaj, aby przybliżać, kliknij punkt dwukrotnie, aby go otworzyć, i przytrzymaj Option lub Alt, przeciągając od jednego punktu do drugiego, aby je połączyć. **Zwiń foldery** zamienia każdy folder w jeden punkt, a **Sugerowane** dodaje prawdopodobne linki, których jeszcze nie utworzono.",
+        "**Sterowanie** koloruje punkty według Wyglądu, Rodzaju lub Głównych węzłów i wybiera, co uwzględnić, **Widoki** zapisują filtr i skupienie, do których wracasz jednym dotknięciem, a **Odtwórz** odtwarza rozrost Twojego grafu w czasie. Karta **Odkrywaj** wymienia sugerowane mosty, brakujące linki do notatek, niepołączone elementy i Twoje główne węzły. Graf i Odkrywaj są darmowe, a karta **Miejsca** obok nich, mapa Twoich elementów z lokalizacją, wymaga Pro. Każda otwarta notatka pokazuje też własny mały graf w [Powiązaniach](/pl/help/connections)."
       ]
     },
     "appearance": {
       "q": "Czy mogę zmienić wygląd aplikacji?",
       "a": [
-        "Tak. Ustawienia > Wygląd odpowiadają za wygląd: **Tryb** przełącza między Jasny, Ciemny i Auto, który idzie za systemem, a do tego wybierasz jeden motyw kolorystyczny do trybu jasnego i jeden do ciemnego. Ustawienia > Edytor odpowiadają za pisanie: **Rozmiar tekstu** ma pięć stopni i skaluje tylko powierzchnię pisania, więc interfejs wokół zostaje na miejscu, **Czcionka notatek** wybiera Sans, Serif albo Mono, [albo czcionkę zainstalowaną na Twoim komputerze](/pl/help/note-font), **Zagnieżdżona numeracja** decyduje, czy lista numerowana wewnątrz listy numerowanej liczy 1, 1, 1, czy 1.1.1, a **Edytor** decyduje, czy notatki otwierają się Sformatowane, czy jako czysty Markdown. Ustawienia > Listy układają elementy jako Lista albo Siatka. W aplikacjach na komputer **Rozmiar aplikacji** w Ustawienia > Wygląd [skaluje całe okno](/pl/help/window-zoom). Przycisk **Wygląd** w stopce zawiera ustawienia, które zmieniasz najczęściej, z trzema ulubionymi motywami dla każdego trybu.",
-        "Motywy kolorystyczne wymagają Pro: motyw domyślny jest darmowy, a Pro odblokowuje resztę, w jasnym i ciemnym, plus [własne motywy](/pl/help/custom-themes). [Tryb Zen, który chowa wszystko poza Twoim tekstem](/pl/help/zen-mode) (Cmd+Shift+F), też jest w Pro. Przenoszenie [paska formatowania](/pl/help/format-bar) na górę lub na dół jest darmowe, a układanie jego przycisków wymaga Pro. Tryb, wybrane motywy kolorów i trzy ulubione, rozmiar tekstu, czcionka notatek, Lista albo Siatka oraz rozmiar aplikacji zostają na urządzeniu, na którym je ustawisz. Tryb edytora, interlinia, zagnieżdżona numeracja, kolory notatek i ustawienia list idą za Twoim kontem na inne urządzenia."
+        "Tak. Ustawienia > Wygląd odpowiadają za wygląd: **Tryb** przełącza między Jasny, Ciemny i Auto, który idzie za Twoim systemem, a do tego wybierasz jeden motyw kolorystyczny do trybu jasnego i jeden do ciemnego. Ustawienia > Edytor odpowiadają za pisanie: **Rozmiar tekstu** ma pięć stopni i skaluje tylko to, co piszesz, **Czcionka notatek** wybiera Sans, Serif albo Mono, [albo czcionkę zainstalowaną na Twoim komputerze](/pl/help/note-font), **Zagnieżdżona numeracja** decyduje, czy lista numerowana wewnątrz listy numerowanej liczy 1, 1, 1, czy 1.1.1, a **Edytor** decyduje, czy notatki otwierają się Sformatowane, czy jako czysty Markdown. Ustawienia > Listy układają elementy jako Lista albo Siatka. W aplikacjach na komputer i telefon **Rozmiar aplikacji** w Ustawienia > Wygląd [skaluje całą aplikację](/pl/help/window-zoom). Przycisk **Wygląd** w stopce zawiera ustawienia, które zmieniasz najczęściej, z trzema ulubionymi motywami dla każdego trybu.",
+        "Motyw domyślny, Świąteczny jasny, Świąteczny ciemny i Sylwester są darmowe, a Pro odblokowuje każdy inny motyw kolorystyczny, zarówno jasny, jak i ciemny, plus [własne motywy](/pl/help/custom-themes). [Tryb Zen, który chowa wszystko poza Twoim tekstem](/pl/help/zen-mode) (Cmd+Shift+F), też jest w Pro. Przenoszenie [paska formatowania](/pl/help/format-bar) na górę lub na dół jest darmowe, a układanie jego przycisków wymaga Pro. Tryb, wybrane motywy kolorów i trzy ulubione, rozmiar tekstu, czcionka notatek, Lista albo Siatka oraz rozmiar aplikacji zostają na urządzeniu, na którym je ustawisz. Tryb edytora, interlinia, zagnieżdżona numeracja, kolory notatek i ustawienia list podążają za Twoim kontem na inne urządzenia."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Tak. Otwórz Ustawienia > ID & Sync i naciśnij „Wstrzymaj synchronizację”. To urządzenie przestaje wysyłać na serwer cokolwiek: notatki, ustawienia i pliki. Piszesz dokładnie jak wcześniej, wszystko odkłada się lokalnie, a w chwili wznowienia zostaje wysłane na serwer.",
         "Pauza należy wyłącznie do tego urządzenia. Nie wędruje na pozostałe i nigdy nie znika sama, bo przełącznik, który zostawia twoje notatki na tym urządzeniu, nie może zostać cofnięty przez nic poza tobą. Jedno działa dalej celowo: mały sygnał, dzięki któremu usunięte urządzenie dowiaduje się, że zostało usunięte. Właśnie tak [zgubione urządzenie](/pl/help/lost-device) i tak się czyści.",
-        "Nowe konto zaczyna się tak, gdy przy rejestracji opcja „Synchronizacja między urządzeniami” zostaje wyłączona, co jest domyślne dla konta założonego samą frazą. Dopóki nie włączysz synchronizacji, twoje notatki istnieją tylko na tym urządzeniu: jeśli je zgubisz albo wyczyścisz dane przeglądarki, ani fraza, ani logowanie ich nie przywrócą, więc od czasu do czasu wyeksportuj kopię zapasową."
+        "Nowe konto zaczyna się tak, gdy przy rejestracji opcja „Synchronizacja między urządzeniami” zostaje wyłączona, co jest domyślne dla konta założonego samą frazą. Dopóki nie włączysz synchronizacji, twoje notatki istnieją tylko na tym urządzeniu: jeśli je zgubisz albo wyczyścisz dane przeglądarki, ani fraza, ani logowanie ich nie przywrócą, więc od czasu do czasu wyeksportuj kopię zapasową. Ręczne eksporty w Ustawienia > Kopia zapasowa > Ręczne działają w każdej chwili podczas pauzy, a [automatyczne kopie zapasowe](/pl/help/automatic-backups) działają dalej offline, gdy urządzenie ukończy jedną początkową synchronizację; [przywracanie kopii zapasowej](/pl/help/restore-backup) w aplikacji czeka na pobranie synchronizacji w bieżącej sesji, żeby nie zduplikować zsynchronizowanych notatek (offline na stałe przywraca tylko [sejf tylko lokalny](/pl/help/local-only))."
       ]
     },
     "wifi-only": {
@@ -1080,8 +1244,15 @@
     "clear-browser-data": {
       "q": "Co się stanie, gdy wyczyszczę dane przeglądarki albo ciasteczka?",
       "a": [
-        "Aplikacja webowa trzyma twoje notatki w pamięci samej przeglądarki, więc wyczyszczenie danych witryny dla PrivacyNotes kasuje lokalną kopię i wylogowuje cię. Wszystko, co już się zsynchronizowało, jest bezpieczne: zaloguj się swoją frazą odzyskiwania, a wróci. To, co nie zdążyło się zsynchronizować, przepada, bo nigdy nie mieliśmy tego kopii.",
-        "Zrób więc dwie rzeczy. Sprawdź, czy stopka mówi „Zsynchronizowano”, zanim cokolwiek wyczyścisz, i trzymaj frazę na papierze albo w osobnym menedżerze haseł, bo opróżniona przeglądarka nie poprosi cię o nią grzecznie. [Aplikacji desktopowych i mobilnych](/pl/help/platforms) w ogóle to nie dotyczy: [mają własną pamięć](/pl/help/data-on-disk), której czyszczenie przeglądarki nigdy nie rusza."
+        "Aplikacja internetowa trzyma Twoje notatki w pamięci samej przeglądarki, więc wyczyszczenie danych witryny dla PrivacyNotes kasuje lokalną kopię i Cię wylogowuje. Wszystko, co już się zsynchronizowało, jest bezpieczne: zaloguj się swoją frazą odzyskiwania, a wróci. To, co nie zdążyło się zsynchronizować, przepada, bo nigdy nie mieliśmy jego kopii.",
+        "Zrób więc dwie rzeczy. Sprawdź, czy [stopka mówi „Zsynchronizowano”](/pl/help/sync-status), zanim cokolwiek wyczyścisz, i trzymaj frazę na papierze albo w osobnym menedżerze haseł, bo opróżniona przeglądarka nie poprosi Cię o nią grzecznie. [Aplikacji desktopowych i mobilnych](/pl/help/platforms) w ogóle to nie dotyczy: [mają własną pamięć](/pl/help/data-on-disk), której czyszczenie przeglądarki nigdy nie rusza."
+      ]
+    },
+    "sign-out": {
+      "q": "Co dzieje się z moimi notatkami po wylogowaniu?",
+      "a": [
+        "Wszystko, co się zsynchronizowało, zostaje na serwerze i wraca, gdy zalogujesz się ponownie; znika tylko kopia na tym urządzeniu. Ustawienia > Konto > „Wyloguj się” najpierw przesyła zmiany notatek, których to urządzenie jeszcze nie wysłało, a potem usuwa tu Twoje notatki i pliki. Miej pod ręką [swoją frazę odzyskiwania](/pl/help/lost-phrase) lub swój login, bo będzie potrzebny, aby zalogować się z powrotem.",
+        "Obrazy i pliki, które nie skończyły się przesyłać, nie są wysyłane wcześniej: okno potwierdzenia je wymienia, a wylogowanie je usuwa, więc wybierz „Pozostań zalogowany” i pozwól im się dokończyć. Jeśli przesłanie Twoich notatek nie może się zakończyć, na przykład offline, aplikacja pyta „Niektóre zmiany nie zostały jeszcze przesłane”, a „Wyloguj się mimo to” traci te zmiany. Sejf, który nigdy się nie zsynchronizował, pyta „Usunąć wszystko z tego urządzenia?”, bo serwer nie ma kopii: najpierw wybierz „Eksportuj kopię zapasową”."
       ]
     },
     "phrase-not-saved": {
@@ -1094,8 +1265,8 @@
     "shared-computer": {
       "q": "Czy mogę używać PrivacyNotes na współdzielonym lub publicznym komputerze?",
       "a": [
-        "Tak. Otwórz aplikację internetową pod adresem https://use.privacynotes.app, zaloguj się swoją frazą odzyskiwania i przed kontynuowaniem odznacz **Ufaj temu urządzeniu**. Przeglądarka zachowuje wtedy logowanie tylko w tej karcie: zamknięcie karty lub okna wylogowuje Cię, a przy następnej wizycie znów zostaniesz poproszony o pełną frazę. Nie trzeba niczego instalować ani nosić na pendrive.",
-        "Twoje notatki są zaszyfrowane na komputerze, a fraza, która je otwiera, znika razem z kartą. Blokada aplikacji i odblokowanie biometryczne pozostają tam wyłączone, ponieważ obie przechowują na urządzeniu chronioną kopię Twojej frazy. Pole pojawia się tylko wtedy, gdy logujesz się [swoją frazą odzyskiwania](/pl/help/lost-phrase): logowanie przez Google, Apple lub GitHub zawsze ufa urządzeniu. Gdy skończysz, wyloguj się, co usuwa też z tej przeglądarki zaszyfrowaną kopię Twoich notatek. Na własnych urządzeniach zostaw pole zaznaczone, żeby pozostać zalogowanym."
+        "Tak. Otwórz aplikację internetową pod adresem https://use.privacynotes.app, zaloguj się swoją frazą odzyskiwania i przed kontynuowaniem odznacz **Ufaj temu urządzeniu**. Przeglądarka zachowuje wtedy logowanie tylko w tej karcie: zamknięcie karty lub okna Cię wylogowuje, a przy następnej wizycie aplikacja znów poprosi o pełną frazę. Nie trzeba niczego instalować ani nosić na pendrive.",
+        "Twoje notatki są zaszyfrowane na komputerze, a fraza, która je otwiera, znika razem z kartą. Blokada aplikacji i odblokowanie biometryczne pozostają tam wyłączone, ponieważ obie przechowują na urządzeniu chronioną kopię Twojej frazy. Pole pojawia się tylko wtedy, gdy logujesz się [swoją frazą odzyskiwania](/pl/help/lost-phrase): logowanie przez Google, Apple lub GitHub zawsze ufa urządzeniu. Gdy skończysz, [wyloguj się](/pl/help/sign-out), co usuwa też z tej przeglądarki zaszyfrowaną kopię Twoich notatek. Na własnych urządzeniach zostaw pole zaznaczone, żeby pozostać zalogowanym."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Czy mogę wydrukować notatkę albo zapisać ją jako PDF?",
       "a": [
-        "Tak. Kliknij notatkę prawym przyciskiem albo otwórz jej menu udostępniania i wybierz „Drukuj / zapisz jako PDF”. Otworzy się systemowe okno drukowania, więc wyślesz ją na drukarkę albo zapiszesz stamtąd PDF. Strona składa się czysto na bieli, z zachowanym formatowaniem, niezależnie od motywu, którego używasz w aplikacji.",
+        "Tak. Kliknij notatkę prawym przyciskiem i wybierz Eksportuj > „Drukuj / zapisz jako PDF” albo wybierz **Drukuj** w jej menu udostępniania. Otworzy się systemowe okno drukowania, więc wyślesz ją na drukarkę albo zapiszesz stamtąd PDF. Strona drukuje się w jasnych kolorach z zachowanym formatowaniem, niezależnie od motywu, którego używasz w aplikacji: na bieli albo na jasnej wersji koloru tła notatki, jeśli go ma.",
         "Powstaje na twoim urządzeniu jak każdy inny [eksport](/pl/help/export), więc nic nie jest wysyłane, żeby ją wytworzyć. Dla wielu notatek naraz zaznacz je i wyeksportuj jako HTML: dostaniesz jedną stronę do druku na notatkę. [„PDF dla lekarza” w Statystykach](/pl/help/doctor-pdf) to osobny raport o samopoczuciu zrobiony do tego celu i wymaga Pro."
       ]
     },
     "note-history": {
       "q": "Czy mogę odzyskać starszą wersję notatki?",
       "a": [
-        "Tak, z Pro. Otwórz menu „...” notatki i wybierz „Historia”, żeby przejrzeć do 50 wcześniejszych wersji, porównać wybraną z bieżącą notatką i ją przywrócić. Przywracanie niczego nie gubi: bieżący tekst zapisuje się najpierw jako wersja, więc możesz chodzić w przód i w tył. Wersje są zaszyfrowane na Twoim urządzeniu tak jak sama notatka.",
+        "Tak, z Pro. Otwórz menu „...” notatki i wybierz „Historia”, żeby przejrzeć do 50 wcześniejszych wersji, porównać wybraną z bieżącą notatką i ją przywrócić. Przywracanie niczego nie gubi: bieżący tekst zapisuje się najpierw jako wersja, więc możesz chodzić w przód i w tył. Wersja wpisu sejfu oznacza pola, które zmieniły się od poprzedniej. Kosz przy wersji usuwa ją, a „Usuń wszystko” usuwa całą historię tego elementu. Wersje są zaszyfrowane na Twoim urządzeniu tak jak sama notatka.",
         "Każda wersja to notatka w stanie sprzed zmiany: jedna zapisuje się przy pierwszej zmianie po pięciu minutach przerwy, jedna co dziesięć minut, gdy dalej piszesz, i jedna przed zmianą, która usuwa ponad połowę notatki liczącej 200 znaków lub więcej, chyba że ostatnia wersja ma mniej niż 30 sekund. Historia to jedyna funkcja Pro, która idzie przez serwer, i dlatego [wersja demo trzyma zamiast tego własną lokalną kopię](/pl/help/try-before-signup). Każdy plan ma poza tym [kosz](/pl/help/trash-auto-delete), który trzyma usuniętą notatkę przez 30 dni."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Kliknij komórkę z wynikiem, a formuła wróci, gotowa do zmiany. Notatka przechowuje samą formułę, nigdy wynik, więc eksport i każda inna aplikacja Markdown pokażą `=SUM(B2:B10)` dokładnie tak, jak to zapisano."
       ]
     },
+    "canvas": {
+      "q": "Jak zrobić mapę myśli, schemat blokowy lub tablicę?",
+      "a": [
+        "Otwórz **Płótno** na pasku bocznym i użyj jego przycisku Nowa, albo wybierz **Mapa myśli**, **Swobodna**, **Rysunek** lub **Szkic odręczny** w menu Nowa w dowolnym miejscu aplikacji. Mapa myśli układa się sama, gdy dodajesz pomysły. Tablica swobodna to tablica do pracy: umieszczaj karty, karteczki, listy zadań, obrazy i osadzone notatki gdziekolwiek, a potem łącz je ze sobą. **Rysunek** otwiera szkic Excalidraw, a **Szkic odręczny** służy do rysowania piórem z ręki. Płótno jest darmowe na każdym koncie.",
+        "Przycisk Nowa w Płótnie zaczyna też od gotowych układów, takich jak Schemat blokowy, Drzewo decyzyjne, Schemat organizacyjny, Oś czasu i Moodboard. **Zamień na tablicę** zamienia mapę myśli w tablicę swobodną, a Cofnij przywraca ją z powrotem. Naciśnij ? na płótnie, aby zobaczyć jego skróty. Menu udostępniania eksportuje płótno jako Obraz (.png), Wektor (.svg) lub JSON, a mapę myśli także jako Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Czy mogę dodać ślady GPS, trasy lub pliki GPX do notatki?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes rysuje trasę na naszej własnej mapie (`maps.privacynotes.app`) i pokazuje tylko te statystyki i wykresy, które znajdują się w Twoim pliku:",
         "- Dystans, czas ruchu i czas całkowity, średnie i maksymalne tempo lub prędkość oraz przewyższenie (podejścia i zejścia)\n- Interaktywne wykresy, po których możesz najeżdżać lub przeciągać, aby przesuwać punkt na żywo wzdłuż trasy: Wysokość, Tempo / Prędkość, Tętno i Moc\n- Międzyczasy na kilometr lub na milę, które po kliknięciu podświetlają dany odcinek na mapie\n- Kadencja, temperatura otoczenia, kalorie i znaczniki nazwanych punktów trasy, jeśli są w pliku",
         "Przełączaj między **Metryczne (km, m, °C)** a **Imperialne (mi, ft, °F)** w Ustawienia > Kalendarz > Data i godzina. Ślady są przechowywane w standardowych blokach Markdown i szyfrowane na Twoim urządzeniu razem z resztą notatki, a każdy ślad możesz w dowolnej chwili wyeksportować z powrotem do pliku `.gpx`."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Jak zmienić rozmiar, wyrównanie lub podpis obrazu w notatce?",
+      "a": [
+        "Kliknij lub dotknij obraz, aby pokazać jego pasek narzędzi. Przyciski rozmiaru XS, S, M i L ustawiają jego szerokość, pole obok nich przyjmuje dowolną szerokość od 10 do 100 procent kolumny tekstu, a można też przeciągnąć róg. Przyciski wyrównania ustawiają obraz po lewej, na środku lub po prawej, a **Podpis** dodaje wiersz tekstu pod nim. Przycisk linku zamienia obraz w link, który otwiera kliknięcie z Cmd na Macu lub z Ctrl w Windows i Linuksie.",
+        "Ten sam pasek kopiuje obraz, otwiera go w pełnym rozmiarze, pobiera go albo usuwa. **Tekst** odczytuje słowa z obrazu za pomocą [Tekstu na obrazach](/pl/help/ocr), który jest częścią Pro, a wszystko inne na pasku jest darmowe. Na komputerze kliknij obraz prawym przyciskiem, aby zobaczyć te same działania plus **Użyj jako okładki**, co czyni go okładką notatki."
+      ]
+    },
+    "scan-documents": {
+      "q": "Czy mogę skanować dokumenty z automatycznym kadrowaniem?",
+      "a": [
+        "Tak. PrivacyNotes ma wbudowany skaner dokumentów, który działa na twoim urządzeniu, a skanowanie jest darmowe. W notatce otwórz menu **Załącz** (spinacz) na pasku i wybierz **Skanowanie / OCR** albo wpisz `/scan`. Na iPhonie i iPadzie używa aparatu dokumentów Apple, który kadruje i prostuje stronę; w innych miejscach PrivacyNotes wykrywa krawędzie strony z aparatu lub zdjęcia, pozwala przeciągnąć narożnik, żeby poprawić kadr, i prostuje ją, gdy wybierzesz **Użyj strony**.",
+        "W podglądzie włącz **Oczyść**, żeby odfiltrować nierówne oświetlenie i rozjaśnić papier do bieli, a potem wybierz **Wstaw jako obraz** (JPEG), **Wstaw jako PDF** (jednostronicowy PDF) albo **Wstaw jako tekst** (Pro, z użyciem [Tekstu na obrazach](/pl/help/ocr)). Gdy Tekst na obrazach jest włączony, **Dodaj też tekst** wstawia skan razem z jego słowami. Każdy skan dodaje jedną stronę; **Skanowanie / OCR** możesz przypiąć bezpośrednio do paska w Ustawienia > Pasek formatowania."
+      ]
+    },
+    "ocr": {
+      "q": "Czy PrivacyNotes potrafi odczytać tekst z obrazów, skanów lub plików PDF (OCR)?",
+      "a": [
+        "Tak, z opcjonalną wtyczką **Tekst na obrazach** (Pro). Włącz ją w Ustawienia > Do pobrania > Wtyczki: aplikacje na iOS i macOS używają Apple Vision wbudowanego w urządzenie, bez pobierania, a Windows, Linux, Android i aplikacja internetowa pobierają raz model OCR działający offline. Wszystko działa na twoim urządzeniu i bez połączenia, więc nic nie opuszcza twojego urządzenia ([jak działają wtyczki](/pl/help/no-ai)).",
+        "Żeby wydobyć tekst, kliknij **Tekst** przy dowolnym obrazie lub pliku PDF w notatce i wybierz **Kopiuj tekst** albo **Dodaj tekst do notatki**, albo wybierz **Wstaw jako tekst** podczas [skanowania dokumentu](/pl/help/scan-documents). W plikach PDF PrivacyNotes najpierw odczytuje osadzony tekst, a OCR uruchamia na zeskanowanych stronach, do 50 stron na jedno uruchomienie. Rozpoznany tekst zobaczysz i możesz poprawić przed wybraniem **Kopiuj tekst** lub **Dodaj tekst do notatki**; najlepiej działa tekst drukowany. Aby zamiast tego obrócić, scalić lub skompresować PDF, użyj [Edytuj PDF](/pl/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Czy mogę scalić, podzielić, obrócić lub skompresować plik PDF?",
+      "a": [
+        "Tak. Czytanie plików PDF jest darmowe na każdym koncie, a ich edycja jest częścią Pro. Kliknij **Edytuj** przy pliku PDF w notatce, **Edytuj PDF** w przeglądarce PDF albo kliknij plik PDF w Plikach prawym przyciskiem i wybierz **Edytuj PDF**. W **Strony** zaznacz strony do obrócenia, usunięcia lub wyodrębnienia do nowego pliku PDF, a **Dodaj PDF** scala strony innego. **Kompresuj** zmniejsza plik na poziomie Standardowy, Mały lub Bardzo mały, a **Na obrazy** zamienia strony na obrazy JPEG lub PNG.",
+        "Aby scalić kilka plików PDF jednym ruchem, zaznacz dwa lub więcej w Plikach i wybierz **Scal PDF**. Zaznacz zamiast tego dwa lub więcej obrazów, a **Utwórz PDF** zwiąże je w jeden plik PDF. Wszystko to działa na Twoim urządzeniu. Gdy skończysz, pobierz wynik, zapisz go jako nową kopię albo zastąp PDF w notatce. Kompresja zapisuje strony jako obrazy, więc ich tekstu nie można już zaznaczać."
       ]
     },
     "statistics": {
@@ -1290,7 +1496,7 @@
       "q": "Czy mogę stworzyć własny motyw kolorystyczny?",
       "a": [
         "Tak, z Pro. Otwórz Ustawienia > Wygląd i wybierz **Nowy motyw**. Wybierz sześć kolorów (Tło, Pasek boczny, Obramowanie, Tekst, Przygaszony tekst i Akcent), a aplikacja zaproponuje resztę, podczas gdy aplikacja za panelem na bieżąco pokazuje Twój motyw. Sprawdzanie kontrastu oznacza tekst, który trudno przeczytać, i proponuje **Napraw wszystko**. Zapisać można, gdy każde sprawdzenie wypadnie pomyślnie.",
-        "Menu na każdej karcie motywu ma **Kopiuj kod**, który kopiuje motyw jako krótki kod tekstowy do wysłania komukolwiek, a **Wklej kod motywu** dodaje kod otrzymany od kogoś innego. [Wybierasz jeden motyw do trybu jasnego i jeden do ciemnego](/pl/help/appearance), **Ulubiony** w menu karty umieszcza do trzech motywów każdego trybu w przycisku **Wygląd** w stopce, a motywy, które tworzysz, synchronizują się na wszystkie Twoje urządzenia. Więcej znajdziesz na [stronie z motywami](https://privacynotes.app/themes), gdzie możesz też zgłosić własny. Wpisz nazwę motywu, na przykład `frost`, w [Ninja](/pl/help/ninja), aby go włączyć, albo `theme`, aby zobaczyć wszystkie. Motyw Default jest darmowy, a każdy inny wymaga Pro."
+        "Menu na każdej karcie motywu ma **Kopiuj kod**, krótki kod tekstowy, który możesz wysłać komukolwiek, a **Wklej kod motywu** dodaje kod otrzymany od kogoś innego. [Wybierasz jeden motyw do trybu jasnego i jeden do ciemnego](/pl/help/appearance), gwiazdka na karcie umieszcza do trzech motywów każdego trybu w przycisku **Wygląd** w stopce, a motywy, które tworzysz, synchronizują się na wszystkie Twoje urządzenia. Więcej znajdziesz na [stronie z motywami](https://privacynotes.app/themes), gdzie możesz też zgłosić własny. Wpisz nazwę motywu, na przykład `frost`, w [Ninja](/pl/help/ninja), aby go włączyć, albo `theme`, aby zobaczyć wszystkie. Motyw domyślny, Świąteczny jasny, Świąteczny ciemny i Sylwester są darmowe, a każdy inny motyw wymaga Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Czy mogę wybrać, które przyciski są na pasku formatowania?",
       "a": [
-        "Tak. Kliknij koło zębate na końcu paska formatowania albo otwórz Ustawienia > Pasek formatowania. Każdy przycisk ma trzy miejsca: **Na pasku**, **W menu +** albo **Ukryte**. Przeciągnij przycisk, żeby go przenieść, albo kliknij go, żeby zobaczyć jego opcje. Ukryty przycisk nadal działa przez [swój skrót klawiszowy](/pl/help/keyboard-shortcuts) i [składnię Markdown](/pl/help/markdown-syntax), więc ukrycie niczego nie zabiera.",
-        "Przenoszenie paska na górę lub na dół jest darmowe na każdym koncie. Układanie jego przycisków należy do Pro: na koncie darmowym Ustawienia > Pasek formatowania działają jako podgląd, który możesz wypróbować, a Twój układ zapisze się, gdy będziesz mieć Pro. Twój układ idzie za Twoim kontem na każde urządzenie, a **Przywróć domyślne** przywraca standardowy pasek. Na ekranie dotykowym pasek to jeden wiersz przewijany w bok, na każdym koncie, więc żaden przycisk nie chowa się w drugim wierszu."
+        "Tak. Kliknij koło zębate na końcu paska formatowania albo otwórz Ustawienia > Pasek formatowania, którego karty układają pasek narzędzi notatki (**Pisanie**) i pasek narzędzi rysunku. Przycisk jest **Na pasku**, **W menu +**, **W menu załączników** (obraz, plik i nagranie) albo **Ukryte**. Przeciągnij przycisk, żeby go przenieść, albo kliknij go, żeby zobaczyć jego opcje. Ukryty przycisk nadal działa przez [swój skrót klawiszowy](/pl/help/keyboard-shortcuts) i [składnię Markdown](/pl/help/markdown-syntax), więc ukrycie niczego nie zabiera.",
+        "Przenoszenie paska na górę lub na dół jest darmowe na każdym koncie. Układanie jego przycisków należy do Pro: na koncie darmowym Ustawienia > Pasek formatowania działają jako podgląd, który możesz wypróbować, a Twój układ zapisze się, gdy będziesz mieć Pro. Twój układ idzie za Twoim kontem na każde urządzenie, a **Przywróć domyślne** przywraca standardowy pasek. Na ekranie dotykowym pasek to jeden wiersz przewijany w bok, więc żaden przycisk nie chowa się w drugim wierszu."
       ]
     },
     "ninja": {
       "q": "Co mogę robić w Ninja, oknie pod Cmd+K?",
       "a": [
         "Ninja otwiera dowolny element, dodaje nowe i uruchamia polecenia, wszystko z jednego okna. Naciśnij Cmd+K na Macu albo Ctrl+K w Windowsie i Linuksie, K jak Katana (działa też Cmd+P lub Ctrl+P), albo kliknij **Ninja** na pasku bocznym lub w nagłówku listy. Wpisz fragment tytułu, aby znaleźć notatki, zadania, wydarzenia, wpisy w dzienniku, elementy Sejfu, zakładki, kontakty, pliki, ustawienia, tagi i foldery. Pod tytułami **W treści** pokazuje linię z wnętrza notatki, w której są Twoje słowa, albo nazwę jej lokalizacji.",
-        "O trybie decyduje pierwszy wpisany znak: `+` [dodaje element zwykłymi słowami](/pl/help/ninja-quick-add), `>` uruchamia polecenie, `#` wypisuje Twoje tagi, a `/` Twoje foldery, a `>>` po tekście [dodaje go do listy, którą już masz](/pl/help/ninja-add-to-list). Naciśnij Tab na wierszu, aby zobaczyć menu tego elementu, Option+Enter lub Alt+Enter, aby otworzyć go w karcie, a Q w dowolnym miejscu, aby otworzyć okno z wpisanym `+`. [Dopasowywanie odbywa się na Twoim urządzeniu](/pl/help/search-local), a Ninja jest darmowy."
+        "O trybie decyduje pierwszy wpisany znak: `+` [dodaje element zwykłymi słowami](/pl/help/ninja-quick-add), `>` uruchamia polecenie, `#` wypisuje Twoje tagi, a `/` Twoje foldery, a `>>` po tekście [dodaje go do listy, którą już masz](/pl/help/ninja-add-to-list). Naciśnij Tab na wierszu, aby zobaczyć menu tego elementu, Option+Enter lub Alt+Enter, aby [otworzyć go w karcie](/pl/help/tabs), a Q w dowolnym miejscu, aby otworzyć okno z wpisanym `+`. [Dopasowywanie odbywa się na Twoim urządzeniu](/pl/help/search-local), a Ninja jest darmowy."
       ]
     },
     "ninja-quick-add": {
@@ -1326,7 +1532,7 @@
     "ninja-dates": {
       "q": "Jakie daty i godziny mogę wpisać w Ninja?",
       "a": [
-        "Ninja czyta daty tak, jak mówi się je człowiekowi. Wpisz samą datę, na przykład `jutro` albo `31 paź`, a pierwszy wiersz otworzy kalendarz na tym dniu. Po `+` te same słowa planują nowy element, a przed `>>` [ustawiają przypomnienie w wierszu lub powtarzanie zadania](/pl/help/ninja-add-to-list) (o 9:00, jeśli pominiesz godzinę):",
+        "Ninja czyta daty tak, jak mówi się je człowiekowi. Wpisz samą datę, na przykład `jutro` albo `31 paź`, a pierwszy wiersz otworzy kalendarz na tym dniu. Po `+` te same słowa planują nowy element, a przed `>>` [ustawiają datę lub powtarzanie zadania](/pl/help/ninja-add-to-list):",
         "- Dni: `dziś wieczorem`, `ta sobota`, `pojutrze`, `za 3 dni`, `31 paź`, `2026-12-24`\n- Godziny i czas trwania: `południe`, `15:00`, `9-17`, `15:00 przez 30 min`, `przez 3 dni`\n- Zakresy: `pt do niedz.`, `20-25 paź`\n- Powtarzanie: `co dzień roboczy`, `co drugi piątek`, `ostatni piątek co miesiąc`, `co piątek do 20 gru`, `co poniedziałek 10 razy`\n- Alerty wydarzeń: `1h przed`, `alert 1d i 1h`",
         "Data zapisana cyframi podąża za ustawieniem **Format daty** w Ustawienia > Kalendarz > Data i godzina, więc `12/24` czyta się najpierw jako miesiąc albo najpierw jako dzień, zgodnie z Twoim ustawieniem. Rok pozostaje rokiem: `31 paź 2027` nigdy nie jest godziną 20:27. Słowa dat podążają za językiem aplikacji, a słowo `add` działa jak `+` po angielsku i w Twoim języku (`dodaj`). Wolisz skróty z symbolami z innej aplikacji? Zobacz [obsługiwaną składnię szybkiego dodawania](/pl/help/ninja-short-syntax). [Ninja jest darmowy](/pl/help/ninja), a [przypomnienia dzwonią z Pro](/pl/help/reminders)."
       ]
@@ -1339,21 +1545,28 @@
         "Taki wiersz tworzy dzisiejszy element od 13:00 do 14:00, z tagiem `#znajomi` i wysokim priorytetem (`P1`) - a tuż pod spodem Ninja podpowiada `Bez żadnych symboli: 13:00 na 60 min wysoki priorytet`. Kliknij podpowiedź, aby przełączyć na zwykłe słowa, albo kliknij dowolny znacznik, aby zostawić to słowo w tytule.",
         "**Obsługiwana składnia według aplikacji:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (data), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (czas trwania), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` lub `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, naturalne daty\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, naturalne daty i godziny\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, naturalne daty i godziny\n- **Obsidian Tasks:** `#tag`, priorytet (`🔺` / `⏫` Wysoki, `🔼` Średni, `🔽` Niski), daty (`📅` / `🛫` / `⏳ 2026-12-12`), powtarzanie (`🔁 every week`)\n- **todo.txt:** na początku `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
-        "Adresy e-mail (`max@example.com`), kody pisane wielkimi literami (`Fix P1`), typy plików (`mp3`) oraz interpunkcja (`Gotowe!`) zostają w tytule bez zmian. Wszystko działa lokalnie na Twoim urządzeniu. [Ninja](/pl/help/ninja) i priorytety są darmowe, a [przypomnienia zadań](/pl/help/reminders) są częścią Pro."
+        "Adresy e-mail (`max@example.com`), kody pisane wielkimi literami (`Fix P1`), typy plików (`mp3`) oraz interpunkcja (`Gotowe!`) zostają w tytule bez zmian. Wszystko działa lokalnie na Twoim urządzeniu. [Ninja](/pl/help/ninja), priorytety i daty są darmowe, a [godziny alertów](/pl/help/reminders) wymagają Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Jak dodać zadania do listy bez jej otwierania?",
       "a": [
-        "W Ninja wpisz zadania, potem `>>` i nazwę listy, i naciśnij Enter: `mleko, jajka >> zak` dodaje dwa zadania do Twojej listy Zakupy bez wychodzenia z notatki. Wystarczy kilka liter nazwy, a nowa nazwa utworzy dla Ciebie taką listę. Na liście zadań [daty, godziny, powtarzanie](/pl/help/ninja-dates) i priorytety (na przykład `Zadzwoń do dentysty jutro 9:00 p1 >> Sprawy`) pokazują podgląd i zapisują się jako znaczniki przypomnień i priorytetów w wierszu (o 9:00, jeśli nie podasz godziny). W notatce albo wpisie w dzienniku tekst trafia jako akapit.",
-        "Przecinki dzielą zadania, a cudzysłów zachowuje przecinek, więc `\"skarpetki, ciepłe\", ładowarka` tworzy dwa. Komunikat potwierdza, co dodano, a gdy ta lista jest otwarta, jedno Cofnij to wycofuje. Ninja nigdy nie zapisuje w [elemencie za Twoim PIN-em](/pl/help/locked-vs-protected), w elemencie tylko do odczytu ani na tablicy Kanban. [Zadania](/pl/help/tasks), priorytety i Ninja są darmowe; [przypomnienia zadań](/pl/help/reminders) wymagają Pro."
+        "W Ninja wpisz zadania, potem `>>` i nazwę listy, i naciśnij Enter: `mleko, jajka >> zak` dodaje dwa zadania do Twojej listy Zakupy bez wychodzenia z notatki. Wystarczy kilka liter nazwy, a nowa nazwa utworzy dla Ciebie taką listę. Na liście zadań [daty, powtarzanie](/pl/help/ninja-dates) i priorytety (na przykład `Zadzwoń do dentysty jutro p1 >> Sprawy`) pokazują podgląd i zapisują się jako znaczniki daty i priorytetu przy zadaniu. W notatce albo wpisie w dzienniku tekst trafia jako akapit.",
+        "Przecinki dzielą zadania, a cudzysłów zachowuje przecinek, więc `\"skarpetki, ciepłe\", ładowarka` tworzy dwa. Komunikat potwierdza, co dodano, a gdy ta lista jest otwarta, jedno Cofnij to wycofuje. Ninja nigdy nie zapisuje w [elemencie za Twoim PIN-em](/pl/help/locked-vs-protected), w elemencie tylko do odczytu ani na tablicy Kanban. [Zadania](/pl/help/tasks), priorytety, [daty i powtarzanie](/pl/help/task-due-dates) oraz Ninja są darmowe; godzina taka jak `9:00` [dzwoni jako przypomnienie](/pl/help/reminders) z Pro, a bez niego zostaje zwykłym tekstem."
       ]
     },
     "window-zoom": {
-      "q": "Czy mogę powiększyć albo pomniejszyć całą aplikację na komputer?",
+      "q": "Czy mogę powiększyć albo pomniejszyć całą aplikację?",
       "a": [
-        "Tak, w aplikacjach na komputer dla Maca, Windowsa i Linuksa. Naciśnij Cmd i klawisz plus na Macu albo Ctrl i klawisz plus na Windowsie i Linuksie, żeby powiększyć całe okno. Klawisz minus je pomniejsza, a 0 przywraca normalny rozmiar. To samo ustawienie to **Rozmiar aplikacji** w Ustawienia > Wygląd, z krokami od 80% do 200%.",
+        "Tak, w aplikacjach na komputer dla Maca, Windowsa i Linuksa oraz w aplikacjach na iOS i Androida. Otwórz Ustawienia > Wygląd i wybierz krok w **Rozmiar aplikacji**: od 80% do 200% na komputerze oraz od 100% do 150% na telefonie lub tablecie. Na komputerze działają też klawisze: Cmd i klawisz plus na Macu albo Ctrl i klawisz plus w Windowsie i Linuksie powiększają, klawisz minus pomniejsza, a 0 przywraca normalny rozmiar.",
         "Rozmiar aplikacji skaluje wszystko naraz: pasek boczny, listę, menu i Twój tekst. [Żeby zmienić tylko to, co piszesz](/pl/help/appearance), użyj **Rozmiar tekstu** w Ustawienia > Edytor. Rozmiar aplikacji dotyczy urządzenia, na którym go ustawisz. W przeglądarce to samo robi jej własne powiększenie."
+      ]
+    },
+    "app-icon": {
+      "q": "Czy mogę zmienić ikonę aplikacji na coś dyskretnego?",
+      "a": [
+        "Tak, w aplikacjach na Maca, Windowsa, Linuksa, iPhone'a, iPada i Androida. Otwórz Ustawienia > System > Ikona aplikacji i wybierz jedną: obok stylów PrivacyNotes grupa **Dyskretne i neutralne** zawiera Zwykłą stronę, Minimalne zagięcie, Dziennik, Pogodę, Narzędzia i Aparat, które wyglądają jak zwykła aplikacja. Aplikacje na komputer dodają też ikony z motywów. Ikona dotyczy urządzenia, na którym ją wybierzesz, i jest darmowa.",
+        "Na komputerze nazwa pozostaje PrivacyNotes w wyszukiwaniu i po najechaniu. Na Androidzie Dziennik, Pogoda, Narzędzia i Aparat zmieniają też nazwę pod ikoną, a powiadomienia i ustawienia systemu nadal mówią PrivacyNotes. iPhone lub iPad zachowuje nazwę pod ikoną i prosi o potwierdzenie każdej zmiany, więc przenieś aplikację na dock, aby pokazać ją bez nazwy. Aby notatki były prywatne także na ekranie, [zablokuj aplikację](/pl/help/app-lock) i [ukryj ją przed przechwytywaniem ekranu](/pl/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Czy mogę zmienić sposób wyświetlania dat?",
       "a": [
         "Tak, w Ustawienia > Kalendarz > Data i godzina. **Format daty** oferuje Automatycznie, Najpierw dzień, Najpierw miesiąc i Najpierw rok (ISO), a **Format godziny** oferuje Automatycznie, 24-godzinny i 12-godzinny. Automatycznie idzie za językiem aplikacji i regionem każdego urządzenia, a Twój wybór obowiązuje na wszystkich Twoich urządzeniach.",
-        "[Wpisy w dzienniku biorą tytuł z daty](/pl/help/journal), a **Tytuły w dzienniku** w tym samym miejscu oferują gotowe formaty w Twoim formacie daty albo **Własny wzorzec**, żeby zbudować własny z tokenów takich jak `YYYY`, `MMMM` i `ddd`, przy czym słowa w nawiasach kwadratowych zostają dokładnie tak, jak je wpiszesz. Nowy wzorzec dotyczy tylko nowych wpisów. Żeby wstawić dzisiejszą datę do dowolnej notatki, naciśnij Cmd+; na Macu albo Ctrl+; na Windowsie i Linuksie, a z dodatkowym Shift wstawisz też godzinę. Wszystko to jest darmowe."
+        "[Wpisy w dzienniku biorą tytuł z daty](/pl/help/journal), a **Tytuły z datą** w tym samym miejscu oferują gotowe formaty w Twoim formacie daty albo **Własny wzorzec**, aby zbudować własny z tokenów takich jak `YYYY`, `MMMM` i `ddd`, przy czym słowa w nawiasach kwadratowych zostają dokładnie tak, jak je wpiszesz. W sekcji **Używaj dla** włącz to także dla notatek, list zadań, rysunków, szkiców odręcznych lub płócien: wtedy ich tytułem na początku są data i godzina. Zmiana dotyczy tylko nowych elementów. Aby wstawić dzisiejszą datę do dowolnej notatki, naciśnij Cmd+; na Macu albo Ctrl+; w Windowsie i Linuksie, a z dodatkowym Shift wstawisz też godzinę. Wszystko to jest darmowe."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Żeby ręcznie zmienić kolejność, przeciągnij uchwyt na końcu elementu. Zagnieżdżone elementy przesuwają się razem z nim, a Escape anuluje przeciąganie. Uchwyt pojawia się po najechaniu kursorem na komputerze, a na ekranie dotykowym jest stale lekko widoczny. Zaznaczony element domyślnie przesuwa się pod niezaznaczone na swojej liście; możesz to zmienić na **Zostaw na miejscu** albo **W grupie** (w jednej zwijanej sekcji Ukończone na dole notatki) w opcji **Po zaznaczeniu** w Ustawienia > Zadania. Wszystko to jest darmowe."
       ]
     },
+    "kanban": {
+      "q": "Jak zrobić tablicę Kanban?",
+      "a": [
+        "Wybierz Kanban w menu Nowa, aby mieć własną tablicę, albo wpisz `/kanban` w dowolnej notatce, aby dodać ją tam. Tablica zaczyna się od kolumn Do zrobienia, W toku i Gotowe, a każda karta to wiersz zadania, więc widać ją też w [Zadaniach](/pl/help/tasks). Przeciągnij kartę za uchwyt do innej kolumny albo dotknij uchwytu i wybierz kolumnę w Przenieś do. Kliknij nazwę kolumny, aby ją zmienić.",
+        "Menu „...” tablicy przełącza między 3 a 4 kolumnami i włącza Pola wyboru; przy włączonym Przenieś zaznaczone do Gotowe zaznaczona karta przechodzi do kolumny Gotowe. Menu „...” każdej kolumny ustawia jej Kolor i ikonę, przesuwa ją w lewo lub w prawo albo ją usuwa, a jej karty dołączają do sąsiedniej kolumny. Usuń tablicę zamienia ją z powrotem w zwykłe wiersze, nie tracąc żadnej karty. Tablice z 3 lub 4 kolumnami są darmowe; Dodaj kolumnę, do 6 kolumn, jest częścią Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Jak wyszukać słowo w jednej notatce?",
       "a": [
         "Naciśnij Cmd+F na Macu albo Ctrl+F na Windowsie i Linuksie w otwartej notatce albo kliknij lupę w górnym rogu długiej notatki. Wpisz słowo, a potem naciśnij Enter, żeby przejść do następnego wyniku, i Shift+Enter, żeby wrócić do poprzedniego, a pasek liczy wyniki. Naciśnij te same klawisze jeszcze raz albo kliknij X, żeby go zamknąć. Wyszukiwanie działa też w notatkach tylko do odczytu.",
-        "Z Pro możesz też zamieniać: naciśnij Option+Cmd+F na Macu albo Ctrl+H na Windowsie i Linuksie albo wybierz **Znajdź i zamień** w menu „...” notatki. Zamień jeden wynik albo **Wszystkie** naraz, z opcją **Uwzględniaj wielkość liter**, gdy jej potrzebujesz. Oba paski działają też po wybraniu **Pokaż markdown**, gdzie sięgają do surowego tekstu, na przykład do języka bloku kodu. Żeby przeszukać wszystkie notatki, użyj wyszukiwania na liście, do którego przenosi klawisz /. [Każde wyszukiwanie działa na Twoim urządzeniu](/pl/help/search-local)."
+        "Z Pro możesz też zamieniać: naciśnij Option+Cmd+F na Macu albo Ctrl+H na Windowsie i Linuksie albo wybierz **Znajdź i zamień** w menu „...” notatki. Zamień jeden wynik albo **Wszystkie** naraz, z opcją **Uwzględniaj wielkość liter**, gdy jej potrzebujesz. Oba paski działają też po wybraniu **Pokaż markdown**, gdzie sięgają do surowego tekstu, na przykład do języka bloku kodu. Żeby przeszukać wszystkie notatki, użyj [wyszukiwania na liście](/pl/help/search-notes), do którego przenosi klawisz /. [Każde wyszukiwanie działa na Twoim urządzeniu](/pl/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Dlaczego skopiowany tekst pokazuje ** lub - [ ] w innych aplikacjach?",
+      "a": [
+        "Notatki są pisane w Markdownie, więc aplikacje przyjmujące tylko zwykły tekst dostają Markdown stojący za tym, co skopiowano: gwiazdki wokół pogrubionych słów i `- [ ]` przed polem wyboru. Aplikacje, które czytają formatowanie, takie jak programy pocztowe i edytory tekstu, nadal dostają formatowanie. Aby skopiować same słowa, otwórz Ustawienia > Edytor > Zachowanie i ustaw **Kopiowany tekst** na **Zwykły tekst**, albo kliknij zaznaczenie prawym przyciskiem i wybierz **Kopiuj jako zwykły tekst** dla jednej kopii.",
+        "Wklejanie ma własny przełącznik. **Wklejany tekst** na tej samej karcie decyduje, co zachowuje wklejenie z innej aplikacji: **Sformatowany** zachowuje jego formatowanie, a **Zwykły tekst** wkleja je jako wiersze zwykłego tekstu. W Windows i Linuksie Ctrl+Shift+V wkleja zwykły tekst jednorazowo. Oba ustawienia są darmowe i dotyczą urządzenia, na którym je ustawisz."
+      ]
+    },
+    "spell-check": {
+      "q": "Jak wyłączyć sprawdzanie pisowni albo zmienić jego język?",
+      "a": [
+        "Sprawdzanie pisowni pochodzi z Twojego urządzenia: przeglądarka lub system rysuje czerwone podkreślenia i wybiera ich język. Aby je wyłączyć, otwórz Ustawienia > Język i wyłącz **Sprawdzanie pisowni urządzenia**. Aby wyłączyć je tylko w jednej notatce, wyłącz **Sprawdzanie pisowni** w menu „...” tej notatki. Oba są darmowe i zostają na urządzeniu, na którym je ustawisz.",
+        "Aby sprawdzać inny język, dodaj go lub wybierz w ustawieniach pisowni albo klawiatury swojej przeglądarki lub systemu, bo tam mieszka słownik. Język, który wybierzesz dla aplikacji w Ustawienia > Język, zmienia jej menu, a nie podkreślenia. Jeśli Twoje urządzenie wciąż sprawdza język, w którym nie piszesz, najszybszym rozwiązaniem jest wyłączenie sprawdzania pisowni."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Czy jest kalendarz i co się w nim pokazuje?",
       "a": [
-        "Tak. Kalendarz na pasku bocznym pokazuje w jednym miejscu każdy element z datą: wydarzenia, [wpisy w dzienniku](/pl/help/journal), notatki i listy zadań z datą oraz [urodziny i inne daty Twoich kontaktów](/pl/help/contacts). Lista obok to agenda najbliższych dni, a duży widok przełącza się między widokami Dzień, Tydzień i Miesiąc. Kliknij pusty dzień albo przeciągnij po pustych godzinach, aby dodać wydarzenie bezpośrednio w kalendarzu, kliknij dowolne wydarzenie, aby edytować je na miejscu, użyj ikony Ninja do szybkiego dodawania tekstem albo przeciągnij element na inny dzień.",
-        "Wydarzenie to osobny rodzaj elementu: notatka z dniem, dniem końca, godziną i powtarzaniem. Wpisz całą linijkę w [Ninja](/pl/help/ninja-quick-add) po `+`, na przykład `+Dentysta pt 15:00 1h przed`, a odczyta za Ciebie dzień, godzinę i [alert](/pl/help/reminders). Wpisz sam dzień, na przykład `31 paź`, aby otworzyć tam kalendarz. Notatka lub lista zadań też może mieć dzień, godzinę i dzień końca, ustawione w wierszu Termin jej menu \"...\". Kalendarz jest darmowy."
+        "Tak. Kalendarz na pasku bocznym pokazuje w jednym miejscu każdy element z datą: wydarzenia, [wpisy w dzienniku](/pl/help/journal), notatki z datą, listy zadań i [pojedyncze zadania](/pl/help/task-due-dates) oraz [urodziny i inne daty Twoich kontaktów](/pl/help/contacts). Lista obok to agenda najbliższych dni, a duży widok przełącza się między widokami Dzień, Tydzień i Miesiąc. Kliknij pusty dzień albo przeciągnij po pustych godzinach, aby dodać wydarzenie, kliknij dowolne wydarzenie, aby edytować je na miejscu, użyj ikony Ninja do szybkiego dodawania tekstem albo przeciągnij element na inny dzień.",
+        "Wydarzenie to osobny rodzaj elementu: notatka z dniem, dniem końca, godziną i powtarzaniem. Wpisz całą linijkę w [Ninja](/pl/help/ninja-quick-add) po `+`, na przykład `+Dentysta pt 15:00 1h przed`, a Ninja odczyta za Ciebie dzień, godzinę i [alert](/pl/help/reminders). Wpisz sam dzień, na przykład `31 paź`, aby otworzyć tam kalendarz. Notatki i listy zadań dostają dzień, godzinę i dzień końca z wiersza Data i przypomnienia w ich menu „...” (Data wpisu w dzienniku). Kalendarz jest darmowy."
       ]
     },
     "reminders": {
       "q": "Czy przypomnienia z kalendarza działają, gdy aplikacja jest zamknięta?",
       "a": [
         "Na telefonie tak: do 64 alertów, do 400 dni naprzód, jest przekazywanych samemu telefonowi, więc dzwonią, gdy PrivacyNotes jest zamknięte; otwarcie i odblokowanie aplikacji przekazuje kolejne. W aplikacji na komputer przypomnienie dzwoni, gdy aplikacja działa, a w przeglądarce, gdy PrivacyNotes jest otwarte w karcie. Każde urządzenie planuje swoje przypomnienia na podstawie elementów, które przechowuje, więc żadne przypomnienie nie pochodzi z serwera, a tytuł, godzina i dzień elementu synchronizują się wyłącznie wewnątrz zaszyfrowanego elementu.",
-        "Dodaj alert w wierszu Alert w widoku Termin elementu, maksymalnie pięć na element, a wartości domyślne ustaw w Ustawienia > Kalendarz. Jest tam również opcja „Pokazuj tytuły w przypomnieniach” z przełącznikami dla poszczególnych typów, dzięki którym wybierzesz, które alerty pokazują nazwy na ekranie blokady (elementy Sejfu i leki pozostają domyślnie ukryte). [Elementy chronione PIN-em i chronione sekcje](/pl/help/locked-vs-protected) zawsze dzwonią jako „Przypomnienie” z godziną. Powiadomienia na telefonie działają poza blokadą aplikacji, więc wyłącz „Pokazuj tytuły w przypomnieniach”, jeśli chcesz, żeby alerty były ukryte, gdy blokada aplikacji jest włączona. Przypomnienia są częścią Pro; [sam kalendarz jest darmowy](/pl/help/calendar)."
+        "Dodaj alert w wierszu Alert widoku Data i przypomnienia elementu, maksymalnie pięć na element, a wartości domyślne ustaw w Ustawienia > Kalendarz. Jest tam również „Pokazuj tytuły w przypomnieniach”, z przełącznikami dla poszczególnych typów, które alerty pokazują nazwy na [ekranie blokady](/pl/help/notification-privacy); [elementy chronione PIN-em i zablokowane sekcje](/pl/help/locked-vs-protected) zawsze dzwonią jako „Przypomnienie” z godziną. Powiadomienia na telefonie działają poza blokadą aplikacji, więc wyłącz tytuły, jeśli chcesz, żeby alerty były ukryte, gdy blokada aplikacji jest włączona. Jeśli któryś milczy, zobacz [dlaczego przypomnienie nie dzwoni](/pl/help/reminder-not-ringing). Przypomnienia są częścią Pro; [sam kalendarz jest darmowy](/pl/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Dlaczego moje przypomnienie nie zadzwoniło?",
+      "a": [
+        "Najpierw sprawdź, czy element ma alert: sama data milczy, tak samo jak odhaczone zadanie. [Alerty dzwonią z Pro](/pl/help/reminders), a konto darmowe zachowuje każdą datę i nadal dostaje [codzienne przypomnienie o check-inie](/pl/help/daily-check-in). Potem otwórz Ustawienia > Kalendarz > Ogólne > Przypomnienia na tym urządzeniu, co mówi, kiedy to urządzenie dzwoni: telefon także wtedy, gdy PrivacyNotes jest zamknięte, aplikacja na komputer, gdy działa, a przeglądarka, gdy PrivacyNotes jest otwarte w karcie.",
+        "Jeśli ten wiersz pokazuje „Zezwól na powiadomienia”, kliknij go. Jeśli mówi, że powiadomienia są zablokowane, zezwól na nie dla PrivacyNotes w ustawieniach przeglądarki lub urządzenia; na telefonie „Otwórz ustawienia” zabierze Cię tam. Każde urządzenie planuje alerty na podstawie elementów, które przechowuje, więc alert dodany na innym urządzeniu zadzwoni na telefonie, gdy PrivacyNotes się tam otworzy i zsynchronizuje. Po podróży zobacz [strefy czasowe](/pl/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Czy powiadomienia z przypomnieniami są prywatne?",
+      "a": [
+        "PrivacyNotes nigdy nie wysyła przypomnień przez serwer powiadomień push. Każdy alert jest planowany lokalnie na twoim urządzeniu na podstawie przechowywanych elementów, a na telefonie trafia bezpośrednio do lokalnego harmonogramu systemu, więc [alerty mogą dzwonić przy zamkniętej aplikacji](/pl/help/reminders). Domyślnie notatki, wydarzenia, zadania i urodziny pokazują w powiadomieniu swoje tytuły, a elementy Sejfu i leki pozostają ukryte pod ogólnym przypomnieniem.",
+        "Ponieważ powiadomienia na telefonie są poza blokadą aplikacji i mogą pojawiać się na ekranie blokady, możesz je zaostrzyć w Ustawienia > Kalendarz > Pokazuj tytuły w przypomnieniach - wyłączając przełącznik całkowicie albo przełączając poszczególne kategorie. [Elementy chronione PIN-em i zablokowane sekcje](/pl/help/locked-vs-protected) zawsze dzwonią jako „Przypomnienie” z godziną, niezależnie od tego ustawienia. Na komputerze i w przeglądarce alerty wywołane przy zablokowanej aplikacji też pokazują tylko ogólną etykietę i godzinę.",
+        "Serwer nigdy nie widzi tytułów twoich przypomnień, godzin alertów ani tego, kiedy powiadomienie się uruchamia - niezależnie od tego, czy tytuły są pokazywane, czy ukryte. Wszystko o przypomnieniu zostaje w zaszyfrowanym elemencie na twoim urządzeniu, a zmiana ustawienia prywatności tytułów decyduje tylko o tym, co wyświetla lokalny harmonogram powiadomień twojego urządzenia."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Czy mogę subskrybować kalendarz z Google, iCloud lub Nextcloud?",
       "a": [
-        "Tak. Kliknij globus u góry [kalendarza](/pl/help/calendar), wklej adres kalendarza i kliknij Subskrybuj. Adres podaje Twoja aplikacja kalendarza: w Google Calendar to \"Tajny adres w formacie iCal\", w iCloud udostępniasz kalendarz jako Kalendarz publiczny, a w Nextcloud kopiujesz jego link do subskrypcji.",
-        "Wydarzenia pojawiają się w Twoim kalendarzu z globusem. Każde urządzenie sprawdza zmiany po otwarciu aplikacji, a potem co godzinę, dopóki aplikacja jest otwarta. Przesunięte lub odwołane spotkanie również się tu zaktualizuje. Subskrybowane wydarzenia są tylko do odczytu i nie mają przypomnień. Aby jedno zmienić, zmień je w kalendarzu, z którego pochodzi. Nie są zapisywane jako notatki, więc nie zajmują pamięci i nie ma ich w wyszukiwaniu ani w kopiach zapasowych. Jeśli chcesz mieć kopie, które możesz edytować, użyj Importu.",
+        "Tak. Otwórz Ustawienia > Kalendarz > Ogólne > Subskrybowane kalendarze, wklej adres kalendarza i kliknij Subskrybuj. Adres podaje Twoja aplikacja kalendarza: w Google Calendar to „Tajny adres w formacie iCal”, w iCloud udostępniasz kalendarz jako Kalendarz publiczny, a w Nextcloud kopiujesz jego link do subskrypcji. Wydarzenia pokazują się w Twoim [kalendarzu](/pl/help/calendar), tylko do odczytu i bez przypomnień, a każde urządzenie sprawdza zmiany po otwarciu aplikacji, a potem co godzinę, dopóki jest otwarta.",
+        "Aby ukryć jeden na jakiś czas, wyłącz jego przełącznik (Wstrzymaj kalendarz), tam albo pod globusem Kalendarze u góry kalendarza. Aby go zatrzymać, kliknij kosz obok niego i potwierdź; jego wydarzenia znikają ze wszystkich Twoich urządzeń. Subskrybowane wydarzenia nie są zapisywane jako notatki, więc nie zajmują pamięci i nie ma ich w wyszukiwaniu ani w kopiach zapasowych; dla kopii, które możesz edytować, użyj Ustawienia > Przenoszenie > Import > Webcal. Możesz subskrybować do 20 kalendarzy, za darmo. Twój adres jest przechowywany w Twoich zaszyfrowanych ustawieniach, a w aplikacji internetowej nasz serwer pobiera kalendarz za Ciebie i niczego nie zachowuje.",
         "Aby zatrzymać subskrypcję, kliknij Usuń w tym samym oknie. Jej wydarzenia znikną ze wszystkich Twoich urządzeń. Możesz subskrybować do 20 kalendarzy i jest to bezpłatne. Adres kalendarza jest przechowywany w Twoich zaszyfrowanych ustawieniach. W aplikacji internetowej nasz serwer pobiera kalendarz za Ciebie i niczego nie zachowuje."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Otwórz Ustawienia > Trackery > Ogólne. Wbudowane trackery są w trzech grupach: Nastrój i umysł, Ciało i zdrowie oraz Styl życia, a dotknięcie włącza lub wyłącza dany tracker. **Wybierz trackery** w [opcjach check-inu](/pl/help/daily-check-in) otwiera te same przełączniki. Włączony tracker pojawia się jako przycisk w każdym wpisie w dzienniku i jako krok w check-inie.",
         "Wyłączenie trackera ukrywa go w nowych wpisach; zapisane już wartości zostają w swoich dniach. Każdy wbudowany tracker jest darmowy. Pro dodaje trackery, które definiujesz sam, zobacz [własne trackery](/pl/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Czy mogę zsynchronizować Apple Health lub Health Connect z dziennikiem?",
+      "a": [
+        "Tak. Na iPhonie i Androidzie PrivacyNotes może odczytywać dzienne wskaźniki z Apple Health lub Health Connect i wypełniać za ciebie wbudowane trackery w dzienniku, za darmo w każdym planie. Otwórz Ustawienia > Trackery > Ogólne na telefonie, włącz „Synchronizuj dane zdrowotne automatycznie” i wybierz wskaźniki, które chcesz: kroki, sen, tętno spoczynkowe, HRV, ciśnienie krwi, saturację, częstość oddechów, poziom glukozy we krwi, wagę, tkankę tłuszczową, wodę, kofeinę, uważność i aktywność. Z tej samej sekcji możesz też zaimportować do 3 lat minionych dni.",
+        "Dostęp jest opcjonalny, tylko do odczytu, a aplikacja nigdy nie prosi o niego przy uruchomieniu. Odczyty są pobierane bezpośrednio na twoim telefonie, bez zewnętrznej chmury zdrowotnej, szyfrowane na twoim urządzeniu w twoich wpisach w dzienniku i synchronizowane z innymi urządzeniami tak jak twoje notatki. PrivacyNotes nigdy nic nie zapisuje z powrotem do Apple Health ani Health Connect, a wartości wpisane lub wyczyszczone przez ciebie ręcznie nigdy nie są nadpisywane. Zobacz, [kto może czytać dane trackerów](/pl/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Czy mogę śledzić coś, czego aplikacja nie ma wbudowanego?",
       "a": [
-        "Tak. Z Pro możesz utworzyć do 20 własnych trackerów w sekcji Ustawienia > Trackery > Własne. Każdemu nadaj nazwę do 24 znaków, ikonę, kolor i typ: skala od 0 do 10, skala od 0 do 5, wynik od 0 do 100, liczba albo tak lub nie. Podgląd pokazuje przycisk, zanim dotkniesz **Utwórz**.",
+        "Tak. Z Pro możesz utworzyć do 20 własnych trackerów w sekcji Ustawienia > Trackery > Własne. Każdemu nadaj nazwę do 24 znaków, ikonę, kolor i typ: skala od 0 do 10, skala od 0 do 5, wynik od 0 do 100, liczba, dwie liczby, licznik, czas trwania albo tak lub nie. Czas trwania to godziny i minuty, jak w przycisku Sen, do takich rzeczy jak czytanie czy ćwiczenie. Podgląd pokazuje przycisk, zanim dotkniesz **Utwórz**.",
         "Tracker liczbowy może włączyć **Pamiętaj ostatni wpis**, który zaczyna każdy dzień od poprzedniej wartości: przydatne przy czymś, co rzadko się zmienia, jak waga. Własny tracker możesz wstrzymać i wznowić później, a jego historia zostaje. Własne trackery pojawiają się [w check-inie](/pl/help/daily-check-in), w statystykach i [w plikach eksportu trackerów](/pl/help/tracker-json-csv) tak samo jak wbudowane."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Kto może odczytać dane moich trackerów i leków?",
       "a": [
-        "Wartości trackerów są w Twoich wpisach w dzienniku, które są zaszyfrowane na Twoim urządzeniu i pozostają zaszyfrowane podczas synchronizacji. Lista leków i własne trackery są w Twoich ustawieniach. Synchronizują się zaszyfrowane tak jak notatki, a kopia, którą to urządzenie przechowuje, jest zabezpieczona kluczem pochodzącym z Twojej frazy, tak jak notatki. Statystyki, [PDF dla lekarza](/pl/help/doctor-pdf), [prompt AI](/pl/help/ai-prompt) i oba pliki do pobrania powstają na Twoim urządzeniu.",
+        "Wartości trackerów są w Twoich wpisach w dzienniku, które są zaszyfrowane na Twoim urządzeniu i pozostają zaszyfrowane podczas synchronizacji. Jeśli włączysz [synchronizację z Apple Health lub Health Connect](/pl/help/health-sync) na telefonie, odczyty są pobierane tylko do odczytu na Twoim urządzeniu, bez zewnętrznej chmury zdrowotnej, i zapisywane w tych samych zaszyfrowanych wpisach. Lista leków i własne trackery są w Twoich ustawieniach. Synchronizują się zaszyfrowane tak jak notatki, a kopia, którą to urządzenie przechowuje, jest zabezpieczona kluczem pochodzącym z Twojej frazy, tak jak notatki. Statystyki, [PDF dla lekarza](/pl/help/doctor-pdf), [prompt AI](/pl/help/ai-prompt) i oba pliki do pobrania powstają na Twoim urządzeniu.",
         "[Przy samodzielnym przechowywaniu](/pl/help/threat-model-levels) serwer nie ma niczego, co pozwoliłoby je otworzyć. Jeśli konto powstało przez Google, Apple lub GitHub w trybie „Prosto i wygodnie”, Twoja fraza jest zapisana na naszym serwerze pod naszym kluczem; Ustawienia > Konto > Zarządzanie kluczem pokazują Twój tryb i pozwalają go zmienić. Więcej w artykule [Co widzi PrivacyNotes](/pl/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Wszystko, co powstało na Twoim koncie: notatki, wpisy w dzienniku z każdą zapisaną wartością, zadania, wydarzenia, wpisy sejfu, zakładki, kontakty, rysunki, obrazy, dźwięk i pliki, także te w koszu. Zawiera też to, co zostało ustawione ręcznie: foldery i ich kolory, przypięte tagi, własne motywy, Twoje leki, własne trackery, czynniki i pytania o nawyki, włączone trackery i ich jednostki, subskrybowane kalendarze i układ Twojego Pulpitu.",
         "Pomija PIN blokady aplikacji, Historię notatki, listę Twoich urządzeń oraz wygląd aplikacji, taki jak motyw i rozmiar tekstu. [Przywracanie](/pl/help/restore-backup) dodaje to, czego brakuje na Twoim koncie, i zachowuje Twoje późniejsze zmiany. Notatka, którą po utworzeniu kopii przeniesiono do kosza albo usunięto, wraca. Aby trzymać trackery w pliku, który możesz otworzyć, użyj **Pobierz JSON** w Ustawienia > Przenoszenie > Trackery ([pliki trackerów](/pl/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Czy sprawdzanie wycieków wysyła moje hasło?",
+      "a": [
+        "Nie. Twoje urządzenie zamienia hasło na skrót SHA-1 i wysyła tylko jego pierwsze 5 znaków do [Have I Been Pwned](https://haveibeenpwned.com). Usługa odpowiada każdym wyciekłym skrótem zaczynającym się od tych znaków, uzupełnionym wabikami, a dopasowania szuka już samo twoje urządzenie. Have I Been Pwned widzi twój adres IP i te 5 znaków, które ma wspólne tysiące haseł, nigdy samo hasło ani resztę jego skrótu. PrivacyNotes nie widzi niczego, bo żądanie idzie prosto z twojego urządzenia do usługi.",
+        "Sprawdzanie wycieków jest w Pro. Otwórz login i naciśnij **Sprawdź wycieki** w sekcji Siła hasła albo sprawdź wszystkie loginy naraz z filtra typów w Sejfie przyciskiem **Sprawdź wycieki we wszystkich loginach**. Loginy za PIN-em są pomijane, a demo nigdy nie sprawdza. Ustawienia > Edytor > „Pytaj przed sprawdzeniem wycieków” przywraca okno, które pyta najpierw."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Czy PrivacyNotes czyści skopiowane hasła ze schowka?",
+      "a": [
+        "Tak, w aplikacjach na komputer i telefon, i jest to darmowe. Skopiowane hasło, klucz, numer karty lub kod 2FA jest czyszczone po 1 minucie, jeśli nic go nie zastąpiło, i jest oznaczone jako wrażliwe dla menedżerów schowka. Zmień czas albo wyłącz to w Ustawienia > Bezpieczeństwo > Blokada > „Wyczyść skopiowane sekrety po”; wybór dotyczy tylko tego urządzenia.",
+        "[Rozszerzenie przeglądarki](/pl/help/browser-extension) też czyści to, co z niego skopiujesz, po czasie ustawionym w „Wyczyść schowek” w jego ustawieniach (1 minuta, o ile tego nie zmienisz). Aplikacja internetowa kopiuje jak każda inna strona internetowa, więc tam sekret zostaje w schowku, dopóki nie skopiujesz czegoś innego."
       ]
     },
     "session-expired": {

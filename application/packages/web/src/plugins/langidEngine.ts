@@ -2,7 +2,6 @@
  * The language of a note's text, inside the plugin worker: eld's XS data, a
  * chunk of the app (no download, plugins-files.md 1.5). Translate notes asks
  * it for the "From" language. Pure JavaScript, no files.
- * Spec: docs/internal/plans/plugins.md (section 6.5)
  */
 import type { Engine } from './pluginWorker';
 

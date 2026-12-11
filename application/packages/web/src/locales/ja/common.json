@@ -163,7 +163,7 @@
   "quickSwitcher": {
     "label": "Ninja: 項目や設定を探す、何でも追加、コマンドを実行",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja参上: タイトル、+ で追加、> でコマンド",
+    "placeholder": "Ninja参上: 検索、+ で追加、> で実行",
     "placeholderCompact": "検索、+ で追加、> でコマンド",
     "recent": "最近",
     "empty": "その名前の項目や設定はありません",
@@ -194,6 +194,7 @@
     "goToFolder": "フォルダへ移動",
     "searchHelp": "ヘルプを検索",
     "searchHelpFor": "ヘルプで「{{query}}」を検索",
+    "searchWebFor": "ウェブで「{{query}}」を検索",
     "openHelpCenter": "ヘルプセンターを開く",
     "createTag": "タグ #{{name}} を作成",
     "createFolder": "フォルダ「{{name}}」を作成",

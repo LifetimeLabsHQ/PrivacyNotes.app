@@ -2,30 +2,20 @@ import type { Editor as TipTapEditor, JSONContent } from '@tiptap/react';
 import { db } from './db';
 
 /**
- * Parsed-doc cache for big notes (#150).
- *
- * `useEditor` parses its `content` markdown synchronously in the first
- * render, and at huge sizes that IS the open freeze: measured 1,415 ms for
- * a 665 KB / 4,201-block note, linear in size. Rebuilding the identical
- * doc from its JSON takes ~3 ms. So the parse result is cached per note in
- * Dexie and reused on the next open.
- *
- * Correctness rests on EXACT body-string equality, not a hash: a row whose
- * stored body differs from the note's current body in any byte is a miss
- * and the normal parse runs. A stale or orphaned row can therefore never
- * surface wrong content - the worst it can do is waste its disk footprint
- * until pruned. The cache is local-only derived data, never synced, and
- * lives in the same demo-bucketed Dexie database as everything else.
+ * Parsed-doc cache for big notes: `useEditor` parses its markdown synchronously
+ * in the first render, which is the open freeze at huge sizes (1,415 ms for a
+ * 665 KB note) while rebuilding from JSON takes ~3 ms. A row hits only on exact
+ * body-string equality, so a stale row never surfaces wrong content. Never synced.
  */
 
 /** The parse that made a cached doc. A row from another parse is a miss:
  *  raise this whenever a parse rule changes the document a body gives, or
  *  a big note opens with the old reading of its own text (and the next save
- *  writes that reading back). Spec: docs/internal/specs/footnotes.md (section 5.4) */
+ *  writes that reading back). */
 const EDITOR_PARSE_VERSION = 3;
 
 /** Only notes at least this big are cached - below it the parse is well
- *  under the #150 freeze bar and the cache would just burn disk. */
+ *  under the freeze bar and the cache would just burn disk. */
 export const DOC_CACHE_MIN_BYTES = 100_000;
 
 /** Rows are ~3x the note body (body copy + JSON); keep only the most

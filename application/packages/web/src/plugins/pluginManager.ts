@@ -8,17 +8,9 @@ import { pluginFlagOn, pluginState, setPluginFlag, setPluginState, type PluginId
 import { PLUGINS, RUNTIME_FILES, TRANSLATE_MODELS, pluginEntry, translateFiles, type PluginFile } from './registry';
 
 /**
- * The heavy half of the plugin manager: the download into the plugin store
- * (`pluginStore.ts`: a folder of the app's own in the desktop apps, Cache
- * Storage elsewhere), the
- * hash check of every file, the kept files, Remove. Loaded on demand by the
- * Plugins pane and by a plugin's first use, never at boot.
- *
- * The main thread fetches and checks every file; a plugin's worker gets the
- * bytes and never fetches (D22). Smart connections keeps its own cache and
- * flag (`onDeviceAiModel.ts`), so nobody downloads it again; it shares
- * `fetchChecked`.
- * Spec: docs/internal/plans/plugins.md (section 3)
+ * The heavy half of the plugin manager: the download into the plugin store, the
+ * hash check of every file, the kept files, Remove. Loaded on demand, never at
+ * boot. The main thread fetches and checks every file; a worker never does (D22).
  */
 
 // Every plugin that runs in a worker stops by ending its own worker: a WASM
@@ -44,8 +36,7 @@ export const isQuotaError = (e: unknown): boolean => e instanceof DOMException &
  * One file: from the cache, else downloaded into it with progress. The bytes
  * must match the pinned SHA-256: a cached copy that does not is thrown away
  * and downloaded again, and a download that does not is never stored. A
- * download is never read past its pinned size: an answer that says it is
- * larger, or runs past it, is refused before it fills memory (beta #218).
+ * download is never read past its pinned size, so it cannot fill memory.
  */
 export async function fetchChecked(
   store: PluginStore,

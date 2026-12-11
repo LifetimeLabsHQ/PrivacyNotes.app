@@ -9,7 +9,6 @@
  * `clip_fetch` (clip_fetch.rs `is_blocked`) refuses the same ranges, but goes
  * by the resolved address alone (no name list) and reads `::a.b.c.d` as the
  * IPv4 address inside, which this file refuses outright.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
  */
 
 const LOCAL_NAMES = /(?:^|\.)(?:localhost|local|internal|intranet|lan|home|corp|home\.arpa|localdomain)$/i;

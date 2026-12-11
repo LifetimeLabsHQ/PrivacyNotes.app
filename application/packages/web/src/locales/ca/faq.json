@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Com puc portar les meves notes des d'una altra aplicació?",
       "a": [
-        "Obre Configuració > Transferència i tria l'origen. La llista cobreix les aplicacions d'on ve la gent: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes i Apple Journal. Bitwarden i les contrasenyes desades del teu navegador [acaben a la Caixa forta](/ca/help/vault), els marcadors del navegador [arriben com a marcadors](/ca/help/bookmarks), i [un importador de Markdown genèric](/ca/help/import/markdown) accepta qualsevol carpeta de fitxers .md.",
+        "Obre Configuració > Transferència > Importa, cerca la teva app i tria-la. La llista inclou apps de notes com Apple Notes, Evernote, Notion, OneNote i Obsidian, diaris com Day One, apps de tasques com Todoist, [els marcadors del teu navegador](/ca/help/bookmarks) i gestors de contrasenyes com Bitwarden i 1Password, els inicis de sessió dels quals [acaben a la Caixa forta](/ca/help/vault). La majoria d'apps tenen un botó Guia amb els passos d'exportació, com la [guia de Notion](/ca/help/import/notion). Els [documents de Word](/ca/help/import-documents) i els [fulls de càlcul](/ca/help/import-spreadsheets) tenen files pròpies, i quan la teva app no hi surt, [l'importador de Markdown](/ca/help/import/markdown) accepta qualsevol carpeta de fitxers .md.",
         "Les importacions s'executen íntegrament al teu dispositiu: els fitxers exportats s'analitzen, es xifren i es desen localment; no es puja res enlloc per processar-ho. Cada nota importada s'etiqueta amb el seu origen perquè després puguis repassar el lot sencer, i les llistes de comprovació de Google Keep es converteixen fins i tot en llistes de tasques natives."
+      ]
+    },
+    "import-documents": {
+      "q": "Puc importar fitxers de Word (.docx) o de Google Docs?",
+      "a": [
+        "Sí, gratis en tots els comptes. Obre Configuració > Transferència > Importa > «Fitxers de document» i deixa-hi anar fitxers .docx o .odt, o un .zip amb ells, de Word, Google Docs, LibreOffice, OpenOffice o Apple Pages, inclòs un arxiu de Google Drive Takeout. Cada document es converteix en una nota amb el nom del seu fitxer, amb els encapçalaments, el format, les llistes, els enllaços, les taules i les imatges, i les carpetes d'un .zip també hi vénen.",
+        "Un Google Doc o un document de Pages s'ha de baixar o exportar primer com a .docx. Un fitxer .doc antic o un document protegit amb contrasenya no s'obrirà: desa'l com a .docx o .odt sense contrasenya i torna'l a importar. Com [qualsevol importació](/ca/help/import-from-other-apps), s'executa al teu dispositiu."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Puc importar un full de càlcul d'Excel, Google Sheets o CSV?",
+      "a": [
+        "Sí, gratis en tots els comptes. Obre Configuració > Transferència > Importa > «Fulls de càlcul» i deixa-hi anar fitxers .xlsx, .ods, .csv o .tsv, o un .zip amb ells, d'Excel, Google Sheets, LibreOffice, OpenOffice o Apple Numbers. Cada full es converteix en una nota amb una taula. Un llibre amb diversos fulls es converteix en una carpeta amb el nom del fitxer, amb una nota per full.",
+        "Les fórmules que l'editor pot calcular continuen vives com a [fórmules de taula](/ca/help/table-formulas), i la resta conserva el resultat que el full va desar per última vegada, de manera que els números coincideixen amb el full tal com el vas desar. Els colors de fons de les cel·les s'ajusten a la paleta de l'editor. Un Google Sheet o un fitxer de Numbers s'ha de baixar o exportar primer com a .xlsx o .csv. Un fitxer .xls antic o un full protegit amb contrasenya no s'obrirà: desa'l com a .xlsx o .csv sense contrasenya i torna'l a importar."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "L'editor funciona bé amb Markdown?",
       "a": [
         "Sí. [Escriu Markdown i es formata en directe](/ca/help/markdown-syntax): encapçalaments amb #, **negreta**, llistes, caselles de tasca amb - [ ], citacions i requadres destacats. [Les notes també s'exporten com a Markdown net](/ca/help/export), així que el que escrius es manté portable.",
-        "També pots connectar notes entre elles: escriu [[ i un autocompletat t'ofereix les notes que ja tens. Un enllaç entre notes obre la nota de destinació amb un sol clic, i el tauler d'esquema i la cerca dins de la nota mantenen navegables els documents llargs."
+        "També pots connectar notes entre elles: escriu [[ i un autocompletat t'ofereix les notes que ja tens. Un enllaç entre notes obre la nota de destinació amb un sol clic, i el tauler d'esquema i la cerca dins de la nota mantenen navegables els documents llargs. El text que copies a una altra app porta el seu Markdown, tret que [canviïs la còpia a text pla](/ca/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Per què l’etiqueta de privacitat de l’App Store diu que les meves dades estan vinculades a mi?",
       "a": [
         "Perquè Apple demana una sola etiqueta que cobreixi tot el que pot arribar al nostre servidor, encara que hi arribi xifrat i encara que només ho enviïn alguns comptes. Vinculades a tu vol dir associades a un compte, i el compte darrere d’un registre amb frase és una clau, no un nom. Res no s’utilitza per fer seguiment, i l’app no inclou anuncis, ni informes d’errors, ni analítiques del que escrius. Cada línia de l’etiqueta vol dir una sola cosa:",
-        "- **Contingut de l’usuari**: les teves notes i fitxers, xifrats al teu dispositiu. [Amb autocustòdia](/ca/help/threat-model-levels), el servidor no guarda res que els pugui obrir.\n- **Identificadors**: una clau pública derivada de la teva frase de recuperació i un hash del dispositiu calculat al teu dispositiu, que només aplica [el límit de dispositius del pla gratuït](/ca/help/device-limit).\n- **Informació de contacte**: una adreça de correu, només si inicies la sessió amb Google, Apple o GitHub.\n- **Compres**: si el teu compte té Pro. Apple gestiona el pagament i mai no veiem la teva targeta.",
+        "- **Contingut de l’usuari**: les teves notes i fitxers, xifrats al teu dispositiu. [Amb autocustòdia](/ca/help/threat-model-levels), el servidor no guarda res que els pugui obrir.\n- **Identificadors**: una clau pública derivada de la teva frase de recuperació i un hash del dispositiu calculat al teu dispositiu, que només aplica [el límit de dispositius del pla gratuït](/ca/help/device-limit).\n- **Informació de contacte**: una adreça de correu, només si inicies la sessió amb Google, Apple o GitHub.\n- **Compres**: si el teu compte té Pro. Apple gestiona el pagament i mai no veiem la teva targeta.\n- **Salut i activitat física**: opcional, de només lectura, [sincronització amb Apple Health](/ca/help/health-sync) cap als teus seguiments del diari. Està desactivada per defecte i no se't demana mai si no l'actives; tot el que sincronitzes es xifra al teu dispositiu com les teves notes.\n- **Ubicació**: un lloc opcional que adjuntes a una nota, xifrat al teu dispositiu com les teves notes. En un telèfon, el GPS només es llegeix quan tries afegir la teva ubicació actual o actives la ubicació automàtica per a les notes noves.",
         "Perquè aquesta llista sigui tan curta com sigui possible al teu compte, [registra’t amb una frase de recuperació](/ca/help/signup-options) en lloc d’un inici de sessió de Google, Apple o GitHub, i mantén l’autocustòdia. Configuració > Compte > Custòdia de la clau mostra el mode actual. [Què pot veure PrivacyNotes](/ca/help/what-can-you-see) explica la resta."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "PrivacyNotes està protegit contra els ordinadors quàntics (postquàntic)?",
       "a": [
-        "Les teves notes, fitxers i elements de la caixa forta ja estan protegits contra els atacs de «recull ara, desxifra després». Amb [autocustòdia](/ca/help/threat-model-levels), tot està xifrat al teu dispositiu amb xifratge simètric de 256 bits (XChaCha20-Poly1305) derivat directament de la teva frase de recuperació, sense cap embolcall de clau pública que es pugui trencar més endavant. Per tenir una entropia d'arrel completa de 256 bits davant la cerca quàntica, tria una [frase de recuperació de 24 paraules](/ca/help/twelve-word-phrase) en crear el compte o canvia-hi a Configuració > Seguretat > Frase.",
+        "Les teves notes, fitxers i elements de la Caixa forta ja estan protegits contra els atacs de «recull ara, desxifra després». Amb [autocustòdia](/ca/help/threat-model-levels), tot està xifrat al teu dispositiu amb xifratge simètric de 256 bits (XChaCha20-Poly1305) derivat directament de la teva frase de recuperació, sense cap embolcall de clau pública que es pugui trencar més endavant. Les dues longituds de frase són segures davant els ordinadors quàntics. Un ordinador quàntic només podria accelerar l'endevinació de la teva frase, i fins i tot amb aquesta acceleració una frase de 12 paraules trigaria massa a endevinar-se. Una [frase de recuperació de 24 paraules](/ca/help/twelve-word-phrase) hi afegeix un marge de seguretat extra; tria-la en crear el compte o canvia-hi a Configuració > Seguretat > Frase.",
         "Les signatures de clau pública que autentiquen les sol·licituds (Ed25519) mai no xifren les teves notes i no es poden invertir per arribar a la teva clau de xifratge. Trencar-les requereix un ordinador quàntic en funcionament en temps real, no pas trànsit enregistrat, així que es poden afegir signatures postquàntiques més endavant sense tornar a xifrar les dades desades.",
         "Els elements enviats mitjançant l'[extensió del navegador](/ca/help/browser-extension-security) o la [línia d'ordres](/ca/help/cli-security) fan servir una clau de bústia independent mentre esperen que una app els reculli. Per a aquesta bústia hi ha un format postquàntic híbrid (X25519 amb ML-KEM-768) que s'activa quan tots els clients el llegeixen."
       ]
@@ -233,10 +247,10 @@
       "q": "PrivacyNotes fa servir IA amb les meves notes?",
       "a": [
         "Cap IA llegeix les teves notes si no l'actives, i res del que escrius no va mai a cap servei d'IA. No hi ha cap xatbot, cap IA als nostres servidors ni cap entrenament amb el teu contingut. Ninja i la cerca són codi senzill al teu dispositiu. [Les teves notes estan sempre xifrades, al teu dispositiu i de camí al servidor](/ca/help/what-can-you-see), i una IA al núvol les trauria d'aquest xifratge, així que cap nota no va mai a cap.",
-        "Les excepcions són connectors opcionals a Configuració > Baixades > Connectors, i només s'executen al teu dispositiu. Connexions intel·ligents troba notes amb el mateix significat. Text de les imatges llegeix el text d'una imatge, un escaneig o un PDF. Traducció de notes tradueix una nota. De veu a text converteix un enregistrament en text. Cadascun l'actives tu mateix. Es baixa una sola vegada, o fa servir el motor integrat al teu dispositiu, i després funciona sense connexió; Elimina el treu del dispositiu. Un connector no canvia mai una nota pel seu compte: primer en veus el resultat i tu tries si l'afegeixes. Res del que dedueix d'una nota es desa ni s'envia."
+        "Les excepcions són connectors opcionals a Configuració > Baixades > Connectors, i només s'executen al teu dispositiu. Connexions intel·ligents troba notes amb el mateix significat, Text de les imatges llegeix el text de les imatges, els escanejos i els PDF, Traducció de notes tradueix una nota, De veu a text converteix un enregistrament en text i Eliminació del soroll el neteja. De veu a text és gratuït; els altres necessiten Pro. Cadascun es baixa una sola vegada o fa servir el motor del teu dispositiu, i després funciona sense connexió. Un connector no canvia mai una nota pel seu compte: s'executa quan li ho demanes, i en veus el resultat o el pots desfer. Res del que dedueix d'una nota es desa ni s'envia."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "PrivacyNotes l'ha fet una IA o l'han fet desenvolupadors?",
       "a": [
         "Desenvolupadors. PrivacyNotes l'han fet persones que escriuen per a la web des de finals dels anys 90 i que fa més d'una dècada que treballen en privadesa, també a [PrivacyTools.io](https://privacytools.io). Llegeixen i aproven cada línia abans que es publiqui. Les eines de programació amb IA els ajuden, com ajuden la majoria de desenvolupadors avui.",
@@ -245,6 +259,13 @@
         "Cada canvi segueix el mateix camí. Una persona el llegeix i l'aprova. Després s'executen comprovacions automàtiques: comprovacions de tipus, proves i barreres per a les regles que ens hem fixat nosaltres, des de les paraules que fa servir l'app fins a quant codi es carrega a l'inici. La IA ha ajudat a escriure moltes d'aquestes comprovacions, i obliguen tots els canvis a un mateix estàndard, sigui qui sigui qui els hagi escrit. La IA també llegeix cada canvi per segona vegada i assenyala els casos límit que un revisor cansat pot passar per alt. Aquesta segona lectura se suma a la revisió humana i mai no la substitueix.",
         "Els canvis al xifratge, a la sincronització i a l'inici de sessió reben la revisió més estricta, línia per línia, i han de passar les mateixes proves abans de publicar-se. El disseny d'aquest codi, i els compromisos que implica, estan escrits al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), perquè puguis jutjar les decisions i no només el codi.",
         "Tot això ho pots comprovar tu mateix. El codi de l'app és [públic](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), cada versió té data al [changelog](/changelog), i [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) mostra com comprovar la nostra afirmació de seguretat principal al teu propi navegador. A part, l'app no envia mai les teves notes a cap IA ([detalls](/ca/help/no-ai)). Ens fan sovint aquesta pregunta. Aquesta pàgina és la resposta que defensem."
+      ]
+    },
+    "app-lock": {
+      "q": "Com faig que PrivacyNotes demani un PIN o una empremta en obrir-se?",
+      "a": [
+        "Activa el bloqueig de l'app. Defineix un PIN o un codi d'accés a Configuració > Seguretat > PIN, després obre Configuració > Seguretat > Bloqueig, activa «Bloqueja l'aplicació» i introdueix el PIN una vegada per confirmar. A partir d'aleshores aquest dispositiu el demana cada cop que s'obre PrivacyNotes, i de nou quan passa inactiu el temps que triïs a «Torna a bloquejar després de». El bloqueig de l'app és gratuït.",
+        "Per obrir-la amb l'empremta o la cara, tria «Activa el desbloqueig biomètric» a la mateixa pestanya, si el teu dispositiu ho admet; en un navegador això [crea una clau d'accés](/ca/help/passkey-unlock). El bloqueig és propi de cada dispositiu, així que activa'l allà on el vulguis, i tria **Bloqueja l'app** al peu per bloquejar a l'instant. Necessita «Confia en aquest dispositiu», que marques en iniciar la sessió. Un PIN oblidat [es desfà amb la frase de recuperació](/ca/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Afegeix la clau de còpia de seguretat de 2FA a qualsevol app d'autenticació i introdueix el codi que mostra quan PrivacyNotes te'l demani. La clau de còpia de seguretat és [la que vas desar en activar el 2FA](/ca/help/enable-2fa), i funciona cada cop que la necessitis.",
         "Si has perdut tant l'app d'autenticació com la clau de còpia de seguretat, no restablim el 2FA, i el nostre suport no hi pot ajudar. Les notes que ja tens als dispositius continuen llegibles.",
-        "Per conservar-les, ves a Configuració > Còpia de seguretat > Manuals en un dispositiu que encara les tingui i tria «Tot, sense xifrar (.zip)»: les còpies xifrades només s'obren al compte que les ha fet. Després crea una caixa forta nova i [importa-hi l'exportació](/ca/help/restore-backup)."
+        "Per conservar-les, ves a Configuració > Còpia de seguretat > Manuals en un dispositiu que encara les tingui. Tria «Tot, xifrat (.pnbackupz)» si tens la frase de recuperació, que Configuració > Seguretat > Frase mostra en aquest dispositiu, o «Tot, sense xifrar (.zip)», que no necessita cap frase. Després crea una caixa forta nova i [restaura-hi el fitxer](/ca/help/restore-backup): un de xifrat demana la teva frase de recuperació antiga."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Què passa després de massa intents erronis de PIN o de codi d'accés?",
       "a": [
         "Cinc intents erronis seguits bloquegen l'entrada del PIN o del codi d'accés durant 30 segons, i cada intent erroni addicional duplica l'espera fins a 1 hora. Després de 10 intents erronis a la pantalla de bloqueig, l'app passa a demanar la frase de recuperació perquè no hagis d'esperar tant. El comptador es manté en reiniciar l'app, es comparteix entre totes les peticions de PIN d'aquest dispositiu i es reinicia en el moment que introdueixes el PIN o el codi d'accés correcte.",
-        "Els intents erronis mai no et tanquen la sessió ni esborren les teves notes. Sempre pots tornar a entrar o desfer el bloqueig amb la teva frase de recuperació mitjançant [Has oblidat el PIN?](/ca/help/forgot-pin). Si has configurat un PIN de coacció, només s'activa quan introdueixes aquest codi de coacció concret, i no s'executa mai mentre l'entrada està bloquejada."
+        "Els intents erronis mai no et tanquen la sessió ni esborren les teves notes. Sempre pots tornar a entrar o desfer el bloqueig amb la teva frase de recuperació mitjançant [Has oblidat el PIN?](/ca/help/forgot-pin). Si has configurat [un PIN de coacció](/ca/help/duress-pin), només s'activa quan introdueixes aquest codi de coacció concret, i no s'executa mai mentre l'entrada està bloquejada."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Tot el que esperaries, i tot plegat xifrat al teu dispositiu: notes, tasques, entrades del diari, [la caixa forta](/ca/help/vault) i els fitxers que hi ha dins. La teva configuració també et segueix - etiquetes preferides, preferències d'ordre i de vista, tema de color, el PIN (com a hash amb sal, mai el PIN en si), configuració dels seguiments i de la medicació, i [la supressió automàtica de la paperera](/ca/help/trash-auto-delete). Configura-ho un cop i tots els dispositius ho recullen.",
         "Unes quantes coses es queden expressament en local a cada dispositiu: el mode clar o fosc (cada dispositiu segueix la preferència del seu propi sistema), el desbloqueig biomètric (lligat al maquinari de cada dispositiu), el bloqueig de l'aplicació i el temps que triguen l'aplicació i el PIN a tornar a preguntar (perquè un mòbil es pugui bloquejar abans que un ordinador de casa), [l'espai que mostra la barra lateral](/ca/help/spaces) i l'estat de desbloqueig (en tancar l'aplicació, sempre es torna a bloquejar). Tot el que se sincronitza, el servidor només ho emmagatzema xifrat."
+      ]
+    },
+    "sync-status": {
+      "q": "Per què PrivacyNotes diu «No sincronitzat» o «Sense còpia de seguretat»?",
+      "a": [
+        "Perquè aquest dispositiu i el servidor encara no coincideixen, i la sincronització es posa al dia sola quan la causa desapareix. Fes clic a la icona de sincronització del peu per obrir Configuració > ID & Sync. Allà, «Sense còpia de seguretat» llista cada nota o fitxer que no s'ha pogut pujar, amb el seu motiu, i «No sincronitzat» vol dir que aquest dispositiu encara no ha acabat de baixar des del servidor; «Sincronitza ara» ho torna a provar a l'instant.",
+        "- «Supera el límit d'1 MB» al costat d'una nota: [divideix la nota](/ca/help/note-size-limit).\n- «No s'ha pogut pujar» o «No cap al teu emmagatzematge» al costat d'un fitxer: [per què falla una pujada](/ca/help/upload-failed).\n- «Emmagatzematge ple»: [allibera espai o afegeix emmagatzematge](/ca/help/over-quota).\n- «Esperant el wifi»: els fitxers esperen el wifi, les notes continuen sincronitzant-se ([per què](/ca/help/wifi-only)).\n- «Sincronització desactivada» o «Només local»: [la sincronització està en pausa](/ca/help/pause-sync), o [la caixa forta es queda en aquest dispositiu](/ca/help/local-only).\n- «Fora de línia» o «Actualització necessària»: torna a connectar-te, o actualitza l'app, i la sincronització es reprèn sola."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Per portar les notes a un altre dispositiu, o per guardar-ne una còpia teva, fes servir **Configuració > Còpia de seguretat > Manuals** i tria «Tot, xifrat (.pnbackupz)». Conté les teves notes, fitxers i configuració (l'historial de notes i el PIN del bloqueig de l'app en queden fora), està xifrada amb la clau de la teva frase i [es restaura amb la teva frase en qualsevol dispositiu](/ca/help/restore-backup). [Més sobre còpies de seguretat](/ca/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Com recupero una nota suprimida de la paperera?",
+      "a": [
+        "Obre **Paperera** a la barra lateral, fes clic dret a l'element i tria **Restaura**, i torna directament a la seva llista. Al mòbil, llisca la fila cap a l'esquerra i toca **Restaura**. També pots obrir l'element i fer clic a **Restaura** a la part de dalt, o seleccionar diversos elements i restaurar-los junts des de la barra de selecció. El camp de cerca de dalt de la llista de la Paperera troba un element per les seves paraules, i restaurar és gratuït.",
+        "La Paperera guarda un element 30 dies i després [l'elimina per sempre](/ca/help/trash-auto-delete), tret que desactivis **Supressió automàtica després de 30 dies** a la vista de la Paperera. Després d'això, només [una còpia de seguretat feta abans](/ca/help/restore-backup) el pot recuperar. Per treure alguna cosa de les teves llistes sense aquest rellotge, [arxiva-la](/ca/help/archive) en lloc de suprimir-la."
+      ]
+    },
     "export": {
       "q": "Puc exportar les meves notes, o hi estic lligat?",
       "a": [
         "Pots exportar-ho tot en qualsevol moment, generat íntegrament al teu dispositiu, sense quedar-te tancat a dins. Les exportacions portables són a Configuració > Transferència > Exporta (cap fitxer d'allà no està xifrat), i les còpies de seguretat completes que es poden restaurar són a Configuració > Còpia de seguretat > Manuals. Què inclou i què deixa fora cada opció:",
-        "- **Només notes (.zip):** les notes actives com a fitxers Markdown a les seves carpetes, amb les imatges incrustades i els fitxers adjunts. Deixa fora tasques, entrades de diari, esdeveniments, elements de la Caixa forta, marcadors, contactes, dibuixos, la paperera i la configuració de l'app; es torna a importar com a fitxers Markdown, no amb Restaura.\n- **Arxiu HTML (.zip):** una pàgina HTML imprimible i fora de línia per element (notes, diaris, tasques, esdeveniments, marcadors, contactes i elements de la Caixa forta en text pla) amb les imatges incrustades, més `calendar.ics`. Deixa fora dibuixos, llenços, gargots, plantilles i fitxers adjunts que no siguin imatges; és per llegir o arxivar, no per restaurar.\n- **Tot el text (.json):** tot el contingut de text, les metadades, les carpetes i les etiquetes en JSON pla. Deixa fora imatges, àudio i fitxers adjunts.\n- **Elements de la Caixa forta (.json):** els inicis de sessió actius (amb URL, claus 2FA, claus d'accés i camps personalitzats), targetes, identitats, claus SSH i xarxes Wi-Fi en JSON compatible amb Bitwarden, amb carpetes i etiquetes, per a Bitwarden, 1Password o KeePass ([la Caixa forta](/ca/help/vault)). Deixa fora fitxers adjunts, imatges, notes que no són de la Caixa forta i la paperera.\n- **Exportacions d'un sol tipus:** Marcadors (`.html`), Contactes (`.vcf`, amb fotos), Calendari (`.ics`), Dibuixos (`.zip` de fitxers `.excalidraw` amb imatges) i Llocs i rutes (`.geojson`) apareixen quan tens aquests elements. Cadascuna exporta els elements actius d'aquest tipus i deixa fora la paperera; Llocs i rutes també deixa fora els elements protegits amb PIN i els de la Caixa forta.\n- **Còpies de seguretat completes:** a Configuració > Còpia de seguretat > Manuals, «Tot, xifrat (.pnbackupz)» i «Tot, sense xifrar (.zip)» inclouen tots els tipus d'element, la paperera, imatges, àudio, fitxers, carpetes i la configuració ([què inclou una còpia de seguretat completa](/ca/help/trackers-in-backup)), i deixen fora el PIN del bloqueig de l'app, l'Historial de la nota i la llista de dispositius. «Només text, xifrat (.pnbackup)» deixa fora imatges i fitxers.",
-        "Les notes individuals també s'exporten com a Markdown, HTML, PDF o imatge des del menú de la nota. Només les còpies de seguretat completes es restauren a Configuració > Còpia de seguretat > Restaura ([com funciona la restauració](/ca/help/restore-backup)). Importar funciona igual des d'Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden i més ([venir d'una altra aplicació](/ca/help/import-from-other-apps))."
+        "- **Només notes (.zip):** les notes actives com a fitxers Markdown a les seves carpetes, amb les imatges incrustades i els fitxers adjunts. Deixa fora tots els altres tipus d'element, la paperera i la configuració de l'app; es torna a importar com a fitxers Markdown, no amb Restaura.\n- **Arxiu HTML (.zip)** i **Arxiu Word (.zip):** una pàgina HTML imprimible o un document de Word editable (.docx) per element, amb els elements de la Caixa forta en text pla, amb les imatges incrustades, més `calendar.ics`. Deixa fora dibuixos, llenços, gargots, plantilles i fitxers que no siguin imatges; no serveix per restaurar.\n- **Tot el text (.json):** tot el contingut de text, les metadades, les carpetes i les etiquetes en JSON pla. Deixa fora imatges, àudio i fitxers adjunts.\n- **Elements de la Caixa forta (.json):** els inicis de sessió actius de la [Caixa forta](/ca/help/vault) (amb URL, claus 2FA, claus d'accés i camps personalitzats), targetes, identitats, personatges, claus SSH i xarxes Wi-Fi, com a «Bitwarden (.json)» per a la majoria de gestors de contrasenyes o [«Credential Exchange (.json)»](/ca/help/credential-exchange); alguns iPhones i iPads també ofereixen «Transfereix a una altra app». Deixa fora fitxers adjunts i la paperera.\n- **Exportacions d'un sol tipus:** Marcadors (`.html`), Contactes (`.vcf`, amb fotos), Calendari (`.ics`), Dibuixos (`.zip` de fitxers `.excalidraw` amb imatges) i Llocs i rutes (`.geojson`) apareixen quan tens aquests elements. Cadascuna exporta els elements actius d'aquest tipus i deixa fora la paperera; Llocs i rutes també deixa fora els elements protegits amb PIN i els de la Caixa forta.\n- **Còpies de seguretat completes:** a Configuració > Còpia de seguretat > Manuals, «Tot, xifrat (.pnbackupz)» i «Tot, sense xifrar (.zip)» inclouen tots els tipus d'element, la paperera, imatges, àudio, fitxers, carpetes i la configuració ([què inclou una còpia de seguretat completa](/ca/help/trackers-in-backup)), i deixen fora el PIN del bloqueig de l'app, l'Historial de la nota i la llista de dispositius. «Només text, xifrat (.pnbackup)» deixa fora imatges i fitxers.",
+        "Una nota individual s'exporta des del seu menú Comparteix / Exporta com a Markdown, pàgina web, imatge, document de Word (.docx) o PDF mitjançant Imprimeix. Només les còpies de seguretat completes es restauren a Configuració > Còpia de seguretat > Restaura ([com funciona la restauració](/ca/help/restore-backup)). [Venir d'una altra app](/ca/help/import-from-other-apps) també s'executa al teu dispositiu."
       ]
     },
     "attachment-limits": {
       "q": "Quins fitxers puc adjuntar, i com de grossos poden ser?",
       "a": [
         "[Qualsevol tipus de fitxer: imatges](/ca/help/image-quality), PDF, àudio, arxius comprimits, el que hi deixis anar. Cada fitxer està sempre xifrat, al teu dispositiu i de camí al servidor, exactament igual que el text de les notes, i la vista Fitxers aplega tots els adjunts en un sol lloc.",
-        "El límit per fitxer és de 5 MB al pla gratuït i de 50 MB amb Pro. Els fitxers compten dins de l'emmagatzematge total de sincronització (50 MB al pla gratuït, 1 GB amb Pro, [ampliable fins a 101 GB amb emmagatzematge addicional](/ca/help/storage-addons)), i [la barra d'emmagatzematge](/ca/help/storage-usage) de Configuració > Emmagatzematge et mostra sempre on ets."
+        "El límit per fitxer és de 5 MB al pla gratuït i, amb Pro, de fins a 5 GB a les apps d'escriptori i de mòbil o de 2 GB en un navegador (l'emmagatzematge propi amb WebDAV té un màxim de 100 MB per fitxer). Els fitxers compten dins de l'emmagatzematge total de sincronització (50 MB al pla gratuït, 1 GB amb Pro, [ampliable fins a 101 GB amb emmagatzematge addicional](/ca/help/storage-addons)), i [la barra d'emmagatzematge](/ca/help/storage-usage) de Configuració > Emmagatzematge et mostra sempre on ets."
       ]
     },
     "vault": {
       "q": "Què és la Caixa forta?",
       "a": [
-        "La Caixa forta és una secció dedicada als secrets estructurats: inicis de sessió amb noms d'usuari i contrasenyes, targetes de crèdit i de dèbit, i claus SSH. Les entrades tenen camps de debò en lloc de text lliure, els inicis de sessió mostren la icona del lloc web, i tot està xifrat al teu dispositiu com la resta de les teves dades.",
-        "Dona una llar endreçada i protegida al grapat de credencials que, altrament, acaben escampades per les notes. [Combina-la amb el bloqueig de l'aplicació i la protecció amb PIN](/ca/help/locked-vs-protected) per posar una segona barrera a les entrades més delicades. [Una importació de Bitwarden aterra aquí automàticament](/ca/help/import/bitwarden)."
+        "La Caixa forta és la secció dels secrets estructurats: inicis de sessió amb les seves claus d'accés i claus 2FA, targetes de crèdit i de dèbit, identitats amb el número de passaport i de carnet, claus SSH, xarxes Wi-Fi i personatges, identitats inventades per als formularis de registre. Cada element té camps de debò en lloc de text lliure, i tot està xifrat al teu dispositiu com la resta de les teves dades. La Caixa forta és gratuïta; desar un personatge nou és Pro.",
+        "Els teus inicis de sessió s'omplen als llocs web mitjançant l'[extensió del navegador](/ca/help/browser-extension) i a les apps del mòbil mitjançant l'[emplenament automàtic al telèfon](/ca/help/phone-autofill), i [el generador](/ca/help/password-generator) crea contrasenyes noves. Per a una segona barrera, [protegeix tota la Caixa forta amb el teu PIN](/ca/help/protect-section). Vens d'un altre gestor de contrasenyes? [Aquí tens com canviar](/ca/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "La Caixa forta pot substituir el meu gestor de contrasenyes, com Bitwarden?",
       "a": [
-        "Sí. La Caixa forta guarda els teus inicis de sessió, targetes i claus SSH, xifrats al teu dispositiu. L'extensió del navegador gratuïta omple un inici de sessió només al lloc al qual pertany. [Una importació de Bitwarden](/ca/help/import/bitwarden) hi porta les teves contrasenyes d'un sol pas.",
-        "La teva [frase de recuperació](/ca/help/phrase-vs-password) és la clau mestra, no el teu PIN. El PIN o el codi d'accés bloqueja un dispositiu on ja has iniciat la sessió, com el codi del mòbil. L'extensió té el seu propi PIN o codi d'accés, separat del de l'app. Després de 10 intents erronis en 30 dies, l'extensió desconnecta aquell navegador.",
-        "Per al bloqueig més fort, tria un codi d'accés en comptes d'un PIN de 4 xifres a Configuració > Seguretat > PIN, i tria també un codi d'accés per a l'extensió. Mantén activats el xifratge del disc i el bloqueig de pantalla de l'ordinador. Els detalls són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Sí. La Caixa forta guarda els teus inicis de sessió amb les seves claus d'accés i claus 2FA, les teves targetes, identitats, claus SSH i xarxes Wi-Fi, xifrats al teu dispositiu. L'[extensió del navegador](/ca/help/browser-extension) gratuïta ofereix un inici de sessió només al lloc al qual pertany, i l'[emplenament automàtic al telèfon](/ca/help/phone-autofill) omple contrasenyes i claus d'accés a l'iPhone i a Android. Bitwarden, 1Password, KeePass i altres gestors de contrasenyes [passen des de la seva exportació](/ca/help/import-from-other-apps), i Apple Passwords [amb Credential Exchange](/ca/help/credential-exchange).",
+        "La teva [frase de recuperació](/ca/help/phrase-vs-password) és la clau mestra, no el teu PIN. El PIN o el codi d'accés bloqueja un dispositiu on ja has iniciat la sessió. L'extensió té el seu propi PIN o codi d'accés, separat del de l'app, i 10 intents erronis en 30 dies desconnecten aquell navegador.",
+        "Per al bloqueig més fort, tria un codi d'accés en comptes d'un PIN de 4 xifres a Configuració > Seguretat > PIN, i també per a l'extensió. Mantén activats el xifratge del disc i el bloqueig de pantalla de l'ordinador. Els detalls són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Com passo les meves contrasenyes i claus d'accés d'Apple Passwords?",
+      "a": [
+        "En un iPhone amb iOS 26 o posterior, envia-les directament amb Credential Exchange, l'estàndard que fan servir els gestors de contrasenyes per passar-se una caixa forta. A l'app Contrasenyes, tria exportar les teves dades a una altra app i escull PrivacyNotes. PrivacyNotes s'obre amb una vista prèvia dels teus inicis de sessió i claus d'accés, i no es desa res fins que ho importes. És gratuït.",
+        "A Android, Configuració > Transferència > Importa > «Credential Exchange» > «Transfereix des d'una altra app» els porta des de Google Password Manager o una altra app del mòbil. En qualsevol dispositiu, la mateixa fila també accepta un fitxer Credential Exchange (.json). En un Mac, l'app Contrasenyes exporta un .csv de les teves contrasenyes sense les claus d'accés, i la fila Apple Passwords de Configuració > Transferència > Importa l'accepta ([com](/ca/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Com omplo automàticament les meves contrasenyes a l'iPhone o al telèfon Android?",
+      "a": [
+        "Activa l'emplenament automàtic al telèfon a l'app PrivacyNotes del mòbil, i els teus inicis de sessió de la Caixa forta s'ompliran a altres apps i navegadors d'allà: contrasenyes, claus d'accés i codis 2FA. És gratuït, funciona sense connexió i els elements protegits amb PIN en queden fora. A Android, i a iOS 26.2 o posterior, també [ofereix desar inicis de sessió nous](/ca/help/save-new-logins).",
+        "Obre Configuració > Emplenament automàtic al telèfon i activa «Emplenament automàtic amb PrivacyNotes»; si no tens PIN, et demana que n'afegeixis un primer. Després tria «Obre la configuració d'iOS» i activa PrivacyNotes a General > Emplenament automàtic i contrasenyes, o «Obre la configuració d'Android» i escull PrivacyNotes com a servei preferit. «Requereix Face ID» o «Requereix l'empremta» demana la biometria abans de cada emplenament. Chrome a Android necessita [un interruptor més](/ca/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Per què l'emplenament automàtic de PrivacyNotes no funciona a Chrome a Android?",
+      "a": [
+        "Chrome a Android bloqueja per defecte els altres gestors de contrasenyes, i Brave i Vivaldi fan el mateix. Quan canvies aquell navegador al servei d'emplenament automàtic que has triat a Android, PrivacyNotes hi omple els teus inicis de sessió com en qualsevol altra app.",
+        "Obre Configuració > Emplenament automàtic al telèfon a l'app PrivacyNotes. Quan un navegador el bloqueja, hi apareix un avís amb el nom del navegador: tria «Obre la configuració d'emplenament automàtic de Chrome» (Brave i Vivaldi tenen un botó propi) i escull «Emplena automàticament amb un altre servei». Si no surt cap avís, comprova que «Emplenament automàtic amb PrivacyNotes» està activat i que PrivacyNotes és el teu servei preferit a la configuració d'Android ([configuració](/ca/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "PrivacyNotes m'ofereix desar la contrasenya quan em registro en algun lloc?",
+      "a": [
+        "Sí, i gratis. Al navegador de l'ordinador, l'[extensió](/ca/help/browser-extension) pregunta «Vols desar aquest inici de sessió?» quan inicies la sessió o et registres amb un inici de sessió que no coneix, i «Vols actualitzar la contrasenya desada?» quan en canvies una. Tria «No desis mai aquí» per aturar les ofertes en un lloc, o desactiva «Pregunta si cal desar els inicis de sessió» o «Pregunta si cal actualitzar les contrasenyes» a la configuració de l'extensió.",
+        "Al telèfon, activa l'[emplenament automàtic al telèfon](/ca/help/phone-autofill). Android, i l'iPhone amb iOS 26.2 o posterior, ofereixen aleshores desar a PrivacyNotes una contrasenya nova o canviada. L'inici de sessió s'afegeix a la teva Caixa forta la propera vegada que obris l'app."
+      ]
+    },
+    "password-generator": {
+      "q": "Com genero una contrasenya o una frase de pas segura?",
+      "a": [
+        "A la Caixa forta, obre Nou i tria Contrasenya o Frase de pas a Generador. Una contrasenya va de 4 a 128 caràcters amb les lletres, els dígits i els símbols que triïs, «Evita els ambigus» descarta caràcters que s'assemblen, com 0 i O, i el mode PIN fa servir només dígits. Una frase de pas enllaça de 3 a 20 paraules aleatòries, amb un separador, majúscules, un número o un símbol, en l'idioma de paraules que triïs.",
+        "L'indicador de sota de cadascuna mostra la seva força en bits. Copia el resultat, o fes servir el botó de generar al costat del camp de contrasenya d'un inici de sessió i tria Aplica per posar-n'hi una de nova directament. Els generadors de contrasenyes, de noms d'usuari i d'àlies de correu són gratuïts; les frases de pas són Pro. A l'[extensió del navegador](/ca/help/browser-extension), Control+Maj+G al Mac o Alt+Maj+G a la resta genera una contrasenya i la copia."
       ]
     },
     "note-size-limit": {
       "q": "Com de llarga pot ser una sola nota, i què volen dir els avisos de mida?",
       "a": [
-        "Escriu tant com vulguis - en notes normals, la mida no surt mai a escena. Quan una sola nota es fa molt gran, hi apareix a sota una petita indicació que puja de to en tres passos: cap a les 50.000 paraules t'indica que la nota s'està fent llarga i pot anar amb retard en dispositius més lents; cap a les 75.000 es torna de color ambre, senyal que l'edició pot començar a entretallar-se; i cap a les 100.000 et suggereix dividir la nota perquè t'acostes al límit de sincronització. Són orientacions, no pas topalls, i res no t'impedeix continuar.",
-        "Aquest límit de sincronització és l'únic sostre real. Una sola nota pot contenir fins a 1 MB de text un cop xifrat, aproximadament - molt a grans trets, unes 120.000 paraules d'anglès corrent, i menys amb un alfabet no llatí o amb molta formatació. Una nota que el sobrepassi continua funcionant i es manté segura al dispositiu on l'has escrita, però aquella nota no se sincronitzarà als altres dispositius (veuràs un avís de «no s'ha pogut sincronitzar»). La resta de notes no es veuen afectades: una nota massa grossa no bloqueja mai res més.",
-        "La solució és fàcil: divideix una nota molt llarga en unes quantes de més petites. El contingut és idèntic, se sincronitza sense problemes i l'editor es manté ràpid. Un recompte de paraules en directe sota cada nota et deixa vigilar la mida a mesura que escrius."
+        "Escriu tant com vulguis: en notes normals, la mida no surt mai. Quan una sola nota es fa molt gran, hi apareix a sota una petita indicació que puja de to en tres passos: cap a les 50.000 paraules t'avisa que la nota s'està fent llarga i pot anar amb retard en dispositius més lents; cap a les 75.000 es torna de color ambre, senyal que l'edició pot començar a entretallar-se; i a partir d'unes 86.000 mostra quina part del límit de sincronització d'1 MB fa servir la nota i ofereix **Divideix la nota**. Són orientacions, no pas topalls.",
+        "Aquest límit de sincronització és l'únic sostre real. Una sola nota pot contenir fins a 1 MB de text un cop xifrat, aproximadament: molt a grans trets, unes 120.000 paraules d'anglès corrent, i menys amb un alfabet no llatí o amb molta formatació. Una nota que el sobrepassi continua funcionant i es manté segura al dispositiu on l'has escrita, però aquella nota no se sincronitzarà als altres dispositius. Una nota massa grossa no bloqueja mai la resta.",
+        "**Divideix la nota** la talla a l'encapçalament més proper per sobre del cursor, o al cursor. La resta es converteix en una nota nova a la mateixa carpeta amb les mateixes etiquetes, la primera part acaba amb un enllaç «Continua a» cap a ella, i Desfés les deixa totes dues com abans. El recompte de paraules sota cada nota mostra la mida a mesura que escrius."
       ]
     },
     "shutdown": {
       "q": "Què passa amb les meves notes si PrivacyNotes tanca?",
       "a": [
-        "Te les quedes. Les teves notes, tasques, entrades de diari i elements de la caixa forta viuen al teu dispositiu perquè l'aplicació és local primer, i [exportar-los a Markdown, JSON o HTML funciona fora de línia](/ca/help/export). Una imatge o un fitxer es queda en un dispositiu un cop l'hi afegeixes o l'hi obres, i un que aquest dispositiu no ha obert mai es baixa quan l'obres, així que [fes una còpia de seguretat completa](/ca/help/backup-strategy): baixa totes les imatges i fitxers que falten en aquest dispositiu, i t'ho diu si no se'n pot baixar algun.",
+        "Te les quedes. Les teves notes, tasques, entrades de diari i elements de la Caixa forta viuen al teu dispositiu perquè l'app és local primer, i [exportar-los a Markdown, JSON o HTML funciona fora de línia](/ca/help/export). Una imatge o un fitxer es queda en un dispositiu un cop l'hi afegeixes o l'hi obres, i un que aquest dispositiu no ha obert mai es baixa quan l'obres, així que [fes una còpia de seguretat completa](/ca/help/backup-strategy): baixa totes les imatges i fitxers que falten en aquest dispositiu, i t'ho diu si no se'n pot baixar algun. Els dispositius ja activats també conserven les seves funcions Pro locals [sense connexió](/ca/help/pro-offline), tot i que activar Pro en una instal·lació nova o recuperar un inici de sessió amb custòdia requereix els nostres servidors.",
         "El codi de xifratge també és [codi obert](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), així que el format continua sent llegible de manera independent fins i tot en un món on els nostres servidors desapareguessin d'un dia per l'altre."
       ]
     },
     "free-vs-pro": {
       "q": "Què és gratuït i què és Pro?",
       "a": [
-        "El pla gratuït és el producte complet, no pas un tastet: notes, tasques, diari i caixa forta, tot xifrat al teu dispositiu, ús fora de línia, importació i exportació - [en fins a 2 dispositius](/ca/help/device-limit) amb 50 MB d'emmagatzematge de sincronització.",
-        "[Pro és una compra única](/ca/help/one-time-pricing) que hi afegeix dispositius il·limitats, [1 GB d'emmagatzematge de sincronització (ampliable)](/ca/help/storage-addons), [historial de versions de les notes](/ca/help/note-history), [fitxers adjunts més grossos](/ca/help/attachment-limits), [bloqueig de notes i protecció amb PIN](/ca/help/locked-vs-protected), [seguiment avançat del benestar](/ca/help/statistics), [mode zen](/ca/help/zen-mode) i [tots els temes de color](/ca/help/appearance)."
+        "El pla gratuït és tota l'app sense límit de temps: notes, tasques, diari, calendari, contactes, marcadors, fitxers i la Caixa forta, xifrats al teu dispositiu, amb ús fora de línia, importació i exportació, en [2 dispositius](/ca/help/device-limit) amb 50 MB d'emmagatzematge de sincronització; [Pro, un sol pagament per a tota la vida](/ca/help/pro-price), hi afegeix dispositius il·limitats, [1 GB d'emmagatzematge ampliable](/ca/help/storage-addons), [fitxers més grans](/ca/help/attachment-limits) i més elements sincronitzats.",
+        "Els comptes gratuïts tenen etiquetes, navegació per carpetes i els temes per defecte i de festes; Pro hi afegeix crear [carpetes](/ca/help/folders) i [espais](/ca/help/spaces), icones i colors de carpetes i etiquetes, [notes de només lectura i protegides amb PIN](/ca/help/locked-vs-protected), l'[historial de les notes](/ca/help/note-history), [tots els altres temes de color](/ca/help/appearance) i [els teus propis](/ca/help/custom-themes), el [mode zen](/ca/help/zen-mode) i l'organització de la barra d'eines.",
+        "Les tasques, el calendari, les taules, els taulers i els seguiments són gratuïts; Pro hi afegeix [recordatoris](/ca/help/reminders), el menú de fórmules de taula, substituir dins d'una nota, l'[edició de PDF](/ca/help/edit-pdf), més [columnes de tauler](/ca/help/kanban) i [plantilles](/ca/help/templates), [seguiments personalitzats](/ca/help/custom-trackers) amb [estadístiques completes](/ca/help/statistics), [emmagatzematge propi](/ca/help/own-storage), [la línia d'ordres](/ca/help/command-line), més extensions del navegador, alguns [ginys d'Inici](/ca/help/home-widgets), extres de la Caixa forta com la [comprovació de filtracions](/ca/help/leak-check), i tots els connectors tret del gratuït De veu a text."
+      ]
+    },
+    "pro-price": {
+      "q": "Quant costa PrivacyNotes Pro?",
+      "a": [
+        "Pro és un sol pagament per a tota la vida, no una subscripció: no es renova mai ni caduca mai. El preu actual sempre és a la [secció de preus del nostre web](https://privacynotes.app/#price) i a la finestra Millora de l'app, que s'obre des de Configuració > Compte > «Millora a Pro». Les versions d'App Store i Google Play mostren el preu de la seva botiga.",
+        "El pla gratuït no té límit de temps, i un sol pagament de Pro cobreix el teu compte en tots els dispositius i plataformes: dispositius il·limitats, 1 GB d'emmagatzematge de sincronització, carpetes, espais, notes de només lectura i protegides amb PIN, historial de les notes, tots els temes de color, mode zen i més ([què és gratuït i què és Pro](/ca/help/free-vs-pro)). Més emmagatzematge és l'únic càrrec anual opcional ([emmagatzematge addicional](/ca/help/storage-addons)).",
+        "Fora de les botigues d'apps pagues amb targeta, PayPal, Apple Pay o Google Pay, o [amb criptomonedes](/ca/help/pay-with-crypto); les versions de botiga cobren a través d'Apple o Google ([compres a la botiga](/ca/help/store-purchases)). Un pagament amb targeta inclou [30 dies de reemborsament](/ca/help/refunds), i un pagament amb criptomonedes és definitiu."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Puc aconseguir un descompte, un cupó o una oferta de Black Friday per a Pro?",
       "a": [
-        "No. Pro té un preu just per a tothom, i només es paga una vegada: [Pro és una compra per a tota la vida](/ca/help/one-time-pricing), no una subscripció. No fem ofertes per Black Friday, Acció de Gràcies ni cap altra festa, i no repartim codis de descompte ni cupons, així que no hi ha cap dia millor per esperar.",
+        "No. [Pro té un preu just](/ca/help/pro-price) per a tothom, i només es paga una vegada: [Pro és una compra per a tota la vida](/ca/help/one-time-pricing), no una subscripció. No fem ofertes per Black Friday, Acció de Gràcies ni cap altra festa, i no repartim codis de descompte ni cupons, així que no hi ha cap dia millor per esperar.",
         "Si us plau, no ens escriguis per correu ni preguntis a Reddit, X o enlloc més per un descompte: la resposta sempre és aquesta pàgina, i el temps que prenen aquestes peticions surt del temps que dediquem a l'app. [El pla gratuït](/ca/help/free-vs-pro) no té límit de temps, així que pots fer servir tota l'app amb ell primer i comprar Pro el dia que el vulguis. Si pagues amb targeta de crèdit o dèbit, o a través d'una botiga d'apps, tens [30 dies de reemborsament](/ca/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Sí. Pro va lligat al teu compte, [no pas a cap dispositiu, plataforma ni botiga](/ca/help/store-purchases). Compra'l un cop, inicia la sessió amb la mateixa frase (o el mateix compte de Google, Apple o GitHub) on sigui, i Pro també hi estarà actiu.",
         "Això inclou plataformes que encara no existeixen: quan surti una aplicació nova, el teu Pro l'acompanya sense cap cost addicional."
+      ]
+    },
+    "pro-offline": {
+      "q": "Les funcions Pro continuen funcionant sense connexió i sense comprovacions en línia?",
+      "a": [
+        "Sí. Quan Pro s'activa en un dispositiu, el teu estat Pro es desa localment, sense data de caducitat i sense cap comprovació periòdica en línia. Les funcions Pro locals (carpetes, temes, mode zen, notes bloquejades i protegides amb PIN, seguiments personalitzats, recordatoris del calendari, fórmules de taula, plantilles, cerca i substitució, i edició de PDF) continuen funcionant sense connexió i després de reiniciar l'app mentre el dispositiu continuï amb la sessió iniciada i tingui almenys una nota local.",
+        "Les funcions que depenen dels nostres servidors (l'[historial de versions de les notes](/ca/help/note-history) al núvol, l'[emmagatzematge al núvol](/ca/help/storage-addons) i l'enllaç de navegadors addicionals o de la línia d'ordres) necessiten connexió. Els connectors d'IA al dispositiu opcionals necessiten connexió una sola vegada per baixar els fitxers del model i després funcionen sense connexió.",
+        "Només cal una connexió a internet una vegada per dispositiu per iniciar la sessió i activar Pro (o de nou després de tancar la sessió, reinstal·lar l'app o en un dispositiu nou). Mentre estàs en línia, l'app comprova l'estat del compte en segon pla per detectar millores i reemborsaments; estar sense connexió o no poder arribar als nostres servidors no revoca mai Pro."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "He demanat una funció o he informat d'un bug. Quant triga a arribar?",
       "a": [
-        "Sovint pocs dies. Les peticions petites i els informes de bugs solen entrar a la versió següent, i publiquem una versió gairebé cada setmana en lloc de dues o tres vegades l'any. El [changelog](/changelog) n'és la prova: cada entrada té data, està escrita en llenguatge clar i diu què ha canviat. Llegeix-ne un mes i sabràs exactament què pots esperar de nosaltres abans de confiar res a l'aplicació.",
-        "Aquest ritme surt de com està repartida la feina. El nucli de xifratge, el protocol de sincronització i l'inici de sessió els van escriure persones, fora de la feina, molt abans que l'app tingués nom. Quan aquesta base va ser sòlida, la primavera del 2026, vam començar a fer servir eines d'IA per programar sota un protocol fix ([com les fem servir](/ca/help/vibe-coded)): primer per a les [traduccions](/ca/help/translation-quality), després els articles d'ajuda, després funcions d'interfície i correccions de bugs no crítics, on són bones acotant casos rars que altrament durien setmanes, i escrivint els scripts de prova que obliguen diversos desenvolupadors a un mateix estàndard. Per això val la pena desenvolupar el que demana una sola persona en comptes de fer-ho esperar darrere de les peticions que encapçalen la llista.",
+        "Sovint pocs dies. Les peticions petites i els [informes de bugs](/ca/help/contact-support) solen entrar a la versió següent, i les versions surten gairebé cada setmana en lloc de dues o tres vegades l'any. El [changelog](/changelog) n'és el registre: cada entrada té data, està escrita en llenguatge clar i diu què ha canviat. Llegeix-ne un mes i sabràs exactament què pots esperar de nosaltres abans de confiar res a l'app.",
+        "Aquest ritme surt de com està repartida la feina. El nucli de xifratge, el protocol de sincronització i l'inici de sessió els van escriure persones, al costat de feines de dia, molt abans que l'app tingués nom. Quan aquesta base va ser sòlida, la primavera del 2026, vam començar a fer servir eines d'IA per programar sota un protocol fix ([com les fem servir](/ca/help/how-we-build)): primer per a les [traduccions](/ca/help/translation-quality), després els articles d'ajuda, després funcions d'interfície i correccions de bugs no crítics, on són bones acotant casos rars que altrament durien setmanes, i escrivint els scripts de prova que obliguen diversos desenvolupadors a un mateix estàndard. Per això val la pena construir la petició d'una sola persona en comptes de fer-la esperar al final de la llista.",
         "Una persona llegeix i aprova cada línia abans que es publiqui, i els canvis al xifratge, a la sincronització o a l'inici de sessió reben la revisió més estricta. Aquest codi és [públic](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) perquè el puguis llegir en comptes de creure'ns. Més sobre l'equip i com treballem a la nostra [pàgina sobre nosaltres](https://lifetimelabs.dev/about).",
-        "L'aplicació en si no lliura mai les teves notes a cap IA, i l'única funció d'IA que té s'executa només al teu dispositiu, si l'actives ([detalls](/ca/help/no-ai)). Aquesta promesa va a part, i no canvia."
+        "L'app mai no lliura les teves notes a cap IA, i els seus connectors d'IA opcionals s'executen només al teu dispositiu, si els actives ([detalls](/ca/help/no-ai)). Aquesta promesa va a part, i no canvia."
       ]
     },
     "android-updates": {
       "q": "L'aplicació d'Android s'actualitzarà sola?",
       "a": [
-        "Instal·la-la amb [Obtainium](/ca/help/obtainium) i llavors sí: llegeix les nostres versions i ofereix cada versió nova tan bon punt surt, i justament per això recomanem aquesta via a Android. [Un APK agafat directament del nostre web](/ca/help/play-vs-apk) s'actualitza quan tu ho diguis, perquè Android només actualitza automàticament les apps que vénen d'una botiga.",
-        "L'APK del web t'ho diu ell mateix. L'app comprova si existeix una versió més recent i mostra l'avís \"Actualització disponible\" amb un botó \"Baixa\". Toca Baixa i després obre el fitxer baixat per instal·lar-lo sobre la versió antiga, amb les teves notes i configuracions intactes. La comprovació només pregunta si existeix una versió més recent, no toca mai les teves notes, que resten xifrades tota l'estona."
+        "Sí, si ve de Google Play, de [Zapstore](https://zapstore.dev/apps/app.privacynotes) o d'[Obtainium](/ca/help/obtainium): cadascun la manté al dia a mesura que surten versions noves. Zapstore és la via que recomanem, perquè comprova la nostra signatura abans de cada instal·lació. [Un APK agafat directament del nostre web](/ca/help/play-vs-apk) s'actualitza quan tu ho diguis.",
+        "L'APK del web t'ho diu ell mateix. L'app comprova si existeix una versió més recent i mostra l'avís «Actualització disponible» amb un botó «Baixa». Toca Baixa i després obre el fitxer baixat per instal·lar-lo sobre la versió antiga, amb les teves notes i configuracions intactes. La comprovació només pregunta si existeix una versió més recent, no toca mai les teves notes, que resten xifrades tota l'estona."
       ]
     },
     "obtainium": {
       "q": "Com instal·lo l'app d'Android amb Obtainium?",
       "a": [
-        "Obtainium és una app d'Android gratuïta i de codi obert que instal·la altres apps directament des de les seves pàgines de versions. Des d'ara és la manera que recomanem per instal·lar PrivacyNotes a Android, perquè és l'única via que es manté al dia sola. Ja la tens? Toca la insígnia i Obtainium afegirà PrivacyNotes per tu.",
+        "Obtainium és una app d'Android gratuïta i de codi obert que instal·la altres apps directament des de les seves pàgines de versions i les manté al dia. Ja la tens? Toca la insígnia i afegirà PrivacyNotes per tu.",
         "[![Aconsegueix-lo a Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Encara no la tens? Instal·la primer [Obtainium](https://obtainium.imranr.dev/), afegeix-hi una app i enganxa això:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium llegeix les nostres versions, tria l'APK i instal·la cada versió nova tan bon punt surt. No hi intervé cap compte de Google en cap moment.",
-        "Obtainium no és una app nostra, i Android et continua demanant que confirmis cada instal·lació, així que una actualització arriba com a notificació i un toc, no en silenci. L'APK és la mateixa compilació que serveix la nostra pàgina de baixada, [signada amb la mateixa clau](/ca/help/verify-download), així que Obtainium adopta una app que ja vas instal·lar per sideload: res per desinstal·lar, res per tornar a iniciar sessió. Sense ell, l'app només et pot [avisar dins de l'app](/ca/help/android-updates) que hi ha una versió a punt."
+        "Obtainium no és una app nostra, i Android et continua demanant que confirmis cada instal·lació, així que una actualització arriba com a notificació i un toc, no en silenci. L'APK és la mateixa compilació que serveixen la nostra pàgina de baixada i Zapstore, [signada amb la mateixa clau](/ca/help/verify-download), així que Obtainium adopta una app que ja vas instal·lar per sideload: res per desinstal·lar, res per tornar a iniciar sessió. Sense Obtainium ni [Zapstore](/ca/help/play-vs-apk), l'APK només et pot [avisar dins de l'app](/ca/help/android-updates) que hi ha una versió a punt."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "En pots millorar qualsevol. Si una frase sona estranya en el teu idioma, [informa'ns de la traducció](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): el teu idioma, la pantalla on surt i què hi hauria de dir. Les correccions surten a la versió següent."
       ]
     },
+    "contact-support": {
+      "q": "Com informo d'un bug o contacto amb el suport de PrivacyNotes?",
+      "a": [
+        "Obre Ajuda, el signe d'interrogació del peu de la barra lateral, i tria Comentaris. «Informa d'un bug» obre un informe de bug a GitHub amb la versió de l'app ja emplenada, i la fila de GitHub accepta peticions de funcions i correccions de traducció. Les preguntes van a [Reddit](https://www.reddit.com/r/PrivacyNotes/). Una [vulnerabilitat de seguretat](/ca/help/report-vulnerability) va al contacte privat, mai a una incidència pública.",
+        "Quan la sincronització o l'inici de sessió falla, afegeix un informe de suport: obre Configuració > ID & Sync i prem «Informe de suport» sota ID del compte. Copia un text breu amb l'ID del compte abreujat, el dispositiu i la versió de l'app, el que espera per pujar-se i els esdeveniments recents de sincronització i d'inici de sessió. No conté cap títol de nota, cap text ni cap nom de fitxer, així que es pot enganxar sense risc en una incidència pública. Les correccions petites [solen entrar a la versió següent](/ca/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Quina sintaxi de Markdown entén l'editor?",
       "a": [
         "Els formats habituals de Markdown cobren forma mentre escrius: encapçalaments, èmfasi, ratllat i ressaltat, llistes amb pics i numerades, [llistes de tasques](/ca/help/tasks) (Tab i Maj+Tab imbriquen qualsevol llista, llistes de control incloses), citacions, separadors, codi en línia i blocs de codi amb ressaltat de sintaxi, matemàtiques en línia i en bloc (KaTeX) i [enllaços entre notes](/ca/help/note-links) amb autocompletat.",
-        "[La barra d'eines de format](/ca/help/format-bar) i el seu menú Insereix hi afegeixen la resta: [taules](/ca/help/table-formulas), requadres destacats que es poden plegar, subratllat, superíndex i subíndex, alineació del text, colors de text i de ressaltat, tipus de lletra, enllaços, imatges i fitxers adjunts. Tot es manté en Markdown d'anada i tornada: «Mostra el markdown» sota qualsevol nota en mostra el codi font, i [les exportacions són fitxers .md nets](/ca/help/export), així que res del que escrius no queda lligat a cap format propietari."
+        "[La barra d'eines de format](/ca/help/format-bar) i el seu menú Insereix hi afegeixen la resta: [taules](/ca/help/table-formulas), requadres destacats que es poden plegar, subratllat, superíndex i subíndex, alineació del text, colors de text i de ressaltat, tipus de lletra, enllaços, [imatges](/ca/help/image-toolbar) i fitxers adjunts. Tot es manté en Markdown d'anada i tornada: «Mostra el markdown» sota qualsevol nota en mostra el codi font, i [les exportacions són fitxers .md nets](/ca/help/export), així que res del que escrius no queda lligat a cap format propietari."
       ]
     },
     "slash-commands": {
       "q": "Puc fer servir ordres amb / per inserir blocs?",
       "a": [
-        "Sí. Escriu `/` al començament d'una línia o després d'un espai per obrir el menú de blocs, després escriu una paraula com `/taula`, `/h2`, `/kanban` o `/avís` i prem Retorn. Les teves tries recents es queden a dalt, i també pots escriure una [data natural](/ca/help/ninja-dates) com ara `/divendres` o `/demà`, `/recordatori` dins d'una tasca per a un [recordatori](/ca/help/reminders), o `/fórmula` dins d'una cel·la de taula per a les [fórmules de taula](/ca/help/table-formulas). El menú / és gratuït; els blocs que requereixen Pro mostren una insígnia Pro.",
+        "Sí. Escriu `/` al començament d'una línia o després d'un espai per obrir el menú de blocs, després escriu una paraula com `/taula`, `/h2`, `/kanban` o `/avís` i prem Retorn. Les teves tries recents es queden a dalt, i també pots escriure una [data natural](/ca/help/ninja-dates) com ara `/divendres`, el nom d'una [plantilla](/ca/help/templates), `/recordatori` dins d'una tasca per a un [recordatori](/ca/help/reminders), o `/fórmula` dins d'una cel·la de taula per a les [fórmules de taula](/ca/help/table-formulas). El menú / és gratuït; els blocs que requereixen Pro mostren una insígnia Pro.",
         "El menú funciona juntament amb el [Markdown en directe](/ca/help/markdown-syntax) i continua disponible quan amagues botons a [la barra de format](/ca/help/format-bar) o escrius en [mode Zen](/ca/help/zen-mode). Si res del menú no coincideix amb el que has escrit, prem Retorn per passar la cerca directament a [Ninja](/ca/help/ninja). Escriure `/` dins d'una adreça web, una data, una fracció, un bloc de codi o text enganxat es queda com a text pla i no obre mai el menú; prem Esc o un espai just després de `/` per tancar-lo."
+      ]
+    },
+    "templates": {
+      "q": "Com faig una plantilla que pugui reutilitzar per a notes noves?",
+      "a": [
+        "Escriu una nota tal com hauria de començar cada nota nova i després tria **Desa com a plantilla** al seu menú «...». Per fer-la servir, tria **Plantilla** al menú Nou i escull-la, o escriu / i el nom de la plantilla dins d'una nota per inserir-la al cursor. Els comptes gratuïts conserven 3 plantilles, i Pro no té límit.",
+        "Configuració > Plantilles llista les teves plantilles, amb punts de partida ràpids mentre no en tens cap, i **Plantilla nova** en crea una de zero. Obre una plantilla per triar què **Crea**: una nota, una tasca, una entrada de diari o un esdeveniment. Un interruptor al costat fa que la plantilla sigui la predeterminada d'aquest tipus, de manera que cada element nou en parteix, i **Variable** insereix camps per omplir com la data d'avui, o una pregunta que et fa cada cop que la fas servir."
       ]
     },
     "tasks": {
       "q": "Com funcionen les tasques?",
       "a": [
         "Qualsevol línia que escriguis com a - [ ] en qualsevol nota es converteix en una tasca, i la vista Tasques de la barra lateral les aplega totes en un sol lloc. Si hi marques una tasca com a feta, s'actualitza la nota on és, i si l'obres, saltes a aquella nota. No hi ha cap base de dades de tasques a part per mantenir: les tasques són simplement línies de les teves notes, xifrades com tota la resta.",
-        "Cada casella pot portar una prioritat (`P1` Alta, `P2` Mitjana, `P3` Baixa) i un [recordatori o repetició](/ca/help/reminders). Passa el punter per sobre de qualsevol casella per fer clic a la icona de la bandera o la campana, fes servir `/priority` o `/remind`, o escriu `p1 `, `!high ` o `!1 ` directament a la línia de la casella. Les llistes de tasques senceres també poden tenir prioritat, des del seu menú «...» o des de [Ninja](/ca/help/ninja-quick-add), i Tasques et permet filtrar per prioritat quan hi ha tasques amb prioritat.",
-        "La casella d'afegit ràpid de la part superior de Tasques (i del giny de Tasques de l'Inici) afegeix elements a una nota anomenada Quick Tasks (que es crea per tu el primer cop que la fas servir) i entén tant paraules normals com [dreceres d'afegit ràpid habituals](/ca/help/ninja-short-syntax), convertint automàticament dates, hores, repeticions i prioritats en xips en línia de recordatori i de prioritat. La mateixa vista ofereix disposicions de llista i de graella, un interruptor per a les tasques completades i cerca de tasques, i el botó + de la vista Tot pot començar directament una nota de tasques. Des de qualsevol lloc, escriu `llet, ous >> quev` a Ninja per [afegir tasques a una llista sense obrir-la](/ca/help/ninja-add-to-list)."
+        "Passa el punter per sobre d'una tasca i fes clic a la bandera del final de la línia (Defineix la prioritat) per a `P1` Alta, `P2` Mitjana o `P3` Baixa, o al calendari del costat (Defineix una data) per a [una data de venciment, una repetició o un avís](/ca/help/task-due-dates). `/priority`, `/remind`, o escriure `p1 `, `!high ` o `!1 ` en una línia amb casella també funcionen. Les llistes de tasques senceres poden tenir una prioritat des del seu menú «...» o des de [Ninja](/ca/help/ninja-quick-add), i Tasques filtra per prioritat i per data. Per a columnes de targetes, mira els [taulers Kanban](/ca/help/kanban).",
+        "La casella d'afegit ràpid de la part superior de Tasques (i del giny de Tasques de l'Inici) afegeix elements a una nota anomenada Quick Tasks (que es crea per tu el primer cop que la fas servir) i entén tant paraules normals com [dreceres d'afegit ràpid habituals](/ca/help/ninja-short-syntax), convertint dates, repeticions i prioritats en xips a la tasca. La mateixa vista ofereix disposicions de llista i de graella, un interruptor per a les tasques completades i cerca de tasques. Des de qualsevol lloc, escriu `llet, ous >> quev` a Ninja per [afegir tasques a una llista sense obrir-la](/ca/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Com defineixo una data de venciment o d'inici en una tasca?",
+      "a": [
+        "Passa el punter per sobre d'una tasca i fes clic a la icona del calendari del final de la línia (Defineix una data), que es manté lleugerament visible en una pantalla tàctil, o escriu `/remind` dins de la tasca. El menú Data i recordatoris ofereix Avui, Demà i Setmana següent amb un sol toc, a més de Data d'inici, Data de venciment, Avís i Repetició. Amb una data d'inici, la tasca ocupa aquells dies al [calendari](/ca/help/calendar). La data es mostra com un xip a la línia: fes-hi clic per canviar-la o tria Elimina la data.",
+        "Les dates i les [repeticions](/ca/help/repeating-tasks) són gratuïtes i es mantenen en silenci; una hora d'avís que [sona com a recordatori](/ca/help/reminders) forma part de Pro. També pots escriure la data amb la tasca, com `Truca al dentista divendres`, a la casella d'afegit ràpid de Tasques o [a Ninja](/ca/help/ninja-add-to-list). Quan les tasques tenen dates, Tasques les filtra per Vençudes, Avui i Properament, i Vençudes ofereix Mou-les totes a avui."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Com funcionen les tasques que es repeteixen o recurrents?",
+      "a": [
+        "Fes clic a la icona del calendari d'una tasca (Defineix una data) i tria Repetició: Cada dia, Cada dia feiner (de dilluns a divendres), Cada setmana, Cada mes, Cada any o Personalitzada. Quan marques una tasca que es repeteix, es queda a la llista com una còpia feta, i apareix una còpia nova sense marcar amb la data següent i les subtasques sense marcar. La còpia feta conserva el teu historial i no es repeteix mai més.",
+        "A Personalitzada, Segons programació manté dates fixes, com cada dilluns, i salta els dies que t'has perdut; Després de completar-la compta des del dia que marques la tasca, per a una feina com regar les plantes cada 3 dies. Les repeticions són gratuïtes; una hora d'avís, que passa a cada còpia nova, forma part de Pro. Per aturar-la, tria No es repeteix, i neteja les còpies velles amb [Suprimeix els elements marcats](/ca/help/checklists)."
       ]
     },
     "journal": {
       "q": "Com funciona el diari i què hi puc registrar?",
       "a": [
-        "Diaris és una vista dedicada a les entrades amb data: amb un toc crees l'entrada d'avui, i el botó de calendari del costat et permet [crear l'entrada d'un dia recent que t'hagis saltat](/ca/help/log-missed-day). Una entrada és una nota normal més seguiments opcionals: estat d'ànim en una escala de l'1 al 10 amb 24 etiquetes d'emocions, son, activitat, [medicaments](/ca/help/add-medication), energia, concentració i més. [«Configura els seguiments» dins de qualsevol entrada activa o desactiva els integrats](/ca/help/choose-trackers), i Pro n'hi afegeix [fins a 20 de personalitzats](/ca/help/custom-trackers) (escales, nombres, sí/no).",
-        "Estadístiques (a Configuració, o la icona d'estadístiques del peu) té tres pestanyes. Resum recull avui i la teva setmana; Seguiments dibuixa cada seguiment que registres, els personalitzats inclosos, en l'interval que triïs, [mostra què va amb un ànim millor o pitjor](/ca/help/what-moves-mood) el mateix dia o l'endemà, i obre la pàgina pròpia d'un seguiment amb un toc; Escriptura cobreix les teves paraules i notes. Una medicació obre el seu calendari d'adherència. Les exportacions es generen al teu dispositiu: «Baixa el JSON» és gratuït, i Pro hi afegeix [un «PDF per al metge»](/ca/help/doctor-pdf) per portar a les visites, [una indicació per a la IA a punt per copiar](/ca/help/ai-prompt) al chatbot que vulguis, les comparacions i [un resum setmanal](/ca/help/week-in-review). Les dades dels seguiments viuen dins de l'entrada xifrada, així que [el servidor no en pot llegir res](/ca/help/tracker-privacy)."
+        "Diaris és una vista dedicada a les entrades amb data: amb un toc crees l'entrada d'avui, i el botó de calendari del costat [crea l'entrada d'un dia recent que t'hagis saltat](/ca/help/log-missed-day). Una entrada és una nota normal més seguiments opcionals: estat d'ànim en una escala de l'1 al 10 amb 24 etiquetes d'emocions, son, activitat, [medicaments](/ca/help/add-medication), energia, concentració i més. [«Configura els seguiments» dins de qualsevol entrada activa o desactiva els integrats](/ca/help/choose-trackers), i Pro n'hi afegeix [fins a 20 de personalitzats](/ca/help/custom-trackers) (escales, nombres, sí/no). A iPhone i Android, també pots [sincronitzar les mètriques diàries d'Apple Health o Health Connect](/ca/help/health-sync).",
+        "Estadístiques (a Configuració, o la icona d'estadístiques del peu) té tres pestanyes. Resum recull avui i la teva setmana; Seguiments dibuixa cada seguiment que registres, els personalitzats inclosos, en l'interval que triïs, [mostra què va amb un ànim millor o pitjor](/ca/help/what-moves-mood) el mateix dia o l'endemà, i obre la pàgina pròpia d'un seguiment amb un toc; Escriptura cobreix les teves paraules i notes. Un medicament obre el seu calendari d'adherència. Les exportacions es generen al teu dispositiu: «Baixa el JSON» és gratuït, i Pro hi afegeix [un «PDF per al metge»](/ca/help/doctor-pdf) per portar a les visites, [una indicació per a la IA a punt per copiar](/ca/help/ai-prompt) al chatbot que vulguis, les comparacions i [un resum setmanal](/ca/help/week-in-review). Les dades dels seguiments viuen dins de l'entrada xifrada, així que [amb autocustòdia el servidor no té res que les pugui obrir](/ca/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Hi ha una extensió de PrivacyNotes per al navegador?",
       "a": [
-        "Sí, per a navegadors basats en Chromium i en Firefox en un ordinador, i és gratuïta. Desa la pàgina que estàs llegint com a nota, amb el text principal i les imatges, o com a marcador, et deixa escriure una nota nova pròpia, i pot mostrar els inicis de sessió, les targetes, les claus SSH i els marcadors del lloc on ets. Copia un valor amb un clic, o tria Emplena (o prem Control+Shift+L al Mac, Alt+Shift+L a la resta) i l'extensió escriu a la pàgina l'inici de sessió d'aquest lloc. Mai no emplena formularis per si sola.",
+        "Sí, per a navegadors basats en Chromium i en Firefox en un ordinador, i és gratuïta. Desa la pàgina que estàs llegint com a nota o com a marcador, escriu una nota nova pròpia i mostra els inicis de sessió, les targetes, les identitats, les claus SSH i els marcadors del lloc on ets. Tria un inici de sessió al menú del camp d'inici de sessió, copia un valor amb un clic, o tria **Emplenament automàtic** (Control+Maj+L al Mac, Alt+Maj+L a la resta). «Emplenament automàtic en carregar la pàgina» a la seva configuració omple en obrir-se la pàgina; ve desactivat per defecte.",
         "Obre Configuració > Baixades > Extensió del navegador, afegeix l'extensió des de la botiga del navegador, tria què pot fer i després tria Crea un codi. Copia el codi d'un sol ús i enganxa'l a l'extensió. Per eliminar-la, tria Elimina al costat seu, a Extensions del navegador, a la mateixa pàgina. Una extensió no ocupa cap plaça de dispositiu. Un compte gratuït connecta un navegador; Pro en connecta fins a 10. [Com protegeix les teves notes](/ca/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "L'extensió del navegador pot llegir les meves notes?",
       "a": [
         "No. L'extensió no té mai la clau que obre les teves notes. Bloqueja cada retall abans que surti del navegador, i una de les teves apps el converteix en nota en la sincronització següent.",
-        "Si actives els inicis de sessió, l'extensió veu els teus inicis de sessió i les claus d'accés que s'hi desen, les teves targetes, la meitat pública de les teves claus SSH, els teus marcadors i els noms de les etiquetes i carpetes desbloquejades (els noms de carpetes amb Pro), mai el text d'una nota ni cap clau privada SSH. Els protegeix un PIN o un codi d'accés que defineixes per a l'extensió, independent del de l'app. Després de 10 intents fallits en 30 dies el navegador es desconnecta, de manera que una còpia del teu navegador no es pot obrir a força de provar. Els inicis de sessió es bloquegen quan l'ordinador no ha rebut cap entrada de teclat ni de ratolí durant el temps que triïs a l'extensió (15 minuts si no el canvies), passats 7 dies com a màxim, i sempre que es tanca el navegador. Els detalls són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Si actives els inicis de sessió, l'extensió veu els teus inicis de sessió i claus d'accés, les teves targetes, les teves identitats amb els números de la seguretat social, del passaport i del carnet, la meitat pública de les teves claus SSH, els teus marcadors i els noms de les etiquetes i carpetes desbloquejades (els noms de carpetes amb Pro), mai el text d'una nota ni cap clau privada SSH. Els protegeix un PIN o un codi d'accés que defineixes per a l'extensió, independent del de l'app. Després de 10 intents fallits en 30 dies el navegador es desconnecta, de manera que una còpia del teu navegador no es pot obrir a força de provar. Els inicis de sessió es bloquegen quan l'ordinador no ha rebut cap entrada de teclat ni de ratolí durant el temps que triïs (15 minuts si no el canvies), passats 7 dies com a màxim, i sempre que es tanca el navegador. Els detalls són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,7 +791,7 @@
     "protect-section": {
       "q": "Puc bloquejar només la Caixa forta, o una altra secció, amb el meu PIN?",
       "a": [
-        "Sí, i és gratuït. Fes clic dret a la Caixa forta de la barra lateral, o mantén-la premuda en un mòbil, i tria **Protegeix Caixa forta**. Notes, Tasques, Dibuixos, Fitxers, Diaris, Calendari, Contactes, Marcadors i Paperera funcionen igual. Si encara no tens PIN, l'aplicació et demana que n'estableixis un primer. Obres la secció amb el teu PIN o el [desbloqueig biomètric](/ca/help/biometric-unlock).",
+        "Sí, i és gratuït. Fes clic dret a la Caixa forta de la barra lateral, o mantén-la premuda en un mòbil, i tria **Protegeix Caixa forta**. Notes, Tasques, [Llenç](/ca/help/canvas), Fitxers, Diaris, Calendari, Contactes, Marcadors i Paperera funcionen igual. Si encara no tens PIN, l'app et demana que n'estableixis un primer. Obres la secció amb el teu PIN o el [desbloqueig biomètric](/ca/help/biometric-unlock).",
         "Mentre una secció està bloquejada, els seus elements tampoc no apareixen enlloc més: ni a Tot, ni a l'Inici, ni a la cerca, ni a la Paperera. Un sol desbloqueig obre totes les seccions protegides i [totes les notes protegides](/ca/help/locked-vs-protected) durant el temps que defineixis a Configuració > Seguretat > Bloqueig > «Torna a demanar el PIN després de». Per bloquejar abans una secció, fes clic al cadenat obert al costat del seu nom, o tria **Bloqueja ara** al seu menú.",
         "L'[extensió del navegador](/ca/help/browser-extension-security) té el seu propi desbloqueig, així que continua omplint els teus inicis de sessió. Els elements que suprimeixes d'una secció bloquejada continuen seguint [la supressió automàtica de la paperera](/ca/help/trash-auto-delete), i **Buida** a la Paperera et demana el PIN primer."
       ]
@@ -684,8 +799,15 @@
     "lock-reload": {
       "q": "Per què es recarrega la pàgina quan PrivacyNotes es bloqueja?",
       "a": [
-        "Perquè la recàrrega és la manera com una app bloquejada deixa anar les teves notes. Amb el bloqueig de l'app activat, en bloquejar-la es desa la teva darrera edició i després l'app torna a començar darrere de la pantalla de bloqueig, de manera que l'app bloquejada ja no conserva la teva frase de recuperació, les seves claus ni les notes que tenies obertes. Passa quan tries **Bloqueja l'app** i quan l'app es bloqueja sola passat el temps que has definit a Configuració > Seguretat > Bloqueig > \"Torna a bloquejar després de\".",
-        "Desbloqueja com sempre amb el teu PIN, el teu codi d'accés o el [desbloqueig biomètric](/ca/help/biometric-unlock), i la nota que tenies oberta torna. No es perd res del que has escrit. Els [recordatoris](/ca/help/reminders) continuen sonant amb l'app bloquejada, com a \"Recordatori\" i l'hora."
+        "Perquè la recàrrega és la manera com una app bloquejada deixa anar les teves notes. Amb [el bloqueig de l'app](/ca/help/app-lock) activat, en bloquejar-la es desa la teva darrera edició i després l'app torna a començar darrere de la pantalla de bloqueig, de manera que l'app bloquejada ja no conserva la teva frase de recuperació, les seves claus ni les notes que tenies obertes. Passa quan tries **Bloqueja l'app** i quan l'app es bloqueja sola passat el temps que has definit a Configuració > Seguretat > Bloqueig > «Torna a bloquejar després de».",
+        "Desbloqueja com sempre amb el teu PIN, el teu codi d'accés o el [desbloqueig biomètric](/ca/help/biometric-unlock), i la nota que tenies oberta torna. No es perd res del que has escrit. Els [recordatoris](/ca/help/reminders) continuen sonant amb l'app bloquejada, com a «Recordatori» i l'hora."
+      ]
+    },
+    "duress-pin": {
+      "q": "Puc definir un PIN de coacció que esborri l'app si em forcen a desbloquejar-la?",
+      "a": [
+        "Sí. Un PIN de coacció és un segon PIN que dones en lloc del real. Escrit a la pantalla de bloqueig o en una nota protegida, et tanca la sessió en silenci i elimina les dades de PrivacyNotes d'aquest dispositiu. Les teves notes sincronitzades es queden al servidor, i tornen quan més endavant inicies la sessió amb la teva frase de recuperació o el teu inici de sessió. És gratuït, i amb un codi d'accés és un codi d'accés de coacció.",
+        "Defineix primer un PIN o un codi d'accés, després obre Configuració > Seguretat > PIN i tria «Configura el PIN de coacció». Pertany al dispositiu on el defineixes, i necessita la sincronització activada, perquè les teves notes puguin tornar, i «Confia en aquest dispositiu» en iniciar la sessió. Activa «Bloqueja l'aplicació» a Configuració > Seguretat > Bloqueig, perquè [la pantalla de bloqueig](/ca/help/app-lock) ho demani a cada obertura, i desactiva el desbloqueig biomètric, perquè una empremta o una cara obre l'app sense el PIN de coacció."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "He perdut un dispositiu. Com protegeixo les meves notes?",
       "a": [
         "Des de qualsevol dispositiu amb la sessió iniciada, obre Configuració > Compte > «Dispositius registrats» i [elimina el que has perdut](/ca/help/remove-device). El pròxim cop que aquell dispositiu es connecti, se li tanca la sessió i se n'esborren les dades locals, aproximadament un minut després del seu pròxim ús. Queda a la llista de «Eliminats fa poc» durant 72 hores perquè puguis confirmar que ja no hi és.",
-        "Activa el bloqueig de l'aplicació (PIN o biometria) en tot allò portàtil i deixa activat el bloqueig de pantalla del teu sistema operatiu. Un dispositiu s'esborra tan bon punt es torna a connectar, així que fins llavors són aquestes barreres locals les que hi ha entre un telèfon perdut i les teves notes. La clau de debò és la frase: qualsevol que la tingui pot tornar a iniciar la sessió. Si sospites que és la mateixa frase la que s'ha filtrat, segueix més aviat el [protocol per a una frase filtrada](/ca/help/phrase-compromised)."
+        "Activa [el bloqueig de l'app](/ca/help/app-lock) (PIN o biometria) en tot allò portàtil i deixa activat el bloqueig de pantalla del teu sistema operatiu. Un dispositiu s'esborra tan bon punt es torna a connectar, així que fins llavors són aquestes barreres locals les que hi ha entre un telèfon perdut i les teves notes. La clau de debò és la frase: qualsevol que la tingui pot tornar a iniciar la sessió. Si sospites que és la mateixa frase la que s'ha filtrat, segueix més aviat el [protocol per a una frase filtrada](/ca/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -759,9 +881,9 @@
     "backup-strategy": {
       "q": "Quina és la millor manera de fer una còpia de seguretat de les meves notes?",
       "a": [
-        "Activa les còpies de seguretat automàtiques a Configuració > Còpia de seguretat > Automàtiques. Tria una carpeta i la freqüència, i PrivacyNotes hi escriu per si sol un fitxer «Tot, xifrat (.pnbackupz)» nou: notes, diaris, elements de la caixa forta, tasques, imatges, àudio i fitxers. És gratuït, i [així funciona](/ca/help/automatic-backups).",
+        "Activa les còpies de seguretat automàtiques a Configuració > Còpia de seguretat > Automàtiques. Tria una carpeta i la freqüència, i PrivacyNotes hi escriu per si sol un fitxer «Tot, xifrat (.pnbackupz)» nou: notes, diaris, elements de la Caixa forta, tasques, imatges, àudio i fitxers. És gratuït, i [així funciona](/ca/help/automatic-backups).",
         "Tria una carpeta que el teu núvol o NAS sincronitzi, i la còpia també surt del teu dispositiu. El fitxer està xifrat amb la clau de la teva frase, així que [és segur en una carpeta al núvol](/ca/help/backup-cloud-folder). Per fer una còpia a mà, fes servir Configuració > Còpia de seguretat > Manuals > «Tot, xifrat (.pnbackupz)».",
-        "Guarda també un «Tot, sense xifrar (.zip)» per si algun dia [passes a una frase nova](/ca/help/phrase-compromised): es restaura a qualsevol caixa forta, així que desa'l en un lloc de confiança. [La sincronització no és una còpia de seguretat](/ca/help/sync-not-backup), perquè copia una supressió a tots els dispositius."
+        "Una còpia feta abans de [canviar la teva frase](/ca/help/phrase-compromised) es continua restaurant després del canvi, sense cap pas addicional. [La sincronització no és una còpia de seguretat](/ca/help/sync-not-backup), perquè copia una supressió a tots els dispositius."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Algú pot obrir el meu fitxer de còpia de seguretat sense la meva frase de recuperació?",
       "a": [
-        "No, si és xifrat. Un fitxer «Tot, xifrat (.pnbackupz)» o «Només text, xifrat (.pnbackup)» està xifrat amb la clau de la teva frase, així que [només s'obre al teu compte](/ca/help/backup-lost-phrase). Qui trobi el fitxer en veu el nom, la mida i la data, i res de dins.",
+        "No, no una de xifrada. Un fitxer «Tot, xifrat (.pnbackupz)» o «Només text, xifrat (.pnbackup)» està xifrat amb la clau de la teva frase, així que [només s'obre amb la teva frase de recuperació](/ca/help/backup-lost-phrase). Qui trobi el fitxer en veu el nom, la mida i la data, i res de dins.",
         "Un «Tot, sense xifrar (.zip)» de Configuració > Còpia de seguretat > Manuals és l'excepció: s'obre en qualsevol ordinador, sense frase. Les còpies de seguretat automàtiques mai no fan aquest tipus ([per què no](/ca/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Com restauro una còpia de seguretat automàtica en un dispositiu nou?",
       "a": [
-        "Inicia la sessió al dispositiu nou amb la mateixa frase de recuperació, o el mateix inici de sessió de Google, Apple o GitHub, i espera que el peu digui «Sincronitzat». En aquest punt, la majoria de les teves notes ja han tornat, per la sincronització.",
-        "Després obre Configuració > Còpia de seguretat > Restaura, tria «Còpia de seguretat xifrada (.pnbackup, .pnbackupz)» i escull el fitxer més nou de [la carpeta de còpies](/ca/help/automatic-backups). La restauració afegeix el que falta al compte i conserva el que ja hi és ([com funciona una restauració](/ca/help/restore-backup)). Una còpia xifrada només s'obre al compte que la va fer."
+        "Inicia la sessió al dispositiu nou amb la mateixa frase de recuperació, o el mateix inici de sessió de Google, Apple o GitHub, i espera que [el peu digui «Sincronitzat»](/ca/help/sync-status). En aquest punt, la majoria de les teves notes ja han tornat, per la sincronització.",
+        "Després obre Configuració > Còpia de seguretat > Restaura, tria «Còpia de seguretat xifrada (.pnbackup, .pnbackupz)» i escull el fitxer més nou de [la carpeta de còpies](/ca/help/automatic-backups). La restauració afegeix el que falta al compte i conserva el que ja hi és ([com funciona una restauració](/ca/help/restore-backup)). Una còpia d'un altre compte demana primer la frase de recuperació d'aquell compte."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "He perdut la meva frase de recuperació. Les meves còpies de seguretat encara m'ajuden?",
       "a": [
         "No, si ningú no et pot tornar a fer iniciar la sessió. Una còpia xifrada només s'obre amb la clau de la teva frase, així que amb autocustòdia i sense frase, ningú no la pot obrir, i nosaltres tampoc. Si ens vas deixar desar la teva clau quan et vas registrar amb Google, Apple o GitHub, inicia la sessió amb aquest inici de sessió, i les teves còpies s'obren com abans ([frase perduda](/ca/help/lost-phrase)).",
-        "Un «Tot, sense xifrar (.zip)» fet a mà és l'únic fitxer que es restaura en un compte nou, perquè no necessita cap frase. La millor solució costa deu segons: desa avui la teva frase de recuperació en paper o en un gestor de contrasenyes a part."
+        "Un «Tot, sense xifrar (.zip)» fet a mà és l'únic fitxer que es restaura sense la teva frase. La millor solució costa deu segons: desa avui la teva frase de recuperació en paper o en un gestor de contrasenyes a part."
       ]
     },
     "restore-backup": {
       "q": "Com restauro una còpia de seguretat?",
       "a": [
-        "Obre Configuració > Còpia de seguretat > Restaura i tria el format que tens. \"Còpia de seguretat completa (.zip)\" accepta [tota l’exportació](/ca/help/export): notes, diaris, elements de la caixa forta, tasques, imatges, àudio i fitxers. \"Còpia de seguretat xifrada (.pnbackup, .pnbackupz)\" accepta qualsevol de les dues exportacions xifrades. El fitxer es llegeix i es desxifra al teu dispositiu, i restaurar és gratuït en qualsevol pla.",
-        "Una restauració fa coincidir les notes per identificador. Una nota que ja tens només s’actualitza si la versió de la còpia és més recent, una nota de la paperera en surt, una nota que et falta s’afegeix un sol cop, i restaurar el mateix fitxer una altra vegada no canvia res, llevat que entremig hagis editat una nota restaurada, cas en què la versió més antiga torna al costat de la teva edició. Un fitxer sense identificadors nostres, d’una altra aplicació o d’una còpia feta amb una versió antiga d’aquesta, afegeix les seves notes com a noves cada vegada. Els dos formats xifrats només s’obren al compte que els va crear, perquè estan xifrats amb la clau de la seva frase; un .zip entra a qualsevol caixa forta ([quina còpia fer](/ca/help/backup-strategy))."
+        "Obre Configuració > Còpia de seguretat > Restaura i tria el format que tens. «Còpia de seguretat completa (.zip)» accepta [tota l'exportació](/ca/help/export): notes, diaris, elements de la Caixa forta, tasques, imatges, àudio i fitxers. «Còpia de seguretat xifrada (.pnbackup, .pnbackupz)» accepta qualsevol de les dues exportacions xifrades. El fitxer es llegeix i es desxifra al teu dispositiu, i restaurar és gratuït en qualsevol pla.",
+        "Una restauració fa coincidir les notes per identificador. Una nota que ja tens només s'actualitza si la versió de la còpia és més recent, una nota de la paperera en surt, una nota que et falta s'afegeix un sol cop, i restaurar el mateix fitxer una altra vegada no canvia res, llevat que entremig hagis editat una nota restaurada, cas en què la versió més antiga torna al costat de la teva edició. Un fitxer sense identificadors nostres, d'una altra app o d'una còpia feta amb una versió antiga d'aquesta, afegeix les seves notes com a noves cada vegada. Una còpia xifrada d'un altre compte demana primer la frase de recuperació d'aquell compte, mentre que un .zip es restaura a qualsevol caixa forta sense frase ([quina còpia fer](/ca/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,15 +1030,15 @@
     "upload-failed": {
       "q": "Per què ha fallat la pujada del meu fitxer?",
       "a": [
-        "L'error et diu quin sostre has tocat. Per fitxer: 5 MB al pla gratuït, 50 MB amb Pro, [100 MB amb qualsevol emmagatzematge addicional](/ca/help/storage-addons). En total: tot el que sincronitzes ha de cabre en l'emmagatzematge del teu compte (50 MB al pla gratuït, 1 GB amb Pro, més amb emmagatzematge addicional), així que una quota plena fa fallar una pujada encara que el fitxer sigui petit. S'accepta qualsevol tipus de fitxer.",
+        "L'error et diu quin sostre has tocat. Per fitxer: 5 MB al pla gratuït i, amb Pro, fins a 5 GB a les apps d'escriptori i de mòbil o 2 GB en un navegador (100 MB amb l'emmagatzematge propi WebDAV). En total: tot el que sincronitzes ha de cabre en l'emmagatzematge del teu compte (50 MB al pla gratuït, 1 GB amb Pro, [més amb emmagatzematge addicional](/ca/help/storage-addons)), així que una quota plena fa fallar una pujada encara que el fitxer sigui petit. S'accepta qualsevol tipus de fitxer.",
         "Comprova la barra d'emmagatzematge a la vista Fitxers o a Configuració > Emmagatzematge, i després tria la solució més barata: [allibera espai](/ca/help/storage-usage), millora el pla o redueix el fitxer (les fotos del telèfon sovint són originals de diversos MB; [un JPEG comprimit](/ca/help/image-quality) ocupa una fracció de la mida). Una pujada que falla per manca de connexió no es perd, es conserva: el fitxer es queda en aquest dispositiu i es puja sol quan tornes a ser en línia, i fins llavors Configuració > ID & Sync el compta com a pendent."
       ]
     },
     "trash-auto-delete": {
       "q": "Per què han desaparegut notes de la meva paperera?",
       "a": [
-        "[La paperera no és cap arxiu](/ca/help/archive): per defecte, tot el que hi ha es suprimeix permanentment al cap de 30 dies. L'interruptor és a la mateixa vista Paperera, amb l'etiqueta «Supressió automàtica després de 30 dies» - desactiva'l allà si vols conservar la paperera per sempre, i la configuració se sincronitza a tots els teus dispositius. La neteja s'executa al teu dispositiu quan s'obre l'aplicació, perquè el servidor no pot veure quines notes xifrades són a la paperera.",
-        "Suprimit permanentment vol dir que ha desaparegut: cap dispositiu ni ningú de la nostra banda no el pot recuperar, [només una còpia de seguretat que hagis fet abans](/ca/help/backup-strategy). Si fas servir la paperera com un munt de coses per a un potser algun dia, desactiva la supressió automàtica o restaura les notes abans del dia 30. Fins llavors, les notes a la paperera encara compten dins del [teu emmagatzematge](/ca/help/storage-usage) - «Buida», a la mateixa vista, allibera aquell espai a l'instant."
+        "[La paperera no és cap arxiu](/ca/help/archive): per defecte, tot el que hi ha se suprimeix permanentment al cap de 30 dies. L'interruptor és a la mateixa vista Paperera, amb l'etiqueta «Supressió automàtica després de 30 dies» - desactiva'l allà si vols conservar la paperera per sempre, i la configuració se sincronitza a tots els teus dispositius. La neteja s'executa al teu dispositiu quan s'obre l'app, perquè el servidor no pot veure quines notes xifrades són a la paperera.",
+        "Suprimit permanentment vol dir que ha desaparegut: cap dispositiu ni ningú de la nostra banda no ho pot recuperar, [només una còpia de seguretat que hagis fet abans](/ca/help/backup-strategy). Si fas servir la paperera com un munt de coses per a un potser algun dia, desactiva la supressió automàtica o [restaura les notes](/ca/help/restore-from-trash) abans del dia 30. Fins llavors, les notes a la paperera encara compten dins del [teu emmagatzematge](/ca/help/storage-usage) - «Buida», a la mateixa vista, allibera aquell espai a l'instant."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Com marxo del tot de PrivacyNotes?",
       "a": [
-        "[Primer exporta](/ca/help/export), després suprimeix - totes dues coses les fas tu mateix. Dues pàgines cobreixen totes les vies de sortida. Configuració > Còpia de seguretat > Manuals té «Tot, sense xifrar (.zip)» per a una còpia completa. Configuració > Transferència > Exporta té «Només notes (.zip)» en Markdown i l'arxiu HTML per a la teva pròxima app de notes, i «Elements de la Caixa forta (.json)» en format compatible amb Bitwarden per al teu pròxim gestor de contrasenyes. Les exportacions es generen al teu dispositiu.",
+        "[Primer exporta](/ca/help/export), després suprimeix - totes dues coses les fas tu mateix. Dues pàgines cobreixen totes les vies de sortida. Configuració > Còpia de seguretat > Manuals té «Tot, sense xifrar (.zip)» per a una còpia completa. Configuració > Transferència > Exporta té «Només notes (.zip)» en Markdown i l'arxiu HTML per a la teva pròxima app de notes, i «Elements de la Caixa forta (.json)» en format Bitwarden o Credential Exchange per al teu pròxim gestor de contrasenyes. Les exportacions es generen al teu dispositiu.",
         "Després, Configuració > Compte > «Suprimeix el compte i les dades...»: escriu DELETE, i les teves notes sincronitzades, els fitxers, els dispositius, la configuració i el compte mateix s'eliminen permanentment. Es conserven els registres d'una subscripció d'emmagatzematge i un identificador de seguretat mínim, i les còpies de seguretat fetes abans de la supressió caduquen als set dies, i les còpies xifrades dels fitxers, en un màxim de 30 dies ([detalls](/ca/help/delete-account)). [L'emmagatzematge addicional actiu s'ha de cancel·lar primer](/ca/help/manage-storage-addon) a Configuració > Emmagatzematge. Sense patrons foscos i sense correus de reconquesta - les teves dades són teves, també a la sortida."
       ]
     },
@@ -979,10 +1101,10 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, APK directe o Google Play: quina baixada d'Android?",
+      "q": "Google Play, Zapstore, Obtainium o APK: quina baixada d'Android?",
       "a": [
-        "Agafa Google Play si vols el camí habitual: instal·la i actualitza l'app com qualsevol altra, i les compres dins l'app les factura Google. Agafa [Obtainium](/ca/help/obtainium) si vols que l'app es mantingui al dia sola sense cap compte de Google, i [l'APK directe](/ca/help/android-updates) si prefereixes no fer córrer una segona app per a això. Obtainium i l'APK et donen el mateix fitxer signat amb la mateixa clau, així que pots moure't entre aquests dos quan vulguis: Obtainium adopta un APK que ja havies instal·lat per sideload, i l'APK del web s'instal·la sobre un d'Obtainium. La versió de Play està signada amb una clau diferent, així que passar de Play a qualsevol dels altres dos, o al revés, obliga a desinstal·lar primer.",
-        "Més endavant pots canviar d'idea sense complicacions. Abans de qualsevol canvi que obligui a desinstal·lar primer, confirma que l'app mostra \"Sincronitzat\" i tingues a mà la teva frase de recuperació o [un QR d'inici de sessió d'un altre dispositiu](/ca/help/add-second-device), perquè desinstal·lar esborra la còpia local."
+        "Recomanem [Zapstore](https://zapstore.dev/apps/app.privacynotes): manté l'app al dia sense cap compte de Google, i comprova la nostra signatura abans de cada instal·lació. Agafa Google Play si vols el camí habitual, on les compres dins l'app les factura Google. [Obtainium](/ca/help/obtainium) també manté l'app al dia sense Google, i [l'APK directe](/ca/help/android-updates) et va bé si prefereixes no fer córrer una segona app per a això. Zapstore, Obtainium i l'APK et donen el mateix fitxer signat amb la mateixa clau, així que pots moure't entre aquests tres quan vulguis. La versió de Play està signada amb una clau diferent, així que passar entre Play i qualsevol dels altres tres obliga a desinstal·lar primer.",
+        "Qualsevol de les dues vies és fàcil de canviar més endavant. Abans de qualsevol canvi que obligui a desinstal·lar primer, confirma que l'app mostra «Sincronitzat» i tingues a mà la teva frase de recuperació o [un QR d'inici de sessió d'un altre dispositiu](/ca/help/add-second-device), perquè desinstal·lar esborra la còpia local."
       ]
     },
     "markdown-folder": {
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "Com funcionen els espais?",
       "a": [
-        "Els espais [divideixen la teva biblioteca en vistes separades](/ca/help/organize). Personal i Feina sempre hi són, i pots afegir fins a quatre espais personalitzats més (fins a sis en total) i donar a cadascun el seu propi nom i icona a **Configuració > Llistes > Espais** o des de **+ Espai nou** al menú d'espais de la barra lateral. Si tries **Tots els espais** es mostren tots els elements, i si tries un espai, les llistes, el calendari, les etiquetes i el graf es filtren a aquell espai. Cada dispositiu conserva el seu propi espai actiu i, opcionalment, un tema de color per espai, i en obrir un enllaç a un element d'un altre espai es canvia a aquest. Els espais només són un filtre de vista: tots els elements es continuen sincronitzant amb tots els dispositius i entren a totes les còpies de seguretat.",
+        "Els espais [divideixen la teva biblioteca en vistes separades](/ca/help/organize). Personal i Feina sempre hi són, i pots afegir fins a quatre espais personalitzats més (fins a sis en total) i donar a cadascun el seu propi nom i icona a **Configuració > Llistes > Espais** o des de **+ Espai nou** al menú d'espais de la barra lateral. Si tries **Tots els espais** es mostren tots els elements, i si tries un espai, les llistes, el calendari, les etiquetes i el [graf](/ca/help/graph-view) es filtren a aquell espai. Cada dispositiu conserva el seu propi espai actiu i, opcionalment, un tema de color per espai, i en obrir un enllaç a un element d'un altre espai es canvia a aquest. Els espais només són un filtre de vista: tots els elements es continuen sincronitzant amb tots els dispositius i entren a totes les còpies de seguretat.",
         "Una carpeta de primer nivell pertany a un espai, amb tot el que conté, i el menú de qualsevol carpeta o element et permet moure'l a un altre espai actiu. Un element sense carpeta pertany a Personal (el primer espai per defecte), igual que tot el que crees a Tots els espais. Pots amagar qualsevol espai addicional a Configuració sense suprimir-ne les carpetes ni els elements (apareixen a Personal fins que tornis a activar aquell espai), o desactivar **Espais** a Configuració > Llistes > Espais per tornar a mostrar-ho tot junt. Els espais requereixen Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Configuració > Llistes > Barra lateral i Tot té la mateixa opció en forma de taula, més una segona. La columna **Barra lateral** tria les seccions que mostra la barra lateral, i la columna **Tot** tria quins tipus d'elements conté la llista Tot, de manera que les entrades de diari poden sortir de Tot mentre Diaris es queda a la barra lateral. Totes dues opcions et segueixen als teus altres dispositius, i totes dues són gratuïtes. Per mantenir Diaris però treure la targeta «Com estàs avui?», amaga-la des de [les opcions del registre diari](/ca/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Com configuro la meva pàgina d'Inici i els seus ginys?",
+      "a": [
+        "Fes clic a **Inici** a la barra lateral, després a **Afegeix un giny** per triar targetes d'una galeria, com Tasques pendents, Properament, Editats fa poc, Captura ràpida, Una nota o Tal dia com avui. **Disposicions** canvia tota la pàgina per un conjunt ja fet (Dia a dia, Diari, Planificació, Escriptura o Benestar), i la seva darrera fila la restableix. Cada canvi es desa a l'instant, l'Inici admet fins a 40 ginys, i la teva disposició et segueix als altres dispositius amb el compte.",
+        "Arrossega una targeta per la nansa de la vora superior per moure-la, i amb un ratolí, arrossega la seva cantonada inferior per canviar-ne la mida. Un clic a la nansa obre el seu menú, amb mides, moviments i **Elimina**, que ofereix Desfés. Per posar una nota, etiqueta o carpeta a l'Inici des d'on és, tria **Mostra a l'Inici** al seu menú. L'Inici i la majoria de ginys són gratuïts, i la galeria marca els ginys que necessiten Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "Com cerco una paraula o una frase a totes les meves notes?",
+      "a": [
+        "Escriu al camp de cerca de la part superior de la llista, o prem / per saltar-hi. Cada paraula que escriguis ha d'aparèixer al títol, al text, a les etiquetes o al lloc d'un element, en qualsevol ordre, i les majúscules i els accents no importen. Una paraula també troba les paraules més llargues que comencen amb ella, així que «jardí» troba «jardineria». Posa les paraules entre cometes, com «pujada del lloguer», per trobar aquella frase exacta. A Tot la cerca cobreix tots els tipus d'element, i en una secció, carpeta o etiqueta només aquella llista.",
+        "Les millors coincidències surten primer, i la nota que obres mostra les teves paraules a la seva barra de cerca. Escriure una data, com 2026-10-14, també llista els elements amb aquella data. Mentre una [nota protegida amb PIN](/ca/help/locked-vs-protected) està bloquejada, la cerca la troba només pel títol i les etiquetes. [La cerca s'executa al teu dispositiu](/ca/help/search-local), fins i tot sense connexió, i és gratuïta. Per mirar dins d'una sola nota oberta, fes servir [cerca dins de la nota](/ca/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Com ordeno o agrupo la llista de notes?",
+      "a": [
+        "Fes clic a **Opcions d'ordenació i visualització**, el botó al costat del camp de cerca de la part superior de la llista. A **Ordena per**, tria Data de creació, Data de modificació, Títol o Mida, i el botó ASC o DESC del costat inverteix l'ordre. **Agrupa per** divideix la llista sota encapçalaments per Data, Primera lletra o Carpeta, i algunes llistes afegeixen Tipus o Lloc web. Els elements fixats es queden sempre a dalt, sigui quin sigui l'ordre.",
+        "Fes clic a l'encapçalament d'un grup per plegar-lo, o fes-hi clic dret per a **Replega tots els grups**. **Una fila mostra**, al mateix tauler, tria què porta cada fila, com la vista prèvia, la data o la portada. Dins d'una carpeta o d'una etiqueta, **Recorda per carpeta** o **Recorda per etiqueta** dona a aquella llista el seu propi ordre, vista i disposició. El teu ordre i els teus grups et segueixen als altres dispositius amb el compte, i tot és gratuït."
+      ]
+    },
+    "tabs": {
+      "q": "Puc obrir diverses notes en pestanyes?",
+      "a": [
+        "Sí. Fes clic dret en un element d'una llista i tria **Obre en una pestanya**, o fes-hi Opció+clic al Mac, Alt+clic a Windows, o clic del mig. Arrossegar elements a la barra de pestanyes de sobre la nota oberta també funciona. Per defecte la pestanya on ets segueix tot el que obris després, com una pestanya de navegador, i **Fixa la pestanya** al menú de clic dret d'una pestanya en conserva l'element. El mateix menú té **Tanca la pestanya**, **Tanca les altres pestanyes** i **Tanca totes les pestanyes**, i les pestanyes fixades et segueixen als altres dispositius amb el compte.",
+        "Per fer pestanyes només a propòsit, desactiva Configuració > Llistes > General > «Obrir un element substitueix la pestanya actual». Això tanca les pestanyes que no estan fixades, i a partir d'aleshores només **Obre en una pestanya** en fa una de nova. Al mòbil, el comptador de pestanyes de la barra inferior mostra les teves pestanyes com a targetes, amb **Cerca una nota** i **Pestanya nova** per afegir-ne més. Les pestanyes són gratuïtes."
+      ]
+    },
     "note-links": {
       "q": "Com enllaço una nota amb una altra?",
       "a": [
-        "Escriu [[ en qualsevol punt d'una nota i comença a teclejar un títol. Tria una nota de la llista i es converteix en un enllaç entre notes on pots fer clic. Si no hi encaixa res, tria \"Crea\" i la nota nova es crea i s'enllaça en un sol pas. El botó \"Enllaça a una altra nota\" de la barra d'eines fa el mateix. Per obrir una nota en una de les seves seccions, escriu # després del títol i tria l'encapçalament. La icona d'enllaç d'un encapçalament a l'esquema copia aquest enllaç per tu.",
-        "Els enllaços entre notes viuen dins la nota, així que s'exporten amb ella i sobreviuen a una importació: [un magatzem d'Obsidian manté els seus enllaços](/ca/help/import/obsidian) i [els enllaços de notes d'Evernote es converteixen en entrar](/ca/help/import/evernote). Per trobar què apunta a una nota, cerca'n el títol: cada nota que hi enllaça conté aquestes paraules."
+        "Escriu [[ en qualsevol punt d'una nota i comença a teclejar un títol. Tria una nota de la llista i es converteix en un enllaç entre notes on pots fer clic. Si no hi encaixa res, tria «Crea» i la nota nova es crea i s'enllaça en un sol pas. El botó «Enllaça a una altra nota» de la barra d'eines fa el mateix. Per obrir una nota en una de les seves seccions, escriu # després del títol i tria l'encapçalament. La icona d'enllaç d'un encapçalament a l'esquema copia aquest enllaç per tu.",
+        "Els enllaços entre notes viuen dins la nota, així que s'exporten amb ella i sobreviuen a una importació: [una caixa d'Obsidian manté els seus enllaços](/ca/help/import/obsidian) i [els enllaços de notes d'Evernote es converteixen en entrar](/ca/help/import/evernote). Per veure què apunta a una nota, obre **Connexions** a la seva cantonada, o prem Cmd+Maj+X al Mac o Ctrl+Maj+X a Windows i Linux: **Enllaçada des de** [llista totes les notes que hi enllacen](/ca/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Com veig quines notes enllacen amb aquesta (retroenllaços)?",
+      "a": [
+        "Fes clic a **Connexions** a la cantonada d'una nota oberta, o prem Cmd+Maj+X al Mac o Ctrl+Maj+X a Windows i Linux; es mostra quan la nota té un enllaç o un suggeriment. **Enllaçada des de** llista totes les notes que enllacen amb aquesta, i **Enllaça a** llista les notes a les quals enllaça, incloses les que encara no estan creades. Un petit graf de la part superior mostra els mateixos veïns a un o dos salts, i **Graf complet** obre [tot el mapa](/ca/help/graph-view). Connexions és gratuït.",
+        "**Connexions suggerides** afegeix notes del mateix tema que cap enllaç no uneix encara, i diu per què. Fes clic a la nota on va l'enllaç, i tria **Enllaça al cursor** en un suggeriment, o **Enllaça com a nota a peu de pàgina**; **No hi té relació** deixa de suggerir aquell parell. Per llistar només enllaços, desactiva **Connexions suggerides** a Configuració > Editor > Comportament. El connector [Connexions intel·ligents](/ca/help/no-ai), part de Pro, també troba notes amb el mateix significat."
+      ]
+    },
+    "graph-view": {
+      "q": "Hi ha una vista de graf de com es connecten les meves notes?",
+      "a": [
+        "Sí, i és gratuït. Fes clic a **Graf** al peu, o prem Cmd+Opció+G al Mac o Alt+Maj+G a Windows i Linux. Els teus elements es mostren com a punts i els teus [enllaços entre notes](/ca/help/note-links) com a línies entre ells: fes scroll per ampliar, fes doble clic en un punt per obrir-lo, i mantén Opció o Alt mentre arrossegues d'un punt a un altre per enllaçar-los. **Replega les carpetes** converteix cada carpeta en un sol punt, i **Suggerits** afegeix enllaços probables que encara no has fet.",
+        "**Controls** acoloreix els punts per Aspecte, Tipus o Nuclis i tria què s'inclou, **Vistes** desa un filtre i un enfocament per tornar-hi amb un toc, i **Reprodueix** mostra com creix el teu graf amb el temps. La pestanya **Explora** llista ponts suggerits, enllaços entre notes que falten, elements sense connexions i els teus nuclis principals. El Graf i Explora són gratuïts, i la pestanya **Llocs** del costat, un mapa dels teus elements amb ubicació, necessita Pro. Cada nota oberta també mostra el seu propi graf petit a [Connexions](/ca/help/connections)."
       ]
     },
     "appearance": {
       "q": "Puc canviar l'aspecte de l'app?",
       "a": [
-        "Sí. Configuració > Aparença recull l'aspecte: **Mode** canvia entre Clar, Fosc i Auto, que segueix el teu sistema, i tries un tema de color per al mode clar i un per al fosc. Configuració > Editor recull com escrius: **Mida del text** té cinc passos i només escala la teva superfície d'escriptura, així que la interfície del voltant es queda igual, **Lletra de les notes** tria Sans, Serif o Mono, [o una lletra instal·lada al teu ordinador](/ca/help/note-font), **Numeració niuada** decideix si una llista numerada dins d'una llista numerada compta 1, 1, 1 o 1.1.1, i **Editor** decideix si les notes s'obren Amb format o com a Markdown pur. Configuració > Llistes col·loca els elements com a Llista o Graella. A les apps d'escriptori, **Mida de l'app** a Configuració > Aparença [escala tota la finestra](/ca/help/window-zoom). El botó **Aparença** del peu de pàgina recull els ajustos que més canvies, amb tres temes preferits per a cada mode.",
-        "Els temes de color necessiten Pro: el tema per defecte és gratuït i Pro desbloqueja la resta, tant clars com foscos, a més dels [teus propis temes](/ca/help/custom-themes). [El mode zen, que amaga tot menys el teu text](/ca/help/zen-mode) (Cmd+Maj+F), també és Pro. Moure la [barra de format](/ca/help/format-bar) a dalt o a baix és gratuït, i organitzar-ne els botons és Pro. El mode, els temes de color que tries i els teus tres preferits, la mida del text, la lletra de les notes, Llista o Graella i la mida de l'app es queden al dispositiu on els ajustes. El mode de l'editor, l'interlineat, la numeració niuada, els colors de les notes i la configuració de les llistes segueixen el teu compte cap als altres dispositius."
+        "Sí. Configuració > Aparença recull l'aspecte: **Mode** canvia entre Clar, Fosc i Auto, que segueix el teu sistema, i tries un tema de color per al mode clar i un per al fosc. Configuració > Editor recull com escrius: **Mida del text** té cinc passos i només escala el que escrius, **Lletra de les notes** tria Sans, Serif o Mono, [o una lletra instal·lada al teu ordinador](/ca/help/note-font), **Numeració niuada** decideix si una llista numerada dins d'una llista numerada compta 1, 1, 1 o 1.1.1, i **Editor** decideix si les notes s'obren Amb format o com a Markdown pur. Configuració > Llistes col·loca els elements com a Llista o Graella. A les apps d'escriptori i de mòbil, **Mida de l'app** a Configuració > Aparença [escala tota l'app](/ca/help/window-zoom). El botó **Aparença** del peu recull els ajustos que més canvies, amb tres temes preferits per a cada mode.",
+        "Default, Christmas Light, Christmas Dark i New Year's Eve són gratuïts, i Pro desbloqueja tots els altres temes de color, tant clars com foscos, a més dels [teus propis temes](/ca/help/custom-themes). [El mode zen, que amaga tot menys el teu text](/ca/help/zen-mode) (Cmd+Maj+F), també és Pro. Moure la [barra de format](/ca/help/format-bar) a dalt o a baix és gratuït, i organitzar-ne els botons és Pro. El mode, els temes de color que tries i els teus tres preferits, la mida del text, la lletra de les notes, Llista o Graella i la mida de l'app es queden al dispositiu on els ajustes. El mode de l'editor, l'interlineat, la numeració niuada, els colors de les notes i la configuració de les llistes segueixen el teu compte cap als altres dispositius."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Sí. Obre Configuració > ID & Sync i prem \"Posa la sincronització en pausa\". Aquell dispositiu deixa d'enviar res al servidor: ni notes, ni configuració, ni fitxers. Continues escrivint igual que abans, tot s'acumula en local, i tan bon punt reprens puja tot.",
         "La pausa és només d'aquell dispositiu. No viatja als altres i no s'aixeca mai sola, perquè un interruptor que manté les teves notes en aquest dispositiu no l'ha de desfer res que no siguis tu. Una cosa continua a propòsit: el petit senyal amb què un dispositiu retirat descobreix que ho ha estat. Així és com un [dispositiu perdut](/ca/help/lost-device) s'esborra igualment.",
-        "Un compte nou comença així quan «Sincronitza entre dispositius» es queda desactivat en registrar-te, que és el valor per defecte d'un compte creat només amb una frase. Mentre no activis la sincronització, les teves notes només existeixen en aquell dispositiu: si el perds o n'esborres les dades del navegador, ni la frase ni l'inici de sessió te les poden tornar, així que exporta una còpia de seguretat de tant en tant."
+        "Un compte nou comença així quan «Sincronitza entre dispositius» es queda desactivat en registrar-te, que és el valor per defecte d'un compte creat només amb una frase. Mentre no activis la sincronització, les teves notes només existeixen en aquell dispositiu: si el perds o n'esborres les dades del navegador, ni la frase ni l'inici de sessió te les poden tornar, així que exporta una còpia de seguretat de tant en tant. Les exportacions manuals a Configuració > Còpia de seguretat > Manuals funcionen en qualsevol moment mentre està en pausa, i les [còpies de seguretat automàtiques](/ca/help/automatic-backups) continuen funcionant sense connexió quan un dispositiu ha completat una primera sincronització; la [restauració de còpies](/ca/help/restore-backup) dins de l'app espera una descàrrega de sincronització a la sessió actual perquè no dupliqui notes sincronitzades (només una [caixa forta només local](/ca/help/local-only) restaura sense connexió de manera permanent)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "Què passa si esborro les dades del navegador o les galetes?",
       "a": [
         "L'app web guarda les teves notes a l'emmagatzematge del navegador, així que esborrar les dades de lloc de PrivacyNotes elimina la còpia local i et tanca la sessió. Tot el que ja s'havia sincronitzat és fora de perill: inicia la sessió amb la teva frase de recuperació i torna. El que encara no s'havia sincronitzat es perd, perquè nosaltres no en vam tenir mai cap còpia.",
-        "Per tant fes dues coses. Comprova que el peu de pàgina diu \"Sincronitzat\" abans d'esborrar res, i guarda la teva frase en paper o en un gestor de contrasenyes a part, perquè un navegador buidat no te la pot demanar amablement. [Les apps d'escriptori i mòbil](/ca/help/platforms) no s'hi veuen afectades gens: [tenen el seu propi emmagatzematge](/ca/help/data-on-disk), que una neteja del navegador no toca mai."
+        "Per tant fes dues coses. Comprova que [el peu diu «Sincronitzat»](/ca/help/sync-status) abans d'esborrar res, i guarda la teva frase en paper o en un gestor de contrasenyes a part, perquè un navegador buidat no te la pot demanar amablement. [Les apps d'escriptori i mòbil](/ca/help/platforms) no s'hi veuen afectades gens: [tenen el seu propi emmagatzematge](/ca/help/data-on-disk), que una neteja del navegador no toca mai."
+      ]
+    },
+    "sign-out": {
+      "q": "Què passa amb les meves notes quan tanco la sessió?",
+      "a": [
+        "Tot el que s'ha sincronitzat es queda al servidor i torna quan tornes a iniciar la sessió; només se'n va la còpia d'aquest dispositiu. Configuració > Compte > «Tanca la sessió» primer puja els canvis de notes que aquest dispositiu encara no ha enviat, i després elimina aquí les teves notes i fitxers. Tingues a mà [la teva frase de recuperació](/ca/help/lost-phrase) o el teu inici de sessió, perquè la necessites per tornar a entrar.",
+        "Les imatges i els fitxers que no han acabat de pujar-se no s'envien primer: la confirmació els anomena, i tancar la sessió els suprimeix, així que tria «Mantén la sessió iniciada» i deixa que acabin. Si la pujada de les teves notes no pot acabar, per exemple sense connexió, l'app pregunta «Alguns canvis encara no s'han pujat», i «Tanca la sessió igualment» perd aquests canvis. Una caixa forta que mai no s'ha sincronitzat pregunta «Vols suprimir-ho tot d'aquest dispositiu?», perquè el servidor no en té cap còpia: tria primer «Exporta una còpia de seguretat»."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Puc fer servir PrivacyNotes en un ordinador compartit o públic?",
       "a": [
         "Sí. Obre l'app web a https://use.privacynotes.app, inicia la sessió amb la teva frase de recuperació i desmarca **Confia en aquest dispositiu** abans de continuar. El navegador mantindrà llavors la sessió només en aquesta pestanya: en tancar la pestanya o la finestra se't tanca la sessió, i la propera visita et demanarà la frase completa de nou. No cal instal·lar res ni portar res en una memòria USB.",
-        "Les teves notes estan xifrades a l'ordinador, i la frase que les obre se'n va amb la pestanya. El bloqueig de l'app i el desbloqueig biomètric queden desactivats allà, perquè tots dos guarden al dispositiu una còpia protegida de la teva frase. La casella només apareix quan inicies la sessió amb [la teva frase de recuperació](/ca/help/lost-phrase): un inici de sessió amb Google, Apple o GitHub sempre confia en el dispositiu. Quan acabis, tanca la sessió, cosa que també esborra del navegador la còpia xifrada de les teves notes. Als teus dispositius, deixa la casella marcada per mantenir la sessió iniciada."
+        "Les teves notes estan xifrades a l'ordinador, i la frase que les obre se'n va amb la pestanya. El bloqueig de l'app i el desbloqueig biomètric queden desactivats allà, perquè tots dos guarden al dispositiu una còpia protegida de la teva frase. La casella només apareix quan inicies la sessió amb [la teva frase de recuperació](/ca/help/lost-phrase): un inici de sessió amb Google, Apple o GitHub sempre confia en el dispositiu. Quan acabis, [tanca la sessió](/ca/help/sign-out), cosa que també esborra del navegador la còpia xifrada de les teves notes. Als teus dispositius, deixa la casella marcada per mantenir la sessió iniciada."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Puc imprimir una nota o desar-la com a PDF?",
       "a": [
-        "Sí. Fes clic dret en una nota, o obre el seu menú de compartir, i tria \"Imprimeix / Desa com a PDF\". S'obre el diàleg d'impressió del sistema, així que pots enviar-la a una impressora o desar-ne un PDF des d'allà. La pàgina es compon neta sobre blanc i amb el format intacte, facis servir el tema que facis servir a l'app.",
-        "Es genera al teu dispositiu com qualsevol altra [exportació](/ca/help/export), per tant no es puja res per produir-la. Per a diverses notes alhora, selecciona-les i exporta com a HTML: obtens una pàgina imprimible per nota. [El \"PDF per al metge\" a Estadístiques](/ca/help/doctor-pdf) és un informe de benestar a part, fet expressament, i demana Pro."
+        "Sí. Fes clic dret en una nota i tria Exporta > «Imprimeix / Desa com a PDF», o tria **Imprimeix** al seu menú de compartir. S'obre el diàleg d'impressió del sistema, així que pots enviar-la a una impressora o desar-ne un PDF des d'allà. La pàgina s'imprimeix amb colors clars i el format intacte, facis servir el tema que facis servir a l'app: sobre blanc, o sobre una versió clara del color de fons de la nota quan en té.",
+        "Es genera al teu dispositiu com qualsevol altra [exportació](/ca/help/export), per tant no es puja res per produir-la. Per a diverses notes alhora, selecciona-les i exporta com a HTML: obtens una pàgina imprimible per nota. [El «PDF per al metge» a Estadístiques](/ca/help/doctor-pdf) és un informe de benestar a part, fet expressament, i demana Pro."
       ]
     },
     "note-history": {
       "q": "Puc recuperar una versió anterior d'una nota?",
       "a": [
-        "Sí, amb Pro. Obre el menú \"...\" de la nota i tria \"Historial\" per recórrer fins a 50 versions anteriors, comparar-ne una amb la nota actual i restaurar-la. En restaurar no perds res: el text actual es desa abans com a versió, així que pots anar endavant i enrere. Les versions estan xifrades al teu dispositiu com la nota mateixa.",
+        "Sí, amb Pro. Obre el menú \"...\" de la nota i tria \"Historial\" per recórrer fins a 50 versions anteriors, comparar-ne una amb la nota actual i restaurar-la. En restaurar no perds res: el text actual es desa abans com a versió, així que pots anar endavant i enrere. La versió d'un element de la Caixa forta marca els camps que han canviat des de l'anterior. La paperera al costat d'una versió la suprimeix, i \"Suprimeix-ho tot\" suprimeix tot l'historial d'aquest element. Les versions estan xifrades al teu dispositiu com la nota mateixa.",
         "Cada versió és la nota tal com era abans d'una edició: se'n desa una a la primera edició després d'una pausa de cinc minuts, una cada deu minuts mentre continues escrivint, i una abans d'una edició que elimina més de la meitat d'una nota de 200 caràcters o més, tret que l'última versió tingui menys de 30 segons. L'historial és l'única funció Pro que passa pel servidor, i per això [la demo en guarda una còpia local pròpia](/ca/help/try-before-signup). Tots els plans tenen a més la [paperera](/ca/help/trash-auto-delete), que guarda una nota esborrada 30 dies."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Fes clic en una cel·la que mostra un resultat i la fórmula torna, a punt per canviar-la. La teva nota desa la fórmula mateixa, mai el resultat, així que una exportació i qualsevol altra app de Markdown mostren `=SUM(B2:B10)` exactament com ho vas escriure."
       ]
     },
+    "canvas": {
+      "q": "Com faig un mapa mental, un diagrama de flux o una pissarra?",
+      "a": [
+        "Obre **Llenç** a la barra lateral i fes servir el seu botó Nou, o tria **Mapa mental**, **Lliure**, **Dibuix** o **Gargot** al menú Nou en qualsevol lloc de l'app. Un mapa mental s'ordena sol a mesura que hi afegeixes idees. Un tauler Lliure és una pissarra: posa targetes, notes adhesives, llistes de comprovació, imatges i notes incrustades on vulguis, i després connecta-les. **Dibuix** obre un esbós d'Excalidraw, i **Gargot** és per dibuixar a mà alçada amb la ploma. El Llenç és gratuït en tots els comptes.",
+        "El botó Nou del Llenç també parteix de disposicions ja fetes, com Diagrama de flux, Arbre de decisió, Organigrama, Cronologia i Panell d'inspiració. **Converteix en tauler** converteix un mapa mental en un tauler Lliure, i Desfés el torna enrere. Prem ? en un llenç per veure'n les dreceres. El menú de compartir exporta un llenç com a Imatge (.png), Vectorial (.svg) o JSON, i un mapa mental també com a Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Puc afegir traces GPS, rutes o fitxers GPX a una nota?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes dibuixa la ruta en un mapa allotjat per nosaltres (`maps.privacynotes.app`) i mostra només les estadístiques i els gràfics presents al teu fitxer:",
         "- Distància, temps en moviment i temps total, ritme o velocitat mitjans i màxims, i desnivell positiu i negatiu\n- Gràfics interactius on pots passar el punter o arrossegar per moure un punt en directe al llarg del recorregut: Elevació, Ritme / Velocitat, Freqüència cardíaca i Potència\n- Parcials per quilòmetre o per milla que ressalten cada tram al mapa quan hi fas clic\n- Cadència, temperatura ambient, calories i xips de punts de pas amb nom quan figuren al fitxer",
         "Canvia entre **Mètriques (km, m, °C)** i **Imperials (mi, ft, °F)** a Configuració > Calendari > Data i hora. Els traçats es desen dins de blocs de Markdown estàndard i es xifren al teu dispositiu amb la resta de la nota, i pots exportar qualsevol traçat de nou a un fitxer `.gpx` en qualsevol moment."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Com canvio la mida, alineo o poso un peu a una imatge d'una nota?",
+      "a": [
+        "Fes clic o toca la imatge per mostrar-ne la barra d'eines. Els botons de mida XS, S, M i L en fixen l'amplada, el camp del costat accepta qualsevol amplada del 10 al 100 per cent de la columna de text, i també pots arrossegar una cantonada. Els botons d'alineació posen la imatge a l'esquerra, al centre o a la dreta, i **Peu de foto** hi afegeix una línia de text a sota. El botó d'enllaç converteix la imatge en un enllaç, que s'obre amb Cmd+clic al Mac o Ctrl+clic a Windows i Linux.",
+        "La mateixa barra copia la imatge, l'obre a mida completa, la baixa o la suprimeix. **Text** llegeix les paraules de la imatge amb [Text de les imatges](/ca/help/ocr), que forma part de Pro, mentre que la resta de la barra és gratuïta. En un ordinador, fes clic dret a la imatge per a les mateixes accions i **Fes-la servir de portada**, que la converteix en la portada de la nota."
+      ]
+    },
+    "scan-documents": {
+      "q": "Puc escanejar documents amb retall automàtic?",
+      "a": [
+        "Sí. PrivacyNotes té un escàner de documents integrat que s'executa al teu dispositiu, i escanejar és gratuït. En una nota, obre el menú **Adjunta** (el clip) de la barra d'eines i tria **Escaneja / OCR**, o escriu `/scan`. A iPhone i iPad fa servir la càmera de documents d'Apple per retallar i aplanar la pàgina; a la resta de dispositius, PrivacyNotes detecta les vores de la pàgina a partir de la teva càmera o d'una foto, et deixa arrossegar una cantonada per ajustar el retall i l'aplana quan tries **Utilitza la pàgina**.",
+        "A la previsualització, activa **Neteja** per filtrar la il·luminació desigual i aclarir el paper fins al blanc, i després tria **Insereix com a imatge** (JPEG), **Insereix com a PDF** (un PDF d'una pàgina) o **Insereix com a text** (Pro, amb [Text de les imatges](/ca/help/ocr)). Amb Text de les imatges activat, **Afegeix també el text** insereix l'escaneig i les seves paraules alhora. Cada escaneig afegeix una pàgina; pots fixar **Escaneja / OCR** directament a la barra d'eines a Configuració > Barra de format."
+      ]
+    },
+    "ocr": {
+      "q": "PrivacyNotes pot llegir el text d'imatges, escaneigs o PDF (OCR)?",
+      "a": [
+        "Sí, amb el connector opcional **Text de les imatges** (Pro). Activa'l a Configuració > Baixades > Connectors: les apps d'iOS i macOS fan servir Apple Vision, integrat al teu dispositiu i sense baixades, i Windows, Linux, Android i l'app web baixen el model d'OCR fora de línia una sola vegada. Tot s'executa al teu dispositiu i funciona sense connexió, així que res no en surt ([com funcionen els connectors](/ca/help/no-ai)).",
+        "Per extreure el text, fes clic a **Text** en qualsevol imatge o PDF d'una nota i tria **Copia el text** o **Afegeix el text a la nota**, o tria **Insereix com a text** mentre [escaneges un document](/ca/help/scan-documents). En els PDF, PrivacyNotes llegeix primer el text incrustat i executa l'OCR a les pàgines escanejades, fins a 50 pàgines per execució. Primer veus i edites el text reconegut abans de triar **Copia** o **Afegeix el text a la nota**; el text imprès funciona millor. Per girar, combinar o comprimir un PDF, fes servir [Edita el PDF](/ca/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Puc combinar, dividir, girar o comprimir un PDF?",
+      "a": [
+        "Sí. Llegir PDF és gratuït en tots els comptes, i editar-los forma part de Pro. Fes clic a **Edita** en un PDF d'una nota, a **Edita el PDF** al visor de PDF, o fes clic dret a un PDF a Fitxers i tria **Edita el PDF**. A **Pàgines**, selecciona pàgines per girar, eliminar o extreure a un PDF nou, i **Afegeix un PDF** hi combina les pàgines d'un altre. **Comprimeix** redueix el fitxer a Estàndard, Petit o Diminut, i **A imatges** converteix les pàgines en imatges JPEG o PNG.",
+        "Per combinar diversos PDF en un sol pas, selecciona'n dos o més a Fitxers i tria **Combina PDF**. Si selecciones dues imatges o més, **Crea un PDF** les uneix en un sol PDF. Tot s'executa al teu dispositiu. Quan acabis, baixa el resultat, desa'l com a còpia nova o substitueix el PDF de la nota. Comprimir desa les pàgines com a imatges, així que el seu text ja no es pot seleccionar."
       ]
     },
     "statistics": {
@@ -1290,7 +1496,7 @@
       "q": "Puc crear el meu propi tema de colors?",
       "a": [
         "Sí, amb Pro. Obre Configuració > Aparença i tria **Tema nou**. Tria sis colors (Fons, Barra lateral, Vora, Text, Text atenuat i Accent) i l'app suggereix la resta, mentre l'app de darrere del panell mostra el teu tema a mesura que avances. Una comprovació de contrast assenyala qualsevol text difícil de llegir i ofereix **Corregeix-ho tot**. Desa s'activa quan passen totes les comprovacions.",
-        "El menú de cada targeta de tema té **Copia el codi**, que copia el tema com un codi de text curt que pots enviar a qualsevol persona, i **Enganxa un codi de tema** n'afegeix un que hagis rebut. [Tries un tema per al mode clar i un per al fosc](/ca/help/appearance), **Preferit** al menú d'una targeta posa fins a tres temes de cada mode al botó **Aparença** del peu de pàgina, i els temes que crees se sincronitzen a tots els teus dispositius. En trobaràs més a [la pàgina de temes](https://privacynotes.app/themes), on també pots enviar el teu. Escriu el nom d'un tema, com ara `frost`, a [Ninja](/ca/help/ninja) per canviar-hi, o `tema` per veure'ls tots. El tema Default és gratuït, i tots els altres temes necessiten Pro."
+        "El menú de cada targeta de tema té **Copia el codi**, un codi de text curt que pots enviar a qualsevol persona, i **Enganxa un codi de tema** n'afegeix un que hagis rebut. [Tries un tema per al mode clar i un per al fosc](/ca/help/appearance), l'estrella d'una targeta posa fins a tres temes de cada mode al botó **Aparença** del peu, i els temes que crees se sincronitzen a tots els teus dispositius. En trobaràs més a [la pàgina de temes](https://privacynotes.app/themes), on també pots enviar el teu. Escriu el nom d'un tema, com ara `frost`, a [Ninja](/ca/help/ninja) per canviar-hi, o `tema` per veure'ls tots. Default, Christmas Light, Christmas Dark i New Year's Eve són gratuïts, i tots els altres temes necessiten Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Puc triar quins botons apareixen a la barra de format?",
       "a": [
-        "Sí. Fes clic a l'engranatge del final de la barra de format, o obre Configuració > Barra de format. Cada botó té tres llocs possibles: **A la barra**, **Al menú +** o **Amagats**. Arrossega un botó per moure'l, o fes-hi clic per veure'n les opcions. Un botó amagat continua funcionant amb [la seva drecera de teclat](/ca/help/keyboard-shortcuts) i [el seu Markdown](/ca/help/markdown-syntax), així que amagar-ne un no et treu res.",
-        "Moure la barra a dalt o a baix és gratuït en tots els comptes. Organitzar-ne els botons forma part de Pro: en un compte gratuït, Configuració > Barra de format funciona com una vista prèvia que pots provar, i la disposició es desa quan tens Pro. La teva disposició segueix el teu compte a tots els dispositius, i **Restableix els valors per defecte** torna la barra estàndard. En una pantalla tàctil, la barra és una sola fila que es desplaça cap al costat, en tots els comptes, així que cap botó no queda amagat en una segona fila."
+        "Sí. Fes clic a l'engranatge del final de la barra d'eines, o obre Configuració > Barra de format, les pestanyes **Escriptura** i **Dibuix** de la qual organitzen la barra d'eines de les notes i la del dibuix. Un botó es queda **A la barra**, **Al menú +**, **Al menú d'adjuntar** (imatge, fitxer i enregistrament) o **Amagats**. Arrossega un botó per moure'l, o fes-hi clic per veure'n les opcions. Un botó amagat continua funcionant amb [la seva drecera de teclat](/ca/help/keyboard-shortcuts) [i el seu Markdown](/ca/help/markdown-syntax), així que amagar-ne un no et treu res.",
+        "Moure la barra a dalt o a baix és gratuït en tots els comptes. Organitzar-ne els botons forma part de Pro: en un compte gratuït, Configuració > Barra de format funciona com una vista prèvia que pots provar, i la disposició es desa quan tens Pro. La teva disposició segueix el teu compte a tots els dispositius, i **Restableix els valors per defecte** torna la barra estàndard. En una pantalla tàctil, la barra és una sola fila que es desplaça cap al costat, així que cap botó no queda amagat en una segona fila."
       ]
     },
     "ninja": {
       "q": "Què puc fer amb Ninja, el quadre de Cmd+K?",
       "a": [
         "Ninja obre qualsevol element, n'afegeix de nous i executa ordres, tot des d'un sol quadre. Prem Cmd+K en un Mac o Ctrl+K a Windows i Linux, K de Katana (Cmd+P o Ctrl+P també funciona), o fes clic a **Ninja** a la barra lateral o a la capçalera de la llista. Escriu una part d'un títol per trobar notes, tasques, esdeveniments, entrades de diari, elements de la Caixa forta, marcadors, contactes, fitxers, ajustos, etiquetes i carpetes. Sota els títols, **Al text** mostra la línia d'una nota que conté les teves paraules, o el nom de la seva ubicació.",
-        "El primer signe que escrius defineix el mode: `+` [afegeix un element amb paraules normals](/ca/help/ninja-quick-add), `>` executa una ordre, `#` llista les teves etiquetes i `/` les teves carpetes, i `>>` després d'un text [l'afegeix a una llista que ja tens](/ca/help/ninja-add-to-list). Prem Tab sobre una fila per veure el menú d'aquell element, Option+Retorn o Alt+Retorn per obrir-lo en una pestanya, i Q a qualsevol lloc per obrir el quadre amb `+` ja escrit. [La coincidència es fa al teu dispositiu](/ca/help/search-local), i Ninja és gratuït."
+        "El primer signe que escrius defineix el mode: `+` [afegeix un element amb paraules normals](/ca/help/ninja-quick-add), `>` executa una ordre, `#` llista les teves etiquetes i `/` les teves carpetes, i `>>` després d'un text [l'afegeix a una llista que ja tens](/ca/help/ninja-add-to-list). Prem Tab sobre una fila per veure el menú d'aquell element, Opció+Retorn o Alt+Retorn per [obrir-lo en una pestanya](/ca/help/tabs), i Q a qualsevol lloc per obrir el quadre amb `+` ja escrit. [La coincidència es fa al teu dispositiu](/ca/help/search-local), i Ninja és gratuït."
       ]
     },
     "ninja-quick-add": {
@@ -1326,8 +1532,8 @@
     "ninja-dates": {
       "q": "Quines dates i hores puc escriure a Ninja?",
       "a": [
-        "Ninja llegeix les dates tal com les diries a una persona. Escriu només una data, com ara `demà` o `31 oct`, i la primera fila obre el calendari en aquell dia. Després de `+`, les mateixes paraules programen un element nou, i abans de `>>` [defineixen un recordatori o una repetició en línia en una tasca](/ca/help/ninja-add-to-list) (a les 9:00 si no indiques cap hora):",
-        "- Dies: `aquesta nit`, `aquest dissabte`, `passat demà`, `en 3 dies`, `31 oct`, `2026-12-24`\n- Hores i durades: `migdia`, `15:00`, `9-17`, `15:00 durant 30 minuts`, `durant 3 dies`\n- Intervals: `de divendres a diumenge`, `20-25 oct`\n- Repeticions: `cada dia feiner`, `cada dos divendres`, `últim divendres de cada mes`, `cada divendres fins al 20 de desembre`, `cada dilluns, 10 vegades`\n- Avisos d'esdeveniment: `1 h abans`, `avís 1 dia i 1 hora abans`",
+        "Ninja llegeix les dates tal com les diries a una persona. Escriu només una data, com ara `demà` o `31 oct`, i la primera fila obre el calendari en aquell dia. Després de `+`, les mateixes paraules programen un element nou, i abans de `>>` [defineixen una data o una repetició en una tasca](/ca/help/ninja-add-to-list):",
+        "- Dies: `aquesta nit`, `aquest dissabte`, `passat demà`, `en 3 dies`, `31 oct`, `2026-12-24`\n- Hores i durades: `migdia`, `15:00`, `9-17`, `15:00 durant 30 minuts`, `durant 3 dies`\n- Intervals: `de divendres a diumenge`, `20-25 oct`\n- Repeticions: `cada dia feiner`, `cada dos divendres`, `últim divendres de cada mes`, `cada divendres fins al 20 de desembre`, `cada dilluns 10 vegades`\n- Avisos d'esdeveniment: `1 h abans`, `avís 1 dia i 1 hora abans`",
         "Una data en xifres segueix el **Format de data** de Configuració > Calendari > Data i hora, de manera que `24/12` es llegeix amb el mes primer o el dia primer segons el que hagis triat. Un any continua sent un any: `31 oct 2027` no són mai les 20:27. Les paraules de les dates segueixen la llengua de l'app, i la paraula `afegeix` funciona com `+` en català i en anglès (`add`). Prefereixes les dreceres amb símbols d'una altra app? Consulta la [sintaxi d'afegit ràpid compatible](/ca/help/ninja-short-syntax). [Ninja és gratuït](/ca/help/ninja), i [els recordatoris sonen amb Pro](/ca/help/reminders)."
       ]
     },
@@ -1339,21 +1545,28 @@
         "Aquesta línia crea un element per avui de 13:00 a 14:00, amb l'etiqueta `#amics` i prioritat Alta (`P1`) - i Ninja et xiuxiueja `No calen símbols: 13:00 durant 60m prioritat alta` just a sota. Fes clic al suggeriment per passar a paraules normals, o fes clic en qualsevol xip per mantenir aquella paraula al títol.",
         "**Sintaxi compatible per app:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (data), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (durada), `+Carpeta`, `#etiqueta`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` o `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Carpeta`, `#etiqueta`, dates naturals\n- **Things 3:** `#etiqueta`, `tod` / `tom`, `this evening`, dates i hores naturals\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#etiqueta`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#etiqueta`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#etiqueta`\n- **Vikunja:** `+Carpeta`, dates i hores naturals\n- **Obsidian Tasks:** `#etiqueta`, prioritat (`🔺` / `⏫` Alta, `🔼` Mitjana, `🔽` Baixa), dates (`📅` / `🛫` / `⏳ 2026-12-12`), repeticions (`🔁 every week`)\n- **todo.txt:** `(A)` / `(B)` / `(C)` al principi, `+Carpeta`, `due:2026-12-12`, `t:2026-12-12`",
-        "Els correus electrònics (`max@example.com`), els codis en majúscules (`Fix P1`), els tipus de fitxer (`mp3`) i la puntuació (`Fet!`) es queden intactes al títol. Tot s'executa localment al teu dispositiu. [Ninja](/ca/help/ninja) i les prioritats són gratuïts, i [els recordatoris de tasques](/ca/help/reminders) formen part de Pro."
+        "Els correus electrònics (`max@example.com`), els codis en majúscules (`Fix P1`), els tipus de fitxer (`mp3`) i la puntuació (`Fet!`) es queden intactes al títol. Tot s'executa localment al teu dispositiu. [Ninja](/ca/help/ninja), les prioritats i les dates són gratuïts; [les hores d'avís](/ca/help/reminders) necessiten Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Com afegeixo tasques a una llista sense obrir-la?",
       "a": [
-        "A Ninja, escriu les tasques, després `>>` i el nom de la llista, i prem Retorn: `llet, ous >> quev` afegeix dues tasques a la teva llista de Queviures sense sortir de la nota. N'hi ha prou amb unes quantes lletres del nom, i un nom nou crea aquesta llista per tu. Dins d'una llista de tasques, [les dates, les hores, les repeticions](/ca/help/ninja-dates) i les prioritats (com `Truca al dentista demà 9:00 p1 >> Encàrrecs`) es previsualitzen i es desen com a xips en línia de recordatori i de prioritat (a les 9:00 si no indiques cap hora). En una nota o en una entrada de diari, el text hi entra com a paràgraf.",
-        "Les comes separen les tasques, i les cometes conserven una coma, així que `\"mitjons, gruixuts\", carregador` en fa dues. Un avís confirma què s'ha afegit, i quan aquella llista és oberta, un Desfés ho retira. Ninja no escriu mai dins [un element darrere del teu PIN](/ca/help/locked-vs-protected), un element de només lectura ni un tauler Kanban. [Tasques](/ca/help/tasks), les prioritats i Ninja són gratuïts; [els recordatoris de tasques](/ca/help/reminders) requereixen Pro."
+        "A Ninja, escriu les tasques, després `>>` i el nom de la llista, i prem Retorn: `llet, ous >> quev` afegeix dues tasques a la teva llista de Queviures sense sortir de la nota. N'hi ha prou amb unes quantes lletres del nom, i un nom nou crea aquesta llista per tu. Dins d'una llista de tasques, [les dates, les repeticions](/ca/help/ninja-dates) i les prioritats (com `Truca al dentista demà p1 >> Encàrrecs`) es previsualitzen i es desen com a xips de data i de prioritat a la tasca. En una nota o en una entrada de diari, el text hi entra com a paràgraf.",
+        "Les comes separen les tasques, i les cometes conserven una coma, així que `\"mitjons, gruixuts\", carregador` en fa dues. Un avís confirma què s'ha afegit, i quan aquella llista és oberta, un Desfés ho retira. Ninja no escriu mai dins [un element darrere del teu PIN](/ca/help/locked-vs-protected), un element de només lectura ni un tauler Kanban. [Les tasques](/ca/help/tasks), les prioritats, [les dates i les repeticions](/ca/help/task-due-dates) i Ninja són gratuïts; una hora com `9:00` [sona com a recordatori](/ca/help/reminders) amb Pro i es queda com a text pla sense."
       ]
     },
     "window-zoom": {
-      "q": "Puc fer més gran o més petita tota l'app d'escriptori?",
+      "q": "Puc fer més gran o més petita tota l'app?",
       "a": [
-        "Sí, a les apps d'escriptori per a Mac, Windows i Linux. Prem Cmd i la tecla més en un Mac, o Ctrl i la tecla més a Windows i Linux, per fer més gran tota la finestra. La tecla menys la fa més petita, i 0 la torna a la mida normal. El mateix control és **Mida de l'app** a Configuració > Aparença, amb passos del 80% al 200%.",
-        "La mida de l'app escala tot alhora: la barra lateral, la llista, els menús i el teu text. [Per canviar només la teva escriptura](/ca/help/appearance), fes servir **Mida del text** a Configuració > Editor. La mida de l'app s'aplica al dispositiu on l'ajustes. En un navegador, el zoom del mateix navegador fa la mateixa feina."
+        "Sí, a les apps d'escriptori per a Mac, Windows i Linux i a les apps d'iOS i Android. Obre Configuració > Aparença i tria un pas a **Mida de l'app**: del 80% al 200% en un ordinador, i del 100% al 150% en un telèfon o tauleta. En un ordinador les tecles també funcionen: Cmd i la tecla més en un Mac, o Ctrl i la tecla més a Windows i Linux, la fan més gran, la tecla menys la fa més petita, i 0 la torna a la mida normal.",
+        "La mida de l'app escala tot alhora: la barra lateral, la llista, els menús i el teu text. [Per canviar només el que escrius](/ca/help/appearance), fes servir **Mida del text** a Configuració > Editor. La mida de l'app s'aplica al dispositiu on l'ajustes. En un navegador, el zoom del mateix navegador fa la mateixa feina."
+      ]
+    },
+    "app-icon": {
+      "q": "Puc canviar la icona de l'app per una de més discreta?",
+      "a": [
+        "Sí, a les apps per a Mac, Windows, Linux, iPhone, iPad i Android. Obre Configuració > Sistema > Icona de l'app i tria'n una: al costat dels estils de PrivacyNotes, **Discrets i neutres** inclou Pàgina simple, Plec mínim, Diari, Temps, Utilitats i Càmera, que semblen una app corrent. Les apps d'escriptori hi afegeixen també icones de temes. La icona s'aplica al dispositiu on la tries, i és gratuïta.",
+        "En un ordinador el nom continua sent PrivacyNotes a la cerca i en passar el punter per sobre. A Android, Diari, Temps, Utilitats i Càmera també canvien el nom sota la icona, mentre que les notificacions i la configuració del sistema continuen dient PrivacyNotes. Un iPhone o un iPad conserva el nom sota la icona i et demana que confirmis cada canvi, així que mou l'app al Dock per mostrar-la sense nom. Per mantenir també privades les notes a la pantalla, [bloqueja l'app](/ca/help/app-lock) i [amaga-la de les captures de pantalla](/ca/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Puc canviar com es mostren les dates?",
       "a": [
         "Sí, a Configuració > Calendari > Data i hora. **Format de data** ofereix Automàtic, Primer el dia, Primer el mes i Primer l'any (ISO), i **Format d'hora** ofereix Automàtic, 24 hores i 12 hores. Automàtic segueix la llengua de l'app i la regió de cada dispositiu, i la teva tria s'aplica a tots els teus dispositius.",
-        "[Les entrades de diari prenen el títol de la data](/ca/help/journal), i **Títols del diari**, al mateix lloc, ofereix formats ja fets en el teu format de data, o **Patró personalitzat** per crear el teu amb tokens com `YYYY`, `MMMM` i `ddd`, i les paraules entre claudàtors es queden tal com les escrius. Un patró nou només s'aplica a les entrades noves. Per posar la data d'avui en qualsevol nota, prem Cmd+; en un Mac o Ctrl+; a Windows i Linux, i afegeix Maj per incloure-hi també l'hora. Tot és gratuït."
+        "[Les entrades de diari prenen el títol de la data](/ca/help/journal), i **Títols del diari**, al mateix lloc, ofereix formats ja fets en el teu format de data, o **Patró personalitzat** per crear el teu amb tokens com `YYYY`, `MMMM` i `ddd`, i les paraules entre claudàtors es queden tal com les escrius. A **Utilitza per a**, activa-ho també per a notes, llistes de tasques, dibuixos, gargots o llenços: llavors comencen amb la data i l'hora com a títol. Un canvi només s'aplica als elements nous. Per posar la data d'avui en qualsevol nota, prem Cmd+; en un Mac o Ctrl+; a Windows i Linux, i afegeix Maj per incloure-hi també l'hora. Tot és gratuït."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Per reordenar a mà, arrossega la nansa del final d'un element. Els elements niats es mouen amb ell, i Esc cancel·la l'arrossegament. La nansa apareix quan hi passes el punter en un ordinador i es queda lleugerament visible en una pantalla tàctil. Per defecte, un element marcat baixa a sota dels no marcats de la seva llista; canvia-ho a **Deixa-ho al lloc** o **Agrupats** (en una sola secció plegable de Completades al final de la nota) a **En marcar**, dins de Configuració > Tasques. Tot és gratuït."
       ]
     },
+    "kanban": {
+      "q": "Com faig un tauler Kanban?",
+      "a": [
+        "Tria Kanban al menú Nou per a un tauler propi, o escriu `/kanban` en qualsevol nota per afegir-n'hi un. Un tauler comença amb les columnes Per fer, En curs i Fet, i cada targeta és una línia de tasca, així que també surt a [Tasques](/ca/help/tasks). Arrossega una targeta per la nansa a una altra columna, o toca la nansa i tria una columna a Mou a. Fes clic al nom d'una columna per canviar-li el nom.",
+        "El menú «...» del tauler canvia entre 3 columnes i 4 columnes i activa Caselles; amb Mou les marcades a Fet activat, una targeta que marques passa a la columna Fet. El menú «...» de cada columna en defineix el Color i la icona, la mou a l'esquerra o a la dreta, o la suprimeix, i les seves targetes passen a la columna del costat. Elimina el tauler el torna a convertir en línies planes sense perdre cap targeta. Els taulers de 3 o 4 columnes són gratuïts; Afegeix una columna, fins a 6 columnes, forma part de Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Com cerco una paraula dins d'una sola nota?",
       "a": [
         "Prem Cmd+F en un Mac o Ctrl+F a Windows i Linux en una nota oberta, o fes clic a la lupa de la cantonada superior d'una nota llarga. Escriu la paraula i prem Retorn per a la coincidència següent i Maj+Retorn per a l'anterior, mentre la barra compta les coincidències. Prem les mateixes tecles una altra vegada, o fes clic a la X, per tancar-la. La cerca també funciona a les notes només de lectura.",
-        "Amb Pro també pots substituir: prem Option+Cmd+F en un Mac o Ctrl+H a Windows i Linux, o tria **Cerca i substitueix** al menú \"...\" de la nota. Substitueix una coincidència o **Totes** alhora, amb **Distingeix majúscules i minúscules** quan ho necessitis. Les dues barres també funcionen a **Mostra el markdown**, on arriben al text en brut, com el llenguatge d'un bloc de codi. Per cercar a totes les teves notes, fes servir la cerca de la llista, que s'activa amb la tecla /. [Totes les cerques es fan al teu dispositiu](/ca/help/search-local)."
+        "Amb Pro també pots substituir: prem Opció+Cmd+F en un Mac o Ctrl+H a Windows i Linux, o tria **Cerca i substitueix** al menú «...» de la nota. Substitueix una coincidència o **Totes** alhora, amb **Distingeix majúscules i minúscules** quan ho necessitis. Les dues barres també funcionen a **Mostra el markdown**, on arriben al text en brut, com el llenguatge d'un bloc de codi. Per cercar a totes les teves notes, fes servir [la cerca de la llista](/ca/help/search-notes), que s'activa amb la tecla /. [Totes les cerques es fan al teu dispositiu](/ca/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Per què el text que copio mostra ** o - [ ] en altres apps?",
+      "a": [
+        "Les notes s'escriuen en Markdown, així que les apps que només accepten text pla reben el Markdown que hi ha darrere del que has copiat: asteriscs al voltant de les paraules en negreta i `- [ ]` abans d'una casella. Les apps que llegeixen el format, com les apps de correu i els processadors de text, continuen rebent el format. Per copiar només les paraules, obre Configuració > Editor > Comportament i defineix **Text copiat** a **Text pla**, o fes clic dret a una selecció i tria **Copia com a text pla** per a una sola còpia.",
+        "Enganxar té el seu propi interruptor. **Text enganxat** a la mateixa pestanya decideix què conserva un enganxament d'una altra app: **Amb format** en conserva el format, i **Text pla** l'enganxa com a línies de text pla. A Windows i Linux, Ctrl+Maj+V enganxa text pla una sola vegada. Les dues opcions són gratuïtes i s'apliquen al dispositiu on les defineixes."
+      ]
+    },
+    "spell-check": {
+      "q": "Com desactivo el corrector ortogràfic, o en canvio la llengua?",
+      "a": [
+        "El corrector ortogràfic ve del teu dispositiu: el teu navegador o sistema operatiu dibuixa els subratllats vermells i en tria la llengua. Per desactivar-los, obre Configuració > Llengua i desactiva **Corrector del dispositiu**. Per desactivar-los només en una nota, desactiva **Corrector ortogràfic** al menú «...» d'aquella nota. Totes dues opcions són gratuïtes i es queden al dispositiu on les defineixes.",
+        "Per corregir una altra llengua, afegeix-la o tria-la a la configuració d'ortografia o de teclat del teu navegador o sistema, perquè és allà on viu el diccionari. La llengua que tries per a l'app a Configuració > Llengua canvia els seus menús, no els subratllats. Si el teu dispositiu continua corregint una llengua en què no escrius, desactivar el corrector és la solució més ràpida."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Hi ha un calendari, i què s'hi mostra?",
       "a": [
-        "Sí. Calendari, a la barra lateral, mostra en un sol lloc tots els elements amb data: esdeveniments, [entrades de diari](/ca/help/journal), notes i llistes de tasques amb data, i [els aniversaris i altres dates dels teus contactes](/ca/help/contacts). La llista del costat és l'agenda dels propers dies, i la vista gran canvia entre Dia, Setmana i Mes. Fes clic en un dia buit, o arrossega sobre hores buides, per afegir un esdeveniment directament al calendari; fes clic en qualsevol esdeveniment per editar-lo allà mateix, fes servir la icona de Ninja per a l'afegit ràpid amb text o arrossega un element a un altre dia.",
-        "Un esdeveniment és un tipus d'element propi: una nota amb un dia, un dia final, una hora i una repetició. Escriu una línia sencera a [Ninja](/ca/help/ninja-quick-add) després de `+`, per exemple `+Dentista divendres 15:00 1 h abans`, i Ninja en llegeix el dia, l'hora i [l'avís per tu](/ca/help/reminders). Escriu només un dia, com ara `31 oct`, per obrir-hi el calendari. Una nota o una llista de tasques també pot tenir un dia, una hora i un dia final, des de la fila Programació del seu menú \"...\". El calendari és gratuït."
+        "Sí. Calendari, a la barra lateral, mostra en un sol lloc tots els elements amb data: esdeveniments, [entrades de diari](/ca/help/journal), notes amb data, llistes de tasques i [tasques soltes](/ca/help/task-due-dates), i [els aniversaris i altres dates dels teus contactes](/ca/help/contacts). La llista del costat és l'agenda dels propers dies, i la vista gran canvia entre Dia, Setmana i Mes. Fes clic en un dia buit, o arrossega sobre hores buides, per afegir un esdeveniment; fes clic en qualsevol esdeveniment per editar-lo allà mateix, fes servir la icona de Ninja per a l'afegit ràpid amb text o arrossega un element a un altre dia.",
+        "Un esdeveniment és un tipus d'element propi: una nota amb un dia, un dia final, una hora i una repetició. Escriu una línia sencera a [Ninja](/ca/help/ninja-quick-add) després de `+`, per exemple `+Dentista divendres 15:00 1 h abans`, i Ninja en llegeix el dia, l'hora i [l'avís per tu](/ca/help/reminders). Escriu només un dia, com ara `31 oct`, per obrir-hi el calendari. Les notes i les llistes de tasques tenen un dia, una hora i un dia final a la fila Data i recordatoris del seu menú «...» (Data de l'entrada en un diari). El calendari és gratuït."
       ]
     },
     "reminders": {
       "q": "Els recordatoris del calendari funcionen quan l'app està tancada?",
       "a": [
         "En un telèfon, sí: fins a 64 avisos, fins a 400 dies vista, es lliuren al mateix telèfon, de manera que sonen encara que PrivacyNotes estigui tancat; obrir i desbloquejar l'app en lliura més. A l'app d'escriptori, un recordatori sona mentre l'app s'executa, i en un navegador, mentre PrivacyNotes està obert en una pestanya. Cada dispositiu planifica els seus recordatoris a partir dels elements que conté, de manera que cap recordatori no ve del servidor, i el títol, l'hora i el dia d'un element només se sincronitzen dins de l'element xifrat.",
-        "Afegeix un avís des de la fila Avís de la vista Programació d'un element, fins a cinc per element, i defineix els valors per defecte a Configuració > Calendari. «Mostra els títols als recordatoris» també hi és, amb xips per tipus perquè puguis triar quins avisos mostren el nom a la pantalla de bloqueig (els elements de la Caixa forta i els medicaments es mantenen ocults per defecte). [Els elements protegits amb PIN i les seccions bloquejades](/ca/help/locked-vs-protected) sempre sonen com a «Recordatori» i l'hora. Les notificacions del telèfon queden fora del bloqueig de l'app, així que desactiva «Mostra els títols als recordatoris» si vols que els avisos quedin ocults quan tens el bloqueig de l'app activat. Els recordatoris formen part de Pro; [el calendari en si és gratuït](/ca/help/calendar)."
+        "Afegeix un avís des de la fila Avís de la vista Data i recordatoris d'un element, fins a cinc per element, i defineix els valors per defecte a Configuració > Calendari. «Mostra els títols als recordatoris» també hi és, amb xips per tipus perquè puguis triar quins avisos mostren el nom a [la pantalla de bloqueig](/ca/help/notification-privacy); [els elements protegits amb PIN i les seccions bloquejades](/ca/help/locked-vs-protected) sempre sonen com a «Recordatori» i l'hora. Les notificacions del telèfon queden fora del bloqueig de l'app, així que desactiva els títols si vols que els avisos quedin ocults quan tens el bloqueig de l'app activat. Si un queda en silenci, mira [per què un recordatori no sona](/ca/help/reminder-not-ringing). Els recordatoris formen part de Pro; [el calendari en si és gratuït](/ca/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Per què no ha sonat el meu recordatori?",
+      "a": [
+        "Primer comprova que l'element té un avís: una data sola es queda en silenci, i una tasca marcada també. [Els avisos sonen amb Pro](/ca/help/reminders), mentre que un compte gratuït conserva totes les dates i continua rebent [el recordatori del registre diari](/ca/help/daily-check-in). Després obre Configuració > Calendari > General > Recordatoris en aquest dispositiu, que diu quan sona aquest dispositiu: un telèfon també amb PrivacyNotes tancat, l'app d'escriptori mentre s'executa, i un navegador mentre PrivacyNotes està obert en una pestanya.",
+        "Si aquesta fila mostra «Permet les notificacions», fes-hi clic. Si diu que les notificacions estan bloquejades, permet-les per a PrivacyNotes a la configuració del navegador o del dispositiu; en un telèfon, «Obre la configuració» t'hi porta. Cada dispositiu planifica els avisos a partir dels elements que conté, així que un avís afegit en un altre dispositiu sona en un telèfon quan PrivacyNotes s'hi ha obert i sincronitzat. Després d'un viatge, mira [els fusos horaris](/ca/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Les notificacions dels recordatoris són privades?",
+      "a": [
+        "PrivacyNotes no envia mai recordatoris mitjançant un servidor de notificacions push. Cada avís es planifica localment al teu dispositiu a partir dels elements que conté, i en un telèfon es lliura directament al planificador local del sistema operatiu perquè [els avisos puguin sonar amb l'app tancada](/ca/help/reminders). Per defecte, les notes, els esdeveniments, les tasques i els aniversaris mostren els seus títols a la notificació, mentre que els elements de la Caixa forta i els medicaments queden ocults com a recordatori genèric.",
+        "Com que les notificacions del telèfon són fora del bloqueig de l'app i poden aparèixer a la pantalla de bloqueig, pots restringir-les a Configuració > Calendari > Mostra els títols als recordatoris: desactiva l'interruptor del tot o activa i desactiva categories concretes. [Els elements protegits amb PIN i les seccions bloquejades](/ca/help/locked-vs-protected) sonen sempre com a «Recordatori» amb l'hora, tant se val aquesta opció. A l'escriptori i en un navegador, els avisos que salten mentre l'app està bloquejada també mostren només una etiqueta genèrica i l'hora.",
+        "El servidor no veu mai els títols dels teus recordatoris, les hores dels avisos ni quan salta una notificació, tant si els títols es mostren com si estan ocults. Tot el que té a veure amb un recordatori es queda dins de l'element xifrat al teu dispositiu, i canviar l'opció de privadesa dels títols només controla què mostra el planificador local de notificacions del teu propi dispositiu."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Puc subscriure'm a un calendari de Google, iCloud o Nextcloud?",
       "a": [
-        "Sí. Fes clic al globus de la part superior del [calendari](/ca/help/calendar), enganxa l'adreça del calendari i fes clic a Subscriu-t'hi. L'app del teu calendari et dona l'adreça: a Google Calendar és «Adreça secreta en format iCal», a iCloud comparteixes el calendari com a Calendari públic, i a Nextcloud copies l'enllaç de subscripció.",
-        "Els esdeveniments es mostren al teu calendari amb un globus. Cada dispositiu comprova si hi ha canvis quan s'obre l'app, i després cada hora mentre és oberta. Una reunió moguda o cancel·lada també s'actualitza aquí. Els esdeveniments subscrits són de només lectura i no tenen recordatoris. Per canviar-ne un, canvia'l al calendari d'on ve. No es desen com a notes, així que no ocupen emmagatzematge i no apareixen a la cerca ni a les còpies de seguretat. Si vols còpies que puguis editar, usa Importa.",
+        "Sí. Obre Configuració > Calendari > General > Calendaris subscrits, enganxa l'adreça del calendari i fes clic a Subscriu-t'hi. L'app del teu calendari et dona l'adreça: a Google Calendar és «Adreça secreta en format iCal», a iCloud comparteixes el calendari com a Calendari públic, i a Nextcloud copies l'enllaç de subscripció. Els esdeveniments es mostren al teu [calendari](/ca/help/calendar), de només lectura i sense recordatoris, i cada dispositiu comprova si hi ha canvis quan s'obre l'app, i després cada hora mentre és oberta.",
+        "Per amagar-ne un una estona, desactiva el seu interruptor (Posa en pausa el calendari), allà o sota el globus Calendaris de la part superior del calendari. Per deixar-lo, fes clic a la paperera del costat i confirma; els seus esdeveniments surten de tots els teus dispositius. Els esdeveniments subscrits no es desen com a notes, així que no ocupen emmagatzematge i no apareixen a la cerca ni a les còpies de seguretat; per a còpies que puguis editar, fes servir Configuració > Transferència > Importa > Webcal. Pots subscriure't a fins a 20 calendaris, gratis. La teva adreça es desa a la teva configuració xifrada, i a l'app web el nostre servidor baixa el calendari per tu i no en conserva res.",
         "Per aturar una subscripció, fes clic a Elimina a la mateixa finestra. Els seus esdeveniments desapareixen de tots els teus dispositius. Pots subscriure't a fins a 20 calendaris, i és gratuït. L'adreça del teu calendari es guarda a la configuració xifrada. A l'app web, el nostre servidor baixa el calendari per tu i no en conserva res."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Obre Configuració > Seguiments > General. Els seguiments integrats són en tres grups, Ànim i ment, Cos i salut i Estil de vida, i un toc n'activa o desactiva un. **Tria els seguiments**, [a les opcions del registre diari](/ca/help/daily-check-in), obre els mateixos interruptors. Un seguiment activat apareix a cada entrada del diari i és un pas del registre diari.",
         "Desactivar un seguiment l'amaga de les entrades noves; els valors que ja has registrat es queden als seus dies. Tots els seguiments integrats són gratuïts. Pro hi afegeix els seguiments que defineixes tu, mira [seguiments personalitzats](/ca/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Puc sincronitzar Apple Health o Health Connect amb el meu diari?",
+      "a": [
+        "Sí. A iPhone i Android, PrivacyNotes pot llegir mètriques diàries d'Apple Health o Health Connect i omplir per tu els teus seguiments integrats del diari, gratis en tots els plans. Obre Configuració > Seguiments > General al telèfon, activa «Sincronitza les dades de salut automàticament» i tria les mètriques que vols: passos, son, freqüència cardíaca en repòs, VFC, pressió arterial, oxigen en sang, freqüència respiratòria, glucosa en sang, pes, greix corporal, aigua, cafeïna, atenció plena i activitat. També pots importar fins a 3 anys de dies passats des de la mateixa secció.",
+        "L'accés és opcional, de només lectura i no se't demana mai en iniciar l'app. Les lectures es recullen directament al telèfon, sense cap núvol de salut de tercers, es xifren al teu dispositiu dins de les entrades del diari i se sincronitzen amb els teus altres dispositius com les teves notes. PrivacyNotes no escriu mai a Apple Health ni a Health Connect, i els valors que introdueixes o esborres a mà no se sobreescriuen mai. Consulta [qui pot llegir les dades dels seguiments](/ca/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Puc fer el seguiment d'alguna cosa que l'app no té integrada?",
       "a": [
-        "Sí. Amb Pro pots crear fins a 20 seguiments personalitzats a Configuració > Seguiments > Personalitzats. Dona a cadascun un nom de fins a 24 caràcters, una icona, un color i un tipus: una escala del 0 al 10, una escala del 0 al 5, una puntuació del 0 al 100, un número, o sí o no. Una previsualització mostra el seguiment abans que toquis **Crea**.",
+        "Sí. Amb Pro pots crear fins a 20 seguiments personalitzats a Configuració > Seguiments > Personalitzats. Dona a cadascun un nom de fins a 24 caràcters, una icona, un color i un tipus: una escala del 0 al 10, una escala del 0 al 5, una puntuació del 0 al 100, un número, dos números, un comptador, una durada, o sí o no. Una durada són hores i minuts, com el seguiment de Son, per a coses com la lectura o la pràctica. Una previsualització mostra el seguiment abans que toquis **Crea**.",
         "Un seguiment de número pot activar **Recorda l'última entrada**, que fa començar cada dia des del valor anterior: va bé per a alguna cosa que canvia poc, com el teu pes. Pots posar un seguiment personalitzat en pausa i reprendre'l més tard, i l'historial es conserva. Els seguiments personalitzats apareixen [al registre diari](/ca/help/daily-check-in), a les estadístiques i [a les exportacions de seguiments](/ca/help/tracker-json-csv) igual que els integrats."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Qui pot llegir les meves dades de seguiments i de medicaments?",
       "a": [
-        "Els valors dels teus seguiments viuen dins de les entrades del diari, que estan xifrades al teu dispositiu i continuen xifrades quan se sincronitzen. La llista de medicaments i els seguiments personalitzats viuen a la teva configuració. Se sincronitzen xifrats com les teves notes, i la còpia que en guarda aquest dispositiu està segellada amb una clau derivada de la teva frase, com les teves notes. Les estadístiques, [el PDF per al metge](/ca/help/doctor-pdf), [la indicació per a la IA](/ca/help/ai-prompt) i les dues baixades es calculen al teu dispositiu.",
+        "Els valors dels teus seguiments viuen dins de les entrades del diari, que estan xifrades al teu dispositiu i continuen xifrades quan se sincronitzen. Si actives la [sincronització amb Apple Health o Health Connect](/ca/help/health-sync) al telèfon, les lectures es recullen només en lectura al teu dispositiu, sense cap núvol de salut de tercers, i es desen dins d'aquestes mateixes entrades xifrades. La llista de medicaments i els seguiments personalitzats viuen a la teva configuració. Se sincronitzen xifrats com les teves notes, i la còpia que en guarda aquest dispositiu està segellada amb una clau derivada de la teva frase, com les teves notes. Les estadístiques, [el PDF per al metge](/ca/help/doctor-pdf), [la indicació per a la IA](/ca/help/ai-prompt) i les dues baixades es calculen al teu dispositiu.",
         "[Amb autocustòdia](/ca/help/threat-model-levels), el servidor no té res que els pugui obrir. Si t'has registrat amb Google, Apple o GitHub i has triat «Mantén-ho simple i còmode», la teva frase es desa al nostre servidor sota una clau nostra; Configuració > Compte > Custòdia de la clau mostra el teu mode i et deixa canviar-lo. Més a [què pot veure PrivacyNotes](/ca/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Tot el que has fet: notes, entrades de diari amb tots els valors que hi has registrat, tasques, esdeveniments, elements de la caixa forta, marcadors, contactes, dibuixos, imatges, àudio i fitxers, també els de la paperera. També conté el que has configurat a mà: carpetes i els seus colors, etiquetes fixades, temes personalitzats, els teus medicaments, seguiments personalitzats, factors i preguntes d'hàbits, els seguiments que has activat i les seves unitats, calendaris subscrits i la disposició de l'Inici.",
         "Deixa fora el PIN del bloqueig de l'app, l'historial de notes, la llista dels teus dispositius i l'aparença de l'app, com el tema i la mida del text. Una [restauració](/ca/help/restore-backup) afegeix el que falta al teu compte i conserva les teves edicions posteriors. Una nota que hagis enviat a la paperera o suprimit després de la còpia torna. Per conservar els teus seguiments en un fitxer que puguis obrir, fes servir **Baixa el JSON** a Configuració > Transferència > Seguiments ([fitxers de seguiments](/ca/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "La comprovació de filtracions envia la meva contrasenya?",
+      "a": [
+        "No. El teu dispositiu converteix la contrasenya en un hash SHA-1 i n'envia només els 5 primers caràcters a [Have I Been Pwned](https://haveibeenpwned.com). El servei respon amb tots els hashes filtrats que comencen amb aquests caràcters, barrejats amb hashes falsos, i el teu dispositiu busca la coincidència pel seu compte. Have I Been Pwned veu la teva adreça IP i aquests 5 caràcters, que comparteixen milers de contrasenyes, però mai la contrasenya ni la resta del seu hash. PrivacyNotes no veu res, perquè la sol·licitud va directament del teu dispositiu al servei.",
+        "Comprovar filtracions és Pro. Obre un inici de sessió i prem **Comprova si s'ha filtrat** a Força de la contrasenya, o comprova tots els inicis de sessió alhora des del filtre de tipus de la Caixa forta amb **Comprova si s'han filtrat tots els inicis de sessió**. Els inicis de sessió protegits amb PIN s'ometen, i la demo no comprova mai res. Configuració > Editor > «Pregunta abans de comprovar filtracions» recupera la finestra que ho pregunta primer."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "PrivacyNotes buida del porta-retalls les contrasenyes copiades?",
+      "a": [
+        "Sí, a les apps d'escriptori i de mòbil, i és gratuït. Una contrasenya, clau, número de targeta o codi 2FA que copies es buida al cap d'1 minut si res més no l'ha substituït, i es marca com a sensible per als gestors del porta-retalls. Canvia el temps, o desactiva-ho, a Configuració > Seguretat > Bloqueig > «Buida els secrets copiats després de»; la tria s'aplica només a aquell dispositiu.",
+        "L'[extensió del navegador](/ca/help/browser-extension) també buida el que en copies, passat el temps definit a «Buida el porta-retalls» a la seva configuració (1 minut si no el canvies). L'app web copia com qualsevol altra pàgina web, així que allà un secret es queda al porta-retalls fins que copies una altra cosa."
       ]
     },
     "session-expired": {

@@ -1,0 +1,414 @@
+/* Shared per-checkbox reminder pill (editor node view + TasksList rows). */
+.pn-task-reminder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pn-accent) / 0.28);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.pn-task-reminder-chip:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.6);
+  background: rgb(var(--pn-accent) / 0.16);
+}
+.pn-task-reminder-chip:disabled {
+  cursor: default;
+}
+.pn-task-reminder-chip.pn-task-reminder-overdue {
+  border-color: rgb(var(--pn-danger) / 0.35);
+  background: rgb(var(--pn-danger) / 0.1);
+  color: rgb(var(--pn-danger));
+}
+.pn-task-reminder-chip.pn-task-reminder-overdue:hover:not(:disabled) {
+  border-color: rgb(var(--pn-danger) / 0.65);
+}
+.pn-task-reminder-chip.pn-task-reminder-done {
+  border-color: rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-1));
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+.pn-task-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-2));
+  color: rgb(var(--pn-text-soft));
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.pn-task-date-chip:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.5);
+  color: rgb(var(--pn-accent));
+}
+.pn-task-date-chip:disabled {
+  cursor: default;
+}
+.pn-task-date-chip.pn-task-reminder-overdue {
+  border-color: rgb(var(--pn-danger) / 0.35);
+  background: rgb(var(--pn-danger) / 0.1);
+  color: rgb(var(--pn-danger));
+}
+.pn-task-date-chip.pn-task-reminder-overdue:hover:not(:disabled) {
+  border-color: rgb(var(--pn-danger) / 0.65);
+}
+.pn-task-date-chip.pn-task-reminder-done {
+  border-color: rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-1));
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+.pn-task-reminder-ico {
+  width: 0.95em;
+  height: 0.95em;
+  flex-shrink: 0;
+}
+.pn-task-reminder-dot {
+  opacity: 0.6;
+}
+/* Shared per-checkbox and item priority pill (editor node view + TasksList + NoteRow). */
+.pn-task-priority-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.12em 0.48em;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pn-accent) / 0.28);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.pn-task-priority-chip:disabled {
+  cursor: default;
+}
+.pn-task-priority-chip.pn-task-priority-1 {
+  border-color: rgb(var(--pn-danger) / 0.35);
+  background: rgb(var(--pn-danger) / 0.1);
+  color: rgb(var(--pn-danger));
+}
+.pn-task-priority-chip.pn-task-priority-1:hover:not(:disabled) {
+  border-color: rgb(var(--pn-danger) / 0.65);
+  background: rgb(var(--pn-danger) / 0.16);
+}
+.pn-task-priority-chip.pn-task-priority-2 {
+  border-color: rgb(var(--pn-warning) / 0.35);
+  background: rgb(var(--pn-warning) / 0.12);
+  color: rgb(var(--pn-warning));
+}
+.pn-task-priority-chip.pn-task-priority-2:hover:not(:disabled) {
+  border-color: rgb(var(--pn-warning) / 0.65);
+  background: rgb(var(--pn-warning) / 0.18);
+}
+.pn-task-priority-chip.pn-task-priority-3 {
+  border-color: rgb(var(--pn-accent) / 0.3);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+}
+.pn-task-priority-chip.pn-task-priority-3:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.6);
+  background: rgb(var(--pn-accent) / 0.16);
+}
+.pn-task-priority-chip.pn-task-priority-done {
+  border-color: rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-1));
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+.pn-task-priority-ico {
+  width: 0.9em;
+  height: 0.9em;
+  flex-shrink: 0;
+}
+/* Inside prose, priority, date and reminder pills all scale together off the
+   editor body size; outside prose (TasksList, NoteRow), priority keeps the
+   UI meta role so pnpm check:type-sizes stays green. */
+.ProseMirror .pn-task-priority-chip,
+.ProseMirror .pn-task-reminder-chip,
+.ProseMirror .pn-task-date-chip {
+  font-size: 0.78em;
+}
+
+@theme {
+  /* Self-hosted SIL OFL variable fonts (fonts.css) with OS and non-Latin fallbacks.
+     The bundled fonts carry no Arabic, so each stack names Arabic families
+     right behind them (GitHub #1232): the browser picks per glyph, so they
+     only draw Arabic, and Sans, Serif and Mono stay apart where installed.
+     shell-and-chrome.css repeats these stacks behind the flag font; change
+     both together. */
+  --font-sans: 'Inter', 'Noto Sans Arabic', 'Vazirmatn', 'Geeza Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: 'Literata', 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-mono: 'JetBrains Mono', 'DejaVu Sans Mono', 'Noto Sans Arabic', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+  --color-accent: rgb(var(--pn-accent));
+  --color-accent-hover: rgb(var(--pn-accent-hover));
+  --color-accent-strong: rgb(var(--pn-accent-hover));
+  --color-accent-fill: rgb(var(--pn-accent-fill));
+  --color-danger: rgb(var(--pn-danger));
+  --color-warning: rgb(var(--pn-warning));
+  --color-success: rgb(var(--pn-success));
+  --color-accent-fill-hover: rgb(var(--pn-accent-fill-hover));
+
+  /* The Pro mark (the rocket). Keyed to MODE: burnt amber on every light
+     theme, gold on every dark one - see the :root and :root.dark blocks. */
+  --color-pro: rgb(var(--pn-pro));
+  --color-label: rgb(var(--pn-label));
+
+  --color-warm: rgb(var(--pn-surface-2));
+
+  --color-surface-0: rgb(var(--pn-surface-0));
+  --color-surface-1: rgb(var(--pn-surface-1));
+  --color-surface-2: rgb(var(--pn-surface-2));
+
+  --color-divider: rgb(var(--pn-divider));
+
+  --color-track: rgb(var(--pn-track));
+
+  --color-pn-soft: rgb(var(--pn-text-soft));
+
+  --color-pn: rgb(var(--pn-text));
+  --color-pn-muted: rgb(var(--pn-text-muted));
+
+  /* Viewport breakpoints in px, matching every JS matchMedia() query
+     Tailwind v4 defaults
+     to rem (40rem..96rem), which WebKitGTK double-scales under
+     webkit_web_view_set_zoom_level() and fails to re-evaluate live on zoom
+     changes, diverging from JS matchMedia('(min-width: ...px)') and hiding
+     the Calendar pane at 125%+ zoom (issue 999). */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+/* Instant hover feedback across the app: Tailwind's bare `transition` and
+   `transition-colors` default to a 150ms fade, which leaves a sluggish trail
+   when sweeping across sidebar rows, menu items, note rows, tabs and buttons.
+   Any element with an explicit `duration-*` keeps its duration, and real
+   motion (`transition-transform`, switch knobs, carets, drawers) is unaffected. */
+@layer utilities {
+  .transition,
+  .transition-colors {
+    transition-duration: var(--tw-duration, 0ms);
+  }
+}
+
+/*
+  The type roles. Each sets a text size from typeScale.css and the icon size
+  for icons inside it (--icon-size, read by the svg rule below). A role with a
+  line height yields to a leading-* utility, as Tailwind's own sizes do.
+*/
+
+@utility text-meta {
+  font-size: var(--fs-meta);
+  --icon-size: var(--ic-meta);
+}
+
+@utility text-small {
+  font-size: var(--fs-small);
+  line-height: var(--tw-leading, var(--lh-small));
+  --icon-size: var(--ic-small);
+}
+
+@utility text-help {
+  font-size: var(--fs-help);
+  line-height: var(--tw-leading, var(--lh-help));
+  --icon-size: var(--ic-help);
+}
+
+@utility text-compact {
+  font-size: var(--fs-compact);
+  --icon-size: var(--ic-compact);
+}
+
+@utility text-body {
+  font-size: var(--fs-body);
+  line-height: var(--tw-leading, var(--lh-body));
+  --icon-size: var(--ic-body);
+}
+
+@utility text-row {
+  font-size: var(--fs-row);
+  --icon-size: var(--ic-row);
+}
+
+@utility text-title {
+  font-size: var(--fs-title);
+  line-height: var(--tw-leading, var(--lh-title));
+  --icon-size: var(--ic-title);
+}
+
+@utility text-heading {
+  font-size: var(--fs-heading);
+  line-height: var(--tw-leading, var(--lh-heading));
+  --icon-size: var(--ic-heading);
+}
+
+@utility text-display {
+  font-size: var(--fs-display);
+  line-height: var(--tw-leading, var(--lh-display));
+  --icon-size: var(--ic-display);
+}
+
+@utility text-display-2 {
+  font-size: var(--fs-display-2);
+  line-height: var(--tw-leading, var(--lh-display-2));
+  --icon-size: var(--ic-display-2);
+}
+
+@utility text-display-3 {
+  font-size: var(--fs-display-3);
+  line-height: var(--tw-leading, var(--lh-display-3));
+  --icon-size: var(--ic-display-3);
+}
+
+@utility text-display-4 {
+  font-size: var(--fs-display-4);
+  line-height: var(--tw-leading, var(--lh-display-4));
+  --icon-size: var(--ic-display-4);
+}
+
+@utility text-display-5 {
+  font-size: var(--fs-display-5);
+  line-height: var(--tw-leading, var(--lh-display-5));
+  --icon-size: var(--ic-display-5);
+}
+
+@utility text-display-6 {
+  font-size: var(--fs-display-6);
+  line-height: var(--tw-leading, var(--lh-display-6));
+  --icon-size: var(--ic-display-6);
+}
+
+@utility text-display-7 {
+  font-size: var(--fs-display-7);
+  line-height: var(--tw-leading, var(--lh-display-7));
+  --icon-size: var(--ic-display-7);
+}
+
+/*
+  An icon given no size of its own (no width attribute: IconDefaults in
+  icons.tsx sets none) takes the icon size of the nearest role around it.
+  Zero specificity, so a [&>svg]:size-* on a parent or a class on the icon
+  still wins.
+*/
+@layer base {
+  input:not(:disabled),
+  textarea:not(:disabled) {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
+@layer base {
+  :where(svg[data-pn-icon]:not([width])) {
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
+}
+
+/*
+  A border with no color utility takes the theme's divider. Tailwind v4 would
+  otherwise draw it in currentcolor, the text color.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: rgb(var(--pn-divider));
+  }
+}
+
+/* The Select part (ui/fields.tsx) draws its own chevron: the native caret
+   sits against the right edge and differs per browser. Unlayered, so its
+   end padding wins over the field's px utility. */
+select.pn-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  background-position: right 0.75rem center;
+  padding-inline-end: 2.25rem;
+}
+:root.dark select.pn-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23a1a1aa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+[dir='rtl'] select.pn-select {
+  background-position: left 0.75rem center;
+}
+
+/* ------------------------------------------------------------------
+   Editor type scale.
+
+   ONE knob: --pn-text-scale, set from the Text size control in the
+   Editor pane (theme.ts writes data-text-size on <html>). Both vars
+   below stay equal to --pn-editor-body, so callout titles, tables and
+   every prose-derived em unit scale strictly off body copy and can
+   never drift apart.
+
+   Headings are sized off --pn-editor-body, one ladder of six in the
+   `.prose` block below, so they ride the same knob. A rem or px step
+   would stay put while body copy grew.
+
+   Adding a size means adding a data-text-size block here and an entry
+   to TEXT_SIZES in theme.ts, nothing else.
+   ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    /* The phone's own text size, 1 except on iOS (systemTextSize.ts). The
+       text roles in typeScale.css multiply by it, and so does the editor
+       scale, so note text grows with it. */
+    --pn-system-text: 1;
+    --pn-text-step: 1;
+    --pn-text-scale: calc(var(--pn-text-step) * var(--pn-system-text));
+    --pn-editor-body: calc(15.5px * var(--pn-text-scale));
+    --pn-editor-base: var(--pn-editor-body);
+  }
+  :root[data-text-size='xs'] { --pn-text-step: 0.75; }
+  :root[data-text-size='sm'] { --pn-text-step: 0.875; }
+  :root[data-text-size='lg'] { --pn-text-step: 1.125; }
+  :root[data-text-size='xl'] { --pn-text-step: 1.25; }
+}
+
+/* ------------------------------------------------------------------
+   Safe areas under the phone App size. On iOS and Android, App size scales
+   the page through the viewport tag (appZoom.ts), and the engine reports
+   env(safe-area-inset-*) unscaled, so the notch and home bar gaps would grow
+   with the page. Every inset in the app reads these instead; appZoom.ts sets
+   --pn-page-scale, which stays 1 everywhere else.
+   ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    --pn-page-scale: 1;
+    --pn-safe-top: calc(env(safe-area-inset-top, 0px) / var(--pn-page-scale));
+    --pn-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--pn-page-scale));
+    --pn-safe-left: calc(env(safe-area-inset-left, 0px) / var(--pn-page-scale));
+    --pn-safe-right: calc(env(safe-area-inset-right, 0px) / var(--pn-page-scale));
+    --pn-rail-w: 52px;
+  }
+}

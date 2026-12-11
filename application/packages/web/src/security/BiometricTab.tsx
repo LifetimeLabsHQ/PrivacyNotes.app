@@ -24,6 +24,7 @@ import {
   sealedLocalPinWrap,
   storeBuiltPinWrap,
 } from '../biometric';
+import { holdLockReload } from '../lockReload';
 import { disableBiometricUnlock } from './disableBiometric';
 import {
   holdPinSurface,
@@ -62,18 +63,10 @@ import {
 import { TIMEOUT_OPTIONS } from './timeoutOptions';
 import { HelpChip } from '../HelpChip';
 
-/**
- * Lock tab - both lock windows in one box at the top (#662), the app-lock
- * toggle, then enroll/disable the WebAuthn platform authenticator
- * (Touch ID, Face ID, Windows Hello).
- */
-/** Which sentence names a bound enrollment's key. A browser ties it to a
- *  passkey; the Windows app to Windows Hello, which keeps the key in the TPM
- *  only on a PC that has one, so it promises no chip, and says so where
- *  Windows did not confirm a TPM for the key (`software`); the other apps to
- *  the device's secure hardware.
- *  Spec: docs/public/THREAT_MODEL.md (Local phrase-at-rest: biometric and PIN wrapping),
- *  docs/internal/plans/hello-tpm-status.md (section 3.3) */
+/** Which sentence names a bound enrollment's key: a browser's passkey,
+ *  Windows Hello (no chip promised, and said so where Windows confirmed no
+ *  TPM, `software`), or the device's secure hardware in the other apps.
+ *  Spec: docs/public/THREAT_MODEL.md (Local phrase-at-rest: biometric and PIN wrapping) */
 export function boundStatusKey(platform: string, build: string, software = false): string {
   if (platform === 'web') return 'biometricTab.boundStatus';
   if (build !== 'windows') return 'biometricTab.boundStatusNative';
@@ -99,7 +92,6 @@ const CLEAR_CLIPBOARD_KEYS: Record<ClearClipboardSeconds, string> = {
 
 export function BiometricTab({
   phrase,
-  pubkey,
   userSettings,
   onSettingsChange,
   timeoutMinutes,
@@ -118,8 +110,7 @@ export function BiometricTab({
   timeoutMinutes: number;
   onTimeoutChange: (minutes: number) => void;
   /** The separate window for the phrase view and PIN-protected notes. It
-   *  sits beside the app lock's so the two cannot be mistaken for each
-   *  other (#662: a user set this one and expected the app lock to follow). */
+   *  sits beside the app lock's so the two cannot be mistaken for each other. */
   pinTimeoutMinutes: number;
   onPinTimeoutChange: (minutes: number) => void;
   /** Send the user to the PIN tab to create the credential the app lock
@@ -149,8 +140,6 @@ export function BiometricTab({
   // (in the apps) gives the key, and nothing beside the wrap opens it. An
   // unbound browser enrollment is offered a set-up-again; an unbound app
   // enrollment converts on its next unlock.
-  // Spec: docs/internal/plans/app-lock-passcode.md (section 4.6),
-  // docs/internal/plans/biometric-key-binding.md (section 8.2)
   const [bound, setBound] = useState(() => isBiometricKeyBound());
   const [canAgain, setCanAgain] = useState(() => canSetUpBiometricAgain());
   const [againBusy, setAgainBusy] = useState(false);
@@ -241,12 +230,15 @@ export function BiometricTab({
     setError(null);
 
     // The label doubles as the reason line the OS prompt renders; Android also
-    // draws its own cancel button, which is why that label goes too.
+    // draws its own cancel button, which is why that label goes too. A lock
+    // that fires while the prompt waits for a finger holds its reload until
+    // the answer is stored (lockReload.ts); the lock screen still comes up.
+    const releaseLockReload = holdLockReload();
     const result = await enrollBiometric(
       phrase,
       t('biometricTab.enable'),
       t('common:actions.cancel'),
-    );
+    ).finally(releaseLockReload);
     if (result.ok) {
       // The fingerprint is a door of this device. The lock goes on only with
       // the PIN as well: with a PIN here the confirm below builds
@@ -268,11 +260,11 @@ export function BiometricTab({
       setEnrolled(hasBiometricCredential());
       readBinding();
     } else if (result.reason === 'no_prf') {
-      // The passkey cannot make the key, so nothing was stored (#842).
+      // The passkey cannot make the key, so nothing was stored.
       setError(t('biometricTab.noPrfRefused'));
     } else if (result.reason === 'unsupported') {
       // No secure hardware key here, or none just now (the shell also answers
-      // this during a biometry lockout), so the button stays (#842).
+      // this during a biometry lockout), so the button stays.
       setError(t('biometricTab.notAvailable'));
     } else {
       setError(result.message);
@@ -285,7 +277,9 @@ export function BiometricTab({
   async function handleSetUpAgain() {
     setAgainBusy(true);
     setError(null);
-    const result = await setUpBiometricAgain(phrase);
+    // Held like the enrollment above.
+    const releaseLockReload = holdLockReload();
+    const result = await setUpBiometricAgain(phrase).finally(releaseLockReload);
     // A success needs no flash: the bound status line replaces the button. A
     // cancel, or a change another tab made meanwhile, says nothing. A passkey
     // without PRF answers the ask for good: asking again cannot change it.
@@ -316,13 +310,9 @@ export function BiometricTab({
     readBinding();
   }
 
-  // The PIN-confirm step for turning app lock ON with an existing PIN
-  // and no wrap. The lock screen can only open a WRAPPED phrase, and
-  // the wrap needs the PIN VALUE - so a bare settings flip was a
-  // silent no-op: appLockEnabled went true, no blob existed, and the
-  // lock never engaged (found live 2026-08-25; the only wrap sites
-  // were PIN create/change in PinTab). The toggle now collects the
-  // PIN once, wraps, and only then commits the setting.
+  // The PIN-confirm step for turning app lock on with an existing PIN and no
+  // wrap. The lock screen opens only a wrapped phrase and the wrap needs the
+  // PIN value, so a bare settings flip would arm a lock that never engages.
   const [pinConfirm, setPinConfirm] = useState(false);
   const [pinConfirmValue, setPinConfirmValue] = useState('');
   const [pinConfirmBusy, setPinConfirmBusy] = useState(false);
@@ -404,21 +394,17 @@ export function BiometricTab({
   async function handleAppLockToggle() {
     const next = !userSettings.appLockEnabled;
     // Inside the handler as well as in the markup above, so a third caller
-    // cannot reintroduce the write by forgetting it - which is how the wrap
-    // sites came to disagree with `hydrateLocalPinWrap` in the first place.
+    // cannot reintroduce the write by forgetting it.
     if (next && !trusted) return;
     // Arming a lock with no door behind it strips the phrase and leaves the
     // twelve words as the only way back in. The disabled control above says
     // so; this says it where the write happens.
     if (next && !armReady) return;
     if (!next) {
-      // Arming the lock strips the phrase at rest, so a door is the only way
-      // back into this device, and a door opens only through the lock
-      // screen. The switch-off puts the phrase back; with it at rest and the
-      // flag off, App.tsx starts straight into the session and the wrap and
-      // the fingerprint that survive stay unused. The flag commits only once
-      // the phrase reads back: a start in between still meets the lock
-      // screen, and a write the store refused keeps the lock on and says so.
+      // Arming stripped the phrase at rest, so the switch-off puts it back. The
+      // flag commits only once the phrase reads back: a start in between still
+      // meets the lock screen, and a write the store refused keeps the lock on
+      // and says so.
       setPinConfirm(false);
       setError(null);
       if (!(await persistStoredPhrase(phrase))) {
@@ -429,7 +415,6 @@ export function BiometricTab({
       // With the lock off and the phrase at rest this device keeps no lock
       // copy of the PIN wrap; the account keeps it in the sealed settings,
       // and arming again builds it from the PIN.
-      // Spec: docs/internal/plans/derived-keys-design.md (section 5.4, stage 2)
       void dropLocalPinWrapIfNotKept(phrase);
       return;
     }
@@ -530,7 +515,7 @@ export function BiometricTab({
               disabled={!lockReady || (!appLockOn && !armReady)}
             />
             {/* A 4-digit PIN wrap on this device: a copy of its files gives the
-                PIN up to an offline search. Spec: docs/internal/plans/pin-wrap-hardening.md (section 5, C1) */}
+                PIN up to an offline search. */}
             {/* Shown with the lock off too in the apps, where the phrase sits
                 under the device key and the PIN wrap is the copy's only door;
                 not beside an unbound fingerprint, which opens with no secret;
@@ -650,7 +635,6 @@ export function BiometricTab({
         <p className={`${SETTINGS_HELP} leading-relaxed`}>
           {t('biometricTab.reaskHint')}
         </p>
-        {/* Spec: docs/internal/specs/section-lock.md (section 10) */}
         <p className={`${SETTINGS_HELP} leading-relaxed`}>
           {t('biometricTab.sectionsHint')}
         </p>
@@ -755,7 +739,15 @@ export function BiometricTab({
             </Button>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {duressActive && (
+              <Callout
+                tone="warning"
+                title={duressIsPass ? t('duressPin.biometricEnableTitlePasscode') : t('duressPin.biometricEnableTitle')}
+              >
+                {duressIsPass ? t('duressPin.biometricWarningPasscode') : t('duressPin.biometricWarning')}
+              </Callout>
+            )}
             <Button
               data-setting="security.enableBiometric"
               variant="primary"
@@ -773,8 +765,7 @@ export function BiometricTab({
       {/* Independent of the app lock and of trust: it stores no secret, and it
           is offered only where the platform can honour it. One text for every
           platform, so it promises no more than the weakest of them, iOS, whose
-          screenshot block rests on an undocumented layer an update can end.
-          Spec: docs/internal/specs/app-switcher-privacy-screen.md (section 14) */}
+          screenshot block rests on an undocumented layer an update can end. */}
       {CAPTURE_BLOCK_SUPPORTED && (
         <div className="pt-4 border-t border-divider">
           <Switch
@@ -784,8 +775,7 @@ export function BiometricTab({
               <>
                 {t('biometricTab.blockCaptureHint')}
                 {/* Phone only. Desktop apps and the browser leave no stored
-                    picture of a backgrounded app, so the line stays phone-only.
-                    Spec: docs/internal/specs/app-switcher-privacy-screen.md */}
+                    picture of a backgrounded app, so the line stays phone-only. */}
                 {COVERS_ON_SWITCH && (
                   <span className="block mt-0.5">{t('biometricTab.lockHidesOnSwitch')}</span>
                 )}

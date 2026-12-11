@@ -85,8 +85,7 @@ const PREVIEW_SAMPLE = 8;
 
 /** The check step: what the file holds, what needs attention, every choice
  *  in one group with what happens when it is off, and the first notes by
- *  name. A wide pane puts the names in a column beside the rest.
- *  Spec: docs/internal/design/patterns/151-160.md (section 157, 2026-10-30) */
+ *  name. A wide pane puts the names in a column beside the rest. */
 export function PreviewPhase({
   importerLabel,
   file,

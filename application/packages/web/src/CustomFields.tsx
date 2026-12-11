@@ -12,12 +12,11 @@ export { CustomFieldList } from './CustomFieldEditor';
 
 /**
  * The custom field, in its two states: the row a view draws and the box a
- * form edits. A login's custom fields and a contact's own sections (#757)
+ * form edits. A login's custom fields and a contact's own sections
  * both draw these, so a hidden value is masked the same way everywhere.
- * Spec: docs/internal/specs/contacts-pillar.md (section 5, sections)
  */
 
-/** The reveal cell a secret row carries. Arms screen-capture protection while revealed (#1155). */
+/** The reveal cell a secret row carries. Arms screen-capture protection while revealed. */
 export function RevealAction({ shown, onToggle, keys }: { shown: boolean; onToggle: () => void; keys?: string }) {
   useSecretOnScreen(shown);
   const { t } = useTranslation('shell');
@@ -28,7 +27,7 @@ export function RevealAction({ shown, onToggle, keys }: { shown: boolean; onTogg
   );
 }
 
-/** Opens the character-by-character large-type modal for a secret (#1057). */
+/** Opens the character-by-character large-type modal for a secret. */
 export function LargeViewAction({ onClick, keys }: { onClick: () => void; keys?: string }) {
   const { t } = useTranslation('shell');
   return (
@@ -44,11 +43,11 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
   field: LoginField;
   copy: (text: string, label: string, opts?: { secret?: boolean }) => void;
   copied: string | null;
-  /** Temporary hold-to-peek reveal active on the parent vault view (#1057). */
+  /** Temporary hold-to-peek reveal active on the parent vault view. */
   peek?: boolean;
   /** Shortcut key shown on the Reveal hover tooltip (e.g. `⌥` or `Ctrl`). */
   peekKeys?: string;
-  /** Open the large-type character modal for a secret value (#1057). */
+  /** Open the large-type character modal for a secret value. */
   onLargeView?: (title: string, value: string) => void;
 }) {
   const { t } = useTranslation('shell');
@@ -65,7 +64,7 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
       </DetailRow>
     );
   }
-  // Security question (#1055): full-width question above masked answer so long
+  // Security question: full-width question above masked answer so long
   // questions never squeeze into the narrow 128px DetailRow label column.
   if (field.type === 'question') {
     const answerTitle = field.label || t('auth:loginForm.fieldTypeQuestion');

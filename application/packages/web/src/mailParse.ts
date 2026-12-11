@@ -1,12 +1,7 @@
 /**
- * A saved email (`.eml`, RFC 5322 with MIME), read for display as text.
- *
- * Only what a reader needs: the header lines, one body as plain text, and the
- * names and sizes of the attachments. The HTML part of a mail is never
- * rendered. When a mail has no text part, its HTML is reduced to text in an
- * inert document, which loads nothing and runs nothing, so no remote image or
- * tracking pixel can tell the sender the mail was opened.
- * Spec: docs/internal/issues/0522.md
+ * A saved email (`.eml`) read as text: headers, one plain-text body, attachment
+ * names and sizes. HTML is never rendered; with no text part it is reduced in an
+ * inert document that loads nothing, so no remote image or tracking pixel fires.
  */
 
 interface MailAttachment {
@@ -151,16 +146,50 @@ function decodedSize(body: string, encoding: string): number {
   return decodeBody(body, encoding).length;
 }
 
+/** `html` without each `<name ...>...</name>` block of the given names (case
+ *  blind); an unclosed block runs to the end. */
+function withoutBlocks(html: string, names: string[]): string {
+  let out = html;
+  for (const name of names) {
+    let lower = out.toLowerCase();
+    let start = lower.indexOf(`<${name}`);
+    while (start !== -1) {
+      const close = lower.indexOf(`</${name}`, start);
+      const end = close === -1 ? out.length : (lower.indexOf('>', close) + 1 || out.length);
+      out = out.slice(0, start) + out.slice(end);
+      lower = out.toLowerCase();
+      start = lower.indexOf(`<${name}`, start);
+    }
+  }
+  return out;
+}
+
+/** `html` with every `<...>` dropped, an unclosed one to the end: the result
+ *  holds no `<` at all, so no tag can form from what is left. */
+function withoutTags(html: string): string {
+  let out = '';
+  let inTag = false;
+  for (const ch of html) {
+    if (ch === '<') inTag = true;
+    else if (inTag) inTag = ch !== '>';
+    else out += ch;
+  }
+  return out;
+}
+
 /** HTML as text, through an inert document: scripts do not run and images do
  *  not load in a document made by DOMParser. */
 function htmlToText(html: string): string {
   if (typeof DOMParser === 'undefined') {
-    return html
-      .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(td|th)>\s*<(td|th)\b[^>]*>/gi, '  |  ')
-      .replace(/<\/(p|div|li|tr|table|blockquote|h\d)>/gi, '\n')
-      .replace(/<[^>]+>/g, '');
+    // Blocks and tags are cut by index, never by a removing regex: a regex
+    // strip can join the pieces of a split tag (`<scr<b>ipt>`) into a new one
+    // (CodeQL js/incomplete-multi-character-sanitization). Plain text out.
+    return withoutTags(
+      withoutBlocks(html, ['script', 'style', 'head'])
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(td|th)>\s*<(td|th)\b[^>]*>/gi, '  |  ')
+        .replace(/<\/(p|div|li|tr|table|blockquote|h\d)>/gi, '\n'),
+    );
   }
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script, style, head, title').forEach((el) => el.remove());

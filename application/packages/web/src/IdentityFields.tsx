@@ -24,7 +24,7 @@ export interface IdentityFieldsProps {
   onNameBlur?: () => void;
   onCopy?: (value: string, key: string, secret?: boolean) => void;
   copied?: string | null;
-  /** Opens the username generator for the Username field (#1089). */
+  /** Opens the username generator for the Username field. */
   onGenerateUsername?: () => void;
   /** Active Date format order from Settings > Calendar > Date & Time. */
   dateOrder?: NumericDateOrder;

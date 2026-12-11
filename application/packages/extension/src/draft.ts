@@ -1,13 +1,8 @@
 /**
- * In-memory session draft persistence for browser extension popup Add/Edit
- * sheets (`storage.session` only - never touches disk, 10-minute TTL, cleared
- * immediately on Cancel, Back, Save, lock, Settings, route override, or
- * disconnect).
- *
- * Never persists SSH private keys, SSH passphrases, or card CVVs. Secret-bearing
- * vault drafts are written and restored only while the vault is unlocked, and
- * edit drafts record a hash of the source entry so a stale draft never reverts
- * newer changes synced from the app.
+ * Session drafts for popup Add/Edit sheets: `storage.session` only, never disk,
+ * 10-minute TTL, cleared on Cancel, Back, Save, lock or disconnect. Never
+ * persists SSH private keys, SSH passphrases or card CVVs. Secret drafts need
+ * an unlocked vault; an edit draft's source hash stops stale drafts reverting.
  */
 import type { CopyEntry } from '@notes/shared/extension';
 import { browser } from 'wxt/browser';

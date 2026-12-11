@@ -12,7 +12,7 @@ import { textTermsMatcher } from '../textMatch';
 import type { TrackerFocus } from '../trackerFocusStore';
 import { hasOpenOverlay } from '../useEscapeToClose';
 import { isFilterExclusiveView, viewForFilterPick, type View } from '../views';
-import { keepsEmptyPane, keepsOpenItem, listScopeKey } from './closedPane';
+import { closesOnSpaceSwitch, keepsEmptyPane, keepsOpenItem, listScopeKey } from './closedPane';
 import { clearLastOpen, readLastOpen, rememberSelection, rememberedSelection, writeLastOpen } from './listPlace';
 import type { useDisplayNotes } from './useDisplayNotes';
 import type { useEditorPaneState } from './useEditorPaneState';
@@ -144,6 +144,7 @@ export function useSelectionEffects(args: {
   scopeBag: ReturnType<typeof useListScope>;
   displayState: ReturnType<typeof useDisplayNotes>;
   filterSpace: SpaceId | null;
+  spaceOfFolder: ReadonlyMap<string, SpaceId>;
   notes: LocalNote[];
   listFocus: TrackerFocus | null;
   gridMode: boolean;
@@ -152,7 +153,7 @@ export function useSelectionEffects(args: {
   discardIfEmpty: (id: string | null, evenWithTab?: boolean) => Promise<boolean>;
 }) {
   const {
-    shell, noteLists, scopeBag, displayState, filterSpace, notes, listFocus, gridMode, refresh, runSync, discardIfEmpty,
+    shell, noteLists, scopeBag, displayState, filterSpace, spaceOfFolder, notes, listFocus, gridMode, refresh, runSync, discardIfEmpty,
   } = args;
   const { view, selectedFolder, selectedTag, search, selectedId, linkTargetRef, setSelectedId, openItemsInTabs } = shell;
   const { templateNotes, listedNotes, spaceTabs, openTabs } = noteLists;
@@ -168,16 +169,27 @@ export function useSelectionEffects(args: {
   //     the list, not punch straight through into an editor. We still
   //     clear a stale selection if the selected note left the list.
   // Closing the last tab empties the pane until the list changes scope.
-  // Spec: docs/internal/issues/0568.md (Spec)
   const listScope = listScopeKey(view, selectedFolder, selectedTag, filterSpace, search);
   const closedScopeRef = useRef<string | null>(null);
   // The same scope without the search, which keeps no place: what a return to
-  // this view, folder, tag and space brings back. Spec: docs/internal/specs/keep-my-place.md
+  // this view, folder, tag and space brings back.
   const placeScope = search ? null : listScopeKey(view, selectedFolder, selectedTag, filterSpace, '');
   // The note open at the last quit, offered once the list has loaded. A
   // re-lock hands its own note back through the first selection instead.
   const lastOpenRef = useRef<string | null>(selectedId === null ? readLastOpen() : null);
+  // The space the effect below last saw, so it can tell a switch of space.
+  const seenSpaceRef = useRef<SpaceId | null>(filterSpace);
   useEffect(() => {
+    // A switch of space closes an item the new space does not hold (#1160),
+    // on every view and screen. With nothing open, the lines below then
+    // bring back what the new space had open, or its first item.
+    const fromSpace = seenSpaceRef.current;
+    seenSpaceRef.current = filterSpace;
+    if (selectedId !== null && closesOnSpaceSwitch(notes.find((n) => n.id === selectedId), fromSpace, filterSpace, spaceOfFolder)) {
+      closedScopeRef.current = null;
+      setSelectedId(null);
+      return;
+    }
     if (selectedId !== null) closedScopeRef.current = null;
     // Tasks view owns its own selection rules: clicking a task opens
     // the source note in the editor while keeping the tasks UI in the
@@ -185,10 +197,10 @@ export function useSelectionEffects(args: {
     // this effect would clobber that selection if it ran.
     // The Calendar shows its month while nothing is open, so it never auto-opens.
     // Home lists no items either: an item opened from a widget stays open
-    // until it is closed. Spec: docs/internal/specs/dashboard.md (section 2)
+    // until it is closed.
     // A cold start on one of these views drops the note open at quit: the
     // person chose where to start, and a later switch to a list must show the
-    // list, not that note (#761). Spec: docs/internal/specs/keep-my-place.md (section 3)
+    // list, not that note (#761).
     if (view === 'tasks' || view === 'files' || view === 'calendar' || view === 'dashboard' || view === 'markdown') {
       lastOpenRef.current = null;
       return;
@@ -197,10 +209,9 @@ export function useSelectionEffects(args: {
       typeof window !== 'undefined' &&
       window.matchMedia('(min-width: 768px)').matches;
     // An item with a tab is a valid selection on both desktop and phone,
-    // even when the list's filter hides it. See docs/internal/specs/note-tabs.md
-    // (section 5).
+    // even when the list's filter hides it.
     // A check-in the list hides stays open once opened: from the calendar,
-    // from the check-in card, from a note-link. Spec: docs/internal/issues/0439.md (Spec)
+    // from the check-in card, from a note-link.
     const selectionInList =
       selectedId != null &&
       (displayNotes.some((n) => n.id === selectedId) ||
@@ -236,9 +247,10 @@ export function useSelectionEffects(args: {
     }
     // A note opens only when the person opens it (#823): an open item stays
     // open when the list stops showing it, after a click on a folder, tag,
-    // view or space, or a search. Only an item that is gone, trashed or
+    // view, or a search. A switch of space closes an item of another space
+    // (above). Only an item that is gone, trashed or
     // deleted here or on another device, leaves, and the pane stays empty
-    // until the list changes scope. Spec: docs/internal/specs/keep-my-place.md (section 2.2)
+    // until the list changes scope.
     if (selectedId !== null && !selectionInList) {
       if (notes.some((n) => n.id === selectedId && n.trashed === 0)) return;
       closedScopeRef.current = listScope;
@@ -261,7 +273,7 @@ export function useSelectionEffects(args: {
       const first = displayNotes[0];
       if (first) setSelectedId(first.id);
     }
-  }, [notes, displayNotes, templateNotes, selectedId, view, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes]);
+  }, [notes, displayNotes, templateNotes, selectedId, view, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes, filterSpace, spaceOfFolder]);
 
   // What each list had open, read back by the effect above. Only an item the
   // list holds is kept: a space switch renders the new list before the old
@@ -281,7 +293,6 @@ export function useSelectionEffects(args: {
   // clears the selection before the list picks its first item, so an empty
   // selection keeps the last followed id: that first item takes over the tab
   // you were on instead of opening a new one.
-  // Spec: docs/internal/specs/note-tabs.md (section 2)
   const tabFollowRef = useRef<string | null>(null);
   useEffect(() => {
     const prev = tabFollowRef.current;
@@ -367,7 +378,7 @@ export function useSelectionActions(args: {
     if (!id) return false;
     // A draft with its own tab is kept on purpose: a person may open a new
     // note and a new journal entry side by side before typing in either. It
-    // goes when its tab closes (closeTabs below). Spec: docs/internal/specs/note-tabs.md
+    // goes when its tab closes (closeTabs below).
     if (!evenWithTab && openTabs.tabIds.has(id)) return false;
     // The open editor may still hold the last typing in its save delay.
     // Writing it now queues that save ahead of the trash write below, which
@@ -385,14 +396,14 @@ export function useSelectionActions(args: {
     // No blob GC here: the note still exists and can be restored, so its
     // images/attachments must stay. The trash purge above GCs them when
     // it permanently deletes the note 30 days from now.
-    return trashIfEmpty(id, isNoteEmpty);
+    return trashIfEmpty(id, (n) => isNoteEmpty(n, userSettings));
   }
 
   /**
    * Discard an untouched empty draft when leaving the editor for a list
    * (Back, Escape, Android Back, or switching view/tag/folder in the drawer).
    * On phones (< md) an unpinned draft's tab closes with it so empty
-   * "Untitled" notes never pile up when "Show the open item in a tab" is on
+   * "Untitled" notes never pile up when "Opening an item replaces the current tab" is on
    * (#182).
    */
   async function discardLeftDraft(previousId: string | null): Promise<boolean> {
@@ -478,14 +489,19 @@ export function useSelectionActions(args: {
       setDrawerOpen(false);
       return;
     }
-    const previousId = selectedId;
-    setSelectedId(id);
-    setDrawerOpen(false);
-    const discarded = await discardIfEmpty(previousId);
-    if (discarded) {
-      await refresh();
-      void runSync();
-    }
+    const open = async () => {
+      const previousId = selectedId;
+      setSelectedId(id);
+      setDrawerOpen(false);
+      const discarded = await discardIfEmpty(previousId);
+      if (discarded) {
+        await refresh();
+        void runSync();
+      }
+    };
+    // An unsaved vault edit asks before another item takes its place, as closing the editor does.
+    if (requestLeaveVaultEdit(() => void open())) return;
+    await open();
   }
 
   async function handleSelectTag(tag: string | null) {

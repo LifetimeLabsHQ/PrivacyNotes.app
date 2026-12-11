@@ -163,7 +163,7 @@
   "quickSwitcher": {
     "label": "Ninja：查找项目或设置、添加任何内容、运行命令",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja 听候差遣：输入标题，+ 添加，> 使用命令",
+    "placeholder": "问问 Ninja：搜索，+ 添加，> 运行",
     "placeholderCompact": "搜索，+ 添加，> 命令",
     "recent": "最近",
     "empty": "没有该名称的项目或设置",
@@ -194,6 +194,7 @@
     "goToFolder": "前往文件夹",
     "searchHelp": "搜索帮助",
     "searchHelpFor": "在帮助中搜索“{{query}}”",
+    "searchWebFor": "在网上搜索“{{query}}”",
     "openHelpCenter": "打开帮助中心",
     "createTag": "创建标签 #{{name}}",
     "createFolder": "创建文件夹“{{name}}”",

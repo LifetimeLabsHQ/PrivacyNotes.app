@@ -2,7 +2,6 @@
  * The lists a persona is drawn from: US data, by decision 9. They are made-up
  * content, not interface text, so they live here and not in locales/en, like
  * the BIP39 word lists. Loaded only with the persona form.
- * Spec: docs/contrib/personas.md (sections 5.2, 5.4)
  */
 
 export const GENDERS = ['Woman', 'Man', 'Non-binary'] as const;

@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: encontre um item ou uma configuração, adicione qualquer coisa, rode um comando",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja às suas ordens: um título, + para adicionar, > para comandos",
+    "placeholder": "Pergunte ao Ninja: buscar, + adicionar, > executar",
     "placeholderCompact": "Buscar, + adicionar, > comandos",
     "recent": "Recentes",
     "empty": "Nenhum item ou configuração com esse nome",
@@ -197,6 +197,7 @@
     "goToFolder": "Ir para uma pasta",
     "searchHelp": "Buscar na Ajuda",
     "searchHelpFor": "Buscar na Ajuda: “{{query}}”",
+    "searchWebFor": "Buscar na web: “{{query}}”",
     "openHelpCenter": "Abrir a central de ajuda",
     "createTag": "Criar etiqueta #{{name}}",
     "createFolder": "Criar pasta “{{name}}”",

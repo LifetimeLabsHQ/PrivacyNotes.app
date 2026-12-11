@@ -33,7 +33,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och extra webbplatser och egna fält följer med. Ett kort blir ett kort, och en säker anteckning eller en identitet blir en anteckning. Taggar förblir taggar, även nästlade, favoriter kommer in som fästa och arkiverade objekt hamnar i arkivet. Bifogade filer följer inte med: spara dem från 1Password och bifoga dem här.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och extra webbplatser och egna fält följer med. Ett kort blir ett kort, en identitet blir en identitet och en trådlös router blir ett Wi-Fi-nätverk. En säker anteckning, eller något annat objekt som ett pass, blir en anteckning. Taggar förblir taggar, även nästlade, favoriter kommer in som fästa och arkiverade objekt hamnar i arkivet. Bifogade filer följer inte med: spara dem från 1Password och bifoga dem här.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Exportera ditt Bitwarden-valv",
       "metaTitle": "Exportera ett Bitwarden-valv - PrivacyNotes",
-      "lead": "Bitwarden exporterar hela ditt valv som en enda okrypterad .json-fil, eller som en .zip med dina bilagor, och PrivacyNotes lägger varje post där den hör hemma: inloggningar, kort, SSH-nycklar och säkra anteckningar.",
+      "lead": "Bitwarden exporterar hela ditt valv som en enda okrypterad .json-fil, eller som en .zip med dina bilagor, och PrivacyNotes lägger varje objekt där det hör hemma: inloggningar, kort, identiteter, SSH-nycklar och säkra anteckningar.",
       "sections": [
         {
           "h": "Exportera ditt valv från Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Inloggningar blir [inloggningsposter i Valvet](/sv/help/vault) (med sina webbplatsikoner), kort blir kortposter, SSH-nycklar blir SSH-nyckelposter, och säkra anteckningar och identiteter kommer in som läsbara anteckningar. Mappar från Bitwarden blir taggar, och favoriter kommer in stjärnmärkta. Autentiseringsnycklar (TOTP) följer också med, så [dina 2FA-koder fortsätter att fungera](/sv/help/vault-totp), och det gör även de passkeys du sparat i Bitwarden. Från en .zip hamnar varje bilaga på sitt objekt.",
-            "Exportfilen innehåller dina lösenord i klartext, så importera den, kontrollera att allt kom fram och radera sedan filen ordentligt. Inne i PrivacyNotes är alltihop krypterat igen, på din enhet och på vägen till servern."
+            "Inloggningar blir [inloggningsposter i Valvet](/sv/help/vault) (med sina webbplatsikoner), kort blir kortposter, identiteter blir identitetsposter, SSH-nycklar blir SSH-nyckelposter, och säkra anteckningar kommer in som läsbara anteckningar. Mappar från Bitwarden blir taggar, och favoriter kommer in stjärnmärkta. Autentiseringsnycklar (TOTP) följer också med, så [dina 2FA-koder fortsätter att fungera](/sv/help/vault-totp), och det gör även de passkeys du sparat i Bitwarden. Från en .zip hamnar varje bilaga på sitt objekt.",
+            "Exportfilen innehåller dina lösenord i klartext, så importera den, kontrollera att allt kom fram och radera sedan filen ordentligt. Inne i PrivacyNotes är allt krypterat, på din enhet och på vägen till servern."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och extra webbplatser och egna fält följer med. Ett kort blir ett kort, och en säker anteckning eller en identitet blir en anteckning. Mappar blir taggar, även nästlade, favoriter kommer in som fästa och arkiverade objekt hamnar i arkivet. Objekt i Enpass papperskorg och bifogade filer följer inte med.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och extra webbplatser och egna fält följer med. Ett kort blir ett kort, en identitet blir en identitet, och en säker anteckning eller något annat objekt blir en anteckning. Mappar blir taggar, även nästlade, favoriter kommer in som fästa och arkiverade objekt hamnar i arkivet. Objekt i Enpass papperskorg och bifogade filer följer inte med.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Radera exportfilen när du är klar: den är dina lösenord i klartext",
           "p": [
-            "Inget i den exporterade .csv-filen är krypterat, vare sig den kommer i en .zip eller inte. Den som öppnar den läser varje lösenord du har sparat, så ha den bara på din egen dator, importera den, kontrollera att allt kom fram och radera den sedan och töm papperskorgen. Inuti PrivacyNotes är allt krypterat igen, på din enhet och på vägen till servern."
+            "Inget i den exporterade .csv-filen är krypterat, vare sig den kommer i en .zip eller inte. Den som öppnar den läser varje lösenord du har sparat, så ha den bara på din egen dator, importera den, kontrollera att allt kom fram och radera den sedan och töm papperskorgen. Inuti PrivacyNotes är dina inloggningar krypterade på din enhet."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Exportera ditt LastPass-valv",
       "metaTitle": "Exportera ditt LastPass-valv - PrivacyNotes",
-      "lead": "LastPass exporterar ditt valv som en enda .csv-fil, och PrivacyNotes gör om lösenorden till inloggningar och de säkra anteckningarna till anteckningar eller kort.",
+      "lead": "LastPass exporterar ditt valv som en enda .csv-fil, och PrivacyNotes gör om lösenorden till inloggningar och de säkra anteckningarna till anteckningar, kort eller Wi-Fi-nätverk.",
       "sections": [
         {
           "h": "Exportera från LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje lösenord blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp). En säker anteckning blir en anteckning, och en betalkortsanteckning blir ett kort. Mappar blir taggar, även nästlade, och favoriter blir fästa. Filen har inga datum, så varje post får dagen då du importerar den.",
+            "Varje lösenord blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp). En säker anteckning blir en anteckning, en betalkortsanteckning ett kort och en anteckning med Wi-Fi-lösenord ett Wi-Fi-nätverk. Mappar blir taggar, även nästlade, och favoriter blir fästa. Filen har inga datum, så varje objekt får dagen då du importerar det.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Exportera ditt mSecure-valv",
       "metaTitle": "Så exporterar du ditt mSecure-valv - PrivacyNotes",
-      "lead": "mSecure exporterar dina poster som en enda .csv-fil från sin skrivbordsapp, och PrivacyNotes gör om dem till inloggningar, kort och anteckningar i Valvet, egna fält inräknade.",
+      "lead": "mSecure exporterar dina poster som en enda .csv-fil från sin skrivbordsapp, och PrivacyNotes gör om dem till inloggningar, kort, identiteter, Wi-Fi-nätverk och anteckningar i Valvet, egna fält inräknade.",
       "sections": [
         {
           "h": "Exportera från mSecure",
@@ -1220,14 +1220,14 @@
             "Öppna mSecure på din dator och lås upp det.",
             "Öppna Settings och välj Backups.",
             "Välj Export records to CSV file under Import and Export records.",
-            "Välj Export all records. Låt \"Only export field data\" vara avstängt, så att filen behåller namnet på varje fält.",
+            "Välj Export all records. Låt ”Only export field data” vara avstängt, så att filen behåller namnet på varje fält.",
             "Välj Export och spara .csv-filen."
           ]
         },
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och dess extra webbplatser och egna fält följer med sina namn. Ett hemligt fält, till exempel en PIN-kod eller en återställningskod, förblir dolt. Ett kort blir ett kort. En säker anteckning blir en anteckning, och andra posttyper, till exempel en identitet eller ett bankkonto, blir anteckningar som listar sina fält, taggade med posttypen. Dina taggar förblir taggar. Filen har inga datum eller favoriter, så varje objekt får dagen du importerar det.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och dess extra webbplatser och egna fält följer med sina namn. Ett hemligt fält, till exempel en PIN-kod eller en återställningskod, förblir dolt. Ett kort blir ett kort, en identitet blir en identitet och en Wi-Fi- eller routerpost blir ett Wi-Fi-nätverk. En säker anteckning blir en anteckning, och andra posttyper, till exempel ett bankkonto, blir anteckningar som listar sina fält, taggade med posttypen. Dina taggar förblir taggar. Filen har inga datum eller favoriter, så varje objekt får dagen du importerar det.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje lösenord blir en [inloggning i Valvet](/sv/help/vault) med sina extra webbplatser och egna fält, ett dolt fält förblir dolt. Anteckningar kommer in som anteckningar, kort som kort och personlig information som en anteckning med varje uppgift på en egen rad. Varje posts mapp blir en tagg. Filen anger bara mappen en post ligger i, inte mapparna ovanför.",
+            "Varje lösenord blir en [inloggning i Valvet](/sv/help/vault) med sina extra webbplatser och egna fält, ett dolt fält förblir dolt. Anteckningar kommer in som anteckningar, kort som kort och personlig information som en identitet. Varje objekts mapp blir en tagg. Filen anger bara mappen ett objekt ligger i, inte mapparna ovanför.",
             "I gratisplanen sparar NordPass inga 2FA-nycklar, så filen har inga. Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Välj ZIP, inte PGP-encrypted",
           "p": [
-            "Den PGP-krypterade filen är låst med din lösenfras, så PrivacyNotes kan inte läsa den, och importen säger det. .csv-filen fungerar också, men den har inga egna fält."
+            "Den PGP-krypterade filen är låst med din lösenfras, så PrivacyNotes kan inte läsa den, och importen säger det. .csv-filen fungerar också, men den har inga egna fält och inga passkeys."
           ]
         },
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sina extra webbplatser, egna fält och datum. 2FA-nyckeln följer med, så [dina koder fortsätter att fungera](/sv/help/vault-totp). När en post har både en e-postadress och ett användarnamn fyller användarnamnet inloggningen och e-postadressen blir ett fält. Anteckningar kommer in som anteckningar, kort som kort och identiteter som anteckningar med varje uppgift på en egen rad. Varje hide-my-email-alias blir en anteckning med sin adress, så du behåller listan över vilken adress du gav till vilken webbplats. Proton fortsätter att vidarebefordra e-posten så länge ditt Proton-konto är öppet. Med fler än ett valv blir varje valv en tagg. Poster i papperskorgen följer inte med.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sina extra webbplatser, egna fält och datum. 2FA-nyckeln följer med, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och det gör även de passkeys du sparat i Proton Pass. När ett objekt har både en e-postadress och ett användarnamn fyller användarnamnet inloggningen och e-postadressen blir ett fält. Anteckningar kommer in som anteckningar, kort som kort, identiteter som identiteter, SSH-nycklar som SSH-nycklar och Wi-Fi-nätverk som Wi-Fi-nätverk. Varje hide-my-email-alias blir en anteckning med sin adress, så du behåller listan över vilken adress du gav till vilken webbplats. Proton fortsätter att vidarebefordra e-posten så länge ditt Proton-konto är öppet. Med fler än ett valv blir varje valv en tagg. Objekt i papperskorgen följer inte med.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp). En säker anteckning blir en anteckning och ett betalkort ett kort. ID-handlingar och personuppgifter blir anteckningar med sina uppgifter. Kategorier blir taggar, även nästlade. Dashlane har en webbplats per inloggning, så en andra webbplats finns inte i filen.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp). En säker anteckning blir en anteckning och ett betalkort ett kort. Ett namn i din personliga information blir en identitet, och ID-handlingar och annan personlig information, till exempel en adress, blir anteckningar med sina uppgifter. Kategorier blir taggar, även nästlade. Dashlane har en webbplats per inloggning, så en andra webbplats finns inte i filen.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }

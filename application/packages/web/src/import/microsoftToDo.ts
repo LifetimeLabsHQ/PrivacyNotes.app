@@ -20,33 +20,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:microsoftToDo.${key}`, options);
 
 /**
- * Microsoft To Do importer.
- *
- * Primary input: the `.zip` archive created by the free browser-only
- * PrivacyNotes Microsoft To Do Exporter (`https://todo.privacynotes.app`),
- * holding `microsoft-to-do-export.json` (schemaVersion 1) plus optional
- * files under `attachments/`.
- *
- * Also accepts:
- *   - A bare `microsoft-to-do-export.json` from the same exporter (no attachments).
- *   - Raw Microsoft Graph / `daylamtayari/Microsoft-To-Do-Export` `.json`
- *     (array of task lists or `{ value: [...] }`, camelCase or PascalCase).
- *
- * Format facts were verified against live Microsoft Graph `/v1.0/me/todo/`
- * responses exported in the importer lab (`skills/importer-lab/apps/microsoft-to-do.md`):
- *   - One `type: 'task'` note per non-empty task list.
- *   - Open tasks come first, completed tasks follow as `- [x]`.
- *   - Non-default statuses (`inProgress`, `waitingOnOthers`, `deferred`),
- *     high importance (`[Important]`), UTC local-midnight due dates resolved
- *     back to `exportedTimeZone`, recurrence (`(repeats ...)`), and categories
- *     stay visible on the task line; categories also normalize into `note.tags`.
- *   - Checklist items (`checklistItems`) become indented subtasks (`  - [ ]` / `  - [x]`).
- *   - Task notes (`body`) convert HTML via `htmlNoteToMarkdown` (with `<details>`
- *     converted to Fold callouts and unsafe schemes/tags stripped) and keep plain
- *     text literal via `escapeMarkdownText` + `linkifyLiteralText`.
- *   - Linked resources keep only http(s)/mailto links with escaped labels;
- *     attachments in the ZIP import as blobs via `FileKeys` (`mstodofile:`)
- *     and `readKeyedFiles`, separated by blank lines for TipTap block parsing.
+ * Microsoft To Do importer. Input: the `.zip` of the PrivacyNotes exporter
+ * (`todo.privacynotes.app`: `microsoft-to-do-export.json` plus `attachments/`),
+ * its bare `.json`, or a raw Graph / `daylamtayari/Microsoft-To-Do-Export` `.json`.
+ * Verified against live Graph responses (`skills/importer-lab/apps/microsoft-to-do.md`).
  */
 
 type JsonObj = Record<string, unknown>;
@@ -378,6 +355,7 @@ function escapeLinkLabel(label: string): string {
 function encodeMarkdownUrl(url: string): string {
   return url
     .trim()
+    // eslint-disable-next-line no-control-regex -- strip ASCII control characters
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, '%20')
     .replace(/\(/g, '%28')

@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">Automatické vyplňování PrivacyNotes</string>
     <string name="pn_af_config_body">Spravuj automatické vyplňování v telefonu, biometriku a návrhy nad klávesnicí v PrivacyNotes &gt; Nastavení &gt; Automatické vyplňování v telefonu.</string>
     <string name="pn_af_biometric_prompt_reason">Odemkni PrivacyNotes pro vyplnění přihlašovacích údajů</string>
+    <string name="pn_af_cxp_export_account_sub">Uložené přihlašovací údaje a přístupové klíče</string>
+    <string name="pn_af_cxp_export_title">Exportovat do {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Odemkni PrivacyNotes a pošli své uložené přihlašovací údaje a přístupové klíče do {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Odemknout a exportovat</string>
     <string name="pn_af_wrong_passcode_remaining_one">Nesprávný přístupový kód - zbývá {{count}} pokus</string>
     <string name="pn_af_wrong_passcode_remaining_few">Nesprávný přístupový kód - zbývají {{count}} pokusy</string>
     <string name="pn_af_wrong_pin_remaining_one">Nesprávný PIN - zbývá {{count}} pokus</string>

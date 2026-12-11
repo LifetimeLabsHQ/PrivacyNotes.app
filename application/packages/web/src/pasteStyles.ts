@@ -2,13 +2,9 @@ import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS, isEditorFontSize } from '
 import { isInlineCustomFontStack } from './noteFont';
 
 /**
- * Styling in HTML pasted from another app is kept only where it is one of the
- * editor's own choices. Google Docs and Word write a colour, a font and a size
- * on every run of text. Kept as they come, black text cannot be read on the
- * dark theme, and Arial at 11pt ignores the note's own font and size setting.
- * A colour, font or size from the toolbar palettes stays, so a
- * coloured word copied from a browser page of a shared note keeps its colour.
- *
+ * Pasted HTML keeps only styling that is one of the editor's own choices.
+ * Google Docs and Word write a color, font and size on every run: black text
+ * is unreadable on the dark theme, and Arial 11pt ignores the note's own font.
  * The editor's own copy carries the document itself and never comes here.
  */
 

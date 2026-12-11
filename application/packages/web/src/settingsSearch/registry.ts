@@ -1,16 +1,7 @@
-/**
- * The index of the settings search: one entry per setting a reader can look
- * for, pointing at the catalog keys its pane already shows. Every language
- * gets its index from its own catalogs, so nothing here is translated.
- *
- * `id` is also the `data-setting` marker on the rendered row; the anchor test
- * (tests/settingsSearch.test.ts) holds the two lists together. A key is
- * written `namespace:path`. `brand` marks a label that is a product name and
- * reads the same in every language. `keywords` says the entry has a list under
- * `settingsSearch:keywords.<id with dots as underscores>`. `shownOn` names the
- * pane's own rule for a row some devices never show; the search reads it
- * through `isShown` in SettingsSearchResults.tsx, which keeps this file data.
- * Spec: docs/internal/design/ui-patterns.md (section 114, settings search)
+/** The index of the settings search: one entry per setting a reader can look
+ * for, pointing at the catalog keys (`namespace:path`) its pane already shows,
+ * so nothing here is translated. `id` is also the `data-setting` marker on the
+ * rendered row; A test holds the two lists together.
  */
 import { passkeysReleased } from '../passkeysRelease';
 
@@ -45,9 +36,12 @@ export type SettingEntry = {
   /** The inner tab the row lives on, handed to the pane as its first tab. */
   tab?: string;
   label: string;
+  /** A label that is a product name and reads the same in every language. */
   brand?: true;
   options?: readonly string[];
+  /** The entry has a list under `settingsSearch:keywords.<id with dots as underscores>`. */
   keywords?: true;
+  /** The pane's own rule for a row some devices never show; read through `isShown` in SettingsSearchResults.tsx, which keeps this file data. */
   shownOn?: 'storeBuild' | 'keyboard' | 'realAccount' | 'desktopApp' | 'appSize' | 'captureBlock' | 'clearClipboard' | 'commandLine' | 'phoneApp' | 'phoneAutofill' | 'healthSync' | 'plugins' | 'ownStorageOpen';
   /** An entry for a whole section: it opens the pane and flashes nothing. */
   isSection?: true;
@@ -237,7 +231,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'export.calendar', section: 'import', tab: 'export', label: 'importExport:export.calendarExportTitle' },
   { id: 'export.drawings', section: 'import', tab: 'export', label: 'importExport:export.drawingsExportTitle' },
   { id: 'export.places', section: 'import', tab: 'export', label: 'importExport:export.placesExportTitle' },
-  { id: 'export.vault', section: 'import', tab: 'export', label: 'importExport:export.vaultExportTitle' },
+  { id: 'export.vault', section: 'import', tab: 'export', label: 'importExport:export.vaultExportTitle', keywords: true },
   { id: 'backup.manual', section: 'backup', tab: 'manual', label: 'importExport:shell.tabManual' },
   { id: 'import.automatic', section: 'backup', tab: 'automatic', label: 'importExport:auto.title', keywords: true },
   { id: 'import.restore', section: 'backup', tab: 'restore', label: 'importExport:shell.tabRestore' },
@@ -252,6 +246,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'wellness.csv', section: 'import', tab: 'wellness', label: 'stats:wellness.export.downloadCSV' },
   importer('1password', '1Password'),
   importer('bitwarden', 'Bitwarden'),
+  { ...keyedImporter('cxf', 'importExport:sourceLabel.cxf'), keywords: true },
   importer('dashlane', 'Dashlane'),
   importer('enpass', 'Enpass'),
   importer('keepass', 'KeePass'),
@@ -260,14 +255,14 @@ const ROW_ENTRIES: SettingEntry[] = [
   importer('msecure', 'mSecure'),
   importer('nordpass', 'NordPass'),
   importer('proton-pass', 'Proton Pass'),
-  // The Passwords tab's search words, kept on the row that took its place (#608).
+  // The Passwords tab's search words live on this row.
   { ...keyedImporter('browser-passwords', 'importExport:sourceLabel.browserPasswords'), keywords: true },
 
   // Account (the plan pane)
   { id: 'plan.devices', section: 'plan', label: 'settings:devices.heading', keywords: true },
   { id: 'plan.upgrade', section: 'plan', label: 'settings:plan.upgradeToPro', keywords: true },
   { id: 'plan.restorePurchases', section: 'plan', label: 'settings:plan.restore.heading', shownOn: 'storeBuild' },
-  { id: 'plan.signOut', section: 'plan', label: 'settings:account.signOut', keywords: true },
+  { id: 'plan.signOut', section: 'plan', label: 'settings:account.signOut', keywords: true, shownOn: 'realAccount' },
   { id: 'plan.dangerZone', section: 'plan', label: 'settings:danger.heading', keywords: true },
 
   // Storage
@@ -275,7 +270,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'storage.addon', section: 'storage', label: 'settings:storage.addonHeading', keywords: true },
   { id: 'storage.usage', section: 'storage', tab: 'usage', label: 'settings:storage.usage.tab', keywords: true },
 
-  // Images, a tab of Storage since 2026-10-22
+  // Images, a tab of Storage.
   { id: 'storage.images', section: 'storage', tab: 'images', label: 'notes:settings.imagesLabel', keywords: true },
   { id: 'images.spaceSaver', section: 'storage', tab: 'images', label: 'settings:images.spaceSaverTitle', keywords: true },
   { id: 'images.compression', section: 'storage', tab: 'images', label: 'settings:images.compressionTitle', options: ['settings:images.level.standard', 'settings:images.level.small', 'settings:images.level.tiny'], keywords: true },
@@ -304,7 +299,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'security.phoneAutofill', section: 'autofill', label: 'security:phoneAutofill.toggleLabel', keywords: true, shownOn: 'phoneAutofill' },
   { id: 'security.phrase', section: 'security', tab: 'phrase', label: 'security:modal.tabPhrase', keywords: true },
   // The Passkeys tab exists only while the release switch is on, so its row
-  // does too. Spec: docs/contrib/passkeys.md (4.4)
+  // does too.
   ...(passkeysReleased() ? [{ id: 'security.passkeys', section: 'security' as const, tab: 'twoFactor', label: 'notes:vaultFilter.passkeys', keywords: true as const }] : []),
   { id: 'security.twoFactor', section: 'security', tab: 'twoFactor', label: 'security:modal.tabTwoFactor', options: ['security:twoFactor.title', 'security:twoFactor.backupKey', 'security:twoFactor.start'], shownOn: 'realAccount' },
   { id: 'security.qrCode', section: 'security', tab: 'phrase', label: 'security:phraseView.showQr', options: ['security:phraseView.saveQr'] },
@@ -345,7 +340,6 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.linkSuggestions', section: 'editor', tab: 'behavior', label: 'notes:connections.related', keywords: true },
   // Behind the release switch in onDeviceAi.ts.
   { id: 'appearance.smartConnectionsLink', section: 'editor', tab: 'behavior', label: 'settings:onDeviceAi.title', shownOn: 'plugins' },
-  // Spec: docs/internal/plans/plugins.md (section 5, Settings search)
   { id: 'plugins.smartConnections', section: 'downloads', tab: 'plugins', label: 'settings:onDeviceAi.title', keywords: true, shownOn: 'plugins' },
   { id: 'plugins.ocr', section: 'downloads', tab: 'plugins', label: 'settings:plugins.ocr.title', keywords: true, shownOn: 'plugins' },
   { id: 'plugins.translate', section: 'downloads', tab: 'plugins', label: 'settings:plugins.translate.title', keywords: true, shownOn: 'plugins' },
@@ -361,6 +355,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.view', section: 'lists', label: 'settings:appearance.viewTitle', options: ['settings:appearance.viewList', 'settings:appearance.viewGrid'], keywords: true },
   { id: 'appearance.confirmTrash', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmTrashTitle', keywords: true },
   { id: 'appearance.confirmArchive', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmArchiveTitle', keywords: true },
+  { id: 'appearance.confirmLeakCheck', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmLeakCheckTitle', keywords: true },
   { id: 'appearance.autoLocationNotes', section: 'editor', tab: 'behavior', label: 'settings:appearance.autoLocationTitle', keywords: true, shownOn: 'phoneApp' },
   { id: 'appearance.autoLocationJournal', section: 'editor', tab: 'behavior', label: 'settings:appearance.autoLocationJournal', keywords: true, shownOn: 'phoneApp' },
   { id: 'appearance.taskConfetti', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.taskConfettiTitle', keywords: true },
@@ -404,7 +399,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'calendar.weekStart', section: 'date', tab: 'calendar', label: 'settings:calendar.weekStart', keywords: true },
   { id: 'calendar.weekNumbers', section: 'date', tab: 'calendar', label: 'settings:calendar.weekNumbers', keywords: true },
   { id: 'calendar.hours', section: 'date', tab: 'calendar', label: 'settings:calendar.hours', keywords: true },
-  // The subscribed calendars, first in the tab; the calendar's gear lands here (#811).
+  // The subscribed calendars, first in the tab; the calendar's gear lands here.
   { id: 'calendar.feeds', section: 'date', tab: 'calendar', label: 'importExport:webcal.subscribed' },
   { id: 'date.ninja', section: 'date', tab: 'ninja', label: 'settings:ninjaGuide.eventsSearchTitle', keywords: true },
 

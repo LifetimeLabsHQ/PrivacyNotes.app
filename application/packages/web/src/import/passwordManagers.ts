@@ -7,11 +7,12 @@ import type { Importer } from './types';
 import { zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
+import { FilePasskeys, isEmptyPasskeyShell, loadPasskeyKeys, otherSites } from './passkeyImport';
+import { protonPasskeysOf } from './protonPasskey';
 
 /**
- * Importers for the password managers whose exports the lab made for real in
- * their own apps (2026-11-12, seeded with the same PNLAB items through each
- * app's importer, then exported in the app):
+ * Importers for the password managers, written against exports made in each
+ * app:
  *
  *   LastPass    lastpass_vault_export.csv
  *               url,username,password,totp,extra,name,grouping,fav
@@ -35,13 +36,15 @@ import { withBareLinks } from './bareLinks';
  *               username; times are epoch seconds; `state` 2 is the trash.
  *               A hide-my-email alias is `type: "alias"` with its address in
  *               the item's own `aliasEmail` and an empty `content`; the
- *               mailbox it forwards to is not in the file. An SSH key is
+ *               mailbox it forwards to is not in the file. A login's
+ *               passkeys are in its `content.passkeys`, each with the stored
+ *               credential in its own `content` (`protonPasskey.ts`); the
+ *               CSV has none. An SSH key is
  *               `type: "sshKey"` with `privateKey` and `publicKey` in its
  *               `content` (Proton's published format, not seen in a real
  *               export yet).
  *               A .pgp export is encrypted and refused with a way out.
  *
- * Spec: docs/internal/plans/password-manager-importers.md (section 2)
  */
 
 const msg = (ns: string, key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:${ns}.${key}`, options);
@@ -235,6 +238,8 @@ const protonPassImporterBase: Importer = {
     const vaults = Object.values(data.vaults ?? {});
     let trashed = 0;
     let aliases = 0;
+    // The key checks load with the first login that holds a passkey.
+    let filePasskeys: FilePasskeys | null = null;
     for (const vault of vaults) {
       // One vault is every item's vault and says nothing; several become tags.
       const vaultTags = vaults.length > 1 && vault.name ? [vault.name] : [];
@@ -260,9 +265,23 @@ const protonPassImporterBase: Importer = {
         if (d.type === 'login') {
           const urls = Array.isArray(c.urls) ? c.urls.filter((u): u is string => typeof u === 'string') : [];
           const { username, extra } = protonUser(str('itemUsername'), str('itemEmail'));
-          // A login's passkeys are not read; the summary counts them.
-          if (Array.isArray(c.passkeys) && c.passkeys.length > 0) items.lostPasskeys(c.passkeys.length);
-          items.login({ ...common, url: urls[0] ?? '', extraUrls: urls.slice(1), username, password: str('password'), totp: str('totpUri'), fields: [...extra, ...fields] });
+          const offered = Array.isArray(c.passkeys) ? c.passkeys : [];
+          if (offered.length > 0) filePasskeys ??= new FilePasskeys(await loadPasskeyKeys());
+          const file = filePasskeys;
+          const countedBefore = file ? file.duplicates + file.overLimit : 0;
+          const passkeys = file ? protonPasskeysOf(offered, file) : [];
+          // The ones that could not come in; the summary counts them. A second
+          // copy of one the file brought, and one past the cap, have lines of their own.
+          const countedApart = file ? file.duplicates + file.overLimit - countedBefore : 0;
+          items.lostPasskeys(offered.length - passkeys.length - countedApart);
+          const login = { username, password: str('password'), totp: str('totpUri'), notes: common.notes };
+          const loginFields = [...extra, ...fields];
+          // A login that only carried passkeys, none of which came in.
+          if (isEmptyPasskeyShell(login, offered.length, passkeys.length, loginFields.length)) continue;
+          for (const site of otherSites(passkeys, urls)) {
+            items.warnings.push(i18n.t('importLog:bitwarden.passkeyOtherSite', { name: common.title || urls[0], site }));
+          }
+          items.login({ ...common, ...login, url: urls[0] ?? '', extraUrls: urls.slice(1), fields: loginFields, passkeys });
         } else if (d.type === 'creditCard') {
           protonCard(items, common, c, fields);
         } else if (d.type === 'identity') {
@@ -303,6 +322,8 @@ const protonPassImporterBase: Importer = {
     }
     if (trashed) items.transforms.push(msg('protonPass', 'leftTrash', { count: trashed }));
     if (aliases) items.transforms.push(msg('protonPass', 'keptAliases', { count: aliases }));
+    if (filePasskeys?.duplicates) items.warnings.push(i18n.t('importLog:cxf.skippedDuplicatePasskeys', { count: filePasskeys.duplicates }));
+    if (filePasskeys?.overLimit) items.warnings.push(i18n.t('importLog:shared.passkeysOverLimit', { count: filePasskeys.overLimit }));
     return items.result('proton-pass', fail);
   },
 };

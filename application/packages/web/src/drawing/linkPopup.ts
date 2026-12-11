@@ -1,25 +1,7 @@
 /**
- * Three faults of Excalidraw's link popup (0.18.1) inside the app's pane,
- * where the canvas does not start at the page's corner:
- *
- * - It is centred over the shape with no check of the canvas edges. A shape
- *   near the left edge put it partly outside the canvas, which cuts it off
- *   (`[[Note]]` read `[Note]]`); a shape near the top put it wholly above
- *   the canvas, out of sight. It also lay on the shape panel.
- * - Its auto-hide compares the pointer's page position with the popup's
- *   position in the canvas, so the popup closed under the pointer as soon
- *   as the pointer left the shape's column (`shouldHideLinkPopup`).
- *
- * This keeps the popup inside the canvas: right of the shape panel where
- * there is room for both, and under the shape where there is no room above
- * it. A pointer move over the popup reaches Excalidraw as the same point of
- * the popup at the place Excalidraw put it, which its check takes for "on
- * the popup".
- *
- * Excalidraw writes the popup's `left` and `top` inline on each render
- * where the value changes, so a style change is the moment to correct it;
- * the values Excalidraw wrote are kept on the element (`data-pn-stock-*`).
- * Spec: docs/internal/specs/drawing.md (section 3)
+ * Keeps Excalidraw's link popup (0.18.1) inside a canvas that does not start at
+ * the page's corner: stock centers it with no edge check, and its auto-hide
+ * compares page and canvas positions. Stock left/top live in `data-pn-stock-*`.
  */
 
 const GAP = 8;

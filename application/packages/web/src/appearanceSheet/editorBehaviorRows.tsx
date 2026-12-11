@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { PencilSimpleSlash, Intersect, Sparkle, ClipboardText, Copy, LinkSimple, ArrowRight, BoxArrowDown, MapPin, PILLAR_GLYPHS } from '../icons';
+import { PencilSimpleSlash, Intersect, Sparkle, ClipboardText, Copy, LinkSimple, ArrowRight, BoxArrowDown, MapPin, ShieldCheck, PILLAR_GLYPHS } from '../icons';
 import { DeviceOnlyTip, ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, settingsSegClass } from '../settingsUI';
 import { Switch } from '../Switch';
 import { pluginsShown, useMeaningState } from '../onDeviceAi';
@@ -12,7 +12,6 @@ import type { SheetT, ThemeApi, SheetSettings, RowLayout } from './types';
 /**
  * Editor > Behavior keeps one line for Smart connections once it lives in
  * Settings > Plugins: the title, its state in a word, and "Manage in Plugins".
- * Spec: docs/internal/plans/plugins.md (section 5, Editor > Behavior)
  */
 function SmartConnectionsLink({ isPro, onOpen }: { isPro: boolean; onOpen?: () => void }) {
   const { t } = useTranslation('settings');
@@ -31,13 +30,10 @@ function SmartConnectionsLink({ isPro, onOpen }: { isPro: boolean; onOpen?: () =
 }
 
 /**
- * Settings > Editor > Behavior: read-only opening, copied and pasted text,
- * link clicks, typed symbols, suggested connections, the trash and archive
- * confirms and the automatic location.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * Settings > Editor > Behavior: opening, copy and paste, link clicks, typed
+ * symbols, suggested connections, the confirms and the automatic location.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, settings }: {
   t: SheetT;
@@ -51,7 +47,7 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
   const { copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly } = themeApi;
   const {
     typedSymbols, onTypedSymbolsChange, linkSuggestions, onLinkSuggestionsChange, confirmTrash, onConfirmTrashChange,
-    confirmArchive, onConfirmArchiveChange,
+    confirmArchive, onConfirmArchiveChange, confirmLeakCheck, onConfirmLeakCheckChange,
   } = settings;
   const behaviorRows = (
     <>
@@ -74,7 +70,7 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
       {/* Copied text - what the plain-text part of a copy holds. Markdown
           keeps today's copy; Plain text drops the `- [ ]` and every other
           formatting character for targets that print them as they are.
-          Device-local. Spec: docs/internal/specs/paste-pictures.md (section 3.6) */}
+          Device-local. */}
       <div data-setting="appearance.copyFormat" className={row}>
         <div className="min-w-0">
           <RowTitle icon={Copy} hint={<DeviceOnlyTip />}>{t('appearance.copyFormatTitle')}</RowTitle>
@@ -97,8 +93,7 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
 
       {/* Pasted text - the other half of the clipboard. Plain text pastes
           from other apps as lines of text, the way Shift+paste does, for
-          phones that have no such key. Device-local.
-          Spec: docs/internal/issues/0508.md (Spec) */}
+          phones that have no such key. Device-local. */}
       <div data-setting="appearance.pasteFormat" className={row}>
         <div className="min-w-0">
           <RowTitle icon={ClipboardText} hint={<DeviceOnlyTip />}>{t('appearance.pasteFormatTitle')}</RowTitle>
@@ -153,8 +148,7 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
           so the divided list draws no rule between them (ui-patterns 185). */}
       <div>
         {/* Link suggestions in the Connections panel: notes on the same topic
-            that no link joins. On by default. Synced.
-            Spec: docs/internal/specs/related-notes.md */}
+            that no link joins. On by default. Synced. */}
         <Switch
           setting="appearance.linkSuggestions"
           icon={<Intersect className="text-accent" />}
@@ -167,7 +161,7 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
         />
         {/* Smart connections lives in Settings > Plugins; the Editor keeps a
             link right under the suggestions it adds to (D3). Behind the
-            release switch in onDeviceAi.ts. Spec: docs/internal/plans/plugins.md (section 5) */}
+            release switch in onDeviceAi.ts. */}
         {pluginsShown() && <SmartConnectionsLink isPro={isPro} onOpen={onOpenPlugins} />}
       </div>
 
@@ -197,9 +191,22 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
         className="gap-x-5 py-3"
       />
 
+      {/* Ask before a leak check: the leak check window's "Don't ask
+          again" box turns it off. Synced. (#1158) */}
+      <Switch
+        setting="appearance.confirmLeakCheck"
+        icon={<ShieldCheck className="text-accent" />}
+        labelClassName={ROW_TITLE}
+        label={t('appearance.confirmLeakCheckTitle')}
+        description={t('appearance.confirmLeakCheckDesc')}
+        checked={confirmLeakCheck}
+        onChange={onConfirmLeakCheckChange}
+        className="gap-x-5 py-3"
+      />
+
       {/* Automatically add my location: one switch per type, on this phone
           only, off by default. Phones only: a desktop cannot read a
-          position. Spec: docs/internal/specs/note-location.md (section 3c) */}
+          position. */}
       {canReadPosition() && (
         <div className="pt-4">
           <SectionEyebrow icon={MapPin}>{t('appearance.autoLocationTitle')}<DeviceOnlyTip phone /></SectionEyebrow>

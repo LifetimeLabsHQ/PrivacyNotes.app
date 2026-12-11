@@ -1,15 +1,7 @@
 /// <reference lib="webworker" />
 /**
- * The plugin worker: the one place where WebAssembly runs. Its script gets a
- * policy of its own (`_headers` on the web, `script_csp.rs` in the apps):
- * WebAssembly yes, `eval` no, network none. So it never fetches: the main
- * thread checks every file against its pinned hash and transfers the bytes
- * here (D22). One thread: the policy blocks nested workers (`worker-src 'none'`;
- * without it they would fall under `script-src 'self'`), and the page is
- * not cross-origin isolated.
- *
- * Each plugin's engine is a module of its own, imported on its first `load`.
- * Spec: docs/internal/plans/plugins.md (section 4)
+ * The one place WebAssembly runs. Its policy (`_headers`, `script_csp.rs`) has no
+ * `eval`, no network, no nested workers, so bytes come from the main thread (D22).
  */
 import type * as Ort from 'onnxruntime-web/wasm';
 import type { WorkerReply, WorkerRequest } from './workerProtocol';
@@ -22,12 +14,10 @@ export type Engine = {
 export type EngineModule = { load: (files: Record<string, ArrayBuffer>, ortApi: typeof Ort) => Promise<Engine> };
 
 /**
- * onnxruntime, as a chunk of its own. A static import would put it in this
- * entry chunk, and an engine that imports it too (`ppu-paddle-ocr` does)
- * would import this entry back: WebKit then runs this module a second time,
- * whose `onmessage` replaces this one with an empty `loaded`, so every call
- * after the first load answers `not-loaded`. tests/pluginWorkerHeaders.test.ts
- * checks that no chunk imports the entry.
+ * onnxruntime, as a chunk of its own: a static import would let an engine that
+ * imports it too (`ppu-paddle-ocr` does) import this entry back, and WebKit
+ * then runs this module twice; the second `onmessage` replaces this one, so
+ * calls answer `not-loaded`.
  */
 let ortApi: Promise<typeof Ort> | null = null;
 const onnxRuntime = () => (ortApi ??= import('onnxruntime-web/wasm'));

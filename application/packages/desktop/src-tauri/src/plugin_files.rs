@@ -1,22 +1,8 @@
-//! The files of Settings > Plugins in the desktop apps: one folder per store
-//! under the app's data folder, `<app local data>/plugins/files/` and
-//! `<app local data>/plugins/smart-connections/`, so a person (or a cleanup
-//! tool) sees them as the app's own files, apart from the web view's data.
-//! The browser build keeps them in Cache Storage (`pluginStore.ts`).
-//!
-//! The web view never passes a path: it names a store from a fixed list and
-//! a file name of letters, digits, `.`, `_` and `-`. Every file is checked
-//! against its pinned SHA-256 on the web side before it is written and again
-//! each time it is read, so this side only stores bytes. A write goes to a
-//! `.partial` file first and is renamed, so a crash never leaves half a file
-//! under a real name.
-//!
-//! Every command answers a short code on failure, never a path or an OS
-//! message: `not-main`, `bad-store`, `bad-name`, `gone`, `full`, `io`.
-//! Commands are reachable from every window, so each one refuses a caller
-//! that is not the main window.
-//!
-//! Spec: docs/internal/plans/plugins.md (section 3)
+//! Settings > Plugins files in the desktop apps: one folder per store under
+//! `<app local data>/plugins/`. The web view never passes a path, only a store
+//! from a fixed list and a file name. A write goes to `.partial` and is renamed,
+//! so a crash leaves no half file. Failures answer a short code, never a path
+//! or OS message; every command refuses a caller that is not the main window.
 
 use crate::backup_dest::{blocking, is_full, main_only};
 use std::fs;

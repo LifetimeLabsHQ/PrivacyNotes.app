@@ -1,14 +1,7 @@
 /**
- * Paddle.js checkout integration.
- *
- * Loads the Paddle SDK, initialises it with the correct environment
- * (sandbox vs production), and opens the checkout overlay.
- *
- * The user's pubkey is passed as customData so the paddle-webhook edge
- * function can write it to pro_pubkeys on transaction.completed.
- *
- * After a successful checkout, the callback triggers a pro-status
- * re-check so the UI updates without requiring a page reload.
+ * Paddle.js checkout integration: loads the SDK for the right environment
+ * and opens the overlay. The pubkey goes in customData so paddle-webhook
+ * can write it to pro_pubkeys on transaction.completed.
  */
 
 import { STORAGE_PACKAGES, type StoragePackage } from './pricing';
@@ -166,16 +159,9 @@ export async function openProCheckout(
   // Always update so the callback is fresh for this checkout session.
   latestOnComplete = onSuccess;
 
-  // No attribution field here, deliberately. The source is cleared from
-  // sessionStorage the moment it reaches the server at signup, and a
-  // purchase always happens after signup - usually months later, in a
-  // different tab - so anything read here would be null every time.
-  // Reviving it would mean either keeping a marketing tag alive on the
-  // app host (the one thing the design refuses) or letting the client
-  // read its own account_origin row. Neither is worth it: revenue per
-  // placement already falls out of account_origin joined to pro_pubkeys,
-  // which is what admin_account_origin_summary() returns.
-  // Spec: docs/internal/plans/partner-attribution.md (section 3, layer 3)
+  // No attribution field: the source is cleared from sessionStorage at
+  // signup, long before a purchase, so it would always be null here.
+  // Revenue per placement comes from account_origin joined to pro_pubkeys.
   window.Paddle!.Checkout.open({
     items: [{ priceId: PADDLE_PRO_PRICE_ID, quantity: 1 }],
     ...(PADDLE_BETA_DISCOUNT_ID ? { discountId: PADDLE_BETA_DISCOUNT_ID } : {}),
@@ -184,15 +170,9 @@ export async function openProCheckout(
 }
 
 /**
- * Load + initialize Paddle.js WITHOUT opening a checkout ourselves.
- *
- * Used by the /checkout page when a Paddle-sent payment link lands
- * there with `?_ptxn=<transaction id>` (update-payment-method and
- * dunning emails for the storage subscriptions). Paddle.js watches the
- * URL for `_ptxn` and auto-opens the checkout for that transaction as
- * soon as it is initialized - our only job is to be initialized.
- * onComplete fires on checkout.completed, same as a normal checkout.
- * Spec: docs/internal/domain-split.md (Paddle default payment link -> /checkout)
+ * Load + initialize Paddle.js WITHOUT opening a checkout ourselves: for
+ * `/checkout?_ptxn=<id>` links, Paddle.js watches the URL and opens that
+ * transaction once initialized. onComplete fires on checkout.completed.
  */
 export async function initPaddleForTransaction(
   onComplete: () => void,
@@ -229,14 +209,9 @@ export function isStorageConfigured(): boolean {
 }
 
 /**
- * Open the Paddle checkout overlay for a storage add-on package.
- *
- * Used for the first storage purchase. Switching packages later goes
- * through the manage-storage-sub edge function, not a new checkout.
- *
- * @param pubkey - the user's hex pubkey, forwarded as customData
- * @param priceId - the chosen package's Paddle price ID
- * @param onSuccess - called when the checkout completes successfully
+ * Open the Paddle checkout overlay for the first storage add-on purchase.
+ * Switching packages later goes through the manage-storage-sub edge function.
+ * `pubkey` is forwarded as customData; `onSuccess` runs when checkout completes.
  */
 export async function openStorageCheckout(
   pubkey: string,

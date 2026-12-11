@@ -26,11 +26,8 @@ function sameMonth(a: string, b: string): boolean {
 }
 
 /**
- * Shared leaf calendar popover used by both `VaultExpiryDateField` and
- * `DateInputField` (web app + browser extension). Keeps the month grid and
- * month/year sub-picker (with direct 4-digit year entry for distant dates
- * such as birth dates) in one place without pulling `intlFormat.ts` or
- * `MonthGrid.tsx` into the extension bundle.
+ * Shared leaf calendar popover of `VaultExpiryDateField` and `DateInputField`
+ * (web app + browser extension), free of `intlFormat.ts` and `MonthGrid.tsx`.
  */
 function DateCalendarPopover({
   open,
@@ -61,6 +58,7 @@ function DateCalendarPopover({
   const gridRef = useRef<HTMLDivElement>(null);
   const monthsRef = useRef<HTMLDivElement>(null);
   const movedRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   const today = toLocalIso(new Date());
   const validDay = day && isValidExpiryDay(day) ? day : null;
@@ -89,7 +87,21 @@ function DateCalendarPopover({
 
   // Push above the Popover's Escape handler while the Month/Year sub-picker is open
   // so Escape steps back to the day grid before closing the popover.
-  useEscapeToClose(closePicker, open && picking);
+  const pickerIsTop = useEscapeToClose(closePicker, open && picking);
+  // That entry also makes the Popover skip its outside-click check, so while
+  // picking, a press outside the panel closes the popover here instead.
+  useEffect(() => {
+    if (!open || !picking) return;
+    const down = (e: PointerEvent) => {
+      // A dialog opened on top owns the press, as in Popover.
+      if (!pickerIsTop()) return;
+      const target = e.target as Node;
+      if (panelRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [open, picking, onClose, anchorRef, pickerIsTop]);
 
   useEffect(() => {
     if (!open) {
@@ -161,6 +173,7 @@ function DateCalendarPopover({
       anchorRef={anchorRef}
       onClose={onClose}
       label={label}
+      panelRef={panelRef}
       className={`w-72 p-2.5 ${popoverClassName}`.trim()}
     >
       <div className="w-full select-none">
@@ -318,13 +331,10 @@ function DateCalendarPopover({
 }
 
 /**
- * Shared leaf type-and-pick date input (web app + browser extension).
- * Replaces native HTML date inputs, which ignore Settings > Calendar >
- * Date & Time and force the browser's locale order (e.g. US mm/dd/yyyy).
- *
- * Displays and parses dates in the user's chosen `dateOrder` (`dd/mm/yyyy`,
- * `mm/dd/yyyy`, or `yyyy-mm-dd`, while always accepting unambiguous ISO
- * `YYYY-MM-DD`), and pairs with the shared `DateCalendarPopover` for picking.
+ * Shared leaf type-and-pick date input (web app + browser extension). Native
+ * date inputs ignore Settings > Calendar > Date & Time, so this shows and
+ * parses the user's `dateOrder` and always accepts unambiguous ISO
+ * `YYYY-MM-DD`. Pairs with `DateCalendarPopover` for picking.
  */
 export function DateInputField({
   value,
@@ -455,13 +465,10 @@ export function DateInputField({
 }
 
 /**
- * Shared leaf expiration date picker used by both the web app's LoginForm /
- * SshKeyForm and the browser extension's Add/Edit Login / SSH sheets.
- *
- * Kept free of `intlFormat.ts` / `i18n.ts` / `MonthGrid.tsx` so the browser
- * extension bundles the exact same calendar popover without pulling all 22
- * full web locale catalogs. Web callers pass `formatDate` and `weekStart` so
- * the picker honors the user's synced Date format and First day of the week.
+ * Shared leaf expiration date picker (web LoginForm / SshKeyForm and the
+ * extension's login / SSH sheets). Kept free of `intlFormat.ts` / `i18n.ts` /
+ * `MonthGrid.tsx` so the extension does not bundle the web locale catalogs.
+ * Web callers pass `formatDate` and `weekStart` for the user's settings.
  */
 export function VaultExpiryDateField({
   day,

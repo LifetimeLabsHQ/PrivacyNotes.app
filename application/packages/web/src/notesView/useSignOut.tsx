@@ -73,7 +73,7 @@ export function useSignOutActions(args: {
       user opted out with "never remind me again" or their phrase is
       stored server-side (custodial), and nothing exists on this device
       only. Fires for both phrase and OAuth sessions - OAuth re-signin
-      alone no longer recovers the phrase (see docs/internal/specs/oauth-zk-fix.md). */
+      alone no longer recovers the phrase. */
   function handleSignOutClick() {
     // Demo has no real account to sign out of; signing out drops the app into
     // the real onboarding/Turnstile flow it can never complete (and strands
@@ -202,11 +202,8 @@ export function renderSessionExpired(args: {
   return (sessionExpired || revalidationExpired) && !showSignOutConfirm && !showSecurity && (
     <SessionExpiredModal
       onSignOut={() => {
-        // Never wipe blind. This sign-out is forced by the server,
-        // not chosen, so the phrase-backup guard runs even for
-        // users who ticked "don't remind me again" on a voluntary
-        // sign-out - they consented to skipping a reminder they
-        // asked for, not to losing a vault they did not. #121
+        // Never wipe blind. Forced by the server, not chosen, so the phrase-backup guard runs
+        // even for users who ticked "don't remind me again" on a voluntary sign-out.
         setSignOutDontRemind(false);
         // Fill in the unsynced-notes warning; the count lands a
         // beat after the modal opens, which is fine.

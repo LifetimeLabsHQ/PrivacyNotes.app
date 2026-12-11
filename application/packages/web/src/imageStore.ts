@@ -1,15 +1,8 @@
 /**
- * Image store - upload, fetch, cache for encrypted image blobs.
- *
- * Local-first architecture:
- * - Upload: encrypt → cache in IndexedDB → return UUID instantly →
- *   background upload to Supabase Storage + quota adjustment.
- * - Fetch: check IndexedDB cache → fall back to Supabase download.
- * - On init: processPendingUploads() retries blobs that were cached
- *   locally but never made it to the server (app closed, network error).
- *
- * Blob naming: `<pubkey>/<uuid>` - RLS on the bucket restricts access
- * to rows where the path prefix matches the user's pubkey.
+ * Image store: encrypted blobs, cached in IndexedDB first. An upload returns
+ * its UUID at once and finishes in the background; processPendingUploads()
+ * retries blobs that never reached the server. Blob naming `<pubkey>/<uuid>`:
+ * bucket RLS matches the path prefix to the user's pubkey.
  */
 
 import { encryptBlob, decryptBlob, type SupabaseClient } from '@notes/shared';
@@ -31,15 +24,9 @@ import { newBlobId, openedImageBytes, sealedImageBytes } from './blobBind';
 
 /**
  * Encrypted blob sizes learned from a Storage listing, keyed by uuid.
- *
- * imageDedup carries the same number, but it is keyed by the SHA-256 of the
- * pre-encryption bytes, which only the device that uploaded the image holds.
- * A new phone, a fresh browser or a cleared cache has no row to update, so a
- * size read off Storage lives here instead. A blob is immutable, so a uuid
- * keeps its size for good and this never needs invalidating.
- *
- * The listing that fills this scans the whole bucket, so the cache is what
- * holds it to once per device rather than once per render.
+ * imageDedup is keyed by the pre-encryption hash, which only the uploading
+ * device holds, so a new phone or cleared cache has no row to update. Blobs
+ * are immutable: nothing invalidates this, and it spares a bucket scan.
  */
 const IMAGE_SIZES_KEY = 'imageSizesByUuid';
 
@@ -79,23 +66,10 @@ function gcChunks(uuids: string[]): string[][] {
 }
 
 /**
- * Look up blob sizes in Storage and remember what the listing resolves.
- *
- * The listing pages, because an account can hold more blobs than one call
- * returns and Storage answers with the first page only: a blob past that page
- * has no size any single call can reach. Paging stops the moment every wanted
- * uuid is accounted for, so a full scan is the worst case rather than the norm,
- * and one call already costs a scan of the whole bucket.
- *
- * `sizes` holds the wanted uuids only. The bucket also holds attachments, whose
- * stored size is the encrypted one; a caller that maps sizes onto items by uuid
- * would otherwise show that size in place of the real one. The remembered
- * cache keeps every size the scan paid for, because it is read by uuid.
- *
- * `absent` names the uuids the listing walked past without finding, which is
- * what a note referencing a removed blob leaves behind. Nothing here remembers
- * them: the same blob can still arrive from another device, so how long to stop
- * asking belongs to the caller.
+ * `sizes` holds the wanted uuids only: attachments share the bucket, and a
+ * caller mapping sizes onto items by uuid would show theirs in place of the
+ * real one. `absent` names uuids the listing walked past; nothing here
+ * remembers them, as the blob can still arrive from another device.
  */
 export async function listImageSizes(
   supabase: SupabaseClient,
@@ -147,12 +121,9 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   }
 
   /**
-   * Upload an image: encrypt → cache locally → return UUID instantly.
-   * Supabase upload + quota adjustment runs in background.
-   *
-   * Deduplication: hashes the processed bytes with SHA-256. If the same
-   * content was uploaded before, returns the existing UUID without
-   * hitting the server again.
+   * Upload an image: encrypt, cache locally, return the UUID instantly; the
+   * Supabase upload and quota adjustment run in the background. Identical
+   * content (SHA-256 of the processed bytes) returns the existing UUID.
    */
   async uploadImage(data: Uint8Array): Promise<string> {
     // Content-hash dedup check.
@@ -192,11 +163,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   }
 
   /**
-   * Upload encrypted blob to Supabase and adjust quota.
-   * On permanent failure: marks the row UPLOAD_REFUSED and keeps the
-   * local cache, now the only copy, so restored/pasted images remain
-   * viewable offline.
-   * On transient failure: keeps pendingUpload for retry on next init.
+   * Upload the encrypted blob and adjust quota. A permanent failure marks
+   * the row UPLOAD_REFUSED and keeps the local cache, now the only copy, so
+   * the image stays viewable offline. A transient one keeps pendingUpload
+   * for retry on next init.
    */
   private async _backgroundUpload(uuid: string, encrypted: Uint8Array): Promise<void> {
     // Demo mode makes zero server calls - the blob lives only in the
@@ -259,7 +229,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
         if (error.kind === 'quota' || isBlobQuotaError(msg)) {
           // Retryable - pendingUpload stays 1, but still toast the user now.
           // Mark the row so the retry sweep skips it while it cannot fit
-          // and the status surfaces say "doesn't fit" (backlog #143).
+          // and the status surfaces say "doesn't fit".
           await markIfPending(db.imageDedup, uuid, { quotaBlocked: 1 });
           this.onBackgroundError?.(msg);
         }
@@ -277,7 +247,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
           // Storage uncounted), but leave pendingUpload=1 so a later pass
           // retries the whole upload. quotaBlocked makes that later pass
           // wait for real headroom instead of re-uploading the full blob
-          // just to land back here (backlog #143).
+          // just to land back here.
           if (await claimRemoval(db.imageDedup, uuid)) {
             await this.backend.remove([uuid]).catch(() => {});
           }
@@ -300,9 +270,9 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
         // Transient failure (network blip, 5xx, timeout): the object IS in
         // Storage, counted or not. Keep pendingUpload=1 so the retry sweep
         // meets it: its create-only upload answers 409 and the settle asks
-        // the server to recount, which counts the bytes exactly once (backlog
-        // #131). Clearing the flag here would understate usage until the
-        // next recount, permanently if none ran.
+        // the server to recount, which counts the bytes exactly once.
+        // Clearing the flag here would understate usage until the next
+        // recount, permanently if none ran.
         console.warn('[imageStore] adjust_blob_bytes failed, will retry:', msg);
         return;
       }
@@ -359,19 +329,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
 
 
   /**
-   * Defer deletion of multiple images: remove local cache + dedup rows
-   * immediately, but leave the Supabase Storage object in place (it
-   * counts toward the quota until it leaves Storage). The uuid is
-   * enqueued in db.blobGC so sweepBlobGC (imageGC.ts) can remove the remote object later, once a clean sync
-   * pull has proven the local mirror is complete enough to trust the
-   * reference re-check. See imageGC.ts for the full two-phase design.
-   *
-   * A blob whose upload is still pending, or was refused for good,
-   * exists nowhere but this cache, and a cut and paste or an undo brings
-   * its reference back a moment later, so its bytes and dedup row stay:
-   * processPendingUploads needs both. It is queued at size 0, since no
-   * upload was ever charged for it, and the sweep drops its local rows
-   * once the re-check finds it unreferenced.
+   * Defer deletion: drop local rows, leave the Storage object for sweepBlobGC
+   * (imageGC.ts, two-phase). A blob whose upload is pending or refused exists
+   * only in this cache and an undo can bring its reference back, so its bytes
+   * and dedup row stay; it is queued at size 0, as nothing was charged for it.
    */
   async deferDelete(uuids: string[]): Promise<void> {
     if (uuids.length === 0) return;
@@ -402,13 +363,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
     // the objects and settles quota once the user updates.
     if (isServerWriteBlocked()) return;
 
-    // Server-side pending set (migration 0068): db.blobGC is device-local,
-    // and these rows let the nightly purge remove the objects if this device
-    // never sweeps them. Since 0136 they no longer change what is counted.
-    // Awaited, up to PENDING_GC_WAIT_MS; a failure or a stall is still only
-    // logged or outwaited, because the local queue drives the sweep, which
-    // re-asserts these rows on every pass, so a lost enqueue converges at
-    // the next clean pull.
+    // Server-side pending set: db.blobGC is device-local, and these rows let
+    // the nightly purge remove the objects if this device never sweeps them.
+    // Awaited up to PENDING_GC_WAIT_MS; a failure or stall is only logged or
+    // outwaited, as the sweep re-asserts these rows on every pass.
     // Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
     await settleWithin(this.ensurePendingGC(uuids), PENDING_GC_WAIT_MS);
 
@@ -424,12 +382,9 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   }
 
   /**
-   * Idempotently (re-)assert server-side pending rows for queued
-   * deletions. deferDelete fires it best-effort at delete time; the sweep
-   * re-asserts the whole surviving queue on every pass, so an enqueue
-   * lost to a network blip converges at the next clean pull instead of
-   * waiting out the orphan reconcile. The table is per-account, so one
-   * store's client covers image and attachment entries alike.
+   * Idempotently re-assert server-side pending rows; the sweep does it every
+   * pass, so a lost enqueue converges at the next clean pull. The table is
+   * per-account, so one store covers image and attachment entries.
    * Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
    */
   async ensurePendingGC(uuids: string[]): Promise<void> {
@@ -444,13 +399,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   }
 
   /**
-   * Removal of server-side pending-GC rows once their objects are actually
-   * gone, or once the deletion was cancelled. Answers whether the server
-   * took it. For a settled object a row left behind costs only quota
-   * accuracy until the 7-day expiry. For a cancelled deletion it is the
-   * deletion itself: the scheduled purge-pending-blobs job removes the
-   * object of every row past its threshold with no reference check, so a
-   * cancel that did not land must be tried again.
+   * Remove server-side pending-GC rows once their objects are gone or the
+   * deletion was cancelled; answers whether the server took it. A row left
+   * behind costs only quota accuracy for a settled object, but for a cancel
+   * it is the deletion itself (the purge acts with no reference check): retry.
    */
   async clearPendingGC(uuids: string[]): Promise<boolean> {
     let ok = true;
@@ -523,12 +475,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   }
 
   /**
-   * Remove Storage objects only - no local row deletion and no quota
-   * report (the server takes a file's bytes off when its object goes, and
-   * sweepBlobGC drops any local rows it kept). Used by sweepBlobGC once
-   * a queued uuid has cleared the grace period and the reference re-check.
-   * The store answers for the batch as a whole (blobStore.ts), so a failure
-   * fails every uuid and the sweep retries the whole batch next time.
+   * Remove Storage objects only: no local rows and no quota report (the
+   * server takes a file's bytes off when its object goes). The store answers
+   * for the batch as a whole (blobStore.ts), so a failure fails every uuid
+   * and the sweep retries the batch.
    */
   removeRemoteOnly(uuids: string[]): Promise<{ removed: string[]; failed: string[] }> {
     return this.backend.remove(uuids);

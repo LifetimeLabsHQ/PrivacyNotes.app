@@ -42,6 +42,10 @@
 "configTitle" = "PrivacyNotes AutoFill";
 "configBody" = "Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes > Einstellungen > Handy-Autofill.";
 "biometricPromptReason" = "Entsperre PrivacyNotes, um deine Zugangsdaten auszufüllen";
+"cxpExportAccountSub" = "Gespeicherte Logins und Passkeys";
+"cxpExportTitle" = "Nach {{app}} exportieren?";
+"cxpExportBody" = "Entsperre PrivacyNotes, um deine gespeicherten Logins und Passkeys an {{app}} ({{packageName}}) zu senden.";
+"cxpExportAction" = "Entsperren und exportieren";
 "wrongPasscodeRemaining_one" = "Falscher Passcode - noch {{count}} Versuch";
 "wrongPinRemaining_one" = "Falsche PIN - noch {{count}} Versuch";
 "title" = "PrivacyNotes";

@@ -1,0 +1,300 @@
+{
+  "v": 1,
+  "about": "Known-answer vectors for the Credential Exchange export of the phone fill copy. `entries` are logins as the fill copy holds them (FillLoginEntry), `expected` the document they export to with the clock at `now` (both dates of every item) and the account id `accountId`. Every key is a fixed test value.",
+  "now": 1767225600,
+  "accountId": "8PHy8_T19vf4-fr7_P3-_w",
+  "entries": [
+    {
+      "item": "00000000-0000-4000-8000-000000000101",
+      "name": "Example",
+      "pinned": true,
+      "username": "ana@example.com",
+      "password": "correct horse battery staple",
+      "totp": "JBSWY3DPEHPK3PXP",
+      "urls": [
+        "https://example.com/login",
+        "https://accounts.example.com"
+      ],
+      "passkeys": [
+        {
+          "v": 1,
+          "credentialId": "MDEyMzQ1Njc4OTo7PD0-Pw",
+          "rpId": "example.com",
+          "userHandle": "g4SFhoeIiYqLjI2O",
+          "userName": "ana@example.com",
+          "displayName": "Ana",
+          "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISKhRANCAASDmBxJASTH0F0pySKoFej9P8QwkE9Nyemn4Q_l2qmI8NqCh1TBA2ZEnK-zK5XSZZhtGZQRuRMhxv8GjIEtI8Xc",
+          "prfSecret": "o6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr_AwcI",
+          "created": "2026-01-02T03:04:05.000Z"
+        }
+      ]
+    },
+    {
+      "item": "00000000-0000-4000-8000-000000000102",
+      "name": "App only",
+      "pinned": false,
+      "username": "bob",
+      "password": "pw2",
+      "totp": "",
+      "urls": [
+        "androidapp://com.example.app#sha256:abababababababababababababababababababababababababababababababab"
+      ]
+    },
+    {
+      "item": "00000000-0000-4000-8000-000000000103",
+      "name": "Passkey only",
+      "pinned": false,
+      "username": "",
+      "password": "",
+      "totp": "",
+      "urls": [],
+      "passkeys": [
+        {
+          "v": 1,
+          "credentialId": "QEFCQ0RFRkdISUpLTE1OTw",
+          "rpId": "login.example.org",
+          "userHandle": "hIWGh4iJiouMjY6P",
+          "userName": "dee@example.org",
+          "displayName": "Dee",
+          "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiOhRANCAASVW69XWRpIfUKLtolc3xfKdov9KmUtpIGnzvUSe9Ia8ktGgn8D0aURNvSXv4W6_DVCVPCJ8r1pQMqF0v_HkjLJ",
+          "prfSecret": "pKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8DBwsM",
+          "created": "2026-01-02T03:04:05.000Z"
+        }
+      ]
+    },
+    {
+      "item": "00000000-0000-4000-8000-000000000104",
+      "name": "Timed key",
+      "pinned": false,
+      "username": "cy",
+      "password": "pw4",
+      "totp": "otpauth://totp/Two:cy?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Two&algorithm=SHA512&digits=6&period=45",
+      "urls": [
+        "two.example"
+      ]
+    },
+    {
+      "item": "00000000-0000-4000-8000-000000000105",
+      "name": "Accented site",
+      "pinned": false,
+      "username": "dz",
+      "password": "pw5",
+      "totp": "",
+      "urls": [
+        "https://münchen.de",
+        "Bücher.example/straße?q=ä#é",
+        "https://example.com/a%20b",
+        "https://[::1]:8443/login",
+        "androidapp://com.example.upper#sha256:ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"
+      ]
+    }
+  ],
+  "expected": {
+    "version": {
+      "major": 1,
+      "minor": 0
+    },
+    "exporterRpId": "privacynotes.app",
+    "exporterDisplayName": "PrivacyNotes",
+    "timestamp": 1767225600,
+    "accounts": [
+      {
+        "id": "8PHy8_T19vf4-fr7_P3-_w",
+        "username": "",
+        "email": "",
+        "collections": [],
+        "items": [
+          {
+            "id": "AAAAAAAAQACAAAAAAAABAQ",
+            "creationAt": 1767225600,
+            "modifiedAt": 1767225600,
+            "title": "Example",
+            "favorite": true,
+            "tags": [],
+            "scope": {
+              "urls": [
+                "https://example.com/login",
+                "https://accounts.example.com"
+              ],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "ana@example.com"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "correct horse battery staple"
+                }
+              },
+              {
+                "type": "totp",
+                "secret": "JBSWY3DPEHPK3PXP",
+                "period": 30,
+                "digits": 6,
+                "algorithm": "sha1",
+                "username": "ana@example.com"
+              },
+              {
+                "type": "passkey",
+                "credentialId": "MDEyMzQ1Njc4OTo7PD0-Pw",
+                "rpId": "example.com",
+                "username": "ana@example.com",
+                "userDisplayName": "Ana",
+                "userHandle": "g4SFhoeIiYqLjI2O",
+                "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISKhRANCAASDmBxJASTH0F0pySKoFej9P8QwkE9Nyemn4Q_l2qmI8NqCh1TBA2ZEnK-zK5XSZZhtGZQRuRMhxv8GjIEtI8Xc",
+                "fido2Extensions": {
+                  "hmacCredentials": {
+                    "algorithm": "hmac-sha256",
+                    "credWithUV": "o6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr_AwcI",
+                    "credWithoutUV": "o6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr_AwcI"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAABAg",
+            "creationAt": 1767225600,
+            "modifiedAt": 1767225600,
+            "title": "App only",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": [
+                {
+                  "bundleId": "com.example.app",
+                  "certificate": {
+                    "fingerprint": "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s",
+                    "hashAlg": "sha256"
+                  }
+                }
+              ]
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "bob"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "pw2"
+                }
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAABAw",
+            "creationAt": 1767225600,
+            "modifiedAt": 1767225600,
+            "title": "Passkey only",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "passkey",
+                "credentialId": "QEFCQ0RFRkdISUpLTE1OTw",
+                "rpId": "login.example.org",
+                "username": "dee@example.org",
+                "userDisplayName": "Dee",
+                "userHandle": "hIWGh4iJiouMjY6P",
+                "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiOhRANCAASVW69XWRpIfUKLtolc3xfKdov9KmUtpIGnzvUSe9Ia8ktGgn8D0aURNvSXv4W6_DVCVPCJ8r1pQMqF0v_HkjLJ",
+                "fido2Extensions": {
+                  "hmacCredentials": {
+                    "algorithm": "hmac-sha256",
+                    "credWithUV": "pKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8DBwsM",
+                    "credWithoutUV": "pKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8DBwsM"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAABBA",
+            "creationAt": 1767225600,
+            "modifiedAt": 1767225600,
+            "title": "Timed key",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [
+                "https://two.example"
+              ],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "cy"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "pw4"
+                }
+              },
+              {
+                "type": "totp",
+                "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+                "period": 45,
+                "digits": 6,
+                "algorithm": "sha512",
+                "username": "cy",
+                "issuer": "Two"
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAABBQ",
+            "creationAt": 1767225600,
+            "modifiedAt": 1767225600,
+            "title": "Accented site",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [
+                "https://xn--mnchen-3ya.de/",
+                "https://xn--bcher-kva.example/stra%C3%9Fe?q=%C3%A4#%C3%A9",
+                "https://example.com/a%20b",
+                "https://[::1]:8443/login"
+              ],
+              "androidApps": [
+                {
+                  "bundleId": "com.example.upper",
+                  "certificate": {
+                    "fingerprint": "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s",
+                    "hashAlg": "sha256"
+                  }
+                }
+              ]
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "dz"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "pw5"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

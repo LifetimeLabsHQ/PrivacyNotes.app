@@ -1,18 +1,7 @@
 /**
- * What the shared viewer can show, and the two requests that open it and the
- * Files picture picker.
- *
- * A reference is the `src` a note already stores: `pn:img/<uuid>` for a
- * picture written into a note, `pn:file/<uuid>` for an attachment, or a plain
- * path or URL, which is how the starter notes and a Markdown folder carry
- * their pictures. The viewer resolves it the same way the note does, so
- * nothing reaches the viewer that the note itself would not render.
- *
- * The viewer moves through the list that opened it, and that list holds only
- * what the viewer can show: pictures, PDFs, saved emails and plain-text files.
- * A recording keeps its player in the chip, and any other file keeps its Download button.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
+ * What the shared viewer can show: pictures, PDFs, saved emails and plain text
+ * files, each as the `src` a note stores (`pn:img/`, `pn:file/`, or a path or
+ * URL), resolved as the note does. Recordings and other files keep their chip.
  */
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { allowedImageSource } from './markdownFolder/assetSource';
@@ -24,7 +13,7 @@ export type MediaRef = {
   name: string;
   /** The recorded MIME type, or '' for a picture node, which carries none. */
   mime: string;
-  /** Optional image caption shown below the picture in the viewer (#969). */
+  /** Optional image caption shown below the picture in the viewer. */
   caption?: string;
   /** Optional handler to open the Edit PDF modal for this PDF ref (carries
    *  the chip's in-place Replace/Save callbacks when opened from a note). */

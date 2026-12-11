@@ -1,51 +1,79 @@
 /**
- * Client-side device lifecycle.
- *
- * Responsibilities:
- *   - Own the per-install `deviceSecret` in localStorage (generate on
- *     first run, keep forever until cleared).
- *   - Build a human-readable `deviceName` + `platform` from navigator.
- *   - Call `register-device` on sign-in, unless the caller has a
- *     recent registration cached; surface the limit-hit error with
- *     the device list so the UI can prompt.
- *   - Call `revoke-device` on user-initiated revoke.
- *   - Heartbeat via RPC on every sync; if the RPC returns false, the
- *     device has been revoked elsewhere → caller signs out.
- *   - Query the `devices` table for the settings mgmt list.
- *
- * Token is passed explicitly to avoid FunctionsClient auth-state race.
+ * Client-side device lifecycle: the per-install `deviceSecret` in localStorage,
+ * `register-device` on sign-in (a limit hit returns the device list),
+ * `revoke-device`, and a heartbeat on every sync (false means revoked elsewhere,
+ * so the caller signs out). The token is passed explicitly to avoid an auth race.
  */
 
 import {
-  accountActionDigest,
   bytesToHex,
-  custodyBodyDigest,
   deriveDeviceId,
   generateDeviceSecret,
-  signAccountActionChallenge,
-  signCustodyChallenge,
   signDeviceRegisterChallenge,
-  signStorageManageChallenge,
-  type AccountAction,
   type SupabaseClient,
 } from '@notes/shared';
-import { collectFingerprint, detectDeviceOs, hashFingerprint } from './deviceFingerprint';
+import { collectFingerprint, hashFingerprint } from './deviceFingerprint';
 import { isDemoMode } from './demo';
-import { isUnsyncedLocalVault } from './localOnly';
-import { isMfaRefusal } from './mfaStep';
-import { mfaSessionIdentity } from './sessionWriteGuard';
-import { reportPhraseReplaced } from './phraseReplaced';
 import { recordSyncFault } from './syncFaults';
-import { signInStamp, signedOutSince } from './liveSignIn';
-import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
-import { isRecord } from './isRecord';
-import { db } from './db';
-import { FREE_BASE_STORAGE_BYTES, FREE_MAX_NOTES, PRO_BASE_STORAGE_BYTES, PRO_MAX_NOTES } from './pricing';
 import { VERSION } from './version';
+import { androidDistribution, buildDeviceName, detectPlatform } from './devices/platform';
+import { fetchChallengeStamp, invokeFnWithRetry, readFnErrorBody, readWithRetry, type FnError } from './devices/edgeTransport';
+
+export {
+  androidDistribution,
+  buildDeviceName,
+  detectPlatform,
+  isLinuxNative,
+  isMac,
+  isNativeStoreBuild,
+  isOpenLinkModifier,
+} from './devices/platform';
+export type { Platform } from './devices/platform';
+export {
+  fetchChallengeStamp,
+  invokeFnWithRetry,
+  isAuthRateLimitedLinkError,
+  isAuthUnreachableLinkError,
+  isMissingBearerLinkError,
+  isStaleTokenLinkError,
+  readFnErrorBody,
+  warmAuthEdgeFunctions,
+} from './devices/edgeTransport';
+export type { FnError } from './devices/edgeTransport';
+export {
+  adoptCustodyServer,
+  deleteAccountServer,
+  fetchMyStorageSubs,
+  isStorageQuoteRefusal,
+  manageStorageSub,
+  previewStorageUpgrade,
+  releaseCustodyServer,
+  revokeDevice,
+} from './devices/accountActions';
+export type {
+  StorageSubRow,
+  StorageUpgradeQuote,
+} from './devices/accountActions';
+export {
+  callSyncTick,
+  consumeLastSyncTick,
+  emitCustodialTick,
+  emitProTick,
+  emitQuotaTick,
+  heartbeat,
+  isSyncTickAvailable,
+  lastCustodialTickAt,
+  lastSyncTickAt,
+  onCustodialTick,
+  onProTick,
+  onQuotaTick,
+  quotaFromSyncTick,
+} from './devices/syncTick';
+export type { SyncTickOutcome } from './devices/syncTick';
+export { fetchQuotaUsage, QuotaUnavailableError, recalculateQuota } from './devices/quota';
+export type { QuotaUsage } from './devices/quota';
 
 const DEVICE_SECRET_KEY = 'privacynotes.deviceSecret';
-
-export type Platform = 'web' | 'desktop' | 'ios' | 'android';
 
 export type DeviceRow = {
   device_id: string;
@@ -94,284 +122,23 @@ export function getDeviceId(pubkey: string): string {
   return deriveDeviceId(pubkey, getOrCreateDeviceSecret());
 }
 
-// ------------------------------------------------------------------
-// Platform + name sniff
-// ------------------------------------------------------------------
-
-type TauriWindow = Window & {
-  __TAURI__?: unknown;
-  __TAURI_INTERNALS__?: unknown;
+export type PrefetchedStamp = {
+  token: string;
+  promise: Promise<string | null | undefined>;
 };
 
-export function detectPlatform(): Platform {
-  if (typeof window === 'undefined') return 'web';
-  const w = window as TauriWindow;
-  if (w.__TAURI__ || w.__TAURI_INTERNALS__) {
-    // The build knows what it is; the browser only has opinions. Tauri sets
-    // TAURI_ENV_PLATFORM while building and vite bakes it in, so this branch
-    // cannot be fooled by a user agent. Everything below it is the fallback
-    // for a native build made outside Tauri's build pipeline.
-    if (__PN_BUILD_PLATFORM__ === 'ios') return 'ios';
-    if (__PN_BUILD_PLATFORM__ === 'android') return 'android';
-    if (__PN_BUILD_PLATFORM__) return 'desktop';
-
-    const ua = navigator.userAgent.toLowerCase();
-    if (ua.includes('iphone') || ua.includes('ipad')) return 'ios';
-    if (ua.includes('android')) return 'android';
-    // An iPad's webview reports a MAC user agent, with no "ipad" anywhere in
-    // it, so the checks above miss it and it used to fall through to
-    // 'desktop'. That handed iPads every desktop code path: the system
-    // browser for OAuth and the web checkout for Pro, which is precisely
-    // what App Review rejected on 2026-09-01 (guideline 4 and 3.1.1) after
-    // the same build passed on iPhone. Touch points are the tell - no Mac
-    // reports any, and this only runs inside a native build, so a desktop
-    // browser on exotic hardware cannot reach it.
-    // Spec: docs/contrib/gotchas.md (an iPad reports a Mac user agent)
-    if (ua.includes('macintosh') && navigator.maxTouchPoints > 1) return 'ios';
-    return 'desktop';
-  }
-  return 'web';
-}
-
 /**
- * True only inside the native Linux app (Tauri/WebKitGTK), whose engine is
- * not any browser's: it has no MediaRecorder, so the recorder is hidden, and
- * its callers name their own reasons. Linux *web* browsers are unaffected, so
- * this is scoped to the desktop (Tauri) build, not any Linux user.
+ * Start the `register-device` challenge stamp request early so it can overlap
+ * with MFA and key-epoch checks. Resolves to `undefined` on error so
+ * `registerDevice` falls back to its own logged fetch.
  */
-// Spec: docs/contrib/gotchas.md (Camera or microphone dead with no prompt)
-export function isLinuxNative(): boolean {
-  return detectPlatform() === 'desktop' && detectDeviceOs() === 'Linux';
-}
-
-/**
- * Build a short human-readable device name.
- *
- * Since fingerprint dedup treats all browsers on the same physical
- * machine as one device, the name reflects the device/OS - not the
- * browser. Examples: "iPhone", "macOS", "Windows", "Linux".
- * Tauri builds get a "Desktop app on {os}" prefix to distinguish
- * native from web.
- */
-export function buildDeviceName(): string {
-  const platform = detectPlatform();
-  const os = detectDeviceOs();
-  if (platform === 'desktop') return `Desktop app on ${os}`;
-  // The iOS build runs on both, and the device list should tell them apart.
-  if (platform === 'ios') return os === 'iPad' ? 'iPad app' : os === 'iPhone' ? 'iPhone app' : 'iOS app';
-  if (platform === 'android') return 'Android app';
-  return os;
-}
-
-
-// ------------------------------------------------------------------
-// Edge-function calls
-// ------------------------------------------------------------------
-
-export type FnError = Error & { context?: Response };
-
-/**
- * Delays between retries of a network-failed edge-function call. Grows
- * so a gateway that sheds connections gets breathing room, but stays
- * short enough (~4s worst case) that a real outage still surfaces the
- * error screen promptly.
- */
-const FN_RETRY_DELAYS_MS = [500, 1200, 2500];
-
-/**
- * `supabase.functions.invoke` with retries on network-level failures.
- *
- * Why: while the Supabase API gateway was degraded (2026-08-24) it
- * closed connections mid-request (ERR_CONNECTION_CLOSED) on the
- * handshake functions, and a manual "Try again" then succeeded. That
- * one blip dead-ended every signup and login. supabase-js reports the
- * condition as a FunctionsFetchError: fetch() itself threw and no
- * response exists, so a re-send is safe even for signed or
- * captcha-carrying bodies (an unsent Turnstile token is not consumed;
- * a consumed one comes back as `captcha_failed`, which callers already
- * handle). HTTP errors pass through on the first response - they
- * reached the function and carry a body the caller reads.
- *
- * Use this ONLY for idempotent calls (link-pubkey, register-device,
- * revoke-device, get-custodial-phrase). Billing and account-deletion
- * calls keep the plain invoke on purpose.
- */
-export async function invokeFnWithRetry(
+export function prefetchRegisterStamp(
   supabase: SupabaseClient,
-  name: string,
-  options: Parameters<SupabaseClient['functions']['invoke']>[1],
-) {
-  let result = await supabase.functions.invoke(name, options);
-  for (const delayMs of FN_RETRY_DELAYS_MS) {
-    if (!result.error || result.error.name !== 'FunctionsFetchError') break;
-    // A browser that knows it is offline fails every attempt the same
-    // way - do not make the user wait out the backoff for that.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-    result = await supabase.functions.invoke(name, options);
-  }
-  return result;
-}
-
-// One-shot per app load: the isolates stay warm for minutes once
-// booted, so re-warming on StrictMode remounts or back-and-forth
-// onboarding navigation would only waste requests.
-let edgeWarmupFired = false;
-
-/**
- * Boot the sign-in edge functions' isolates once a visitor starts a
- * sign-in. Cold starts cost 1-3.5s each and sit exactly on the sign-in
- * critical path (link-pubkey, then register-device). A bare OPTIONS
- * request only runs each function's CORS branch: no auth, no body, no
- * database - it exists purely to spin up the isolate so the real calls
- * during sign-in hit warm instances. Fire-and-forget; failures are
- * expected offline and must never affect onboarding.
- *
- * Call it on intent, never on mount. The marketing pages render the
- * onboarding component too, and a visitor who only reads them must send
- * nothing to the sync backend: these URLs name link-pubkey and
- * register-device, so in a network tab they read as a sign-in that never
- * happened.
- */
-export function warmAuthEdgeFunctions(): void {
-  if (edgeWarmupFired || isDemoMode() || isUnsyncedLocalVault()) return;
-  edgeWarmupFired = true;
-  const base = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  if (!base) return;
-  const fns = ['link-pubkey', 'register-device'];
-  for (const fn of fns) {
-    void fetch(`${base}/functions/v1/${fn}`, { method: 'OPTIONS' }).catch(() => {});
-  }
-}
-
-/**
- * True when a PostgREST/RPC result's `error` is a transport-level fetch
- * failure: the request died before any HTTP response existed. supabase-js
- * returns these as `{ error }` rather than throwing, and the message is
- * the stringified browser TypeError, worded differently per engine
- * (Chrome "Failed to fetch", WebKit "Load failed", Firefox
- * "NetworkError..."). No HTTP status ever accompanies them, which is what
- * separates a dead socket from a real server answer.
- */
-function isTransportError(err: { message?: string } | null | undefined): boolean {
-  if (!err) return false;
-  return /failed to fetch|load failed|networkerror|fetch failed/i.test(err.message ?? '');
-}
-
-/**
- * Re-run an idempotent PostgREST/RPC READ while its error is
- * transport-level, on the same delay ladder as invokeFnWithRetry and for
- * the same reason: a NAT that killed the idle connection pool (Starlink
- * CGNAT is the case that surfaced it)
- * makes the first attempt ride a dead socket; the retry opens a fresh one
- * and succeeds. Reads only - a transport failure cannot prove the request
- * was not applied, so nothing that mutates beyond a self-heal, and never
- * anything that moves money.
- */
-async function readWithRetry<T extends { error: { message?: string } | null }>(
-  run: () => PromiseLike<T>,
-): Promise<T> {
-  let result = await run();
-  for (const delayMs of FN_RETRY_DELAYS_MS) {
-    if (!isTransportError(result.error)) break;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-    result = await run();
-  }
-  return result;
-}
-
-export async function readFnErrorBody(err: FnError): Promise<unknown> {
-  const ctx = err.context;
-  if (!ctx || typeof ctx.text !== 'function') return null;
-  try {
-    const text = await ctx.text();
-    if (!text) return null;
-    try {
-      return JSON.parse(text);
-    } catch {
-      return { raw: text };
-    }
-  } catch {
-    return null;
-  }
-}
-
-/**
- * True when link-pubkey refused because the caller's access token is dead
- * SERVER-SIDE while still unexpired locally: its session was revoked by a
- * rotation-reuse, a sign-out in another tab, or an admin. `getSession`
- * hands such a token over happily (it only reads `expires_at`), so the
- * only thing that catches it is a server round trip - and when the app's
- * own `getUser` probe was unreachable, the handshake adopts the dead token
- * and carries it into the link. The function's 401 body is the single
- * opaque code for that verdict, so it is matched exactly rather than by
- * substring: a 401 with any other body is a different refusal.
- *
- * This IS a definitive verdict on the token (never on the user's data), so
- * the caller answers it by re-minting a session, not by wiping anything.
- */
-export function isStaleTokenLinkError(
-  err: FnError | null | undefined,
-  body: unknown,
-): boolean {
-  if (!err || err.context?.status !== 401) return false;
-  const code = (body as { error?: string } | null)?.error;
-  // Accept both the opaque `invalid_session` code and the legacy prose string
-  // so clients handle 401 stale-token verdicts across the server rollout.
-  return code === 'invalid_session' || code === 'invalid or expired JWT';
-}
-
-/**
- * True when link-pubkey answered 503 `auth_unreachable`: the function
- * could not reach GoTrue to verify the caller's JWT, so it refused to
- * pass a verdict at all (the server-side mirror of "a transient error is
- * not a verdict"). The right response is to retry the SAME token - it was
- * never judged. Exact-match like its sibling above; any other 503 is not
- * this signal.
- */
-/**
- * True when link-pubkey answers that the auth backend rate limited the
- * token check. Distinct from `isAuthUnreachableLinkError` on purpose: that
- * one means retry the same token shortly, and this one means stop, because
- * retrying is what the limit is asking you not to do.
- */
-export function isAuthRateLimitedLinkError(
-  err: FnError | null | undefined,
-  body: unknown,
-): boolean {
-  if (!err || err.context?.status !== 429) return false;
-  return (body as { error?: string } | null)?.error === 'auth_rate_limited';
-}
-
-export function isAuthUnreachableLinkError(
-  err: FnError | null | undefined,
-  body: unknown,
-): boolean {
-  if (!err || err.context?.status !== 503) return false;
-  return (body as { error?: string } | null)?.error === 'auth_unreachable';
-}
-
-/**
- * True when link-pubkey received no Authorization header at all. The app
- * sets that header explicitly on every link call, from a token it has
- * already proven non-empty, so this client cannot produce the refusal on
- * its own: something between the app and the server removed the header.
- * A content filter with HTTPS filtering is the known cause - a native
- * wrapper serves its page from tauri.localhost, so every call to the sync
- * host counts as third-party, and filters offer a switch that strips the
- * header on exactly those. Retrying is useless and re-minting is worse, so
- * the caller answers with words instead of another attempt.
- *
- * Exact-match like its siblings: a 401 with any other body is a different
- * refusal.
- */
-export function isMissingBearerLinkError(
-  err: FnError | null | undefined,
-  body: unknown,
-): boolean {
-  if (!err || err.context?.status !== 401) return false;
-  return (body as { error?: string } | null)?.error === 'missing_bearer';
+  accessToken: string,
+): PrefetchedStamp {
+  const promise = fetchChallengeStamp(supabase, 'register-device', accessToken, true)
+    .catch(() => undefined);
+  return { token: accessToken, promise };
 }
 
 export type RegisterDeviceArgs = {
@@ -381,41 +148,25 @@ export type RegisterDeviceArgs = {
   pubkey: string;
   signingPrivateKey: Uint8Array;
   /**
-   * Per-user fingerprint pepper, derived from the BIP-39 seed. Used to
-   * hash the device fingerprint signals client-side before they reach
-   * the server. Required as of v0.155.0.
-   * Spec: docs/internal/specs/device-fingerprint-hash.md (four separate hashes keep server-side fuzzy matching working)
+   * Per-user fingerprint pepper, derived from the BIP-39 seed: the device
+   * fingerprint signals are hashed with it client-side before they reach the server.
+   * Four separate hashes keep server-side fuzzy matching working.
    */
   fpPepper: Uint8Array;
   /**
-   * True only for a sign-in the person made on this device by hand: the
-   * phrase typed or scanned, a provider sign-in they started, the device
-   * list's re-register of this device. False for every automatic one (the
-   * start with a stored phrase or session, the lock screen's unlock, the
-   * 24-hour refresh). A removed device's row comes back only for true; for
-   * false the server answers `device_revoked`. A server before the field
-   * ignores it and brings the row back as it always did.
-   * Spec: docs/contrib/supabase.md (Edge functions, register-device)
+   * True only for a sign-in made by hand on this device (phrase, provider sign-in,
+   * the device list's re-register); false for every automatic one. A removed
+   * device's row comes back only for true; for false the server answers `device_revoked`.
    */
   reactivate: boolean;
+  /** Optional stamp prefetched against the same access token ahead of registration. */
+  prefetchedStamp?: PrefetchedStamp | null;
 };
 
-/**
- * Register this install with the server. Idempotent for re-registrations
- * of the same (pubkey, device_id) - the server just bumps last_seen_at.
- *
- * If the free-tier limit is hit, returns { status: 'limit_reached' } with
- * the current device list so the caller can render the block modal
- * without an extra round-trip. A removed device that asked without
- * `reactivate` gets { status: 'revoked' }.
- */
-// This (pubkey, device id) registered once: the server has had a row for it.
-// Unlike the 24 hour throttle marker it is not cleared on a failed handshake,
-// only on the sign-out wipe. A device that never registered (one that parked
-// at the device limit) sends no `reactivate` on an automatic start, so the
-// server shows it the limit again instead of the removed-device sign-out it
-// gives an unknown id with `reactivate: false` (beta #180).
-// Spec: docs/contrib/supabase.md (Edge functions, register-device)
+// This (pubkey, device id) registered once. Unlike the 24 hour throttle marker
+// it survives a failed handshake and is cleared only by the sign-out wipe. A
+// device parked at the limit never registered, so an automatic start omits
+// `reactivate` and the server shows the limit, not a removed-device sign-out.
 const DEVICE_EVER_REGISTERED_KEY = 'privacynotes.deviceEverRegistered';
 
 function everRegistered(pubkey: string, deviceId: string): boolean {
@@ -425,14 +176,10 @@ function everRegistered(pubkey: string, deviceId: string): boolean {
     return false;
   }
   // A build before this mark left the throttle marker of its last success
-  // (DEVICE_REGISTERED_KEY in authStorage.ts, read here by its name so this
-  // module keeps its light imports), whatever its age. A failed handshake
-  // deletes that marker, so the cached account flags of this account
-  // (ACCOUNT_FLAGS_KEY in authStorage.ts) count too: they are written only
-  // after a registration, never on a device parked at the limit, and a failed
-  // handshake leaves them. Either one is carried into the mark at once, so a
-  // removed device whose older marker went never reads as one that never
-  // registered (beta #201 item 1).
+  // (DEVICE_REGISTERED_KEY in authStorage.ts, read by name to keep this module's
+  // imports light); a failed handshake deletes it, so the cached account flags
+  // (ACCOUNT_FLAGS_KEY) count too: written only after a registration. Either one
+  // is carried into the mark, so a removed device never reads as never registered.
   const carried = readsAsRegistered('privacynotes.deviceRegisteredAt', (v) => v.pubkey === pubkey && v.deviceId === deviceId)
     || readsAsRegistered('privacynotes.accountFlags', (v) => v.pubkey === pubkey);
   if (carried) markEverRegistered(pubkey, deviceId);
@@ -466,6 +213,12 @@ export function clearEverRegistered(): void {
   }
 }
 
+/**
+ * Register this install with the server. Idempotent for re-registrations of the
+ * same (pubkey, device_id): the server bumps last_seen_at. A hit free-tier limit
+ * returns { status: 'limit_reached' } with the device list; a removed device
+ * that asked without `reactivate` gets { status: 'revoked' }.
+ */
 export async function registerDevice(args: RegisterDeviceArgs): Promise<RegisterResult> {
   const { supabase, accessToken, authUid, pubkey, signingPrivateKey, fpPepper, reactivate } = args;
   const deviceId = getDeviceId(pubkey);
@@ -473,17 +226,25 @@ export async function registerDevice(args: RegisterDeviceArgs): Promise<Register
   // signature covers what is sent.
   const sentReactivate = reactivate || everRegistered(pubkey, deviceId) ? reactivate : null;
 
-  // Spec: docs/internal/specs/device-fingerprint-hash.md (phase 2: hashes only, no raw)
   const fingerprintHashes = hashFingerprint(collectFingerprint(), fpPepper);
 
+  let usedPrefetch = false;
   const send = async () => {
     let stamp: string | null;
-    try {
-      stamp = await fetchChallengeStamp(supabase, 'register-device', accessToken, true);
-    } catch (err) {
-      const { status, code } = err as { status?: number; code?: string };
-      recordSyncFault({ step: 'device', status, code: code ?? 'stamp' });
-      throw err;
+    const prefetched = !usedPrefetch && args.prefetchedStamp?.token === accessToken
+      ? await args.prefetchedStamp.promise
+      : undefined;
+    usedPrefetch = true;
+    if (prefetched !== undefined) {
+      stamp = prefetched;
+    } else {
+      try {
+        stamp = await fetchChallengeStamp(supabase, 'register-device', accessToken, true);
+      } catch (err) {
+        const { status, code } = err as { status?: number; code?: string };
+        recordSyncFault({ step: 'device', status, code: code ?? 'stamp' });
+        throw err;
+      }
     }
     // No stamp: a function before it, which takes the old text.
     const signature = await signDeviceRegisterChallenge(signingPrivateKey, authUid, deviceId, stamp === null ? undefined : { stamp, reactivate: sentReactivate });
@@ -536,454 +297,6 @@ export async function registerDevice(args: RegisterDeviceArgs): Promise<Register
   return { status: 'ok', isPro };
 }
 
-/**
- * What each function answered a stamp request before it knew the stamp: the
- * request reaches its first check of the signed call's body. A function that
- * knows the stamp answers that request before the check, so it never gives
- * this answer to it.
- * Spec: docs/internal/plans/challenge-expiry.md (section 3.3)
- */
-const NO_STAMP_ANSWER = {
-  'link-pubkey': 'invalid_op',
-  'register-device': 'invalid_device_id',
-  'manage-storage-sub': 'invalid_subscription_id',
-} as const;
-
-/**
- * The stamp a challenge without a nonce signs: the server's time for
- * this session, which the function takes for two minutes. Asked right before
- * the signature, with the token the signed call goes with. `retry` asks again
- * on a network failure, as invokeFnWithRetry does: the call changes nothing.
- * Null when the function predates the stamp (its 400 of NO_STAMP_ANSWER): the
- * caller then signs the old text, which such a function takes, so a deploy
- * that comes after the app breaks no sign-in. The server alone decides what
- * it accepts; a function that knows the stamp refuses the old text once
- * LEGACY_UNSTAMPED_SIGNATURE_ACCEPTED is off. Any other failure throws
- * `<fn> failed: <code>`, as the callers' own errors do, with the code the
- * function answered (a dead token answers the stamp call as it answers the
- * signed call).
- * Spec: docs/internal/plans/challenge-expiry.md (section 3.3)
- */
-export async function fetchChallengeStamp(
-  supabase: SupabaseClient,
-  fn: 'link-pubkey' | 'register-device' | 'manage-storage-sub',
-  accessToken: string,
-  retry: boolean,
-): Promise<string | null> {
-  const options = {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body: fn === 'link-pubkey' ? { op: 'link-stamp' } : { action: 'stamp' },
-  };
-  const { data, error } = retry ? await invokeFnWithRetry(supabase, fn, options) : await supabase.functions.invoke(fn, options);
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as { error?: string } | null;
-    if ((error as FnError).context?.status === 400 && body?.error === NO_STAMP_ANSWER[fn]) return null;
-    // The function's error and its body ride along, read once: the
-    // handshake of auth.tsx judges a refused stamp call as it judges a
-    // refused link.
-    throw Object.assign(new Error(`${fn} failed: ${body?.error ?? (error as Error).message}`), {
-      code: body?.error,
-      status: (error as FnError).context?.status,
-      fnError: error as FnError,
-      fnBody: body,
-    });
-  }
-  const stamp = (data as { stamp?: unknown } | null)?.stamp;
-  if (typeof stamp !== 'string' || !/^\d{1,12}\.[0-9a-f]{64}$/.test(stamp)) throw new Error(`${fn} failed: stamp_unavailable`);
-  return stamp;
-}
-
-export type RevokeDeviceArgs = {
-  supabase: SupabaseClient;
-  accessToken: string;
-  authUid: string;
-  /** The account id (the session's pubkey claim), which the signed text names. */
-  account: string;
-  signingPrivateKey: Uint8Array;
-  targetDeviceId: string;
-};
-
-/**
- * Call revoke-device: a one-use nonce bound to the target device, then the
- * removal signed over it and this session (signedAccountAction).
- */
-export async function revokeDevice(args: RevokeDeviceArgs): Promise<void> {
-  const { supabase, accessToken, targetDeviceId } = args;
-  const invoke = (body: Record<string, unknown>) => invokeFnWithRetry(supabase, 'revoke-device', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body,
-  });
-  const signed = await signedAccountAction('revoke-device', 'device-revoke', targetDeviceId, invoke, args);
-  const { error } = await invoke({ action: 'revoke', ...signed, target_device_id: targetDeviceId });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `revoke-device failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
-}
-
-// ------------------------------------------------------------------
-// Account deletion
-// ------------------------------------------------------------------
-
-export type DeleteAccountArgs = {
-  supabase: SupabaseClient;
-  accessToken: string;
-  authUid: string;
-  /** The account id (the session's pubkey claim), which the signed text names. */
-  account: string;
-  signingPrivateKey: Uint8Array;
-};
-
-/**
- * Call the delete-account edge function to permanently remove all
- * server-side data (notes, settings, devices, quotas, images, auth): a
- * one-use nonce, then the deletion signed over it and this session
- * (signedAccountAction). The caller is responsible for wiping local data
- * afterward.
- */
-export async function deleteAccountServer(args: DeleteAccountArgs): Promise<void> {
-  const { supabase, accessToken } = args;
-  const invoke = (body: Record<string, unknown>) => supabase.functions.invoke('delete-account', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body,
-  });
-  const signed = await signedAccountAction('delete-account', 'account-delete', null, invoke, args);
-  const { error } = await invoke({ action: 'delete', ...signed });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `delete-account failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
-}
-
-// ------------------------------------------------------------------
-// Custodial release (custodial -> self-custody)
-// ------------------------------------------------------------------
-
-export type ReleaseCustodyArgs = {
-  supabase: SupabaseClient;
-  accessToken: string;
-  authUid: string;
-  /** The account id (the session's pubkey claim), which the signed text names. */
-  account: string;
-  signingPrivateKey: Uint8Array;
-};
-
-export type ReleaseCustodyResult = {
-  /** False when the server held no phrase, i.e. the call was a no-op. */
-  wasCustodial: boolean;
-  /** False when the row was deleted but app_metadata could not be updated. */
-  flagCleared: boolean;
-};
-
-/**
- * Call the delete-custodial-phrase edge function: deletes the server's
- * copy of the recovery phrase and clears app_metadata.custodial. The
- * account, pubkey and notes are untouched.
- *
- * One-way. There is no inverse call, by design.
- *
- * The caller must have shown the user their phrase and confirmed they
- * saved it BEFORE calling this. After this succeeds the server cannot
- * recover anything, so a user without their phrase is one lost session
- * away from losing every note.
- *
- * Idempotent server-side: calling it twice is safe and the second call
- * returns wasCustodial: false.
- */
-export async function releaseCustodyServer(
-  args: ReleaseCustodyArgs,
-): Promise<ReleaseCustodyResult> {
-  const { supabase, accessToken } = args;
-  const body = await signedCustodyBody('delete-custodial-phrase', 'custody-delete', null, args);
-  const { data, error } = await supabase.functions.invoke('delete-custodial-phrase', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body,
-  });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `delete-custodial-phrase failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
-  const res = (data ?? {}) as { wasCustodial?: boolean; flagCleared?: boolean };
-  return {
-    wasCustodial: res.wasCustodial === true,
-    flagCleared: res.flagCleared === true,
-  };
-}
-
-/**
- * The signed body of a custody change: a one-use nonce from the function,
- * bound to the digest of this body, then a signature over the action, the
- * nonce, this session and that digest. A saved request cannot be sent again
- * (beta.privacynotes.app #181 item 3). Throws `<fn> failed: <code>` as the
- * callers' own errors do.
- * Spec: docs/contrib/custodial-key-spec.md (One use: the custody nonce)
- */
-async function signedCustodyBody(
-  fn: 'store-custodial-phrase' | 'delete-custodial-phrase',
-  action: 'custody-store' | 'custody-delete',
-  phrase: string | null,
-  args: ReleaseCustodyArgs,
-): Promise<Record<string, unknown>> {
-  const { supabase, accessToken, authUid, account, signingPrivateKey } = args;
-  const bodyDigest = await custodyBodyDigest(action, phrase);
-  const { nonceId, sessionId } = await fnNonce(fn, (body) => supabase.functions.invoke(fn, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body,
-  }), accessToken, authUid, bodyDigest);
-  const signature = bytesToHex(await signCustodyChallenge(signingPrivateKey, { action, nonceId, authUid, sessionId, account, bodyDigest }));
-  return action === 'custody-store'
-    ? { action: 'store', nonceId, phrase, signature }
-    : { action: 'delete', nonceId, signature };
-}
-
-/**
- * The nonce and signature of an account deletion or a device removal
- * (beta.privacynotes.app #227 item 10): a one-use nonce from the function,
- * bound to the digest of the action and the target device, then a signature
- * over the action, the nonce, this session and that digest, so a captured
- * request cannot be sent again. Throws `<fn> failed: <code>` as the callers'
- * own errors do.
- * Spec: docs/contrib/custodial-key-spec.md (One use: the custody nonce)
- */
-async function signedAccountAction(
-  fn: 'delete-account' | 'revoke-device',
-  action: AccountAction,
-  targetDeviceId: string | null,
-  invoke: (body: Record<string, unknown>) => ReturnType<SupabaseClient['functions']['invoke']>,
-  args: { accessToken: string; authUid: string; account: string; signingPrivateKey: Uint8Array },
-): Promise<{ nonceId: string; signature: string }> {
-  const { accessToken, authUid, account, signingPrivateKey } = args;
-  const bodyDigest = accountActionDigest(action, targetDeviceId);
-  const { nonceId, sessionId } = await fnNonce(fn, invoke, accessToken, authUid, bodyDigest);
-  const signature = bytesToHex(await signAccountActionChallenge(signingPrivateKey, { action, nonceId, authUid, sessionId, account, bodyDigest }));
-  return { nonceId, signature };
-}
-
-/** The `nonce` action of a function that takes the one-use nonce, for this
- *  session and bound to `bodyDigest`, and the session id the text signs. */
-async function fnNonce(
-  fn: string,
-  invoke: (body: Record<string, unknown>) => ReturnType<SupabaseClient['functions']['invoke']>,
-  accessToken: string,
-  authUid: string,
-  bodyDigest: string,
-): Promise<{ nonceId: string; sessionId: string }> {
-  const identity = mfaSessionIdentity({ access_token: accessToken, user: { id: authUid } });
-  const sessionId = identity?.slice(authUid.length + 1);
-  if (!sessionId) throw new Error(`${fn} failed: account_auth_required`);
-  const issued = await invoke({ action: 'nonce', bodyDigest });
-  if (issued.error) {
-    const body = (await readFnErrorBody(issued.error as FnError)) as { error?: string } | null;
-    throw new Error(`${fn} failed: ${body?.error ?? (issued.error as Error).message}`);
-  }
-  const nonceId = (issued.data as { nonceId?: unknown } | null)?.nonceId;
-  if (typeof nonceId !== 'string') throw new Error(`${fn} failed: service_unavailable`);
-  return { nonceId, sessionId };
-}
-
-export type AdoptCustodyArgs = ReleaseCustodyArgs & {
-  /** The 12-word phrase to hand to the server. */
-  phrase: string;
-};
-
-/**
- * Call store-custodial-phrase: hands the server an encrypted-at-rest
- * copy of the recovery phrase so any device can sign in with the
- * provider alone.
- *
- * This is the direction that GIVES the server the ability to decrypt
- * this user's notes. Only call it from an explicit, informed user
- * action. Never call it silently, never call it as a fallback, and
- * never call it to "help" a user who is having sign-in trouble.
- *
- * Signed with signCustodyChallenge so a stolen session token
- * cannot plant a phrase the caller does not already hold.
- *
- * Returns already_stored when the server has a row for this account,
- * which the caller should treat as "you are already custodial" rather
- * than as an error worth surfacing raw.
- */
-export async function adoptCustodyServer(args: AdoptCustodyArgs): Promise<void> {
-  const { supabase, accessToken, phrase } = args;
-  const body = await signedCustodyBody('store-custodial-phrase', 'custody-store', phrase, args);
-  const { error } = await supabase.functions.invoke('store-custodial-phrase', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    body,
-  });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `store-custodial-phrase failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
-}
-
-// ------------------------------------------------------------------
-// Storage add-on management
-// ------------------------------------------------------------------
-
-export type StorageSubRow = {
-  subscription_id: string;
-  price_id: string;
-  gb_count: number;
-  status: string;
-  started_at: string;
-  /** End of the current paid period (renewal date), if known. */
-  current_period_ends_at: string | null;
-  /** Set when a cancellation is scheduled (effective at period end). */
-  scheduled_cancel_at: string | null;
-  /** Store the sub came from: 'paddle' | 'play' | 'apple'. Drives how manage
-   *  actions route (Paddle edge function vs native store flows). Optional so
-   *  the client tolerates a not-yet-migrated get_my_storage_subs (0060). */
-  source?: string;
-  /** Bought without Pro: billed, but it adds no space until Pro is bought.
-   *  Optional, since get_my_storage_subs returns it only from migration 0142
-   *  on, and a row without it is not gated. */
-  gated?: boolean;
-};
-
-/** The caller's live storage subscriptions (active / past_due), the ones
- *  that wait for Pro (`gated`) included, live ones first. */
-export async function fetchMyStorageSubs(
-  supabase: SupabaseClient,
-): Promise<StorageSubRow[]> {
-  // Demo mode never queries the server - the sandbox has no billing.
-  if (isDemoMode()) return [];
-  const { data, error } = await readWithRetry(() => supabase.rpc('get_my_storage_subs'));
-  if (error) {
-    console.error('get_my_storage_subs failed', error);
-    return [];
-  }
-  return (data ?? []) as StorageSubRow[];
-}
-
-export type ManageStorageArgs = {
-  supabase: SupabaseClient;
-  accessToken: string;
-  authUid: string;
-  signingPrivateKey: Uint8Array;
-  subscriptionId: string;
-  action: 'cancel' | 'switch';
-  /** Required for 'switch' - the target package's Paddle price ID. */
-  priceId?: string;
-  /**
-   * For 'switch': the `quote` of the preview the confirm showed. The server
-   * then charges only while a fresh preview still gives that figure.
-   */
-  quote?: string;
-};
-
-/**
- * Cancel (at period end) or upgrade a storage subscription via the
- * manage-storage-sub edge function. The DB row is updated by the
- * resulting Paddle webhook, so callers should refetch after a moment.
- */
-export async function manageStorageSub(args: ManageStorageArgs): Promise<void> {
-  const { supabase, accessToken, authUid, signingPrivateKey, subscriptionId, action, priceId, quote } = args;
-  const sentQuote = action === 'switch' && quote ? quote : null;
-  const send = async () => {
-    const stamp = await fetchChallengeStamp(supabase, 'manage-storage-sub', accessToken, false);
-    const signature = await signStorageManageChallenge(
-      signingPrivateKey,
-      authUid,
-      subscriptionId,
-      action,
-      action === 'switch' ? (priceId ?? '') : '',
-      // No stamp: a function before it, which takes the old text.
-      stamp === null ? undefined : { stamp, quote: sentQuote },
-    );
-    return supabase.functions.invoke('manage-storage-sub', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      body: {
-        subscription_id: subscriptionId,
-        action,
-        ...(action === 'switch' ? { price_id: priceId } : {}),
-        ...(sentQuote ? { quote: sentQuote } : {}),
-        signature: bytesToHex(signature),
-        ...(stamp === null ? {} : { stamp }),
-      },
-    });
-  };
-  // A refused stamp is refused before anything is charged, so one more try
-  // with a new stamp is safe; any other refusal is final, as before.
-  let { error } = await send();
-  let refusal = error ? await readFnErrorBody(error as FnError) : null;
-  if (error && (refusal as { error?: unknown } | null)?.error === 'stamp_invalid') {
-    ({ error } = await send());
-    refusal = error ? await readFnErrorBody(error as FnError) : null;
-  }
-  if (error) {
-    const body = refusal as
-      | { error?: string }
-      | null;
-    throw Object.assign(
-      new Error(`manage-storage-sub failed: ${body?.error ?? (error as Error).message}`),
-      { code: body?.error },
-    );
-  }
-}
-
-/**
- * True when manage-storage-sub refused a switch because the amount the
- * confirm showed no longer matched, or could not be checked. Nothing was
- * charged, and choosing the package again shows the current figure.
- */
-export function isStorageQuoteRefusal(err: unknown): boolean {
-  const code = (err as { code?: unknown } | null)?.code;
-  return code === 'quote_mismatch' || code === 'preview_unavailable';
-}
-
-/** What an upgrade preview returns: the amount due today, and its quote. */
-export type StorageUpgradeQuote = {
-  /** Formatted for display, e.g. "$11.40". */
-  dueToday: string;
-  /**
-   * The same figure as the server compares it. Handed back with the switch;
-   * absent when the server sent none, and the switch then goes without it.
-   */
-  quote?: string;
-};
-
-/**
- * Preview an upgrade: the real prorated amount due today for switching to
- * priceId, without applying it. Returns null if unavailable; the confirm then
- * offers a retry and never charges without a figure.
- */
-export async function previewStorageUpgrade(args: {
-  supabase: SupabaseClient;
-  accessToken: string;
-  subscriptionId: string;
-  priceId: string;
-}): Promise<StorageUpgradeQuote | null> {
-  const { supabase, accessToken, subscriptionId, priceId } = args;
-  try {
-    const { data, error } = await supabase.functions.invoke('manage-storage-sub', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      body: { action: 'preview', subscription_id: subscriptionId, price_id: priceId },
-    });
-    if (error) return null;
-    const d = data as { ok?: boolean; due_today?: string; quote?: string } | null;
-    if (!d?.ok || !d.due_today) return null;
-    return typeof d.quote === 'string' ? { dueToday: d.due_today, quote: d.quote } : { dueToday: d.due_today };
-  } catch {
-    return null;
-  }
-}
-
 // ------------------------------------------------------------------
 // Direct DB helpers
 // ------------------------------------------------------------------
@@ -994,7 +307,6 @@ const DEVICE_COLUMNS = 'device_id, device_name, platform, created_at, last_seen_
 function readDevices(supabase: SupabaseClient, pubkey: string, columns: string) {
   // RLS already scopes the read to the caller; the explicit owner gives the
   // planner an index condition on `devices(pubkey)` instead of a table scan.
-  // Spec: docs/internal/specs/supabase-performance-2026-09.md (Capacity check, 2026-10-19)
   return readWithRetry(() => supabase
     .from('devices')
     .select(columns)
@@ -1014,11 +326,10 @@ export async function listDevices(supabase: SupabaseClient, pubkey: string): Pro
 }
 
 /**
- * listDevices with the Android distribution of migration 0184, for the own
- * storage setup alone (docs/contrib/own-storage.md, O9). The list every
- * screen reads leaves the column out, so it never depends on that migration
- * being applied; until it is, this answers that same list, and the setup
- * names no Android device it cannot tell about.
+ * listDevices with the Android distribution (migration 0184), for the own
+ * storage setup alone. The list every screen
+ * reads leaves the column out so it never needs that migration; until applied,
+ * this answers the same list without it.
  */
 export async function listDevicesWithDistribution(supabase: SupabaseClient, pubkey: string): Promise<DeviceRow[]> {
   if (isDemoMode()) return [];
@@ -1028,603 +339,13 @@ export async function listDevicesWithDistribution(supabase: SupabaseClient, pubk
 }
 
 /**
- * Heartbeat the current device. Returns true if the device is still
- * registered, false if it was revoked elsewhere (→ caller should
- * local-sign-out + wipe). Any RPC error is treated as true (network
- * flakiness shouldn't kick the user off); revocation is a deliberate
- * server-side "row missing" signal.
- *
- * `'phrase_replaced'`: the device is registered, but the account changed
- * its recovery phrase and this session did not prove the new one (migration
- * 0121). It is reported here, the one place that reads the answer, so both
- * callers detect it: auth.tsx stops sync and asks for the new phrase. It is
- * never a removal, and a caller that tests only for `false` reads it as
- * "registered", as every client before it does.
- * Spec: docs/internal/plans/phrase-change.md (section 7)
- *
- * `'mfa_required'`: the 2FA gate refused the session, which still fails
- * open. A phrase change deletes every session of the account, and the gate
- * of a managed account refuses a deleted one before the function reaches
- * its key-epoch check. A quiet tab's pull touches no row and is never
- * refused, so this is the request that meets the change: the caller asks
- * whether the account replaced its phrase.
- *
- * Throttled to once per 60 seconds. The UPDATE hits a single row by
- * (pubkey, device_id) - trivial even at scale. Keeping this short
- * ensures revoked devices are detected within ~1 minute of the next
- * user interaction (the old 5-minute throttle meant revocations went
- * unnoticed for too long).
- */
-const HEARTBEAT_INTERVAL_MS = 60 * 1000;
-let lastHeartbeatAt = 0;
-
-export async function heartbeat(
-  supabase: SupabaseClient,
-  deviceId: string,
-  /** Bypass the throttle and hit the server immediately. Use on
-   *  visibilitychange so revoked devices discover revocation the
-   *  instant the user switches to the tab. */
-  force = false,
-): Promise<boolean | 'phrase_replaced' | 'mfa_required'> {
-  // Demo mode has no server-side device row - never call the server,
-  // and report "still registered" so nothing triggers a sign-out.
-  if (isDemoMode()) return true;
-  const now = Date.now();
-  if (!force && now - lastHeartbeatAt < HEARTBEAT_INTERVAL_MS) {
-    return true; // skip - too soon since last heartbeat
-  }
-  const signedInAt = signInStamp();
-  lastHeartbeatAt = now;
-  const { data, error, status } = await supabase.rpc('device_heartbeat', {
-    p_device_id: deviceId,
-    p_app_version: VERSION,
-  });
-  if (error) {
-    recordSyncFault({ step: 'device', status, code: error.code || undefined });
-    // Fail open. This covers network blips AND the "pubkey not linked"
-    // RAISE (migration 0064): a caller that cannot prove who it is has
-    // learned nothing about whether its device was revoked, and a
-    // forced sign-out on no evidence costs the user their session for
-    // what is usually a transient link problem the next boot repairs.
-    console.error('[devices] heartbeat RPC failed', error);
-    return isMfaRefusal(error) ? 'mfa_required' : true;
-  }
-  // Only an explicit `false` from a caller the server could identify is
-  // a revocation verdict: banned pubkey, or no live device row. Written
-  // as `!== false` on purpose: `data === true` also read null/undefined
-  // (a 2xx whose body postgrest-js could not parse into a boolean) as
-  // revocation, and the consequence of a false revocation verdict is
-  // forceSignOut wiping the phrase, wrapped blobs and local DB. Fail
-  // open on anything that is not the server's explicit no, matching the
-  // error branch above and migration 0064's contract. Session audit
-  // 2026-08-25.
-  if (data === 'phrase_replaced') {
-    if (!signedOutSince(signedInAt)) reportPhraseReplaced('heartbeat');
-    return 'phrase_replaced';
-  }
-  return data !== false;
-}
-
-// ------------------------------------------------------------------
-// Unified sync_tick RPC (migration 0192)
-// ------------------------------------------------------------------
-
-export type SyncTickQuota = {
-  max_notes: number;
-  max_total_bytes: number;
-  max_image_bytes: number;
-  note_count: number;
-  total_bytes: number;
-  image_bytes: number;
-  quota_exceeded_since: string | null;
-};
-
-export type SyncTickData = {
-  status: 'ok';
-  notes_changed: boolean;
-  settings_nonce: string | null;
-  settings_key_epoch: number | null;
-  inbox_count: number;
-  inbox_max_at: string | null;
-  ext_key_tag: string | null;
-  ext_sig: string;
-  ext_copy_count: number;
-  ext_copy_max_at: string | null;
-  is_pro: boolean;
-  pro_amount_cents: number | null;
-  storage_past_due: boolean;
-  quota: SyncTickQuota;
-  custodial_release_id: string | null;
-  custodial_release_wait_until: string | null;
-};
-
-export type SyncTickOutcome =
-  | { kind: 'ok'; data: SyncTickData; wantCustodial: boolean }
-  | { kind: 'revoked' }
-  | { kind: 'phrase_replaced' }
-  | { kind: 'mfa_required' }
-  | { kind: 'session_expired' }
-  | { kind: 'fallback' };
-
-const SYNC_TICK_COOLDOWN_MS = 15 * 60_000;
-let syncTickCooldownUntil = 0;
-let tickConsecutiveFailures = 0;
-let lastSyncTickRecord: { pubkey: string; data: SyncTickData; wantCustodial: boolean } | null = null;
-let lastSyncTickStamp: { pubkey: string; at: number } | null = null;
-let lastCustodialTickStamp: { pubkey: string; at: number } | null = null;
-
-type ProTickEvent = { pubkey: string; isPro: boolean; amountCents: number | null };
-type CustodialTickEvent = { pubkey: string; id: string | null; until: string | null };
-type QuotaTickEvent = { pubkey: string; quota: QuotaUsage; at: number };
-
-const proTickListeners = new Set<(ev: ProTickEvent) => void>();
-const custodialTickListeners = new Set<(ev: CustodialTickEvent) => void>();
-const quotaTickListeners = new Set<(ev: QuotaTickEvent) => void>();
-
-export function onProTick(fn: (ev: ProTickEvent) => void): () => void {
-  proTickListeners.add(fn);
-  return () => { proTickListeners.delete(fn); };
-}
-
-export function emitProTick(ev: ProTickEvent): void {
-  for (const fn of proTickListeners) fn(ev);
-}
-
-export function onCustodialTick(fn: (ev: CustodialTickEvent) => void): () => void {
-  custodialTickListeners.add(fn);
-  return () => { custodialTickListeners.delete(fn); };
-}
-
-export function emitCustodialTick(ev: CustodialTickEvent): void {
-  for (const fn of custodialTickListeners) fn(ev);
-}
-
-export function onQuotaTick(fn: (ev: QuotaTickEvent) => void): () => void {
-  quotaTickListeners.add(fn);
-  return () => { quotaTickListeners.delete(fn); };
-}
-
-export function emitQuotaTick(ev: QuotaTickEvent): void {
-  for (const fn of quotaTickListeners) fn(ev);
-}
-
-/** True when sync_tick is outside its 15-minute fallback cooldown. */
-export function isSyncTickAvailable(): boolean {
-  return Date.now() >= syncTickCooldownUntil;
-}
-
-/** Timestamp (ms) of the last validated sync_tick for `pubkey`, or 0. */
-export function lastSyncTickAt(pubkey: string): number {
-  return lastSyncTickStamp?.pubkey === pubkey ? lastSyncTickStamp.at : 0;
-}
-
-/** Timestamp (ms) of the last validated custodial sync_tick for `pubkey`, or 0. */
-export function lastCustodialTickAt(pubkey: string): number {
-  return lastCustodialTickStamp?.pubkey === pubkey ? lastCustodialTickStamp.at : 0;
-}
-
-/** Consume the latest validated sync_tick payload stored by syncInner for `pubkey`. */
-export function consumeLastSyncTick(pubkey: string): { data: SyncTickData; wantCustodial: boolean } | null {
-  const rec = lastSyncTickRecord;
-  lastSyncTickRecord = null;
-  if (!rec || rec.pubkey !== pubkey) return null;
-  return { data: rec.data, wantCustodial: rec.wantCustodial };
-}
-
-/** Clear all module-memory sync_tick and heartbeat state on sign-out or account switch. */
-function resetSyncTickState(): void {
-  lastHeartbeatAt = 0;
-  syncTickCooldownUntil = 0;
-  tickConsecutiveFailures = 0;
-  lastSyncTickRecord = null;
-  lastSyncTickStamp = null;
-  lastCustodialTickStamp = null;
-}
-onLocalDataKeyCleared(resetSyncTickState);
-onLocalDataKeyReplaced(resetSyncTickState);
-
-function isTickAuthError(err: { code?: string; message?: string } | null, status?: number): boolean {
-  if (status === 401) return true;
-  if (!err) return false;
-  const msg = (err.message ?? '').toLowerCase();
-  const code = err.code ?? '';
-  return (
-    code === '401' ||
-    code === 'PGRST301' ||
-    msg.includes('jwt expired') ||
-    msg.includes('invalid jwt') ||
-    msg.includes('jwt claim') ||
-    msg.includes('token is expired') ||
-    msg.includes('not authorized') ||
-    msg.includes('invalid claim')
-  );
-}
-
-function parseSyncTickOk(raw: unknown): SyncTickData | null {
-  if (!isRecord(raw) || raw.status !== 'ok') return null;
-  if (typeof raw.notes_changed !== 'boolean') return null;
-  if (raw.settings_nonce !== null && typeof raw.settings_nonce !== 'string') return null;
-  if (raw.settings_key_epoch !== null && typeof raw.settings_key_epoch !== 'number') return null;
-  if (typeof raw.inbox_count !== 'number' || !Number.isFinite(raw.inbox_count)) return null;
-  if (raw.inbox_max_at !== null && typeof raw.inbox_max_at !== 'string') return null;
-  if (raw.ext_key_tag !== null && typeof raw.ext_key_tag !== 'string') return null;
-  if (typeof raw.ext_sig !== 'string') return null;
-  if (typeof raw.ext_copy_count !== 'number' || !Number.isFinite(raw.ext_copy_count)) return null;
-  if (raw.ext_copy_max_at !== null && typeof raw.ext_copy_max_at !== 'string') return null;
-  if (typeof raw.is_pro !== 'boolean') return null;
-  if (raw.pro_amount_cents !== null && typeof raw.pro_amount_cents !== 'number') return null;
-  if (typeof raw.storage_past_due !== 'boolean') return null;
-  if (!isRecord(raw.quota)) return null;
-  const q = raw.quota;
-  if (
-    typeof q.max_notes !== 'number' ||
-    typeof q.max_total_bytes !== 'number' ||
-    typeof q.max_image_bytes !== 'number' ||
-    typeof q.note_count !== 'number' ||
-    typeof q.total_bytes !== 'number' ||
-    typeof q.image_bytes !== 'number' ||
-    (q.quota_exceeded_since !== null && typeof q.quota_exceeded_since !== 'string')
-  ) {
-    return null;
-  }
-  if (raw.custodial_release_id !== null && typeof raw.custodial_release_id !== 'string') return null;
-  if (raw.custodial_release_wait_until !== null && typeof raw.custodial_release_wait_until !== 'string') return null;
-  return {
-    status: 'ok',
-    notes_changed: raw.notes_changed,
-    settings_nonce: raw.settings_nonce,
-    settings_key_epoch: raw.settings_key_epoch,
-    inbox_count: raw.inbox_count,
-    inbox_max_at: raw.inbox_max_at,
-    ext_key_tag: raw.ext_key_tag,
-    ext_sig: raw.ext_sig,
-    ext_copy_count: raw.ext_copy_count,
-    ext_copy_max_at: raw.ext_copy_max_at,
-    is_pro: raw.is_pro,
-    pro_amount_cents: raw.pro_amount_cents,
-    storage_past_due: raw.storage_past_due,
-    quota: {
-      max_notes: q.max_notes,
-      max_total_bytes: q.max_total_bytes,
-      max_image_bytes: q.max_image_bytes,
-      note_count: q.note_count,
-      total_bytes: q.total_bytes,
-      image_bytes: q.image_bytes,
-      quota_exceeded_since: q.quota_exceeded_since,
-    },
-    custodial_release_id: raw.custodial_release_id,
-    custodial_release_wait_until: raw.custodial_release_wait_until,
-  };
-}
-
-function recordAnsweredTickFailure(): void {
-  tickConsecutiveFailures += 1;
-  if (tickConsecutiveFailures >= 3) {
-    syncTickCooldownUntil = Date.now() + SYNC_TICK_COOLDOWN_MS;
-    tickConsecutiveFailures = 0;
-  }
-}
-
-/**
- * Call the unified `sync_tick` RPC (migration 0192). Fails open to the legacy
- * heartbeat + full pull path on any unexpected error or malformed response,
- * entering a 15-minute cooldown on missing RPC (PGRST202 / 42883) or 3
- * consecutive answered server errors. Transport/offline failures never trip
- * the cooldown. Only a literal `status === 'revoked'` returns `{ kind: 'revoked' }`.
- */
-export async function callSyncTick(
-  supabase: SupabaseClient,
-  pubkey: string,
-  deviceId: string,
-  opts: { notesAt: string | null; notesId: string | null; wantCustodial: boolean },
-): Promise<SyncTickOutcome> {
-  lastSyncTickRecord = null;
-  if (isDemoMode()) return { kind: 'fallback' };
-  const { data, error, status } = await supabase.rpc('sync_tick', {
-    p_device_id: deviceId,
-    p_notes_at: opts.notesAt,
-    p_notes_id: opts.notesId,
-    p_app_version: VERSION,
-    p_want_custodial: opts.wantCustodial,
-  });
-  if (error) {
-    recordSyncFault({ step: 'device', status, code: error.code || undefined });
-    if (isMfaRefusal(error)) return { kind: 'mfa_required' };
-    if (isTickAuthError(error, status)) return { kind: 'session_expired' };
-    if (error.code === 'PGRST202' || error.code === '42883') {
-      syncTickCooldownUntil = Date.now() + SYNC_TICK_COOLDOWN_MS;
-      tickConsecutiveFailures = 0;
-      return { kind: 'fallback' };
-    }
-    const transport =
-      isTransportError(error) ||
-      status === 0 ||
-      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
-      /timeout|aborted/i.test(error.message ?? '');
-    if (!transport) recordAnsweredTickFailure();
-    console.warn('[devices] sync_tick RPC failed, falling back:', error);
-    return { kind: 'fallback' };
-  }
-  if (isRecord(data)) {
-    if (data.status === 'revoked') return { kind: 'revoked' };
-    if (data.status === 'phrase_replaced') return { kind: 'phrase_replaced' };
-  }
-  const parsed = parseSyncTickOk(data);
-  if (!parsed) {
-    recordAnsweredTickFailure();
-    console.warn('[devices] sync_tick returned unexpected payload, falling back');
-    return { kind: 'fallback' };
-  }
-  tickConsecutiveFailures = 0;
-  const now = Date.now();
-  lastHeartbeatAt = now;
-  lastSyncTickStamp = { pubkey, at: now };
-  if (opts.wantCustodial) lastCustodialTickStamp = { pubkey, at: now };
-  lastSyncTickRecord = { pubkey, data: parsed, wantCustodial: opts.wantCustodial };
-  return { kind: 'ok', data: parsed, wantCustodial: opts.wantCustodial };
-}
-
-/** Convert a validated sync_tick quota payload to QuotaUsage. */
-export function quotaFromSyncTick(q: SyncTickQuota): QuotaUsage {
-  return {
-    noteCount: q.note_count,
-    totalBytes: q.total_bytes,
-    imageBytes: q.image_bytes,
-    maxNotes: q.max_notes,
-    maxTotalBytes: q.max_total_bytes,
-    maxImageBytes: q.max_image_bytes,
-    quotaExceededSince: q.quota_exceeded_since,
-  };
-}
-
-/**
- * Whether the owner still keeps this device, read without visiting it: the
- * heartbeat's removal verdict from `device_registered` (migration 0154),
- * which writes nothing. The lock screen asks this (lockRemovalCheck.ts): the
- * heartbeat moves `devices.last_seen_at`, which the dead man's switch counts
- * as activity, and a locked device that nobody unlocks is no activity.
- * Only the server's explicit `false` is a removal; an error, a server
- * without the function included, reads as registered, as for the heartbeat.
- * Spec: docs/internal/specs/dead-mans-switch.md (section 3.3)
+ * Whether the owner still keeps this device, read without visiting it (the heartbeat
+ * would move `last_seen_at`, which the dead man's switch counts; lockRemovalCheck.ts).
+ * Only an explicit `false` is a removal; an error reads as registered.
  */
 export async function deviceRegistered(supabase: SupabaseClient, deviceId: string): Promise<boolean> {
   if (isDemoMode()) return true;
   const { data, error } = await supabase.rpc('device_registered', { p_device_id: deviceId });
   if (error) return true;
   return data !== false;
-}
-
-/** Quota usage + dynamic limits for the current pubkey. */
-export type QuotaUsage = {
-  noteCount: number;
-  totalBytes: number;
-  imageBytes: number;
-  /** Dynamic limits from the server (Pro + add-ons). */
-  maxNotes: number;
-  maxTotalBytes: number;
-  maxImageBytes: number;
-  /** Set when user exceeds their storage cap (e.g. after storage sub cancels).
-   *  NULL/undefined = within quota. ISO timestamp string when over quota. */
-  quotaExceededSince: string | null;
-};
-
-/**
- * The usage read did not answer. Distinct from an account that owns nothing,
- * which is a successful read of zero, and from a limits read that fell back
- * to the client-side ceiling, which still carries real usage numbers.
- */
-export class QuotaUnavailableError extends Error {
-  constructor(detail?: string) {
-    super(detail ? `quota unavailable: ${detail}` : 'quota unavailable');
-    this.name = 'QuotaUnavailableError';
-  }
-}
-
-// Spec: docs/internal/pro-features.md (Free: 50 MB combined, 10k items; Pro: 1 GB combined, 100k items)
-const FALLBACK_FREE = { maxNotes: FREE_MAX_NOTES, maxTotalBytes: FREE_BASE_STORAGE_BYTES, maxImageBytes: FREE_BASE_STORAGE_BYTES };
-const FALLBACK_PRO = { maxNotes: PRO_MAX_NOTES, maxTotalBytes: PRO_BASE_STORAGE_BYTES, maxImageBytes: PRO_BASE_STORAGE_BYTES };
-
-/**
- * Fetch quota usage + dynamic limits from the server.
- *
- * A row that does not exist yet reads as a real zero: a new account owns
- * nothing, and `maybeSingle` returns no row rather than an error. A read that
- * FAILED is a different thing and throws, because the consequences of the two
- * diverge badly. `reconcileOrphanBlobs` compares this count against the local
- * note count as its proof that the local mirror is complete, so a refused read
- * that answered `noteCount: 0` would match the zero of a device whose vault is
- * also empty and clear the pass to delete every aged blob in the account's
- * bucket. Callers that only paint a number keep their previous figure; the
- * one caller that deletes stops.
- *
- * `get_my_quota_status` is the current RPC. `get_my_quota_limits` is the
- * pre-migration one, and it is called ONLY when PostgREST says the modern
- * name does not exist (PGRST202). Every other error - an MFA refusal, an
- * unlinked pubkey, an outage - means the second call is refused for the same
- * reason as the first, and asking twice only doubles the refusals in the
- * server log without ever repairing the authorization state behind them.
- *
- * @param isPro - client-side Pro flag used as fallback when neither RPC exists.
- * @throws when the usage read fails. Never to report an empty account.
- */
-export async function fetchQuotaUsage(
-  supabase: SupabaseClient,
-  isPro?: boolean,
-): Promise<QuotaUsage> {
-  // Demo mode and unsynced local vaults never query the server - return inert defaults.
-  if (isDemoMode() || isUnsyncedLocalVault()) {
-    return {
-      noteCount: 0,
-      totalBytes: 0,
-      imageBytes: 0,
-      ...(isPro ? FALLBACK_PRO : FALLBACK_FREE),
-      quotaExceededSince: null,
-    };
-  }
-  // Migration 0192 returns both usage counters and dynamic limits from
-  // get_my_quota_status in a single RPC. A refusal is not a missing function,
-  // so only PGRST202 / 42883 opens the legacy get_my_quota_limits path; a
-  // pre-0192 server returning 4 columns falls back to pubkey_quotas for usage.
-  const statusRes = await readWithRetry(() => supabase.rpc('get_my_quota_status'));
-  const statusMissing = statusRes.error?.code === 'PGRST202' || statusRes.error?.code === '42883';
-  if (statusRes.error && !statusMissing) {
-    console.warn('[devices] get_my_quota_status refused', statusRes.error.message);
-    throw new QuotaUnavailableError(statusRes.error.message);
-  }
-
-  if (!statusMissing) {
-    if (!statusRes.data) {
-      throw new QuotaUnavailableError('empty status response');
-    }
-    const row = Array.isArray(statusRes.data) ? statusRes.data[0] : statusRes.data;
-    const r = row as Record<string, unknown> | null | undefined;
-    if (!r || typeof r !== 'object') {
-      throw new QuotaUnavailableError('malformed status response');
-    }
-    const limits = {
-      maxNotes: (r.max_notes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxNotes,
-      maxTotalBytes: (r.max_total_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
-      maxImageBytes: (r.max_image_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
-    };
-    const quotaExceededSince = (r.quota_exceeded_since as string) ?? null;
-    if (
-      typeof r.note_count === 'number' &&
-      typeof r.total_bytes === 'number' &&
-      typeof r.image_bytes === 'number'
-    ) {
-      return {
-        noteCount: r.note_count,
-        totalBytes: r.total_bytes,
-        imageBytes: r.image_bytes,
-        ...limits,
-        quotaExceededSince,
-      };
-    }
-    const usageRes = await readWithRetry(() => supabase
-      .from('pubkey_quotas')
-      .select('note_count, total_bytes, image_bytes')
-      .maybeSingle());
-    if (usageRes.error) {
-      console.error('[devices] quota fetch failed', usageRes.error);
-      throw new QuotaUnavailableError(usageRes.error.message);
-    }
-    const usage = usageRes.data as Record<string, number> | null;
-    return {
-      noteCount: usage?.note_count ?? 0,
-      totalBytes: usage?.total_bytes ?? 0,
-      imageBytes: usage?.image_bytes ?? 0,
-      ...limits,
-      quotaExceededSince,
-    };
-  }
-
-  // Legacy server without get_my_quota_status: fetch pubkey_quotas + old RPC.
-  const [usageRes, fallbackRes] = await Promise.all([
-    readWithRetry(() => supabase
-      .from('pubkey_quotas')
-      .select('note_count, total_bytes, image_bytes')
-      .maybeSingle()),
-    supabase.rpc('get_my_quota_limits'),
-  ]);
-  if (usageRes.error) {
-    console.error('[devices] quota fetch failed', usageRes.error);
-    throw new QuotaUnavailableError(usageRes.error.message);
-  }
-  const usage = usageRes.data as Record<string, number> | null;
-  let limits: { maxNotes: number; maxTotalBytes: number; maxImageBytes: number };
-  if (fallbackRes.error || !fallbackRes.data) {
-    limits = isPro ? FALLBACK_PRO : FALLBACK_FREE;
-  } else {
-    const row = Array.isArray(fallbackRes.data) ? fallbackRes.data[0] : fallbackRes.data;
-    limits = {
-      maxNotes: (row as Record<string, number>)?.max_notes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxNotes,
-      maxTotalBytes: (row as Record<string, number>)?.max_total_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
-      maxImageBytes: (row as Record<string, number>)?.max_image_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
-    };
-  }
-  return {
-    noteCount: usage?.note_count ?? 0,
-    totalBytes: usage?.total_bytes ?? 0,
-    imageBytes: usage?.image_bytes ?? 0,
-    ...limits,
-    quotaExceededSince: null,
-  };
-}
-
-/** Ceiling on how many pending-GC uuids we hand the recalc RPC in one
- * request. The queue is drained by sweepBlobGC, so it only grows this far if
- * the sweep is failing; past the cap the excess blobs simply keep counting
- * until they are swept, which is the pre-0066 behaviour rather than a new
- * failure. Spec: docs/internal/design-decisions.md (deferred blob GC). */
-const PENDING_GC_RPC_MAX = 5000;
-
-/**
- * Recalculate quota counters from actual data on the server.
- *
- * Delta-based tracking in enforce_notes_quota can drift over time
- * (e.g. pre-0040 tombstones, silent image GC failures). This RPC
- * recomputes note_count and total_bytes from the notes table, and
- * image_bytes from Supabase Storage ground truth.
- *
- * Blobs sitting in the local deferred-GC queue are excluded from that
- * recompute (migration 0066). Their Storage objects are deliberately still
- * present during the 72h grace period, so a plain ground-truth recount would
- * re-add exactly the bytes deferDelete just subtracted and the storage bar
- * would never move on a delete. The queue is read here rather than at each
- * call site so no caller can forget it.
- *
- * Call after empty-trash or any bulk-delete sync completes.
- *
- * Returns whether the server actually recounted. A caller that paints a
- * number may ignore it; a caller that DELETES may not, because the recount is
- * half of its proof that the local reference set is complete. Demo mode
- * returns false: it makes no server call, so nothing was recounted.
- */
-export async function recalculateQuota(supabase: SupabaseClient): Promise<boolean> {
-  if (isDemoMode() || isUnsyncedLocalVault()) return false;
-  const pending = (await db.blobGC.limit(PENDING_GC_RPC_MAX).toArray()).map((e) => e.uuid);
-  const { error } = await readWithRetry(() => supabase.rpc('recalculate_my_quota', { p_pending_gc: pending }));
-  if (error) {
-    // Best-effort - the RPC may not be deployed yet. Log and move on.
-    console.warn('[devices] recalculate_my_quota failed:', error.message);
-    return false;
-  }
-  return true;
-}
-
-/**
- * True on builds whose purchases live in a native store account (iOS App
- * Store, Google Play build). Desktop and the direct Android APK buy through
- * Paddle, where the entitlement follows the pubkey server-side - there is
- * nothing device-local to restore, so restore UI must not appear there.
- * Spec: docs/internal/specs/iap-restore-handoff.md (restore UI only appears on iOS or Play builds, not Paddle purchases)
- */
-export function isNativeStoreBuild(): boolean {
-  const platform = detectPlatform();
-  if (platform === 'ios') return true;
-  return platform === 'android' && import.meta.env.VITE_ANDROID_DIST !== 'direct';
-}
-
-/**
- * The Android build, as `register-device` stores it in `devices.distribution`:
- * `direct` for the APK from our site, `play` for every other Android build, the
- * same split as `isNativeStoreBuild`. Nothing on other platforms.
- * Spec: docs/contrib/own-storage.md (PR 6)
- */
-export function androidDistribution(): { distribution?: 'direct' | 'play' } {
-  if (detectPlatform() !== 'android') return {};
-  return { distribution: import.meta.env.VITE_ANDROID_DIST === 'direct' ? 'direct' : 'play' };
-}
-
-/** The same test as `isMacPlatform` in notesViewUtils.ts, kept here so a
- *  click rule does not pull the note-list utilities, and i18n behind them,
- *  into the editor or the app shell. Asked per click rather than at import. */
-export function isMac(): boolean {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-}
-
-/** Cmd on a Mac, Ctrl everywhere else. A Ctrl-click on a Mac is a right
- *  click: it opens the link menu, and must never open the URL as well. */
-export function isOpenLinkModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
-  return isMac() ? event.metaKey : event.ctrlKey;
 }

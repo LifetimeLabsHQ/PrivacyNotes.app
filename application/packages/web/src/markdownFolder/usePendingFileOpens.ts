@@ -1,18 +1,7 @@
 /**
- * Files the OS asked the desktop app to open, delivered once the app can act.
- *
- * Double-clicking a `.md` in Finder or Explorer reaches the Rust side long
- * before the frontend exists - and on a cold start, long before the user has
- * cleared the auth gate and the app lock. So the native side queues the path
- * and this hook drains it from inside the authenticated shell, which is the
- * first moment opening a file is a meaningful thing to do.
- *
- * Two delivery routes, both ending here:
- *   - Cold start: the path is already queued by the time this mounts.
- *   - Already running: `single-instance` (Windows, Linux) or `RunEvent::Opened`
- *     (macOS) queues it and emits `markdown-open-pending`.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 11)
+ * Files the OS asked the desktop app to open, drained from inside the
+ * authenticated shell: on a cold start the path arrives long before the auth
+ * gate and app lock clear, so the native side queues it (also when running).
  */
 import { useEffect, useRef } from 'react';
 import { detectPlatform } from '../devices';
@@ -99,6 +88,5 @@ export function usePendingFileOpens(
     // Mount-only: the drain takes no inputs, and re-running would register a
     // second listener on every render. The callbacks stay current through the
     // refs above rather than through the dependency list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

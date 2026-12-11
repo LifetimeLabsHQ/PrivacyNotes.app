@@ -1,12 +1,7 @@
 /**
- * Which way a block of the user's own text reads, decided by the text and
- * not by the app language. A list, a quote, a callout or the footnotes take
- * the direction of their first letter, the rule `dir="auto"` and
- * `unicode-bidi: plaintext` use (UAX #9, rules P2 and P3), so a Persian list
- * in an English app puts its bullets, numbers and checkboxes on the right
- * (GitHub #725). The editor (editorDirection.ts) and the export renderer
- * (markdownRender.ts) both ask here, so a note reads the same in both.
- * Spec: docs/internal/design/patterns/061-070.md (section 67)
+ * Which way a block of the user's own text reads: the direction of its first
+ * letter (UAX #9, as `dir="auto"` does), not the app language. The editor and
+ * the export renderer both ask here, so a note reads the same in both.
  */
 export type TextDirection = 'rtl' | 'ltr';
 
@@ -49,13 +44,10 @@ export function writesPersian(text: string): boolean {
 }
 
 /**
- * The digits a numbered list counts in: Persian digits for a list in Arabic
- * script that writes Persian, else null (the ordinary 1, 2, 3). Arabic and
- * Hebrew lists keep 1, 2, 3, the same Western digits the app shows in Arabic
- * (`intlLocale` in languages.tsx). The list's own letters decide first; a
- * list whose letters Persian and Arabic share ("مثال اول") goes by the note.
- * `listText` and `notePersian` are functions so a caller reads the text only
- * when the list is in Arabic script.
+ * The digits a numbered list counts in: Persian for an Arabic-script list
+ * that writes Persian, else null (Arabic and Hebrew keep 1, 2, 3). The list's
+ * own letters decide first; shared ones go by the note. The arguments are
+ * functions so the text is read only for Arabic script.
  */
 export function listNumerals(
   letter: string | null,

@@ -4,7 +4,6 @@
  * list is its own chunk, loaded when a persona form opens, so the identity
  * form that shares the forms chunk never downloads it. Until it is there a
  * place roll uses the built-in cities (persona/usData.ts).
- * Spec: docs/contrib/personas.md (sections 5.2, 5.4)
  */
 
 export interface Town {

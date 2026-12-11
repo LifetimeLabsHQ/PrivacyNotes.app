@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Uma bifana é uma sandes portuguesa de porco. Porco às fatias finas, estufado em alho, vinho e cerveja, e depois metido em pão que absorve o molho. Esta é a receita do próprio fundador do PrivacyNotes e a comida de que mais gosta, finalmente escrita para não se perder.
+![Uma bifana num papo-seco estaladiço, com o molho a escorrer para o prato.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Uma bifana num papo-seco estaladiço, com o molho a escorrer para o prato.](/onboarding/bifana.webp)
+Uma bifana é uma sandes portuguesa de porco. Porco às fatias finas, estufado em alho, vinho e cerveja, e depois metido em pão que absorve o molho. Esta é a receita do próprio fundador do PrivacyNotes e a comida de que mais gosta, finalmente escrita para não se perder.
 
 <p style="text-align: center"><strong>Um tacho. Cerca de meia hora. Dá para quatro pessoas com fome.</strong></p>
 

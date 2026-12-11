@@ -36,6 +36,7 @@ export {
 export type { DecryptedBackup } from './export/encryptedBackup';
 export { BW_OWN_FIELDS, BW_PERSONA_FIELDS, BW_EXPORTED_BY, bitwardenFido2Credentials, exportVaultBitwarden } from './export/bitwarden';
 export type { BwExportFido2 } from './export/bitwarden';
+export { CXF_OWN_FIELDS, CXF_OWN_GROUP, buildCxfPayload, exportVaultCxf } from './export/cxf';
 export { buildNoteHtmlDocument } from './export/noteHtml';
 export { exportSingleHtml, exportSingleImage, exportSingleDocx, exportAllHtmlZip, exportAllDocxZip } from './export/noteHtmlExport';
 export type { NoteExportColorSettings } from './export/noteHtmlExport';

@@ -1,13 +1,7 @@
 /**
- * Inline `#tags` in Markdown note bodies.
- *
- * One grammar and one scanner shared across the live editor decorations,
- * sidebar tag counts for explicit tags, filtering, search, graph, bulk
- * rename/delete, importers, the Markdown folder adapter, and HTML export
- * rendering.
- *
- * Kept free of Dexie, TipTap and React imports so BurnNote / export chunks and
- * the boot path stay light.
+ * Inline `#tags` in Markdown note bodies: one grammar and one scanner for the
+ * editor, tag counts, search, importers and export. Kept free of Dexie, TipTap
+ * and React imports so BurnNote / export chunks and the boot path stay light.
  */
 import type { NoteType } from '@notes/shared';
 import { clipGraphemes } from './clipText';
@@ -29,7 +23,7 @@ export const INLINE_TAG_RE = /^[\p{L}_][\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_-]+)*$/u;
 const CSS_HEX_RE = /^([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Match candidate `#tag` tokens preceded by start-of-string, whitespace, `(` or `[`. */
-const INLINE_TAG_SCAN_RE = /(^|[\s(\[])#([\p{L}\p{N}_/-]+)/gu;
+const INLINE_TAG_SCAN_RE = /(^|[\s([])#([\p{L}\p{N}_/-]+)/gu;
 
 /** Inline HTML formatting tags that can wrap or precede an inline `#tag`. */
 const INLINE_FORMAT_HTML_TAG_RE = /^<\/?(?:u|s|del|em|strong|mark|span|sup|sub)(?:\s[^>\n]*)?>$/i;
@@ -70,7 +64,7 @@ function clearFormattingBeforeTags(masked: string): string {
       }
       break;
     }
-    if (p < idx && (p === 0 || /[\s(\[]/.test(masked[p - 1]!))) {
+    if (p < idx && (p === 0 || /[\s([]/.test(masked[p - 1]!))) {
       if (!chars) chars = masked.split('');
       for (let k = p; k < idx; k++) chars[k] = ' ';
     }
@@ -122,15 +116,14 @@ export function findInlineTagSpansInText(text: string): InlineTagSpan[] {
 /**
  * Replace every region of a Markdown body where `#` is NOT a tag with NUL
  * characters of identical length, preserving every character offset in `body`.
- *
- * Strictly O(n): uses line-by-line fence tracking (`nextFence`) and linear
- * single-pass link/note-link patterns (pinned by `tests/linkRunCost.test.ts`).
+ * Strictly O(n): line-by-line fence tracking (`nextFence`) and linear
+ * single-pass link patterns.
  */
 function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): string {
   // 1. Mask fenced code blocks (``` / ~~~) and ATX headings line by line.
   const lines = body.split('\n');
   let openFence: Fence | null = null;
-  const maskedLines = new Array<string>(lines.length);
+  const maskedLines = Array.from<string>({ length: lines.length });
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const { fence, isFence } = nextFence(openFence, line);
@@ -149,7 +142,7 @@ function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): st
 
   // 3. Markdown links and images (`[label](dest)` and `![alt](src "caption")`),
   // plus any remaining `](...)` destinations (such as outer linked-image hrefs).
-  // Both passes are strictly linear (pinned by `tests/linkRunCost.test.ts`).
+  // Both passes are strictly linear.
   if (masked.includes('](')) {
     const linkMatches = markdownLinks(masked, MASK_LINK_SHAPE);
     if (linkMatches.length > 0) {

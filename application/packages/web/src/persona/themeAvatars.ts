@@ -1,88 +1,45 @@
 /**
- * Persona `icons` avatar catalog: deterministic mapping from a persona's
- * drawing number `n` to one of the 56 non-branded shipped community and team
- * theme SVG marks (`themeLogoResolver.ts`).
+ * Persona `icons` avatar catalog: derived directly from `themeLogoResolver.ts`
+ * so adding a shipped community or team theme exposes its bespoke artwork here
+ * automatically, matching Settings > System > App icon with zero manual upkeep.
  *
- * Excludes Note Boy (app mascot) and the three app-branded note/padlock marks
- * (`highcontrst1`, `highcontrst0`, `simpledark00`) so exported persona pictures
- * carry standalone artwork only.
+ * Excludes Note Boy (not in `LAZY_THEME_LOGO_IDS`) and the three app-branded
+ * note/padlock marks (`highcontrst1`, `highcontrst0`, `simpledark00`) so
+ * exported persona pictures carry standalone artwork only.
  *
- * Never reorder or resize `PERSONA_THEME_ICON_IDS` once shipped: saved `icons`
- * personas resolve their picture from `n` through this fixed table
- * (spec section 7.2).
- * Spec: docs/contrib/personas.md (section 7.1, 7.2)
+ * Saved `icons` personas store their pinned `icon` ID alongside `n` so adding
+ * new themes never shifts existing saved avatars (spec section 7.2).
  */
-import type { LazyThemeLogoId } from '../themeLogoResolver';
+import { isLazyThemeLogoId, LAZY_THEME_LOGO_IDS, type LazyThemeLogoId } from '../themeLogoResolver';
 
-export const PERSONA_THEME_ICON_IDS = [
-  // Core (12)
-  'darthvader00',
-  'deathstar000',
-  'jedi00000000',
-  'whiterabbit0',
-  'thegrid00000',
-  'grandtheftno',
-  'mastersword0',
-  'shrine000000',
-  'harrynoter00',
-  'strangernote',
-  'brassvault00',
-  'ambercrt0000',
-  // Pop (14)
-  'dracula00000',
-  'deloreandmc1',
-  'hoth00000000',
-  'hyrule000000',
-  'kokiriforest',
-  'breathofthen',
-  'harrynoter01',
-  'haveaviceday',
-  'bikinibottom',
-  'krustykrab00',
-  'madteaparty0',
-  'centralperk0',
-  'koipond00000',
-  'grimoire0000',
-  // Craft (16)
-  'jackolantern',
-  'candycane000',
-  'marmaladesan',
-  'honeycomb000',
-  'hazard000000',
-  'voidamethyst',
-  'terminal0000',
-  'outrun000000',
-  'sailcloth000',
-  'risograph000',
-  'zengarden000',
-  'citypop00000',
-  'graveyardfog',
-  'cranberry000',
-  'cybergridole',
-  'rgbmadness00',
-  // Studio (14 - excludes highcontrst1, highcontrst0, simpledark00)
-  'carboncyan00',
-  'eink00000000',
-  'mono00000000',
-  'midnightink0',
-  'rosewater000',
-  'frost0000000',
-  'papermint000',
-  'espresso0000',
-  'lavender0000',
-  'plum00000000',
-  'apricot00000',
-  'christmaslt0',
-  'christmasdk0',
-  'newyearseve0',
-] as const satisfies readonly LazyThemeLogoId[];
+const BRANDED_THEME_ICON_IDS = new Set<LazyThemeLogoId>([
+  'highcontrst1',
+  'highcontrst0',
+  'simpledark00',
+]);
 
-/**
- * Bijective scatter over the 56 shipped icons: gcd(37, 56) === 1 so consecutive
- * numbers hop across Core, Pop, Craft, and Studio without clustering and every
- * 56 consecutive integers cover the full set.
- */
+export const PERSONA_THEME_ICON_IDS: readonly LazyThemeLogoId[] = LAZY_THEME_LOGO_IDS.filter(
+  (id) => !BRANDED_THEME_ICON_IDS.has(id),
+);
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+/** Smallest stride >= 37 coprime with the catalog length so consecutive rolls
+ *  scatter across Core, Pop, Craft, and Studio and cover every icon bijectively. */
+const SCATTER_STRIDE = (() => {
+  let s = 37;
+  while (gcd(s, PERSONA_THEME_ICON_IDS.length) !== 1) s++;
+  return s;
+})();
+
+/** Deterministic scatter over every non-branded shipped theme icon. */
 export function personaThemeIconId(n: number): LazyThemeLogoId {
-  const idx = ((Math.imul(n >>> 0, 37) + 13) >>> 0) % PERSONA_THEME_ICON_IDS.length;
+  const idx = ((Math.imul(n >>> 0, SCATTER_STRIDE) + 13) >>> 0) % PERSONA_THEME_ICON_IDS.length;
   return PERSONA_THEME_ICON_IDS[idx]!;
+}
+
+/** Resolve an `icons` persona's theme mark: honor its pinned `icon` ID when
+ *  valid so future themes never redraw saved personas; fall back to `n`. */
+export function resolvePersonaThemeIconId(n: number, icon?: string): LazyThemeLogoId {
+  if (icon && isLazyThemeLogoId(icon)) return icon;
+  return personaThemeIconId(n);
 }

@@ -1,17 +1,6 @@
 /**
- * macOS overlay title bar integration (GitHub #1067).
- *
- * The macOS desktop build renders the main window with TitleBarStyle::Overlay
- * and a hidden native title so the traffic lights sit inline inside the app's
- * own h-14 top bar. This module marks <html> before first paint, tracks native
- * macOS fullscreen so traffic-light spacing collapses to 0 when macOS hides the
- * buttons, and provides the drag-region attribute for empty header surfaces.
- *
- * Dead-code eliminated everywhere off macOS because `__PN_BUILD_PLATFORM__` is
- * baked in at build time.
- *
- * Spec: docs/internal/design/patterns/221-230.md (section 222)
- * Guard: tests/macTitlebar.test.ts
+ * macOS overlay title bar: the traffic lights sit inside the app's top bar and
+ * their spacing drops to 0 in native fullscreen. Dead-code eliminated off macOS.
  */
 
 export const IS_MAC_TITLEBAR = __PN_BUILD_PLATFORM__ === 'darwin';

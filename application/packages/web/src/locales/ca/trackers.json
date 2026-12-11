@@ -7,7 +7,7 @@
     "mindfulness": "Atenció plena",
     "sleep": "Son",
     "sleepScore": "Puntuació del son",
-    "heartRate": "Freqüència cardíaca",
+    "heartRate": "Freqüència cardíaca en repòs",
     "hrv": "VFC",
     "bloodPressure": "Pressió arterial",
     "bloodOxygen": "Oxigen en sang",
@@ -131,7 +131,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Freqüència cardíaca mitjana"
+    "prompt": "Freqüència cardíaca en repòs diària"
   },
   "hrv": {
     "prompt": "Variabilitat de la freqüència cardíaca"
@@ -331,6 +331,7 @@
       "number": "Número",
       "pair": "Dos números",
       "counter": "Comptador",
+      "duration": "Durada",
       "yesno": "Sí / No"
     }
   },
@@ -348,7 +349,7 @@
     "medicationCard": "Targeta de medicació",
     "medicationCardHelp": "«Has pres la medicació?» en aquest dispositiu, només els dies que toca prendre un medicament.",
     "customHelp": "Seguiments als quals poses nom tu mateix: una escala, un número o un sí o no. Fins a {{max}}.",
-    "customHelpPair": "Seguiments als quals poses nom tu mateix: una escala, un número, dos números, un comptador o un sí o no. Fins a {{max}}.",
+    "customHelpPair": "Seguiments als quals poses nom tu mateix: una escala, un número, dos números, un comptador, una durada o un sí o no. Fins a {{max}}.",
     "yourCustomTrackers": "Els teus seguiments personalitzats",
     "categoryMoodMind": "Ànim i ment",
     "categoryBodyHealth": "Cos i salut",

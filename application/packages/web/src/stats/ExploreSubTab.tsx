@@ -15,7 +15,6 @@ import { compareSentence, formatNumber, formatPlain, hasData, levelLabel, sideLa
 /**
  * One tracker's page: its numbers, its chart against an outcome on one date
  * axis, and the comparison, same day or next day. The Back row above names it.
- * Spec: docs/internal/specs/wellness-statistics.md (sections 9, 22)
  */
 /** The smallest difference the goes-with list shows, as a share of the outcome's spread, and how many rows it keeps. */
 const GOES_WITH_MIN = 0.05;

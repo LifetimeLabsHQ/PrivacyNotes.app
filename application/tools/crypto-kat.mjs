@@ -30,7 +30,7 @@
  * deliberate, versioned migration of the derivation itself, and that needs a plan for
  * everyone already holding a phrase.
  *
- * Spec: docs/public/THREAT_MODEL.md (cryptographic design), docs/internal/dependency-migration.md
+ * Spec: docs/public/THREAT_MODEL.md (cryptographic design)
  */
 
 import test from 'node:test';
@@ -312,7 +312,7 @@ test('device register and revoke challenges are distinct messages', async () => 
 });
 
 // The passkey-slot edge function rebuilds this exact text before it checks the
-// signature. Spec: docs/contrib/passkeys.md (section 4.2, P19)
+// signature.
 test('signPasskeySlotChallenge signs the exact passkey-slot text, add and remove apart', async () => {
   const { privateKey, publicKey } = await deriveSigningKey(phraseToSeed(PHRASE));
   const ids = {
@@ -586,7 +586,6 @@ test('encryptJson round-trips arbitrary settings blobs', () => {
 // The browser extension: the sealed inbox, the pairing code, the unlock checker and
 // the logins key. A moved vector here means paired extensions seal to a key no app
 // derives any more, or a stored checker no longer matches its PIN.
-// Spec: docs/internal/plans/browser-extension-build.md (section 3)
 // ------------------------------------------------------------------------------------
 
 const INBOX_CTX = { account: 'ab'.repeat(32), id: '00000000-0000-4000-8000-000000000001', kind: 'clip' };
@@ -853,7 +852,6 @@ test('the logins key: its wrap key, its row ids and its split', () => {
 // ML-KEM-768 seal with the sender's Ed25519 signature inside. A moved vector here means
 // connections paired with a version 2 code seal to keys no app derives, or the apps
 // refuse every row they send.
-// Spec: docs/internal/plans/inbox-signed-hybrid.md (section 4)
 // ------------------------------------------------------------------------------------
 
 const SIGNED = await import('../packages/shared/dist/inboxSigned.js');
@@ -989,7 +987,6 @@ test('pairing code 2: frozen, both versions decode, and neither reads as the oth
 // ------------------------------------------------------------------------------------
 // Password-wrapped sign-in passkeys (wrap_kind = 'pw-s1'): RFC 7914 scrypt primitive
 // and the frozen derivePasskeyScrypt vector checked against Node's native OpenSSL scrypt.
-// Spec: docs/contrib/passkeys.md (section 4.1)
 // ------------------------------------------------------------------------------------
 
 test('scrypt matches RFC 7914 section 12 vector (the primitive under pw-s1 passkey slots)', async () => {
@@ -1022,7 +1019,6 @@ test('derivePasskeyScrypt: frozen pw-s1 vector, NFC normalization, and input bou
 // site matching, and ES256/PRF passkey signing (authData || clientDataHash).
 // Verified against the shared cross-platform fixture tools/fixtures/phone-fill-kat.json
 // consumed by SwiftPM (`swift test`) and Android Gradle (`testDebugUnitTest`).
-// Spec: docs/internal/plans/mobile-password-manager.md (section 3, D11)
 // ------------------------------------------------------------------------------------
 
 test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof, and passkeys', async () => {
@@ -1034,6 +1030,7 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
   const { hkdf } = await import('../packages/shared/node_modules/@noble/hashes/hkdf.js');
   const { sha256 } = await import('../packages/shared/node_modules/@noble/hashes/sha2.js');
   const { xchacha20poly1305 } = await import('../packages/shared/node_modules/@noble/ciphers/chacha.js');
+  const { gcm } = await import('../packages/shared/node_modules/@noble/ciphers/aes.js');
   const pf = await import('../packages/shared/dist/phoneFill.js');
   const totp = await import('../packages/shared/dist/totp.js');
   const sp = await import('../packages/shared/dist/sitePasskey.js');
@@ -1136,6 +1133,25 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
   const pendingBin = pf.sealFillCopy(pendingPayload, fillKey, account, 'pending', pendingNonce);
   assert.deepEqual(pf.openFillCopy(pendingBin, fillKey, account, 'pending'), pendingPayload);
 
+  // Native JSON writers order keys their own way, so the native side pins the raw
+  // seal and the padding from the exact JSON body each copy sealed.
+  const sealedJson = (bin, kind) => {
+    const padded = gcm(fillKey, bin.subarray(5, 17), pf.fillCopyAad(account, kind)).decrypt(bin.subarray(17));
+    return new TextDecoder().decode(padded).trimEnd();
+  };
+
+  // Native padJsonBytes pads outbox rows and fill copies with the padInboxJson rule
+  // (at least one space), so that is the reference, around the 4 KiB block edge.
+  const padJson = [0, 4093, 4094, 4095].map((xCount) => {
+    const padded = padInboxJson('x'.repeat(xCount));
+    return {
+      xCount,
+      bodyBytes: enc.encode(JSON.stringify('x'.repeat(xCount))).length,
+      paddedBytes: padded.length,
+      paddedSha256Hex: bytesToHex(sha256(padded)),
+    };
+  });
+
   const appHkdfSalt = Uint8Array.from({ length: 32 }, (_, i) => i + 0x30);
   const appNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0x40);
   const appWrapKey = pf.deriveFillAppWrapKey(fillAppSubkey, deviceDApp, appHkdfSalt);
@@ -1175,6 +1191,7 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
   const passSalt = Uint8Array.from({ length: 24 }, (_, i) => i + 0x80);
   const passHkdfSalt = Uint8Array.from({ length: 32 }, (_, i) => i + 0x90);
   const passNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0xa0);
+  const passWrapKey = pf.deriveFillSecretWrapKey(passNfc, passSalt, pf.PHONE_FILL_PBKDF2_ITERATIONS, deviceDSec, passHkdfSalt);
   const passWrap = pf.sealSecretWrap(fillKey, {
     account,
     secret: passNfc,
@@ -1185,6 +1202,7 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
     hkdfSalt: passHkdfSalt,
     nonce: passNonce,
   });
+  assert.deepEqual(gcm(passWrapKey, passNonce, pf.fillSecretWrapAad(account)).decrypt(base64ToBytes(passWrap.ct)), fillKey);
   assert.deepEqual(pf.openSecretWrap(passWrap, { account, secret: passNfd, deviceDSec }), fillKey, 'NFD must open NFC wrap');
   assert.throws(() => pf.openSecretWrap(passWrap, { account, secret: passNfkcWrong, deviceDSec }), 'NFKC must not match');
   assert.throws(() => pf.openSecretWrap(passWrap, { account, secret: passTrimmedWrong, deviceDSec }), 'trimmed secret must not match');
@@ -1278,18 +1296,29 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
     deviceDSecB64: bytesToBase64(deviceDSec),
     inboxSecretB64: bytesToBase64(inbox.secretKey),
     inboxPublicB64: bytesToBase64(inbox.publicKey),
+    constants: {
+      pbkdf2Iterations: pf.PHONE_FILL_PBKDF2_ITERATIONS,
+      pinSaltBytes: pf.PHONE_FILL_PIN_SALT_BYTES,
+      passcodeSaltBytes: pf.PHONE_FILL_PASSCODE_SALT_BYTES,
+      padBlock: pf.PHONE_FILL_PAD,
+      maxItems: pf.PHONE_FILL_MAX_ITEMS,
+      maxPlaintextBytes: pf.PHONE_FILL_MAX_BYTES,
+    },
     fillCopy: {
       aad: new TextDecoder().decode(pf.fillCopyAad(account, 'copy')),
       nonceB64: bytesToBase64(copyNonce),
       binB64: bytesToBase64(copyBin),
+      json: sealedJson(copyBin, 'copy'),
       payload: copyPayload,
     },
     pendingCopy: {
       aad: new TextDecoder().decode(pf.fillCopyAad(account, 'pending')),
       nonceB64: bytesToBase64(pendingNonce),
       binB64: bytesToBase64(pendingBin),
+      json: sealedJson(pendingBin, 'pending'),
       payload: pendingPayload,
     },
+    padJson,
     appWrap: {
       aad: new TextDecoder().decode(pf.fillAppWrapAad(account, 1)),
       expectedWrapKeyB64: bytesToBase64(appWrapKey),
@@ -1308,6 +1337,7 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
         secretNfd: passNfd,
         wrongNfkc: passNfkcWrong,
         wrongTrimmed: passTrimmedWrong,
+        expectedWrapKeyB64: bytesToBase64(passWrapKey),
         envelope: passWrap,
       },
     },

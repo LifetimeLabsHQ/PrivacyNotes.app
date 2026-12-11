@@ -1,17 +1,11 @@
 /**
- * Writing one value into one field so that the page takes it as typed: the
- * events a keyboard makes, the value through the browser's own setter, then
- * `input` and `change`. It runs in the extension's isolated world, where the
- * setter is the browser's, whatever the page did to its own copy.
- *
- * It leaves nothing in the page but the value: no listener, no attribute, no
- * class.
- * Spec: docs/internal/plans/click-to-fill.md (section 4.6)
+ * Writing one value into one field so the page takes it as typed: keyboard
+ * events, the value through the browser's own setter (intact in the isolated
+ * world), then `input` and `change`. Only the value stays in the page.
  */
 import { isUsable, isVisible, type Box, type FormControl } from './read';
 import { fold } from './text';
 
-// Spec: docs/internal/plans/click-to-fill.md (section 4.6, step 11)
 const MARK_MS = 600;
 
 export type WriteResult = 'written' | 'same' | 'readonly' | 'tooLong' | 'refused';
@@ -112,7 +106,7 @@ function samePhone(shown: string, phone: string): boolean {
 
 /** After the scroll, the centre of the field's box lies inside its window. A
  *  field still outside (`position: fixed` far to the right or below) is one
- *  nobody can see, and the probe's on-top test skipped it (beta #217 item 4). */
+ *  nobody can see, and the probe's on-top test skipped it. */
 function centreInWindow(el: FormControl, box: Box): boolean {
   const view = el.ownerDocument.defaultView;
   if (!view) return false;
@@ -145,11 +139,10 @@ function recordTrustedValue(el: HTMLInputElement): void {
 }
 
 /**
- * Write `value` into `el`. A password is never cut to fit, a field that a
- * person cannot see or type into is never written, and a field that already
- * holds the value is left alone. A username and a password must stand in the
- * field letter for letter; a `code` or formatted identity field may stand there
- * in the page's grouping.
+ * Write `value` into `el`. A password is never cut to fit, a field a person
+ * cannot see or type into is never written, and a field already holding the
+ * value is left alone. A username and a password stand in the field letter
+ * for letter; a `code` or formatted identity field may keep the page's grouping.
  */
 export async function writeField(el: HTMLInputElement, value: string, mode: FieldMatchMode = false): Promise<WriteResult> {
   const holds = (): boolean =>

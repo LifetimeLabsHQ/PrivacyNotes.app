@@ -1,15 +1,7 @@
 /**
- * The word-overlap score behind "related": TF-IDF vectors and their cosine.
- * Shared by the help center's "Related questions" (`faqRelated.ts`, at build
- * time in Node) and the Related group of the Connections panel
- * (`relatedNotes.ts`, in the app). Keep it import-free: `help-page.ts`
- * evaluates it next to `faq.ts`.
- *
- * A vector weighs each term by how often the text uses it, damped, times how
- * rare it is across all texts: (1 + ln tf) * ln(N / df). Rare shared words such
- * as "Cappadocia" carry the score; words every text uses carry almost none.
- *
- * Spec: docs/internal/specs/related-notes.md (section 5)
+ * The word-overlap score behind "related": TF-IDF vectors and their cosine,
+ * shared by `faqRelated.ts` (build time, Node) and `relatedNotes.ts` (the
+ * app). Keep it import-free: `help-page.ts` evaluates it next to `faq.ts`.
  */
 
 /** A term to its weight, scaled to unit length. */

@@ -397,8 +397,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
                row and the tags read as disabled chrome. The accent token
                follows every theme. Round pills here and a square-cornered
                folder chip in the leading slot are the same split as list vs
-               container: many labels vs one location.
-               Spec: docs/internal/design/ui-patterns.md (editor tag row) */
+               container: many labels vs one location. */
             data-tag-chip={tag}
             className="group inline-flex shrink-0 items-center gap-1 text-small px-2.5 py-0.5 [@media(hover:none)]:min-h-[30px] rounded-full bg-accent/10 text-accent-strong hover:bg-accent/20 transition whitespace-nowrap"
             dir="auto"

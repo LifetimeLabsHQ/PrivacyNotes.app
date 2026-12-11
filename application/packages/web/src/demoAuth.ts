@@ -18,6 +18,24 @@ import {
 } from './welcomeNote';
 import type { AuthState } from './auth';
 
+// StrictMode runs the auth effect twice in dev: the second pass seeded while
+// the first pass's clear of a fresh session still ran, and the clear wiped
+// its writes. Both passes share one clear and seed.
+let preparing: Promise<boolean> | null = null;
+function prepareDemoData(pubkey: string): Promise<boolean> {
+  return (preparing ??= (async () => {
+    const fresh = demoSessionIsFresh();
+    if (fresh) {
+      await clearLocalDatabase();
+      clearLocalSettings();
+    }
+    await seedOnboardingNotes(pubkey); // idempotent
+    return fresh;
+  })().finally(() => {
+    preparing = null;
+  }));
+}
+
 export async function buildDemoAuthState(): Promise<AuthState> {
   const seed = phraseToSeed(DEMO_PHRASE);
   const { privateKey, publicKey } = await deriveSigningKey(seed);
@@ -28,12 +46,7 @@ export async function buildDemoAuthState(): Promise<AuthState> {
   // Settings live in a demo-only localStorage bucket (see
   // userSettings.ts localKey) and reset alongside the notes so
   // every fresh session starts from defaults.
-  const fresh = demoSessionIsFresh();
-  if (fresh) {
-    await clearLocalDatabase();
-    clearLocalSettings();
-  }
-  await seedOnboardingNotes(pubkey); // idempotent
+  const fresh = await prepareDemoData(pubkey);
   // Seed the demo medications, Water counter, factors, and showcase Home
   // dashboard so every new widget opens with live interactive data.
   const s = loadLocalSettings();

@@ -135,6 +135,12 @@ A full, commissioned audit of the stack is planned, with Cure53 as the firm we w
 
 The app and its cryptographic code live in this repository, so anyone who wants to inspect or critique the design can do so without trusting our word for it.
 
+## Security updates
+
+PrivacyNotes is maintained on a continuous rolling-release model, and Lifetime Labs LLC provides security updates for its desktop, mobile, browser extension, and command-line releases free of charge for the active life of the product. For the purposes of the EU Cyber Resilience Act (Regulation (EU) 2024/2847), the stated security support period for current releases runs until at least **December 2032** and is extended forward as new releases ship.
+
+Security updates are delivered through the signed desktop auto-updater, the App Store, Google Play, browser add-on stores, and [GitHub Releases](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/releases). GitHub releases include SHA-256 checksums, detached minisign signatures for desktop installers, and a machine-readable CycloneDX Software Bill of Materials (`PrivacyNotes_<version>_SBOM.cdx.json`), which anyone can reproduce locally from the published lockfiles with `pnpm sbom`.
+
 ## Reporting a vulnerability
 
 Report it privately on GitHub: https://github.com/LifetimeLabsHQ/PrivacyNotes.app/security/advisories/new. A private report there reaches us fastest and keeps the whole exchange in one place. If you cannot use GitHub, email sec@lifetimelabs.dev as a backup. That address is also published in our security.txt (https://privacynotes.app/.well-known/security.txt) on our own domain, so you can confirm it's authentic. If a fix requires coordination, we'll work with you on timing before public disclosure. There is no paid bounty program yet.

@@ -57,7 +57,7 @@ type Props = {
  * An inline style rather than a utility class, because this is the only thing
  * standing between a shoulder and the PIN: a class list gets rewritten in
  * passing, and the loss would be invisible on a desktop browser, which masks
- * the character either way. `tests/pinInputMask.test.ts` watches it too.
+ * the character either way.
  *
  * The field stays `type="password"` under the transparent text. If this style
  * is ever lost the app is back to the platform mask and this bug, rather than
@@ -71,7 +71,6 @@ const HIDDEN_TEXT = { color: 'transparent', caretColor: 'transparent' } as const
  * the keyboard, and the keyboard handler then scrolls it back: the page jumped
  * at each digit. With the keyboard up, `useKeyboardOpen` keeps the box in
  * view inside its own column; without one, it is brought into view here.
- * Spec: docs/contrib/mobile-dev-runbook.md (agent build on a physical iPhone)
  */
 function focusBox(el: HTMLInputElement | null | undefined): void {
   if (!el) return;

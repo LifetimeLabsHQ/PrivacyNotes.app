@@ -1,20 +1,7 @@
 /**
- * Whether long lines in a code block fold to the width instead of scrolling
- * sideways. Default ON: sideways scrolling inside a page that scrolls down is
- * the worst of both on a phone.
- *
- * One value for every block, because a fenced block stores a language and
- * nothing else, so a per-block choice would have to be invented in the
- * user's own Markdown. Device-local like the appearance axes in theme.ts: a
- * phone always wants wrap, a wide screen showing an aligned table may not,
- * and a value somebody flips several times in one sitting would make two
- * devices overwrite each other through the settings blob.
- *
- * Its own module, and read lazily, because the code block's node view needs
- * it and the editor must not load theme.ts, which reads storage the moment
- * it is imported. theme.ts paints it at boot and resets it on an account
- * switch. The toggle is the button in the code block (editorCodeBlock.ts).
- * Spec: docs/internal/design-decisions.md (code blocks wrap by default)
+ * Long lines in a code block fold to the width; default ON, for phones. One device-local
+ * value, since a fence stores only a language and a synced one would flip between devices.
+ * Read lazily: the editor must not load theme.ts, which reads storage on import.
  */
 import { createListeners } from './listeners';
 

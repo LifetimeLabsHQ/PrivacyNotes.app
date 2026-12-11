@@ -7,7 +7,6 @@ import { ColorSwatch } from '../ColorSwatch';
 import { MarkTile } from './CustomTrackerGlyph';
 import { MonthGrid, useWeekStart } from '../MonthGrid';
 import { formatDay, weekdayDate, weekdayLabel } from '../intlFormat';
-import { intlLocale } from '../languages';
 import { toLocalIso } from '../notesViewUtils';
 import { timeLabel } from '../JournalCalendar';
 import { weekdayOf, type Repeat } from '../schedule';
@@ -21,11 +20,10 @@ import { MED_DOSAGE_MAX, MED_NAME_MAX, type MedicationPlan } from '../medication
 import { askForRemindersOnce } from '../notesView/useReminders';
 
 /**
- * The edit form of one medication in Settings > Trackers > Medication: name
- * and strength, form and color, how it is taken (a schedule or as needed),
- * the repeat, one line per dose with its time and amount, the start and end
- * days, this device's reminder and the supply. Every part is one the app
- * already has. Spec: docs/internal/mood-wellness-tracker.md section 6.7
+ * The edit form of one medication in Settings > Trackers > Medication:
+ * name, form, color, schedule or as needed, doses, start and end days,
+ * reminder, supply: every part is one the app
+ * already has.
  */
 
 const NO_DAYS: ReadonlySet<string> = new Set();
@@ -96,7 +94,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
   const timed = doses.some((d) => d.time);
 
   // Add and Save stay on; a press without a name says so under the field
-  // and puts the cursor there. Spec: docs/internal/design/ui-patterns.md section 197
+  // and puts the cursor there.
   const [nameMissing, setNameMissing] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const nameErrorId = useId();

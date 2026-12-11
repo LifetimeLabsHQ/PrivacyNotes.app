@@ -1,10 +1,7 @@
 /**
- * The persona's picture window: the picture large, the nine styles drawn with
- * the same number, Regenerate, Save as PNG, (where the platform can copy an
- * image) Copy, and Done. Drawn on the device; nothing is downloaded. A save or
- * a copy that fails says so under the styles. Opened from the read view it has
- * no styles and no Regenerate: Save as PNG, Copy, and Done only.
- * Spec: docs/contrib/personas.md (section 7.3)
+ * The persona's picture window: the picture large, the styles on the same number,
+ * Regenerate, Save as PNG, Copy (where supported), Done; failures show under the
+ * styles. Drawn on the device. The read view has no styles and no Regenerate.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,6 +13,7 @@ import { ArrowUUpLeft, UserCircleDashed } from './icons';
 import { PersonaAvatar } from './PersonaAvatar';
 import { AVATAR_STYLES, type AvatarStyle } from './personaBody';
 import { avatarPng } from './persona/avatarPng';
+import { personaThemeIconId } from './persona/themeAvatars';
 import { saveBlob, saveFailureText } from './saveFile';
 
 /** How long Copy shows that it copied, as the app's other copy buttons. */
@@ -25,12 +23,13 @@ const ROLL_HISTORY_MAX = 30;
 
 const canCopyImage = () => typeof (globalThis as { ClipboardItem?: unknown }).ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
 
-export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, onClose }: {
+export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPicture, onClose }: {
   style: AvatarStyle;
   n: number;
+  icon?: string;
   name: string;
   /** A style picked: the same number, drawn another way. None in the read view. */
-  onChange?: (avatar: { style: AvatarStyle; n: number }) => void;
+  onChange?: (avatar: { style: AvatarStyle; n: number; icon?: string }) => void;
   /** New picture: the form rolls a new number in the same style. None in the read view. */
   onNewPicture?: () => void;
   onClose: () => void;
@@ -38,16 +37,16 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
   const { t } = useTranslation('common');
   const [copied, setCopied] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [history, setHistory] = useState<{ style: AvatarStyle; n: number }[]>([]);
+  const [history, setHistory] = useState<{ style: AvatarStyle; n: number; icon?: string }[]>([]);
   // A new picture is not the one that was copied.
-  useEffect(() => { setCopied(false); }, [style, n]);
+  useEffect(() => { setCopied(false); }, [style, n, icon]);
   const fileName = `${(name.trim() || 'persona').replace(/\s+/g, '-').toLowerCase()}-picture.png`;
 
   const rememberCurrent = () => {
     setHistory((prev) => {
       const last = prev[prev.length - 1];
-      if (last && last.style === style && last.n === n) return prev;
-      return [...prev.slice(-(ROLL_HISTORY_MAX - 1)), { style, n }];
+      if (last && last.style === style && last.n === n && last.icon === icon) return prev;
+      return [...prev.slice(-(ROLL_HISTORY_MAX - 1)), ...(icon ? [{ style, n, icon }] : [{ style, n }])];
     });
   };
   const pickStyle = (nextStyle: AvatarStyle) => {
@@ -59,7 +58,7 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
     }
     if (!onChange) return;
     rememberCurrent();
-    onChange({ style: nextStyle, n });
+    onChange(nextStyle === 'icons' ? { style: 'icons', n, icon: personaThemeIconId(n) } : { style: nextStyle, n });
   };
   const rollPicture = () => {
     if (!onNewPicture) return;
@@ -76,7 +75,7 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
   const save = async () => {
     let blob: Blob;
     try {
-      blob = await avatarPng(style, n, name);
+      blob = await avatarPng(style, n, name, undefined, icon);
     } catch {
       setFailure(t('media:viewer.saveFailed'));
       return;
@@ -91,7 +90,7 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   const copy = () => {
     const Item = (globalThis as unknown as { ClipboardItem: new (items: Record<string, Promise<Blob>>) => ClipboardItem }).ClipboardItem;
-    navigator.clipboard.write([new Item({ 'image/png': avatarPng(style, n, name) })]).then(
+    navigator.clipboard.write([new Item({ 'image/png': avatarPng(style, n, name, undefined, icon) })]).then(
       () => {
         setCopied(true); setFailure(null);
         // Two seconds after the last copy, not the first.
@@ -130,7 +129,7 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
       }
     >
       <div className="flex items-center gap-4 py-2 [@media(max-height:500px)]:py-1">
-        <PersonaAvatar style={style} n={n} name={name} size={72} className="[@media(max-height:500px)]:size-12" />
+        <PersonaAvatar style={style} n={n} icon={icon} name={name} size={72} className="[@media(max-height:500px)]:size-12" />
         <p className="flex-1 text-small text-pn-muted">{t('personaForm.avatarNote')}</p>
         {onChange && (
           <IconButton label={t('notes:editor.undo')} onClick={undoRoll} disabled={history.length === 0}>
@@ -150,7 +149,7 @@ export function PersonaAvatarPicker({ style, n, name, onChange, onNewPicture, on
               s === style ? 'bg-accent/15 text-accent-strong ring-1 ring-inset ring-accent' : 'text-pn-soft ring-1 ring-inset ring-divider hover:bg-pn/5'
             }`}
           >
-            <PersonaAvatar style={s} n={n} name={name} size={64} decorative className="[@media(max-height:500px)_and_(min-width:560px)]:size-8" />
+            <PersonaAvatar style={s} n={n} icon={s === 'icons' && style === 'icons' ? icon : undefined} name={name} size={64} decorative className="[@media(max-height:500px)_and_(min-width:560px)]:size-8" />
             <span aria-hidden="true">{t(`personaForm.avatarStyles.${s}`)}</span>
           </button>
         ))}

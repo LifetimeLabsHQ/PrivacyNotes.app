@@ -13,7 +13,6 @@ import { foldForMatch, parseSearchQuery, textMatcher, textTermsMatcher } from '.
  * (in English or the reader's language) and a space enters Help search.
  * Anything else is a jump. The mode lives in the query, so the input always
  * shows it and Backspace leaves it.
- * Spec: docs/internal/specs/quick-add-prefix.md
  */
 export const CREATE_PREFIX = '+';
 export const TAG_PREFIX = '#';
@@ -64,7 +63,7 @@ export function emptyMessage(mode: SwitcherMode, query: string, quickAdd: boolea
 }
 
 /** Typed inside a quick add, it adds the text to an item that exists.
- *  Shared with `ninjaGuideData.ts` and verified by `tests/ninjaGuide.test.ts`. */
+ *  Shared with `ninjaGuideData.ts` and verified by a test. */
 export const APPEND_MARK = '>>';
 
 /** A list comma in any script: Latin, Arabic, the ideographic and the full-width one. */
@@ -111,6 +110,7 @@ export function appendLines(text: string, keepQuotes = false): string[] {
   const masked = text.replace(QUOTED, (m) => `\u0000${quoted.push(keepQuotes ? m : m.slice(1, -1)) - 1}\u0000`);
   return masked
     .split(LIST_COMMA)
+    // eslint-disable-next-line no-control-regex -- restore quoted-token sentinel
     .map((s) => s.replace(/\u0000(\d+)\u0000/g, (_, k: string) => quoted[Number(k)]!).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 }
@@ -249,7 +249,6 @@ export function dayOfQuery(parsed: QuickAdd, today: string): string | null {
  * The two days a jump query names when it is a span of dates and nothing else
  * ("mar 3 to dec 25", "12/1 - 12/25"): Ninja's day count row, which opens the
  * calendar's day counter on them (#815). Null for anything else.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 15)
  */
 export function spanOfQuery(parsed: QuickAdd): { from: string; to: string } | null {
   if (!parsed.day || !parsed.end || parsed.title.trim() || parsed.repeat) return null;

@@ -1,12 +1,7 @@
 /**
- * On a custodial account, a banner says when the recovery phrase went to
- * another sign-in, one release at a time, oldest first, so a stranger's
- * sign-in does not go unseen behind a later one of the owner's. Asked when
- * the vault opens, when the app comes back to the front, and every 15 minutes
- * while it is in front; never in the demo. A dismiss in one tab clears the
- * others. Devices opens Settings > Account > Overview at the device list,
- * where the person removes a device they do not know.
- * Spec: docs/internal/plans/custodial-release-hardening.md (section 13.1)
+ * Custodial account: says when the recovery phrase went to another sign-in,
+ * oldest first, so a stranger's sign-in is not hidden behind the owner's later
+ * one. Polled while in front, never in the demo; a dismiss clears other tabs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +12,6 @@ import { Devices } from '../icons';
 import { markReleaseSeen, nextRelease, releaseSeen, releaseSeenKey } from '../releaseNotice';
 import { Banner, FeedbackButton } from '../ui';
 
-// Spec: docs/internal/plans/custodial-release-hardening.md (13.1: every 15 minutes)
 const LOOK_EVERY_MS = 15 * 60_000;
 
 export function ReleaseNoticeBanner({ onOpenDevices }: { onOpenDevices: () => void }) {

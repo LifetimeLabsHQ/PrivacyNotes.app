@@ -18,7 +18,7 @@ export function useListLayout(args: {
   // Global view mode. 'auto' resolves to grid on wide screens (>=1400px)
   // and list otherwise, so a wide window fills the space with tiles instead
   // of a narrow list beside an empty editor. An explicit List/Grid choice
-  // from any toggle pins it. Spec: docs/internal/specs/grid-view.md (default viewMode is 'list', not 'auto', despite this resolver).
+  // from any toggle pins it. Default viewMode is 'list', not 'auto', despite this resolver.
   const [wideScreen, setWideScreen] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1400px)').matches,
   );
@@ -53,7 +53,7 @@ export function useListLayout(args: {
   // Grid layout applies to the standard notes lists only. Tasks and Files
   // render their own specialized components, so they stay list-shaped.
   // The Calendar agenda has no tile layout, so it always takes the list panes.
-  // Home is always a grid of widgets. Spec: docs/internal/specs/dashboard.md (section 1)
+  // Home is always a grid of widgets.
   const gridMode = (effectiveViewMode === 'grid' || view === 'dashboard') && view !== 'calendar';
   return { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode };
 }

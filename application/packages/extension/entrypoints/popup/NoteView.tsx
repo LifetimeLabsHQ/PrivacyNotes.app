@@ -1,11 +1,7 @@
 /**
- * New note: a title (optional; the first line stands in), the text in
- * Markdown, and tags. Save, or Ctrl+Enter (Cmd+Enter on a Mac), seals it into
- * the inbox like a clip, and the app adds it to Notes at its next sync. The
- * draft is kept in session storage at every change, because a toolbar popup
- * closes at a click outside it; a save or Cancel clears it. Save says Saved
- * for a moment, then the footer says where the note went (pattern 177).
- * Spec: docs/internal/specs/quick-note-694.md (section 4.1); picture mockups/quick-note-694-10nov2026.html (B2)
+ * New note: title, Markdown text and tags, sealed into the inbox like a clip; the
+ * app adds it to Notes at its next sync. The draft is kept in session storage at
+ * every change because a toolbar popup closes on an outside click.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

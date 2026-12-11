@@ -1,19 +1,8 @@
 /**
- * The restore path of the window (Settings > Backup > Restore): a sealed
- * backup (.pnbackupz, .pnbackup), a backup from another vault and its
- * recovery phrase, a settings file, and the settings reset.
- *
- * The window holds no key. `decryptFullBackup` and `onImportEncrypted` are
- * props and decrypt in the parent (`notesView/useExports.ts`). What passes
- * through here is the picked file and, for one call, the phrase typed into
- * `ForeignPhrasePhase`: the `onUnlock` closure in `restoreTabBody` hands it
- * to one of the two props and keeps it nowhere.
- *
- * `useRestoreFlow` is hooks 19 to 23 of `ImportModal`, in their old order.
- * `restoreTabBody` and `settingsResetConfirm` are render functions: plain
- * functions that return JSX, called by the shell at the place the JSX stood.
- * A render function must never call a hook and must never be used as
- * `<X />`: React would then see a new component and mount its subtree again.
+ * The restore path (Settings > Backup > Restore). No key lives here: the phrase
+ * typed into `ForeignPhrasePhase` goes through `onUnlock` to a prop that
+ * decrypts in the parent, and is kept nowhere. `restoreTabBody` and
+ * `settingsResetConfirm` are render functions: no hooks, never `<X />` (remounts).
  */
 import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';

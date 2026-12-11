@@ -17,7 +17,6 @@ export function filterDayIndex(index: DayIndex, hiddenKinds: ReadonlySet<DayKind
  * The Calendar legend's two device-local lists, one store each over one
  * helper: the item types the legend hides, and the trackers it shows on the
  * days. Comma lists in localStorage, never synced.
- * Spec: docs/internal/specs/calendar-pillar-spec.md, docs/internal/specs/tracker-focus-771.md (D7)
  */
 function deviceList(key: string) {
   const listeners = new Set<() => void>();

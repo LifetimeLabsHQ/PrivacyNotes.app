@@ -1,4 +1,8 @@
 import { useEffect, useRef, type ChangeEvent } from 'react';
+import { passwordCharClass, type PasswordCharClass, type Strength } from './passwordGen';
+import { StrengthLine } from './PasswordStrengthLine';
+
+export { passwordCharClass, type PasswordCharClass };
 
 /* ────────────────────────────────────────────────────────────────
  * Painting a password by character class.
@@ -14,28 +18,10 @@ import { useEffect, useRef, type ChangeEvent } from 'react';
  * information.
  * ──────────────────────────────────────────────────────────────── */
 
-export type PasswordCharClass = 'upper' | 'digit' | 'symbol' | 'plain';
-
 /** Fixed-length mask for hidden vault secrets (passwords, CVVs, passphrases,
  *  hidden custom fields) so the rendered dots never leak the secret's length
  *  and every secret row looks consistent. */
 export const MASKED_SECRET = '••••••••••';
-
-const DIGIT = /\p{Nd}/u;
-const UPPER = /\p{Lu}|\p{Lt}/u;
-const LETTER = /\p{L}|\p{M}/u;
-
-/**
- * A letter whose script has no case of its own - Chinese, Japanese, Korean,
- * Thai, Hebrew - is plain text, not a symbol. Without that branch a
- * passphrase in one of those scripts paints end to end in the symbol colour.
- */
-export function passwordCharClass(ch: string): PasswordCharClass {
-  if (DIGIT.test(ch)) return 'digit';
-  if (UPPER.test(ch)) return 'upper';
-  if (LETTER.test(ch)) return 'plain';
-  return 'symbol';
-}
 
 /**
  * Lowercase keeps the surrounding text colour. It is the bulk of a password
@@ -46,7 +32,6 @@ export function passwordCharClass(ch: string): PasswordCharClass {
  * The light shades sit a step or two darker than the usual pairing, because
  * the palest surface any theme paints has to clear 4.5 to 1 against all
  * three: these are small monospace glyphs somebody is already squinting at.
- * Spec: docs/internal/design/ui-patterns.md (a revealed password paints its own value)
  */
 const CLASS_COLOR: Record<PasswordCharClass, string> = {
   plain: '',
@@ -81,7 +66,6 @@ export function PasswordText({ value }: { value: string }) {
  * selection and the platform mask; while the value is shown its own text
  * goes transparent and a copy above it draws the characters in colour.
  *
- * Spec: docs/internal/design/ui-patterns.md (a revealed password paints its own value)
  * ──────────────────────────────────────────────────────────────── */
 
 /** The caret is spelled out because `caret-color` follows `color`, and the
@@ -107,6 +91,7 @@ export function PasswordField({
   fieldClass,
   id,
   maxLength,
+  strength,
 }: {
   value: string;
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
@@ -118,6 +103,8 @@ export function PasswordField({
   /** For a FieldLabel's htmlFor. */
   id?: string;
   maxLength?: number;
+  /** A login's password rating, drawn as a line inside the field's bottom edge. */
+  strength?: Strength | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
@@ -149,7 +136,9 @@ export function PasswordField({
         autoCapitalize="none"
         spellCheck={false}
         style={revealed ? PAINTED_OVER : undefined}
-        className={`${box} ${revealed ? 'selection:text-transparent' : ''}`}
+        // The copy on top draws the text, so the selected text stays clear here;
+        // a ::selection color alone drops the highlight, so it is painted too.
+        className={`${box} ${revealed ? 'selection:text-transparent selection:bg-accent/25' : ''}`}
       />
       {revealed && (
         <div
@@ -167,6 +156,7 @@ export function PasswordField({
           </div>
         </div>
       )}
+      <StrengthLine strength={strength ?? null} />
     </div>
   );
 }

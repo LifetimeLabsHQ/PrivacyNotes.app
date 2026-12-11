@@ -2,27 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildPool, ensureTypewriterStyle, mountTypewriter, type Typewriter } from './typewriter';
 
-// Full-screen loading state: a blinking caret that types its way
-// through a rotating list of on-brand one-liners. Keeps the feel of a
-// notes app ("something is being written") without a spinner that
-// starts feeling slow after the second second.
-//
-// The rotation's rhythm, exits and line pool live in ./typewriter, the
-// one engine the lock screen and the site footer run too.
+// Full-screen loading state: a blinking caret typing through on-brand
+// one-liners, instead of a spinner. Rhythm, exits and line pool live in
+// ./typewriter, the engine the lock screen and site footer share.
 
-// Nothing paints for the first GRACE_MS of a loading session, so a wait
-// the user would never have read never appears at all. Measured on a
-// signed-in page load, React's Suspense churns this component: mount,
-// unmount at 62 ms, remount 1 ms later. Per-mount timing would restart
-// the clock on the remount and paint anyway, so the clock lives at
-// module scope and spans the churn - liveCount only drops to a real
-// zero once nothing has been mounted for SESSION_GAP_MS.
-//
-// Deliberately no minimum display time: MIN_LOADING_MS was removed
-// because holding the screen open made the app feel slow. The fade-in
-// covers the boundary case instead - a session that ends just after
-// GRACE_MS is caught partway through the fade and reads as a soft
-// ghost rather than a flash.
+// Nothing paints for the first GRACE_MS of a loading session. Suspense churns
+// this component (mount, unmount, remount 1 ms later), so the clock lives at
+// module scope: liveCount only drops to a real zero once nothing has been
+// mounted for SESSION_GAP_MS. No minimum display time, since holding the
+// screen made the app feel slow; the fade-in softens a session that ends just
+// after GRACE_MS.
 const GRACE_MS = 400;
 const SESSION_GAP_MS = 400;
 
@@ -70,13 +59,10 @@ export function TypewriterLine({ text }: { text: string }) {
 }
 
 /**
- * The rotating typewriter itself: shuffled `loading.lines`, typed, held and
- * cleared in turn, by the shared engine in ./typewriter. `running` false holds
- * it before its first letter (the loading screen's grace window). `paused`
- * finishes the line on screen and stops there, with a still caret, for the
- * lock screen's pause button. `human` swaps the loading screen's even machine
- * cadence for a person typing (the lock screen, owner 2026-10-22); the
- * loading screen keeps the machine.
+ * The rotating typewriter: shuffled `loading.lines` run by the shared engine
+ * in ./typewriter. `running` false holds it before its first letter (the grace
+ * window). `paused` finishes the line and stops with a still caret; `human`
+ * swaps the even machine cadence for a person typing (both for the lock screen).
  */
 export function TypewriterRotation({ running = true, paused = false, human = false, once = false, loading = false }: {
   running?: boolean;

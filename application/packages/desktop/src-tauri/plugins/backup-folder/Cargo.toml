@@ -5,7 +5,6 @@
 # and deletes one file in it. It declares no command in build.rs, so no
 # permission exists that a capability could grant: the web view cannot call
 # it, and only src/backup_dest.rs does.
-# Spec: docs/internal/plans/auto-backup.md (section 7)
 [package]
 name = "tauri-plugin-backup-folder"
 version = "0.1.0"

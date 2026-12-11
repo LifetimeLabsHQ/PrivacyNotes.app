@@ -75,7 +75,6 @@ export type LocalCache = {
   // read from. Absent is epoch 1, so the cache of an account that never
   // changed its phrase keeps its shape. syncPinWrap installs no wrap from a
   // cache below the account's epoch: its wrap is one of an earlier phrase.
-  // Spec: docs/internal/plans/phrase-change.md (6.5, settings epoch)
   keyEpoch?: number;
   // Step 3 (own-storage.md 8.8): two independent monotonic freshness counters
   // (rowRev/syncedRowRev for the server row's PIN group + pointer, and
@@ -101,7 +100,6 @@ export function epochField(epoch: number | undefined): { keyEpoch?: number } {
  * false, for the bundles before the split: they read the readable part,
  * whose sealed settings are missing, as a device that never pulled, so their
  * pass takes the server copy and never pushes the empty lists over it.
- * Spec: docs/internal/specs/local-at-rest.md (section 3.4, the fence)
  */
 // Version 2 seals every setting but the readable list (RFS #226); version 1
 // sealed a named list of fifteen. A bundle that knows only version 1 reads a

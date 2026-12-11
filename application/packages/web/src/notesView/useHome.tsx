@@ -16,10 +16,10 @@ import { attachmentLine } from '../fileNames';
 import { extractFileItems } from '../FilesList';
 import { formatInstant } from '../intlFormat';
 import { JournalCalendarCard, type CalendarCardExtras } from '../JournalCalendar';
-import { activeLocale } from '../languages';
 import { MedicationCard } from '../MedicationCard';
 import { createNote, updateNote } from '../notesRepo';
-import { deriveDisplayTitle, journalTitle, toLocalIso, type DayIndex } from '../notesViewUtils';
+import { deriveDisplayTitle, toLocalIso, type DayIndex } from '../notesViewUtils';
+import { newJournalTitle } from '../newItem';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { birthdayIn } from '../reminders';
 import { fromLockedRead } from '../settingsSeal';
@@ -39,7 +39,7 @@ import type { useSpacesState } from './useSpacesState';
 import type { useStorageQuota, useStorageSizes } from './useStorageUsage';
 import type { useTaskActions } from './useTaskActions';
 
-// Home's widgets load when Home first draws. Spec: docs/internal/specs/dashboard.md (section 8)
+// Home's widgets load when Home first draws.
 const DashboardLazy = lazyPart(() => import('../dashboard/Dashboard').then((m) => m.default));
 
 /**
@@ -114,9 +114,9 @@ export function useHome(args: {
   const { formatQuickTask, openQuickAdd } = quickAddBag;
   const { handleToggleTask, handleOpenTaskSource } = taskActions;
   // Home: the widgets, the two cards it draws as they are, and what every
-  // widget reads. Spec: docs/internal/specs/dashboard.md (sections 5 and 7)
+  // widget reads.
   // Each space can have its own Home; All and Spaces off show the shared
-  // one. Spec: docs/internal/specs/dashboard.md (section 7)
+  // one.
   const homeSpace = filterSpace && isFixedSpace(filterSpace) ? filterSpace : null;
   const homeKey = homeKeyFor(userSettings.dashboard, homeSpace);
   const homeWidgets = useMemo(() => dashboardWidgets(userSettings.dashboard, homeKey), [userSettings.dashboard, homeKey]);
@@ -210,14 +210,7 @@ export function useHome(args: {
       return existing;
     }
     const date = new Date(today + 'T12:00:00');
-    const title = journalTitle(
-      date,
-      userSettings.journalTitleFormat,
-      userSettings.journalTitleSuffix,
-      activeLocale(),
-      userSettings.journalTitlePattern,
-    );
-    const created = await createNote(title, '', undefined, undefined, 'journal', spaceFolderForNew());
+    const created = await createNote(newJournalTitle(date, userSettings), '', undefined, undefined, 'journal', spaceFolderForNew());
     await updateNote(created.id, {
       trackers: { ...(created.trackers as Record<string, unknown> | undefined), journalDate: today },
     }, created.updatedAt);
@@ -352,6 +345,10 @@ export function useHome(args: {
     openTrackers: openTrackerSettings,
     startToday: () => void handleBackfillDate(toLocalIso(new Date())),
     goTo: (next) => void handleSelectView(next),
+    openVault: (filter) => {
+      shell.setVaultFilter(filter);
+      void handleSelectView('vault');
+    },
     openTag: (tag) => void handleSelectTag(tag),
     openFolder: (id) => void handleSelectFolder(id),
     openStats: () => setShowStats(true),

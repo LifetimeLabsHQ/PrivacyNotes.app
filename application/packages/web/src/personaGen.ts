@@ -1,16 +1,15 @@
 /**
- * Rolls made-up values for a persona: one field, one section, or the whole
- * person. Every pick goes through `randomIndex` (crypto) unless a test hands
- * in its own picker. Username and email follow the person's generator
- * settings. Pure: no storage, no network. Loaded only with the persona form.
- * Spec: docs/contrib/personas.md (section 5)
+ * Rolls made-up values for a persona: a field, a section, or the whole
+ * person, with `randomIndex` (crypto) unless a test hands in its own picker.
+ * Username and email follow the person's generator settings. Pure.
  */
 import { generateUsername, parseAliasDomain, parseAliasEmail, randomIndex, usernameOptions, type PwGen } from './passwordGen';
 import { AVATAR_N_MAX, AVATAR_STYLES, type PersonaData } from './personaBody';
+import { personaThemeIconId } from './persona/themeAvatars';
 import { toLocalIso } from './localDate';
 import type { Town } from './persona/towns';
 import type { CountryData } from './persona/countries';
-import { countryOffered, nameKey } from './persona/countries';
+import { nameKey } from './persona/countries';
 import { phoneRule, rollStreet, twoFamilyNames } from './persona/countryRules';
 import { US_AREA_CODES } from './persona/usAreaCodes';
 import { US_FAMOUS } from './persona/usFamous';
@@ -167,7 +166,7 @@ function bioForms(d: Pick<PersonaData, 'city' | 'occupation' | 'hobby'>): string
   const job = d.occupation ? cap(d.occupation) : '', fun = d.hobby ? cap(d.hobby) : '';
   // "UX researcher" keeps its capitals and takes "a"; any other job is written in lower case after "as".
   const jobLower = /^[A-Z]{2}/.test(d.occupation) ? d.occupation : d.occupation.charAt(0).toLowerCase() + d.occupation.slice(1);
-  const article = /^UX/.test(d.occupation) || !/^[aeiou]/i.test(d.occupation) ? 'a' : 'an';
+  const article = d.occupation.startsWith('UX') || !/^[aeiou]/i.test(d.occupation) ? 'a' : 'an';
   const funLower = d.hobby.charAt(0).toLowerCase() + d.hobby.slice(1);
   // Each pattern leaves out what is missing, so the die still has another when a part is empty.
   const sentences = (...parts: (string | false)[]) => parts.filter(Boolean).join(' ');
@@ -207,7 +206,7 @@ function fresh(forms: readonly string[], current: string, pick: Picker): string 
 }
 
 /** An answer to a security question: three lower-case words from the word
- *  list, hard to guess and plainly made up. Spec: docs/contrib/personas.md (decision 13) */
+ *  list, hard to guess and plainly made up. */
 export function rollAnswer(ctx: RollContext): string {
   const pick = ctx.pick ?? randomIndex;
   return [0, 1, 2].map(() => from(ctx.words, pick).toLowerCase()).join(' ');
@@ -326,8 +325,14 @@ export function rollField(field: RollField, d: PersonaData, ctx: RollContext, an
     }
     case 'bio':
       return { bio: fresh(bioForms(d), d.bio, pick) };
-    case 'avatar':
-      return { avatar: { style: d.avatar.style, n: pick(AVATAR_N_MAX + 1) } };
+    case 'avatar': {
+      const n = pick(AVATAR_N_MAX + 1);
+      return {
+        avatar: d.avatar.style === 'icons'
+          ? { style: 'icons', n, icon: personaThemeIconId(n) }
+          : { style: d.avatar.style, n },
+      };
+    }
   }
 }
 

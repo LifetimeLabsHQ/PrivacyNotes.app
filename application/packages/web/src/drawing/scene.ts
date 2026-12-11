@@ -15,7 +15,6 @@
  * Fields this build does not know are kept, so a save never drops what a
  * newer build wrote.
  *
- * Spec: docs/internal/specs/drawing.md (sections 2 and 7)
  */
 
 import { isRecord } from '../isRecord';

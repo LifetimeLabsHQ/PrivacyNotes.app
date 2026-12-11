@@ -1,12 +1,7 @@
 /**
- * Trust-aware storage wrapper.
- *
- * Trusted devices store secrets in localStorage (persisted across restarts).
- * A tab that is not trusted keeps them in this page's memory (`tabSecrets`):
- * never sessionStorage, which a browser can write to its session-restore
- * files, so a reload or a closed tab asks for the phrase again.
- * Shaped like the browser Storage interface for supabase-js auth.storage.
- * Spec: docs/internal/plans/untrusted-device-memory.md (section 2.1)
+ * Trust-aware storage in the shape supabase-js auth.storage expects. Trusted devices
+ * keep secrets in localStorage; an untrusted tab keeps them in page memory
+ * (`tabSecrets`), never sessionStorage, which a browser can write to session-restore files.
  */
 
 import { logAuthEvent } from './authDiag';
@@ -23,10 +18,10 @@ import {
 } from './sessionSeal';
 
 const TRUST_KEY = 'privacynotes.trusted';
-// This tab's own answer (beta #210). The shared flag is one key for the whole
-// browser, so a click in a second tab moved the first tab's PIN wrap and
-// session to disk. A tab takes its answer once, at its first read or from its
-// own sign-in, and keeps it in its own sessionStorage, which a reload keeps.
+// This tab's own answer. The shared flag is one key for the whole browser, so a
+// click in a second tab would move the first tab's PIN wrap and session to disk.
+// A tab takes its answer once, at its first read or from its own sign-in, and
+// keeps it in its own sessionStorage, which a reload keeps.
 const TAB_TRUST_KEY = 'privacynotes.tabTrusted';
 
 /** Defaults to untrusted when unset (safe for shared/public machines). */
@@ -48,11 +43,10 @@ export function isTrustedDevice(): boolean {
 }
 
 /**
- * The browser's flag for a sign-in that keeps its secrets in memory, and
- * whose database the next start may remove (untrustedLeftover.ts). An older
- * version writes '0' for an untrusted sign-in and keeps its secrets in
- * sessionStorage, where the wipe cannot see them, so '0' never wipes. Any
- * value but '1' reads as untrusted, in every version.
+ * The browser's flag for a sign-in that keeps its secrets in memory, whose
+ * database the next start may remove (untrustedLeftover.ts). Older versions
+ * write '0' and keep secrets in sessionStorage, where the wipe cannot see
+ * them, so '0' never wipes. Any value but '1' reads as untrusted.
  */
 export const UNTRUSTED_IN_MEMORY = '0m';
 
@@ -92,12 +86,10 @@ function dropOlderTabCopy(key: string): void {
 }
 
 /**
- * This tab's own copy of a secret. Outside the demo it is the page's memory
- * only; a copy an older version left in sessionStorage is never read (it
- * would sign a restored tab back in) and goes at the next write or removal
- * of its key, and at start (`purgeOlderTabCopies`). The demo keeps
- * sessionStorage: it runs untrusted on purpose and keeps its PIN and lock
- * across a refresh, with no real secret.
+ * This tab's own copy of a secret: the page's memory only, outside the demo. A
+ * copy an older version left in sessionStorage is never read (it would sign a
+ * restored tab back in) and goes at the next write, removal or start
+ * (`purgeOlderTabCopies`). The demo keeps sessionStorage, with no real secret.
  */
 export const tabSecrets: Storage = {
   get length(): number {
@@ -188,13 +180,11 @@ export const trustAwareStorage: Storage = {
       demoAuthKeys.clear();
       return;
     }
-    // Scoped to the auth library's own keys (sb-*) on purpose. This
-    // object is handed to supabase-js as its Storage backing; a literal
-    // clear() would also destroy the phrase, the wrapped-phrase blobs
-    // and the device secret - a total credential wipe from one future
-    // library-internal call. Nothing calls this today (it exists to
-    // satisfy the Storage interface), which is exactly when to defuse
-    // it. sessionStorage is swept too, for a copy an older version left.
+    // Scoped to the auth library's own keys (sb-*) on purpose. This object is
+    // handed to supabase-js as its Storage backing; a literal clear() would also
+    // destroy the phrase, the wrapped-phrase blobs and the device secret.
+    // Nothing calls this today (it satisfies the Storage interface), so it
+    // stays defused. sessionStorage is swept too, for an older version's copy.
     for (const store of [tabSecrets, sessionStorage, localStorage]) {
       try {
         for (let i = store.length - 1; i >= 0; i--) {
@@ -237,7 +227,6 @@ export const trustAwareStorage: Storage = {
     }
     const trusted = isTrustedDevice();
     if (isSessionName(key)) {
-      // Spec: docs/internal/specs/session-under-app-lock.md (section 2.2)
       // A tab that is not trusted keeps its session in memory and never seals.
       const sealing = trusted && sealsNow();
       const sealed = sealing ? sealSession(key, value) : null;
@@ -253,15 +242,11 @@ export const trustAwareStorage: Storage = {
         removeEverywhere(sealedName(key));
       }
     }
-    // The sibling-store copy dies FIRST, in its own try. The old shape
-    // (set, then remove, one try) had a poisonous failure mode: when
-    // the set threw on quota, the remove never ran, the STALE copy
-    // survived in the other store, and getItem - which prefers the
-    // tab's copy - kept serving an already-rotated refresh token
-    // until GoTrue's reuse detection revoked the whole session family.
-    // A dropped write now leaves NO copy (recoverable: the phrase
-    // re-mints a session) instead of a stale one (a manufactured
-    // server-side revocation).
+    // The sibling-store copy dies FIRST, in its own try: if the set threw on
+    // quota, a shared try would skip the remove and leave a STALE copy in the
+    // other store, which getItem (preferring the tab's copy) would keep serving
+    // as an already-rotated refresh token until GoTrue's reuse detection revoked
+    // the session family. A dropped write leaves NO copy (the phrase re-mints one).
     const sibling = trusted ? tabSecrets : localStorage;
     try {
       sibling.removeItem(key);

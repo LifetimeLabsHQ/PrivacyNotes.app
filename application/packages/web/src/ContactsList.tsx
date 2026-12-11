@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
-import { ItemList, useContextTarget, useItemList } from './itemList';
+import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
-import type { ListPrefs, ListPrefsStore } from './listPrefs';
-import type { View } from './views';
 import { itemDragSelection } from './NoteRow';
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
@@ -13,7 +11,7 @@ import { ListSearchInput } from './ListSearchInput';
 import { ListPrefsPopover } from './ListPrefsPopover';
 import { useListGroups } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { SelectionToolbar } from './SelectionToolbar';
 import type { ContextMenuItem } from './ContextMenu';
 import { SelectionCountStrip } from './SelectionCountStrip';
@@ -23,16 +21,35 @@ import { FunnelSimple, FileArrowDown, PILLAR_GLYPHS, NEW_GLYPHS } from './icons'
 import { NewButton } from './NewButton';
 
 /**
- * The Contacts pillar list COLUMN - the vault anatomy, one step simpler
- * than Bookmarks: a normal-width list whose selected row opens in the
- * STANDARD editor pane (the shared note header + ContactItem as the body).
- * A row click selects, the way a vault row does; there is no quick-add bar,
- * because a contact is a form rather than a line, and no derived rows.
- * Rows are the shared NoteRow, which draws the round initials chip for a
- * contact itself, so the prefs toggles and the sort rule are the same code
- * the rest of the app runs.
- * Spec: docs/internal/specs/contacts-pillar.md (section 4) + contacts-mockups.html
+ * The Contacts list column. A row click selects, as a vault row does; there is
+ * no quick-add bar, because a contact is a form rather than a line. Rows are
+ * the shared NoteRow, so the prefs toggles and the sort rule are shared code.
  */
+interface ContactsListProps extends PillarListProps {
+  /** Active (non-trashed) contact notes, already folder/tag scoped and
+   *  searched by the owner (NotesView's displayNotes). */
+  contacts: LocalNote[];
+  /** The view's lock predicate: a gated contact's row keeps its name and
+   *  draws no photo and no number. */
+  isNoteLocked: (n: LocalNote) => boolean;
+  /** With Spaces on, the empty-list line that says how many of this list's
+   *  items are in the other space; undefined when there are none. */
+  otherSpaceLine?: string;
+  /** The synced import-offer dismissal; see ImportPrompt.tsx. */
+  importOffer: ImportOffer;
+  activeTag: string | null;
+  /** New: create an empty contact and select it into the editor, which
+   *  opens in edit mode because the body is empty. */
+  onRequestNew: () => void;
+  selectedId: string | null;
+  onRowContextMenu: (note: LocalNote, e: React.MouseEvent) => void;
+  onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
+  onOpenImport: () => void;
+  onDeselectAll: () => void;
+  /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
+  selectionMore?: () => ContextMenuItem[];
+}
+
 export function ContactsList({
   place = null,
   contacts,
@@ -79,68 +96,7 @@ export function ContactsList({
   foldersUnlocked,
   selectionMore,
   viewMode,
-}: {
-  /** The view and space this list draws, so a return lands where it was;
-   *  null under a search. Spec: docs/internal/specs/keep-my-place.md */
-  place?: string | null;
-  /** Active (non-trashed) contact notes, already folder/tag scoped and
-   *  searched by the owner (NotesView's displayNotes). */
-  contacts: LocalNote[];
-  /** The view's lock predicate: a gated contact's row keeps its name and
-   *  draws no photo and no number. */
-  isNoteLocked: (n: LocalNote) => boolean;
-  listPrefs: ListPrefs;
-  listPrefsStore: ListPrefsStore;
-  onListPrefsChange: (next: ListPrefsStore) => void;
-  onSelectView: (v: View) => void;
-  hiddenViews?: View[] | undefined;
-  /** With Spaces on, the empty-list line that says how many of this list's
-   *  items are in the other space; undefined when there are none. */
-  otherSpaceLine?: string;
-  /** The synced import-offer dismissal; see ImportPrompt.tsx. */
-  importOffer: ImportOffer;
-  onOpenDrawer: () => void;
-  /** The app's ONE search string, shared with every other pillar list.
-   *  Never a private copy: Cmd+K and Escape act on this one. */
-  search: string;
-  setSearch: (v: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
-  activeFolderName: string | null;
-  onClearFolder: () => void;
-  activeTag: string | null;
-  onClearTag: () => void;
-  mobileTabIndex: number | undefined;
-  /** New: create an empty contact and select it into the editor, which
-   *  opens in edit mode because the body is empty. */
-  onRequestNew: () => void;
-  selectedId: string | null;
-  onRowContextMenu: (note: LocalNote, e: React.MouseEvent) => void;
-  onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
-  onOpenImport: () => void;
-  selectionMode: boolean;
-  selectedIds: Set<string>;
-  selectionAllStarred: boolean;
-  selectionAllArchived: boolean;
-  onRowClick: (e: React.MouseEvent, id: string) => void;
-  onToggleSelected: (id: string) => void;
-  onRangeSelect: (id: string) => void;
-  onLongPressStart: (id: string) => void;
-  onLongPressEnd: () => void;
-  onClearSelection: () => void;
-  onDeselectAll: () => void;
-  onSelectAllVisible: () => void;
-  onBulkFavorite: () => void;
-  onBulkArchive: () => void;
-  onBulkTag: () => void;
-  onBulkMoveToFolder: () => void;
-  onBulkExport: () => void;
-  onBulkTrash: () => void;
-  foldersUnlocked: boolean;
-  /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
-  selectionMore?: () => ContextMenuItem[];
-  /** List rows or the shared NoteCard grid - the vault's exact pair. */
-  viewMode: 'list' | 'grid';
-}) {
+}: ContactsListProps) {
   const { t } = useTranslation('shell');
   const [sortOpen, setSortOpen] = useState(false);
   const sortBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -278,6 +234,8 @@ export function ContactsList({
           />
         )}
       </div>
+
+      <SearchCountStrip search={search} count={contacts.length} />
 
       {selectionMode && selectedIds.size > 0 && (
         <SelectionCountStrip

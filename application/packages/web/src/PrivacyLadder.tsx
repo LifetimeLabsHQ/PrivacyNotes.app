@@ -96,16 +96,13 @@ const TONES = {
  * which puts a four-line block of blue under one card and two-line blocks
  * under the others. That link is labelled rather than carrying its
  * question, which is a deliberate exemption from the show-the-question
- * rule and the only one in the app - see docs/contrib/help-center.md
- * section 9 for what it costs.
+ * rule and the only one in the app.
  *
  * The rows are a shortened retelling of the `threat-model-levels` FAQ
  * entry and nothing links them: if that ladder changes, change these too.
  * Layout: a convenience-to-privacy scale on top, then one card per rung
- * answering the same four threat questions (docs/internal/design/patterns).
+ * answering the same four threat questions.
  *
- * Spec: docs/internal/design-decisions.md (Pro mark colour is unrelated; see
- * the sign-in ladder entry), docs/contrib/help-center.md (section 9)
  */
 export function PrivacyLadder({
   id,

@@ -13,15 +13,12 @@ import { ocrImage } from './ocr';
 import type { OcrRequest } from './pluginDoors';
 
 /**
- * The Text in pictures sheet: the progress with Cancel, then the text,
- * editable, with Copy and "Add text to note". The work runs as a job, so
- * closing the sheet does not stop it; a job that ends while the sheet is
- * closed says "Text is ready" (PluginSheetHost). Nothing is written into the
- * note without a tap (D15), and the text is never stored anywhere else (D16).
- * Spec: docs/internal/plans/plugins.md (sections 3.1 and 6.4)
+ * The Text in pictures sheet. It runs as a job, so closing the sheet does not stop
+ * it; a job that ends while it is closed says "Text is ready" (PluginSheetHost).
+ * Nothing is written into the note without a tap, and the text is stored nowhere else.
  */
 
-/** Apple Vision prepares its model once per app install: the first call takes 12 to 28 s. Spec: docs/internal/specs/plugins-apple.md (section 5.1) */
+/** Apple Vision prepares its model once per app install: the first call takes 12 to 28 s. */
 const WARM_KEY = 'privacynotes.plugin.ocr.warm';
 
 function isWarm(): boolean {
@@ -97,7 +94,7 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
   const saved = request ?? (resumeJob ? jobRequests.get(resumeJob) : undefined);
   const insert = saved?.insert;
   // Whether "Add text to note" can still place the text: its picture or
-  // file, or its editor, can be gone by the time the job ends (beta #240 item 1).
+  // file, or its editor, can be gone by the time the job ends.
   const [canAdd, setCanAdd] = useState(!!insert);
   const primary = saved?.primary ?? 'add';
   // The web engine on a device that says it has little memory: a warning first (section 3.1).
@@ -148,7 +145,7 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
   }, [job?.status, job?.result, text]);
 
   // A job stopped from outside (its note deleted, trashed or gated) leaves
-  // the store: the sheet goes with it rather than wait for ever (beta #240 item 4).
+  // the store: the sheet goes with it rather than wait for ever.
   useEffect(() => {
     if (jobId && !job) onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,7 +175,7 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
   const busy = !job || job.status === 'running' || job.status === 'waiting';
   const page = job?.progress;
   const done = job?.status === 'done' ? (job.result as OcrResult | undefined) : undefined;
-  // A long PDF: the pages this run read (beta #240 item 12).
+  // A long PDF: the pages this run read.
   const partLine = done?.read ? <p className="text-small text-pn-muted">{t('pdfPartRead', { read: done.read, total: done.pages })}</p> : null;
   const footer = !go ? (
     <>

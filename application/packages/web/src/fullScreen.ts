@@ -4,11 +4,9 @@ import { isKnownNoteType, traitsOf } from './noteTypes';
 import type { View } from './views';
 
 /**
- * Full-screen reading and presenting mode for text notes (GitHub #911).
- *
- * Device-local text scale on an industry-standard zoom ladder (75% to 300%),
- * defaulting to 150%. Scaling lives on the note's own CSS variables rather
- * than webview/browser zoom, so app chrome and other notes stay untouched.
+ * Full-screen reading and presenting mode for text notes: a device-local text
+ * scale on a zoom ladder (75% to 300%, default 150%), kept on the note's own CSS
+ * variables rather than webview zoom, so app chrome and other notes stay untouched.
  */
 
 export const FULL_SCREEN_SCALES = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;

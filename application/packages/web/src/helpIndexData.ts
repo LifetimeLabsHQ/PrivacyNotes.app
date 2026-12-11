@@ -1,11 +1,8 @@
 /**
- * Stripped plain-text Help center index builder, shared between the Vite
- * `?help-index` plugin (`packages/web/vite.config.ts`) and tests.
- *
- * Kept Node-safe and DOM-free: no `import.meta`, no browser globals.
- * Every app build and dev server run reads `src/locales/<lng>/faq.json`
- * directly through this builder so the in-app Help index can never drift
- * from the Help center pages.
+ * Plain-text Help center index builder shared by the Vite `?help-index` plugin
+ * (`packages/web/vite.config.ts`) and tests. Node-safe and DOM-free: no
+ * `import.meta`, no browser globals. Builds read `faq.json` through it so the
+ * in-app index cannot drift from the Help center pages.
  */
 
 interface FaqCatalogEntry {
@@ -19,12 +16,10 @@ export interface FaqCatalogLike {
 }
 
 /**
- * Compact per-locale Help index emitted by the Vite `?help-index` plugin.
- * Each tuple is `[id, groupKey, questionPlain, answerMarkdownParagraphs]`, in
- * canonical `FAQ_STRUCTURE` order with `hiddenFaqIds()` omitted and missing
- * locale entries filled from English. Keeping the raw FAQ markdown paragraphs
- * lets Ninja both full-text search (via `stripHelpMd`) and render a clean
- * offline preview without shipping a second copy of the answers.
+ * Compact per-locale Help index. Each tuple is `[id, groupKey, questionPlain,
+ * answerMarkdownParagraphs]` in `FAQ_STRUCTURE` order, `hiddenFaqIds()` omitted,
+ * missing locale entries filled from English. The raw markdown lets Ninja search
+ * (via `stripHelpMd`) and preview offline without a second copy of the answers.
  */
 export interface HelpLocaleBundle {
   groups: Record<string, string>;
@@ -40,7 +35,7 @@ export function helpIdFromHref(href: string): string | null {
 }
 
 /**
- * Strip the seven FAQ markdown markups (`docs/contrib/help-center.md` section 4)
+ * Strip the seven FAQ markdown markups
  * into clean plain text for full-text matching and one-line snippets.
  */
 export function stripHelpMd(s: string): string {

@@ -3,7 +3,7 @@ id: 1e1c
 title: Witaj w PrivacyNotes
 ---
 
-![Balony na ogrzane powietrze nad szeroką doliną w porannym świetle.](/onboarding/welcome.webp)
+![Balony na ogrzane powietrze nad szeroką doliną w porannym świetle.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">To twoja prywatna przestrzeń</span></h1>
 

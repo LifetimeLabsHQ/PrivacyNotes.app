@@ -1,4 +1,4 @@
-import { useMemo, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import { branchPathLabels, folderPathLabels, UNFILED_ID } from '../folders';
@@ -6,8 +6,9 @@ import { setFolderGroupLabels } from '../folderNames';
 import { textTermsMatcher } from '../textMatch';
 import { noteSpace, type SpaceId } from '../spaces';
 import { selectTaskNotes, type TaskItem } from '../tasks';
-import { VIEW_NOTE_TYPES, type CanvasFilter, type View } from '../views';
-import { matchesVaultFilter, vaultKindCounts } from '../loginBody';
+import { VIEW_NOTE_TYPES, type CanvasFilter, type VaultFilter, type View } from '../views';
+import { loginsToRate, matchesVaultFilter, vaultKindCounts } from '../loginBody';
+import { rateVaultLogins, subscribeWeakLogins, weakLoginsVersion } from '../passwordStrength';
 import type { FileItem } from '../FilesList';
 import { orderNotesForGroup, useToday } from '../ListGroupHeader';
 import { parseDay } from '../localDate';
@@ -19,6 +20,8 @@ import type { useSpacesState } from './useSpacesState';
 import type { useNoteLists } from './useNoteLists';
 import type { useListScope } from './useListScope';
 import type { useTrackerFocusList } from './useTrackerFocusList';
+
+const GATED_FILTERS = new Set<VaultFilter>(['passkey', 'weak', 'leaked', 'reused', 'expired']);
 
 /**
  * The display list derivation for every pillar: counts, folder labels, filtered and grouped displayNotes,
@@ -64,18 +67,28 @@ export function useDisplayNotes(args: {
     return count;
   }, [view, hiddenTypesInAll, deferredSearch, userSettings.archivedInAll, activeNotes, listedNotes, inScope]);
 
+  // The Vault's Weak and Reused passwords rows: once the Vault opens, rate the
+  // logins it lists (never one behind the PIN) in the background, and count
+  // and filter again as each batch of ratings lands.
+  const weakVersion = useSyncExternalStore(subscribeWeakLogins, weakLoginsVersion);
+  useEffect(() => {
+    if (view !== 'vault') return;
+    const shut = new Set(gatedIdsKey.split(' '));
+    rateVaultLogins(loginsToRate(listedNotes, (id) => shut.has(id)));
+  }, [view, listedNotes, gatedIdsKey]);
+
   // The counts on the Vault's kind chips: the list the view filters, with
   // the same scope and Other toggles, before the kind.
-  // Spec: docs/contrib/passkeys.md (section 7)
   const vaultCounts = useMemo(() => {
     if (view !== 'vault') return null;
+    void weakVersion; // the Weak passwords count reads ratings that land later
     let pool = listedNotes;
     if (selectedTag || selectedFolder) pool = pool.filter(inScope);
     if (!listPrefs.showLocked) pool = pool.filter((n) => n.locked !== 1);
     if (!listPrefs.showProtected) pool = pool.filter((n) => n.pinProtected !== 1);
     const shut = new Set(gatedIdsKey.split(' '));
     return vaultKindCounts(pool, (n) => shut.has(n.id));
-  }, [view, listedNotes, selectedTag, selectedFolder, inScope, listPrefs, gatedIdsKey]);
+  }, [view, listedNotes, selectedTag, selectedFolder, inScope, listPrefs, gatedIdsKey, weakVersion]);
 
   const canvasCounts = useMemo((): Partial<Record<CanvasFilter, number>> | null => {
     if (view !== 'drawings') return null;
@@ -96,7 +109,7 @@ export function useDisplayNotes(args: {
   // While the open folder lists its whole branch, a subfolder's chip names
   // its path below that folder instead, so two subfolders that share a name
   // read apart. Safe only because TagChips, inside the list panes, is the one
-  // reader of `folderNames`. Spec: docs/internal/specs/folder-subfolders.md (D4)
+  // reader of `folderNames`.
   const folderNames = useMemo(() => {
     const names = new Map(userSettings.folders.map((f) => [f.id, f.name]));
     if (selectedFolder && selectedFolder !== UNFILED_ID && userSettings.includeSubfolders) {
@@ -125,7 +138,7 @@ export function useDisplayNotes(args: {
     // clears any stale selection.
     if (view === 'tasks') return [];
     if (view === 'files') return [];
-    // Home draws widgets, not a list. Spec: docs/internal/specs/dashboard.md (section 2)
+    // Home draws widgets, not a list.
     if (view === 'dashboard') return [];
     // The Markdown pillar reads from the user's disk, never from the encrypted
     // store. Falling through would compute the whole Notes list for a pane that
@@ -137,14 +150,10 @@ export function useDisplayNotes(args: {
       list = trashedNotes;
     } else if (view === 'home') {
       // All Items - every active type except the ones switched off in the All
-      // options menu. Deliberately only this branch: a single-type pillar must
-      // never filter itself (the Vault list would hide the vault), Trash is
-      // exempt like the two filters further down so nothing is marooned there,
-      // and Pinned answers to the pin, not to this. The tag and folder views
-      // come along for free - a tag click sets view to 'home'.
-      // A search of All also finds archived items, so nothing is lost, and
-      // the All switch can let them in for good; the row marks them.
-      // Spec: docs/internal/issues/archive/0388.md (search finds archived, archived in All)
+      // options menu. Only this branch filters: a single-type pillar must never
+      // filter itself (the Vault list would hide the vault), Trash is exempt so
+      // nothing is marooned there, and Pinned answers to the pin, not to this.
+      // A search of All also finds archived items; the All switch can let them in.
       const pool = deferredSearch.trim() || userSettings.archivedInAll ? activeNotes : listedNotes;
       list = hiddenTypesInAll.size
         ? pool.filter((n) => !hiddenTypesInAll.has(n.type))
@@ -157,8 +166,9 @@ export function useDisplayNotes(args: {
     } else if (view === 'journal') {
       list = listedNotes.filter((n) => n.type === 'journal');
     } else if (view === 'vault') {
-      // Spec: docs/contrib/passkeys.md (section 5.1, Kinds)
-      const shut = vaultFilter === 'passkey' ? new Set(gatedIdsKey.split(' ')) : null;
+      void weakVersion; // the Weak passwords filter reads ratings that land later
+      // The filters that read a body or a rating leave out what the PIN keeps.
+      const shut = GATED_FILTERS.has(vaultFilter) ? new Set(gatedIdsKey.split(' ')) : null;
       list = listedNotes.filter((n) => matchesVaultFilter(vaultFilter, n, shut?.has(n.id)));
     } else if (view === 'bookmarks') {
       list = listedNotes.filter((n) => n.type === 'link');
@@ -223,12 +233,11 @@ export function useDisplayNotes(args: {
   // searchIndexVersion: searchNotes reads a module-level index that
   // updates AFTER the render a state change triggers - the version bump
   // is what re-runs this memo against the fresh index.
-  }, [activeNotes, listedNotes, archivedNotes, userSettings.archivedInAll, userSettings.viewOrder, trashedNotes, deferredSearch, inScope, selectedTag, selectedFolder, view, listPrefs, vaultFilter, canvasFilter, hiddenTypesInAll, searchIndexVersion, gatedIdsKey, hideCheckIns, checkInIds, healthOnlyIds, focusShowsCheckIns, listFocus, focusEngine, folderGroupLabels, listToday]);
+  }, [activeNotes, listedNotes, archivedNotes, userSettings.archivedInAll, userSettings.viewOrder, trashedNotes, deferredSearch, inScope, selectedTag, selectedFolder, view, listPrefs, vaultFilter, canvasFilter, hiddenTypesInAll, searchIndexVersion, gatedIdsKey, hideCheckIns, checkInIds, healthOnlyIds, focusShowsCheckIns, listFocus, focusEngine, folderGroupLabels, listToday, weakVersion]);
   // How many items this view would show in the other space, so an empty list
   // says where they are: a user took items in the other space for lost data.
   // Only while the list is empty. A folder belongs to one space, and a search
   // and Trash have their own lines, so those return 0.
-  // Spec: docs/internal/specs/spaces.md (section 6, Empty list names the other space)
   const otherSpaceCounts = useMemo(() => {
     const counts = new Map<SpaceId, number>();
     if (!filterSpace || displayNotes.length > 0 || deferredSearch.trim() || selectedFolder || view === 'trash') return counts;
@@ -302,11 +311,11 @@ export function useDisplayNotes(args: {
   // rendered one disagree on - a filter, the folder scope, the order -
   // lets multi-select address rows the user cannot see.
   const taskContainingNotes = useMemo(
-    () => selectTaskNotes(scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, isNoteLocked),
+    () => selectTaskNotes(scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, isNoteLocked, userSettings.tasksShowDone),
     // gatedIdsKey: the lock predicate is a fresh function each render, and
     // this is the value that changes when its answer does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.viewOrder, folderGroupLabels, listToday]
+    [scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, listToday]
   );
   return {
     hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, displayNotes, otherSpaceLine, scopedAllTasks,

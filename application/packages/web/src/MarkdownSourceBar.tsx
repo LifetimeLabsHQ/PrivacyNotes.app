@@ -26,7 +26,7 @@ import type { SourceFoldSummary } from './markdownSourceFolds';
  * The buttons over the Notes box of a login, card and SSH key: the Markdown
  * view's actions minus what is too big for a few lines of notes (heading,
  * table, divider) and the note-link, which a plain box cannot offer a title
- * list for and the item view cannot open. Spec: docs/internal/issues/0634.md
+ * list for and the item view cannot open.
  */
 const NOTES_FIELD_ACTIONS: ReadonlySet<string> = new Set<SourceAction>([
   'bold', 'italic', 'strike', 'inlinecode', 'tasks',
@@ -70,8 +70,8 @@ export function SourceButtons({ items, onAction, tabIndex }: {
 
 type Props = {
   onAction: (action: SourceAction) => void;
-  /** The date or the date and time at the caret, as the keys insert them. */
-  onInsertDate: (style: 'date' | 'dateTime') => void;
+  /** The date, the date and time, or the time at the caret. */
+  onInsertDate: (style: 'date' | 'dateTime' | 'time') => void;
   /** Inserts a paragraph of Lorem ipsum at the caret. */
   onInsertLorem: () => void;
   /** The field's own undo history. */
@@ -81,7 +81,7 @@ type Props = {
   onShowFormatted: () => void;
   /** Lets go of the field, so a touch keyboard closes. */
   onHideKeyboard: () => void;
-  /** The source textarea so touch toolbar taps keep a closed keyboard down (#1173). */
+  /** The source textarea, so touch toolbar taps keep a closed keyboard down. */
   getEditable?: () => HTMLElement | null | undefined;
   atBottom: boolean;
   mobileTabIndex?: number;
@@ -113,16 +113,9 @@ const noop = () => {
 const isSeparator = (key: string) => key.startsWith('separator');
 
 /**
- * The format bar in the Markdown view: the same bar as the formatted view's
- * (ToolbarFrame), from the same arrangement (Settings > Toolbar,
- * FormatBarContext), every button in its place. The ones that write Markdown
- * run here (SOURCE_ACTIONS, plus undo and redo, the dates, Collapse all and
- * the gear); the rest (underline, color, alignment, font, the paperclip, the
- * pickers) are shown dimmed, with a tip that says they work in the formatted
- * view (owner, 2026-11-20). "Show markdown" stands as "Show formatted" in its
- * place. Split view is an item like the others (sourcePreviewButtons.tsx),
- * with Swap sides beside it while it shows.
- * Spec: docs/internal/specs/editor-mode-toggle.md (Source bar edits)
+ * The Markdown view's format bar: the formatted view's bar and arrangement
+ * (ToolbarFrame, FormatBarContext). Buttons that write Markdown run here
+ * (SOURCE_ACTIONS, undo, redo, dates, Collapse all, gear); the rest are dimmed.
  */
 export function MarkdownSourceBar({ onAction, onInsertDate, onInsertLorem, onHistory, folds, onShowFormatted, onHideKeyboard, getEditable, atBottom, mobileTabIndex, rootRef, preview }: Props) {
   const { t } = useTranslation('editor');
@@ -155,6 +148,8 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onInsertLorem, onHis
         const keys = keyText(key === 'date' ? 'insertDate' : 'insertDateTime');
         return { ...base, hint: kbHint(keys), keys, run: () => onInsertDate(key) };
       }
+      case 'time':
+        return { ...base, run: () => onInsertDate('time') };
       case 'lorem':
         return { ...base, run: onInsertLorem };
       case 'customize':
@@ -213,7 +208,7 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onInsertLorem, onHis
       : [];
   });
   // On a touch strip a press keeps the field's focus when the keyboard is up
-  // and keeps a closed keyboard down (#1173).
+  // and keeps a closed keyboard down.
   const press = (act: () => void) => (strip
     ? {
         onPointerDown: (e: ReactPointerEvent) => {

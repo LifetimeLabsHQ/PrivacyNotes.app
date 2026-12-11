@@ -55,7 +55,6 @@ export function bumpNotesCreated(): void {
     // its counter is the synced one: recorded before the bump, or the dirty
     // envelope would read as one whose synced counter is unknown and refuse
     // no rolled-back row (readLocal in userSettings.ts).
-    // Spec: docs/internal/plans/pin-wrap-hardening.md (section 2)
     const c = cache as { dirty?: unknown; syncedRev?: unknown };
     if (c.dirty !== true && typeof c.syncedRev !== 'number') c.syncedRev = before;
     s.settingsRev = before + 1;

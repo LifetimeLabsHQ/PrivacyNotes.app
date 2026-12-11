@@ -1,15 +1,7 @@
 /**
- * Sealed local store for CLI/MCP local access (`db.kv`):
- *   - `bridgeSettings`: per-computer settings (off by default, never synced)
- *   - `bridgeLog`: last 500 actions (no note text; titles resolved at draw time)
- *   - `bridgeRevs`: per-note last bridge edit rev + timestamp (30-day retention)
- *
- * Every value is sealed under the account's local at-rest key using the same
- * epoch-aware envelope as `settingsSeal.ts`, with dedicated AAD binding the
- * store tag, kv key name, and account id. Tampered, moved, or unreadable
- * settings fail closed as off.
- *
- * Spec: docs/internal/specs/cli-local-access.md (sections 5.1, 5.5 step 5, 5.7)
+ * Local-access values in `db.kv`: settings (never synced), the log (no note
+ * text) and per-note revs, sealed under the at-rest key with AAD binding store
+ * tag, key name and account id. Tampered or moved settings fail closed as off.
  */
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@notes/shared';
 import { db } from '../db';

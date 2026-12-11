@@ -4,24 +4,17 @@ import { foldForMatch, parseSearchQuery, textTermsMatcher } from '@web/textMatch
 import { isEquivalentCredentialMatch, searchAliasesForHost } from './equivalentDomains';
 
 /**
- * Domain match strength against the active page:
- *   3 - exact host match (treating `www.example.com` and `example.com` as equal)
- *   2 - same registrable domain (`eTLD+1` with private suffixes on, so
- *       `id.apple.com` matches `appstoreconnect.apple.com` while
- *       `alice.github.io` never matches `bob.github.io`)
- *   1 - known equivalent domain group (e.g. `apple.com` <-> `icloud.com`,
- *       `microsoft.com` <-> `live.com` <-> `office.com`)
- *   0 - no match
+ * Domain match strength against the active page: 3 exact host (`www.` ignored),
+ * 2 same registrable domain (`eTLD+1`, private suffixes on: `id.apple.com`
+ * matches `appstoreconnect.apple.com`, `alice.github.io` never `bob.github.io`),
+ * 1 known equivalent domain group (`apple.com` <-> `icloud.com`), 0 none.
  */
 export type MatchTier = 0 | 1 | 2 | 3;
 
 /**
- * The weakest match a fill may use when the person did not pick the login
- * from a row that names its site: the login key and the right-click menu's
- * rows. A login that matches only through an equivalent domain (tier 1)
- * fills only from the window, whose row says which site it was saved for:
- * Apple's list must never release a login without the person's review.
- * Spec: docs/internal/plans/click-to-fill.md (section 3.8)
+ * The weakest match a fill may use without the person picking a row that names
+ * its site (login key, right-click rows). Tier 1 (equivalent domain) fills only
+ * from the window: Apple's list must never release a login unreviewed.
  */
 export const SAME_SITE_TIER: MatchTier = 2;
 
@@ -128,13 +121,9 @@ export function equivalentSiteOf(login: LoginCopyEntry, pageUrl: string): string
 }
 
 /**
- * All logins for a page, ranked exact host first, then sibling subdomains on
- * the same registrable domain (private suffixes on), then known equivalent
- * domains. Never drops sibling subdomains when an exact host also matches.
- * Within one tier, the login filled last comes first when `lastFill` is
- * given, then by name: a login filled recently never outranks a stronger
- * match (another tenant's login on a shared host, a sibling brand's).
- * Spec: docs/internal/plans/click-to-fill.md (section 3.8)
+ * All logins for a page: exact host, then sibling subdomains (kept when an exact
+ * host also matches), then equivalent domains. Within a tier the login filled
+ * last (`lastFill`) comes first, then name; recency never outranks a stronger tier.
  */
 export function matchLogins(logins: readonly LoginCopyEntry[], pageUrl: string, { minTier = 1, lastFill }: LoginMatchOptions = {}): LoginCopyEntry[] {
   const target = pageTarget(pageUrl);
@@ -169,7 +158,6 @@ export const bookmarksOf = (entries: readonly CopyEntry[]): BookmarkCopyEntry[] 
  * The logins a fill without a look at the row may take: the login key, its
  * copy fallback and the right-click rows. The page's own site only
  * (`SAME_SITE_TIER`), in `matchLogins` order.
- * Spec: docs/internal/plans/click-to-fill.md (section 3.10)
  */
 export function keyLogins(logins: readonly LoginCopyEntry[], pageUrl: string, lastFill?: Readonly<Record<string, number>>): LoginCopyEntry[] {
   return matchLogins(logins, pageUrl, { minTier: SAME_SITE_TIER, lastFill });
@@ -277,15 +265,10 @@ function equivDomainsForLogin(login: LoginCopyEntry): string[] {
 }
 
 /**
- * Ranked multi-term search over every entry: names, sites, equivalent domain
- * aliases (e.g. searching "twitter" finds x.com, "icloud" finds apple.com),
- * usernames, passkey accounts, card metadata, SSH metadata, non-secret
- * identity fields, non-hidden custom fields, and notes. Never searches
- * passwords, TOTP keys, full card numbers, CVVs, SSNs, passports, SSH private
- * keys, or hidden custom fields.
- *
- * When `pageUrl` is given, entries matching the active page (exact host, same
- * registrable domain, or equivalent domain) rank ahead of notes-only hits.
+ * Ranked multi-term search over names, sites, equivalent domain aliases
+ * ("twitter" finds x.com), usernames, passkey accounts, card and SSH metadata,
+ * non-secret identity fields, non-hidden custom fields, and notes. Never searches
+ * passwords, TOTP keys, card numbers, CVVs, SSNs, passports, SSH keys or hidden fields.
  */
 export function searchEntries(entries: readonly CopyEntry[], query: string, limit = 50, pageUrl = ''): CopyEntry[] {
   const terms = parseSearchQuery(query);
@@ -297,7 +280,7 @@ export function searchEntries(entries: readonly CopyEntry[], query: string, limi
   const scored: { entry: CopyEntry; score: number }[] = [];
   for (const entry of entries) {
     const b = searchBucketsOf(entry);
-    const termBest = new Array<number>(terms.length).fill(0);
+    const termBest = Array.from({ length: terms.length }, () => 0);
     let exactBonus = 0;
     let samePrimaryFieldBonus = 0;
 
@@ -373,8 +356,7 @@ export function byName(a: CopyEntry, b: CopyEntry): number {
 }
 
 /** The logins of a page's registrable domain (plus known equivalent domains),
- *  the places a new site passkey may go. Pinned order is the caller's.
- *  Spec: docs/contrib/passkeys.md (section 5.4, Save to) */
+ *  the places a new site passkey may go. Pinned order is the caller's. */
 export function loginsOfDomain(logins: readonly LoginCopyEntry[], pageUrl: string): LoginCopyEntry[] {
   return matchLogins(logins, pageUrl);
 }

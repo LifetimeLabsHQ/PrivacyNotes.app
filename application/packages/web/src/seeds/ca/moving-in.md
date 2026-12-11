@@ -3,7 +3,7 @@ id: 9110
 title: La mudança
 ---
 
-![Un carrer tranquil de nit. Un aparador encès, amb un fanalet de paper vora la porta.](/onboarding/moving-in.webp)
+![Un carrer tranquil de nit. Un aparador encès, amb un fanalet de paper vora la porta.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Pots portar quatre menes de coses: notes, entrades de diari, marcadors i contrasenyes.
 

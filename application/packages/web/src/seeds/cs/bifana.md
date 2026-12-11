@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana je portugalský vepřový sendvič. Tenké plátky vepřového, dušené v česneku, víně a pivu, a pak naskládané do pečiva, které nasákne omáčku. Tohle je vlastní recept zakladatele PrivacyNotes a jeho oblíbené jídlo, konečně sepsané, aby se neztratilo.
+![Bifana v křupavé housce, omáčka stéká na talíř.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Bifana v křupavé housce, omáčka stéká na talíř.](/onboarding/bifana.webp)
+Bifana je portugalský vepřový sendvič. Tenké plátky vepřového, dušené v česneku, víně a pivu, a pak naskládané do pečiva, které nasákne omáčku. Tohle je vlastní recept zakladatele PrivacyNotes a jeho oblíbené jídlo, konečně sepsané, aby se neztratilo.
 
 <p style="text-align: center"><strong>Jeden hrnec. Zhruba půl hodiny. Nasytí čtyři hladové lidi.</strong></p>
 

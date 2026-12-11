@@ -1,7 +1,6 @@
 /**
  * A persona's read view: its picture, "Made up" beside the badge, its rows under the form's four headings, the
  * logins that use it. Lazy-loaded with PersonaForm.
- * Spec: docs/contrib/personas.md (sections 6.3, 8, 15.1)
  */
 import { usePersonaLinks } from './personaLinksContext';
 import { EmptyState } from './ui/feedback';
@@ -94,11 +93,11 @@ export function PersonaViewBody({
           // The picture opens its window, to save or copy it.
           <HoverLabel label={t('common:personaForm.showPicture')} position="end">
             <button type="button" aria-label={t('common:personaForm.showPicture')} onClick={() => setPictureOpen(true)} className="shrink-0 rounded-xl hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent transition">
-              <PersonaAvatar style={data.avatar.style} n={data.avatar.n} name={fullName || data.displayName} size={48} decorative />
+              <PersonaAvatar style={data.avatar.style} n={data.avatar.n} icon={data.avatar.icon} name={fullName || data.displayName} size={48} decorative />
             </button>
           </HoverLabel>
         }
-        title={note.title || fullName || t('vaultItem.untitledPersona')}
+        title={fullName || note.title || t('vaultItem.untitledPersona')}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {badge}
@@ -112,7 +111,7 @@ export function PersonaViewBody({
       />
 
       {pictureOpen && (
-        <PersonaAvatarPicker style={data.avatar.style} n={data.avatar.n} name={fullName || data.displayName} onClose={() => setPictureOpen(false)} />
+        <PersonaAvatarPicker style={data.avatar.style} n={data.avatar.n} icon={data.avatar.icon} name={fullName || data.displayName} onClose={() => setPictureOpen(false)} />
       )}
 
       <div className="mt-1 flex flex-col">
@@ -186,7 +185,7 @@ export function PersonaViewBody({
         ))}
       </div>
 
-      {/* The logins made with this persona, and a new one. Spec: docs/contrib/personas.md (section 6.3) */}
+      {/* The logins made with this persona, and a new one. */}
       {links && note.trashed !== 1 && (
         <section className="mt-6 space-y-2">
           <GroupHeading>{t('common:personaForm.loginsUsing')}</GroupHeading>

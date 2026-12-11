@@ -1,30 +1,8 @@
 /**
- * The one way an importer opens a zip (#758).
- *
- * jszip reads every 4-byte number of a zip as a SIGNED 32-bit integer, so an
- * offset at or past 2 GiB comes out negative and the load fails with "End of
- * data reached (data length = ..., asked index = -...). Corrupted zip ?". A
- * Bear backup with many pictures is larger than that. A file below 2 GiB goes
- * to jszip as before. A larger one is read here: this module finds the
- * central directory itself, cuts the entries into parts that each span less
- * than `PART_BYTES`, gives each part to jszip as a small zip of its own (the
- * entries' bytes as they are, plus a central directory whose offsets count
- * from the part's start), and puts every part's entries into one jszip
- * object. The entries are jszip's own objects, so `zipEntryText`,
- * `zipEntryBytes` and `zipEntryMedia` read them unchanged.
- *
- * Every failure to open becomes an `ImportFileError`, which carries a plain
- * sentence and keeps jszip's text as its detail.
- *
- * Every zip it opens carries one `ImportBudget` (zipEntry.ts) across all its
- * entries, validates a contiguous EOCD and ZIP64 footer, and counts central
- * directory records before jszip builds an object for each (beta #155
- * part 2).
- *
- * Limits of the split read: entries go in offset order, which is the central
- * directory order of every zip written front to back; a zip with bytes before
- * its first entry (a self-extracting archive) is refused; and one entry of
- * 2 GiB or more still fails inside jszip.
+ * The one way an importer opens a zip. jszip reads offsets as SIGNED 32-bit
+ * numbers, so a zip of 2 GiB or more fails to load ("End of data reached ...
+ * Corrupted zip ?"); it is cut into parts under `PART_BYTES`, each opened as
+ * a small zip. Bytes before the first entry are refused; one 2 GiB+ entry still fails.
  */
 
 import JSZip from 'jszip';

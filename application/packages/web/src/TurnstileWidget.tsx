@@ -1,30 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Cloudflare Turnstile widget - silent/low-friction bot challenge.
- * Loads the CF script lazily, renders a managed widget, and calls back
- * with the one-shot token.
- *
- * Mounted ON DEMAND only: callers attempt a tokenless sign-in first and
- * render this after the server refuses for want of a token. Nothing
- * here runs - and challenges.cloudflare.com is never contacted - until
- * the link-pubkey gate (web origins only) actually refuses one.
- * Spec: docs/internal/design-decisions.md (Turnstile is web-only, enforced at link-pubkey)
- *
- * Site key comes from `VITE_TURNSTILE_SITE_KEY`. If unset (local
- * preview without CF configured), the widget short-circuits to a
- * synthetic "dev-bypass" token, which callers must never forward as a
- * captchaToken - under enforced Supabase Auth CAPTCHA a keyless build
- * fails closed. Dev runs the REAL widget: `localhost` and
- * `tauri.localhost` are in the widget's hostname allowlist
- * (2026-08-01), so both `pnpm dev` and the Tauri wrappers get genuine
- * challenges and tokens.
- *
- * Usage:
- *   <TurnstileWidget onToken={setToken} />
- *   // token === null → not solved yet
- *   // token === 'dev-bypass' → dev mode, backend will reject
- *   // token === '<jwt-like>' → ready to submit
+ * Cloudflare Turnstile widget: lazy CF script, one-shot token. Mounted on demand only.
+ * With no site key it emits a "dev-bypass" token; callers must never forward it
+ * as a captchaToken (a keyless build fails closed under enforced CAPTCHA).
  */
 
 declare global {
@@ -108,12 +87,10 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 /**
- * How long a challenge may run before the caller is told it is not
- * coming. Cloudflare can hand a client an interactive challenge it
- * cannot complete (embedded webviews are the known case - see
- * docs/contrib/supabase.md), and without a deadline the caller waits on a
- * token forever with no error and no way out. Generous: a real
- * interactive solve on a slow link takes a few seconds. Backlog #120.
+ * How long a challenge may run before the caller is told it is not coming.
+ * Cloudflare can hand out an interactive challenge a client cannot complete
+ * ; without a deadline the
+ * caller waits forever. Generous: a real solve on a slow link takes seconds.
  */
 const CHALLENGE_TIMEOUT_MS = 20_000;
 
@@ -139,8 +116,7 @@ export function TurnstileWidget({
     // the widget renders and spins forever with no callback and no
     // error. The web-only link-pubkey gate never challenges a native
     // client, so reaching this means the Supabase Auth CAPTCHA toggle
-    // was flipped on by mistake - fail honestly and immediately instead
-    // of hanging (#120's failure mode).
+    // was flipped on by mistake - fail immediately instead of hanging.
     const proto = window.location.protocol;
     if (proto !== 'http:' && proto !== 'https:') {
       console.error(
@@ -156,9 +132,7 @@ export function TurnstileWidget({
       | string
       | undefined;
 
-    // Keyless fallback only (env not configured). Dev is NOT special-
-    // cased anymore: the old endless-loop-on-localhost issue was the
-    // hostname allowlist missing `localhost`, fixed 2026-08-01.
+    // Keyless fallback only (env not configured); dev is not special-cased.
     if (!siteKey) {
       console.warn(
         '[TurnstileWidget] No site key - emitting dev-bypass token.',

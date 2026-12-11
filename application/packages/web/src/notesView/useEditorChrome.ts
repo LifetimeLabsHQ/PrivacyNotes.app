@@ -44,7 +44,7 @@ export function useEditorChrome(args: {
   const footerVisible = !softKeyboardUp && !(chromeHidden && selected);
   // On a phone the bar steps aside while a note is read: down sends it away,
   // up, the top and the end bring it back. It never leaves a list, where it
-  // holds New. Spec: docs/internal/design/ui-patterns.md section 137
+  // holds New.
   const hasPhoneBar = useHasPhoneBar();
   const canFullScreen = !hasPhoneBar && canOpenFullScreen(
     selected,
@@ -71,9 +71,25 @@ export function useEditorChrome(args: {
   const phoneBarRef = useRef<HTMLDivElement | null>(null);
   const barHideable = hasPhoneBar && !!selected && footerVisible;
   const { away: barAway, spot: noteSpot, scrolling: noteScrolling, keepShown: keepJumpShown, scrollTo: scrollNoteTo } = useNoteScroll(noteScrollerEl, barHideable, selectedId, phoneBarRef);
+  // While a note's text is read the bar floats over the column and slides
+  // with a transform, so leaving and coming back never resize the column
+  // under a scrolling finger. Every other item keeps the bar's row.
+  // The column and the format bar row read the bar's height from
+  // --pn-phone-bar-h.
+  const barOver = barHideable && !!noteScrollerEl;
+  useLayoutEffect(() => {
+    const bar = phoneBarRef.current;
+    if (!barOver || !bar) return;
+    const root = bar.closest<HTMLElement>('.pn-shell-root') ?? document.documentElement;
+    const put = () => root.style.setProperty('--pn-phone-bar-h', `${bar.offsetHeight}px`);
+    put();
+    const ro = new ResizeObserver(put);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [barOver]);
   // The one jump a long open note offers: to its end while it is read, to its
   // top near the end. In the phone bar, or as a pill at the foot of the text
-  // column where the desktop footer shows. Spec: docs/internal/design/ui-patterns.md section 137
+  // column where the desktop footer shows.
   const noteJump = useMemo(
     () => (selected && noteSpot !== 'short'
       ? { toTop: noteSpot === 'end', go: scrollNoteTo, scrolling: noteScrolling, keepShown: keepJumpShown }
@@ -87,24 +103,15 @@ export function useEditorChrome(args: {
 
   // The selected note's editor mode: its session override if the user hit
   // "Show markdown" on this note, otherwise the synced default.
-  // Spec: docs/internal/specs/editor-mode-toggle.md (precedence: per-note override beats the synced global default)
+  // Precedence: per-note override beats the synced global default.
   const selectedEditorMode: 'formatted' | 'markdown' =
     (selected ? editorModeOverrides[selected.id] : undefined) ?? userSettings.editorMode;
 
   /**
-   * Re-measure the open note whenever the note under the scroller changes.
-   * The ResizeObserver covers a note GROWING as it is typed. It cannot cover
-   * a SWAP: the scroller keeps its own box while its contents are replaced,
-   * and the column is exchanged rather than resized, so the observer is left
-   * holding a detached element that will never report again.
-   *
-   * A LAYOUT effect, not a plain one, and this is the whole reason. The first
-   * build read the DOM inside `requestAnimationFrame` and measured the note
-   * that was on its way out: the callback beat React's commit, re-observed
-   * the OLD column, and the pill then stayed on a short note forever, because
-   * nothing was watching the new one either. A layout effect runs after the
-   * commit, so the column it finds is the one on screen. The frame after is a
-   * second pass for whatever settles later, an image being the usual one.
+   * Re-measure the open note when the note under the scroller changes. The
+   * ResizeObserver misses a SWAP (the column is exchanged, the observer holds a
+   * detached element). A layout effect, not rAF alone: rAF beat React's commit
+   * and re-observed the OLD column. The frame after catches late settling.
    */
   useLayoutEffect(() => {
     measureBodyOverflow();
@@ -112,18 +119,12 @@ export function useEditorChrome(args: {
     return () => cancelAnimationFrame(a);
   }, [selectedId, selectedEditorMode, editorRevision, measureBodyOverflow]);
 
-  // Which of the editor header's icon groups fit, measured on the header
-  // row itself rather than the viewport: the sidebar and the notes list are
-  // drag-resizable, so a narrow editor pane under a wide window has to
-  // collapse them too. That is the macOS case where the two left columns
-  // squeeze the editor while the window stays wide.
-  //
-  // A CALLBACK ref, not an effect over a ref object. The header row is a
-  // different DOM node after a remount, and an observer opened in an effect
-  // keyed on `selectedId` went on watching the OLD node: the row visibly
-  // changed width and no group ever appeared or left until the next reload.
-  // A callback ref is handed the node every time it changes, which is the
-  // only signal that cannot go stale. Same pattern as stickyTagRow in notesView/useEditorPaneState.ts.
+  // Which of the editor header's icon groups fit, measured on the header row
+  // rather than the viewport: the sidebar and notes list are drag-resizable,
+  // so a narrow editor pane under a wide window must collapse them too.
+  // A CALLBACK ref, not an effect over a ref object: the header row is a new
+  // DOM node after a remount, and an effect keyed on `selectedId` kept watching
+  // the OLD node. Same pattern as stickyTagRow in notesView/useEditorPaneState.ts.
   const headerObserverRef = useRef<ResizeObserver | null>(null);
   const measureHeaderRef = useRef<() => void>(() => {});
   const setHeaderRow = useCallback((node: HTMLDivElement | null) => {
@@ -151,7 +152,7 @@ export function useEditorChrome(args: {
   }, []);
   return {
     chromeHidden, footerVisible, hasPhoneBar, canFullScreen, flushBeforeFullScreenRef, exitFullScreen, toggleFullScreen,
-    phoneBarRef, barHideable, barAway, noteJump, newSlot, setNewSlot, sideNewSlot, setSideNewSlot, selectedEditorMode, setHeaderRow,
+    phoneBarRef, barHideable, barOver, barAway, noteJump, newSlot, setNewSlot, sideNewSlot, setSideNewSlot, selectedEditorMode, setHeaderRow,
   };
 }
 
@@ -164,31 +165,16 @@ export function useHeaderHistory(args: {
   const { editorRef } = args;
   /**
    * The title's own long-press guard, twin of the editor body's. Pasting into
-   * the title is exactly how #222's reporter kept clobbering it, so it is the
-   * one field where long-press-to-paste is the common case rather than the
-   * rare one - and the keyboard is never wanted for it.
-   * Fix: GitHub #223 (avoid opening keyboard for a long press)
+   * the title is the common case there, and the keyboard is never wanted for it.
    */
   const titleLongPress = useMemo(createLongPressGuard, []);
   useEffect(() => titleLongPress.cancel, [titleLongPress]);
 
   /**
-   * Undo/redo for the note header buttons, routed to whichever field the user
-   * is actually in. The title is a plain textarea and lives outside TipTap's
-   * history, so the editor's undo could never touch it - pressing the button
-   * with the title focused silently undid a body edit instead, and yanked the
-   * caret into the body doing it. `execCommand` drives the textarea's own
-   * native undo stack, which already holds the title edits (a paste restores
-   * in a single step; typing unwinds a character at a time, which is the
-   * browser's granularity, not ours).
-   *
-   * Both branches suppress the keyboard first, because both raise it on touch
-   * and NEITHER does so by focusing - skipping `.focus()` is necessary and not
-   * sufficient here, same as at the checklist checkbox. Whichever field holds
-   * focus gets an edit applied to it, and Android re-asserts the IME for a
-   * focused editable that changes underneath it. Mid-typing the call does
-   * nothing, because `suppressSoftKeyboard` leaves an open keyboard alone.
-   * Fix: GitHub #222 (undo/redo on note title, and undo/redo opening the keyboard)
+   * Undo/redo for the header buttons, routed to the focused field. The title
+   * textarea lives outside TipTap's history; `execCommand` drives its own undo
+   * stack. Both branches suppress the keyboard first, as skipping `.focus()` is
+   * not enough: Android re-asserts the IME for a focused editable that changes.
    */
   const handleHistory = useCallback((action: 'undo' | 'redo') => {
     // Any focused textarea, not just the title: the markdown source view is

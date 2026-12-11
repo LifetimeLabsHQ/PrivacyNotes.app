@@ -17,7 +17,6 @@ import { brandMark, CHROME_CSS, ogLocaleTag } from './static-page-chrome.ts';
 // only reaches it if the person copies it out of a page carrying our name and
 // pastes it into that application. That is a visible act on the level of
 // handing over the recovery phrase, rather than a redirect nobody sees.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
 //
 // Three constraints this page is built around.
 //
@@ -97,7 +96,6 @@ ${THEME_SCRIPT_TAG}
 `;
 }
 
-/** Exported for tests/authCodePages.test.ts. */
 export function renderHtml(connect = false): string {
   const title = connect ? 'Finish connecting your account' : TITLE;
   const description = connect ? 'Return to PrivacyNotes to finish connecting this sign-in account to your vault.' : DESC;
@@ -154,7 +152,7 @@ export function authDesktopPagePlugin(): Plugin {
 }
 
 /** Isolated connect returns never boot the app or exchange an OAuth code.
- * tests/accountConnection.test.ts covers the message/copy bridge. */
+ * A test covers the message/copy bridge. */
 export function authConnectPagePlugin(): Plugin {
   return {
     name: 'emit-auth-connect-page',
@@ -184,9 +182,7 @@ export function authConnectPagePlugin(): Plugin {
 // Android 11 and older the same intent can list any app that claims our host,
 // so the button shows only when the browser proves Android 12 or newer
 // (/auth-callback.js). Every other browser gets the way back to the app.
-// Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.1)
 
-/** Exported for tests/authCodePages.test.ts. */
 export function renderCallbackHtml(): string {
   const title = 'Finish signing in';
   const description = 'Open the PrivacyNotes app to finish signing in.';

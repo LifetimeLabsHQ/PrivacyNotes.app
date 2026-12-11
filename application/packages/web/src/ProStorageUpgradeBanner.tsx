@@ -17,12 +17,10 @@ type Props = {
 };
 
 /**
- * Dismissable in-app banner for existing Pro accounts (granted before the 1 GB
- * base rollout) letting them know their storage doubled from 500 MB to 1 GB at
- * no extra cost. Reads `pro_pubkeys.created_at` once per device and caches it
- * alongside account flags; dismissal syncs across devices via
- * `userSettings.dismissedAnnouncements`, and the banner auto-hides on
- * `PRO_1GB_BANNER_ENDS_AT`.
+ * Dismissable banner telling Pro accounts granted before the 1 GB base that
+ * storage doubled from 500 MB. Reads `pro_pubkeys.created_at` once per
+ * device, cached with the account flags; dismissal syncs through
+ * `userSettings.dismissedAnnouncements`; hides at `PRO_1GB_BANNER_ENDS_AT`.
  */
 export function ProStorageUpgradeBanner({
   supabase,

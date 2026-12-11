@@ -1,9 +1,6 @@
 /**
- * Homepage Pillar Band showcase tiles for Canvas and Multiple spaces.
- *
- * Pure React + inline SVG on the washi landing tokens (--wl-*): zero heavy
- * canvas/diagram imports on the boot path, works in both light (washi cream)
- * and dark (sumi ink) modes, and obeys prefers-reduced-motion.
+ * Homepage Pillar Band showcase tiles for Canvas and Multiple spaces. Inline SVG on
+ * the washi tokens (--wl-*), no heavy canvas/diagram imports on the boot path.
  * Exempt from UI lint like LandingPage.tsx, NinjaBox.tsx and LandingCli.tsx.
  */
 import { useState } from 'react';

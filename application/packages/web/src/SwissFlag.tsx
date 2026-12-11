@@ -1,9 +1,6 @@
 /**
  * The Swiss flag as an inline SVG, never as the U+1F1E8 U+1F1ED emoji pair:
- * Windows has no flag emoji and draws the pair as the letters CH. (The Linux
- * AppImage crash that first made this an SVG is fixed for every emoji by its
- * bundled emoji font, #863.)
- * Spec: docs/contrib/gotchas.md (Color emoji crash the Linux AppImage)
+ * Windows has no flag emoji and draws the pair as the letters CH.
  */
 export function SwissFlag() {
   return (

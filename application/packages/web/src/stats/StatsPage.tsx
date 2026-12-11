@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, CalendarBlank, CalendarCheck, ChartLineUp, CheckCircle, DownloadSimple, Fire, Notebook, PencilSimple, Pill, Pulse, SmileySad, Sparkle } from '../icons';
+import { ArrowDown, ArrowUp, CalendarBlank, CalendarCheck, ChartLineUp, CheckCircle, DownloadSimple, Fire, Notebook, Pill, Pulse, SmileySad, Sparkle } from '../icons';
 import type { LocalNote } from '../db';
 import { NO_FACTORS, type FactorDef, type MedicationTemplate, type TrackerSettings } from '../trackerTypes';
 import { computeTrackerStats, journalsInRange } from '../trackerStats';
 import { proUnlocked } from '../demo';
-import { SETTINGS_HELP, SectionEyebrow, SettingsSegmented, StatTile } from '../settingsUI';
+import { SETTINGS_HELP, SectionEyebrow, SettingsSegmented } from '../settingsUI';
 import { HelpChip } from '../HelpChip';
 import { Button, ButtonRow, EmptyState, IconUpgrade, ItemSwitcher, ProMark, SubViewHeader, type SwitcherItem } from '../ui';
-import { intlLocale } from '../languages';
 import { toLocalIso } from '../notesViewUtils';
 import { TrackerChart } from '../TrackerChart';
 import { adaptiveRange, aggregate, buildSeries, previousWindow } from '../trackerSeries';
@@ -36,7 +35,6 @@ export type StatsView = { kind: 'home' } | { kind: 'tracker'; id: string } | { k
  * Settings > Statistics: one page. Days logged, the plain sentences of what
  * stands out, one row per tracker and the writing rows; a tap opens that
  * thing's own page with a Back row. No tabs, so nothing hides behind one.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
  */
 export function StatsPage({ notes, isNoteLocked, trackerSettings, factors = NO_FACTORS, medications, isPro, onOpenUpgrade, weekReflection, onWeekReflectionChange, onOpenDay, onOpenExport, initialView, onShowEntries, onShowInCalendar }: {
   notes: LocalNote[];
@@ -52,8 +50,7 @@ export function StatsPage({ notes, isNoteLocked, trackerSettings, factors = NO_F
   /** Opens Settings > Import & Export on its Trackers tab. */
   onOpenExport?: () => void;
   initialView?: StatsView;
-  /** A tracker page's doors: its days in Journals, and on the Calendar.
-   *  Spec: docs/internal/specs/tracker-focus-771.md (section 5) */
+  /** A tracker page's doors: its days in Journals, and on the Calendar. */
   onShowEntries?: (id: string) => void;
   onShowInCalendar?: (id: string) => void;
 }) {

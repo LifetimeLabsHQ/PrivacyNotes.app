@@ -7,7 +7,6 @@ import { PLUGINS_ORIGIN } from '../hosts';
  * (`plugin_files.rs`), so a person or a cleanup tool sees them apart from the
  * web view's data; every other build keeps them in Cache Storage. The store
  * only holds bytes: `fetchChecked` checks every file against its pin.
- * Spec: docs/internal/plans/plugins.md (section 3)
  */
 export type StoreId = 'pn-plugins' | 'pn-on-device-ai';
 

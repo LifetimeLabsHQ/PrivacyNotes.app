@@ -1,12 +1,7 @@
 /**
- * Named saved views for the Graph workspace (#177 / #902).
- *
- * Stored in the encrypted, synced `UserSettings.graphViews` RegisterMap so view
- * names and search queries never touch plaintext localStorage and views created
- * on desktop travel automatically to mobile. Older builds pass unknown top-level
- * keys through untouched.
- *
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
+ * Named saved views for the Graph workspace, stored in the encrypted, synced
+ * `UserSettings.graphViews` RegisterMap so names and queries never touch
+ * plaintext localStorage. Older builds pass unknown keys through untouched.
  */
 import {
   mergeRegisterMaps,

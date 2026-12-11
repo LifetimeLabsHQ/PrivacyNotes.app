@@ -4,7 +4,6 @@
  * Flags with a coat of arms or an emblem keep their colours and a plain shape in its place (Croatia, Mexico,
  * Slovenia, Slovakia), and Australia and New Zealand a simplified Union mark and stars. No ids, so any number of
  * flags share a page. Loaded with the persona form only.
- * Spec: docs/contrib/personas.md (sections 15.1, 16)
  */
 import type { ReactNode } from 'react';
 

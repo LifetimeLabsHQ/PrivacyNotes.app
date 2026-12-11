@@ -2,7 +2,6 @@
  * Home Places map widget (Pro): live multi-pin map of placed notes, journal
  * entries and contacts. Lazy-loaded from widgets.tsx so MapLibre and PMTiles
  * never touch the boot path and only load when Places is actually on Home.
- * Spec: docs/internal/specs/dashboard.md (section 5)
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

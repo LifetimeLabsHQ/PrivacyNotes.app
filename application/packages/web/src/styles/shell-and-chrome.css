@@ -1,0 +1,469 @@
+/* ------------------------------------------------------------------
+   macOS overlay title bar (GitHub #1067). Traffic lights sit inline in
+   the app's own h-14 (56px) top bar at x=13..75pt, y=20..36pt (center
+   28pt), unscaled by WKWebView page zoom (--pn-mac-zoom from appZoom.ts),
+   and collapse back to 0 in native macOS fullscreen.
+   Traps:
+   - Never hardcode 52px for the collapsed rail (always use --pn-rail-w).
+   - Never put hidden <input> or fixed overlays inside .pn-mac-banners:
+     :has(.pn-mac-banners > *) switches traffic-light ownership to the
+     first banner and removes header insets below it.
+   - Any new pillar list header needs ListPaneHeader or pn-mac-edge-head
+     + MAC_DRAG_PROPS; tabs need data-tauri-drag-region="false".
+   ------------------------------------------------------------------ */
+/* Keep the app shell non-scrollable even on programmatic focus-scroll
+ * (overflow: hidden still allows browsers to scrollTop on focus, e.g. when
+ * an off-screen sr-only file input regains focus after Android's file picker
+ * closes, pushing the bottom bar up or scrolling the UI off-screen while zoomed; #1167). */
+.pn-shell-root {
+  overflow: clip;
+}
+
+:root[data-mac-titlebar='on'] {
+  --pn-mac-zoom: 1;
+  --pn-mac-tl-w: calc(88px / var(--pn-mac-zoom, 1));
+  --pn-rail-w: calc(88px / var(--pn-mac-zoom, 1));
+}
+:root[data-mac-titlebar='on'][data-mac-fullscreen='on'] {
+  --pn-mac-tl-w: 0px;
+  --pn-rail-w: 52px;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:has(.pn-mac-banners > *) {
+  --pn-rail-w: 52px;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-banners > :first-child {
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-head,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-head {
+  /* The SpaceMenu button carries its own px-1.5 (6px), so 82px + 6px = 88px
+     visual start (13px clear of the 75px green dot), leaving room for
+     "All spaces" even at the 200px minimum sidebar width. */
+  padding-left: calc(var(--pn-mac-tl-w) - 6px); /* rtl-ok: physical macOS traffic lights */
+  padding-right: 0.5rem; /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-logo,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-logo {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-full-head {
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+@media (max-width: 639.98px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-narrow-head,
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-narrow-modal [data-sheet-handle] {
+    min-height: calc(56px / var(--pn-mac-zoom, 1));
+    padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+  }
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-modal-backdrop {
+  padding-top: max(1.5rem, calc(48px / var(--pn-mac-zoom, 1)));
+}
+@media (min-width: 640px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-dock-backdrop {
+    padding-top: max(1.5rem, calc(48px / var(--pn-mac-zoom, 1)));
+  }
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-edge-head,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] [data-pane='editor']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs {
+  padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] {
+  align-items: center;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] [role='tablist'] {
+  padding-top: 0;
+  align-items: stretch;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] [role='tab'] {
+  height: calc(56px / var(--pn-mac-zoom, 1));
+}
+@media (max-width: 1023.98px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-edge-head,
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'][data-pn-list-hidden='on']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+    padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+  }
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'][data-pn-list-hidden='on'] .pn-mac-editor-tabs {
+    padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+    min-height: calc(56px / var(--pn-mac-zoom, 1));
+  }
+}
+@media (max-width: 767.98px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+    padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+  }
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'] .pn-mac-editor-tabs {
+    padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+    min-height: calc(56px / var(--pn-mac-zoom, 1));
+  }
+}
+.pn-mac-rail-logo-below {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-top {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-below {
+  display: flex;
+}
+
+/* ------------------------------------------------------------------
+   Note font. The Note font row in Settings > Editor writes data-note-font
+   on <html> (theme.ts); Sans is the default (the .prose-pn rule). The stacks
+   match FONT_FAMILIES in editorColors.ts, so a toolbar pick looks the same.
+   A font mark set in the toolbar is an inline style and still wins, but it
+   draws in the reader's own font for that choice (rules below).
+   Spec: packages/web/src/theme.ts (Note font axis)
+   Arabic (GitHub #1253): each built-in stack starts with its 'PN Arabic'
+   face (fonts.css), which draws only Arabic letters larger, so
+   Latin falls through to the stack. A font picked by name, in Settings or
+   for one note, draws its own Arabic as it is.
+   ------------------------------------------------------------------ */
+.prose.prose-pn { font-family: 'PN Arabic Sans', var(--font-sans); }
+:root[data-note-font='serif'] .ProseMirror { font-family: 'PN Arabic Serif', var(--font-serif); }
+:root[data-note-font='mono'] .ProseMirror { font-family: 'PN Arabic Mono', var(--font-mono); }
+/* A font from this device for the chosen note font (GitHub #716). theme.ts
+   writes the whole stack, the reader's font first and the stack above
+   behind it, so a font that is not installed falls back on its own. */
+:root[data-note-font-custom] .ProseMirror { font-family: var(--pn-note-font-custom); }
+/* Per-note font override (`note.trackers.font`, GitHub #1099). Higher
+   specificity than the global rules above so a note's own font wins over
+   both data-note-font and data-note-font-custom, while inline toolbar marks
+   below still win inside it. */
+:root[data-note-font] [data-pn-note-font] .ProseMirror,
+[data-pn-note-font] .ProseMirror { font-family: var(--pn-note-font-override); }
+/* Inline toolbar Sans/Serif/Mono marks pick up our bundled Inter / Literata /
+   JetBrains Mono stacks by default, while a reader's own custom font below still wins. */
+.ProseMirror [style*='ui-sans-serif'],
+.prose.prose-pn [style*='ui-sans-serif'] { font-family: 'PN Arabic Sans', var(--font-sans) !important; }
+.ProseMirror [style*='ui-serif'],
+.prose.prose-pn [style*='ui-serif'] { font-family: 'PN Arabic Serif', var(--font-serif) !important; }
+.ProseMirror [style*='ui-monospace'],
+.prose.prose-pn [style*='ui-monospace'] { font-family: 'PN Arabic Mono', var(--font-mono) !important; }
+/* A Sans, Serif or Mono font mark from the toolbar draws in the reader's
+   font for that choice (#809). The note keeps the built-in stack from
+   FONT_FAMILIES, whose first names tell the three apart; only the screen
+   swaps it, so !important has to beat the mark's inline style. */
+:root[data-note-font-sans] .ProseMirror [style*='ui-sans-serif'] { font-family: var(--pn-font-sans) !important; }
+:root[data-note-font-serif] .ProseMirror [style*='ui-serif'] { font-family: var(--pn-font-serif) !important; }
+:root[data-note-font-mono] .ProseMirror [style*='ui-monospace'] { font-family: var(--pn-font-mono) !important; }
+
+/* Emoji glyphs drawn by PathGlyph, plus the Windows-only country flag webfont
+   fallback (looks/flagFont.ts). Only Windows sets data-pn-flag-font="on";
+   its @font-face narrows unicode-range to flag code points so regular text
+   keeps its own font. */
+.pn-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  font-style: normal;
+  font-weight: 400;
+  user-select: none;
+  font-family: 'PN Country Flags', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+.pn-custom-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 3px;
+  user-select: none;
+}
+/* The stacks from tokens-and-utilities.css @theme, flag font first; keep
+   them identical. */
+:root[data-pn-flag-font='on'] {
+  --font-sans: 'PN Country Flags', 'Inter', 'Noto Sans Arabic', 'Vazirmatn', 'Geeza Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: 'PN Country Flags', 'Literata', 'Noto Naskh Arabic', 'Amiri', 'Traditional Arabic', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-mono: 'PN Country Flags', 'JetBrains Mono', 'DejaVu Sans Mono', 'Noto Sans Arabic', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+}
+:root[data-pn-flag-font='on'][data-note-font-custom] .ProseMirror { font-family: 'PN Country Flags', var(--pn-note-font-custom); }
+:root[data-pn-flag-font='on'][data-note-font] [data-pn-note-font] .ProseMirror,
+:root[data-pn-flag-font='on'] [data-pn-note-font] .ProseMirror { font-family: 'PN Country Flags', var(--pn-note-font-override); }
+:root[data-pn-flag-font='on'][data-note-font-sans] .ProseMirror [style*='ui-sans-serif'] { font-family: 'PN Country Flags', var(--pn-font-sans) !important; }
+:root[data-pn-flag-font='on'][data-note-font-serif] .ProseMirror [style*='ui-serif'] { font-family: 'PN Country Flags', var(--pn-font-serif) !important; }
+:root[data-pn-flag-font='on'][data-note-font-mono] .ProseMirror [style*='ui-monospace'] { font-family: 'PN Country Flags', var(--pn-font-mono) !important; }
+
+/* ------------------------------------------------------------------
+   Nested numbers (GitHub #689). On 'outline' a numbered list inside a
+   numbered list counts the whole path, 1.1 and 1.1.1. The browser's own
+   list-item counter does the counting, so a list's start number holds;
+   ::marker keeps the number in the gutter where the plain one sits. A
+   numbered list inside a bullet or task list counts on its own (`ul ol`),
+   or a bullet's place would show up as a number. The gutter widens per
+   level so the longer number fits. NotesView paints the attribute from the
+   synced setting; every .prose surface follows it.
+   Spec: packages/web/src/theme.ts (Nested numbers axis)
+   ------------------------------------------------------------------ */
+:root[data-nested-numbers='outline'] .prose ol ol:not(ul ol):not(.footnotes ol) > li::marker,
+.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) > li::marker {
+  content: counters(list-item, '.') '. ';
+}
+:root[data-nested-numbers='outline'] .prose ol ol:is([data-numerals='persian'], [style*='persian']):not(ul ol):not(.footnotes ol) > li::marker,
+.prose[data-nested-numbers='outline'] ol ol:is([data-numerals='persian'], [style*='persian']):not(ul ol):not(.footnotes ol) > li::marker {
+  content: counters(list-item, '.', persian) '. ';
+}
+:root[data-nested-numbers='outline'] .prose ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 2.925rem; }
+:root[data-nested-numbers='outline'] .prose ol ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 3.6rem; }
+:root[data-nested-numbers='outline'] .prose ol ol ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 4.275rem; }
+
+/* ------------------------------------------------------------------
+   Checked task style (GitHub #963). Drives how checked items look in
+   notes, Tasks and Markdown preview from `data-checked-task-style` on
+   <html>. Absent or 'fade-strike' keeps both fade and strikethrough.
+   Spec: packages/web/src/theme.ts (Checked task style axis)
+   ------------------------------------------------------------------ */
+.pn-task-done-row {
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+}
+:root[data-checked-task-style='fade'] .pn-task-done-row {
+  text-decoration: none;
+}
+:root[data-checked-task-style='strike'] .pn-task-done-row {
+  color: rgb(var(--pn-text));
+}
+:root[data-checked-task-style='none'] .pn-task-done-row {
+  color: rgb(var(--pn-text));
+  text-decoration: none;
+}
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div {
+  text-decoration-line: none;
+  text-decoration-color: transparent;
+}
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :is(p, pn-p) .pn-task-reminder-chip,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-reminder-chip.pn-task-reminder-done,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done .pn-task-reminder,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done .pn-task-reminder,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :is(p, pn-p) .pn-task-priority-chip,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-priority-chip.pn-task-priority-done,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done .pn-task-priority,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done .pn-task-priority {
+  text-decoration: none;
+}
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :not(ul):not(ol),
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :is(p, pn-p) .pn-task-reminder-chip,
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-reminder-chip.pn-task-reminder-done,
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :is(p, pn-p) .pn-task-priority-chip,
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-priority-chip.pn-task-priority-done {
+  opacity: 1;
+}
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done {
+  text-decoration: none !important;
+}
+:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='strike']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade-strike'], [data-checked-task-style='strike']) .pn-task-done {
+  text-decoration: line-through !important;
+}
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-done {
+  opacity: 1 !important;
+}
+:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='fade']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade-strike'], [data-checked-task-style='fade']) .pn-task-done {
+  opacity: 0.6 !important;
+}
+.prose.prose-pn[data-checked-task-style='none'] .pn-task-done :is(.pn-task-reminder, .pn-task-priority) {
+  border-color: inherit;
+}
+
+/* ------------------------------------------------------------------
+   The Ninja box (NinjaWindow.tsx, GitHub #694). The window is the box: the
+   copy of the main window's Ninja dialog fills it, with no frame of its own,
+   and the list takes the height the field and the footer leave.
+   ------------------------------------------------------------------ */
+:root[data-ninja-window],
+:root[data-ninja-window] body,
+:root[data-ninja-window] #root { height: 100%; overflow: hidden; background: rgb(var(--pn-surface-2)); }
+:root[data-ninja-window] [role='dialog'] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-ninja-window] #pn-quick-switcher-list { flex: 1; max-height: none; }
+
+/* ------------------------------------------------------------------
+   Editor content width - the ONLY place the reading column's cap lives.
+
+   `.pn-content-col` is that column. The note editor and the markdown
+   file pane both wear it, for the title header row as well as the body,
+   so a wide body can never sit under a centred title. Each pane used to
+   carry its own `mx-auto w-full max-w-4xl` copy and the two drifted.
+   `pnpm check:house` now fails on a local re-declaration.
+
+   The step is a MULTIPLE of the 56rem default, not a percentage of the
+   pane: a percentage of the pane would reflow the text every time the
+   notes list collapsed, which is a control the reader did not touch.
+   'full' drops the cap entirely and the column takes the pane.
+
+   Adding a step means adding a data-content-width block here and an
+   entry to CONTENT_WIDTHS in theme.ts, nothing else.
+   ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    --pn-content-scale: 1;
+    --pn-content-max: calc(56rem * var(--pn-content-scale));
+  }
+  :root[data-content-width='wide'] { --pn-content-scale: 1.5; }
+  :root[data-content-width='full'] { --pn-content-max: none; }
+}
+
+/* ------------------------------------------------------------------
+   The calm look (#1136): what the app does not draw.
+
+   One block, so the whole look reads in one place. A rule here only
+   removes or softens something the app draws itself: a line between
+   parts of one pane, the weight of a label, the outline of a control.
+   No rule sets a theme color, so the look holds in every theme, and no
+   rule hides list content, which the list settings own. The two lines
+   between the three panes stay. A new band or row in a pane follows
+   these rules; it does not bring its line back.
+   ------------------------------------------------------------------ */
+/* Lines. None between list rows, under a list group header, or under the
+   bands above the rows (search, filters, the Today row). None around the
+   editor's tag row and toolbar. None under the three pane heads, which drew
+   one line across the window, none above the footer, none around the
+   sidebar's drag strip. */
+.pn-list-panel :is(.pn-row, .pn-list-group, .border-b) { border-bottom-color: transparent; }
+.pn-list-panel[data-row-dividers='on'] :is(.pn-row, .pn-swipe-row, .pn-task-group):has(+ :is(.pn-row, .pn-swipe-row, .pn-task-group)) { border-bottom-color: rgb(var(--pn-divider) / 0.5); }
+:is(.pn-tag-row, .pn-editor-toolbar, .pn-mac-sidebar-head, .pn-mac-edge-head, .pn-mac-editor-head, .pn-hstrip, .pn-shell-root footer.border-t) { border-block-color: transparent; }
+
+/* The sidebar. A row that is not the open one is regular weight in the soft
+   text color, so the open row and the note carry the weight. Rows are half a
+   step smaller than the list rows, on a 20 px line, which makes a row 32 px
+   high, and the leading icon is 18 px (the rows pass SIDEBAR_ICON_PX, 20,
+   which the collapsed rail keeps). A count is fainter, a count of zero is
+   not drawn, and the section labels are medium weight, not bold. */
+.pn-sidebar .text-row { font-size: var(--fs-rail); line-height: 1.25rem; }
+.pn-sidebar .text-row:not(.pn-on-tint) { font-weight: 400; }
+.pn-sidebar .text-row.text-pn:not(.pn-on-tint) { color: var(--color-pn-soft); }
+.pn-sidebar .text-row svg[width='20'] { width: var(--ic-row); height: var(--ic-row); }
+.pn-sidebar .text-row .tabular-nums { opacity: 0.7; }
+.pn-sidebar .text-row [class~='text-pn-muted/40'] { visibility: hidden; }
+.pn-sidebar button.text-compact.font-bold { font-weight: 500; }
+
+/* The row under each pane head. The search field and the sort button are
+   wells, not outlined boxes. With a pointer they are as high as Ninja and New
+   beside them, and both rows sit close to the pane title, which no line
+   parts them from: Ninja, New, the search field and the editor's tag row
+   share one center line. */
+.pn-list-panel :is(.pn-search-well:not(:focus), button.w-10.h-10.border-divider) {
+  border-color: transparent;
+  background-color: rgb(var(--pn-track));
+}
+.pn-today-bar {
+  background-color: rgb(var(--pn-track));
+}
+@media (hover: hover) {
+  .pn-list-panel .pn-search-well { height: 2rem; }
+  .pn-list-panel button.w-10.h-10 { width: 2rem; height: 2rem; }
+}
+:is(.pn-side-actions, .pn-list-panel .shrink-0.relative:has(.pn-search-well)) { padding-top: 0.25rem; }
+
+/* Chips. Tags on a list row are plain muted text (with # kept even beside a
+   custom icon), while the folder sits inside a soft square badge so folders
+   and tags stay distinct at a glance in both list and grid views. The folder
+   chip of the editor's tag row keeps the same square-vs-pill split. */
+.pn-list-panel .pn-row [data-slot='tags'] { column-gap: 0.625rem; }
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip {
+  background-color: transparent;
+  padding-inline: 0;
+  color: var(--color-pn-muted);
+}
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip svg { color: inherit; }
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip[data-slot='folder'],
+.pn-card [data-slot='tags'] .pn-chip[data-slot='folder'] {
+  background-color: rgb(var(--pn-track));
+  padding-inline: 0.375rem;
+  border-radius: 0.3125rem;
+  color: var(--color-pn-soft);
+  font-weight: 500;
+}
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip[data-slot='folder'].pn-chip-pick:hover,
+.pn-card [data-slot='tags'] .pn-chip[data-slot='folder'].pn-chip-pick:hover {
+  background-color: color-mix(in srgb, rgb(var(--pn-accent)) 14%, rgb(var(--pn-track)));
+}
+/* A row's folder and tags keep to one line: a chip that wraps is cut off
+   whole, and TagChips counts it into its "+N more" chip (section 224). */
+.pn-chips-line { height: 1.375rem; column-gap: inherit; }
+.pn-chips-line > * { height: 1.375rem; }
+.pn-tag-row button.rounded-md.border:not(:hover) {
+  border-color: transparent;
+  background-color: rgb(var(--pn-accent) / 0.1);
+}
+
+/* The toolbar's icons rest in the muted text color and come up to strength
+   while the pointer is on the toolbar. A pressed button keeps its own. */
+@media (hover: hover) {
+  .pn-editor-toolbar:not(:hover) button:not([aria-pressed='true']) { color: var(--color-pn-muted); }
+}
+
+/* ------------------------------------------------------------------
+   Paragraph gap - the whole of the Line spacing control.
+
+   Compact is the default and the absent state, so every surface that
+   renders `.prose` without an account behind it lands there: the burn
+   note viewer, and a page opened before the settings arrive.
+
+   The value is an em of the PARAGRAPH, not of the root, so one number
+   holds at all four text sizes and in the burn viewer's own body size.
+
+   Tight keeps Compact's gap and sets the lines closer, for people who
+   want more text on the screen (GitHub #255). The line height is a
+   variable for the same reason as the gap: the task checkbox is
+   centred on the first line and has to follow it.
+
+   Adding a step means adding a data-line-spacing block here, an
+   entry to LINE_SPACINGS in theme.ts and its lengths in paragraphGapCss
+   and lineHeightCss beside it, nothing else.
+   ------------------------------------------------------------------ */
+@layer base {
+  :root { --pn-para-gap: 0; --pn-line-height: 1.62; }
+  /* Both lengths are copied for markup that leaves the app:
+     paragraphGapCss and lineHeightCss in theme.ts. */
+  :root[data-line-spacing='tight'] { --pn-line-height: 1.42; }
+  :root[data-line-spacing='normal'] { --pn-para-gap: 0.65em; --pn-line-height: 1.65; }
+}
+
+.pn-content-col {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--pn-content-max);
+}
+/* The Markdown view with its preview holds two columns side by side, so the
+   column takes up to twice the cap, the title row and the bar row with it.
+   Under 'full' the cap is `none`, the product is no length, and the column
+   keeps no cap at all. */
+.pn-content-col[data-split] {
+  max-width: calc(2 * var(--pn-content-max));
+}
+
+/* Full-screen reading/presenting mode (GitHub #911). Multiplies the note's
+   own type scale without touching :root or app zoom, and widens the reading
+   column smoothly so large text stays comfortable to scan. */
+.pn-fullscreen-note {
+  --pn-text-scale: calc(var(--pn-text-step) * var(--pn-system-text) * var(--pn-fs-scale, 1.5));
+  --pn-editor-body: calc(15.5px * var(--pn-text-scale));
+  --pn-editor-base: var(--pn-editor-body);
+  --pn-content-max: var(--pn-fs-content-max, 70rem);
+}
+.pn-fullscreen-title {
+  font-size: calc(var(--pn-editor-body) * 1.9);
+  line-height: 1.2;
+  letter-spacing: -0.028em;
+  margin-bottom: 0.45em;
+}

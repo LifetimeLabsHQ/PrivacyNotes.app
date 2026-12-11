@@ -1,16 +1,8 @@
 /**
- * Alternative native app icons (Settings > System, GitHub #977, #1154).
- *
- * Device-local setting (never synced):
- *   - Desktop (macOS, Windows, Linux): stored in localStorage and re-applied
- *     on startup via `app_icon.rs` so self-updates preserve the chosen icon.
- *     Supports both bundled presets and runtime-rendered shipped theme icons.
- *   - iOS: bundled presets switched via `UIApplication.setAlternateIconName`
- *     in `app_icon.rs`. Startup reads `get_app_icon` (never pushes on boot,
- *     which would show iOS's system alert on every launch).
- *   - Android: bundled presets switched via `<activity-alias>` in
- *     `MainActivity.kt` (`window.__pnAppIcon`), closely following Signal's
- *     `AppIconUtility`. Startup reads `PackageManager` state directly.
+ * Alternative native app icons (Settings > System); device-local, never synced.
+ * Desktop: localStorage, re-applied on startup via `app_icon.rs` so updates keep it.
+ * iOS: startup reads `get_app_icon` and never pushes, or iOS alerts on every launch.
+ * Android: `<activity-alias>` via `window.__pnAppIcon`; startup reads PackageManager.
  */
 
 import { useSyncExternalStore } from 'react';

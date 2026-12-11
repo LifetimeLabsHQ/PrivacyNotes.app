@@ -1,9 +1,8 @@
 /**
- * A page's title, author, site, date and description, read from the markup
- * before the page is cleaned (the JSON-LD lives in script elements the
- * cleaning removes). The first source that has a value wins, in this order:
- * `citation_*` tags, Open Graph, schema.org JSON-LD, Dublin Core, then the
- * document title.
+ * A page's title, author, site, date and description, read before the page is
+ * cleaned (the JSON-LD lives in script elements the cleaning removes). First
+ * source with a value wins: `citation_*`, Open Graph, JSON-LD, Dublin Core,
+ * then the document title.
  */
 
 export interface PageMeta {

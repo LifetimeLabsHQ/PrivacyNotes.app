@@ -1,6 +1,5 @@
 import { TIP_SKIN } from './HoverLabel';
 
-// Spec: docs/internal/design/ui-patterns.md (section 18 - touch long-press tooltips)
 
 /** Hold time before a touch tooltip appears, short enough to feel responsive
  *  on Android without firing during normal taps or scrolls. */
@@ -84,11 +83,9 @@ function findTouchTipHost(target: EventTarget | null): HTMLElement | null {
 }
 
 /**
- * One document-level touch long-press tooltip handler for every `HoverLabel`.
- *
- * Renders a single fixed pill on `document.body` so tips escape clipping scroll
- * strips such as the touch editor format bar (`.pn-format-strip`), without
- * adding listeners or state to every icon button in the app.
+ * One document-level touch long-press tooltip handler for every `HoverLabel`: a single fixed pill on
+ * `document.body`, so tips escape clipping scroll strips such as `.pn-format-strip` and no icon button
+ * carries listeners or state.
  */
 export function installTouchTooltips(): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return () => {};

@@ -16,11 +16,9 @@ import type { SheetT, ThemeApi, SpaceEdit } from './types';
 import type { ThemePreviewGuard } from './useThemePreviewGuard';
 
 /**
- * The theme galleries of Settings > Design and of the footer popover: a card
- * click (keep it, or preview it on a free account), the star for the quick
- * menu, the card menus, the search, Show all, and the copy of a built-in
- * theme's share code. Ten hook calls, in the order `AppearanceSheet` made
- * them itself.
+ * The theme galleries of Settings > Design and of the footer popover: card
+ * click, quick-menu star, card menus, search, Show all and share-code copy.
+ * Ten hook calls, kept in the order `AppearanceSheet` made them.
  */
 export function useThemeGallery({
   t, isPro, embedded, onOpenUpgrade, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange,

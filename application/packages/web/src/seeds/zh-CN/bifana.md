@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana 是一种葡萄牙猪肉三明治。薄薄的猪肉在大蒜、葡萄酒和啤酒里慢慢炖煮，再堆进能吸饱酱汁的面包里。这是 PrivacyNotes 创始人自己的食谱，也是他最爱的一道菜，终于写了下来，免得失传。
+![一个夹着 bifana 的脆皮面包，酱汁淌在盘子上。](/onboarding/bifana.webp){width=100 cover=65}
 
-![一个夹着 bifana 的脆皮面包，酱汁淌在盘子上。](/onboarding/bifana.webp)
+Bifana 是一种葡萄牙猪肉三明治。薄薄的猪肉在大蒜、葡萄酒和啤酒里慢慢炖煮，再堆进能吸饱酱汁的面包里。这是 PrivacyNotes 创始人自己的食谱，也是他最爱的一道菜，终于写了下来，免得失传。
 
 <p style="text-align: center"><strong>一口锅。大约半小时。够四个饿坏的人吃。</strong></p>
 

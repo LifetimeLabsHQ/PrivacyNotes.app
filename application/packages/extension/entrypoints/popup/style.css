@@ -9,6 +9,7 @@
 @source '../../../web/src/PinInput.tsx';
 @source '../../../web/src/PasscodeInput.tsx';
 @source '../../../web/src/PasswordGeneratorPanel.tsx';
+@source '../../../web/src/PasswordGeneratorControls.tsx';
 @source '../../../web/src/PasswordText.tsx';
 @source '../../../web/src/ContextMenu.tsx';
 @source '../../../web/src/ListSearchInput.tsx';
@@ -126,8 +127,7 @@ body {
 
 /* The footer message and the done button (pattern 177). The rise and the
    pop are the app's own pn-toast-in curve and pn-pop, so the popup moves
-   like the app. Less motion keeps the fades and the timer line only.
-   Spec: docs/internal/design/patterns/171-180.md (pattern 177) */
+   like the app. Less motion keeps the fades and the timer line only. */
 .pn-foot-rest {
   transition: transform 180ms ease, opacity 180ms ease;
 }

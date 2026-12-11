@@ -5,7 +5,6 @@
 // installs and builds there with the commands of SOURCE.md, and compares every
 // file of the two builds. Any difference, a missing file or a failed step
 // fails the check.
-// Spec: docs/internal/plans/browser-extension-build.md (section 5, CI)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

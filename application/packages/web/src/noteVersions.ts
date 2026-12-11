@@ -43,7 +43,6 @@ const TABLE = 'note_versions';
 /**
  * Rows the server's BEFORE INSERT trigger keeps per note. The demo path
  * below enforces the same number itself, so the two behave alike.
- * Spec: docs/internal/pro-features.md (Note history row)
  */
 const MAX_VERSIONS = 50;
 
@@ -181,7 +180,7 @@ function sealVersion(note: LocalNote, encryptionKey: Uint8Array, madeAt: string)
     },
     encryptionKey,
     // A version is bound to its note and to the history table, never to a
-    // stamp. Spec: docs/internal/plans/payload-row-binding.md (section 2)
+    // stamp.
     { id: note.id, kind: 'version' },
   );
   return { ciphertext: bytesToBase64(ciphertext), nonce: bytesToBase64(nonce) };
@@ -236,7 +235,7 @@ export async function queueNoteVersion(note: LocalNote, encryptionKey: Uint8Arra
       queuedAt,
       ...keyEpochColumn(),
       // Step 3: the id a version in the person's storage is named by, kept across retries.
-      ...({ versionId: crypto.randomUUID() }),
+      versionId: crypto.randomUUID(),
     });
     versionWriteActivity++;
     const ids = await db.versionQueue.toCollection().primaryKeys();
@@ -271,7 +270,6 @@ export async function hasQueuedVersionsForNote(noteId: string): Promise<boolean>
  * current key: the same plaintext bytes with a fresh nonce. Null when no key
  * is given or none opens it; the version then waits. The background pass of
  * a phrase change may have finished already and would not come back for it.
- * Spec: docs/internal/plans/phrase-change.md (6.4)
  */
 function resealQueued(v: { ciphertext: string; nonce: string; key_epoch?: number }, encryptionKey: Uint8Array | undefined): { ciphertext: string; nonce: string; key_epoch?: number } | null {
   const key = encryptionKey ? liveKey(encryptionKey) : null;
@@ -587,6 +585,9 @@ export async function listNoteVersions(
       ...(v.login !== undefined ? { login: v.login } : {}),
       ...(v.card !== undefined ? { card: v.card } : {}),
       ...(v.ssh !== undefined ? { ssh: v.ssh } : {}),
+      ...(v.identity !== undefined ? { identity: v.identity } : {}),
+      ...(v.wifi !== undefined ? { wifi: v.wifi } : {}),
+      ...(v.persona !== undefined ? { persona: v.persona } : {}),
       ...(v.trackers !== undefined ? { trackers: v.trackers } : {}),
       bodyBytes: computeSnapshotTotalSize(v.title, v.body, v.tags),
     }));
@@ -651,7 +652,6 @@ export async function listNoteVersions(
       // version of this note: stored versions MUST fail closed (throw) so
       // gcOnBodyChange never deletes blobs from a swapped version; server rows
       // keep today's omit/log behavior.
-      // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
       if (checkNoteBind(decrypted.bind, { id: row.note_id, kind: 'version' }, undefined, null) === 'moved') {
         console.error('[note_versions] payload bound to another row for', row.id);
         if (isStored) throw new Error('own storage history version bound to another row');
@@ -688,6 +688,83 @@ export async function listNoteVersions(
   // Newest first by when each was made: a version queued offline on Monday
   // and sent on Thursday sits with Monday's.
   return out.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/**
+ * Delete one version of a note from its History. The demo deletes from its
+ * own table. A server delete that a policy refuses (the key epoch gate after
+ * a phrase change elsewhere, the MFA gate) removes no row and reports no
+ * error, so a delete that comes back empty reads the row again and throws
+ * when it is still there. The trigger on `note_versions` queues a stored
+ * version's object for the clean-up, and the blob sweep takes a file only
+ * deleted versions named.
+ */
+export async function deleteNoteVersion(supabase: SupabaseClient, noteId: string, id: string): Promise<void> {
+  if (isDemoMode()) {
+    await db.demoVersions.delete(id);
+    return;
+  }
+  refuseServerDelete();
+  const { data, error } = await supabase.from(TABLE).delete().eq('note_id', noteId).eq('id', id).select('id');
+  if (error) throw deleteError(error);
+  if ((data ?? []).length > 0) return;
+  if ((await remainingVersions(supabase, noteId, id)) > 0) throw new Error('note_versions delete refused');
+}
+
+/** When this device last deleted a note's whole history (ms since epoch). */
+const historyClearedAt = new Map<string, number>();
+
+/** Whether this device deleted the note's whole history after `at`: a state
+ *  from before then that failed to save (useNoteEditing.ts) is not sent. */
+export function historyClearedSince(noteId: string, at: number): boolean {
+  return (historyClearedAt.get(noteId) ?? 0) > at;
+}
+
+/**
+ * Delete every version of a note. The server rows go first, so a delete
+ * that fails (offline) leaves the versions this device still waits to send.
+ * Then those go too: kept, they would land after the next sync pass and
+ * bring the history back. A queued version the drain sent between the two
+ * steps is deleted by a second pass. Throws when a row is left (a refusal,
+ * or a version another device sent meanwhile, which the next list shows).
+ */
+export async function deleteNoteHistory(supabase: SupabaseClient, noteId: string): Promise<void> {
+  if (isDemoMode()) {
+    await db.demoVersions.where('noteId').equals(noteId).delete();
+    return;
+  }
+  refuseServerDelete();
+  const deleteRows = async () => {
+    const { error } = await supabase.from(TABLE).delete().eq('note_id', noteId);
+    if (error) throw deleteError(error);
+  };
+  await deleteRows();
+  historyClearedAt.set(noteId, Date.now());
+  await db.versionQueue.where('noteId').equals(noteId).delete();
+  if ((await remainingVersions(supabase, noteId)) === 0) return;
+  await deleteRows();
+  if ((await remainingVersions(supabase, noteId)) > 0) throw new Error('note_versions delete incomplete');
+}
+
+/** Local-only mode and a client below the release floor send nothing. */
+function refuseServerDelete(): void {
+  if (isLocalTruthOnly()) throw new Error('note history requires sync');
+  if (isServerWriteBlocked()) throw new Error('client below release floor');
+}
+
+function deleteError(error: { message?: string; code?: string }): Error {
+  if (isPhraseReplacedRefusal(error)) reportPhraseReplaced('write');
+  console.error('[note_versions] delete failed:', error);
+  return new Error(error.message || 'note_versions delete failed');
+}
+
+/** How many versions of the note (or the one version `id`) the server still holds. */
+async function remainingVersions(supabase: SupabaseClient, noteId: string, id?: string): Promise<number> {
+  let query = supabase.from(TABLE).select('id', { count: 'exact', head: true }).eq('note_id', noteId);
+  if (id) query = query.eq('id', id);
+  const { count, error } = await query;
+  if (error || count == null) throw new Error(error?.message || 'note_versions count failed');
+  return count;
 }
 
 /** The sealed time a version was made, never later than the server stored

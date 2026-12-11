@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">Compilazione automatica PrivacyNotes</string>
     <string name="pn_af_config_body">Gestisci Compilazione automatica sul telefono, biometria e suggerimenti da tastiera in PrivacyNotes &gt; Impostazioni &gt; Compilazione automatica sul telefono.</string>
     <string name="pn_af_biometric_prompt_reason">Sblocca PrivacyNotes per compilare le tue credenziali</string>
+    <string name="pn_af_cxp_export_account_sub">Accessi e passkey salvati</string>
+    <string name="pn_af_cxp_export_title">Esportare in {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Sblocca PrivacyNotes per inviare i tuoi accessi e le tue passkey salvati a {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Sblocca ed esporta</string>
     <string name="pn_af_wrong_passcode_remaining_one">Codice di sblocco errato - {{count}} tentativo rimasto</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN errato - {{count}} tentativo rimasto</string>
     <string name="pn_af_title">PrivacyNotes</string>

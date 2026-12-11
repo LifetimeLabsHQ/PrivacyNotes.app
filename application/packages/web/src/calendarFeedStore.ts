@@ -1,21 +1,7 @@
-/**
- * The subscribed calendars on this device (GitHub #619). Each address in the
- * synced `calendarFeeds` setting is downloaded by this device through the
- * clipper's download path (`clipDownload.ts`: on the device in the desktop
- * and phone apps, through the Worker on the web), read by the calendar
- * importer's parser, and held in memory as read-only events the calendars
- * draw. Nothing of a feed is written to the device or synced: a restart
- * downloads it again, and a failed download keeps the events of the last
- * good one. The address never goes into a log or an error.
- *
- * A feed is downloaded when the app opens, then again once it is an hour old,
- * and only while the app is in view. A failing feed backs off: ten minutes
- * after its first failure, an hour after its second, six hours after every
- * one after that, and back to hourly after a good download (beta #159). The
- * module loads only once the account has a feed (`useCalendarFeeds`), so it
- * is not on the boot path.
- *
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+/** The subscribed calendars on this device: each `calendarFeeds` address is
+ * downloaded through clipDownload.ts and held in memory as read-only events;
+ * nothing is written or synced, and a failed download keeps the last good
+ * events. The address never goes into a log or an error.
  */
 import { useSyncExternalStore } from 'react';
 import type { LocalNote } from './db';
@@ -42,12 +28,11 @@ export type FeedState = {
 };
 
 const FRESH_MS = 60 * 60_000;
-/** The wait after the first, second and every later failure in a row.
- *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 14) */
+/** The wait after the first, second and every later failure in a row. */
 const RETRY_MS = [10 * 60_000, 60 * 60_000, 6 * 60 * 60_000] as const;
 /** Reasons that say nothing about the feed: the device is offline, or the
  *  account used up its downloads. Neither counts as a failure, so the feed
- *  is tried again after the first wait (beta #199 item 4). */
+ *  is tried again after the first wait. */
 const NOT_THE_FEED: ReadonlySet<FeedError> = new Set<FeedError>(['offline', 'limit']);
 /** How often an open app looks for a feed that is due. */
 const TICK_MS = 5 * 60_000;
@@ -201,11 +186,10 @@ export function clearFeedStore(): void {
 }
 
 /**
- * Keep the active subscribed feeds fresh while the app is in view: drop the
- * events of a feed no longer in `live`, cancel any in-flight download for a
- * paused feed, download each due active feed now, then look again every few
- * minutes and whenever the app comes back into view. Returns the stop
- * function. `useCalendarFeeds` (notesView/) calls it.
+ * Keep the active subscribed feeds fresh while the app is in view: drop a
+ * feed no longer in `live`, cancel the download of a paused one, download each
+ * due active feed now, then look again every few minutes and when the app
+ * returns to view. Returns the stop function. `useCalendarFeeds` calls it.
  */
 export function watchFeeds(live: readonly { id: string; url: string; paused?: boolean }[], token: TokenSource): () => void {
   const ids = new Set(live.map((f) => f.id));

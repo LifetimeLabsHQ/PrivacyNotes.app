@@ -1,19 +1,18 @@
 import { mergeAttributes } from '@tiptap/core';
 import { TableView } from '@tiptap/extension-table';
 import type { DOMOutputSpec, Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import type { EditorView } from '@tiptap/pm/view';
 import i18n from './i18n';
 import { commitWidths, dragColumn, dragTableWidth, dragWidths, effectiveWidths, mirrorEdge, widthsFromTableLines } from './tableColumnWidths';
 import { fillAt, tableFillsFromMarker, tableWidthFromMarker, type TableFills } from './tableDelimiterRow';
-import { readDomSelection } from './editorFocusCaret';
+import { tableCells } from './tableCells';
 
 /**
  * Column widths in the editor: reading them out of the markdown, drawing
  * them, and dragging a border to change them. The storage rules live in
  * tableColumnWidths.ts; this file is the part that touches ProseMirror.
- * Spec: docs/internal/specs/table-column-widths.md
  */
 
 /**
@@ -24,12 +23,13 @@ import { readDomSelection } from './editorFocusCaret';
  */
 function tableColumnWeights(table: ProseMirrorNode): (number | null)[] {
   const map = TableMap.get(table);
+  const cells = tableCells(table);
   const out: (number | null)[] = [];
   for (let col = 0; col < map.width; col++) {
     let weight: number | null = null;
     for (let row = 0; row < map.height && weight === null; row++) {
       const pos = map.map[row * map.width + col]!;
-      const cell = table.nodeAt(pos);
+      const cell = cells.get(pos);
       const value = cell?.attrs['colwidth']?.[col - map.colCount(pos)];
       if (typeof value === 'number' && value > 0) weight = value;
     }
@@ -132,15 +132,10 @@ function sourceLine(state: MdBlockState, line: number): string {
 }
 
 /**
- * Wrap markdown-it's own `table` rule so that each table it recognises gets
- * its widths from the delimiter row, read from the live block state. That
- * state is the only place the row is right inside a callout: the callout
- * rule parses its body again as a separate string, so the line numbers of a
- * table in it do not count lines of the note.
- *
- * tiptap-markdown runs every extension's `setup` on each parse, against one
- * markdown-it instance per editor, so the wrapper marks itself and is added
- * once.
+ * Wrap markdown-it's `table` rule so each table gets its widths from the
+ * delimiter row in the live block state; inside a callout, whose body is parsed
+ * again as a separate string, that is the only place the row is right. It marks
+ * itself because tiptap-markdown runs `setup` on each parse.
  */
 export function registerTableWidthsMarkdown(md: MdInstance): void {
   const index = md.block.ruler.__find__('table');
@@ -195,24 +190,27 @@ const HANDLE_REACH = 5;
 interface Handle {
   table: number;
   border: number;
-}
-interface ResizeState {
-  handle: Handle | null;
-  dragging: boolean;
+  edge: boolean;
+  cell: HTMLElement;
+  tableEl: HTMLTableElement;
+  wrapper: HTMLElement | null;
+  x: number;
+  rtl: boolean;
 }
 
-const resizeKey = new PluginKey<ResizeState>('pnColumnResize');
+const resizeKey = new PluginKey('pnColumnResize');
 
 /** A transaction that stores `widths` (null for equal) on every cell of the table at `tablePos`. */
 function setTableWidths(tr: Transaction, tablePos: number, widths: readonly number[] | null): Transaction {
   const table = tr.doc.nodeAt(tablePos);
   if (!table) return tr;
   const map = TableMap.get(table);
+  const cells = tableCells(table);
   const seen = new Set<number>();
   for (const pos of map.map) {
     if (seen.has(pos)) continue;
     seen.add(pos);
-    const cell = table.nodeAt(pos);
+    const cell = cells.get(pos);
     if (!cell) continue;
     const start = map.colCount(pos);
     const colspan: number = cell.attrs['colspan'] ?? 1;
@@ -227,28 +225,22 @@ export function clearTableWidths(view: EditorView, tablePos: number): void {
   view.dispatch(setTableWidths(view.state.tr, tablePos, null));
 }
 
-/**
- * Turns the hover handle on or off. A click moves the caret in the DOM before
- * the editor reads it, and any transaction in that gap writes the editor's
- * older caret back over the click, so the pending DOM selection is read first.
- */
-function setHandle(view: EditorView, handle: Handle | null): void {
-  const current = resizeKey.getState(view.state)?.handle ?? null;
-  if (current?.table === handle?.table && current?.border === handle?.border) return;
-  readDomSelection(view);
-  view.dispatch(view.state.tr.setMeta(resizeKey, { handle }));
-}
-
 /** The border under the pointer: the end edge of a cell, or its start edge (the border before it). */
 function borderAt(view: EditorView, event: PointerEvent): Handle | null {
-  const cellEl = (event.target as Element | null)?.closest?.('td, th');
+  const cellEl = (event.target as Element | null)?.closest?.('td, th') as HTMLElement | null;
   if (!cellEl || !view.dom.contains(cellEl)) return null;
+  const rect = cellEl.getBoundingClientRect();
+  // Most pointer moves sit inside a cell, away from its borders: bail before
+  // touching computed styles or ProseMirror positions.
+  const nearLeft = Math.abs(event.clientX - rect.left) <= HANDLE_REACH;
+  const nearRight = Math.abs(event.clientX - rect.right) <= HANDLE_REACH;
+  if (!nearLeft && !nearRight) return null;
+
   const tableEl = cellEl.closest('table');
   if (!tableEl) return null;
-  const rect = cellEl.getBoundingClientRect();
   const rtl = getComputedStyle(tableEl).direction === 'rtl';
-  const endEdge = rtl ? rect.left : rect.right;
-  const startEdge = rtl ? rect.right : rect.left;
+  const nearEnd = rtl ? nearLeft : nearRight;
+  const nearStart = rtl ? nearRight : nearLeft;
 
   let $pos;
   try { $pos = view.state.doc.resolve(view.posAtDOM(cellEl, 0)); } catch { return null; }
@@ -262,30 +254,70 @@ function borderAt(view: EditorView, event: PointerEvent): Handle | null {
     const cellPos = $pos.before(depth) - tablePos - 1;
     const first = map.colCount(cellPos);
     const last = first + ($pos.node(depth).attrs['colspan'] ?? 1) - 1;
-    if (Math.abs(event.clientX - endEdge) <= HANDLE_REACH) return { table: tablePos, border: last };
-    if (Math.abs(event.clientX - startEdge) <= HANDLE_REACH && first > 0) return { table: tablePos, border: first - 1 };
+    const wrapperNode = view.nodeDOM(tablePos);
+    const wrapper = wrapperNode instanceof HTMLElement && wrapperNode !== tableEl
+      ? wrapperNode
+      : tableEl.closest<HTMLElement>('.tableWrapper');
+    if (nearEnd) {
+      return { table: tablePos, border: last, edge: last === map.width - 1, cell: cellEl, tableEl, wrapper, x: rtl ? rect.left : rect.right, rtl };
+    }
+    if (nearStart && first > 0) {
+      return { table: tablePos, border: first - 1, edge: false, cell: cellEl, tableEl, wrapper, x: rtl ? rect.right : rect.left, rtl };
+    }
     return null;
   }
   return null;
 }
 
-function handleDecorations(state: EditorState, handle: Handle): DecorationSet {
-  const table = state.doc.nodeAt(handle.table);
-  if (!table) return DecorationSet.empty;
-  const map = TableMap.get(table);
-  const decorations: Decoration[] = [];
-  for (let row = 0; row < map.height; row++) {
-    const index = row * map.width + handle.border;
-    const pos = map.map[index]!;
-    const edge = handle.border === map.width - 1;
-    if (!edge && map.map[index + 1] === pos) continue;
-    if (row > 0 && map.map[index - map.width] === pos) continue;
-    const cell = table.nodeAt(pos)!;
-    const dom = document.createElement('div');
-    dom.className = edge ? 'pn-col-resize-handle is-edge' : 'pn-col-resize-handle';
-    decorations.push(Decoration.widget(handle.table + 1 + pos + cell.nodeSize - 1, dom));
+/** The visible viewport rectangle of a table, clipped to scroll containers and sticky top bars. */
+function visibleTableBounds(tableEl: HTMLTableElement): { top: number; bottom: number; left: number; right: number; tableHeight: number } {
+  const r = tableEl.getBoundingClientRect();
+  let { top, bottom, left, right } = r;
+  let scrollEl: HTMLElement | null = null;
+  for (let el = tableEl.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    const clipX = cs.overflowX !== 'visible';
+    const clipY = cs.overflowY !== 'visible';
+    if (clipX || clipY) {
+      const b = el.getBoundingClientRect();
+      if (clipX) {
+        left = Math.max(left, b.left + el.clientLeft);
+        right = Math.min(right, b.left + el.clientLeft + el.clientWidth);
+      }
+      if (clipY) {
+        top = Math.max(top, b.top + el.clientTop);
+        bottom = Math.min(bottom, b.top + el.clientTop + el.clientHeight);
+      }
+    }
+    if (!scrollEl && (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowY === 'overlay')) {
+      scrollEl = el;
+    }
+    if (cs.position === 'fixed') break;
   }
-  return DecorationSet.create(state.doc, decorations);
+  if (scrollEl) {
+    for (const sticky of scrollEl.querySelectorAll<HTMLElement>('.pn-editor-toolbar, .pn-tagrow, .pn-notice-row')) {
+      const cs = getComputedStyle(sticky);
+      if (cs.position !== 'sticky' || cs.top === 'auto') continue;
+      const sr = sticky.getBoundingClientRect();
+      if (sr.height > 0 && sr.bottom > top && sr.bottom < bottom) top = sr.bottom;
+    }
+  }
+  return { top, bottom, left, right, tableHeight: r.height };
+}
+
+/** Position the single fixed hover/drag accent line over a table border. */
+function placeHandleLine(el: HTMLElement, x: number, edge: boolean, rtl: boolean, tableEl: HTMLTableElement): void {
+  const bounds = visibleTableBounds(tableEl);
+  if ((bounds.tableHeight > 0 && bounds.bottom <= bounds.top) || x < bounds.left - 2 || x > bounds.right + 2) {
+    el.style.display = 'none';
+    return;
+  }
+  const left = edge ? (rtl ? x : x - 3) : x - 1.5;
+  el.style.display = '';
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(bounds.top)}px`;
+  el.style.height = `${Math.max(0, Math.round(bounds.bottom - bounds.top))}px`;
+  el.classList.toggle('is-edge', edge);
 }
 
 /** What a drag shows: the column percentages and the table's own width (100 is the note's width). */
@@ -309,32 +341,32 @@ function dragHint(): HTMLElement {
 }
 
 /**
- * Drag a border. Each move reads the keys again, so they can be pressed or
- * let go mid-drag:
- * - plain, on a border between columns: the pair trades width (dragWidths);
- * - plain, on the table's outer end edge: the whole table gets narrower or
- *   wider and its columns keep their shares (dragTableWidth);
- * - Shift: only the column before the border changes, and the table edge
- *   moves with it (dragColumn);
- * - Alt (Option on a Mac): whole-percent steps in place of the grid.
- * A table width under 100 is stored as the marker line under the table.
+ * Drag a border; each move re-reads the keys. Plain on a border: the pair trades
+ * width (dragWidths). Plain on the end edge: the table resizes, columns keep
+ * their shares (dragTableWidth). Shift: only the column before the border
+ * changes (dragColumn). Alt: whole-percent steps.
  */
-function startDrag(view: EditorView, handle: Handle, event: PointerEvent): void {
-  const wrapper = view.nodeDOM(handle.table) as HTMLElement | null;
-  const tableEl = wrapper instanceof HTMLTableElement ? wrapper : wrapper?.querySelector('table');
+function startDrag(
+  view: EditorView,
+  handle: Handle,
+  event: PointerEvent,
+  handleEl: HTMLElement | null,
+  onDone: () => void,
+): (() => void) | null {
+  const tableEl = handle.tableEl;
   const table = view.state.doc.nodeAt(handle.table);
-  if (!tableEl || !table) return;
+  if (!tableEl.isConnected || !table) return null;
   const count = TableMap.get(table).width;
   const edge = handle.border === count - 1;
   // The table's own width is a share of the wrapper, which is as wide as the note.
-  const note = wrapper && wrapper !== tableEl ? wrapper : null;
-  if (edge && !note) return;
+  const note = handle.wrapper;
+  if (edge && !note) return null;
   const cols = Array.from(tableEl.querySelectorAll<HTMLElement>(':scope > colgroup > col'));
   const stored = tableWidths(table);
   const storedTable = tableWidthOf(table);
   const start = stored ?? Array.from({ length: count }, () => 100 / count);
   const startTable = storedTable ?? 100;
-  const rtl = getComputedStyle(tableEl).direction === 'rtl';
+  const rtl = handle.rtl;
   const tablePx = tableEl.getBoundingClientRect().width;
   const notePx = note ? note.getBoundingClientRect().width : tablePx;
   const startX = event.clientX;
@@ -342,33 +374,43 @@ function startDrag(view: EditorView, handle: Handle, event: PointerEvent): void 
   let lastY = event.clientY;
   // A press with no move is not a drag: committing it would snap an untouched table to the grid.
   let moved = false;
+  let finished = false;
   let current: DragLayout = { widths: start, tableWidth: startTable, kind: edge ? 'edge' : 'pair', fine: false };
 
-  // The symmetry guide: a dashed line where this border would mirror its
-  // partner across the middle of the table, solid (with the partner border
-  // lit) while the border sits on it. Drawn in the wrapper, outside the
-  // content the editor owns, and gone when the drag ends. Only a pair drag
-  // has one: the others move the table edge, and the guide with it.
+  // The symmetry guide: dashed where this border would mirror its partner across
+  // the table's middle, solid while it sits there. Drawn on document.body because
+  // appending into .tableWrapper restyled every cell on WebKitGTK. Only a pair
+  // drag has one.
   const target = edge ? null : mirrorEdge(start, handle.border);
   const partner = count - 2 - handle.border;
   const partnerEdge = start.slice(0, partner + 1).reduce((a, w) => a + w, 0);
   const guides: HTMLElement[] = [];
   const guideAt = (percent: number, className: string): HTMLElement | null => {
     if (!note) return null;
-    const line = document.createElement('div');
-    line.className = className;
-    const wrapRect = note.getBoundingClientRect();
+    const bounds = visibleTableBounds(tableEl);
+    if (bounds.tableHeight > 0 && bounds.bottom <= bounds.top) return null;
     const tableRect = tableEl.getBoundingClientRect();
     const fraction = rtl ? 1 - percent / 100 : percent / 100;
-    line.style.left = `${tableRect.left - wrapRect.left + note.scrollLeft + fraction * tableRect.width}px`;
-    line.style.top = `${tableEl.offsetTop}px`;
-    line.style.height = `${tableEl.offsetHeight}px`;
-    note.appendChild(line);
+    const x = tableRect.left + fraction * tableRect.width;
+    if (x < bounds.left - 2 || x > bounds.right + 2) return null;
+    const line = document.createElement('div');
+    line.className = className;
+    line.style.left = `${Math.round(x)}px`;
+    line.style.top = `${Math.round(bounds.top)}px`;
+    line.style.height = `${Math.max(0, Math.round(bounds.bottom - bounds.top))}px`;
+    document.body.appendChild(line);
     guides.push(line);
     return line;
   };
-  const guide = target === null ? null : guideAt(target, 'pn-col-guide');
-  const partnerLine = target === null || partner === handle.border ? null : guideAt(partnerEdge, 'pn-col-guide pn-col-guide-partner');
+  if (target !== null) {
+    guideAt(target, 'pn-col-guide');
+    if (partner !== handle.border) guideAt(partnerEdge, 'pn-col-guide pn-col-guide-partner');
+  }
+  // A fixed backdrop holds the col-resize cursor and blocks text selection; a
+  // cursor class on <html> would restyle every table cell on WebKitGTK.
+  const backdrop = document.createElement('div');
+  backdrop.className = 'pn-col-resize-backdrop';
+  document.body.appendChild(backdrop);
   const hint = dragHint();
 
   const show = (layout: { widths: readonly number[] | null; tableWidth: number }) => {
@@ -398,6 +440,13 @@ function startDrag(view: EditorView, handle: Handle, event: PointerEvent): void 
       line.style.display = current.kind === 'pair' ? '' : 'none';
       line.classList.toggle('is-matched', matched);
     }
+    if (handleEl) {
+      const tr = tableEl.getBoundingClientRect();
+      const dragX = edge
+        ? (rtl ? tr.left : tr.right)
+        : tr.left + (rtl ? 1 - edgeAt / 100 : edgeAt / 100) * tr.width;
+      placeHandleLine(handleEl, dragX, edge, rtl, tableEl);
+    }
     placeHint();
   };
   const move = (ev: PointerEvent) => {
@@ -407,24 +456,34 @@ function startDrag(view: EditorView, handle: Handle, event: PointerEvent): void 
     update(ev);
   };
   const finish = (commit: boolean) => {
+    if (finished) return;
+    finished = true;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keyup', onKey, true);
-    document.documentElement.classList.remove('pn-col-resizing');
+    backdrop.remove();
     for (const line of guides) line.remove();
     hint.remove();
+    onDone();
     let widths = stored;
     let width = storedTable;
     if (commit && current.kind === 'pair') widths = commitWidths(current.widths, current.fine);
     if (commit && current.kind === 'column') widths = effectiveWidths(current.widths);
     if (commit && current.kind !== 'pair') width = current.tableWidth < 100 ? current.tableWidth : null;
-    const tr = view.state.tr.setMeta(resizeKey, { handle: null, dragging: false });
     const widthsChanged = JSON.stringify(widths) !== JSON.stringify(stored);
+    if (!widthsChanged && width === storedTable) {
+      show({ widths: stored, tableWidth: startTable });
+      return;
+    }
+    if (view.isDestroyed) return;
+    const tr = view.state.tr;
     if (widthsChanged) setTableWidths(tr, handle.table, widths);
-    if (width !== storedTable) tr.setNodeMarkup(handle.table, null, { ...tr.doc.nodeAt(handle.table)!.attrs, tableWidth: width });
-    if (!widthsChanged && width === storedTable) show({ widths: stored, tableWidth: startTable });
+    if (width !== storedTable) {
+      const node = tr.doc.nodeAt(handle.table);
+      if (node) tr.setNodeMarkup(handle.table, null, { ...node.attrs, tableWidth: width });
+    }
     view.dispatch(tr);
   };
   const onUp = () => finish(moved);
@@ -442,63 +501,103 @@ function startDrag(view: EditorView, handle: Handle, event: PointerEvent): void 
     update(ev);
   };
 
-  document.documentElement.classList.add('pn-col-resizing');
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onCancel);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('keyup', onKey, true);
   placeHint();
-  view.dispatch(view.state.tr.setMeta(resizeKey, { handle, dragging: true }));
+  return () => finish(false);
 }
 
 /**
- * Drag a column border or the table's end edge (startDrag says what each key
- * does). Mouse and pen only; touch has no hover
- * to find a border with, and a finger drag in the editor scrolls. The drag
- * shows on the cols directly and writes one transaction on release, so it
- * is one undo step and one save.
+ * Drag a column border or the table's end edge (startDrag has the keys). Mouse
+ * and pen only: a finger drag in the editor scrolls. Hover puts one accent line
+ * on document.body and the cursor on the hovered cell alone, never per-cell
+ * decorations or a `.ProseMirror` class (they restyled every cell on WebKitGTK).
  */
-export function columnResizePlugin(): Plugin<ResizeState> {
-  return new Plugin<ResizeState>({
+export function columnResizePlugin(): Plugin {
+  let active: Handle | null = null;
+  let cursorCell: HTMLElement | null = null;
+  let handleEl: HTMLElement | null = null;
+  let abortDrag: (() => void) | null = null;
+
+  const setCursorCell = (cell: HTMLElement | null) => {
+    if (cursorCell === cell) return;
+    cursorCell?.classList.remove('pn-col-resize-cell');
+    cell?.classList.add('pn-col-resize-cell');
+    cursorCell = cell;
+  };
+
+  const clearHover = () => {
+    active = null;
+    setCursorCell(null);
+    if (handleEl) handleEl.style.display = 'none';
+  };
+
+  const showHover = (next: Handle | null) => {
+    if (!next) {
+      if (active || cursorCell) clearHover();
+      return;
+    }
+    const sameBorder = active?.table === next.table && active?.border === next.border && Math.abs(active.x - next.x) < 1;
+    active = next;
+    setCursorCell(next.cell);
+    if (!sameBorder && handleEl) {
+      placeHandleLine(handleEl, next.x, next.edge, next.rtl, next.tableEl);
+    }
+  };
+
+  return new Plugin({
     key: resizeKey,
-    state: {
-      init: () => ({ handle: null, dragging: false }),
-      apply(tr, prev) {
-        const meta = tr.getMeta(resizeKey) as Partial<ResizeState> | undefined;
-        if (meta) return { ...prev, ...meta };
-        if (tr.docChanged && prev.handle && !prev.dragging) return { handle: null, dragging: false };
-        return prev;
-      },
+    view() {
+      const el = document.createElement('div');
+      el.className = 'pn-col-resize-handle';
+      el.setAttribute('aria-hidden', 'true');
+      el.style.display = 'none';
+      document.body.appendChild(el);
+      handleEl = el;
+      const onScroll = () => {
+        if (!abortDrag && active) clearHover();
+      };
+      window.addEventListener('scroll', onScroll, true);
+      return {
+        update(_view, prevState) {
+          if (!abortDrag && active && _view.state.doc !== prevState.doc) clearHover();
+        },
+        destroy() {
+          window.removeEventListener('scroll', onScroll, true);
+          abortDrag?.();
+          clearHover();
+          el.remove();
+          if (handleEl === el) handleEl = null;
+        },
+      };
     },
     props: {
-      attributes(state): Record<string, string> {
-        return resizeKey.getState(state)?.handle ? { class: 'pn-col-resize-cursor' } : {};
-      },
-      decorations(state) {
-        const handle = resizeKey.getState(state)?.handle;
-        return handle ? handleDecorations(state, handle) : null;
-      },
       handleDOMEvents: {
         pointermove(view, event) {
-          if (!view.editable || event.pointerType === 'touch' || resizeKey.getState(view.state)?.dragging) return false;
-          setHandle(view, borderAt(view, event));
+          if (!view.editable || event.pointerType === 'touch' || abortDrag) return false;
+          showHover(borderAt(view, event));
           return false;
         },
-        pointerleave(view) {
-          if (!resizeKey.getState(view.state)?.dragging) setHandle(view, null);
+        pointerleave() {
+          if (!abortDrag) clearHover();
           return false;
         },
         pointerdown(view, event) {
-          const state = resizeKey.getState(view.state);
-          if (!view.editable || event.pointerType === 'touch' || event.button !== 0 || !state?.handle || state.dragging) return false;
+          if (!view.editable || event.pointerType === 'touch' || event.button !== 0 || !active || abortDrag) return false;
           event.preventDefault();
-          startDrag(view, state.handle, event);
+          const current = active;
+          setCursorCell(null);
+          abortDrag = startDrag(view, current, event, handleEl, () => {
+            abortDrag = null;
+            clearHover();
+          });
           return true;
         },
-        mousedown(view, event) {
-          const state = resizeKey.getState(view.state);
-          if (!state?.handle && !state?.dragging) return false;
+        mousedown(_view, event) {
+          if (!active && !abortDrag) return false;
           event.preventDefault();
           return true;
         },

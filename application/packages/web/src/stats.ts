@@ -23,13 +23,10 @@ export type Stats = {
 };
 
 /**
- * The LOCAL calendar day a stamp falls on.
- *
- * `iso.slice(0, 10)` is the UTC day, and the grids that render this
- * heatmap walk local days - so east of Greenwich a note written after
- * local midnight-minus-the-offset landed in tomorrow's cell, and the mood
- * overlay (keyed by `trackers.journalDate`, a local date) sat one column
- * away from the writing squares it is drawn on top of.
+ * The LOCAL calendar day a stamp falls on. `iso.slice(0, 10)` is the UTC day,
+ * but the heatmap grids walk local days: east of Greenwich a late note would
+ * land in tomorrow's cell, away from the mood overlay (keyed by the local
+ * `trackers.journalDate`).
  */
 function dayKey(iso: string): string {
   return toLocalIso(new Date(iso));
@@ -38,11 +35,9 @@ function dayKey(iso: string): string {
 const DAY_MS = 86_400_000;
 
 /**
- * Word count per note, kept while the body is the same string. The footer
- * recounts on every list change, and a refresh hands over new row objects
- * whose bodies are the same strings, so a large vault would otherwise run
- * the markdown strip over every body each time. The memo holds note text,
- * so it is dropped with the local key, like the unseal memo.
+ * Word count per note, kept while the body is the same string: the footer
+ * recounts on every list change and a refresh hands over new row objects with
+ * the same bodies. It holds note text, so it is dropped with the local key.
  */
 const wordMemo = new Map<string, { body: string; words: number }>();
 onLocalDataKeyCleared(() => wordMemo.clear());
@@ -59,7 +54,7 @@ const isAlive = (n: LocalNote) => n.deleted === 0 && n.trashed === 0 && n.type !
 
 /** The list footer's counts over the rows a view lists. Trash lists trashed
  *  notes, so only a hard-deleted tombstone is skipped here. A row behind a
- *  shut gate (`gated`) is counted, its words are not (RFS #215). */
+ *  shut gate (`gated`) is counted, its words are not. */
 export function footerCounts(notes: LocalNote[], gated?: (n: LocalNote) => boolean): { totalNotes: number; totalWords: number } {
   let totalNotes = 0;
   let totalWords = 0;
@@ -72,7 +67,7 @@ export function footerCounts(notes: LocalNote[], gated?: (n: LocalNote) => boole
 }
 
 /** `gated`: a note behind a shut gate counts as a note and a day, its words,
- *  characters and length do not (RFS #215). */
+ *  characters and length do not. */
 export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boolean): Stats {
   // Exclude both hard-deleted tombstones and trashed notes from writing stats.
   const alive = notes.filter(isAlive);
@@ -80,11 +75,9 @@ export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boole
   let totalWords = 0;
   let totalChars = 0;
   let longestNote: LocalNote | null = null;
-  // Track the longest note's word count instead of re-deriving it with a second
-  // countWords(longestNote.body) every iteration. That redundant call doubled the
-  // per-note work, and countWords runs the full stripMarkdown regex pass over the
-  // raw body - costly when a note holds a big HTML table. This runs on every list
-  // change (footer stats chip), so halving it keeps editing snappy. Perf fix #150.
+  // Track the longest note's word count: countWords runs the full stripMarkdown
+  // regex pass, costly on a big HTML table, and this runs on every list change
+  // (footer stats chip).
   let longestWords = -1;
   const heatmap: Record<string, number> = {};
   const tagSet = new Set<string>();

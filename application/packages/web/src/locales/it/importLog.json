@@ -19,6 +19,8 @@
     "tags_other": "Mantenuti i tag su {{count}} note.",
     "droppedAlign": "Rimosso l'allineamento dai blocchi che l'editor non può allineare, mantenendo il testo.",
     "lostPasskeys_other": "Escluse {{count}} passkey salvate con gli accessi. Tienile nella tua vecchia app, oppure aggiungi nuove passkey su quei siti.",
+    "passkeysOverLimit_other": "Escluse {{count}} passkey oltre le 10.000 che un'importazione controlla. Importa le restanti da un secondo file.",
+    "passkeysOverLimit_one": "Esclusa {{count}} passkey oltre le 10.000 che un'importazione controlla. Importa le restanti da un secondo file.",
     "lostPasskeys_one": "Esclusa {{count}} passkey salvata con un accesso. Tienila nella tua vecchia app, oppure aggiungi una nuova passkey su quel sito.",
     "foldersFromNotebooks_other": "Ricostruite {{count}} cartelle dai tuoi taccuini ({{filed}}).",
     "parsingJson": "Analisi del JSON…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "Ricostruito {{count}} taccuino o documento padre come cartella.",
     "damagedDocs_one": "Saltato {{count}} documento che non è stato possibile leggere.",
     "encryptedDocs_one": "Saltato {{count}} documento cifrato. Sblocca il suo taccuino in SiYuan ed esportalo come .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Questo file non è un file Credential Exchange. Nel tuo gestore di password, esporta un file .json nel formato Credential Exchange (CXF).",
+    "tooLarge": "Questo file supera i 16 MB, il massimo che un'importazione Credential Exchange legge.",
+    "truncatedItems_other": "Esclusi {{count}} elementi oltre i 10.000 che un'importazione accetta.",
+    "truncatedCollections_other": "{{count}} raccolte sono annidate a più di 32 livelli di profondità e non sono diventate cartelle.",
+    "skippedDuplicatePasskeys_other": "Escluse {{count}} passkey presenti due volte nel file. Le loro prime copie sono state importate.",
+    "skippedUncertifiedApps_other": "Esclusi {{count}} collegamenti ad app Android che non indicano alcun certificato di firma, quindi le app non si possono distinguere da loro copie.",
+    "skippedSshKeys_other": "Escluse {{count}} chiavi SSH le cui chiavi private non sono in un formato che questa app legge.",
+    "unknownTypes_other": "Saltate {{count}} voci di un tipo che questa app non conosce.",
+    "unknownTypes_one": "Saltata {{count}} voce di un tipo che questa app non conosce.",
+    "skippedSshKeys_one": "Esclusa {{count}} chiave SSH la cui chiave privata non è in un formato che questa app legge.",
+    "skippedUncertifiedApps_one": "Escluso {{count}} collegamento ad app Android che non indica alcun certificato di firma, quindi l'app non si può distinguere da una sua copia.",
+    "skippedDuplicatePasskeys_one": "Esclusa {{count}} passkey presente due volte nel file. La sua prima copia è stata importata.",
+    "truncatedCollections_one": "{{count}} raccolta è annidata a più di 32 livelli di profondità e non è diventata una cartella.",
+    "truncatedItems_one": "Escluso {{count}} elemento oltre i 10.000 che un'importazione accetta."
   },
   "bitwarden": {
     "convertingItems": "Conversione degli elementi…",

@@ -1,17 +1,8 @@
 /**
- * Device-local cache of blob (image and attachment) UUIDs referenced by stored
- * Note History snapshots (`note_versions.in_storage = true`, own-storage.md
- * 8.14).
- *
- * Storing the extracted UUID list per `(versionId, nonce)` in `db.kv` lets
- * `reconcileOrphanBlobs` check every stored history snapshot in zero storage
- * downloads on a warm cache, while automatically invalidating whenever a row's
- * nonce changes (e.g. after a phrase change).
- *
- * Statically imported behind `import.meta.env.DEV` (matching waitingVersions.ts
- * so multi-device simulator tests stay isolated to each device's Dexie database
- * and release builds tree-shake this module completely). Zero top-level side
- * effects.
+ * Device-local cache of blob UUIDs referenced by stored Note History snapshots
+ * (`note_versions.in_storage = true`, own-storage.md 8.14), keyed per
+ * `(versionId, nonce)` in `db.kv` so `reconcileOrphanBlobs` needs no downloads on
+ * a warm cache; a changed nonce (e.g. after a phrase change) invalidates the row.
  */
 import { db } from './db';
 import { extractImageIds } from './imageProcessing';

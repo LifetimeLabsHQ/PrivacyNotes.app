@@ -14,24 +14,9 @@ export const SLOT_PILL_HEIGHT = 36;
 export const SLOT_BADGE = 'rounded-full bg-pn/10 px-1.5 text-meta leading-4 tabular-nums text-pn-muted';
 
 /**
- * A control in the editor's top-right slot, the strip that floats over the
- * note body under the toolbar: find, the text switch, invisible characters,
- * and the outline.
- *
- * The shape is the collapsed outline pill's, which was the slot's first and
- * only inhabitant and set its rules. Two of those rules matter and neither
- * is obvious:
- *
- * It carries a border, a surface and a shadow where the header rows carry
- * none, because this one sits over the note's own text and has to stay
- * legible against whatever is under it.
- *
- * It names itself with a label that slides out on hover, not with a
- * `HoverLabel` tip. A tip here would hang over the note text a reader has
- * not reached for, and the slot's own zero-height sticky wrapper is a poor
- * host for one. The label is inside the pill, so it pushes rather than
- * covers.
- * Spec: docs/internal/design/ui-patterns.md (section 80)
+ * A control in the editor's top-right slot, over the note text: a border,
+ * surface and shadow keep it legible there, and a label slides out on hover in
+ * place of a `HoverLabel` tip, which would hang over text not yet reached for.
  */
 export function EditorSlotPill({
   label,
@@ -46,11 +31,10 @@ export function EditorSlotPill({
   keys?: string;
   onClick: () => void;
   /**
-   * Toggled on, for a control whose glyph cannot say so itself. The
-   * invisible-characters pill is the case: one glyph, two states. A control
-   * that CHANGES glyph with its state - the rich/markdown switch - leaves
-   * this alone, or it reads as a different kind of button beside its
-   * neighbours rather than as the same button in another state.
+   * Toggled on, for a control whose glyph cannot say so itself (the
+   * invisible-characters pill). A control that changes glyph with its state,
+   * the rich/markdown switch, leaves this alone, or it reads as a different
+   * kind of button rather than the same button in another state.
    */
   active?: boolean;
   tabIndex?: number;
@@ -112,14 +96,10 @@ const TOUCH_DRAG_PX = 10;
 const TOUCH_DISMISS_GUARD_MS = 500;
 
 /**
- * After a touch press outside an editor corner panel closes it (#1090),
- * swallow the rest of that same gesture so it cannot focus the note body,
- * pop up the soft keyboard, open a link (`mouseup` in ProseMirror, `click`
- * on anchors/note-links), or activate a button behind the panel.
- *
- * Cleans itself up on the swallowed `click`, on the next `pointerdown`
- * (so a scroll-dismiss or a fast follow-up tap is never eaten), or after
- * `TOUCH_DISMISS_GUARD_MS`.
+ * After a touch outside an editor corner panel closes it, swallow the rest of
+ * that gesture so it cannot focus the body, raise the keyboard, open a link or
+ * press a button behind the panel. Cleans up on the swallowed `click`, the next
+ * `pointerdown` (no follow-up tap is eaten) or after `TOUCH_DISMISS_GUARD_MS`.
  */
 function swallowTrailingTouchTap(pointerId: number, startX: number, startY: number): void {
   let moved = false;
@@ -185,12 +165,9 @@ function swallowTrailingTouchTap(pointerId: number, startX: number, startY: numb
 }
 
 /**
- * An open panel in the editor's corner slot: the outline and the
- * Connections list. It stands where its pill was, under the same rules -
- * an opaque surface over the note text - and the two share one frame so the
- * corner never shows two looks. An open panel always goes last in the row,
- * into the corner, so the closed pills stay together to its left.
- * Spec: docs/internal/design/ui-patterns.md (section 80)
+ * An open panel in the editor's corner slot (outline, Connections): opaque over
+ * the note text, one shared frame so the corner never shows two looks, and last
+ * in the row so the closed pills stay together to its left.
  */
 export function EditorSlotPanel({
   panelRef,
@@ -229,7 +206,7 @@ export function EditorSlotPanel({
 
   useEscapeToClose(onClose, isPhone);
 
-  // Touch-only outside-tap dismissal (#1090): desktop keeps the panel open
+  // Touch-only outside-tap dismissal: desktop keeps the panel open
   // while reading or editing, whereas on touch tapping outside closes it
   // without activating a link, button, or focusing the editor underneath.
   // Skipped when rendered in PhoneSheet (its backdrop owns outside taps).

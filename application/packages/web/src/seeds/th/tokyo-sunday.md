@@ -3,7 +3,7 @@ id: 7f23
 title: "วันอาทิตย์: ไม่ได้จองอะไรไว้"
 ---
 
-![สี่แยกชิบูยะยามค่ำคืน ใต้จอยักษ์](/onboarding/shibuya.webp)
+![สี่แยกชิบูยะยามค่ำคืน ใต้จอยักษ์](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*วันนี้ไม่มีแผน ดีที่สุดในสามวัน*</span>
 

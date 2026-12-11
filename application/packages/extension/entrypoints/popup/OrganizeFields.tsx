@@ -141,6 +141,7 @@ export function OrganizeFields({
   };
 
   const commitNewFolder = (rawName: string, parentId: string | null) => {
+    // eslint-disable-next-line no-control-regex -- strip ASCII control characters from folder name
     const clean = rawName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, INBOX_TABS_LIMITS.folderName);
     if (!clean || !onNewFolderChange) return;
     // If an exact sibling already exists under the chosen parent, pick it instead of creating a duplicate.

@@ -48,6 +48,9 @@
     "biweekly": "双周, 每两周",
     "quarterly": "每季, 每季度, 每三个月",
     "halfPast": "half past",
+    "priorityHigh": "高优先级, 优先级高",
+    "priorityMedium": "中优先级, 中等优先级, 优先级中",
+    "priorityLow": "低优先级, 优先级低",
     "numbers": "one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve",
     "a": "一个"
   }

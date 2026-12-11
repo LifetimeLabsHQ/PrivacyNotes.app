@@ -1,15 +1,8 @@
 /**
- * Places & tracks importers: GPX, Strava, Google Maps, Organic Maps, and
- * KML / GeoJSON.
- *
- * Each importer reads its source format through the security-hardened parsers
- * in `geoParse.ts` and `zipEntry.ts`, normalizes tracks into notes carrying an
- * inline ` ```map ` route block plus `trackers.location`, and turns saved-place
- * lists into folder-organized pinned notes ready for the Places map.
- *
- * All five exported parsers wrap `withBareLinks` so URLs inside imported
- * descriptions become clickable links. Every user-facing status, warning,
- * transform and error goes through `importLog:places.*`.
+ * Places & tracks importers: GPX, Strava, Google Maps, Organic Maps, and KML / GeoJSON.
+ * Sources go through the hardened parsers in `geoParse.ts` and `zipEntry.ts`. Tracks
+ * become notes with an inline ` ```map ` route block plus `trackers.location`; saved
+ * places become folder-organized pinned notes. Every parser wraps `withBareLinks`.
  */
 import i18n from '../i18n';
 import {

@@ -1,9 +1,7 @@
 /**
  * Open and write the entries of the synced field `extensionKeys` (see
- * extensionKeys.ts): P per key tag and each extension's browser half, wrapped
- * under an HKDF branch of the content key. Loaded only by the extension's
- * pairing and sync code, never at boot.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.1)
+ * extensionKeys.ts), wrapped under an HKDF branch of the content key. Loaded
+ * only by the extension's pairing and sync code, never at boot.
  */
 import { base64ToBytes, bytesToBase64, bytesToHex, decryptBytesAad, encryptBytesAad, hexToBytes } from '@notes/shared';
 import { deriveLoginsWrapKey } from '@notes/shared/extension';
@@ -68,7 +66,6 @@ export function withBrowserHalf(keys: ExtensionKeys, contentKey: Uint8Array, tok
 }
 
 // ── The senders of signed inbox rows ────────────────────────────────
-// Spec: docs/internal/plans/inbox-signed-hybrid.md (section 5.2)
 
 export interface InboxSenderEntry {
   client: 'browser' | 'cli';

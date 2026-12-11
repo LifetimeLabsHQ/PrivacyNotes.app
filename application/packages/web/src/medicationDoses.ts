@@ -13,7 +13,6 @@ import {
  * The doses of a medication: which ones a day asks about, how a day's log
  * names them, what a day reads as, and the supply left. Pure: the Meds pill,
  * Settings, the statistics and the reminder plan all read these.
- * Spec: docs/internal/mood-wellness-tracker.md section 6.7
  */
 
 /** The first dose of every medication. It logs under the bare template id,
@@ -326,12 +325,10 @@ function lastRefill(med: MedicationTemplate) {
 }
 
 /**
- * What is left: the newest refill's count minus each taken dose after it (a
- * later day, or the refill's own day at or after its time; a dose of that day
- * with no time is taken to be before the refill). The amount is the one the
- * schedule of that day gave the dose. Null without a refill. Computed, never
- * stored: a counter on the template would change with every dose, and the
- * whole-template merge would keep one device's count.
+ * What is left: the newest refill's count minus each taken dose after it (the
+ * refill's own day counts from its time; an untimed dose that day is taken to
+ * be before it). Computed, never stored: a template counter would change with
+ * every dose, and the whole-template merge would keep one device's count.
  */
 export function supplyLeft(med: MedicationTemplate, days: ReadonlyArray<{ date: string; logs: readonly MedicationLogEntry[] | undefined }>): number | null {
   const refill = lastRefill(med);

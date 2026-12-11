@@ -42,6 +42,10 @@
 "configTitle" = "การกรอกอัตโนมัติของ PrivacyNotes";
 "configBody" = "จัดการกรอกอัตโนมัติบนโทรศัพท์ ไบโอเมตริก และคำแนะนำบนแป้นพิมพ์ใน PrivacyNotes > การตั้งค่า > กรอกอัตโนมัติบนโทรศัพท์";
 "biometricPromptReason" = "ปลดล็อก PrivacyNotes เพื่อกรอกข้อมูลรับรองของคุณ";
+"cxpExportAccountSub" = "ล็อกอินและพาสคีย์ที่บันทึกไว้";
+"cxpExportTitle" = "ส่งออกไปยัง {{app}} หรือไม่?";
+"cxpExportBody" = "ปลดล็อก PrivacyNotes เพื่อส่งล็อกอินและพาสคีย์ที่บันทึกไว้ของคุณไปยัง {{app}} ({{packageName}})";
+"cxpExportAction" = "ปลดล็อกและส่งออก";
 "wrongPinRemaining_one" = "PIN ไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง";
 "wrongPasscodeRemaining_one" = "รหัสล็อกไม่ถูกต้อง - เหลืออีก {{count}} ครั้ง";
 "title" = "PrivacyNotes";

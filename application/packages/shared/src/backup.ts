@@ -1,22 +1,7 @@
 /**
- * The .pnbackup on-disk format, extracted from the web client so it can be
- * exercised headlessly.
- *
- * Binary layout: [24-byte nonce][xchacha20poly1305 ciphertext]. The plaintext
- * is JSON: { version: 3, exportedAt, notes: [...], folders?: [...], itemStyles?: {...}, customThemes?: {...}, factors?: [...] }, the same
- * payload structure the plaintext JSON backup uses. This module is
- * deliberately pure (no DOM, no i18n, no download glue) so
- * tools/backup-kat.mjs can test the REAL encode/decode path in CI instead of
- * a re-implementation of it; the browser-facing wrapping (file download,
- * translated error messages) stays in packages/web/src/export.ts.
- *
- * If you change anything here, the golden-file test in tools/backup-kat.mjs
- * is the contract: a .pnbackup written in the past must keep decrypting, or
- * users lose their last line of defence. Read that file before editing this
- * one. A changed golden expectation is never a test to update; it is a
- * broken promise to every existing backup on someone's disk.
- *
- * Spec: docs/internal/dependency-migration.md (section 3, what verifies what)
+ * The .pnbackup format, [24-byte nonce][xchacha20poly1305 ciphertext] over the plain backup's JSON, kept pure
+ * (no DOM, no i18n) so tools/backup-kat.mjs tests the real path. Its golden files are the contract: a past
+ * .pnbackup must keep decrypting, so a changed golden expectation is a broken backup, never a test to update.
  */
 
 import { encryptBlob, decryptBlob } from './blob.js';
@@ -41,10 +26,8 @@ export interface BackupNote {
   createdAt: string;
   updatedAt: string;
   starred?: number;
-  /** Written SPARSELY - present only when 1. Untrashed notes encode
-   *  byte-identically to pre-field backups, which keeps the pinned
-   *  backup KATs green, and a restore resurrecting the trash as live
-   *  rows is the bug this field exists to close. */
+  /** Written only when 1, so an untrashed note keeps the bytes the backup KATs pin.
+   *  Without it a restore brings trashed notes back as live rows. */
   trashed?: number;
   type?: NoteType;
   locked?: number;
@@ -87,13 +70,8 @@ export interface BackupPayload {
 }
 
 /**
- * Assemble the version-3 backup payload from note rows.
- *
- * Field mapping notes, preserved from the original export code: `type`
- * defaults to 'note' for rows predating note types, `folderId` and `trackers`
- * are omitted rather than written empty, and `folders`, `itemStyles`,
- * `customThemes`, `factors` and `customHabits` are omitted entirely when there are none, so old and new payloads stay
- * byte-compatible.
+ * Assemble the version-3 backup payload. `type` defaults to 'note'; `folderId`, `trackers` and every empty
+ * optional section are left out rather than written empty, so old and new payloads stay byte-compatible.
  * `exportedAt` is injectable so tests can build deterministic payloads.
  */
 export function buildBackupPayload(
@@ -138,13 +116,9 @@ export function buildBackupPayload(
 }
 
 /**
- * The .pnbackupz format: a full-backup ZIP's bytes sealed as one blob
- * under the same sync encryption key - [24-byte nonce][ciphertext],
- * the layout every sealed byte in this codebase uses. The zip inside is
- * byte-identical to the plain full backup, so a restore decrypts and
- * hands the bytes to the normal zip importer. Deliberately NOT a change
- * to .pnbackup: that format is pinned by the backup KATs and must keep
- * opening with the phrase alone, forever.
+ * The .pnbackupz format: a full-backup ZIP sealed as one blob under the sync key, [24-byte nonce][ciphertext].
+ * The zip inside is the plain full backup, so a restore decrypts and hands it to the zip importer. It is not a
+ * change to .pnbackup, which the backup KATs pin and which must keep opening with the phrase alone.
  */
 export function encodeZipBackup(zipBytes: Uint8Array, key: Uint8Array): Uint8Array {
   return encryptBlob(zipBytes, key);

@@ -30,7 +30,9 @@
     "healthDetail": "Sincronització al dispositiu",
     "healthDescIos": "Importa l'historial de passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna i entrenaments des d'Apple Health directament en aquest telèfon.",
     "healthDescAndroid": "Importa l'historial de passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna i entrenaments des de Health Connect directament en aquest telèfon.",
-    "healthOpenAction": "Configura la importació de salut"
+    "healthOpenAction": "Configura la importació de salut",
+    "transferFromApp": "Transfereix des d'una altra app",
+    "importCxfFile": "Importa un fitxer .json"
   },
   "folderImport": {
     "tagLabel": "Etiqueta també les notes per carpeta",
@@ -136,6 +138,8 @@
     "browserBookmarks": "El fitxer d’adreces d’interès (.html) que surt de \"Export bookmarks\" al teu navegador, o el .zip que escriu Safari. Chrome, Firefox, Safari, Edge, Opera, Brave i Vivaldi contenen tots el mateix fitxer. Les carpetes i les dates hi vénen.",
     "vcard": "El fitxer .vcf que exporta la teva agenda: iPhone i Mac mitjançant iCloud o Contactes, Android, Contactes de Google. Cada targeta s'importa, fotos incloses, i importar el mateix fitxer dues vegades omet les persones que ja tens.",
     "bitwarden": "Exportació sense xifrar de la caixa forta de Bitwarden (Tools > Export vault > .json, o .zip (with attachments)). Inicis de sessió, targetes, identitats, claus SSH, notes segures, codis TOTP, claus d'accés i adjunts venen tots.",
+    "cxf": "Un fitxer Credential Exchange (.json) és l'estàndard de la FIDO Alliance per moure una caixa forta d'un gestor de contrasenyes a un altre. Hi vénen els inicis de sessió, les claus d'accés, les claus 2FA, les targetes, les identitats, les claus SSH i les xarxes Wi-Fi, i les col·leccions es converteixen en carpetes. El fitxer no està xifrat, així que esborra'l quan acabi la importació.",
+    "cxfAndroid": "Mou inicis de sessió, claus d'accés, claus 2FA, targetes, identitats, claus SSH i xarxes Wi-Fi directament des d'un altre gestor de contrasenyes d'aquest telèfon, o importa un fitxer Credential Exchange (.json), l'estàndard de la FIDO Alliance. No es desa res fins que no revisis la previsualització.",
     "browserPasswords": "El fitxer de contrasenyes (.csv) de Chrome, Edge, Brave, Opera, Vivaldi, Firefox o Safari, o el .zip que escriu Safari. Cada fila es converteix en un inici de sessió. Esborra el fitxer quan acabis - conté les teves contrasenyes en text pla.",
     "gpx": "Importa fitxers d'excursions, curses, sortides en bici o punts de pas (.gpx, o diversos en un .zip) de Garmin, Komoot, AllTrails, OsmAnd o apps d'Apple Watch. Cada ruta es converteix en una nota amb un mapa interactiu del recorregut, distància, desnivell i data.",
     "strava": "A Strava, demana el teu arxiu a Settings > My Account > Download or Delete Your Account i deixa anar el .zip aquí, o deixa anar una sola activitat .gpx. Conserva títols, dates, etiquetes d'esport, descripcions i rutes GPX.",
@@ -154,7 +158,8 @@
     "gpx": "Rutes GPX",
     "kmlGeoJson": "KML i GeoJSON",
     "spreadsheets": "Fulls de càlcul",
-    "documents": "Fitxers de document"
+    "documents": "Fitxers de document",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Restaura una còpia de seguretat de PrivacyNotes que hagis exportat abans.",
@@ -337,7 +342,13 @@
     "textBackupTitle": "Tot el text (.json)",
     "textBackupDesc": "Tot el contingut de text i les metadades en JSON pla, per llegir-lo o per a scripts. No inclou imatges, àudio ni fitxers. No està xifrat, així que desa'l en un lloc segur.",
     "vaultExportTitle": "Elements de la Caixa forta (.json)",
-    "vaultExportDesc": "Inicis de sessió, targetes, identitats, claus SSH, xarxes Wi-Fi i personatges en format Bitwarden, que la majoria de gestors de contrasenyes poden importar. No inclou els fitxers adjunts. No està xifrat, així que desa'l en un lloc segur.",
+    "vaultExportDesc": "Inicis de sessió, targetes, identitats, claus SSH, xarxes Wi-Fi i personatges, amb les seves claus d'accés. El format Bitwarden és el que importen la majoria de gestors de contrasenyes. Credential Exchange és l'estàndard de la FIDO Alliance. No inclou els fitxers adjunts. No està xifrat, així que desa'l en un lloc segur.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Transfereix a una altra app",
+    "vaultAndroidTransferHint": "Per moure els teus inicis de sessió i claus d'accés a una altra app d'aquest telèfon, activa aquí l'Emplenament automàtic al telèfon, inicia la importació en aquella app i tria PrivacyNotes. Desbloqueges amb la biometria o amb el PIN o el codi d'accés de l'app abans que s'enviï res.",
+    "cxfDemotedSshKeys_other": "{{count}} claus SSH són al fitxer com a text en camps ocults, no com a claus. Aquest format només admet una clau privada sense frase de pas, en PKCS#8 o com a clau OpenSSH Ed25519.",
+    "cxfDemotedSshKeys_one": "{{count}} clau SSH és al fitxer com a text en un camp ocult, no com a clau. Aquest format només admet una clau privada sense frase de pas, en PKCS#8 o com a clau OpenSSH Ed25519.",
     "placesExportTitle": "Llocs i rutes (.geojson)",
     "placesExportDesc": "Totes les notes amb ubicació i rutes GPS en format GeoJSON estàndard, a punt per a QGIS, uMap o qualsevol visor de mapes. Els elements protegits amb PIN i la paperera no s'hi inclouen.",
     "bookmarksOnlyHeading": "Només marcadors",
@@ -401,10 +412,8 @@
     "summaryFailed": "{{count}} amb errors",
     "typesHint": "Imatges, documents, àudio, vídeo, zip. Màxim {{limit}} MB per fitxer.",
     "typesHintSize": "Imatges, documents, àudio, vídeo, zip. Màx. {{limit}} / fitxer.",
-    "proPitch": "Pro augmenta el límit a 50 MB per fitxer.",
     "proPitchSize": "Pro augmenta el límit a {{limit}} per fitxer.",
     "proPitchCta": "Millora",
-    "storagePitch": "Un pla d'emmagatzematge l'augmenta a 100 MB per fitxer.",
     "storagePitchCta": "Afegeix emmagatzematge",
     "pausedTitle": "Pujades en pausa",
     "minimize": "Minimitza les pujades",
@@ -535,5 +544,12 @@
     "afterExportAction": "Fes còpies automàticament",
     "toastOverdue_one": "La teva última còpia de seguretat té {{count}} dia",
     "logMissing_one": "No s'ha inclòs {{count}} imatge o fitxer"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "En aquesta versió d'iOS, les claus d'accés es transfereixen sense el seu secret PRF. Els pocs llocs web que el fan servir per desbloquejar dades xifrades et poden demanar que tornis a configurar la clau d'accés. iOS 26.4 o posterior el transfereix.",
+    "signInToFinish": "Una altra app t'ha enviat contrasenyes i claus d'accés. Inicia la sessió per importar-les.",
+    "noExporterAndroid": "Encara cap app d'aquest telèfon ofereix els seus inicis de sessió per transferir-los. Exporta un fitxer Credential Exchange (.json) des d'aquella app i importa el fitxer.",
+    "failed": "La transferència no ha acabat. Torna-ho a provar, o mou els elements amb un fitxer Credential Exchange.",
+    "tooLarge": "Això supera el que pot portar una transferència entre apps. Mou els elements amb un fitxer Credential Exchange (.json)."
   }
 }

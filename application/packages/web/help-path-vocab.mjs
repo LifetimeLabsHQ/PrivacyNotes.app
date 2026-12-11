@@ -4,7 +4,6 @@
  * It lives here, not under tools/, because the public mirror ships
  * packages/web and help-page.ts needs it to build. Both read the same code,
  * so a path is drawn exactly as far as the gate reads it.
- * Spec: docs/contrib/help-center.md (rule 12)
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +19,7 @@ export const NOT_SCANNED = new Set(['helpQuestions', 'quickAdd']);
 // these walks to a tab the reader cannot find. The list is written out
 // because the registry's other keys are also reached through template keys
 // (`accountTabs.${label}`) that a scan of the source cannot tell apart;
-// tests/helpPaths.test.ts holds each entry to the registry and to no
+// A test holds each entry to the registry and to no
 // component.
 export const SEARCH_ONLY_KEYS = new Set(['security:modal.tabPhrase']);
 

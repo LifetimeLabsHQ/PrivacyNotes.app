@@ -1,0 +1,535 @@
+/* ── Grid card mini layout (narrow panel) ─────────────────────────────
+   NoteCard normally shows a boxed type icon plus a single-line (truncated)
+   title. When the LIST PANEL is narrow it switches to a compact form: the
+   type icon moves inline so the title can wrap up to 3 lines instead of
+   truncating, the preview drops to one line, and spacing tightens.
+
+   Gated by the same `pn-list` container as the column count above, NOT by
+   the viewport and NOT by whether the editor is docked. Two earlier hooks
+   (`.pn-notes-grid--docked`, keyed on a note being selected, and a
+   `max-width: 640px` viewport media query) carried byte-identical rules and
+   both asked the wrong question: docked said "mini" on a 1490px panel with
+   roomy 282px tiles, while identical 281px tiles in a 6-column full-width
+   grid stayed full-size. The panel's own width is the only thing that knows
+   whether a tile is actually cramped - a phone (panel = viewport) and a
+   genuinely squeezed docked panel both land under this line on their own. */
+/* Replace the WebView's default gray tap flash with each item's own active tint. */
+.pn-row,
+.pn-card {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pn-card-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* A URL has no break point: it would run past the side, cut mid-letter,
+     instead of wrapping into the clamped lines and their ellipsis. */
+  overflow-wrap: anywhere;
+}
+/* "Longer preview text" (listPrefs.longPreview). The excerpt keeps the note's
+   line breaks, and the clamp decides how many lines show: 4 on a list row, 6 on
+   a tile, 5 on a mini tile (below). */
+.pn-preview-long {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pn-card-preview.pn-preview-long {
+  -webkit-line-clamp: 6;
+}
+/* Estimates for never-rendered items, so the scrollbar does not jump when
+   taller previews scroll into view. */
+.pn-lazy-row:has(.pn-preview-long) {
+  contain-intrinsic-block-size: auto 130px;
+}
+[data-lazy-tiles='on'] .pn-lazy-card:has(.pn-preview-long) {
+  contain-intrinsic-block-size: auto 250px;
+}
+/* The item's icon, before the title of a row and of a tile. The gap comes
+   from the flex line it sits on; the mini tile below places it itself. */
+.pn-card-glyph {
+  vertical-align: -2px;
+}
+/* Per-item actions (bookmarks' pencil/trash pair, the derived rows' open-note /
+   save-bookmark pair) rest invisible and fade in when the pointer - or the
+   keyboard, via :focus-within - reaches the row or the tile. A list of saved
+   links is read far more often than it is edited, and two buttons per item read
+   as clutter on every one of them.
+
+   They keep their place in the layout either way (opacity, not display), so a
+   title truncates at the same word whether or not the pointer is there, and
+   nothing reflows on hover. `pointer-events: none` while invisible keeps a
+   click landing on the row itself, which opens the link.
+
+   Hover-capable pointers ONLY: a phone has no hover, so touch keeps every
+   button visible at all times - a control that needs a hover there is a control
+   that does not exist. The mini grid moves this cluster into the tile's corner
+   (the rule right below); the list rows keep theirs in the flow. */
+/* Row and tile action clusters (BookmarkRowActions, DerivedLinkItem).
+   The primary Open button stays visible at rest on both desktop and touch so
+   launching a bookmark is always one click/tap away without making row clicks
+   open the browser by mistake (#981, #1027). Secondary desktop actions
+   (.pn-action-hover: delete, source note, save-as-bookmark) sit outside the
+   flow to the start of the always-visible button and fade in on hover or
+   :focus-within, so the row title never shifts or reflows. */
+.pn-row-actions,
+.pn-card-actions {
+  position: relative;
+}
+@media (hover: hover) {
+  .pn-action-hover {
+    position: absolute;
+    inset-inline-end: calc(100% + 4px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+  .pn-row:hover .pn-action-hover,
+  .pn-row:focus-within .pn-action-hover,
+  .pn-card:hover .pn-action-hover,
+  .pn-card:focus-within .pn-action-hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Suggested-connection row tools (ConnectionsPanel.tsx): on pointer devices
+   the buttons overlay the trailing edge on hover or keyboard focus instead of
+   toggling display, so the panel width stays steady and never jumps on hover.
+   The row text masks to transparent right before the icons so any section or
+   note tint underneath stays seamless. Touch screens keep the buttons inline. */
+@media (hover: hover) {
+  .pn-conn-row-actions {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 2px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pn-conn-row:hover .pn-conn-row-actions,
+  .pn-conn-row:focus-within .pn-conn-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .pn-conn-row[data-conn-actions="3"]:is(:hover, :focus-within) .pn-conn-row-text {
+    --pn-conn-clear: 92px;
+    --pn-conn-fade: 116px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+  }
+  .pn-conn-row[data-conn-actions="1"]:is(:hover, :focus-within) .pn-conn-row-text {
+    --pn-conn-clear: 28px;
+    --pn-conn-fade: 52px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+  }
+  [dir="rtl"] .pn-conn-row[data-conn-actions]:is(:hover, :focus-within) .pn-conn-row-text {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to left, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+  }
+}
+
+/* On a TILE the cluster also leaves the flow, for the tile's top end corner. As
+   a footer row it cost every tile ~36px of height for two buttons that are
+   usually not wanted, and a mini tile has none to spare; overlapping the title's
+   tail buys that height back. It can do that because it is invisible at rest -
+   the two only share the corner while the pointer is on the tile, and the
+   buttons carry their own opaque background. List ROWS keep the in-flow slot:
+   there the cluster sits at the end of the title line, where nothing needs
+   covering. Selection mode is unaffected - it hides these buttons entirely and
+   puts its checkbox in that corner instead. */
+.pn-notes-grid .pn-card-actions {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 6px;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+}
+
+/* Grid tiles stretch to the tallest tile in their row (grid align-items: stretch),
+   so pin the date/meta row to the bottom of each tile - dates then line up across
+   a row instead of floating just under each tile's (differently sized) content. */
+.pn-notes-grid .pn-card-meta {
+  margin-top: auto;
+}
+
+/* The type mark: in a mixed list, a non-compact item whose icon does not name
+   its type (an icon set on the note, a mood face; a bookmark always, since its
+   icon is a favicon) shows its sidebar glyph as a faint watermark at the item's
+   end. Compact rows stay unmarked so the short date on the title line stays
+   clear. It sits behind the content
+   (`isolation` gives the item its own stack, so -1 stays above the item's own
+   background and below its text) and takes no room, so the date, the buttons
+   and the touch lanes keep their places. The vault stays bare. */
+.pn-row:has(> .pn-watermark),
+.pn-card:has(> .pn-watermark) {
+  isolation: isolate;
+}
+.pn-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  color: rgb(var(--pn-accent));
+  opacity: 0.12;
+}
+/* Upright and whole: the glyphs are drawn at their own angles (a nib, a
+   scribble, a check), so a shared tilt set them leaning different ways, and
+   an icon cut by the edge read as a rendering slip. It sits inside the item's
+   own end padding (16px row, 12px tile, 10px mini tile) and shrinks to fit a
+   short row, never taller than the item less 8px. */
+.pn-watermark > svg {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 12px;
+  height: min(46px, calc(100% - 8px));
+  width: auto;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+}
+.pn-row > .pn-watermark > svg {
+  inset-inline-end: 16px;
+}
+
+/* The tile action buttons stay visible at rest (Open on desktop, Open + ... on
+   touch), so the title always leaves room for the visible in-flow buttons
+   (excluding hover-only .pn-action-hover wrappers). `--pn-act-*` is the
+   cluster's end inset and width, `--pn-pad` the tile's own padding. */
+.pn-notes-grid .pn-card {
+  --pn-act-end: 6px;
+  --pn-act-w: 28px;
+  --pn-pad: 12px;
+}
+.pn-notes-grid .pn-card:has(.pn-card-actions > :not(.pn-action-hover) ~ :not(.pn-action-hover)) {
+  --pn-act-w: 60px;
+}
+.pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+  padding-inline-end: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+}
+.pn-notes-grid .pn-card-actions {
+  inset-inline-end: var(--pn-act-end);
+}
+
+/* Selection mode indents a tile so its checkbox can sit at the START edge, the
+   way the list row's already does (`ps-10` in NoteRow). The end corner holds
+   the action buttons. Unlayered on purpose: Tailwind's `p-3` on the
+   same element is layered, so this wins without an `!important` or a longer
+   selector. */
+.pn-card--select {
+  padding-inline-start: 36px;
+}
+/* When Date + Time are both shown on a narrow list pane, drop the timestamp
+   onto its own line below the title so the title is not crushed to a few chars. */
+@container pn-list (max-width: 310px) {
+  .pn-row-head--long-date {
+    flex-wrap: wrap;
+    row-gap: 0.125rem;
+  }
+  .pn-row-head--long-date > .pn-row-date {
+    flex-basis: 100%;
+    order: 10;
+  }
+  .pn-row-head--long-date > .pn-row-date .pn-tip {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+}
+
+@container pn-list (max-width: 640px) {
+  .pn-notes-grid .pn-card {
+    padding: 10px;
+    gap: 5px;
+  }
+  /* Mini tiles are too small for hover bubbles - an 'above' tip covers the
+     neighboring tile's content. The buttons keep their aria-labels. */
+  .pn-notes-grid .pn-card .pn-tip {
+    display: none;
+  }
+  .pn-notes-grid .pn-card-head {
+    display: block;
+  }
+  .pn-notes-grid .pn-card-glyph {
+    /* Absolutely positioned (not inline) so a long unbreakable title can't shove the
+       glyph onto a line of its own - the title's first line is indented to leave room
+       for it, and wrapped lines flow full-width underneath. Avoid forcing display: block
+       here: position: absolute already blockifies inline SVGs while preserving flex on
+       inline-flex wrappers (favicons, contacts, personas, moods, emojis), so favicons
+       do not pick up a line-box baseline offset. */
+    position: absolute;
+    inset-inline-start: 0;
+    top: 1px;
+    margin: 0;
+  }
+  /* Bookmarks and vault logins draw their favicon in this slot instead of a type
+     icon (CardGlyph), matching the 16px type and look glyphs. The boxed 28px chip
+     stays hidden here: a mini tile has room for the site or for the title, not both. */
+  .pn-notes-grid .pn-card-glyph-fav {
+    top: 1px;
+  }
+  .pn-notes-grid .pn-card-title {
+    /* Clamp the title text to 3 lines. The first-line room for the absolute glyph
+       comes from text-indent on the titletext CHILD below, NOT on this element:
+       WebKit ignores text-indent on the -webkit-box itself (Chromium applies it),
+       which rendered as glyph-over-text on macOS/iOS while Windows looked fine. */
+    position: relative;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+    font-size: var(--fs-body);
+    line-height: 1.3;
+  }
+  .pn-notes-grid .pn-card-titletext {
+    /* Block child so text-indent behaves the same in both engines: first line
+       indented to clear the glyph, lines 2-3 wrap full width under it. Unlike an
+       inline spacer, text-indent adds no break opportunity, so a long unbreakable
+       title still fills line 1 instead of orphaning the glyph on its own line. */
+    display: block;
+    text-indent: 21px;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  /* A compact tile has no glyph, so its title starts at the edge. */
+  .pn-notes-grid .pn-card-title--bare .pn-card-titletext {
+    text-indent: 0;
+  }
+  .pn-notes-grid .pn-card-preview {
+    -webkit-line-clamp: 2;
+  }
+  .pn-notes-grid .pn-card-preview.pn-preview-long {
+    -webkit-line-clamp: 5;
+  }
+  .pn-notes-grid .pn-watermark > svg {
+    inset-inline-end: 10px;
+  }
+  /* The action lane again, at mini scale. A mini title wraps to three lines, so it clears
+     the always-visible buttons with a float as tall as the 28px buttons (`float: inline-end`
+     keeps it right in RTL), not with a padding that narrows every line. */
+  .pn-notes-grid .pn-card {
+    --pn-pad: 10px;
+  }
+  .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+    padding-inline-end: 0;
+  }
+  .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
+    content: '';
+    float: inline-end;
+    width: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+    height: 26px;
+  }
+  /* The selection indent again, at mini scale. It has to repeat here because
+     the 10px padding above outranks `.pn-card--select` on specificity, so this
+     rule matches it and follows it. */
+  .pn-notes-grid .pn-card--select {
+    padding-inline-start: 32px;
+  }
+}
+
+/* Mobile tabs grid (#868): tab tiles keep the shared grid card layout with
+   full-width titles (no cover images and no floating buttons colliding with
+   the title). Pin and Close sit in an in-flow footer bar at the bottom of each
+   tile so 44px touch targets have full room on phones and stay visible at rest
+   even on hover-capable narrow windows. */
+.pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+  padding-inline-end: 0;
+}
+.pn-mobile-tabs .pn-notes-grid .pn-card-actions {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  border-top: 1px solid rgb(var(--pn-divider) / 0.5);
+  margin-top: 4px;
+  margin-inline: -12px;
+  margin-bottom: -12px;
+  padding: 2px 4px;
+}
+.pn-mobile-tabs .pn-notes-grid .pn-card:not(:has(.pn-card-meta)) .pn-card-actions {
+  margin-top: auto;
+}
+@container pn-list (max-width: 640px) {
+  .pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
+    content: none;
+  }
+  .pn-mobile-tabs .pn-notes-grid .pn-card-actions {
+    margin-inline: -10px;
+    margin-bottom: -10px;
+    padding: 0 2px;
+  }
+}
+
+/* ── Folder tree (FolderTreeView, drawn by the sidebar AND the Move dialog) ──
+   An expanded top-level branch gets a faint wash behind the whole branch, so
+   where one branch ends and the next begins is readable at a glance. The guide
+   line alone never said that: it marks depth, not boundaries, and two open
+   branches ran together into one column of folder rows. Top level only -
+   nested washes stack into mud. */
+.pn-ftree-branch {
+  /* Negative margin plus equal padding: the wash grows outward without
+     moving a single row, so a tinted branch still lines up with the
+     untinted ones above and below it. Without the padding the guide line
+     ran 12px from the wash's edge and the bracket's rounded corner landed
+     exactly ON its bottom edge, where two curves an inch apart read as one
+     smudge (reported 2026-08-27). */
+  margin-inline: -6px;
+  padding-inline: 6px;
+  padding-block: 3px 7px;
+  border-radius: 8px;
+  /* Not one alpha for both themes: a light wash on a dark rail lifts at 3%,
+     while 3% black on a near-white rail is invisible at arm's length
+     (compared side by side on 2026-08-27). The dark value is the quieter one
+     because the light text it washes with is the brighter ink. */
+  background: rgb(var(--pn-text) / 0.05);
+}
+:root.dark .pn-ftree-branch {
+  background: rgb(var(--pn-text) / 0.03);
+}
+
+/* The guide line turns a corner at the bottom, so a branch has a visible END
+   as well as a visible left edge. A bare vertical line says "these rows are
+   nested" and stops saying anything at all where the nesting stops, which in a
+   tree with several open branches leaves the reader counting indents to find
+   where one folder's contents finish (reported 2026-08-27).
+
+   Drawn as one pseudo-element rather than borders on the group, so the turn can
+   be a short 10px stub with a rounded corner instead of a full-width rule
+   underlining the last child - a horizontal line the width of a row reads as a
+   separator between rows, which is the opposite of what this says. Logical
+   properties throughout, so it mirrors in Arabic for free. */
+.pn-ftree-group {
+  position: relative;
+}
+.pn-ftree-group::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 10px;
+  border-inline-start: 1px solid rgb(var(--pn-divider));
+  border-bottom: 1px solid rgb(var(--pn-divider));
+  border-end-start-radius: 5px;
+  pointer-events: none;
+}
+
+/* The drag handle follows the row-actions rule exactly: revealed on hover
+   where a pointer can hover, permanently visible on touch, and holding its
+   place either way so a name never reflows under the pointer. Without the
+   touch half there is no way to reorder folders on a phone at all. */
+@media (hover: hover) {
+  .pn-ftree-grip {
+    opacity: 0;
+  }
+  .pn-ftree-row:hover .pn-ftree-grip,
+  .pn-ftree-row:focus-within .pn-ftree-grip {
+    opacity: 1;
+  }
+  /* A folder or tag icon that opens the look picker says so on hover. Mouse
+     only: on touch the icon is part of the row a thumb taps to open. */
+  .pn-look-glyph {
+    border-radius: 4px;
+  }
+  .pn-look-glyph:hover {
+    box-shadow: 0 0 0 3px rgb(var(--pn-accent) / 0.25);
+  }
+}
+
+/* A code block's pre neither wraps nor scrolls: the span inside it
+   (.pn-codeblock-scroll) does both, so the tools in the pre's corner stay put
+   while a long line moves under them. Whether lines wrap is a device setting,
+   default on, painted as `pn-wrap-code` on <html> (codeWrap.ts). overflow:
+   hidden clips the span's scrollbar to the rounded corners. Kept UNLAYERED on
+   purpose: prosemirror-view runtime-injects `.ProseMirror pre { white-space:
+   pre-wrap }` unlayered and after our stylesheet, so an @layer rule can never
+   beat it - same physics as the gapcursor override below. The extra .tiptap
+   class wins the specificity tie regardless of injection order. */
+.tiptap.ProseMirror pre {
+  white-space: pre;
+  overflow: hidden;
+}
+
+/* The note's cover on a list row and a grid tile (`ItemCover` in listItem.tsx),
+   two looks under the list's "Cover" and "Large cover" chips.
+
+   The wash (`.pn-cover-fade`) is the type mark's own trick, above: it sits
+   behind the content and takes no room, so a row with a cover is as tall as
+   one without and the date and the icons keep their places. It fades toward
+   the title so the text stays readable on any photo.
+
+   The large cover (`.pn-cover-top`) is a picture across the top: inside the
+   row's padding, with the row's own corners, and edge to edge on a tile. */
+.pn-row:has(.pn-cover-fade),
+.pn-card:has(.pn-cover-fade) {
+  isolation: isolate;
+}
+.pn-cover-fade {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 58%;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.5;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 80%);
+  mask-image: linear-gradient(to right, transparent, #000 80%);
+}
+[dir='rtl'] .pn-cover-fade {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 80%);
+  mask-image: linear-gradient(to left, transparent, #000 80%);
+}
+/* Inside the tile's border, so its end corners are the tile's less the line. */
+.pn-card > .pn-cover-fade {
+  width: 62%;
+  border-start-end-radius: 11px;
+  border-end-end-radius: 11px;
+}
+.pn-cover-top {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  /* Quiet at rest, so a list of covers does not shout; whole under the
+     pointer, on the open item and while a finger presses it. */
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+:is(.pn-row, .pn-card):is(:hover, :active, [aria-current]) .pn-cover-top {
+  opacity: 1;
+}
+.pn-row .pn-cover-top {
+  height: 72px;
+  margin-bottom: 8px;
+}
+.pn-card > .pn-cover-top {
+  height: 86px;
+  margin: -12px -12px 0;
+  /* Flush with the tile, so it takes the tile's own corners. */
+  border-radius: 11px 11px 0 0;
+}
+/* A tile in selection mode is indented at its start for the checkbox. */
+.pn-card--select > .pn-cover-top {
+  margin-inline-start: -36px;
+}
+@container pn-list (max-width: 640px) {
+  .pn-notes-grid .pn-card > .pn-cover-top {
+    height: 64px;
+    margin: -10px -10px 0;
+  }
+  .pn-notes-grid .pn-card--select > .pn-cover-top {
+    margin-inline-start: -36px;
+  }
+}

@@ -1,13 +1,10 @@
 import { scrollParentOf } from './scrollParent';
 
 /**
- * Tap the iOS status bar to go to the top (GitHub #617), the system gesture
- * of every iPhone app. The app scrolls inside its own columns, never the
- * page, so the scroll the web view gets moves nothing. The iOS wrapper
- * (`status_bar_tap.rs`) catches the tap and sends this event instead. The
- * column under the middle of the screen goes to its top, the way UIKit picks
- * the scroll view under the status bar: the open note, or the list.
- * Inert everywhere else, because nothing else sends the event.
+ * Tap the iOS status bar to go to the top. The app scrolls inside its own
+ * columns, never the page, so the web view's own scroll moves nothing: the iOS
+ * wrapper (`status_bar_tap.rs`) sends this event instead. The column under the
+ * middle of the screen (the open note, or the list) goes to its top.
  */
 export function installStatusBarTap(): void {
   window.addEventListener('pn-status-bar-tap', () => {

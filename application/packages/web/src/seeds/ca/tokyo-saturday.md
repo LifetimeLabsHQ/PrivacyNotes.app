@@ -3,9 +3,9 @@ id: 7f22
 title: "Dissabte: mont Fuji"
 ---
 
-Fora de l'hotel a les cinc. Dues hores de tren, i la ciutat simplement havia desaparegut.
+![El mont Fuji amb neu al cim, emmarcat per flors de cirerer.](/onboarding/fuji.webp){width=100 cover=50}
 
-![El mont Fuji amb neu al cim, emmarcat per flors de cirerer.](/onboarding/fuji.webp)
+Fora de l'hotel a les cinc. Dues hores de tren, i la ciutat simplement havia desaparegut.
 
 ```map
 35.3606, 138.7274

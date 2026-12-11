@@ -1,6 +1,6 @@
 /**
- * The help entries about own storage (docs/contrib/own-storage.md, section 9
- * and 8.12), written in English with the build and held off the help site
+ * The help entries about own storage
+ * , written in English with the build and held off the help site
  * while the setting is behind the flag of decision 8 (ownStorageRelease.ts).
  * `hiddenFaqIds()` in cryptoRelease.ts joins them, so help-page.ts leaves
  * them out of every page, the search index, the `.md` twins and the llms

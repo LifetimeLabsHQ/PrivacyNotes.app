@@ -1,15 +1,7 @@
 /**
- * The app lock secret, a 4-digit PIN or a longer passcode, gating phrase
- * display and PIN-protected notes.
- *
- * Hash (PBKDF2-SHA256, 600k iterations) stored in UserSettings and synced
- * across devices. The salt is 16 bytes for a PIN and 24 for a passcode, which
- * is how every reader tells the two apart (secretKind.ts). A local cache
- * keeps `hasPin()` synchronous. A legacy hash (100k iterations) still
- * verifies; a check that proves the secret against one holds a hash at
- * today's count in memory, and the next settings pass saves it
- * (`saveHeldPinRehash` in pinRecovery.ts).
- * Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
+ * The app lock secret, a 4-digit PIN or a longer passcode. Its PBKDF2 hash
+ * syncs in UserSettings; the salt length tells a PIN from a passcode
+ * (secretKind.ts). A legacy hash still verifies and is rehashed in memory.
  */
 
 import { bytesToBase64, base64ToBytes } from '@notes/shared';
@@ -25,12 +17,10 @@ const ITERATIONS = 600_000;
 const LEGACY_ITERATIONS = 100_000;
 const KEY_BITS = 256;
 
-// The cache mirrors settings so `hasPin()` can be synchronous.
-// Demo-bucketed (credentialKey in demo.ts) so a demo session's PIN
-// never touches a real account's cache. Trust-aware like the phrase: on a
-// device the user did not mark trusted it lives in the tab's memory and goes
-// with the page, because the salt and hash of a four-digit PIN
-// fall to an offline search in minutes.
+// The cache mirrors settings so `hasPin()` can be synchronous. Demo-bucketed,
+// so a demo PIN never touches a real account's cache. On an untrusted device
+// it lives in tab memory only: a four-digit PIN's salt and hash fall to an
+// offline search in minutes.
 // Spec: docs/public/THREAT_MODEL.md (Devices not marked as trusted)
 const pinCache = trustAwareStorage;
 const CACHE_SALT = credentialKey('privacynotes.pinSalt');
@@ -49,8 +39,8 @@ export const DURESS_HASH_KEY = DURESS_HASH;
  *  (userSettings.ts); one account's notice, so bucketed and cleared with the
  *  PIN cache at every account boundary. */
 export const PIN_CHANGE_LOST_KEY = credentialKey('privacynotes.pinChangeLost');
-/** The cache's keys, for the start purge of what an older version kept in a
- *  tab's sessionStorage (trustStorage.ts). */
+/** The cache's keys, for the start purge of a tab's sessionStorage
+ *  (trustStorage.ts). */
 export const PIN_CACHE_KEYS: readonly string[] = [
   CACHE_SALT,
   CACHE_HASH,
@@ -116,11 +106,9 @@ function cacheWrite(salt: string | null, hash: string | null, iterations: number
 }
 
 /**
- * Sync the local cache from UserSettings. Call after every settings sync.
- * A hash that replaces another one here (the PIN changed on another device)
- * ends this tab's windows, as a change made here does: a window opened with
- * the old PIN does not outlive it. A first fill, onto an empty cache, ends
- * nothing.
+ * Sync the local cache from UserSettings after every settings sync. A hash
+ * replacing another (the PIN changed elsewhere) ends this tab's windows, so a
+ * window opened with the old PIN does not outlive it.
  */
 export function syncPinCache(settings: UserSettings): void {
   const before = cachedPinCredential();
@@ -139,18 +127,9 @@ export function syncPinCache(settings: UserSettings): void {
 }
 
 /**
- * Wipe every account-scoped PIN artifact on this device: the hash/salt
- * cache, the lockout counters, and the session unlock marker. Called on
- * sign-out and on the pubkey-owner mismatch wipe so PIN state can never
- * survive an account switch.
- *
- * History: a "legacy PIN migration" used to live here. It read the same
- * localStorage keys the cache above writes (they predate synced PINs)
- * and adopted whatever it found into settings whenever settings carried
- * no PIN - which on a shared browser meant a brand-new account inherited
- * the PREVIOUS account's PIN and pushed it into its own synced settings
- * (a cross-account PIN hash leak). The migration is gone; these keys are
- * now cleared at every account boundary instead.
+ * Wipe every account-scoped PIN artifact on this device, at sign-out and on
+ * the owner mismatch wipe. Never adopt these keys into settings: a new account
+ * on a shared browser would inherit the previous account's PIN hash and sync it.
  */
 export function clearPinCache(): void {
   pinGeneration += 1;
@@ -217,7 +196,7 @@ export function credentialStamp(c: PinCredential): string {
  * The cached hash and salt as one value. A check that starts under one stamp
  * and ends under another answered for a secret the account no longer holds
  * (a sync pass replaced it during the derivation), so its answer opens
- * nothing. Pinned by tests/secretSurfaces.test.ts.
+ * nothing.
  */
 export function pinCredentialStamp(): string {
   return credentialStamp(cachedPinCredential());
@@ -238,12 +217,9 @@ export async function hashPin(pin: string): Promise<PinHash> {
 
 /**
  * Put a new hash into this device's cache before the settings that carry it
- * are saved, and read it back. Answers null, with the hash it had still in
- * place, when the store refuses it; otherwise a function that puts back the
- * hash it replaced, for a settings save that then does not land (saveCredential
- * in userSettings.ts). The put-back does nothing once another hash was cached
- * here. It writes the keys itself, not through cacheWrite, which swallows a
- * refusal.
+ * are saved, and read it back. Null, with the old hash in place, when the
+ * store refuses; else a put-back for a save that does not land, a no-op once
+ * another hash is cached. Writes keys itself: cacheWrite swallows a refusal.
  */
 export function stagePinHash(h: PinHash): (() => void) | null {
   const keys = [CACHE_SALT, CACHE_HASH, CACHE_ITERATIONS];
@@ -302,13 +278,10 @@ export function hasPinWrap(
 }
 
 /**
- * Whether a PIN change must carry a new wrap of the phrase in the same
- * write. The wrap follows the hash: both live in the synced settings and
- * must describe the same PIN, so whenever the account holds a wrap, or the
- * app lock is on and will need one, the device that changes the PIN re-wraps
- * under the new PIN. A PIN-only account, with no lock and no wrap, never
- * gains one: a wrap is a durable copy of the phrase under four digits, and
- * only a lock to open justifies it. Pinned by tests/pinChange.test.ts.
+ * Whether a PIN change must re-wrap the phrase in the same write: the synced
+ * wrap and hash must describe the same PIN. A PIN-only account never gains a
+ * wrap, a durable copy of the phrase under four digits, without a lock to
+ * open.
  */
 export function pinChangeNeedsWrap(
   settings: Pick<UserSettings, 'appLockEnabled' | 'pinWrapSalt' | 'pinWrapIV' | 'pinWrapCiphertext'>,
@@ -317,12 +290,10 @@ export function pinChangeNeedsWrap(
 }
 
 /**
- * A hash of the secret at today's count, made after a check proved the secret
- * against a legacy hash, and the legacy hash it replaces. Held in memory, never
- * written here: a rehash saved before the device has read the server row
- * would go out as a change made here, beside a newer secret another device set
- * (QA-47). The next settings pass that read the row saves it, and only over
- * the exact hash it was proven against (`saveHeldPinRehash` in pinRecovery.ts).
+ * A hash at today's count, made after a check proved the secret against a
+ * legacy hash, held in memory: saved before the first read of the server row,
+ * it would go out as a local change over a newer secret set elsewhere.
+ * `saveHeldPinRehash` (pinRecovery.ts) saves it only over the proven hash.
  */
 export type HeldPinRehash = { from: PinCredential; to: PinHash };
 
@@ -416,7 +387,6 @@ export function pinHashIsLegacy(): boolean {
  * Verify a candidate PIN. Returns `{ valid, needsRehash }`. `needsRehash` is
  * true for a valid PIN under a hash at the older count; the check then holds a
  * new hash in the background (`holdRehash`), so every caller upgrades it.
- * Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
  */
 export async function verifyPin(pin: string): Promise<{ valid: boolean; needsRehash: boolean }> {
   let saltB64: string | null;
@@ -616,16 +586,10 @@ export async function verifyDuressPin(candidate: string): Promise<boolean> {
 }
 
 /**
- * Evaluate a candidate secret against both the duress hash (when present) and
- * the main gate check.
- *
- * When a duress secret is configured, both checks run in parallel on the
- * platform WebCrypto pool so wrong guesses do not pay 2x sequential wall-clock
- * latency, and a duress match fails safe immediately - even if a cross-device
- * main-PIN rotation collided with this device's duress secret or a settings
- * sync arrived mid-check. Pass `sequential: true` when `runMain` might open
- * an interactive OS keyring dialog (Linux desktop) so a duress PIN never waits
- * on or pops that prompt.
+ * Check a candidate against the duress hash, when present, and the main gate.
+ * Both run in parallel so a wrong guess does not pay twice, and a duress match
+ * wins even if a sync changed the main PIN mid-check. `sequential` keeps a
+ * duress PIN from waiting on an OS keyring prompt `runMain` may open (Linux).
  */
 export async function verifyWithDuress<T>(
   candidate: string,
@@ -709,14 +673,10 @@ export function getPinLockoutState(): { locked: boolean; secondsLeft: number; at
 // Session-level unlock memory
 // ─────────────────────────────────────────────────────────────────
 
-// sessionStorage-backed: closed tab always re-locks, never synced.
-//
-// Two stamps, because the app lock and the PIN gate guard different things.
-// The app lock keeps a stranger out of the device; the PIN gate keeps a
-// protected note shut while somebody else can see the screen. An app unlock
-// therefore opens the app and nothing behind the PIN gate (issue #538). A PIN
-// entered at the gate proves the person is at the device, so it refreshes
-// both.
+// sessionStorage-backed: a closed tab always re-locks, never synced. Two
+// stamps: an app unlock keeps strangers out but opens nothing behind the PIN
+// gate, which guards a protected note while others can see the screen. A PIN
+// entered at the gate refreshes both.
 const UNLOCKED_KEY = credentialKey('privacynotes.pinUnlockedAt');
 const APP_UNLOCKED_KEY = credentialKey('privacynotes.appUnlockedAt');
 // The time to ask again that this tab last measured its PIN window with. The
@@ -747,7 +707,7 @@ export function markAppUnlocked(): void {
 }
 
 /**
- * "Lock" on one protected note (#723). The PIN window stays open for every
+ * "Lock" on one protected note. The PIN window stays open for every
  * other protected note and the phrase view; this note alone asks again,
  * until the PIN opens it. Kept in sessionStorage beside the window's stamp,
  * so a reload keeps it shut and closing the tab forgets it.
@@ -769,7 +729,7 @@ function writeRelocked(ids: string[]): void {
  * The notes of that list shut by a fresh protect or as the copy of a guarded
  * note (`gateUntilUnlock`), not by Lock. Any unlock opens these
  * (`openFreshGates`), where a note shut with Lock waits for its own gate.
- * Kept in sessionStorage like the list, so a reload keeps them shut (RFS #215).
+ * Kept in sessionStorage like the list, so a reload keeps them shut.
  */
 const FRESH_GATES_KEY = credentialKey('privacynotes.freshGatedNotes');
 
@@ -832,7 +792,7 @@ export function clearNoteRelock(id: string): void {
 /**
  * "Lock now" on a protected section: the twin of `relockNote` for a whole
  * section. A fresh protect also lands here, so the switch shuts the section
- * at once. Spec: docs/internal/specs/section-lock.md (decision S9)
+ * at once.
  */
 const RELOCKED_VIEWS_KEY = credentialKey('privacynotes.relockedViews');
 
@@ -908,12 +868,10 @@ function windowExpired(key: string, timeoutMinutes: number): boolean {
 }
 
 /**
- * The first time this tab is asked with another time than the one its window
- * was running on, a window that had run out on that time is ended: its stamp
- * is removed, so no time chosen later opens it again, only the PIN does. A
- * window that is still open stays open and runs on the new time. This is the
- * rule of `endExpiredPinWindow`, applied where the time is read, because the
- * time can change without this tab writing it.
+ * The first read with a time other than the one this tab's window ran on ends
+ * a window that had run out on the old time, so no later time reopens it. An
+ * open window stays open on the new time. Done here because another tab or a
+ * sync can change the time.
  */
 function settlePinWindow(timeoutMinutes: number): void {
   const next = String(timeoutMinutes);
@@ -931,15 +889,9 @@ function settlePinWindow(timeoutMinutes: number): void {
 }
 
 /**
- * Returns true if the user should be re-prompted for PIN.
- * `timeoutMinutes`: 0 = always ask, -1 = never (this session), >0 = the window.
- *
- * The window is measured from the stamp `markPinUnlocked` writes. An unlock
- * writes it; so does input inside an open protected note, which is what makes
- * the window an idle one rather than a countdown (see `pinKeepAlive.ts`).
- *
- * Every reader of the window comes through here, so a change of the time is
- * settled here too, in whichever tab reads it (`settlePinWindow`).
+ * True if the user should be asked for the PIN. `timeoutMinutes`: 0 = always,
+ * -1 = never (this session), >0 = an idle window that input inside an open
+ * protected note restamps (`pinKeepAlive.ts`). Every reader comes through here.
  */
 export function shouldPromptForPin(timeoutMinutes: number): boolean {
   settlePinWindow(timeoutMinutes);

@@ -1,11 +1,7 @@
 /**
- * Sandboxed post-submit Save / Update / Unlock notification bar UI
- * (classic IIFE, zero React, `origin: null`).
- *
- * Enforces `event.isTrusted` and `guardUntilMs` (`INLINE_CLICK_GUARD_MS`) on
- * every activation, renders `<kbd>` hotkey hints and instant dark CSS `.pn-tip`
- * tooltips, and never receives vault passwords or TOTP seeds.
- * Spec: docs/internal/specs/save-login-parity.md (sections 1.1 and 1.7)
+ * Sandboxed post-submit Save / Update / Unlock bar UI (classic IIFE, zero
+ * React, `origin: null`). Enforces `event.isTrusted` and `guardUntilMs`
+ * (`INLINE_CLICK_GUARD_MS`); never receives vault passwords or TOTP seeds.
  */
 import { INLINE_CLICK_GUARD_MS, INLINE_REPOSITION_GUARD_PX } from '../src/inlineSecurity';
 import { buildBrandSvg, svgEl, type InlineNotifyRender } from '../src/inlineTypes';

@@ -5,29 +5,13 @@ import { useFolderExpansion } from './folderTreeState';
 import { UNFILED_ID, type FolderDef } from './folders';
 
 /**
- * List items dropped on the sidebar's folder, Unfiled and tag rows.
- *
- * ONE set of handlers on the scrolling list finds the row under the pointer
- * with `closest()`, the way the folder tree keeps its own drag handlers on
- * its root. Per-row enter and leave pairs flicker as the pointer crosses a
- * row's children, and the browser sends the new row's `dragenter` before the
- * old row's `dragleave`. A row takes part through its attribute:
- * `data-drop-folder` (a folder id, or UNFILED_ID) or `data-drop-tag`.
- *
- * A drop is accepted in `dragenter` as well as `dragover`. After a quick
- * move Chromium can release with no `dragover` on the row at all, and a row
- * that waited for one loses the drop. Every row takes it as a copy, the
- * effect the drag allows, so the cursor shows the same plus everywhere.
- *
- * Spring-loading: a closed folder (`data-drop-closed`) opens after a rest,
- * and so does the hidden half of the Tags | Folders switch. Both last for the
- * drag only: the stored choice does not change, and every folder the drag
- * opened closes again, so the reader's own collapse wins.
- * Spec: docs/internal/specs/drag-to-folder-and-tag.md (sections 5.4 and 7)
+ * List items dropped on the sidebar's folder, Unfiled and tag rows. One set of handlers
+ * on the scrolling list finds the row under the pointer with `closest()`: per-row
+ * enter/leave pairs flicker (the new row's `dragenter` comes before the old `dragleave`).
  */
 
 /** How long a drag rests on a closed folder, or on the hidden half of the
- *  switch, before it opens. Spec: docs/internal/specs/drag-to-folder-and-tag.md (section 5.4) */
+ *  switch, before it opens. */
 const SPRING_MS = 600;
 
 type BrowseMode = 'tags' | 'folders';
@@ -113,6 +97,9 @@ export function useRailItemDrop({
     spring.current = null;
   }
 
+  // Spring-loading: a closed folder (`data-drop-closed`) opens after a rest, and so does
+  // the hidden half of the Tags | Folders switch. Both last for the drag only: the stored
+  // choice does not change, and every folder the drag opened closes again.
   function startSpring(key: string, fire: () => void) {
     if (spring.current?.key === key) return;
     stopSpring('');
@@ -128,6 +115,7 @@ export function useRailItemDrop({
   function rowAt(e: React.DragEvent<HTMLElement>): { el: HTMLElement; target: RailDropTarget } | null {
     const node = e.target as Node;
     const start = node instanceof Element ? node : node.parentElement;
+    // A row takes part through `data-drop-folder` (a folder id, or UNFILED_ID) or `data-drop-tag`.
     const el = start?.closest<HTMLElement>('[data-drop-folder], [data-drop-tag]');
     if (!el || !e.currentTarget.contains(el)) return null;
     const folder = el.dataset.dropFolder;
@@ -152,6 +140,9 @@ export function useRailItemDrop({
       stopSpring('folder:');
       return;
     }
+    // Accepted in `dragenter` too: after a quick move Chromium can release with no
+    // `dragover` on the row, and a row that waited for one loses the drop. Every row
+    // takes a copy, the effect the drag allows, so the cursor shows the same plus everywhere.
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     aim(hit.target);

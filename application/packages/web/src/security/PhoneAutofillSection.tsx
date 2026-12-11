@@ -39,7 +39,6 @@ type PinAction = 'enable' | 'resume-suspended' | 'restore-secret' | 'enable-bio'
  * Settings > Phone autofill pane for iOS AutoFill Credential Provider and
  * Android AutofillService / Credential Manager (shown under This device on
  * iOS and Android builds only).
- * Spec: docs/internal/plans/mobile-password-manager.md (section 6)
  */
 export function PhoneAutofillPane({
   phrase,

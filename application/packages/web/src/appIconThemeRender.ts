@@ -1,11 +1,8 @@
 /**
- * Shipped theme icon catalog and client-side SVG-to-PNG rasterizer for
- * Settings > System > App icon.
- *
- * Lives strictly off the boot path: only loaded when the user opens Settings >
- * System or applies a `theme:<id>` app icon. Reuses the exact theme SVG marks
- * already shipped for the sidebar (`themeLogos*.tsx`) so adding a new community
- * or team theme exposes its app icon automatically with zero binary bloat.
+ * Shipped theme icon catalog and SVG-to-PNG rasterizer for App icon. Loaded
+ * only when Settings > System opens or a `theme:<id>` icon is applied, never on
+ * the boot path. Reuses the sidebar's theme SVG marks (`themeLogos*.tsx`), so
+ * a new theme gets an app icon with no extra assets.
  */
 
 import type { ComponentType } from 'react';
@@ -117,9 +114,8 @@ function roundedRectPath(
 /**
  * Draw the framed theme icon tile onto a 1024x1024 canvas matching
  * `packages/desktop/scripts/make-alt-icons.py`:
- *   - Windows/Linux/tray tile: 16px inset, 22% corner radius, scaled to 256x256
- *   - macOS Dock/Finder icon: Apple 824/1024 grid (100px inset, 185px radius)
- *     with soft drop shadow, scaled to 512x512
+ *   - Windows/Linux/tray: 16px inset, 22% corner radius, scaled to 256x256
+ *   - macOS: Apple 824/1024 grid (100px inset, 185px radius), drop shadow, 512x512
  */
 function drawFramedIcon(
   img: HTMLImageElement,

@@ -21,9 +21,7 @@
 // English regardless of the active locale, and in which locales. If an
 // "exempt" string ever looks unexpectedly translated (or unexpectedly
 // English), the answer is in the RENDER_TRANSLATED map below - nothing else
-// decides it. Human-readable explanation of the per-locale model, and how to
-// change a key: docs/contrib/i18n-spec.md section 10b.
-// Design rationale + the CJK unlock: docs/internal/specs/i18n-cjk-plan.md section 3.
+// decides it.
 import { activeLocale } from './i18n';
 
 const FORCE_EN = { lng: 'en' } as const;
@@ -50,7 +48,7 @@ const allBut = (...tooWide: string[]): readonly string[] => [
 // translation into the real slot and checking for truncation and wrap, INCLUDING
 // the Tags|Folders toggle. `upload` translates everywhere; `import` everywhere
 // but Dutch. The footer Settings word and sync words were English in all Latin until
-// the footer became icons only (2026-11-21). Spec: docs/contrib/i18n-spec.md section 10b.
+// the footer became icons only (2026-11-21).
 const RENDER_TRANSLATED: Record<string, readonly string[]> = {
   // Product terms and dev-facing jargon: English in every locale, CJK included.
   'notes:vaultNew.sshKey': [], // "SSH Key" in the vault New menu

@@ -1,12 +1,7 @@
 /**
- * The extension's keyboard shortcuts as this browser has them now.
- * The manifest suggests a key for four commands in Chrome and Edge (their
- * limit) and for each in Firefox: a person can set, change or clear each one
- * in the browser's shortcut settings, and a key another
- * extension took first stays empty. So every hint reads the browser's own
- * list, in the browser's own spelling ("⌥⇧S" in Chrome on a Mac), and shows
- * nothing for a command with no key.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.5)
+ * The extension's shortcuts as this browser has them now. Keys can be changed
+ * or cleared, so every hint reads the browser's own list, in its own spelling
+ * ("⌥⇧S" in Chrome on a Mac), and shows nothing for a command with no key.
  */
 import { browser } from 'wxt/browser';
 import { KEY_OS } from '@web/shortcutMatch';
@@ -16,17 +11,17 @@ export type Shortcuts = Partial<Record<ShortcutCommand, string>>;
 
 export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = ['_execute_action', 'copy-login', 'save-note', 'save-bookmark', 'save-tabs', 'new-note', 'generate-password', 'add-login', 'lock-vault'];
 
-const MAC_MODIFIERS: Record<string, string> = {
-  command: '⌘',
-  cmd: '⌘',
-  meta: '⌘',
-  macctrl: '⌃',
-  ctrl: '⌃',
-  control: '⌃',
-  alt: '⌥',
-  option: '⌥',
-  shift: '⇧',
-};
+const MAC_MODIFIERS = new Map<string, string>([
+  ['command', '⌘'],
+  ['cmd', '⌘'],
+  ['meta', '⌘'],
+  ['macctrl', '⌃'],
+  ['ctrl', '⌃'],
+  ['control', '⌃'],
+  ['alt', '⌥'],
+  ['option', '⌥'],
+  ['shift', '⇧'],
+]);
 
 /** Turn Firefox's manifest-style "MacCtrl+Shift+L" into native Mac symbols ("⌃⇧L")
  *  on macOS; Chrome already returns "⌃⇧L" so it passes through untouched. */
@@ -37,7 +32,7 @@ export function formatBrowserShortcut(raw: string, isMac = KEY_OS === 'mac'): st
   const mods: string[] = [];
   const rest: string[] = [];
   for (const part of parts) {
-    const sym = MAC_MODIFIERS[part.toLowerCase()];
+    const sym = MAC_MODIFIERS.get(part.toLowerCase());
     if (sym) mods.push(sym);
     else rest.push(part);
   }

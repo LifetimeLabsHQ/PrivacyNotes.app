@@ -1,11 +1,7 @@
 /**
- * A clip's pictures, fetched by the extension: the same per-clip limits as
- * the app (20 pictures, 10 MB as downloaded), only picture types the app
- * stores, no cookies sent, and never from the person's own computer or
- * network (`fetchPublic`). A picture larger than one inbox row allows is
- * scaled down here; the app then runs its own picture settings on it when it
- * stores the clip.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.3, step 3)
+ * A clip's pictures, fetched under the app's per-clip limits (20, 10 MB as
+ * downloaded), only types the app stores, no cookies, never from the person's
+ * own computer or network (`fetchPublic`). One over the row limit is scaled.
  */
 import { CLIP_MAX_PICTURE_BYTES, CLIP_MAX_PICTURES } from '@notes/clipper';
 import { fetchPublic } from './publicFetch';

@@ -68,6 +68,7 @@ let noteLocale: string | undefined = undefined;
 export function renderMarkdown(md: string, locale?: string): string {
   // Strip control characters used as internal sentinels to prevent
   // crafted input from colliding with the stash/restore mechanism.
+  // eslint-disable-next-line no-control-regex -- scrub internal placeholder sentinels from input
   const text = md.replace(/\r\n?/g, '\n').replace(/[\x01\x02]/g, '');
   const render = () => (/\[\^|\^\[/.test(text) ? renderWithFootnotes(text) : renderBlocks(text));
   const prevLocale = noteLocale;
@@ -88,7 +89,6 @@ export function renderMarkdown(md: string, locale?: string): string {
  * links both ways. Each marker becomes a sentinel before the blocks render,
  * because renderInline escapes everything it does not know. The ids carry a
  * per-render prefix, so two notes in one HTML export never share `#fn-1`.
- * Spec: docs/internal/specs/footnotes.md (section 8)
  */
 function renderWithFootnotes(text: string): string {
   const scan = scanFootnotes(text);
@@ -107,6 +107,7 @@ function renderWithFootnotes(text: string): string {
       slots.push(`<sup class="footnote-ref"><a href="#${prefix}-${n}" id="${prefix}-ref-${n}-${k}">${n}</a></sup>`);
       return `\x01N${slots.length - 1}\x01`;
     });
+  // eslint-disable-next-line no-control-regex -- restore stashed footnote placeholder sentinel
   const restore = (html: string) => html.replace(/\x01N(\d+)\x01/g, (_m: string, i: string) => slots[Number(i)] ?? '');
   const bodyHtml = renderBlocks(mark(scan.body));
   const items = [...used, ...unused].map((d, i) => {
@@ -139,6 +140,7 @@ function renderBlocks(text: string): string {
   // body goes through renderMarkdown again: that call drops the sentinel
   // bytes, so it is handed the fence itself instead.
   const fenceSource: string[] = [];
+  // eslint-disable-next-line no-control-regex -- restore stashed fence placeholder sentinel
   const unplace = (md: string) => md.replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => fenceSource[Number(n)] ?? '');
   const withoutFences = replaceFences(text,
     (lang: string, body: string, prefix: string) => {
@@ -254,6 +256,7 @@ function renderBlocks(text: string): string {
     /^\s*[-*+]\s+/.test(line) ||
     /^\s*\d+\.\s+/.test(line) ||
     /^\s*(---+|\*\*\*+|___+)\s*$/.test(line) ||
+    // eslint-disable-next-line no-control-regex -- match fence placeholder sentinel
     /^\x02F\d+\x02$/.test(line) ||
     isTableRow(line) ||
     isHtmlBlock(line) ||
@@ -263,6 +266,7 @@ function renderBlocks(text: string): string {
     const line = lines[i] ?? '';
 
     // Fence placeholder - emit as-is, it's already rendered.
+    // eslint-disable-next-line no-control-regex -- extract fence placeholder sentinel
     const fenceMatch = line.match(/^\x02F(\d+)\x02$/);
     if (fenceMatch && fenceMatch[1]) {
       out.push(fences[Number(fenceMatch[1])] ?? '');
@@ -672,6 +676,7 @@ function renderBlocks(text: string): string {
       }
       return l;
     }).join(' ');
+    // eslint-disable-next-line no-control-regex -- restore hard-break sentinel
     const rendered = renderInline(withBreaks).replace(/\x02B/g, '<br />');
     if (
       rendered.startsWith('<figure ') &&
@@ -688,5 +693,6 @@ function renderBlocks(text: string): string {
   // list item, a task, a callout or a Kanban card) reached the paragraph path
   // and printed as `F0` in place of the code (external report, 2026-10-24,
   // bug report 26). Every one left goes back as its block here.
+  // eslint-disable-next-line no-control-regex -- restore fence placeholder sentinel
   return out.join('\n').replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => fences[Number(n)] ?? '');
 }

@@ -2076,5 +2076,217 @@
       "bytes": 56364,
       "sha256": "24943afcc5a111a7a6ea3ef3741d6e917d18000e69a2d7cd2979d58b20426bd2"
     }
+  },
+  "0.976": {
+    "rate-or-share": {
+      "w": 1352,
+      "h": 1290,
+      "bytes": 63334,
+      "sha256": "e0005ca6a77641b8b26b83992048616841cc9ea14d6e79352ac615cee716cb97"
+    }
+  },
+  "0.977": {
+    "arabic-vowels": {
+      "w": 1456,
+      "h": 1082,
+      "bytes": 37400,
+      "sha256": "7401cc07ff5d661e5bc860de2d7a373ea3b473cae9490c8848301c14ef3f79c5"
+    }
+  },
+  "0.979": {
+    "list-time": {
+      "w": 1080,
+      "h": 1520,
+      "bytes": 203664,
+      "sha256": "c50cfec3fc301cfaeddb69f925e3f8087a28fced00f55127c67ae5386ac85815"
+    },
+    "search-count": {
+      "w": 1080,
+      "h": 1520,
+      "bytes": 109866,
+      "sha256": "590b5ffa71038689873d1b9dc844a62ade7d1f3753174f61c6b12af2f1004c82"
+    },
+    "selected-word-count": {
+      "w": 1456,
+      "h": 1122,
+      "bytes": 40354,
+      "sha256": "b11728dd1640d96f9e8e76c3e74b563b6baa994b927283e7d04a6abb22d53195"
+    }
+  },
+  "0.980": {
+    "community-themes": {
+      "w": 2000,
+      "h": 1192,
+      "bytes": 336564,
+      "sha256": "b85f7aace9063c9cf7f54d1d5c7b167708079f418398b9caec3f83d4a74aff09"
+    }
+  },
+  "0.981": {
+    "persona-card": {
+      "w": 1456,
+      "h": 684,
+      "bytes": 24682,
+      "sha256": "67ff57bb95a70689e045e3539a8988e22a1f38116964e92082a0d24301500ae1"
+    },
+    "persona-styles": {
+      "w": 1032,
+      "h": 1246,
+      "bytes": 94212,
+      "sha256": "cd7955211802d60c4f72e60562724619a92bb7d008a71772c31f66e446ff3ce1"
+    }
+  },
+  "0.982": {
+    "duration-checkin": {
+      "w": 1328,
+      "h": 1136,
+      "bytes": 49284,
+      "sha256": "f1708f6ea2039a00511cd56fa092a575368c972f25dbf87f836f9ab73ef7dd24"
+    },
+    "duration-type": {
+      "w": 2000,
+      "h": 1545,
+      "bytes": 155346,
+      "sha256": "2ce58e87f79d60e9b27c4b3a2f946604cbb24a8108b09190b99ab9c068b39667"
+    }
+  },
+  "0.983": {
+    "cli-ai-setup": {
+      "w": 2000,
+      "h": 1875,
+      "bytes": 246738,
+      "sha256": "a92889e6d7d48108ea9432a2f623a177015c8b47ecbda0b1eaecce36fcfdbec6"
+    }
+  },
+  "0.984": {
+    "vault-history": {
+      "w": 1544,
+      "h": 1384,
+      "bytes": 49564,
+      "sha256": "1a3fc500d71a31abcb5333d8b16510d07389432609f2ede93b3bd8bcb15ea187"
+    }
+  },
+  "0.985": {
+    "date-title-list": {
+      "w": 2000,
+      "h": 730,
+      "bytes": 99238,
+      "sha256": "e43ecfc689b3257f1362ee336e9904ea429c67d77d7625ad77496402b710fd8b"
+    },
+    "date-titles": {
+      "w": 2000,
+      "h": 1545,
+      "bytes": 146080,
+      "sha256": "0961e53bbeece6ce4328191c65da0ed2b0973f574be1a791cdf4163ed915011e"
+    }
+  },
+  "0.986": {
+    "ninja-web-search": {
+      "w": 1288,
+      "h": 1022,
+      "bytes": 53452,
+      "sha256": "0d3486b625ec228fee908edf27597af45d8df38a84c7e9d7ea9d960395bc5543"
+    },
+    "text-menu-web": {
+      "w": 1456,
+      "h": 1522,
+      "bytes": 57098,
+      "sha256": "9770d22dbd8474aecb564bfc280462426efe6756c4e298102c768cfefbd105d6"
+    }
+  },
+  "0.987": {
+    "generator-groups": {
+      "w": 840,
+      "h": 1336,
+      "bytes": 45434,
+      "sha256": "467a5f7c3d682f192a6761446ecb2f81fa8d5c1cfe9b3b3bf7412d245d04a34c"
+    },
+    "generator-pin": {
+      "w": 840,
+      "h": 954,
+      "bytes": 30676,
+      "sha256": "3a298463d2e90b15b6a86400670141b98752259c8d6ee365544ffe36cf9add66"
+    }
+  },
+  "0.988": {
+    "calendar-task-menu": {
+      "w": 2000,
+      "h": 1718,
+      "bytes": 158676,
+      "sha256": "da265ec343788de22415218a1b73a01bc40de328333a66429252e3c73df60759"
+    }
+  },
+  "0.989": {
+    "swipe-back": {
+      "w": 780,
+      "h": 1688,
+      "bytes": 185584,
+      "sha256": "6cb4b09279cc55b586e66d81435c4201b89fe1a84cc0da6d8e20b3158c735ee1"
+    }
+  },
+  "0.990": {
+    "list-cover-fade": {
+      "w": 1080,
+      "h": 1720,
+      "bytes": 217840,
+      "sha256": "dd58ced3ccf70960028eda5c4fdd872979ef012854d27821ccb218e69b078d0d"
+    },
+    "list-covers": {
+      "w": 1080,
+      "h": 1720,
+      "bytes": 283210,
+      "sha256": "3261f8f394144d74648ba2aa5c515534f1be5e1b673a2fa1d651e2ded56bad21"
+    },
+    "note-cover": {
+      "w": 1456,
+      "h": 1110,
+      "bytes": 368464,
+      "sha256": "65a3f168e3530ef2799be814e908dff95a7ea6f852decf85a46bc35738570fa8"
+    }
+  },
+  "0.991": {
+    "credential-exchange": {
+      "w": 2000,
+      "h": 1545,
+      "bytes": 208332,
+      "sha256": "85ba681370a5dafac883f2d594db3408376b23baedeef219f80b60f56f2a4362"
+    }
+  },
+  "0.992": {
+    "card-network": {
+      "w": 1456,
+      "h": 1202,
+      "bytes": 35358,
+      "sha256": "fd36e5952107cf894185a35b62238964ae663ebe19d48efd5065adfeff99dee0"
+    },
+    "leak-check": {
+      "w": 1252,
+      "h": 1693,
+      "bytes": 76824,
+      "sha256": "e92363e96f02f780fd75c2d1c3365dd3403a1fab7b36334cb259d1d329d7c221"
+    },
+    "leak-check-ask": {
+      "w": 768,
+      "h": 692,
+      "bytes": 24602,
+      "sha256": "003adc3bedb5be44ec1a3749792573e7b81006ec086f8b150174c74f40b0d9b1"
+    },
+    "password-strength": {
+      "w": 1456,
+      "h": 1442,
+      "bytes": 63034,
+      "sha256": "ae9aa557da22bf8f118bd16fad48db20bf20c80aaea867c3c4d40036a48701cc"
+    },
+    "vault-reused": {
+      "w": 2000,
+      "h": 1339,
+      "bytes": 121114,
+      "sha256": "6b13b5a0225a34b4af03b3e5f22e0f75c518c92b69cb9ffc4d571535a60df957"
+    },
+    "vault-score": {
+      "w": 1308,
+      "h": 1156,
+      "bytes": 56554,
+      "sha256": "774b65c115ab82e007e74304028b0f43d87078fe3b750155d48143e3283ded86"
+    }
   }
 }

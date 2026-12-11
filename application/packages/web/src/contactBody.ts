@@ -1,29 +1,7 @@
 /**
- * Contact ('contact') note body helpers - the single source of truth for
- * how a contact stores and displays its fields.
- *
- * A contact is a note with `type: 'contact'` whose body is a JSON document,
- * mirroring the vault's login body and the bookmark body. The display name
- * lives in the note's own `title`, because sorting, search, the list row
- * and note-links all read `title`. Everything else is in the body, in three
- * tiers: the fields the form always shows, the fields it shows only when
- * present, and `extras`, one row per vCard line the app does not model,
- * kept with its parameters so the export can write it back unchanged.
- *
- * Rules the whole pillar leans on:
- *   - Empty is absent. A field the contact does not have is not a key with
- *     an empty string; `buildContactBody` drops blanks and blank rows.
- *   - A phone number is stored exactly as typed or imported. The digits-only
- *     copy exists for the search index and the `tel:` link, nowhere else.
- *   - A date is a string. `--03-14` with no year is legal and common, and
- *     Apple writes the year 1604 to mean "none given".
- *   - Labels are free strings. The picker suggests a vocabulary; whatever
- *     the source said is kept, including a custom label.
- *   - `sections` are the owner's own groups of fields (#757), each field the
- *     login custom-field shape from `loginExtras.ts`. Builds before 0.509.0
- *     drop the key on save; every later build carries it (`carried`).
- *
- * Spec: docs/internal/specs/contacts-pillar.md (section 5)
+ * Contact note body helpers: how a contact stores and displays its fields.
+ * Empty is absent; a phone number is stored as typed; a date is a string
+ * (`--03-14` is legal, Apple writes year 1604 for "none"); labels are free.
  */
 
 /** A labelled value: a phone, an email, a website, a profile, a date, a related name. */
@@ -127,7 +105,7 @@ export type Contact = {
 
 /** Every key this version models, and the reason `carried` can exist: a stored
  *  key that is not in here was written by a version that knows more than this
- *  one. Kept in step with `buildContactBody` by tests/contactBody.test.ts. */
+ *  one. Kept in step with `buildContactBody` by a test. */
 const MODELLED_KEYS = new Set([
   'first', 'last', 'phones', 'emails', 'photo', 'photoBytes', 'middle', 'prefix',
   'suffix', 'nickname', 'phonetic', 'org', 'department', 'jobTitle', 'addresses',
@@ -570,9 +548,8 @@ export function contactSearchText(c: Contact): string {
 }
 
 /**
- * The parts of a stored date, from the vCard forms in the wild: `2015-03-04`,
- * `--03-14` (no year), `20150304`, and Apple's `1604-02-02`, whose year
- * means "none given". A string in no known shape is returned as text.
+ * The parts of a stored date in the vCard forms in the wild: `YYYY-MM-DD`,
+ * `--MM-DD` (no year), `YYYYMMDD`, and Apple's year 1604, meaning "none given".
  */
 function parseContactDate(value: string): { year: number | null; month: number; day: number } | null {
   const v = value.trim();
@@ -588,7 +565,7 @@ function parseContactDate(value: string): { year: number | null; month: number; 
 
 /** The month and day of a contact's birthday row, or null when it has none
  *  or its value is in no known shape. A birthday comes back every year; the
- *  year of birth, when the row has one, is `year`, for the age (#750). */
+ *  year of birth, when the row has one, is `year`, for the age. */
 export function contactBirthday(c: Contact): { month: number; day: number; year: number | null } | null {
   const row = c.dates.find((d) => d.label === BIRTHDAY_LABEL && d.value.trim() !== '');
   const d = row ? parseContactDate(row.value) : null;
@@ -610,9 +587,9 @@ export function contactOtherDates(c: Contact): { label: string; month: number; d
 }
 
 /**
- * A stored date as the reader's language writes it: "14 March" for a date
- * with no year, "4 March 2015" with one (or ISO "2015-03-04" / "03-14" when
- * `order` is `'ymd'`). Unparseable text is shown as it is.
+ * A stored date as the reader's language writes it ("14 March", "4 March
+ * 2015"), or ISO `YYYY-MM-DD` / `MM-DD` when `order` is `'ymd'`. Unparseable
+ * text is shown as it is.
  */
 export function formatContactDate(value: string, locale: string, order?: 'auto' | 'dmy' | 'mdy' | 'ymd'): string {
   const d = parseContactDate(value);
@@ -647,13 +624,9 @@ export function formatAddressLines(a: ContactAddress): string[] {
 }
 
 /* ── The re-import matcher ─────────────────────────────────────────────
- * A second import must not duplicate hundreds of people, and there is no
- * sync to lean on. A card is the same person when its uid matches, or when
- * its normalised name matches and the two share a phone number by digits
- * (or neither has a number), or when they share an email address. The
- * fallback carries the weight: Apple exports carry a UID, Android and
- * Google exports carry none, and a macOS export can carry only an email.
- * Spec: docs/internal/specs/contacts-pillar.md (section 7.5)
+ * A second import must not duplicate people. Same person: the uid matches, or
+ * the normalized name matches and a phone is shared by digits (or neither has
+ * one), or an email is shared. Android and Google exports carry no UID.
  */
 
 export type ContactMatchIndex = {

@@ -3,15 +3,8 @@ import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/st
 
 /**
  * "Sort lines" in the body's selection menu: reorder the selected sibling
- * list items, or sibling paragraphs, by the text of their own line.
- *
- * It works on document nodes, not on Markdown lines, because a nested list
- * lives inside its parent item: sorting the items carries every child along
- * in its own order, and an ordered list renumbers itself. The order is the
- * platform collator in the reader's language, with the same settings as
- * folders and tags (case and accents ignored, numbers by value).
- *
- * Spec: docs/internal/issues/archive/0391.md
+ * list items or paragraphs. It works on document nodes, not Markdown lines, so
+ * a nested list's children travel with their item. Collation matches folders.
  */
 
 type LineSortDirection = 'asc' | 'desc';

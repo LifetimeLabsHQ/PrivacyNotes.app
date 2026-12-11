@@ -3,9 +3,9 @@ id: 7f22
 title: "Samstag: Fuji"
 ---
 
-Um fünf aus dem Hotel. Zwei Stunden Zug, und die Stadt war einfach weg.
+![Der Fuji mit Schnee auf dem Gipfel, gerahmt von Kirschblüten.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Der Fuji mit Schnee auf dem Gipfel, gerahmt von Kirschblüten.](/onboarding/fuji.webp)
+Um fünf aus dem Hotel. Zwei Stunden Zug, und die Stadt war einfach weg.
 
 ```map
 35.3606, 138.7274

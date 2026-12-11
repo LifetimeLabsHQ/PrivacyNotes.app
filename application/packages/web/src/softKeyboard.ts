@@ -1,37 +1,8 @@
 /**
- * On-screen keyboard control for touch devices.
- *
- * Android Chrome raises the IME whenever a tap lands inside a contenteditable
- * that ALREADY holds focus, no matter what our handlers do. Skipping
- * `.focus()` therefore only helps while the editor is unfocused, which is why
- * the v0.223.5 checkbox fix looked complete and wasn't: dismiss the keyboard
- * with the Back button, leave the caret blinking, tap a checkbox, and it slides
- * straight back up.
- *
- * Setting `inputmode="none"` on the element suppresses the IME without moving
- * focus, so the caret and the selection survive. Removing the attribute again
- * does not re-open the keyboard by itself - the next ordinary tap does. That
- * makes it safe to arm for a single gesture and drop.
- *
- * Verified on a Pixel 10 / Android 16 against `dumpsys input_method`
- * (`mInputShown`): checkbox toggle, long-press-to-paste (selection handles and
- * the Cut/Copy/Paste bubble still appear, and Paste still inserts), and the
- * toolbar undo/redo buttons all stop raising the keyboard, while an ordinary
- * tap still opens it.
- *
- * One refinement on top (#223 follow-up): a long press ON TEXT is selection
- * intent - the user is grabbing a word to delete or replace it, and the very
- * next thing they reach for is Backspace. Suppressing there strands them with
- * a selection and no keys. So the guard hit-tests the touch point and only
- * suppresses when the press lands on empty space (paste intent, or an
- * accidental press - the two cases #223 reported).
- *
- * The attribute is only ever set while the keyboard is down. On Android 16
- * `inputmode="none"` also CLOSES a keyboard that is up, so a long press to
- * paste mid-typing dropped the keyboard, the page grew under the finger, and
- * the paste landed somewhere else (GitHub #452).
- *
- * Fix: GitHub #153 (checkbox toggle), #222 (undo/redo), #223 (long press)
+ * Keyboard control for touch devices. Android Chrome raises the IME on any tap
+ * inside an already-focused contenteditable, so skipping `.focus()` is not
+ * enough. `inputmode="none"` suppresses it with focus kept, and removing it
+ * reopens nothing, so it can be armed for one gesture.
  */
 
 import { detectPlatform } from './devices';
@@ -51,12 +22,10 @@ export function isSoftKeyboardUp(): boolean {
 }
 
 /**
- * True only when the runtime removes or lacks a system keyboard-dismiss control
- * (the native iOS app, where `keyboard_accessory.rs` strips the iOS `^ v Done`
- * bar app-wide for #533). Mobile Safari always draws its own Done bar above the
- * keyboard, and Android always has its system down-chevron / Back gesture, so
- * showing our CaretLineDown button there duplicates the OS control and eats
- * toolbar width.
+ * True only where the runtime lacks a system keyboard-dismiss control: the
+ * native iOS app, where `keyboard_accessory.rs` strips the iOS `^ v Done` bar.
+ * Mobile Safari draws its own Done bar and Android has Back, so our button
+ * there would duplicate the OS control and eat toolbar width.
  */
 export function needsInAppKeyboardDismiss(): boolean {
   if (typeof window === 'undefined') return false;
@@ -81,11 +50,10 @@ export function dismissSoftKeyboard(): void {
 }
 
 /**
- * True on touch-first devices (phones, tablets) where moving focus into a
- * contenteditable pops the on-screen keyboard. Mirrors the `(hover: none)`
- * heuristic the toolbar / code-block copy button already use. Deliberately
- * NOT `useIsMobile()`, which is a width test: a desktop window narrowed below
- * `lg` is "mobile" by that measure but still has a hardware keyboard.
+ * True on touch-first devices where focusing a contenteditable pops the
+ * on-screen keyboard (the `(hover: none)` test the toolbar / code-block copy
+ * button use). Not `useIsMobile()`: that is a width test, and a narrowed
+ * desktop window still has a hardware keyboard.
  */
 export function isSoftKeyboardDevice(): boolean {
   try {
@@ -99,7 +67,6 @@ export function isSoftKeyboardDevice(): boolean {
  * How long `inputmode="none"` stays on after a suppressed gesture. Long enough
  * to outlast Chrome's own show-keyboard decision, which trails the tap by a
  * frame or two, and short enough that the next deliberate tap types normally.
- * Spec: docs/internal/design-decisions.md (Soft keyboard suppression)
  */
 const RESTORE_MS = 400;
 
@@ -107,23 +74,13 @@ let restoreTimer: number | null = null;
 let suppressed: HTMLElement | null = null;
 
 /**
- * Suppress the on-screen keyboard for the gesture happening right now. No-op
- * with a hardware keyboard, and no-op while the keyboard is already up: the
- * job is to keep a closed keyboard closed, never to close an open one.
- *
- * Call it as the gesture starts (a touchstart handler), not after: the
- * attribute has to be in place before the browser decides to show the IME.
- * A touch screen only reports one gesture at a time, so a single pending
- * restore is enough - a second call re-arms the same window.
- *
- * There is no device test here on purpose. `inputmode` reaches an on-screen
- * keyboard and nothing else, so it costs nothing where there is none, and
- * asking `(hover: none)` first would refuse the phones that need it most: an
- * Android with a stylus or a paired mouse reports a hover-capable pointer and
- * still raises a keyboard over the caller's selection.
+ * Suppress the on-screen keyboard for the gesture happening now; call it at
+ * touchstart, before the browser decides to show the IME. No-op while the
+ * keyboard is up (Android 16 closes an open one on `inputmode="none"`). No
+ * `(hover: none)` test: an Android with a stylus or mouse still needs it.
  */
 export function suppressSoftKeyboard(el: HTMLElement | null | undefined): void {
-  if (!el || keyboardUp) return;
+  if (!el || keyboardUp || (typeof window !== 'undefined' && window.__pnKeyboard?.isVisible?.())) return;
   if (restoreTimer !== null) {
     window.clearTimeout(restoreTimer);
     // A different element may still be holding the attribute if the previous
@@ -145,12 +102,10 @@ export function isSoftKeyboardSuppressed(el?: HTMLElement | null): boolean {
 }
 
 /**
- * Whether a toolbar or editor action should move DOM focus into `el`.
- * True on pointer/hardware-keyboard devices (unless a touch/pen tap just armed
- * `suppressSoftKeyboard` on `el`) and true on touch devices while the soft
- * keyboard is already open so mid-typing formatting keeps it open. False on
- * touch while the keyboard is closed so tapping toolbar controls never pops
- * the keyboard on iOS WebKit or Android Chromium (#1173).
+ * Whether a toolbar or editor action should move DOM focus into `el`. True
+ * with a pointer or hardware keyboard and on touch while the soft keyboard is
+ * open; false on touch with it closed, so toolbar taps never pop the keyboard
+ * on iOS WebKit or Android Chromium.
  */
 export function shouldFocusEditorOnAction(el?: HTMLElement | null): boolean {
   if (isSoftKeyboardSuppressed(el)) return false;
@@ -158,30 +113,23 @@ export function shouldFocusEditorOnAction(el?: HTMLElement | null): boolean {
 }
 
 /**
- * How long a touch has to stay put before we treat it as a long press. Under
- * Android's own long-press threshold (~500ms) on purpose, so the suppression
- * is already in place by the time the gesture is recognized, and far above an
- * ordinary tap (50-150ms) so typing is unaffected.
- * Spec: docs/internal/design-decisions.md (Soft keyboard suppression)
+ * How long a touch stays put before it counts as a long press: under Android's
+ * own threshold (~500ms) so the suppression is in place when it is recognized,
+ * far above a tap (50-150ms) so typing is unaffected.
  */
 const LONG_PRESS_MS = 350;
 
 /**
- * Horizontal/vertical slop around a character's box when deciding whether a
- * long press landed on text. Fingers are imprecise; a press a few pixels off
- * a word still means that word. Kept small on purpose: the caret lookup
- * below snaps to the NEAREST text position, so without a tight box check a
- * press half a screen below the last line would still count as "on text".
- * Spec: docs/internal/design-decisions.md (Soft keyboard suppression)
+ * Slop around a character's box when deciding whether a long press landed on
+ * text: fingers are imprecise, but the caret lookup snaps to the NEAREST text
+ * position, so a loose box would count a press far below the last line.
  */
 const TEXT_HIT_SLOP_PX = 12;
 
 /**
- * Did the touch land on actual text, as opposed to empty space? Selection
- * intent vs paste intent, for the long-press guard: a press on a word selects
- * it and the user's next stop is Backspace, so the keyboard is wanted; a
- * press on empty space means the Paste bubble (or nothing at all), so it
- * is not.
+ * Did the touch land on actual text, as opposed to empty space? A press on a
+ * word selects it and Backspace comes next, so the keyboard is wanted; on
+ * empty space it means the Paste bubble, so it is not.
  */
 function pressOnText(x: number, y: number): boolean {
   let node: Node | null = null;
@@ -242,17 +190,10 @@ function pressOnText(x: number, y: number): boolean {
 }
 
 /**
- * Long-press detector for the keyboard guard, one instance per surface (the
- * editor body and the note title each own one). `start` arms it on touchstart;
- * `cancel` disarms it on anything proving the touch wasn't a long press - a
- * lift, a scroll, a second finger - and on unmount.
- *
- * The wait is the whole point: we cannot ask "was this a long press?" after
- * the fact, because by then the browser has already decided to show the
- * keyboard. So we bet on the press at 350ms and take the bet back if the
- * finger moves. The on-text check waits with it: it only runs for presses
- * that survive the 350ms, never on plain taps, and a touchmove has already
- * disarmed us by then so the touchstart point is still where the finger is.
+ * Long-press detector for the keyboard guard, one per surface (editor body,
+ * note title). `start` arms it on touchstart; `cancel` disarms it on a lift, a
+ * scroll, a second finger and unmount. It must bet on the press at 350ms: after
+ * the fact the browser has already shown the keyboard.
  */
 export function createLongPressGuard(): {
   start: (el: HTMLElement | null | undefined, touch?: { clientX: number; clientY: number }) => void;
@@ -270,8 +211,8 @@ export function createLongPressGuard(): {
       timer = window.setTimeout(() => {
         timer = null;
         // Selection intent: a long press on a word selects it, and Backspace
-        // is what follows. Let the keyboard come up for that one.
-        // Fix: GitHub #223 (follow-up: keep the keyboard for word selection)
+        // follows, so let the keyboard come up. A touchmove disarms us, so the
+        // touchstart point is still where the finger is.
         if (touch && pressOnText(touch.clientX, touch.clientY)) return;
         suppressSoftKeyboard(el);
       }, LONG_PRESS_MS);
@@ -302,11 +243,10 @@ function verticalScroller(el: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Whether the current DOM caret/selection inside `el` lies completely inside
- * the visible portion of its scroll container and visual viewport. When it
- * does not, leaving `el` focused across a touch tap makes Android Chromium
- * call `ScrollFocusedEditableNodeIntoView` at the end of `GestureTap` and
- * jump the note back to the off-screen caret (GitHub #1126).
+ * Whether the DOM caret/selection inside `el` lies fully inside its scroll
+ * container and the visual viewport. If not, leaving `el` focused across a tap
+ * makes Android Chromium call `ScrollFocusedEditableNodeIntoView` at the end of
+ * `GestureTap` and jump the note back to the off-screen caret.
  */
 export function isSelectionVisible(el: HTMLElement): boolean {
   const sel = el.ownerDocument.getSelection?.();
@@ -332,23 +272,10 @@ export function isSelectionVisible(el: HTMLElement): boolean {
 }
 
 /**
- * Stops a touch tap on a non-typing editor control (fold chevrons, callout
- * toggles, code block buttons and language dropdown, table sort arrows,
- * corner slot pills, task checkboxes) from raising a dismissed keyboard or
- * jumping the scroll container back to an off-screen caret (GitHub #1126).
- *
- * Two Android Chromium behaviors combine here:
- *  1. Keyboard closed, editor still focused (e.g. dismissed via Back): any
- *     tap whose `mousedown` prevents default leaves the contenteditable
- *     focused at the end of `GestureTap`, so Chromium raises the IME and
- *     scrolls the caret into view. `suppressSoftKeyboard` on `touchstart`
- *     arms `inputmode="none"` without blurring.
- *  2. Caret scrolled off-screen (including while the keyboard is already up,
- *     where `inputmode="none"` cannot run because Android 16 closes an open
- *     IME on it, #452): Chromium still runs `ScrollFocusedEditableNodeIntoView`
- *     on tap. Blurring the editor on the tap's synthesized `mousedown` (which
- *     never fires during a scroll drag) stops the jump while leaving mouse
- *     clicks and on-screen caret folds untouched.
+ * Stops a touch tap on a non-typing editor control (fold chevrons, checkboxes,
+ * code block buttons...) from raising a dismissed keyboard (touchstart arms
+ * `suppressSoftKeyboard`) or jumping the scroll to an off-screen caret (blur on
+ * the tap's synthesized `mousedown`, which never fires during a scroll drag).
  */
 export function guardEditorControlTouch(
   container: HTMLElement,
@@ -414,21 +341,17 @@ const KEEP_KEYBOARD_SELECTOR = [
 ].join(',');
 
 /**
- * App-wide touch keyboard dismissal (all touch platforms: iOS app, iOS Safari,
- * Android app, Android Chrome):
- * - Tapping non-interactive whitespace/chrome outside the focused field folds
- *   the keyboard (fixes iOS WebKit keeping focus when tapping plain divs in
- *   modals, settings, forms, lists, and Ninja).
- * - Drag-scrolling (>12px vertical) outside a focused single-line `<input>`
- *   folds the keyboard (lists, Ninja, settings, vault/contact/bookmark forms)
- *   without disturbing multi-line note/Markdown editing where writers scroll
- *   while typing.
+ * App-wide touch keyboard dismissal. A tap on non-interactive chrome outside
+ * the focused field folds it (iOS WebKit keeps focus on plain divs); so does a
+ * vertical drag outside a focused single-line `<input>`, never in multi-line
+ * note editing, where writers scroll while typing.
  */
 export function installSoftKeyboardDismiss(): () => void {
   if (typeof document === 'undefined') return () => {};
 
   let startX = 0;
   let startY = 0;
+  let startTime = 0;
   let startTarget: Element | null = null;
   let moved = false;
   let tracking = false;
@@ -449,6 +372,7 @@ export function installSoftKeyboardDismiss(): () => void {
     const touch = e.touches[0]!;
     startX = touch.clientX;
     startY = touch.clientY;
+    startTime = performance.now();
     startTarget = elementFrom(e.target);
     moved = false;
     tracking = true;
@@ -460,10 +384,16 @@ export function installSoftKeyboardDismiss(): () => void {
     const dx = Math.abs(touch.clientX - startX);
     const dy = Math.abs(touch.clientY - startY);
     if (dx > 10 || dy > 10) moved = true;
-    // Drag-scrolling outside a focused single-line input folds the keyboard.
+    // Drag-scrolling outside a focused single-line input folds the keyboard,
+    // unless the touch started inside a keep-keyboard container (e.g. Duress
+    // PIN setup) or the focused input is currently scrolled out of view.
     if (dy > 12 && dy > dx) {
       const active = document.activeElement;
       if (isTextInput(active) && startTarget && !active.contains(startTarget)) {
+        if (startTarget.closest(KEEP_KEYBOARD_SELECTOR)) return;
+        const rect = active.getBoundingClientRect();
+        const vh = window.visualViewport?.height ?? window.innerHeight;
+        if (rect.bottom > vh || rect.top < 0) return;
         tracking = false;
         dismissSoftKeyboard();
       }
@@ -474,6 +404,8 @@ export function installSoftKeyboardDismiss(): () => void {
     if (!tracking) return;
     tracking = false;
     if (moved) return;
+    // A long-press (e.g. pasting on Android) must never dismiss the keyboard.
+    if (performance.now() - startTime >= 300) return;
     const active = document.activeElement;
     if (!isEditableElement(active)) return;
     const target = elementFrom(e.target) ?? startTarget;

@@ -1,21 +1,8 @@
 /**
- * TrackerPills - modular mood & wellness tracker UI for journal entries.
- *
- * Renders a row of pill buttons above the editor. Each pill has three states:
- *   1. Empty (not filled) - muted outline, shows "+" icon
- *   2. Active (expanded)  - user is filling in data, shows inline picker
- *   3. Filled (collapsed) - shows the logged value as a compact chip
- *
- * The row wraps and shows every tracker of the setup; it never scrolls
- * sideways, so no pill is out of reach on any width. When `collapsed` is true
- * (editor focused / keyboard open), only filled pills are shown as a short
- * swipeable strip with shortened labels but icons preserved.
- *
- * The guided pass is the row's own: in the check-in card it starts at once
- * (`flow`), in the entry it starts when a picker commits. A picker that
- * commits and closes opens the next tracker without a value, and a bar over
- * the panel names the step and offers Next (Finish on the last) and, in the
- * entry, Done. Spec: docs/internal/design/ui-patterns.md section 141
+ * TrackerPills - tracker pills above the journal editor; the row never scrolls
+ * sideways. The guided pass starts at once in the check-in card (`flow`), in
+ * the entry when a picker commits; its bar offers Next and, in the
+ * entry, Done.
  */
 
 import { answeredHabitIds, customHabitsNow } from './habitList';
@@ -65,7 +52,7 @@ import {
   weightToDisplay,
   type CustomTrackerTemplate,
 } from './trackerTypes';
-import { bloodGlucoseText, caffeineText, sleepHoursText, waterText } from './trackerExport';
+import { bloodGlucoseText, caffeineText, hoursText, waterText } from './trackerExport';
 import { TRACKER_ICONS } from './trackers/icons';
 import { ActivityPill } from './trackers/ActivityPill';
 import { CustomPill } from './trackers/CustomPill';
@@ -112,9 +99,8 @@ export interface TrackerPillsProps {
    *  tracker opens at once and committing advances through the row; in `free`
    *  mode (reopening an already-logged day to update) every pill opens and
    *  closes on tap without forcing the step-by-step wizard. `onFinish` runs
-   *  when the pass ends. `extra` sits under the open panel. `done`, once the
-   *  pass has ended, takes the place of the step bar and the panel while the
-   *  pills stay: the card's success state. */
+   *  when the pass ends. `extra` sits under the open panel. `done` replaces
+   *  the step bar and panel once the pass has ended: the card's success state. */
   flow?: { onFinish: () => void; extra?: ReactNode; done?: ReactNode; mode?: 'guided' | 'free' };
   /** The card only: the pills on the start, the step bar and the open panel
    *  in a column of the panel's width on the end, for a card far wider than
@@ -148,7 +134,6 @@ function MiniPill({ color, icon, label, onClick }: { color: string; icon: ReactN
  * The one place the row decides between a swipeable strip and a wrapping row.
  * `touch` hides the scrollbar because a finger needs no bar; `pointer` wraps
  * because a hidden bar is unreachable with a mouse.
- * Spec: docs/internal/design/ui-patterns.md section 85 (hidden sideways scroll).
  */
 const SCROLL_OR_WRAP = {
   touch: 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
@@ -354,7 +339,7 @@ export function TrackerPills({
     }
     if (activeBuiltins.includes('sleep') && data.sleep) {
       const sq = data.sleep.quality ? t(`sleep.quality.${data.sleep.quality as SleepQuality}`) : null;
-      const sh = data.sleep.hours != null ? sleepHoursText(data.sleep.hours) : null;
+      const sh = data.sleep.hours != null ? hoursText(data.sleep.hours) : null;
       const sLabel = sq && sh ? `${sq} (${sh})` : (sq ?? sh);
       if (sLabel) {
         pills.push({ key: 'sleep', color: BUILTIN_TRACKER_COLORS.sleep, icon: TRACKER_ICONS.sleep, label: sLabel, toggle: 'sleep' });
@@ -426,7 +411,7 @@ export function TrackerPills({
         if (entry?.value != null) {
           const label = t.type === 'pair' && typeof entry.value === 'number' ? pairText(entry.value, entry.value2, t.unit)
             : t.type === 'counter' ? counterText(counterTotal(t.id, history, entryDay, entry), t.limit)
-            : `${entry.value}`;
+            : t.type === 'duration' && typeof entry.value === 'number' ? hoursText(entry.value) : `${entry.value}`;
           pills.push({ key: `c-${t.id}`, color: customTrackerColor(t) ?? '#888', icon: <CustomTrackerGlyph icon={t.icon} />, label, toggle: `custom-${t.id}` });
         }
       }
@@ -988,8 +973,7 @@ export function TrackerPills({
           <div className="ms-auto flex flex-wrap justify-end gap-2">
             {/* The days with this tracker, in Journals: a quiet tool of the
                 open panel, beside Done and Next. The bar stops the
-                pointerdown, so the panel stays open until the press lands.
-                Spec: docs/internal/specs/tracker-focus-771.md (section 5) */}
+                pointerdown, so the panel stays open until the press lands. */}
             {focusLink && expandedFocusId && (
               <Button variant="secondary" icon={<FunnelSimple aria-hidden="true" />} onClick={() => focusLink(expandedFocusId)}>
                 {t('showEveryDay')}

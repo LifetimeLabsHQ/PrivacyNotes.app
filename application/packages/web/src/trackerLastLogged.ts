@@ -5,12 +5,9 @@ import { createListeners } from './listeners';
 import type { JournalTrackerData } from './trackerTypes';
 
 /**
- * The last value a person logged for a number, so an empty panel starts from
- * it: the stepper shows it as its starting number, and minus or plus move
- * from there. Nothing is written until the person taps or types. One store
- * for every number panel, in the check-in card and in the journal entry
- * alike; the notes view writes the history, newest day first.
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * The last value a person logged for a number, so an empty panel starts from it: the stepper shows it as its
+ * starting number, and minus or plus move from there. Nothing is written until the person taps or types. One
+ * store for every number panel; the notes view writes the history, newest day first.
  */
 
 let history: readonly JournalTrackerData[] = [];

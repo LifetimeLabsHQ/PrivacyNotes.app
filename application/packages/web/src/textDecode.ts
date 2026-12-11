@@ -1,10 +1,8 @@
 /**
  * Plain-text attachment decoding and in-file search, pure and off the boot path.
- *
  * Handles UTF-8 (with or without BOM), UTF-16 LE/BE (BOM or alternating-NUL
- * Windows files), and legacy Windows-1252 / ISO-8859-1 files, while rejecting
- * binary payloads disguised with a text extension and capping very large files
- * (such as multi-megabyte logs) so the viewer stays responsive.
+ * Windows files) and legacy Windows-1252 / ISO-8859-1, rejects binary payloads
+ * with a text extension, and caps very large files so the viewer stays responsive.
  */
 
 /** Maximum bytes decoded for the in-app plain-text viewer (1 MB). */

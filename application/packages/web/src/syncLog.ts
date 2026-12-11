@@ -2,16 +2,10 @@ import { useSyncExternalStore } from 'react';
 import type { PushHalt } from './sync';
 
 /**
- * Device-local log of the last sync passes, for the sync panel: the
- * "last sync N min ago" line, the pass bars, and the activity list.
- *
- * Written by useSyncOrchestrator around each real pass (demo, floor,
- * pause and mutex skips never log - they are non-events). Persisted so
- * the panel can answer "when did this device last sync" across a
- * restart. Counts are taken from SyncResult: `up` is the rows the server
- * accepted, `down` is rows plus tombstones the pull applied, `failed` is
- * the notes the pass could not push, each with its own reason, and
- * `halted` is a push that stopped before it reached every dirty row.
+ * Device-local log of the last sync passes, for the sync panel. Written by
+ * useSyncOrchestrator around each real pass; demo, floor, pause and mutex skips
+ * are non-events and never log. Persisted so the panel can answer "when did this
+ * device last sync" across a restart. `down` is rows plus tombstones the pull applied.
  */
 
 export type SyncPassEntry = {
@@ -107,11 +101,10 @@ export function lastOkSyncAt(): number | null {
 }
 
 /**
- * Whether the log lets a status say "Synced". 'never': no pass on this
- * device has finished a clean pull, so the local vault can be anything
- * from empty to half a download. 'pullFailed': the newest pass could not
- * read the server. A pass that only ran tells nothing about what this
- * device holds; a finished clean pull is the least a green check needs.
+ * Whether the log lets a status say "Synced"; a finished clean pull is the least a
+ * green check needs. 'never': no pass on this device has finished one, so the
+ * local vault can be anything from empty to half a download. 'pullFailed': the
+ * newest pass could not read the server.
  */
 export function pullStanding(log: readonly SyncPassEntry[]): 'ok' | 'never' | 'pullFailed' {
   const last = log[log.length - 1];

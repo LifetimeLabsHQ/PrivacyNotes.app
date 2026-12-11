@@ -28,16 +28,10 @@ export function useOpenItem(args: {
   const { taskContainingNotes, displayNotes } = displayState;
   const selected = notes.find((n) => n.id === selectedId) ?? null;
 
-  // A note the user is working in must not lock under them, so while a
-  // protected note is the open one, input carries the unlock window forward.
-  // The watch ends when that note stops being the open one, which is when the
-  // window starts running out again (issue #254).
-  // A note shut with Lock is not being worked in: input at its gate must not
-  // carry the window forward for the other protected notes (#723).
-  // An open protected section keeps the window open while the person works
-  // in it, as an open protected note does; otherwise the section would shut
-  // mid-typing. Cost: that work keeps protected notes open too.
-  // Spec: docs/internal/specs/section-lock.md (section 7)
+  // A note the user is working in must not lock under them: while a protected
+  // note is open, input carries the unlock window forward. A note shut with Lock
+  // is not worked in: input at its gate must not carry it for other notes. An
+  // open protected section keeps the window open too, else it shuts mid-typing.
   const inOpenSection = keepsSectionOpen(view, selected, protectedViews, shutViews);
   const selectedIsProtected = (selected?.pinProtected === 1 && !isNoteRelocked(selected.id)) || inOpenSection;
   useEffect(() => {
@@ -46,18 +40,10 @@ export function useOpenItem(args: {
   }, [selectedIsProtected, selectedId, userSettings.pinTimeoutMinutes]);
 
   /**
-   * Previous and next note IN THE LIST, for the editor header's two
-   * chevrons and their shortcuts (GitHub #246).
-   *
-   * "The list" is whatever the list pane is showing, filters and sort
-   * included, which is also what the grid renders - both read
-   * `displayNotes`, so the arrows follow either without knowing which is
-   * on screen. The tasks pillar is the one view with a list of its own.
-   *
-   * Bookmarks now open their detail pane on selection just like every other
-   * item (#981, #1027), so the prev/next arrows step through them normally.
-   * Nothing to step to leaves the arrow disabled, so it never promises a
-   * move it will not make - which is why one helper answers both questions.
+   * Previous and next note IN THE LIST, for the editor header's chevrons and
+   * shortcuts: whatever the list pane or grid shows, filters and sort included
+   * (both read `displayNotes`); the tasks pillar has a list of its own.
+   * Nothing to step to leaves the arrow disabled, so one helper answers both.
    */
   const neighbourNoteId = useCallback((step: -1 | 1) => {
     // The same list the effect above mirrors into displayNotesRef, read
@@ -79,25 +65,17 @@ export function useOpenItem(args: {
   }, [neighbourNoteId]);
 
   /**
-   * Whether the wide pane currently holds something.
-   *
-   * The two-pane layout below is written around `selected`, which is a NOTE.
-   * The Markdown pillar never selects a note - what it opens lives in
-   * `markdownFile` - so `selected` is null there even with a file open, and the
-   * layout drew the wrong conclusion twice: below `md` the list kept the full
-   * width and the file pane stayed hidden, so opening a file looked like
-   * nothing happened; in grid mode the file pane was hidden at EVERY width.
+   * Whether the wide pane currently holds something. The layout below is
+   * written around `selected`, a NOTE, but the Markdown pillar never selects a
+   * note (its file lives in `markdownFile`), so `selected` is null there even
+   * with a file open and the file pane would stay hidden.
    */
   const [bookmarkFocusSignal, setBookmarkFocusSignal] = useState(0);
   const paneOccupied = selected != null || (view === 'markdown' && markdownFile != null);
-  // A grid with nothing open still docks the pane beside it while there are
-  // tabs, so the tab strip stays in reach (#789). Only where the grid keeps
-  // room beside it (1400px and up), and never on Home, which is all widgets.
-  // Spec: docs/internal/specs/note-tabs.md
-  // The strip shows once there is something to switch between: two tabs, or a
-  // pinned one (which stays when its item is closed). One open item alone
+  // A grid with nothing open still docks the pane while there are tabs, so the
+  // strip stays in reach: only at 1400px and up, never on Home (all widgets).
+  // The strip shows once two tabs, or a pinned one, exist; one open item alone
   // draws no strip, and the note gets the row.
-  // Spec: docs/internal/specs/note-tabs.md (section 3)
   const tabStripShown = tabsShown
     && (spaceTabs.tabs.length > 1 || spaceTabs.tabs.some((n) => openTabs.pinnedIds.has(n.id)));
   const tabsPane = gridMode && !paneOccupied && view !== 'dashboard' && view !== 'markdown'

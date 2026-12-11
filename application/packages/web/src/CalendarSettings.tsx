@@ -16,12 +16,8 @@ import { defaultCalendarSettings, defaultReminderTitleKinds, defaultSettings, ty
 import { ReminderPermissionControl, useReminderPermission, useRemindersThrough, REMINDER_PLATFORM } from './notesView/useReminders';
 
 /**
- * Settings › Date & Time › Calendar: the default alerts (Pro), whether a reminder shows the
- * title, where reminders ring on this device, the first day of the week, the
- * hours the hour grid opens on and the week numbers. Every value syncs; where
- * a reminder rings is this device's own answer. Under Reminders, the
- * subscribed calendars, each with its space (#772), and a field to add one.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (decisions 11, 12, 15; step 7; section 14)
+ * Settings › Date & Time › Calendar. Every value syncs, except where a
+ * reminder rings, which is this device's own answer.
  */
 
 const FIELD = 'w-[6.75rem] rounded-md bg-track border border-divider ps-2.5 py-1.5 text-body text-pn tabular-nums focus:border-accent focus:outline-none';

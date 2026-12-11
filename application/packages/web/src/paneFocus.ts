@@ -1,12 +1,7 @@
 /**
- * F6 and Shift+F6: move the focus to the next or previous pane (the
- * sidebar, the list, the editor), the Windows convention for an app made of
- * panes. A pane is an element with `data-pane`, in document order, and only
- * a pane on screen counts. Focus lands on the pane's own place: the note
- * text in the editor, the open row in the list, a tag or folder row in the
- * sidebar; else on the pane's first control.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (section 6)
+ * F6 and Shift+F6: move focus to the next or previous pane: an element with
+ * `data-pane`, in document order, visible only. Focus lands on the pane's own
+ * place (see PLACE), else its first control.
  */
 
 /** The places of each pane, best first. */

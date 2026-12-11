@@ -194,7 +194,6 @@
     "feedback": "Comentarios",
     "import": "Importar",
     "downloads": "Descargas",
-    "rate": "Valorar",
     "markdown": "Markdown",
     "markdownTip": "Sin cifrar",
     "bookmarks": "Marcadores",
@@ -327,6 +326,8 @@
     "aboveList": "Encima de la lista",
     "chipIcon": "Icono",
     "chipLongPreview": "Vista previa larga",
+    "chipCover": "Portada",
+    "chipLargeCover": "Portada grande",
     "chipSize": "Tamaño del archivo",
     "chipTags": "Carpeta y etiquetas",
     "chipStatus": "Iconos de estado",
@@ -1243,7 +1244,8 @@
     "chipJson": "Sale JSON",
     "chipMcp": "MCP para apps de IA",
     "factAddTitle": "Solo añadir",
-    "factAddSub": "El comando no puede abrir, cambiar ni eliminar tus notas",
+    "factCloudAddTitle": "La bandeja de entrada en la nube solo permite añadir",
+    "factAddSub": "Para leer o editar, activa el acceso local más abajo",
     "factEncTitle": "Cifrado en tu ordenador",
     "factEncSub": "Como cada nota de tu bóveda",
     "tagline": "De tu terminal a todos tus dispositivos",
@@ -1253,7 +1255,12 @@
     "stepSave": "Guarda tu primera nota",
     "mcpTitle": "Úsalo desde una app de IA",
     "mcpGuide": "Guía de configuración de MCP",
-    "mcpHint": "Añade esto a los servidores MCP de una app de IA. Así podrá guardar notas desde cualquier chat, con la misma conexión.",
+    "mcpHint": "Añade esto a los servidores MCP de una app de IA para que pueda guardar notas, o leerlas y gestionarlas cuando el acceso local esté activado.",
+    "aiSetupTitle": "¿No sabes por dónde empezar? Deja que tu IA lo configure.",
+    "aiSetupSub": "Copia este prompt y pégalo en tu app de IA o agente de programación. Lee nuestra documentación y te guía paso a paso, o lo configura por ti.",
+    "aiSetupCopy": "Copiar prompt de configuración",
+    "aiSetupPreview": "Ver el prompt",
+    "aiSetupPrivacy": "Sin ID de cuenta, nombres de carpetas ni rutas personales",
     "statusConnected_other": "{{count}} ordenadores conectados",
     "statusNone": "Aún sin conectar",
     "whereHeading": "Adónde van las notas",
@@ -1509,6 +1516,10 @@
       },
       "storage": {
         "help": "Tu anillo de almacenamiento cifrado, con recuento"
+      },
+      "vaultScore": {
+        "name": "Puntuación de la Bóveda",
+        "help": "Lo seguras que son tus contraseñas guardadas, sobre 100"
       }
     },
     "empty": {
@@ -1530,6 +1541,12 @@
       "birthdays": "No hay cumpleaños en los próximos 30 días",
       "tracker": "Todavía no hay nada registrado",
       "milestone": "Todos los hitos alcanzados"
+    },
+    "vaultScore": {
+      "empty": "Aún no hay contraseñas guardadas",
+      "leaked": "Filtradas",
+      "reused": "Reutilizadas",
+      "aria": "Puntuación de la Bóveda: {{score}} sobre 100. Abrir la Bóveda"
     },
     "headerTasks_one": "{{formatted}} tarea pendiente",
     "headerEvents_one": "{{formatted}} evento hoy"

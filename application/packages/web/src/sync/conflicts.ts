@@ -275,7 +275,6 @@ export async function writeConflictAnswer(
         // A payload written for another row, or a row older than the one
         // this device synced (a rollback), is not the server's version:
         // the shown one stands in, as for an unreadable row.
-        // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
         const verdict = checkNoteBind(payload.bind, { id: noteId, kind: 'note', updatedAt: data.updated_at }, data.changed_at);
         const live = await db.notes.get(noteId);
         const olderThanShown = compareStamps(shown.updatedAt, data.updated_at) > 0;
@@ -361,7 +360,6 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
     } catch (err) {
       // A row that does not open over an unsynced note joins the list of
       // notes this device cannot open, as a clean one does at the pull.
-      // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
       if (!(err instanceof KeyEpochUnknown)) await recordUnopenedRows({ failed: [{ id: note.id, nonce: existing.nonce }], settled: [] });
       throw err;
     }
@@ -369,7 +367,6 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
     // nothing merges with it, the note stays unsynced here, and the row
     // goes on the list of notes this device cannot open, whose answers
     // settle it ("send this device's copy again" lands over that row).
-    // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
     if (checkNoteBind(serverPayload.bind, { id: note.id, kind: 'note', updatedAt: existing.updated_at }, existing.changed_at) === 'moved') {
       console.error('[sync] server payload bound to another row for', note.id);
       recordSyncFault({ step: 'push', code: 'bind', ref: note.id });
@@ -414,7 +411,6 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
     // A server row older than the generation this device last synced is a
     // rollback: this device's note goes up over it, and no field of the old
     // generation is merged into it.
-    // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
     const rollback = !echo && olderThanSynced(noteBaseOf(note), existing.updated_at);
     // Field by field against the version this device last synced: a
     // field only one side changed takes that side, whichever stamp is
@@ -507,7 +503,7 @@ export async function resolvePushConflict(ctx: PassCtx, note: LocalNote, existin
 
     // Two sides can each leave a schedule that holds while their merge does
     // not (an end day kept from one side before a day moved on the other);
-    // the merge keeps what holds. Spec: docs/internal/specs/calendar-pillar-spec.md (section 4.2)
+    // the merge keeps what holds.
     const merged: NoteFields = { ...rest, body, trackers: normalizeSchedule(rest.trackers, rest.type) };
     const editedAt = mergedEditedAt(local, server, merged);
     // A server copy that lost the flag to an older writer is not "the

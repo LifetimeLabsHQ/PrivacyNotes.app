@@ -531,7 +531,7 @@
     "usKicker": "All of it in one app, encrypted on your device.",
     "usFreeBig": "free forever",
     "usProOnce": "once, yours for life",
-    "usProLine": "Every device, up to 6 customizable spaces, 50 versions of each note, PIN-locked notes, wellness insights and 1 GB of storage (20x free). Extra storage from ${{price}} a year, the only thing we bill yearly."
+    "usProLine": "Every device, up to 6 customizable spaces, 50 versions of each note, PIN-locked notes, wellness insights, 1 GB of storage (20x free), and files up to 5 GB in the apps (2 GB on web). Extra storage from ${{price}} a year, the only thing we bill yearly."
   },
   "extras": {
     "kicker": "And also",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "About",
       "hotkeys": "Hotkeys",
-      "rating": "Rating"
+      "rating": "Rate or share"
     },
     "intro": "<brand/> keeps your notes, tasks, passwords, journal, files, calendar, contacts and bookmarks in one place, with mood and medication tracking. Everything is encrypted on your device with a key made from your recovery phrase, and it stays encrypted on our servers in <nowrap>Switzerland</nowrap> and the EU. It works offline, and the app is open source.",
     "versionHeading": "Version",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Give something back",
-    "intro": "Most people never pay us anything, and that is by design. A rating is a lovely way to say thanks.",
+    "intro": "Most people never pay us anything, and that is by design. A rating or a word to a friend is a lovely way to say thanks.",
     "outro": "We read every review that comes in, and a word from someone who uses this daily is what keeps us going.",
+    "shareHeading": "Tell a friend",
+    "copyMessage": "Copy message",
+    "ratingsHeading": "Or leave a rating",
     "descGithub": "Star the repo on GitHub",
     "descAppStore": "Rate PrivacyNotes on the App Store",
     "descPlay": "Rate PrivacyNotes on Google Play",

@@ -23,10 +23,8 @@ function paintedColor(el: Element | null, fallback: string): string {
 
 /**
  * One square per day of a year in the mood colors, free. The grid reads the
- * mood series of the chosen year, never the entries; a tap opens the day. The
- * picture it saves carries no title and no name, so it can be shared as it
- * is: a reader sees colors and nothing else.
- * Spec: docs/internal/specs/wellness-statistics.md (section 8)
+ * mood series, never the entries. The saved picture carries no title and no
+ * name, so it can be shared as it is.
  */
 export function YearInPixels({
   model,

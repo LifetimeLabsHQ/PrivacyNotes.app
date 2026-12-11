@@ -1,4 +1,4 @@
-import i18n, { activeLocale, preferredLocale, SUPPORTED_LOCALES, ensureLocaleLoaded } from './i18n';
+import i18n, { activeLocale, preferredLocale, ensureLocaleLoaded } from './i18n';
 
 // LANGUAGE_META + Flag moved to languageData.tsx (dependency-free) so the
 // static-page build (faq-page.ts) can share them without importing i18n.
@@ -22,30 +22,23 @@ export function currentLanguageChoice(): string {
 // here because this is where callers look for anything about language.
 export { activeLocale, preferredLocale };
 
-// Spec: docs/internal/specs/rtl-handoff.md (Arabic numerals: Western digits)
 const LATIN_DIGITS = '-u-nu-latn';
 
 /**
- * The BCP-47 tag to pass to any Intl/toLocale* API - `activeLocale()` (or an
- * explicit override, for callers that already resolved a locale elsewhere),
- * except an Arabic tag gains `-u-nu-latn` so the UI renders Western 0-9 digits
- * instead of Intl's Arabic-Indic default. That holds for a tag with a region
- * too ("ar-EG", which the date locale builds). This is the one function that
- * should ever feed one of those APIs; `activeLocale()` itself stays the
- * comparison/routing value (URL slugs, `lang` params, "is this the current
- * language" checks) and must not be given Intl's `-u-nu-latn` suffix.
+ * The BCP-47 tag for any Intl/toLocale* API: `activeLocale()` or an override.
+ * An Arabic tag (also "ar-EG") gains `-u-nu-latn` so the UI renders Western
+ * 0-9 digits. `activeLocale()` stays the comparison/routing value (URL slugs,
+ * `lang`) and must not get the suffix.
  */
 export function intlLocale(locale: string = activeLocale()): string {
   return locale === 'ar' || locale.startsWith('ar-') ? `${locale}${LATIN_DIGITS}` : locale;
 }
 
 /**
- * Every locale tag the device states, for the one thing the app language
- * cannot say: the region a person formats dates in. The runtime's own default
- * leads, because a system webview takes it from the region set in the
- * operating system; the browser's preferred languages follow. The tags are
- * raw, so a Linux box can hand over "C" or "en_US". Every list row asks for
- * them, so a runtime without a languages list must not throw here.
+ * Every locale tag the device states, for the region a person formats dates
+ * in. The runtime's own default leads (a system webview takes it from the OS
+ * region); preferred languages follow. Tags are raw ("C", "en_US" on Linux).
+ * Every list row asks, so a runtime without a languages list must not throw.
  */
 export function deviceLocaleTags(): string[] {
   // date-ok: reads the device region and formats nothing
@@ -61,10 +54,8 @@ export function deviceLocaleTags(): string[] {
 /**
  * Apply a language. 'system' clears the override and follows the browser.
  *
- * Catalogs are lazy per locale (see i18n.ts), so the target's strings are
- * fetched BEFORE the switch - swapping first would render a frame of raw
- * keys or English. A failed fetch leaves the current language in place
- * rather than switching to an empty catalog.
+ * Catalogs are lazy (see i18n.ts), so strings are fetched BEFORE the switch,
+ * or a frame of raw keys renders. A failed fetch keeps the current language.
  */
 export function setLanguage(value: string): void {
   const target = value === 'system' ? navigator.language || 'en' : value;

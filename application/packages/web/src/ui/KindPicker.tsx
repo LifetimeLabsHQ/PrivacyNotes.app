@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, Check, FunnelSimple, X } from '../icons';
 import { TOUCH_ROW } from '../touchTarget';
@@ -19,6 +19,7 @@ export function KindPicker<K extends string>({
   allKey = 'all' as K,
   tabIndex,
   bare = false,
+  footer,
 }: {
   kinds: readonly KindChip<K>[];
   value: K;
@@ -30,6 +31,8 @@ export function KindPicker<K extends string>({
   tabIndex?: number;
   /** Omit the outer pane padding and bottom divider when placed inside a shared band. */
   bare?: boolean;
+  /** An action below the kinds, after a divider (the Vault's leak check); `close` shuts the menu. */
+  footer?: (close: () => void) => ReactNode;
 }) {
   const { t } = useTranslation('common');
   const isPhone = useIsSmallScreen();
@@ -134,6 +137,7 @@ export function KindPicker<K extends string>({
             );
           })}
         </div>
+        {footer?.(() => setOpen(false))}
       </Popover>
     </div>
   );

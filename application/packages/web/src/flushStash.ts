@@ -16,78 +16,8 @@ import { isWipeSignOutActive } from './liveSignIn';
 import { readStringList } from './localStore';
 
 /**
- * Last-chance durable copy of an in-flight body edit.
- *
- * The editor's beforeunload/pagehide flush hands the serialized markdown
- * to the async save pipeline, but a tab closed within the debounce
- * window (~300 ms after the last keystroke) dies before the IndexedDB
- * write commits and the edit is lost. localStorage writes are
- * synchronous and survive page death, so the flush stashes the body
- * here and the next boot folds it back in.
- *
- * Two slots, so a fresh stash and a kept text never compete. Only the
- * flush writes the fresh slot. A stash its note refuses at boot (the note
- * is read-only) moves to the kept slot, and the fresh slot is free again
- * for the next close. A refused text left in the fresh slot, protected
- * from being overwritten, would instead let one note that stays read-only
- * switch the last-chance copy off for every other note on the device,
- * with nothing to show it. The kept slot holds ONE text: when a second
- * note refuses its stash, the newer refusal replaces the text kept before
- * it, and a breadcrumb says so. A kept text that cannot be saved (storage
- * is full) is dropped with a breadcrumb, never kept in a weaker form.
- *
- * Three shapes coexist, and the versioning is load-bearing for rollback
- * safety:
- *  - legacy: { noteId, body, at } - plaintext, what reader-mode builds
- *    write and every already-shipped reader validates via
- *    `typeof body === 'string'`.
- *  - v2:     { v: 2, noteId, sealed: "<b64 nonce>:<b64 ct>", at } - what
- *    sealed-writer builds write. It deliberately has NO `body` field,
- *    so every older reader discards it instead of folding base64 in as
- *    note content. This reader accepts both: the legacy shape is
- *    honored once (the last pre-writer session's in-flight edit must
- *    not be dropped on upgrade day).
- *  - v3:     the same envelope, written only to the kept slot by a boot
- *    whose note refused the text. Its sealed payload is [text,
- *    fingerprint of the body the refusal saw], under its own AAD, and it
- *    has no `body` field either, so every older reader discards it too.
- *  - v4:     the fresh slot's envelope when the open editor said what body
- *    it was showing. Its sealed payload is [text, mark of that body], under
- *    its own AAD, with no `body` field, and older readers know v2 and v3
- *    only, so they discard it rather than misread the pair as text.
- * The seal runs synchronously (noble), which is what makes sealing
- * possible inside pagehide at all.
- *
- * Every sealed shape carries the key epoch `e` of the local key that sealed
- * it (keyRing.ts), none for epoch 1, so an account that never changed its
- * phrase writes the slots as before. A stash opens with the key of its own
- * epoch. A stash of an epoch this device holds no key for is not damaged,
- * and dropping it would lose the typing it holds: it moves to a third slot,
- * the waiting list, which no close writes, and stays there until a boot
- * holds its key or its note is gone from this device.
- * Spec: docs/internal/plans/phrase-change.md (6.2, flush stash; 6.6)
- *
- * Which rule decides. A stash is written while the page is being torn
- * down, when the stored row cannot be read. What the page still knows is
- * the body the editor was showing before the typing it stashes, so a v4
- * stash applies while the row still holds that body, decided inside the
- * replay write. The save a stash covers removes it once it commits, so a
- * stash still there at boot holds typing that never reached the row, and a
- * later revert to the body before it cannot bring it back. A row that holds
- * another body was either written again after the stash (it is newer, and
- * the stash is dropped) or rewritten under the editor by a pull of another
- * device's version, which carries that device's older stamp (#497): there
- * the typed text is kept as a "(conflict)" copy and the pulled version
- * stays. A v2 stash, written with no editor behind it, applies only when it
- * is newer than the stored note. A read-only note refuses the text, and
- * turning read-only off moves the note's stamp past the stash, so a refusal
- * seals the fingerprint in and the stamps stop deciding: the text applies
- * while the note still holds the body the refusal saw, and is dropped once
- * anybody has changed it, because applying it then would overwrite that
- * change. Reader mode seals nothing, so there a refused stash is kept as it
- * was written, under the stamp rule.
- *
- * Spec: docs/internal/specs/local-at-rest.md (section 3.4, flushStash)
+ * Last-chance copy of an in-flight body edit: pagehide cannot await IndexedDB, so
+ * the flush stashes it in synchronous localStorage; the next boot folds it back in.
  */
 
 // Demo-bucketed like the credential keys: `?demo=1` runs on the same
@@ -97,7 +27,7 @@ export const STASH_KEY = credentialKey('privacynotes.flushStash');
 export const KEPT_STASH_KEY = credentialKey('privacynotes.flushStash.kept');
 /** Stashes sealed under a key epoch this device holds no key for yet: a JSON
  *  list of the stashes as they were stored, oldest first. Only a boot writes
- *  it. Spec: docs/internal/plans/phrase-change.md (6.2, flush stash) */
+ *  it. */
 const WAITING_STASH_KEY = credentialKey('privacynotes.flushStash.waiting');
 /** The waiting list keeps this many stashes; a longer one loses its oldest. */
 const WAITING_MAX = 8;
@@ -221,12 +151,10 @@ export function isFlushingEditorsForExit(): boolean {
 }
 
 /**
- * Make every open editor write what it holds now, the way a closing tab
- * does: `useDebouncedMarkdownSave` answers `beforeunload` and a drawing
- * (`DrawingItem.tsx`) answers `pagehide`, each with the synchronous stash and
- * the save. For a page that ends with no real unload event (an updater's
- * quit), or before an unload that must not race the editor's unmount (a
- * lock's reload, lockReload.ts).
+ * Make every open editor write what it holds now, as a closing tab does
+ * (`useDebouncedMarkdownSave` answers `beforeunload`, `DrawingItem.tsx`
+ * `pagehide`): for a page ending with no unload event (an updater's quit), or
+ * before an unload that must not race the editor's unmount (lockReload.ts).
  */
 export function flushEditorsForExit(): void {
   const prev = flushingForExit;
@@ -267,11 +195,10 @@ export function tabEditWaits(): boolean {
 }
 
 /**
- * Forget the fresh stash when it holds this note: the editor that wrote it
- * was found behind its row (a save of another device's version arrived), so
- * replaying it at the next boot would put the old text back over that
- * version (#497). The note id sits beside the sealed text, so no key is
- * needed to tell.
+ * Forget the fresh stash when it holds this note: the editor that wrote it was
+ * found behind its row (a save of another device's version arrived), so boot
+ * replay would put the old text back over it. The note id sits beside the
+ * sealed text, so no key is needed to tell.
  */
 export function dropPendingEdit(noteId: string): void {
   try {
@@ -283,12 +210,10 @@ export function dropPendingEdit(noteId: string): void {
 }
 
 /**
- * A save of this note committed, one that started when this tab's stash
- * count stood at `upTo`. A stash of this tab numbered at or below it holds
- * typing that save carries, so it has done its job and goes, and can never
- * replay later over a body the note reached after it (a revert to the text
- * before it reads as the row the stash expects). A stash written after the
- * save started, or by another tab, stays.
+ * A save of this note committed, one that started when this tab's stash count
+ * stood at `upTo`: a stash of this tab numbered at or below it holds typing
+ * that save carries, so it goes and can never replay over a later body.
+ * A stash written after the save started, or by another tab, stays.
  */
 export function settlePendingEdit(noteId: string, upTo: number): void {
   try {
@@ -463,11 +388,10 @@ function resealStash(raw: string): string | null {
 }
 
 /**
- * The kept slot and the waiting list, sealed again under the current local
- * key after a phrase change. Each is written only over the text this read,
- * so a boot that settled a slot meanwhile is not undone. The fresh slot is
- * left alone: only a closing page writes it, and the next boot settles it
- * through the ring. Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
+ * The kept slot and waiting list, sealed again under the current local key
+ * after a phrase change, each written only over the text this read. The fresh
+ * slot is left alone: only a closing page writes it, and the next boot settles it
+ * through the ring.
  */
 export function resealStashSlots(): void {
   if (isDemoMode() || !sealedWritesOn()) return;
@@ -583,13 +507,10 @@ async function settle(raw: string, keepCopy?: KeepCopy): Promise<'applied' | 'dr
 }
 
 /**
- * Fold stashed edits back into the notes they belong to: the fresh slot
- * first, then the kept one, each by its own rule. Called once at boot,
- * before or alongside the first refresh. Returns true when a note was
- * updated so the caller can refresh the list. `keepCopy` keeps the text of
- * a v4 stash whose note a pull rewrote. Tested in
- * tests/flushStashRefused.test.ts, tests/flushStashBase.test.ts and
- * tests/lockGateWrites.test.ts.
+ * Fold stashed edits back into their notes: the fresh slot first, then the kept
+ * one, each by its own rule. Called once at boot. Returns true when a note was
+ * updated so the caller refreshes the list. `keepCopy` keeps the text of a v4
+ * stash whose note a pull rewrote.
  */
 export async function reconcileFlushStash(keepCopy?: KeepCopy): Promise<boolean> {
   // The demo's own buckets are always empty, and the real account's

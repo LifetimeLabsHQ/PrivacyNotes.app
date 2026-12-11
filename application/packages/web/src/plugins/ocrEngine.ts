@@ -1,11 +1,7 @@
 /**
- * Text in pictures, the web engine, inside the plugin worker: PaddleOCR
- * through `ppu-paddle-ocr/web`, fed the model bytes the main thread checked.
- * One detector for every script, and the recognizer of the script asked for:
- * PP-OCRv6 small for every Latin locale, Japanese and Traditional Chinese,
- * the PP-OCRv5 mobile recognizers for Cyrillic (eslav), Arabic, Thai and
- * Korean. A service per script, made on its first use.
- * Spec: docs/internal/plans/plugins.md (section 6.4), docs/internal/specs/ocr.md (section 7)
+ * The web OCR engine in the plugin worker: PaddleOCR through `ppu-paddle-ocr/web`,
+ * fed the model bytes the main thread checked. One detector for every script,
+ * one recognizer per script, a service made on its first use.
  */
 import type * as Ort from 'onnxruntime-web/wasm';
 import { PaddleOcrService } from 'ppu-paddle-ocr/web';
@@ -19,8 +15,7 @@ const LTR_RUN = /[0-9A-Za-z](?:[0-9A-Za-z .,:/+%-]*[0-9A-Za-z])?/g;
 
 /**
  * PaddleOCR gives Arabic in visual order: each line is reversed, and then
- * each run of digits and Latin letters is turned back (beta #240 item 8).
- * Spec: docs/internal/specs/ocr.md (section 3a)
+ * each run of digits and Latin letters is turned back.
  */
 export function arabicLine(line: string): string {
   return [...line].reverse().join('').replace(LTR_RUN, (run) => [...run].reverse().join(''));
@@ -51,8 +46,7 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
     });
     await svc.initialize();
     // The library catches a failed run (out of memory, say) and answers
-    // "no text": each session remembers its throw, and the run rethrows it
-    // (beta #240 item 9).
+    // "no text": each session remembers its throw, and the run rethrows it.
     const sessions = svc as unknown as Sessions;
     for (const session of [sessions.detectionSession, sessions.recognitionSession]) {
       if (!session) throw new Error('not-loaded');

@@ -10,7 +10,6 @@
 //! outside the deny list. It never widens the fs scope, so nothing beside the
 //! file can be listed, read as text or written, and the grant ends with the
 //! run (the pane asks again at each open).
-//! Spec: docs/internal/plans/desktop-asset-scope.md (section 2)
 
 use crate::opened_file::{is_openable, DenyPath};
 use std::path::{Component, Path, PathBuf};

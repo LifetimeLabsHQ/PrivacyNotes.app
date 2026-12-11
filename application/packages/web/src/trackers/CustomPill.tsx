@@ -5,13 +5,13 @@ import { useLastLogged, useTrackerHistory } from '../trackerLastLogged';
 import { counterSetDay, counterStartAgain, counterText, counterTotal } from '../customCounter';
 import { toLocalIso } from '../localDate';
 import { ArrowCounterClockwise } from '../icons';
-import { DeleteButton, ProgressBar } from '../ui';
+import { Button, DeleteButton, ProgressBar } from '../ui';
 import { PillShell } from './PillShell';
 import { CustomTrackerGlyph } from './CustomTrackerGlyph';
 import { ScaleTiles } from '../MoodScale';
-import { ChoiceGrid, NumberStepper, PanelQuestion, ReadingPair } from './panelUI';
+import { ChoiceGrid, HoursMinutesSteppers, NumberStepper, PanelQuestion, ReadingPair, joinTimePart, type HoursMinutes } from './panelUI';
+import { hoursText, joinHours, splitHours } from '../trackerExport';
 
-// Spec: docs/internal/design-decisions.md (number tracker bounds - prevents scientific-notation display)
 const MAX_NUMBER = 1e12;
 
 /** Clamp to a sane magnitude and round to 4 decimals so the value never stringifies to exponential form. */
@@ -23,10 +23,14 @@ function sanitizeNumber(n: number): number {
 /** The quick picks of a 0 to 100 slider tracker. */
 const QUICK_HUNDRED = [25, 50, 75, 100] as const;
 
+/** The quick picks of a Duration tracker's hours: a reading, a practice. */
+const QUICK_DURATION_HOURS = [0, 1, 2, 3] as const;
+
 /**
  * Custom (Pro) tracker pill. Picker shape by template type:
  * scale10 (0-10) and scale5 (0-5) are tiles, slider100 (0-100) and number
- * (+unit) are steppers, yesno is a two-tile choice.
+ * (+unit) are steppers, duration is hours and minutes, yesno is a two-tile
+ * choice.
  */
 export function CustomPill({
   template,
@@ -77,9 +81,11 @@ export function CustomPill({
     if (template.type === 'number') return `${value}`;
     if (template.type === 'pair') return typeof value === 'number' ? pairText(value, value2, template.unit) : `${value}`;
     if (template.type === 'counter') return counterText(total, template.limit);
-    return `${value}/${template.type === 'scale5' ? 5 : 10}`;
+    if (template.type === 'duration') return typeof value === 'number' ? hoursText(value) : `${value}`;
+    if (template.type === 'scale10' || template.type === 'scale5') return `${value}/${template.type === 'scale5' ? 5 : 10}`;
+    // A type a newer version of the app made: the value as it is stored.
+    return `${value}`;
   }, [value, value2, template.type, template.unit, template.limit, total, t]);
-  const num = typeof value === 'number' ? value : null;
 
   return (
     <PillShell
@@ -136,7 +142,8 @@ export function CustomPill({
 
 /**
  * The input of a custom tracker, by type: tiles for the two scales, a
- * stepper for the slider and the number, a two-tile choice for yes or no.
+ * stepper for the slider and the number, hours and minutes for a duration,
+ * a two-tile choice for yes or no.
  * The pill draws it, and so does the preview of the new-tracker dialog, so
  * the preview is what the person will tap. `onDone` runs after a tap that
  * commits a single value (a tile, a choice).
@@ -175,6 +182,9 @@ export function CustomTrackerInput({ name, type, value, onChange, onClear, onDon
   if (type === 'number') {
     return <NumberStepper value={num} onChange={(n) => onChange(sanitizeNumber(n))} onClear={onClear} step={1} freeDecimals start={start} placeholder="0" expanded={expanded} autoFocus={autoFocus} />;
   }
+  if (type === 'duration') {
+    return <DurationInput value={num} onChange={onChange} onClear={onClear} start={start} expanded={expanded} />;
+  }
   if (type !== 'yesno') {
     // A type a newer version of the app made: shown, never written, so a
     // tap here cannot replace a value this version does not understand.
@@ -188,6 +198,49 @@ export function CustomTrackerInput({ name, type, value, onChange, onClear, onDon
       onClear={onClear}
       size="lg"
     />
+  );
+}
+
+/**
+ * A `duration` tracker's input (GitHub #1195): the Sleep pill's hours and
+ * minutes steppers, one length of time a day, saved as decimal hours to the
+ * minute. A field typed a moment before a tap on the other saves with it,
+ * as the Sleep pill's do. Remove takes the day's value away.
+ */
+function DurationInput({ value, onChange, onClear, start, expanded }: {
+  value: number | null;
+  onChange: (hours: number) => void;
+  onClear?: () => void;
+  /** The last value logged, where an empty panel starts. */
+  start?: number;
+  expanded: boolean;
+}) {
+  const latest = useRef(value);
+  useEffect(() => { latest.current = value; }, [value]);
+  const startHours = start != null ? splitHours(start).h : undefined;
+  const write = (part: Partial<HoursMinutes>) => {
+    const held = latest.current != null ? splitHours(latest.current) : { h: startHours ?? 0, m: 0 };
+    const { h, m } = joinTimePart(part, held);
+    const hours = joinHours(h, m);
+    latest.current = hours;
+    onChange(hours);
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <HoursMinutesSteppers
+        value={value != null ? splitHours(value) : null}
+        onPart={write}
+        quickHours={QUICK_DURATION_HOURS}
+        startHours={startHours}
+        hoursPlaceholder={String(startHours ?? 0)}
+        expanded={expanded}
+      />
+      {value != null && onClear && (
+        <div>
+          <Button action="remove" variant="secondary" onClick={() => { latest.current = null; onClear(); }} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -271,7 +324,6 @@ export function PairInput({ labels, unit, value, value2, onChange, expanded, sta
  * limit, with a bar, the day's uses as a stepper ("3 today"), and Start
  * again, a two-step button, for a new blade or a new pack. The pill and the
  * setup's preview both draw it.
- * Spec: docs/internal/mood-wellness-tracker.md section 16.1 (Counter)
  */
 export function CounterInput({ name, total, limit, uses, onUses, onStartAgain, expanded }: {
   name: string;

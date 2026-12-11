@@ -11,11 +11,9 @@ type Props = {
 };
 
 /**
- * Dismissable in-app banner for Free accounts announcing the 1 GB Pro base and
- * the Jan 1, 2027 Early Adopter price cutoff. Sits in NotesView's in-flow
- * banner stack (same slot as DemoBanner / AnnouncementBanner), syncs dismissal
- * across all devices via `userSettings.dismissedAnnouncements`, and auto-hides
- * once `earlyPriceDaysLeft()` returns null on 2027-01-01 00:00 UTC.
+ * Banner for Free accounts announcing the Early Adopter price cutoff. Dismissal
+ * syncs across devices via `userSettings.dismissedAnnouncements`; it hides
+ * itself once `earlyPriceDaysLeft()` returns null at the cutoff.
  */
 export function EarlyPriceBanner({ onUpgrade, onDismiss }: Props) {
   const { t } = useTranslation('billing');

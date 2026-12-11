@@ -1,34 +1,14 @@
 /**
- * Builders for the invisible-characters overlay, with the space builder
- * replaced by one that stops shattering links.
- *
- * @tiptap/extension-invisible-characters paints one widget decoration per
- * space, and hardcodes `marks: []` on the widget spec. prosemirror-view reads
- * that as "draw this widget outside every open mark", so it closes the
- * surrounding mark elements and reopens them after the widget. Inside a link
- * that splits one <a> into one <a> PER WORD: the favicon our Link.renderHTML
- * hangs off ::before then repeats on every word, and hover only lights up the
- * word under the cursor. Reported on an OpenStreetMap link from the Apple
- * Journal importer; reproduces with any multi-word link once invisibles are on.
- *
- * Omitting `marks` entirely, rather than passing the marks found at decoration
- * time, is deliberate: prosemirror-view then resolves the marks from the LIVE
- * document as it renders, so linking text that already carries space dots is
- * right immediately. Marks captured when the decoration is built would go
- * stale in exactly that case, because AddMarkStep maps to an empty StepMap and
- * the plugin only rebuilds decorations for ranges a step reports.
- *
- * Only the space builder needs this. The pilcrow and the line-break arrow are
- * positioned at block boundaries, where staying outside the inline marks is
- * what we want.
- *
- * Spec: docs/internal/design-decisions.md (Invisible characters toggle)
+ * Space builder for the invisible-characters overlay. The extension's
+ * `marks: []` splits a link into one <a> per word; omitting `marks` resolves
+ * them from the live doc, where captured ones go stale after AddMarkStep.
  */
 
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, AllSelection } from '@tiptap/pm/state';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { changedRanges } from './changedRanges';
 import {
   HardBreakNode,
   InvisibleCharacters,
@@ -71,11 +51,9 @@ class MarkPreservingSpaceCharacter extends SpaceCharacter {
 }
 
 /**
- * Paints paragraph pilcrows via a node decoration class (`pn-invis-p`, styled
- * with CSS ::after/::before in index.css) instead of upstream's widget
- * decoration. Upstream's `Decoration.widget` inserts a `contenteditable="false"`
- * span plus ProseMirror's `<img class="ProseMirror-separator"><br>` at the end
- * of every paragraph, which broke multi-line drag selection in Chromium (#995).
+ * Paints pilcrows via a node decoration class (`pn-invis-p`, styled in
+ * index.css) instead of upstream's widget, whose `contenteditable="false"`
+ * span and separator `<br>` break multi-line drag selection in Chromium.
  */
 class CssParagraphMarker extends ParagraphNode {
   createDecoration(from: number, to: number, doc: PMNode, decorations: DecorationSet): DecorationSet {
@@ -93,12 +71,9 @@ class CssParagraphMarker extends ParagraphNode {
 }
 
 /**
- * The extension's default builder list with our space and paragraph builders
- * swapped in. Passing `builders` REPLACES the defaults wholesale, so the
- * line-break builder has to be re-listed here or it stops rendering.
- *
- * A fresh array per call because the plugin sorts `options.builders` in place
- * on every decoration pass.
+ * The default builder list with our space and paragraph builders swapped in.
+ * `builders` REPLACES the defaults, so the line-break builder is re-listed.
+ * A fresh array per call: the plugin sorts it in place on every pass.
  */
 export function invisibleCharacterBuilders(): (InvisibleCharacter | InvisibleNode)[] {
   return [new MarkPreservingSpaceCharacter(), new CssParagraphMarker(), new HardBreakNode()];
@@ -108,38 +83,17 @@ const lazyInvisiblesKey = new PluginKey<{ visible: boolean; decorations: Decorat
   'invisibleCharacters',
 );
 
-/** Mirrors the package's private getUpdatedRanges: the doc ranges this
- *  transaction touched, mapped to final coordinates. */
+/** The doc ranges this transaction touched, as the package's private
+ *  getUpdatedRanges finds them; the whole doc for an attribute step. */
 function updatedRanges(tr: Transaction): [number, number][] {
-  const ranges: [number, number][] = [];
-  tr.mapping.maps.forEach((stepMap, i) => {
-    stepMap.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
-      ranges.push([tr.mapping.slice(i + 1).map(newStart), tr.mapping.slice(i + 1).map(newEnd)]);
-    });
-  });
-  return ranges;
+  return changedRanges(tr) ?? [[0, tr.doc.content.size]];
 }
 
 /**
- * InvisibleCharacters with the decoration work made lazy (#150).
- *
- * Upstream's plugin builds one widget decoration per space, pilcrow and
- * break across the ENTIRE document inside plugin init - even with
- * `visible: false` - and keeps that set mapped on every transaction while
- * hidden. At a few thousand blocks that init alone cost ~600 ms of the
- * editor-creation freeze, paid on every note open with the toggle off.
- * This variant builds NOTHING while hidden: the full set is built once
- * when the toggle turns on (the cost then buys something the user asked
- * to see), maintained incrementally while visible with the same
- * ranges-touched walk as upstream, and dropped again when hidden.
- *
- * The inherited show/hide commands only set the
- * `setInvisibleCharactersVisible` meta this plugin reads, so they work
- * unchanged. `toggleInvisibleCharacters` and `storage.visibility()` read
- * plugin STATE by key, which upstream resolves via its own module-private
- * key - both are re-pointed at ours here. CSS injection is dropped with
- * the init that carried it: the base rules are vendored in index.css
- * (invisible-characters block), where our overrides already lived.
+ * InvisibleCharacters with lazy decorations: upstream builds every widget at
+ * init even hidden (~600 ms at a few thousand blocks); this builds none while
+ * hidden. `toggleInvisibleCharacters` and `storage.visibility()` read plugin
+ * state by key, so both are re-pointed at ours.
  */
 export const LazyInvisibleCharacters = InvisibleCharacters.extend({
   addProseMirrorPlugins() {

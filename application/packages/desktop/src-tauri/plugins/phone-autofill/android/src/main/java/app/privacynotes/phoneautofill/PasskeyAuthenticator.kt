@@ -109,11 +109,8 @@ data class PasskeyAssertionResult(
 
 /**
  * WebAuthn ES256 + PRF authenticator matching `packages/shared/src/passkeyAuthenticator.ts`
- * and pinned to `tests/fixtures/phone-fill-kat.json`.
- *
- * When the OS supplies `clientDataHash` (32 bytes), signs `authData || clientDataHash`
- * directly without ever double-hashing `clientDataHash`.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3, trap 4)
+ * and pinned to `tools/fixtures/phone-fill-kat.json`.
+ * A 32-byte `clientDataHash` from the OS is signed as is, never hashed again.
  */
 object PasskeyAuthenticator {
     const val FLAG_UP = 0x01

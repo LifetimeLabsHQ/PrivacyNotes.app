@@ -18,7 +18,7 @@ const READS_AS_DATA = /^(?:["'[{]|(?:true|false|-?\d+(?:\.\d+)?)$)/;
  * markdown file the app emits is parsed back by `import/markdown.ts` (single
  * files and plain zips) or `import/privacynotes.ts` (the full backup zip), so
  * the front-matter grammar below is a contract between four files. Keeping it
- * here lets `tests/exportRoundTrip.test.ts` drive it directly - export.ts's
+ * here lets a test drive it directly - export.ts's
  * own entry points end in a browser download, and knip's project glob stops a
  * test from reaching an export that only a test consumes.
  *
@@ -104,7 +104,6 @@ export function noteToMarkdown(
   }
   // The place goes on its own line, in the form Obsidian Map View reads, and
   // never inside the trackers line, so it is written once.
-  // Spec: docs/internal/specs/note-location.md (section 6)
   if (place) {
     fm.push(`${FRONT_MATTER_LOCATION}: ${place.lat},${place.lng}`);
     if (place.label) fm.push(`${FRONT_MATTER_LOCATION_NAME}: ${quoteTitle(oneLineTitle(place.label))}`);

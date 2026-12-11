@@ -29,9 +29,9 @@ function tokenClaims(token: string): { sub?: unknown; session_id?: unknown; aal?
 
 /** A database request that has not answered in this long is given up, so a
  *  hung connection (a captive portal, a half-open socket after sleep) fails
- *  the sync pass instead of holding its lock until the app reloads (GitHub
- *  #655). Only `/rest/v1/`: a storage upload of a large file may take longer,
- *  and the auth calls keep the SDK's own handling. */
+ *  the sync pass instead of holding its lock until the app reloads. Only
+ *  `/rest/v1/`: a storage upload of a large file may take longer, and the auth
+ *  calls keep the SDK's own handling. */
 const REST_DEADLINE_MS = 60_000;
 
 /** The caller's signal and the database deadline as one, where the browser
@@ -49,10 +49,9 @@ function withRestDeadline(requestUrl: URL, init: RequestInit | undefined): Reque
 export function accountOAuthFetch(url: string, storageKey: string): typeof fetch {
   const authTokenUrl = `${url.replace(/\/$/, '')}/auth/v1/token`;
   return async (input, init) => {
-    // Single transport choke point for local-only vaults (#862): blocks every
+    // Single transport choke point for local-only vaults: blocks every
     // Supabase call (auth, PostgREST, RPC, edge functions, storage) with zero
     // outbound packets unless an explicit online flow opened the gate.
-    // Spec: docs/internal/specs/local-only-862.md (section 4)
     if (isLocalOnly() && !isBackendNetworkAllowed()) {
       throw new LocalOnlyNetworkBlockedError();
     }
@@ -134,7 +133,7 @@ async function brokerUnavailable(error: unknown): Promise<boolean> {
 /** The only explicit session installation in the app. Its tokens come from
  * this pending broker HTTP response, never from a URL, IPC or postMessage.
  * Server-side broker registration finishes before these tokens are returned.
- * tests/accountOAuth.test.ts covers the exact response and storage boundary. */
+ * A test covers the exact response and storage boundary. */
 export async function exchangeAccountOAuth(
   client: SupabaseClient,
   code: string,

@@ -3,12 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { TextField } from '../ui';
 
 /**
- * The check of three words of a phrase the person saved: three distinct
- * random positions, in order, drawn once per phrase so closing and opening
- * the screen cannot reroll them. Each answer compares without case or
- * outer spaces. The custody release (CustodyPanel) and the phrase change
- * (PhraseChangeWizard) both use it.
- * Spec: docs/internal/plans/phrase-change.md (section 2.3, step 3)
+ * Checks three distinct random words of a saved phrase, in order, drawn once
+ * per phrase so reopening the screen cannot reroll them. Answers compare
+ * without case or outer spaces.
  */
 export function usePhraseCheck(phrase: string) {
   const words = useMemo(() => phrase.trim().split(/\s+/), [phrase]);

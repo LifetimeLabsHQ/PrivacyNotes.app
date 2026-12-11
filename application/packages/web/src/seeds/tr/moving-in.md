@@ -3,7 +3,7 @@ id: 9110
 title: Taşınma
 ---
 
-![Gece sessiz bir sokak. Bir dükkânın vitrini yanıyor, kapının yanında kâğıt bir fener var.](/onboarding/moving-in.webp)
+![Gece sessiz bir sokak. Bir dükkânın vitrini yanıyor, kapının yanında kâğıt bir fener var.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Dört tür şeyi buraya getirebilirsiniz: notlar, günlük kayıtları, yer imleri ve parolalar.
 

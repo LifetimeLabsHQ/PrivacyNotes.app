@@ -1,16 +1,16 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyPart } from './chunkLoad';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { DecorationSet } from '@tiptap/pm/view';
 import type { NoteType, SupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
 import { Columns } from './icons';
-import { Button, Modal, ModalFooter, Select, SettingsSegmented } from './ui';
+import { Button, Callout, DeleteButton, Modal, ModalFooter, Select, SettingsSegmented } from './ui';
 import { useIsSmallScreen } from './useIsMobile';
 import { formatInstant } from './intlFormat';
-import { listNoteVersions, type NoteVersion } from './noteVersions';
+import { deleteNoteHistory, deleteNoteVersion, listNoteVersions, type NoteVersion } from './noteVersions';
 import { Editor } from './Editor';
 import { getNote } from './notesRepo';
 import { computeNoteDiff, type NoteDiff } from './noteDiff';
@@ -19,7 +19,10 @@ import { linkDomain, linkExportMarkdown, parseLinkBody } from './linkBody';
 import { trackerHeading, trackerRows } from './trackerExport';
 import { trackerContent } from './editStamp';
 import { loadLocalSettings } from './userSettings';
-import { listReplacedCopies, REPLACED_COPY_DAYS } from './replacedCopies';
+import { deleteReplacedCopies, deleteReplacedCopy, listReplacedCopies, REPLACED_COPY_DAYS } from './replacedCopies';
+import { vaultVersionChanges } from './vaultVersionDiff';
+import { ConfirmModal } from './ConfirmModal';
+import { isDemoMode } from './demo';
 import type { ReplacedCopy } from './db';
 import { computeSnapshotTotalSize } from './notesViewUtils';
 import { useLocalTruthOnly } from './localOnly';
@@ -43,8 +46,12 @@ const VaultVersionPreview = lazyPart(() => import('./VaultVersionPreview').then(
  *
  * A login, card, SSH key or contact previews as labelled rows, never as
  * its raw JSON body: a secret value stays out of the DOM until its row is
- * revealed. The first three have no comparison, since a word list of their
- * body would show what the rows hide.
+ * revealed. A vault item has no word comparison, since a word list of its
+ * body would show what the rows hide: its rows say what changed against the
+ * version before (vaultVersionDiff.ts).
+ *
+ * Each entry has a trash button, and the list head deletes them all: the
+ * server versions (every device) and the copies this device kept.
  */
 const VAULT_TYPES: ReadonlySet<NoteType> = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 const ROW_TYPES: ReadonlySet<NoteType> = new Set([...VAULT_TYPES, 'contact']);
@@ -96,6 +103,7 @@ function copyAsVersion(c: ReplacedCopy, type: NoteType): NoteVersion {
     ...(type === 'card' ? { card: c.trackers?.card ?? null } : {}),
     ...(type === 'ssh-key' ? { ssh: c.trackers?.ssh ?? null } : {}),
     ...(type === 'identity' ? { identity: c.trackers?.identity ?? null } : {}),
+    ...(type === 'wifi' ? { wifi: c.trackers?.wifi ?? null } : {}),
     ...(type === 'persona' ? { persona: c.trackers?.persona ?? null } : {}),
     ...(type === 'journal' && c.trackers ? { trackers: trackerContent(c.trackers) } : {}),
     ...(c.by === 'totp' ? { localReason: 'totp' as const } : {}),
@@ -127,13 +135,16 @@ type Props = {
   onRestore: (v: NoteVersion) => Promise<void> | void;
   /** A drawing's version, drawn by the canvas (DrawingVersion in
    *  drawing/DrawingItem.tsx). Handed down: this lazy chunk imports none of
-   *  the drawing code (docs/contrib/bundle-size.md section 8). */
+   *  the drawing code. */
   drawingVersion?: (body: string) => React.ReactNode;
   /** Read-only Canvas and Doodle versions handed down from NotesView. */
   canvasVersion?: (body: string) => React.ReactNode;
   doodleVersion?: (body: string) => React.ReactNode;
   /** Opens Settings > ID & Sync from the local-only notice. */
   onOpenSync?: () => void;
+  /** After Delete all: the next edit starts a new version session, so the
+   *  state it replaces is kept even when a deleted version held the same. */
+  onHistoryCleared?: () => void;
 };
 
 export function NoteHistoryModal({
@@ -148,6 +159,7 @@ export function NoteHistoryModal({
   canvasVersion,
   doodleVersion,
   onOpenSync,
+  onHistoryCleared,
 }: Props) {
   const { t } = useTranslation('billing');
   const isPhone = useIsSmallScreen();
@@ -173,6 +185,12 @@ export function NoteHistoryModal({
   const [currentEditor, setCurrentEditor] = useState<TipTapEditor | null>(null);
   // undefined while it is computed, null when the note is too long.
   const [diff, setDiff] = useState<NoteDiff | null | undefined>(undefined);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  // Bumped to read the list again after a delete that may have half run.
+  const [reload, setReload] = useState(0);
+  // The server versions are listed (and so deleted by Delete all).
+  const serverListed = !localTruth && serverHistory;
 
   useEffect(() => {
     let cancelled = false;
@@ -181,7 +199,7 @@ export function NoteHistoryModal({
       let failed = false;
       const [kept, server] = await Promise.all([
         listReplacedCopies(noteId).catch(() => []),
-        !localTruth && serverHistory
+        serverListed
           ? listNoteVersions(supabase, encryptionKey, noteId).catch(() => {
               failed = true;
               return [] as NoteVersion[];
@@ -198,7 +216,7 @@ export function NoteHistoryModal({
     return () => {
       cancelled = true;
     };
-  }, [noteId, noteType, supabase, encryptionKey, serverHistory, localTruth]);
+  }, [noteId, noteType, supabase, encryptionKey, serverListed, reload]);
 
   useEffect(() => {
     if (!compare || current) return;
@@ -223,6 +241,15 @@ export function NoteHistoryModal({
     };
   }, [compare, olderEditor, currentEditor, t]);
 
+  // A vault entry's list row names the fields it changed against the entry
+  // below it, the version before.
+  const changedLabels = useMemo(() => {
+    const out = new Map<string, string[]>();
+    if (!versions || !ROW_TYPES.has(noteType)) return out;
+    versions.forEach((v, i) => out.set(v.id, vaultVersionChanges(noteType, v, versions[i + 1] ?? null).changed));
+    return out;
+  }, [versions, noteType]);
+
   if (localTruth && (versions === null || versions.length === 0)) {
     return (
       <Modal
@@ -238,10 +265,72 @@ export function NoteHistoryModal({
     );
   }
 
-  const selected = versions?.find((v) => v.id === selectedId) ?? null;
+  const selectedIndex = versions?.findIndex((v) => v.id === selectedId) ?? -1;
+  const selected = versions?.[selectedIndex] ?? null;
   const comparing = compare && canCompare && !!selected && !!current;
   const titleChanged = comparing && selected.title.trim() !== current.title.trim();
   const tagsChanged = comparing && [...selected.tags].sort().join('\n') !== [...current.tags].sort().join('\n');
+
+  /** Delete one entry: a server version, or a copy this device kept. The
+   *  selection moves to the entry that takes its place. */
+  async function deleteOne(v: NoteVersion) {
+    if (busy || !versions) return;
+    setBusy(true);
+    setDeleteFailed(false);
+    try {
+      if (isReplacedCopyVersion(v)) await deleteReplacedCopy(v.id.slice(COPY_PREFIX.length));
+      else await deleteNoteVersion(supabase, noteId, v.id);
+      const at = versions.findIndex((x) => x.id === v.id);
+      const next = versions.filter((x) => x.id !== v.id);
+      setVersions(next);
+      if (selectedId === v.id) {
+        setSelectedId(next[Math.min(at, next.length - 1)]?.id ?? null);
+        setDiff(undefined);
+      }
+    } catch {
+      setDeleteFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Delete every entry the window lists. On a failure the list is read
+   *  again, so it shows what is left. */
+  async function deleteAll() {
+    if (busy) return;
+    setBusy(true);
+    setDeleteFailed(false);
+    try {
+      if (serverListed && !loadFailed) await deleteNoteHistory(supabase, noteId);
+      await deleteReplacedCopies(noteId);
+      onHistoryCleared?.();
+      setVersions([]);
+      setSelectedId(null);
+      setDiff(undefined);
+    } catch {
+      setDeleteFailed(true);
+      setReload((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The list head: how many entries, and Delete all. A failed delete says so under it.
+  const listHead = versions && versions.length > 0 ? (
+    <>
+      <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-divider shrink-0">
+        <span className="text-small text-pn-muted tabular-nums">{t('history.versionCount', { count: versions.length })}</span>
+        <Button action="delete" onClick={() => setConfirmAll(true)} disabled={busy} className="shrink-0 !px-2.5 !py-1 !text-small">
+          {t('history.deleteAll')}
+        </Button>
+      </div>
+      {deleteFailed && (
+        <div className="px-4 py-2 border-b border-divider shrink-0">
+          <Callout tone="danger">{t('history.deleteFailed')}</Callout>
+        </div>
+      )}
+    </>
+  ) : null;
 
   async function handleRestore() {
     if (!selected || busy) return;
@@ -272,7 +361,10 @@ export function NoteHistoryModal({
           {/* Version picker: compact <Select> on phone so the preview pane gets
               the whole modal height with one scroller; split pane on sm+. */}
           {isPhone && versions && versions.length > 0 && !loadFailed && !err ? (
-            <div className="px-4 py-2.5 border-b border-divider shrink-0">
+            <div className="border-b border-divider shrink-0">
+              {listHead}
+              <div className="px-4 py-2.5 flex items-center gap-2">
+              <div className="flex-1 min-w-0">
               <Select
                 aria-label={t('shell:noteOptionsMenu.noteHistory')}
                 value={selectedId ?? ''}
@@ -290,9 +382,16 @@ export function NoteHistoryModal({
                   </option>
                 ))}
               </Select>
+              </div>
+              {selected && (
+                <DeleteButton key={selected.id} label={t('history.deleteVersion')} onConfirm={() => void deleteOne(selected)} position="below-end" />
+              )}
+              </div>
             </div>
           ) : (
-          <div className="max-h-52 sm:max-h-none sm:w-56 shrink-0 border-b sm:border-b-0 sm:border-e border-divider overflow-y-auto">
+          <div className="max-h-52 sm:max-h-none sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-e border-divider flex flex-col min-h-0">
+            {listHead}
+            <div className="flex-1 min-h-0 overflow-y-auto">
             {versions === null && !err && (
               <div className="p-4 text-compact text-pn-muted">{t('common:state.loading')}</div>
             )}
@@ -304,19 +403,23 @@ export function NoteHistoryModal({
             )}
             <ul>
               {versions?.map((v) => (
-                <li key={v.id}>
+                <li
+                  key={v.id}
+                  className={`flex items-start border-b border-divider/50 transition ${
+                    selectedId === v.id
+                      ? 'bg-accent/10 border-s-2 border-s-accent dark:bg-accent/15'
+                      : 'hover:bg-surface-1/60'
+                  }`}
+                >
                   <button
                     type="button"
+                    aria-current={selectedId === v.id ? 'true' : undefined}
                     onClick={() => {
                       if (v.id === selectedId) return;
                       setSelectedId(v.id);
                       setDiff(undefined);
                     }}
-                    className={`w-full text-start px-4 py-3 border-b border-divider/50 transition ${
-                      selectedId === v.id
-                        ? 'bg-accent/10 border-s-2 border-s-accent dark:bg-accent/15'
-                        : 'hover:bg-surface-1/60'
-                    }`}
+                    className="flex-1 min-w-0 text-start ps-4 pe-1 py-3"
                   >
                     <div className="text-compact font-medium tabular-nums">
                       {formatInstant(v.createdAt, 'dateTime')}
@@ -329,13 +432,22 @@ export function NoteHistoryModal({
                         {v.localReason === 'totp' ? t('history.replacedTotp') : t('history.replacedBySync')}
                       </div>
                     )}
+                    {(changedLabels.get(v.id)?.length ?? 0) > 0 && (
+                      <div className="text-meta text-accent mt-0.5 truncate" dir="auto">
+                        {changedLabels.get(v.id)!.join(', ')}
+                      </div>
+                    )}
                     <div className="text-meta text-pn-muted tabular-nums mt-0.5">
                       {formatBytes(v.bodyBytes)}
                     </div>
                   </button>
+                  <div className="shrink-0 pt-2 pe-2">
+                    <DeleteButton label={t('history.deleteVersion')} onConfirm={() => void deleteOne(v)} position="below-end" />
+                  </div>
                 </li>
               ))}
             </ul>
+            </div>
           </div>
           )}
 
@@ -452,7 +564,7 @@ export function NoteHistoryModal({
                 <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
                   {ROW_TYPES.has(noteType) ? (
                     <Suspense fallback={null}>
-                      <VaultVersionPreview key={selected.id} version={selected} type={noteType} />
+                      <VaultVersionPreview key={selected.id} version={selected} type={noteType} before={versions?.[selectedIndex + 1] ?? null} />
                     </Suspense>
                   ) : noteType === 'drawing' && drawingVersion ? (
                     <div key={selected.id} className="contents">{drawingVersion(selected.body)}</div>
@@ -489,6 +601,24 @@ export function NoteHistoryModal({
             ) : null}
           </div>
         </div>
+        )}
+        {confirmAll && versions && versions.length > 0 && (
+          <ConfirmModal
+            title={t('history.deleteAllTitle')}
+            confirmLabel={t('shell:contextMenu.deleteForever')}
+            variant="danger"
+            layer="z-[60]"
+            onConfirm={() => void deleteAll()}
+            onClose={() => setConfirmAll(false)}
+          >
+            <Trans
+              i18nKey="billing:history.deleteAllBody"
+              count={versions.length}
+              values={{ count: versions.length }}
+              components={{ highlight: <span className="font-medium text-pn" /> }}
+            />
+            {!isDemoMode() && <p className="mt-2">{t('history.deleteAllOtherDevices', { days: REPLACED_COPY_DAYS })}</p>}
+          </ConfirmModal>
         )}
     </Modal>
   );

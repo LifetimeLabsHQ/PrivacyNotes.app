@@ -1,26 +1,8 @@
-//! Where automatic backups go.
-//!
-//! This side holds the destination, and the web view never passes a path: it
-//! asks for the folder picker, then sends the sealed bytes of one backup in
-//! pieces and a size and SHA-256 to check them against. The pieces land in
-//! one staging file in the app cache directory (ciphertext only). `finish`
-//! compares the staged bytes, places the file in the destination, reads the
-//! placed file back and compares again, so a backup is only reported as
-//! placed when the bytes in the folder are the bytes the web view sealed.
-//!
-//! Desktop writes with `std::fs` into the folder whose path sits in
-//! `backup-dest.json` in the app config directory; no fs-plugin grant is
-//! involved, so no general write or delete reaches any other folder. Phones
-//! forward the folder work to `plugins/backup-folder` (a tree URI on Android,
-//! a security-scoped bookmark on iOS); the size and hash comparison stays
-//! here on every platform.
-//!
-//! Every command answers a short code on failure, never a path or an OS
-//! message: `not-main`, `no-destination`, `bad-name`, `bad-id`, `mismatch`,
-//! `gone`, `denied`, `full`, `io`, `unsupported`. Commands are reachable from
-//! every window, so each one refuses a caller that is not the main window.
-//!
-//! Spec: docs/internal/plans/auto-backup.md (sections 5 and 7)
+//! Where automatic backups go. The web view never passes a path: it sends
+//! sealed pieces with a size and SHA-256; `finish` places the file and reads
+//! it back to compare. Desktop writes with `std::fs`, no fs-plugin grant, so
+//! no write reaches another folder. Every command refuses a caller that is
+//! not the main window and fails with a short code, never a path or OS message.
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};

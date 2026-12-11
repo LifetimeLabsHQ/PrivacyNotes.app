@@ -2,20 +2,9 @@ import type { ComponentType } from 'react';
 import { X } from './icons';
 
 /**
- * The shell every standing list entry wears - the import offer
- * (`ImportPrompt.tsx`) and the active-filter hint (`ListFilterChips.tsx`).
- *
- * A standing entry is a non-item drawn among a pillar's items: a row in a list
- * pane, a dashed tile in a grid pane. One component rather than two copies of
- * these class strings, for the same reason `ListFilterChips` is one component -
- * the two entries sit in the same slot and often on the same screen, so a 1px
- * difference between them reads as a bug rather than as two components.
- *
- * `tone` is the only thing that separates them, and it carries meaning rather
- * than decoration: amber says "a filter is on" everywhere in the pane, accent
- * is the app's own colour and reads as furniture.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 41)
+ * The shell of a standing list entry: the import offer and the active-filter
+ * hint. One component because the two share a slot, so a 1px difference would
+ * read as a bug. `tone` carries meaning: amber says "a filter is on".
  */
 export function ListEntryCard({
   variant,

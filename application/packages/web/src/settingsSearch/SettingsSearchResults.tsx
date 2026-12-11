@@ -120,7 +120,6 @@ function Highlighted({ text, mark }: { text: string; mark: SettingHit['mark'] })
  * The results pane: grouped by section, the group header carrying the
  * section's rail icon. The active result is the one the arrows point at;
  * the field keeps the focus, so the list is a listbox driven from there.
- * Spec: docs/internal/design/ui-patterns.md (section 114, settings search)
  */
 export function SettingsSearchResults({
   query,
@@ -225,13 +224,11 @@ function accentColor(alpha: number): string {
   return `rgb(${rgb} / ${alpha})`;
 }
 
-/**
- * The landing mark on a settings row: a soft, rounded accent wash behind the
- * row that reaches a little past its sides, with a short accent bar at its
- * start edge. It sits behind the row's text (`isolation` on the row, the
- * layer at z-index -1), so the words keep their own color. It fades in,
- * holds, and fades out, then removes itself and gives the row back the
- * styles it had. With reduced motion it shows and goes with no fade.
+/** The landing mark on a settings row: an accent wash behind the row, reaching
+ * a little past its sides, with a short accent bar at its start edge. It sits
+ * behind the text (`isolation` on the row, layer at z-index -1) so the words
+ * keep their color. It fades in, holds, fades out, then removes itself and
+ * restores the row's styles; reduced motion skips the fade.
  */
 function flashRow(el: HTMLElement): void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -273,13 +270,11 @@ function scrollerHeight(el: HTMLElement): number {
   return window.innerHeight;
 }
 
-/**
- * Scroll the row marked `data-setting="<id>"` inside `root` into view and
+/** Scroll the row marked `data-setting="<id>"` inside `root` into view and
  * flash it. A pane paints from a cache and then updates (ui-patterns section
  * 84), so the row is looked up every frame and re-centered until its place
- * holds for five frames or the time runs out, the rule the find bar uses. A
- * row this device does not draw is never found: the pane stays at its top
- * and nothing flashes. Returns a function that stops the walk.
+ * holds for five frames or the time runs out. A row this device does not draw
+ * is never found. Returns a function that stops the walk.
  */
 export function jumpToSetting(root: HTMLElement, id: string): () => void {
   const start = performance.now();

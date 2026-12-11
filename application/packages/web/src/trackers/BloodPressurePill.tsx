@@ -10,11 +10,9 @@ const QUICK_SYSTOLIC = [110, 120, 130, 140] as const;
 const QUICK_DIASTOLIC = [70, 80, 90] as const;
 
 /**
- * Blood pressure pill (GitHub #746) - one reading as two steppers in mmHg,
- * the top number and the bottom number, side by side where the panel has
- * room (`ReadingPair`). Each saves as it changes; a side
- * not logged yet shows as a dash on the pill. Clearing both removes the
- * reading.
+ * Blood pressure pill: one reading as two steppers in mmHg (`ReadingPair`).
+ * Each saves as it changes; a side not logged yet shows as a dash on the
+ * pill. Clearing both removes the reading.
  */
 export function BloodPressurePill({
   value,

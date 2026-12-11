@@ -6,9 +6,9 @@ folder: PrivacyNotes
 order: 30
 ---
 
-A bifana is a Portuguese pork sandwich. Thin pork simmered in garlic, wine and beer, then piled into bread that soaks up the sauce. This is the PrivacyNotes founder's own recipe and his favorite meal, written down at last so it does not get lost.
+![A bifana on a crusty roll, with the sauce pooling on the plate.](/onboarding/bifana.webp){width=100 cover=65}
 
-![A bifana on a crusty roll, with the sauce pooling on the plate.](/onboarding/bifana.webp)
+A bifana is a Portuguese pork sandwich. Thin pork simmered in garlic, wine and beer, then piled into bread that soaks up the sauce. This is the PrivacyNotes founder's own recipe and his favorite meal, written down at last so it does not get lost.
 
 <p style="text-align: center"><strong>One pot. About half an hour. Feeds four hungry people.</strong></p>
 

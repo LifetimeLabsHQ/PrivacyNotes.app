@@ -3,11 +3,10 @@ import { SignOut, WarningCircle } from '../icons';
 import { Button, Modal, ModalFooter } from '../ui';
 
 /**
- * Shown instead of signing out when the upload a chosen sign-out waits for
- * could not finish: the device is offline, server writes are paused, or the
- * push left changes behind (signOutUpload.ts). Every dismissal keeps the
- * session, because the changes rest on this device and staying costs
- * nothing; "Sign out anyway" runs the sign-out, which wipes them.
+ * Shown instead of signing out when the upload a sign-out waits for could not
+ * finish: offline, server writes paused, or changes left behind
+ * (signOutUpload.ts). Every dismissal keeps the session; "Sign out anyway"
+ * runs the sign-out, which wipes the changes.
  */
 export function SignOutUnsentModal({ onStay, onSignOutAnyway }: { onStay: () => void; onSignOutAnyway: () => void }) {
   const { t } = useTranslation('notesChrome');

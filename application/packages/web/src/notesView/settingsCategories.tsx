@@ -29,7 +29,6 @@ import { pluginsShown } from '../onDeviceAi';
 import { isTouchOnly } from '../touchOnly';
 import { activeLocale } from '../languages';
 import { helpPath } from '../localeRoutes';
-import { updateNote } from '../notesRepo';
 import { endExpiredPinWindow } from '../pin';
 import { weekReflectionFor } from '../notesViewUtils';
 import type { View } from '../views';
@@ -161,6 +160,8 @@ export function buildSettingsCategories({
   exportEncryptedFullBackup,
   decryptFullBackup,
   exportVault,
+  exportVaultCxf,
+  exportVaultCxp,
   exportBookmarks,
   exportContacts,
   exportCalendar,
@@ -217,7 +218,7 @@ export function buildSettingsCategories({
   /** Switches one view off, or back on, in the sidebar or in the All list.
    *  Built in NotesView because hiding the OPEN view also leaves it, which
    *  this module cannot do; never write hiddenViews/hiddenInAll through
-   *  mutateSettings. Spec: docs/internal/specs/sidebar-views.md */
+   *  mutateSettings. */
   onToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   auth: Authed;
   settingsAutoVerify: boolean;
@@ -254,6 +255,8 @@ export function buildSettingsCategories({
   exportEncryptedFullBackup: (ns: LocalNote[]) => Promise<void>;
   decryptFullBackup: (file: File, foreignPhrase?: string) => Promise<File>;
   exportVault: (ns: LocalNote[]) => Promise<void>;
+  exportVaultCxf: (ns: LocalNote[]) => Promise<void>;
+  exportVaultCxp: (ns: LocalNote[]) => Promise<void>;
   exportBookmarks: (ns: LocalNote[]) => Promise<void>;
   exportContacts: (ns: LocalNote[]) => Promise<void>;
   exportCalendar: (ns: LocalNote[]) => Promise<void>;
@@ -277,7 +280,7 @@ export function buildSettingsCategories({
   /** Closes Settings and opens the theme builder. */
   openThemeBuilder: (target: ThemeBuilderTarget) => void;
   formatBarBoard: FormatBarBoardProps;
-  /** The subscribed calendars, with each one's space (#772): the one control
+  /** The subscribed calendars, with each one's space: the one control
    *  NotesView builds, so Settings writes what the calendar writes. */
   calendarFeeds: FeedsControl;
   /** The account's total storage limit in bytes, for the Images live preview. */
@@ -288,7 +291,7 @@ export function buildSettingsCategories({
   /** Display byte total for the Storage ring (falls back to server quota until
    *  initial sync lands). */
   displayStorageUsedBytes?: number;
-  /** The account's files are in its own storage (a developer build only; docs/contrib/own-storage.md, section 5). */
+  /** The account's files are in its own storage. */
   ownFilesHere?: boolean;
   /** Step 3: its notes, their history and its settings are there too (a developer build only). */
   ownNotesHere?: boolean;
@@ -333,7 +336,7 @@ export function buildSettingsCategories({
 }): SettingsCategory[] {
   const bind = settingsBinder(userSettings, mutateSettings);
   // Design, Editor and Lists are three panes of one sheet, one Settings
-  // entry each. Spec: docs/internal/design/ui-patterns.md (section 135)
+  // entry each.
   const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenNinjaActions?: () => void) => (
     <AppearanceSheet
       onOpenPlugins={onOpenPlugins}
@@ -422,6 +425,8 @@ export function buildSettingsCategories({
       }}
       decryptFullBackup={decryptFullBackup}
       onExportVault={exportVault}
+      onExportVaultCxf={exportVaultCxf}
+      onCxpExport={exportVaultCxp}
       onExportBookmarks={exportBookmarks}
       onExportContacts={exportContacts}
       onExportCalendar={exportCalendar}
@@ -452,7 +457,7 @@ export function buildSettingsCategories({
           repaired && (repaired.updated > 0 || repaired.unchanged > 0)
             ? t('toast.restoreSummary', { added: count, updated: repaired.updated, unchanged: repaired.unchanged })
             : skippedDuplicates
-              ? `${t('toast.importedSyncing', { count })} ${t('shell:bookmarks.importSkipped', { count: skippedDuplicates })}`
+              ? [count > 0 ? t('toast.importedSyncing', { count }) : '', t('shell:bookmarks.importSkipped', { count: skippedDuplicates })].filter(Boolean).join(' ')
               : t('toast.importedSyncing', { count }),
         );
         mutateSettings((prev) =>
@@ -690,6 +695,8 @@ export function buildSettingsCategories({
                         onSuffixChange: bind('journalTitleSuffix').onChange,
                         pattern: userSettings.journalTitlePattern,
                         onPatternChange: bind('journalTitlePattern').onChange,
+                        types: userSettings.dateTitleTypes,
+                        onTypesChange: bind('dateTitleTypes').onChange,
                       }}
                       dateOrder={userSettings.dateOrder}
                       onDateOrderChange={bind('dateOrder').onChange}
@@ -834,7 +841,6 @@ export function buildSettingsCategories({
               ),
             }]),
             // Native app system settings: desktop startup/tray/Ninja/Open with + native App icon.
-            // Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
             ...(appSizeSupported() ? [{
               id: 'system',
               label: t('settings:system.railLabel'),
@@ -843,7 +849,6 @@ export function buildSettingsCategories({
               render: () => <SystemPane />,
             }] : []),
             // Phone Autofill & Passkeys (iOS & Android only): own top-level entry under This device.
-            // Spec: docs/internal/plans/mobile-password-manager.md (section 6)
             ...(isPhoneAutofillShown() ? [{
               id: 'autofill',
               label: t('security:phoneAutofill.heading'),
@@ -859,7 +864,6 @@ export function buildSettingsCategories({
               ),
             }] : []),
             // Settings > Downloads: Browser extension, Plugins, and native Apps on three tabs.
-            // Spec: docs/internal/plans/browser-extension-build.md (section 6), docs/internal/plans/plugins.md (section 5)
             {
               id: 'downloads',
               label: t('shell:tagsRail.downloads'),
@@ -888,7 +892,6 @@ export function buildSettingsCategories({
                 />
               ),
             },
-            // Spec: docs/internal/plans/agent-cli.md (sections 3.6, C2, C9)
             ...(commandLineShown() ? [{
               id: 'commandLine',
               label: t('shell:cli.railLabel'),
@@ -928,7 +931,7 @@ export function buildSettingsCategories({
             {
               // Link row, not a pane: the static /help site is the only FAQ
               // renderer, so this opens the browser rather than duplicating
-              // it in-app. Spec: docs/contrib/bundle-size.md (in-app FAQ tab)
+              // it in-app.
               id: 'help',
               label: t('settings.helpLabel'),
               group: t('settings.groupBrand'),

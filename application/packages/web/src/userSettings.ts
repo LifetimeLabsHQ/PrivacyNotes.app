@@ -1,31 +1,8 @@
 /**
- * Synced user settings.
- *
- * The one and only cross-device user preference blob, end-to-end
- * encrypted with the same phrase-derived key as notes. The full field
- * list is the UserSettings type in userSettingsShape.ts; favoriteTags holds the tags
- * pinned by the user, shown in a "Favorites" section above the
- * regular Tags list.
- *
- * Shape is intentionally forward-compatible: new fields default to
- * sensible values at decode time so older clients never crash on
- * newer blobs, and newer clients tolerate missing keys from older
- * blobs.
- *
- * Storage:
- *   - In-memory React state (the caller owns this)
- *   - localStorage.`privacynotes.settings` - local cache so the UI
- *     paints instantly on reload, before the network sync lands. On a
- *     device the user marked untrusted it never carries the PIN wrap
- *     fields; see the note above LocalCache.
- *   - public.user_settings row on Supabase - remote truth. A dirty
- *     device merges key by key against its last synced base before it
- *     pushes (perKeyMerge), and some settings merge by their own rule.
- *
- * All server I/O goes through `syncUserSettings`, which does a
- * pull-then-push pass just like notes/sync.ts. It's safe to call
- * this repeatedly - it no-ops when nothing is dirty and remote is
- * up to date.
+ * Synced user settings: the one cross-device preference blob, end-to-end
+ * encrypted with the same phrase-derived key as notes. New fields default at
+ * decode time so older and newer clients tolerate each other's blobs. The
+ * local cache never carries the PIN wrap fields on an untrusted device.
  */
 
 // The settings sync lives in settings/: hydrate.ts (reading a blob, the field

@@ -1,12 +1,7 @@
 /**
- * On a custodial account, a banner asks this device to allow or deny a new
- * sign-in that asks for the recovery phrase, oldest first. Allow and Deny are
- * signed with the account's key, so only a device that holds the phrase can
- * answer. A request whose wait runs says when it ends. Asked when the vault
- * opens, when the app comes back to the front, and every minute while it is
- * in front, so a person on a new device is not kept waiting; never in the
- * demo.
- * Spec: docs/internal/plans/custodial-release-hardening.md (section 13.2)
+ * Custodial account: allow or deny a new sign-in that wants the recovery
+ * phrase, oldest first. Answers are signed with the account's key, so only a
+ * device holding the phrase can answer. Polled while in front; never in the demo.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +12,6 @@ import { formatInstant } from '../intlFormat';
 import { decideReleaseRequest, pendingReleaseRequests, requestCode, type ReleaseRequest } from '../releaseNotice';
 import { Banner, Button, FeedbackButton } from '../ui';
 
-// Spec: docs/internal/plans/custodial-release-hardening.md (13.2: every minute)
 const LOOK_EVERY_MS = 60_000;
 const CUSTODIAL_TICK_FRESH_MS = 90_000;
 

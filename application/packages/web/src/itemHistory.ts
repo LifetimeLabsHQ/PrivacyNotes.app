@@ -4,23 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const LIMIT = 100;
 
 /**
- * Back and forward through the items opened in this session, as in a
- * browser, across item types: a note, then a login opened from a link, then
- * a contact (GitHub #331, #968). Not through the order of a list, which J, K
- * and the list step keys follow.
- *
- * Every new selection is a step, whatever opened it: a click, a note-link, a
- * tab, J and K. A step that the walk itself made is not recorded again, and a
- * new selection after a step back drops the steps ahead of it, as a browser
- * does. The history lives in memory only and starts empty each session.
- *
- * `open` shows one item and returns false when it cannot (deleted or trashed
- * since), and the walk then goes on to the next step. Optional `canOpen` lets
- * `canGoBack` and `canGoForward` stay accurate when items behind/ahead have
- * been trashed or deleted. `recent` lists the steps newest first, for the
- * quick switcher.
- *
- * Spec: docs/internal/issues/archive/0331.md
+ * Back and forward through the items opened this session, across item types,
+ * as in a browser; memory only. A step the walk made is not recorded again,
+ * and `open` returning false (deleted or trashed since) skips that step.
  */
 export function useItemHistory(
   selectedId: string | null,
@@ -33,7 +19,7 @@ export function useItemHistory(
   const openRef = useRef(open);
   openRef.current = open;
   // Bumped whenever `steps` or `at` changes so `canGoBack` / `canGoForward`
-  // re-evaluate for the header's Back/Forward buttons (#968).
+  // re-evaluate for the header's Back/Forward buttons.
   const [, setVersion] = useState(0);
 
   useEffect(() => {

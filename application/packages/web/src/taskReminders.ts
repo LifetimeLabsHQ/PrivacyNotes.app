@@ -7,19 +7,10 @@ import { hasStructuredBody, stripToPlainText } from './notesViewUtils';
 import type { View } from './views';
 
 /**
- * Per-checkbox reminders fed into `useReminders.tsx`.
- *
- * Each unchecked `- [ ] ... :remind[YYYY-MM-DD HH:MM ...]` line in any active,
- * non-trashed, non-archived Markdown note produces one `ReminderItem` with
- * id `task:<noteId>:<stableKey>`.
- *
- * Checking off the box, deleting the line, removing `:remind[...]`, trashing
- * or archiving the note removes it from the list, which cancels its OS
- * notification and clears its toast/bell on the next plan pass.
- *
- * Security: PIN-protected notes and notes in locked sections pass `gated: true`
- * and empty title/folder, so the lock screen only ever shows "Reminder" and the
- * time - identical to note-level reminders.
+ * Per-checkbox reminders for `useReminders.tsx`: one `ReminderItem` per unchecked
+ * `:remind[...]` line, id `task:<noteId>:<stableKey>`. PIN-protected and
+ * locked-section notes pass `gated: true` with empty title/folder, so the lock
+ * screen only shows "Reminder" and the time.
  */
 
 export const TASK_REMINDER_PREFIX = 'task:';

@@ -12,6 +12,7 @@ import {
   type PdfSaveOutcome,
 } from '../pdf/pdfEditorBridge';
 import { proUnlocked } from '../demo';
+import { CoverMenuHost } from '../image/coverMenu';
 import { setPlanPro } from '../plugins/pluginState';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import { MediaViewer, PdfEditorModal, PicturePicker } from './settingsCategories';
@@ -71,6 +72,7 @@ export function MediaOverlays({
 
   return (
     <>
+      <CoverMenuHost />
       {picker && (
         <PicturePicker
           items={picker.items}

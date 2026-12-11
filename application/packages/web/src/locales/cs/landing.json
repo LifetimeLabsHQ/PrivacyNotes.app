@@ -536,7 +536,7 @@
     "usKicker": "To všechno v jedné aplikaci, šifrované na tvém zařízení.",
     "usFreeBig": "navždy zdarma",
     "usProOnce": "jednou, tvoje navždy",
-    "usProLine": "Všechna zařízení, až 6 přizpůsobitelných prostorů, 50 verzí každé poznámky, poznámky zamčené PINem, přehledy pohody a 1 GB úložiště (20× víc než bezplatný tarif). Další místo od ${{price}} ročně, jediná věc, kterou účtujeme ročně."
+    "usProLine": "Všechna zařízení, až 6 přizpůsobitelných prostorů, 50 verzí každé poznámky, poznámky zamčené PINem, přehledy pohody, 1 GB úložiště (20× víc než bezplatný tarif) a soubory až do 5 GB v aplikacích (na webu 2 GB). Další místo od ${{price}} ročně, jediná věc, kterou účtujeme ročně."
   },
   "extras": {
     "kicker": "A ještě",
@@ -624,7 +624,7 @@
     "tabs": {
       "about": "O aplikaci",
       "hotkeys": "Zkratky",
-      "rating": "Hodnocení"
+      "rating": "Hodnotit nebo sdílet"
     },
     "intro": "<brand/> drží tvoje poznámky, úkoly, hesla, deník, soubory, kalendář, kontakty a záložky na jednom místě, se sledováním nálady a léků. Všechno se šifruje na tvém zařízení klíčem vytvořeným z tvé obnovovací fráze a zůstává zašifrované i na našich serverech ve <nowrap>Švýcarsku</nowrap> a v EU. Funguje offline a aplikace je open source.",
     "versionHeading": "Verze",
@@ -673,8 +673,11 @@
   },
   "rate": {
     "title": "Odvděč se",
-    "intro": "Většina lidí nám nikdy nic nezaplatí a je to tak schválně. Hodnocení je krásný způsob, jak poděkovat.",
+    "intro": "Většina lidí nám nikdy nic nezaplatí a je to tak schválně. Hodnocení nebo doporučení kamarádovi je krásný způsob, jak poděkovat.",
     "outro": "Čteme každé hodnocení a pár slov od někoho, kdo aplikaci používá denně, nás drží nad vodou.",
+    "shareHeading": "Doporuč nás kamarádovi",
+    "copyMessage": "Kopírovat zprávu",
+    "ratingsHeading": "Nebo nám dej hodnocení",
     "descGithub": "Dej nám hvězdičku na GitHubu",
     "descAppStore": "Ohodnoť PrivacyNotes v App Storu",
     "descPlay": "Ohodnoť PrivacyNotes na Google Play",

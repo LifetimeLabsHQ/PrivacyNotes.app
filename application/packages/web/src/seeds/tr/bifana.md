@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana, Portekiz usulü bir domuz sandviçidir. İnce dilimlenmiş domuz eti sarımsak, şarap ve birada ağır ağır pişirilir, sonra sosu emen ekmeğin arasına konur. Bu, PrivacyNotes kurucusunun kendi tarifi ve en sevdiği yemek; kaybolmasın diye nihayet yazıldı.
+![Çıtır bir ekmeğin arasında bifana, sosu tabağa akıyor.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Çıtır bir ekmeğin arasında bifana, sosu tabağa akıyor.](/onboarding/bifana.webp)
+Bifana, Portekiz usulü bir domuz sandviçidir. İnce dilimlenmiş domuz eti sarımsak, şarap ve birada ağır ağır pişirilir, sonra sosu emen ekmeğin arasına konur. Bu, PrivacyNotes kurucusunun kendi tarifi ve en sevdiği yemek; kaybolmasın diye nihayet yazıldı.
 
 <p style="text-align: center"><strong>Tek tencere. Yaklaşık yarım saat. Dört aç kişiye yeter.</strong></p>
 

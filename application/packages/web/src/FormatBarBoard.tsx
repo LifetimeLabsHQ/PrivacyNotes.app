@@ -63,20 +63,9 @@ export type FormatBarBoardProps = {
 type Part = FormatBarHome;
 
 /**
- * Settings > Toolbar: the bar itself, every item
- * named and in its left-to-right order, the hidden row right under it, then
- * the + menu with a column for each group. On a narrow pane the groups
- * stack.
- *
- * Every item is a button. A click opens its menu (move up, move down, and
- * the three homes), which is the whole of the tab for the keyboard and for a
- * finger. Under a pointer an item also drags: onto another item (it lands
- * before it) or onto the bar or a column (it lands at the end).
- *
- * Moves that would break the bar are refused with a line that says why. Every
- * write goes through `onUpdate`, which applies the move to the freshest
- * arrangement in the settings cache, never to the one this render drew.
- * Spec: docs/internal/specs/format-bar.md (section 5)
+ * Settings > Toolbar. An item's menu holds every move, so the keyboard and a
+ * finger need no drag. Writes go through `onUpdate`, which moves the freshest
+ * arrangement in the settings cache, never the one this render drew.
  */
 export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionChange, previewing = false, onEnter, onLeave, heading, bar }: FormatBarBoardProps) {
   const { t } = useTranslation('editor');
@@ -100,7 +89,6 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
     lifeRef.current.onEnter?.();
     return () => lifeRef.current.onLeave?.();
   }, []);
-  const [overPart, setOverPart] = useState<Part | null>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
   // A move remounts the item in its new column, so the focus is put back on
   // it by key after the render that moved it.
@@ -216,14 +204,11 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
     items[to]!.focus();
   }
 
-  // Drag, under a pointer: the shared reorder engine (ui/reorder.tsx), the
-  // same feel as the folders, the sidebar rows and the tabs. A finger uses
-  // the item menu, which holds every move. While a drag is on, `target` says
-  // where the item would land and a line is drawn there: the half of the
-  // item nearest the pointer decides before or after it, and the empty part
-  // of a list means its end. A spot where the item already is draws nothing,
-  // and a refused home takes no drop (the cursor says so) and shows its
-  // reason. The drop applies the target, never a guess.
+  // Drag, under a pointer: the shared reorder engine (ui/reorder.tsx). A
+  // finger uses the item menu, which holds every move. The half of the item
+  // nearest the pointer decides before or after it, and the empty part of a
+  // list means its end. A refused home takes no drop and shows its reason.
+  // The drop applies the target, never a guess.
   type DropTarget = { part: Part; before: string | null; refused?: Exclude<FormatBarRefusal, null> };
   const groupOf = (k: string) => formatBarItem(k)!.group;
   const listOf = (part: Part) =>

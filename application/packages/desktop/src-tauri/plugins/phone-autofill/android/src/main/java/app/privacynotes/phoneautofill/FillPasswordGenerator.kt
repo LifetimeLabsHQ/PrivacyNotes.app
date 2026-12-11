@@ -6,7 +6,6 @@ import java.security.SecureRandom
  * CSPRNG password generator for Android AutofillService & Credential Manager.
  * Uses java.security.SecureRandom with unbiased rejection sampling and
  * excludes look-alike characters by default (matching iOS FillPasswordGenerator).
- * Spec: docs/internal/specs/save-login-parity.md (section 3)
  */
 object FillPasswordGenerator {
     data class Options(

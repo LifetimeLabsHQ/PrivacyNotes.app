@@ -1,15 +1,8 @@
 /**
- * The info string of a code fence, the text after the opening ```: a
- * language, an optional title and an optional `fold` word.
- *
- *     ```bash title="/root/scripts/auto-update.sh" fold
- *
- * `title="..."` is the form Docusaurus, MkDocs Material and Starlight read,
- * and an app that does not know it shows a plain code block with the right
- * language. `fold` saves a block closed (GitHub #780: with or without a
- * title). Read by the editor
- * (editorCodeBlock.ts) and the export (markdownRender.ts), so it stays free
- * of TipTap. Spec: docs/internal/design-decisions.md (code blocks can carry a title)
+ * The info string of a code fence (the text after the opening ```): a language,
+ * an optional `title="..."` (the form Docusaurus, MkDocs Material and Starlight
+ * read), an optional `fold` word. Used by the editor and export, so it stays free
+ * of TipTap.
  */
 export type FenceInfo = { language: string | null; title: string | null; folded: boolean };
 
@@ -50,7 +43,6 @@ export function formatFenceInfo(language: string | null, title: string | null, f
  * `width=N` and `height=N` in an info string, as whole numbers, or null where
  * one is missing. A map block keeps its size there (```map width=60
  * height=320): an app that does not know the words still shows the place.
- * Spec: docs/internal/specs/note-location.md (section 4b)
  */
 export function parseFenceSize(info: string): { width: number | null; height: number | null } {
   const read = (key: string) => {

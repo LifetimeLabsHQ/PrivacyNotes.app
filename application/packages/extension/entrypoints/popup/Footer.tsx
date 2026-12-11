@@ -1,12 +1,7 @@
 /**
- * The popup's footer, on every screen, and the one place a short message
- * shows: after a copy or a save, for 4 seconds the footer row says what
- * happened (the tone's glyph in a small IconTile, a title, one muted line)
- * and a 2px line under the words runs out, the shape of the 2FA bar. Then
- * the footer's own row comes back. Hover holds the message. A second message
- * takes the place of the first and starts the 4 seconds again. A copied
- * secret's line counts down to the clipboard clear. Nothing above it moves.
- * Spec: docs/internal/design/patterns/171-180.md (pattern 177); picture mockups/browser-extension-redesign-11nov2026.html (rounds 3 and 5)
+ * The popup's footer and its one message slot: after a copy or a save the row
+ * shows the message for 4 seconds, hover holds it, a second message restarts it.
+ * A copied secret's line counts down to the clipboard clear.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +21,6 @@ interface Shown extends Notice {
   id: number;
 }
 
-// Spec: docs/internal/design/patterns/171-180.md (pattern 177, 4 seconds)
 const LIFE_MS = 4000;
 const OUT_MS = 180;
 

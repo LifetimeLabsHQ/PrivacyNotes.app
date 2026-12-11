@@ -1,15 +1,7 @@
 /**
- * Whether a key press is one of the app's shortcuts.
- *
- * Every key handler the app owns asks this one function, so a key press has
- * one meaning on every keyboard. A shortcut names the character a key types,
- * the way the editor's own keymap does, never the place that key has on a US
- * keyboard: the Bépo layout puts Z where a US keyboard has "[", so a match by
- * place would make Ctrl+Z run "previous note" as well as undo (GitHub #395).
- * Typing always wins: a key that types a character on this keyboard runs
- * nothing.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (section 4.3, the matcher rules)
+ * Whether a key press is one of the app's shortcuts. A shortcut names the
+ * character a key types, not its US-keyboard place: Bépo puts Z where US has
+ * "[", so a place match would run "previous note" on Ctrl+Z as well as undo.
  */
 
 import { COMMAND_KEYS, bindingText, commandKeyText, type CommandId, type KeyBinding, type KeyOs } from './commandKeys';
@@ -157,7 +149,7 @@ function matchesOne(e: KeyPress, b: KeyBinding, typing: boolean, apple: boolean,
   if (isDigit) return e.code === `Digit${b.key}` || (e.code === `Numpad${b.key}` && e.key === b.key);
   // The space bar types " " on US/QWERTY, but Shift+Space produces a
   // non-breaking space (\u00A0 or \u202F) on layouts such as Bépo and French
-  // AFNOR (#1042). Every keyboard has one physical Space bar (code 'Space'),
+  // AFNOR. Every keyboard has one physical Space bar (code 'Space'),
   // and AltGr+Space ("_" on Bépo) is already filtered out above.
   if (b.key === 'Space') return e.key === ' ' || e.code === 'Space';
   return e.key === b.key;

@@ -3,7 +3,6 @@
  * kept in the sealed settings (`personaCountry`), the US at first. Apart from
  * the country data in countries.ts, which the generator reads without the
  * app's settings.
- * Spec: docs/contrib/personas.md (section 16.6)
  */
 import { loadLocalSettings, updateLocalSettings } from '../userSettings';
 import { countryOffered } from './countries';

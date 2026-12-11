@@ -38,10 +38,9 @@ public struct PasskeyAssertionResult: Equatable, Sendable {
 }
 
 /// WebAuthn ES256 + PRF authenticator matching `packages/shared/src/passkeyAuthenticator.ts`
-/// and pinned to `tests/fixtures/phone-fill-kat.json`.
+/// and pinned to `tools/fixtures/phone-fill-kat.json`.
 ///
 /// Always signs `authData || clientDataHash` directly (never double-hashing `clientDataHash`).
-/// Spec: docs/internal/plans/mobile-password-manager.md (section 4.2, trap 4)
 public enum PasskeyAuthenticator {
   public static let flagUP: UInt8 = 0x01
   public static let flagUV: UInt8 = 0x04

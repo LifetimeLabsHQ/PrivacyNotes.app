@@ -5,12 +5,13 @@ import { useHasFinePointer } from '../../useIsMobile';
 import { useSuggestChipsOn } from '../../plugins/SuggestChips';
 import { makeLocation, readLocation, type NoteLocation } from '../../noteLocation';
 import { activeLocale } from '../../i18n';
+import { isNoteEmpty } from '../../notesViewUtils';
 import type { NoteEditorPaneProps } from './types';
 
 /**
  * The tag row: when it draws, its "#" toggle, the place popover that hangs from it and the place a photo offers.
  */
-export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 'folderChipFor'>
+export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 'folderChipFor' | 'userSettings'>
   & Pick<NoteEditorPaneProps['zen'], 'zenMode'>
   & Pick<NoteEditorPaneProps['paneRefs'], 'setStickyTagRow' | 'tagInputRef'>
   & {
@@ -19,10 +20,9 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
     inFullScreen: boolean;
   }) {
   const {
-    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef,
+    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef, userSettings,
   } = args;
   // The note whose place popover is open, so it closes when another note opens.
-  // Spec: docs/internal/specs/note-location.md (section 4)
   const [locationOpenFor, setLocationOpenFor] = useState<string | null>(null);
   const [photoPlaceOffer, setPhotoPlaceOffer] = useState<{ noteId: string; location: NoteLocation; named: boolean } | null>(null);
   useEffect(() => {
@@ -52,11 +52,12 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
   // and never from what the row happens to render: a tag, a folder (where
   // folders are unlocked), a place, the place popover open for this note (so
   // "Add place" in the "..." menu finds its anchor), or the touch undo and
-  // redo pair. While suggestion chips can arrive, the row always draws: a row
-  // that appeared mid-sentence would push the text down. Once shown for any
-  // reason, the "#" button included, it stays for the visit, so removing the
-  // last tag never takes the field away under the caret.
-  // Spec: docs/internal/design/ui-patterns.md section 218
+  // redo pair. A new item, still an untouched draft, shows it too, so tags go
+  // in while the item is made (#1255). While suggestion chips can arrive, the
+  // row always draws: a row that appeared mid-sentence would push the text
+  // down. Once shown for any reason, the "#" button included, it stays for
+  // the visit, so removing the last tag, or typing the first word of a new
+  // item, never takes the field away under the caret.
   const finePointer = useHasFinePointer();
   const suggestChipsOn = useSuggestChipsOn();
   const [tagRowLatched, setTagRowLatched] = useState<string | null>(null);
@@ -68,7 +69,8 @@ export function useTagRow(args: Pick<NoteEditorPaneProps, 'selected' | 'view' | 
     || !!readLocation(selected.trackers as Record<string, unknown> | undefined)
     || locationOpenFor === selected.id
     || touchHistoryInRow
-    || suggestChipsOn;
+    || suggestChipsOn
+    || isNoteEmpty(selected, userSettings);
   const tagRowPlace = !zenMode && !inFullScreen && view !== 'trash' && traits.tagRow;
   const tagRowShown = tagRowPlace && tagRowClosed !== selected.id && (tagRowHolds || tagRowLatched === selected.id);
   // Both latches are for one visit: opening another item clears them, so coming

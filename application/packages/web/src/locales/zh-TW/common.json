@@ -163,7 +163,7 @@
   "quickSwitcher": {
     "label": "Ninja：尋找項目或設定、新增任何內容、執行指令",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja 聽候差遣：輸入標題，+ 新增，> 使用指令",
+    "placeholder": "問問 Ninja：搜尋，+ 新增，> 執行",
     "placeholderCompact": "搜尋，+ 新增，> 指令",
     "recent": "最近",
     "empty": "沒有符合此名稱的項目或設定",
@@ -194,6 +194,7 @@
     "goToFolder": "前往資料夾",
     "searchHelp": "搜尋說明",
     "searchHelpFor": "在說明中搜尋「{{query}}」",
+    "searchWebFor": "在網路上搜尋「{{query}}」",
     "openHelpCenter": "開啟說明中心",
     "createTag": "建立標籤 #{{name}}",
     "createFolder": "建立資料夾「{{name}}」",

@@ -1,11 +1,7 @@
 /**
  * Canvas ('canvas') item shell in the editor pane and full-screen Modal.
- * Mirrors `DrawingItem.tsx`: loads `CanvasFlow` lazily via `lazyPart`,
- * passes picture/note-lookup/link callbacks down without pulling `NotesView`
- * modules into the lazy xyflow chunk, owns Escape/focus/save-flush/stash,
- * and exports read-only `CanvasVersion` for `NoteHistoryModal`.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3.1 / 3.3)
+ * Mirrors `DrawingItem.tsx`: loads `CanvasFlow` lazily via `lazyPart`, keeps
+ * `NotesView` modules out of the xyflow chunk, exports `CanvasVersion`.
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

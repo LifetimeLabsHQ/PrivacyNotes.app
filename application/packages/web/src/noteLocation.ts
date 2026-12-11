@@ -1,22 +1,12 @@
 /**
  * A place on a note: latitude, longitude and the person's own name for it.
- *
- * It lives in `note.trackers.location`, the one slot every shipped client
- * carries through sync, conflicts, backups and the at-rest seal without
- * knowing the key. A new top-level note field would be dropped by an older
- * client on its first pull, and a new sealed field would lock a rollback out
- * of every row that has one.
- *
- * Everything here is pure and makes no network call: the paste parser reads
- * coordinates out of the text it is given, and a short link it cannot read
- * without following it is refused rather than followed.
- *
- * Spec: docs/internal/specs/note-location.md
+ * In `note.trackers.location`, which every client carries: a new top-level
+ * field is dropped by an older client, a new sealed one locks a rollback out.
  */
 import { clipGraphemes } from './clipText';
 import { MAP_ORIGIN } from './hosts';
 
-/** The tracker key that holds the place. Spec: docs/internal/specs/note-location.md (section 2) */
+/** The tracker key that holds the place. */
 export const LOCATION_KEY = 'location';
 
 /** The longest name a place keeps, in UTF-16 units (the tag and folder caps use the same unit). */
@@ -51,11 +41,9 @@ export function makeLocation(lat: unknown, lng: unknown, label?: unknown): NoteL
 }
 
 /**
- * A place from an importer's two coordinate fields (numbers, or the text an
- * export writes), or undefined. 0, 0 counts as no place: Joplin writes
- * 0.00000000 for a note it has no position for, and nobody keeps notes in
- * the Gulf of Guinea at that exact point.
- * Spec: docs/internal/specs/note-location.md (section 6)
+ * A place from an importer's two coordinate fields (numbers, or export
+ * text), or undefined. 0, 0 is no place: Joplin writes 0.00000000 for a
+ * note with no position.
  */
 export function importedLocation(lat: unknown, lng: unknown, label?: unknown): NoteLocation | undefined {
   const num = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v);
@@ -95,8 +83,7 @@ export function googleMapsUrl(lat: number, lng: number): string {
 // ------------------------------------------------------------------
 
 /** The world map file in the privacynotes-maps bucket. An upload is a new
- *  name, so a released app keeps reading the file it was built with.
- *  Spec: docs/internal/specs/note-location.md (section 5) */
+ *  name, so a released app keeps reading the file it was built with. */
 const MAP_FILE = 'planet-20261110.pmtiles';
 
 export interface MapSource {
@@ -108,10 +95,9 @@ export interface MapSource {
 }
 
 /**
- * Where a note's maps come from: the place window and a map in the text. The
- * demo reads it too: the owner made the map host the demo's second server
- * exception, beside the clipper's /clip-fetch (2026-11-11). The map reads
- * only what this returns.
+ * Where a note's maps come from: the place window and a map in the text.
+ * The demo reads it too (the map host is its second server exception,
+ * beside the clipper's /clip-fetch). The map reads only what this returns.
  */
 export function mapSource(): MapSource {
   return {
@@ -270,10 +256,10 @@ export function parseLocationInput(input: string): LocationParse {
 // A map in a note's body (PlaceMapNode.tsx, markdownRender.ts)
 // ------------------------------------------------------------------
 
-/** The fence language of a map in a note. Spec: docs/internal/specs/note-location.md (section 4b) */
+/** The fence language of a map in a note. */
 export const MAP_FENCE = 'map';
 
-/** A map's height in the note, in CSS pixels: the place window's height by default. Spec: docs/internal/specs/note-location.md (section 4b) */
+/** A map's height in the note, in CSS pixels: the place window's height by default. */
 export const MAP_HEIGHT_DEFAULT = 240;
 const MAP_HEIGHT_MIN = 120;
 const MAP_HEIGHT_MAX = 720;
@@ -302,7 +288,7 @@ export function parseMapFence(text: string): NoteLocation | undefined {
 // Front matter
 // ------------------------------------------------------------------
 
-/** The front-matter key Obsidian Map View reads, and ours for the name. Spec: docs/internal/specs/note-location.md (section 6) */
+/** The front-matter key Obsidian Map View reads, and ours for the name. */
 export const FRONT_MATTER_LOCATION = 'location';
 export const FRONT_MATTER_LOCATION_NAME = 'location_name';
 

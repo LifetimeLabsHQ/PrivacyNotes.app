@@ -2,6 +2,7 @@ import i18n from './i18n';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
 import { createCodeLowlight, loadExtraGrammars } from './codeGrammars';
+import { codeHighlightPlugin, type Lowlight } from './codeHighlight';
 import { Extension, InputRule, type NodeViewRendererProps } from '@tiptap/core';
 import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
@@ -20,7 +21,6 @@ import { ABC_FENCE, parseAbcTab } from './abc/abcFence';
  * and friends leaking into pasted CLI snippets. Normal prose selections fall
  * through to the default markdown serializer.
  *
- * Spec: docs/internal/design-decisions.md (code-block plain-text copy)
  */
 export const CodeBlockPlainCopy = Extension.create({
   name: 'codeBlockPlainCopy',
@@ -71,7 +71,6 @@ export const CodeBlockPlainCopy = Extension.create({
  * (codeWrap.ts), so every block follows; the label opens the language menu
  * (codeLanguages.ts).
  *
- * Spec: docs/internal/design-decisions.md (code blocks wrap by default)
  *
  * Base is CodeBlockLowlight (same node name `codeBlock`, so markdown
  * round-trip and toggleCodeBlockSmart are unchanged): its ProseMirror
@@ -90,7 +89,7 @@ export const lowlight = createCodeLowlight();
  * the note's own font, with the code block's wrap and copy buttons in a
  * light look and no language label. Stored as ```copy, so another Markdown app shows a plain
  * code block. Registered as plain text, or lowlight would guess a language
- * and colour it. Spec: docs/internal/specs/spoiler-and-copy.md
+ * and colour it.
  */
 export const COPY_BOX_LANGUAGE = 'copy';
 lowlight.registerAlias({ plaintext: [COPY_BOX_LANGUAGE] });
@@ -127,7 +126,6 @@ const CODE_TOOL_BTN =
  * folded. (Closing a titled block to its title band is a different thing,
  * and is saved: `fold` in the fence, codeFenceInfo.ts.) A cursor or a find match that lands in the hidden part
  * opens the block, so nothing is typed or found out of sight.
- * Spec: docs/internal/design-decisions.md (long code blocks fold)
  */
 const FOLD_MIN_LINES = 30;
 const FOLD_SHOWN_LINES = 20;
@@ -149,7 +147,6 @@ const ANDROID = typeof navigator !== 'undefined' && /Android \d/.test(navigator.
  * spell check rule holds. Chrome on Android hands new flags to an open
  * keyboard only when it restarts it, and a changed `enterkeyhint` is what
  * restarts it; without it the flags waited for the next focus.
- * Spec: docs/internal/design-decisions.md (Spell check is the engine's, not ours)
  */
 const CODE_KEYBOARD = { autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'enter' };
 
@@ -233,7 +230,10 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
       if (bottom() > scroller.getBoundingClientRect().bottom - fade) unfolders.get(block)?.();
     };
     return [
-      ...(this.parent?.() ?? []),
+      // Upstream's highlight plugin redoes every block on a key; ours redoes
+      // the blocks a change touches (codeHighlight.ts).
+      ...(this.parent?.() ?? []).filter((p) => !(p.spec.key as unknown as { key?: string } | undefined)?.key?.startsWith('lowlight$')),
+      codeHighlightPlugin(this.name, this.options.lowlight as Lowlight, this.options.defaultLanguage as string | null),
       new Plugin({
         key: new PluginKey('codeBlockUnfold'),
         view: () => ({
@@ -740,7 +740,6 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
  * one textblock, and when the selection holds a block with no text form
  * (an image, a table, a callout).
  *
- * Spec: docs/internal/design-decisions.md (code-block multi-line merge, #142)
  */
 export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | null = null) {
   const { state } = editor;

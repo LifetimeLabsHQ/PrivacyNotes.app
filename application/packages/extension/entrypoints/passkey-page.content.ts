@@ -1,24 +1,14 @@
 /**
- * The passkey page script: in the page's own world, at document start, top
- * frame only. It wraps `navigator.credentials.create` and `get` so a site
- * that asks for a passkey can use one saved in PrivacyNotes. It handles a
- * call only when it carries `publicKey`, the frame is the top one, the
- * context is secure with a real origin, and the call is not one of the cases
- * the browser keeps (conditional or silent mediation, a security key). Every
- * other call, and every call the relay does not ack within 250 ms, goes to
- * the browser's own function at once.
- *
- * While the release switch is off it wraps nothing. It defines no global,
- * and each wrapped function's `toString()` reads as the original's. A page
- * can still tell the wrapper: `Function.prototype.toString.call` on it gives
- * `function () { [native code] }`, without the name (beta #134).
- * Spec: docs/contrib/passkeys.md (section 5.4, P21)
+ * The passkey page script, in the page world of each frame at document start. It wraps
+ * `navigator.credentials.create`/`get` for secure `publicKey` calls the browser does not keep,
+ * defines no global, and leaves a call to the browser when the relay does not ack within 250 ms.
  */
 import { passkeysReleased } from '../src/passkeyRelease';
 import {
   ACK_MS,
   ANSWER_MAX_MS,
   FOCUS_WAIT_MS,
+  IMMEDIATE_FALLBACK_FOCUS_MS,
   isOurOrigin,
   fromB64url,
   toB64url,
@@ -37,12 +27,12 @@ export default defineContentScript({
   matches: [],
   runAt: 'document_start',
   world: 'MAIN',
-  allFrames: false,
+  allFrames: true,
   // Registered by the background only while the switch is on, so no build
-  // with the switch off declares a script on any page (review 9).
+  // with the switch off declares a script on any page.
   registration: 'runtime',
   main() {
-    if (!passkeysReleased() || isOurOrigin(location.origin)) return;
+    if (!passkeysReleased() || self.origin === 'null' || !isSecureContext || isOurOrigin(location.origin)) return;
     wrapCredentials();
   },
 });
@@ -81,14 +71,27 @@ function prfOf(ext: unknown): WirePrf | undefined | null {
   return out;
 }
 
-const descriptors = (list: unknown): { id: string; type: string }[] | null => {
+const toIterable = <T>(list: unknown): T[] | null => {
   if (list == null) return [];
-  if (!Array.isArray(list)) return null;
-  const out: { id: string; type: string }[] = [];
-  for (const d of list as { id?: unknown; type?: unknown }[]) {
+  if (Array.isArray(list)) return list as T[];
+  if (typeof list === 'object' && typeof (list as Iterable<T>)[Symbol.iterator] === 'function') {
+    return Array.from(list as Iterable<T>);
+  }
+  return null;
+};
+
+const descriptors = (list: unknown, includeTransports = false): { id: string; type: string; transports?: string[] }[] | null => {
+  const items = toIterable<{ id?: unknown; type?: unknown; transports?: unknown }>(list);
+  if (!items) return null;
+  const out: { id: string; type: string; transports?: string[] }[] = [];
+  for (const d of items) {
     const id = b64(d?.id);
     if (id === null) return null;
-    out.push({ id, type: String(d.type ?? 'public-key') });
+    const rawTransports = includeTransports ? toIterable<unknown>(d?.transports) : null;
+    const transports = rawTransports
+      ? rawTransports.filter((t): t is string => typeof t === 'string' && t.length > 0 && t.length <= 32).slice(0, 8)
+      : undefined;
+    out.push({ id, type: String(d.type ?? 'public-key'), ...(transports && transports.length ? { transports } : {}) });
   }
   return out;
 };
@@ -100,13 +103,21 @@ function encodeCreate(pk: PublicKeyCredentialCreationOptions): WireCreateOptions
   const userId = b64(pk.user?.id);
   const exclude = descriptors(pk.excludeCredentials);
   const prf = prfOf(pk.extensions);
-  if (challenge === null || userId === null || !exclude || prf === null || !pk.rp || !Array.isArray(pk.pubKeyCredParams)) return null;
+  // WebAuthn Level 3: omitted `pubKeyCredParams` defaults to ES256 and RS256.
+  const rawParams = pk.pubKeyCredParams == null ? [] : toIterable<{ type?: unknown; alg?: unknown }>(pk.pubKeyCredParams);
+  if (challenge === null || userId === null || !exclude || prf === null || !pk.rp || !rawParams) return null;
+  const pubKeyCredParams: { type: string; alg: number }[] = [];
+  for (const p of rawParams) {
+    const alg = Number(p?.alg);
+    if (!Number.isFinite(alg)) continue;
+    pubKeyCredParams.push({ type: String(p?.type ?? 'public-key'), alg });
+  }
   const sel = pk.authenticatorSelection;
   return {
     rp: { ...(pk.rp.id != null && pk.rp.id !== '' ? { id: String(pk.rp.id) } : {}), name: String(pk.rp.name ?? '') },
     user: { id: userId, name: String(pk.user.name ?? ''), displayName: String(pk.user.displayName ?? '') },
     challenge,
-    pubKeyCredParams: pk.pubKeyCredParams.map((p) => ({ type: String(p.type), alg: Number(p.alg) })),
+    pubKeyCredParams,
     excludeCredentials: exclude,
     ...(sel ? { authenticatorSelection: { residentKey: sel.residentKey, requireResidentKey: sel.requireResidentKey, userVerification: sel.userVerification, authenticatorAttachment: sel.authenticatorAttachment } } : {}),
     ...(typeof pk.timeout === 'number' ? { timeout: pk.timeout } : {}),
@@ -116,7 +127,7 @@ function encodeCreate(pk: PublicKeyCredentialCreationOptions): WireCreateOptions
 
 function encodeGet(pk: PublicKeyCredentialRequestOptions): WireGetOptions | null {
   const challenge = b64(pk.challenge);
-  const allow = descriptors(pk.allowCredentials);
+  const allow = descriptors(pk.allowCredentials, true);
   const prf = prfOf(pk.extensions);
   if (challenge === null || !allow || prf === null) return null;
   return {
@@ -158,13 +169,18 @@ function wrapCredentials(): void {
     new Promise((resolve, reject) => {
       const id = uuid();
       let answerTimer: ReturnType<typeof wait> | undefined;
+      const retryTimers: ReturnType<typeof wait>[] = [];
       let acked = false;
       let done = false;
+      const clearRetries = () => {
+        while (retryTimers.length) stop(retryTimers.pop());
+      };
       const finish = (fn: () => void) => {
         if (done) return;
         done = true;
         unlisten('message', onMessage);
         signal?.removeEventListener('abort', onAbort);
+        clearRetries();
         stop(ackTimer);
         stop(answerTimer);
         fn();
@@ -175,6 +191,7 @@ function wrapCredentials(): void {
         if (!msg || typeof msg !== 'object' || msg.id !== id) return;
         if (msg.pn === 'passkey-ack' && !acked) {
           acked = true;
+          clearRetries();
           // A relay that acked and then went away (Firefox removes it on
           // unload) never answers: the call ends as the browser's own would.
           answerTimer = wait(() => finish(() => resolve({ kind: 'error', name: 'NotAllowedError' })), ANSWER_MAX_MS);
@@ -201,22 +218,44 @@ function wrapCredentials(): void {
       listen('message', onMessage);
       try {
         post({ ...request, id } satisfies PageMessage, origin);
+        // If MAIN-world script fired before the isolated-world relay attached
+        // its listener at document_start, re-post twice within the ack window.
+        for (const delay of [40, 120]) {
+          retryTimers.push(wait(() => {
+            if (acked || done) return;
+            try { post({ ...request, id } satisfies PageMessage, origin); } catch { /* ignore */ }
+          }, delay));
+        }
       } catch {
         finish(() => resolve(null));
       }
     });
 
   /** After a fallback, the browser's prompt needs the page to have focus:
-   *  wait for it, at most 10 seconds (review 21). */
-  const whenFocused = (): Promise<void> =>
+   *  wait up to 10 s after closing our own popup, or at most
+   *  500 ms when no popup opened or inside a cross-origin iframe whose own
+   *  `focus` event may never fire when focus returns to `window.top`. */
+  const whenFocused = (maxMs: number): Promise<void> =>
     new Promise((resolve) => {
+      let targetWin: Window = window;
+      let limit = maxMs;
+      try {
+        if (window.top && window.top.document.hasFocus()) return resolve();
+        if (window.top) targetWin = window.top;
+      } catch {
+        // Cross-origin iframe: cannot observe `window.top` focus; cap wait to 500 ms.
+        if (document.hasFocus()) return resolve();
+        limit = Math.min(maxMs, IMMEDIATE_FALLBACK_FOCUS_MS);
+      }
       if (document.hasFocus()) return resolve();
       const done = () => {
+        targetWin.removeEventListener('focus', done);
         unlisten('focus', done);
         stop(timer);
         resolve();
       };
-      const timer = wait(done, FOCUS_WAIT_MS);
+      const timer = wait(done, limit);
+      if (targetWin !== window) targetWin.addEventListener('focus', done);
       listen('focus', done);
     });
 
@@ -229,9 +268,9 @@ function wrapCredentials(): void {
         let signal: AbortSignal | null | undefined;
         // Every read of the page's options is inside the try: a getter that
         // throws goes to the browser, which rejects as its own call does
-        // instead of the wrapper throwing (beta #217).
+        // instead of the wrapper throwing.
         try {
-          const ours = !!options?.publicKey && window.top === window && isSecureContext && globalThis.origin !== 'null' && thisArg === navigator.credentials;
+          const ours = !!options?.publicKey && isSecureContext && globalThis.origin !== 'null' && thisArg === navigator.credentials;
           if (ours && !passThrough(options, kind)) {
             wire = kind === 'create' ? encodeCreate(options.publicKey as PublicKeyCredentialCreationOptions) : encodeGet(options.publicKey as PublicKeyCredentialRequestOptions);
             signal = options.signal;
@@ -243,7 +282,7 @@ function wrapCredentials(): void {
         return ask({ pn: 'passkey-request', kind, options: wire }, signal).then(async (result) => {
           if (!result || result.kind === 'available') return call();
           if (result.kind === 'fallback') {
-            await whenFocused();
+            await whenFocused(result.waitFocus === false ? IMMEDIATE_FALLBACK_FOCUS_MS : FOCUS_WAIT_MS);
             return call();
           }
           if (result.kind === 'error') throw new DOMException('The operation failed.', result.name);
@@ -251,17 +290,16 @@ function wrapCredentials(): void {
         });
       },
       get(target, key, receiver) {
-        // `create.toString()` reads as the browser's own function.
+        // `create.toString()` reads as the browser's own function; a page can still
+        // tell the wrapper by `Function.prototype.toString.call` (no name).
         if (key === 'toString') return toString.bind(target);
         return Reflect.get(target, key, receiver);
       },
     });
 
-  // Another passkey extension (for instance Bitwarden) may have written own
-  // `create` / `get` properties onto `navigator.credentials` before our
-  // dynamically registered script ran, shadowing `CredentialsContainer.prototype`.
-  // Wrap those own properties when present (chaining to them on fallback),
-  // else wrap the prototype as usual.
+  // Another passkey extension (for instance Bitwarden) may have set its own
+  // `create` / `get` on `navigator.credentials` before our script ran, shadowing
+  // the prototype: those are wrapped instead, and a fallback chains to them.
   const container = navigator.credentials as unknown as Record<string, unknown> | undefined;
   const install = (k: 'create' | 'get') => {
     try {
@@ -286,14 +324,14 @@ function wrapCredentials(): void {
   install('get');
 
   // A site that asks whether a platform passkey can be made hears yes while
-  // PrivacyNotes would offer one here (review 18), with the same ack rule.
+  // PrivacyNotes would offer one here, with the same ack rule.
   const uvpa = PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable;
   if (typeof uvpa === 'function') {
     try {
       PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = new Proxy(uvpa, {
         apply(target, thisArg, args: unknown[]) {
           const call = () => Reflect.apply(target, thisArg, args) as Promise<boolean>;
-          if (window.top !== window || !isSecureContext || globalThis.origin === 'null') return call();
+          if (!isSecureContext || globalThis.origin === 'null') return call();
           return ask({ pn: 'passkey-uvpa' }).then((result) => (result?.kind === 'available' ? true : call()));
         },
         get(target, key, receiver) {

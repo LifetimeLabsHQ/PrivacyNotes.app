@@ -1,20 +1,7 @@
 /**
- * Cross-tab writer-generation signal for the at-rest rollout.
- *
- * When a tab running the sealed-writer release boots, it announces on
- * this channel. A tab running the READER release that hears the
- * announcement reloads itself once: the server already serves the
- * newer bundle, a reload converges instantly, and an in-flight edit
- * survives through the pagehide flush stash. Reload beats a frozen
- * "please update" overlay - no new UI, no new strings, no tab left
- * half-alive writing plaintext beside a sealed writer.
- *
- * The one-shot marker stops any conceivable reload loop: a tab reloads
- * for this reason at most once per tab session, and a tab that IS the
- * sealed writer never reloads (it only announces; announcing lands in
- * the writer release).
- *
- * Spec: docs/internal/specs/local-at-rest.md (5.2, mechanism 2)
+ * A sealed-writer tab announces on this channel at boot; a reader-release tab
+ * that hears it reloads once (a one-shot marker stops any loop), and a pagehide
+ * flush stash keeps an in-flight edit. A sealed-writer tab never reloads.
  */
 import { isDemoMode } from './demo';
 import { sealedWritesOn } from './localSeal';

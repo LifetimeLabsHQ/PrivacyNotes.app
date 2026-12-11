@@ -27,7 +27,7 @@ export function useEditorModeSwitch(args: {
 
   // Flush pending body edits into React state when the user switches notes.
   // This keeps the notes array current without triggering re-renders on
-  // every keystroke while actively typing. Perf fix for #58, #64, #66.
+  // every keystroke while actively typing.
   // The text the editor sent last, for the word count, lives in the pane's
   // editing session (useEditorSession), one per editor mount: a note switch
   // or a remount starts from the note's own body.

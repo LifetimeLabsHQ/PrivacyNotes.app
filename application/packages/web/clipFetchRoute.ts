@@ -1,32 +1,18 @@
-/**
- * POST /clip-fetch: the web app's way to download a web page or a picture for
- * the clipper, or a calendar file for the calendar import (a webcal address). The desktop and phone apps download on the device instead
- * (the `clip_fetch` command); a browser cannot, because a page may not read
- * another site.
- *
- * Who may call it:
- * - a signed-in user, with a session token this Worker verifies against the
- *   project's public signing key, linked to an account key. An anonymous
- *   session that never linked one costs nothing to make, so it does not
- *   count; the limits are kept per account key;
- * - the demo, with no token, a request marked as demo and an Origin of the
- *   demo or the app, under tighter per-address limits and a global daily cap.
- *   The Origin check stops other websites from using the route through their
- *   visitors' browsers; the caps are what stop a script.
- * Anything else gets a 401 with no body.
- *
- * What it refuses, on every redirect hop: a scheme other than http or https
- * (https only for a calendar), a user name or password in the address, a host
- * that names or resolves to a private, local or reserved address, and a hop
- * from https down to http.
- * A Worker cannot pin its connection to
- * the address it looked up, so the lookup is a second fence; the first is
- * that Cloudflare's network does not route to private ranges.
- *
- * It keeps nothing: no cookie either way, no cache, and no log line that
- * holds an address or a size (tests/workerLogPrivacy.test.ts).
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
- */
+// POST /clip-fetch: downloads a page or picture for the clipper, or a calendar
+// file, for the web app, which may not read another site (the native apps use
+// `clip_fetch`). Callers: a signed-in user whose token links an account key (an
+// unlinked anonymous session costs nothing to make, so it does not count), or the
+// demo with no token and a demo Origin, under tighter caps. The Origin check stops
+// other websites, the caps stop a script. Anything else gets a 401 with no body.
+
+// Refused on every redirect hop: a scheme other than http(s) (https only for a
+// calendar), credentials in the address, a host that names or resolves to a
+// private, local or reserved address, and https down to http. A Worker cannot pin
+// its connection to the looked-up address, so the lookup is the second fence;
+// Cloudflare not routing to private ranges is the first.
+
+// Nothing is kept: no cookie, no cache, no log line holding an address or a size
+
 import { bareHost, isBlockedIp, isPrivateHost, parseIp } from '../clipper/src/address';
 
 /** One Durable Object per counted subject: an account, an address, or the
@@ -56,13 +42,10 @@ interface DurableObjectState {
 
 const MAX_REDIRECTS = 5;
 const DEADLINE_MS = 20_000;
-/** Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1, page: 5 MB) */
 const PAGE_MAX_BYTES = 5 * 1024 * 1024;
-/** One picture may be as large as the per-clip picture budget.
- *  Spec: docs/internal/specs/web-clipper-stage1.md (section 3.3, 10 MB per clip) */
+/** One picture may be as large as the per-clip picture budget. */
 const IMAGE_MAX_BYTES = 10_000_000;
-/** A public calendar feed of several years is a few MB.
- *  Spec: docs/internal/issues/0548.md (Spec, design A) */
+/** A public calendar feed of several years is a few MB. */
 const CALENDAR_MAX_BYTES = 10_000_000;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -73,8 +56,8 @@ const DEMO_ORIGINS = new Set(['https://try.privacynotes.app', 'https://use.priva
 /** The local dev server, accepted only when the Worker itself runs locally. */
 const DEV_ORIGIN = 'http://localhost:5173';
 /** The beta site is static (Cloudflare Pages, no Worker), so it calls this
- *  route on the app host, cross-origin (GitHub #849). Only this origin gets
- *  the CORS answer. Spec: docs/internal/repos-runbook.md (section 2, CORS) */
+ *  route on the app host, cross-origin. Only this origin gets
+ *  the CORS answer. */
 const BETA_ORIGIN = 'https://beta.privacynotes.app';
 /** What the beta page may send and read across origins. */
 const BETA_CORS: Record<string, string> = {
@@ -87,21 +70,17 @@ const BETA_CORS: Record<string, string> = {
  *  budget rule, whose hits carry an amount. */
 type Rule = { name: string; window: number; limit: number };
 
-/** Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1, rate limits) */
 const LIMITS = {
   page: [
     { name: 'page-minute', window: 60, limit: 30 },
     { name: 'page-day', window: 86_400, limit: 600 },
   ],
   image: [{ name: 'image-minute', window: 60, limit: 300 }],
-  // Calendars are downloaded by a timer, not by a person, so they keep
-  // counters of their own and never spend the clipper's. An account holds
-  // up to 20 feeds (CALENDAR_FEED_MAX), each downloaded when the app opens
-  // and then hourly, a failing one backing off (10 minutes, 1 hour, 6
-  // hours). The minute rule takes three full rounds at once (two tabs and
-  // a reload); the day rule takes 20 feeds hourly on three web devices or
-  // tabs (1,440) with room for subscribing and retries.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+  // Calendars are downloaded by a timer, not a person, so they keep counters
+  // of their own. Up to 20 feeds (CALENDAR_FEED_MAX) download on open, then
+  // hourly, backing off on failure. The minute rule takes three full rounds at
+  // once (two tabs and a reload); the day rule takes 20 feeds hourly on three
+  // web devices or tabs (1,440) with room for subscribing and retries.
   calendar: [
     { name: 'calendar-minute', window: 60, limit: 60 },
     { name: 'calendar-day', window: 86_400, limit: 1_600 },
@@ -111,7 +90,7 @@ const LIMITS = {
   demoImage: [{ name: 'demo-image-hour', window: 3_600, limit: 100 }],
   // A /48 (IPv4: a /24) holds many /64s, each a visitor of its own above,
   // so one line could use up the whole demo-wide cap alone and close the
-  // demo's clipper for everyone until midnight UTC (beta #235 item 2). Each
+  // demo's clipper for everyone until midnight UTC. Each
   // wide block gets a tenth of the demo-wide cap a day.
   demoWidePage: [{ name: 'demo-wide-page-day', window: 86_400, limit: 500 }],
   demoWideImage: [{ name: 'demo-wide-image-day', window: 86_400, limit: 2_000 }],
@@ -121,14 +100,13 @@ const LIMITS = {
   // download that crosses the budget goes and the next one is refused.
   accountBytes: [{ name: 'bytes-day', window: 86_400, limit: 2_000_000_000 }],
   // Calendars have a byte budget of their own, so feeds downloaded by a
-  // timer never use up the clipper's (beta #199 item 5). 20 feeds of 2 MB
+  // timer never use up the clipper's. 20 feeds of 2 MB
   // hourly on one device are about 1 GB a day.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
   calendarBytes: [{ name: 'calendar-bytes-day', window: 86_400, limit: 1_000_000_000 }],
   // GET /favicon in worker.ts, per address, spent only when the edge cache
   // has no answer and the Worker asks DuckDuckGo or Google. The app asks at
   // most five at a time and keeps every icon (faviconQueue.ts), so a large
-  // vault's first look fits; a script asking for new domains does not (beta #218).
+  // vault's first look fits; a script asking for new domains does not.
   favicon: [
     { name: 'favicon-minute', window: 60, limit: 600 },
     { name: 'favicon-day', window: 86_400, limit: 5_000 },
@@ -209,7 +187,7 @@ async function answer(request: Request, url: URL, env: ClipEnv): Promise<Respons
   const rules = isDemo ? (pageLike ? LIMITS.demoPage : LIMITS.demoImage) : LIMITS[kind];
   // The wide block's cap and the demo-wide cap are read before the
   // visitor's counter moves, so a request either refuses does not use up the
-  // visitor's own allowance (GitHub #657), and are counted only after it.
+  // visitor's own allowance, and are counted only after it.
   // Two requests racing past a read can still both count.
   const wideSubject = `demo-wide:${wideAddress(request)}`;
   const wideRules = pageLike ? LIMITS.demoWidePage : LIMITS.demoWideImage;
@@ -301,12 +279,12 @@ async function download(raw: string, kind: Kind): Promise<Response> {
   const signal = AbortSignal.timeout(DEADLINE_MS);
   let target = checkUrl(raw);
   for (let hop = 0; ; hop++) {
-    // A calendar goes over https only, on every hop (beta #159).
+    // A calendar goes over https only, on every hop.
     if (kind === 'calendar' && target.protocol !== 'https:') throw new ClipRefusal(422, 'bad-url');
     await checkHost(target, signal);
     const res = await fetchHop(target, kind, signal);
     // A 3xx with no Location (300, 304) points nowhere: it falls through to
-    // the status refusal below, which names the status (GitHub #657).
+    // the status refusal below, which names the status.
     const location = res.headers.get('Location');
     if (res.status >= 300 && res.status < 400 && location) {
       await res.body?.cancel();
@@ -478,7 +456,7 @@ let keyCache: { at: number; base: string; keys: Map<string, CryptoKey> } | null 
 const KEY_TTL_MS = 10 * 60 * 1000;
 /** A key download that failed or ran past KEY_FETCH_MS is not tried again for
  *  KEY_RETRY_MS: the keys already held stay in use, so a slow auth server
- *  does not hold up every signed-in request (GitHub #657). */
+ *  does not hold up every signed-in request. */
 const KEY_FETCH_MS = 3000;
 const KEY_RETRY_MS = 30_000;
 let keyFailedAt = 0;

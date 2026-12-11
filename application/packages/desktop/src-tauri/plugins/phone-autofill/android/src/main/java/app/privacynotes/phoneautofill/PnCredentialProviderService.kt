@@ -25,21 +25,14 @@ import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import org.json.JSONObject
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.util.Locale
 
 /**
- * Android 14+ (API 34+) Credential Manager provider serving passkeys and
- * passwords from the locally encrypted fill copy.
- *
- * Security invariants:
- * - Zero network calls; never exposes credentials before user auth in PasskeyActivity.
- * - Uses explicit ComponentName + FLAG_MUTABLE + random request codes on every PendingIntent
- *   (required for targetSdk 36).
+ * Android 14+ provider: no network calls, no credentials before user auth in PasskeyActivity.
+ * - Every PendingIntent: explicit ComponentName, FLAG_MUTABLE, random request code (targetSdk 36).
  * - Manifest action is strictly `android.service.credentials.CredentialProviderService`.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3, trap 9)
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PnCredentialProviderService : CredentialProviderService() {
@@ -57,7 +50,7 @@ class PnCredentialProviderService : CredentialProviderService() {
     }
 
     private fun readReadyMeta(): FillMeta? {
-        val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        val store = FillStore.forApp(this)
         val meta = store.readMeta() ?: return null
         val ready = store.copyFile.isFile &&
             !meta.wipedByLockout &&
@@ -83,12 +76,10 @@ class PnCredentialProviderService : CredentialProviderService() {
     }
 
     /**
-     * For verified privileged browsers only (never arbitrary native apps, which
-     * would otherwise gain a passkey-membership oracle), when the RAM cache or
-     * hardware-keyed blind RP ID tag index on disk is populated for the current
-     * fill-copy generation and every requested RP ID matches the browser host
-     * and has no passkey in our vault, return true so Chrome falls straight
-     * through to keyboard password autofill instead of popping a modal sheet.
+     * For verified privileged browsers only (an arbitrary native app would gain
+     * a passkey-membership oracle): true when the current generation's tag index
+     * says every requested RP ID matches the browser host and has no passkey, so
+     * Chrome goes straight to password autofill instead of a modal sheet.
      */
     private fun shouldSkipPasskeyOnlyRequest(request: BeginGetCredentialRequest, meta: FillMeta): Boolean {
         val account = meta.account ?: return false
@@ -113,7 +104,7 @@ class PnCredentialProviderService : CredentialProviderService() {
         if (knownRpIds != null) {
             return requestedRpIds.none { knownRpIds.contains(it) }
         }
-        val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        val store = FillStore.forApp(this)
         val diskMatch = store.hasPasskeyForAnyRpId(account, meta.updatedAt, requestedRpIds)
         return diskMatch == false
     }

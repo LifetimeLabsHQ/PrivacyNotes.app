@@ -115,7 +115,7 @@ type ToolbarProps = {
   place?: NoteLocation;
   /** Sets the note's own `trackers.location` when inserting a GPS track with "Also set as this note's place". */
   onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
-  /** Per-note font override (`note.trackers.font`, GitHub #1099). */
+  /** Per-note font override (`note.trackers.font`). */
   noteFont?: NoteFontOverride;
   /** Sets or clears this note's per-note font override. */
   onSetNoteFont?: (font: NoteFontOverride | null) => void;
@@ -131,21 +131,15 @@ type ToolbarProps = {
   linkBtnRef?: RefObject<HTMLButtonElement | null>;
   onAudioStateChange?: (state: AudioRecordingState, duration: number) => void;
   /**
-   * Hides the image / attachment / audio group.
-   *
-   * Those three write an ENCRYPTED blob and insert a `pn:img/` or `pn:file/`
-   * reference, which is correct for a note and meaningless inside somebody's
-   * Markdown folder - the file would be unreadable in Obsidian, in git, and in
-   * the folder itself. The Markdown pillar writes real files next to the note
-   * instead, so it turns this group off rather than letting it corrupt a vault.
-   * Spec: docs/internal/specs/markdown-folder.md (section 8, media)
+   * Hides the image / attachment / audio group. Those write an encrypted blob and
+   * insert a `pn:img/` or `pn:file/` reference, unreadable inside a Markdown
+   * folder, so the Markdown pillar turns the group off and writes real files.
    */
   hideEncryptedMedia?: boolean;
   /**
    * Where the picture and file buttons hand their files when the encrypted
-   * group is hidden. The Markdown pillar writes them as real files next to
-   * the note; without this prop the two buttons stay hidden too. The
-   * recorder and "from Files" stay hidden either way: both only exist as
+   * group is hidden; without this prop the two buttons stay hidden too. The
+   * recorder and "from Files" stay hidden either way: both exist only as
    * encrypted blobs.
    */
   onInsertFiles?: (files: File[]) => void;
@@ -181,13 +175,12 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   // Scan a page: the photo, then the corner editor (scan/ScanEditor.tsx).
   // The result goes in where the cursor was when the scan began.
-  // Spec: docs/internal/plans/plugins.md (section 6.3)
   const scanInputRef = useRef<HTMLInputElement>(null);
   // The iOS app scans with Apple's document camera (VisionKit), whose page
   // comes back flat as JPEG bytes; elsewhere a photo goes to our corner
   // editor. A device with no camera (the Simulator) falls back to the photo.
   // The camera cannot be held to one page and a scan keeps one (D11), so the
-  // count of pages it took says when the rest were left out (beta #242 item 4).
+  // count of pages it took says when the rest were left out.
   const startScan = () => {
     if (detectPlatform() !== 'ios') {
       scanInputRef.current?.click();
@@ -210,7 +203,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   }, [firstPageOnly]);
   const scanPos = useRef(0);
   // The person's arrangement of the bar and the + menu, and the gear's door
-  // to Settings > Toolbar. Spec: docs/internal/specs/format-bar.md
+  // to Settings > Toolbar.
   const { layout: arranged, onCustomize, position } = useContext(FormatBarContext);
   // A touch screen gets one strip that scrolls sideways; a pointer gets the
   // measured row with the ••• overflow. The swipe decides it, not the width.
@@ -229,23 +222,10 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const [recording, setRecording] = useState(false);
 
   /**
-   * Subscribe the toolbar to the editor state it displays.
-   *
-   * TipTap 3's `useEditor` defaults `shouldRerenderOnTransaction` to FALSE, so
-   * nothing re-renders this component when the caret moves. Every `isActive()`
-   * below was therefore computed on the last unrelated React render and then
-   * went stale - buttons only caught up when some other state (a popover
-   * opening, the overflow row measuring) happened to re-render the tree. It
-   * looked worst on alignment, because that is a block property that changes
-   * simply by arrowing into a different paragraph, but bold, headings, lists
-   * and the rest were all equally stale.
-   *
-   * Deliberately NOT `shouldRerenderOnTransaction: true` on `useEditor`: that
-   * re-renders the whole Editor - EditorContent, node views and all - on every
-   * keystroke. Subscribing just this component, with a selector, keeps the
-   * re-render scoped to the toolbar AND skips it entirely while the states are
-   * unchanged (useEditorState compares with deepEqual by default), so ordinary
-   * typing inside one paragraph costs nothing.
+   * TipTap 3's `useEditor` does not re-render on transactions, so every
+   * `isActive()` below would go stale as the caret moves. This selector
+   * re-renders only the toolbar, and only when these states change, where
+   * `shouldRerenderOnTransaction` would re-render the whole Editor per keystroke.
    */
   useEditorState({
     editor,
@@ -330,20 +310,10 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     editor.isActive(name, attrs);
 
   /**
-   * How a popover trigger in the row acts. Under a mouse it acts on
-   * pointerdown, which keeps the outside-pointerdown close of the open
-   * popover from fighting the toggle. In a touch strip a swipe can start on
-   * any button, so the trigger acts on the click the browser fires after a
-   * tap and never after a scroll; pointerdown still keeps the focus in the
-   * note. A press on the open trigger lands inside its wrapper, so the
-   * outside check lets it through and the click closes it.
-   *
-   * Android raises a closed keyboard for a tap that leaves a focused note
-   * focused, and the page then shrinks under the popover the tap opened, so
-   * the strip arms the keyboard guard as the tap starts (GitHub #490).
-   *
-   * Every press first ends a keyboard composition, so a command that
-   * redraws the block never makes the keyboard type its word twice.
+   * Mouse: act on pointerdown, so the open popover's outside-pointerdown close
+   * does not fight the toggle. Touch strip: act on the click after a tap (never
+   * a swipe) and arm the keyboard guard, as Android raises a closed keyboard.
+   * Each press ends a composition first, so a redraw never types a word twice.
    */
   const press = (act: () => void) => strip
     ? {
@@ -361,6 +331,8 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
           if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom);
           act();
         },
+        // Enter or Space on a focused button: a click with no pointer (detail 0).
+        onClick: (e: { detail: number }) => { if (e.detail === 0) { endComposition(editor); act(); } },
       };
 
   const { open: headingOpen, setOpen: setHeadingOpen, wrapRef: headingRef, btnRef: headingBtnRef, popoverRef: headingDropdownRef, pos: headingDropdownPos } =
@@ -458,7 +430,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     useToolbarPopover('button', { preferAbove: atBottom });
 
   // The attach menu behind the paperclip: the picture, file and recording
-  // items a person put there. Spec: docs/internal/issues/0534.md
+  // items a person put there.
   const { open: attachOpen, setOpen: setAttachOpen, wrapRef: attachWrapRef, btnRef: attachBtnRef, popoverRef: attachPopoverRef, pos: attachPos } =
     useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
   // Starts a recording from the attach menu, where no recorder button shows.
@@ -468,15 +440,11 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   useEffect(() => registerEditorActions(() => ninjaActionsRef.current), []);
   useEffect(() => registerEditorTextInserter((text) => insertPlainText(editor, text)), [editor]);
 
-  // Callout type picker. Same portal + outside-click pattern as the color
-  // swatch so it escapes the toolbar's overflow clipping.
-  //
-  // The trigger belongs in this row, inside calloutWrapRef and beside the panel
-  // it opens. A popover whose trigger sits in a menu that closes on the same
-  // pointerdown cannot survive its own opening press: the menu unmounts the
-  // pressed row, the event reaches this listener carrying a target that is no
-  // longer in the document, no wrapper contains it, and the check reads an
-  // outside click. The link popover has the same requirement.
+  // Callout type picker, portaled like the color swatch to escape the toolbar's
+  // overflow clipping. Its trigger must sit in this row inside calloutWrapRef: a
+  // trigger in a menu that closes on the same pointerdown is unmounted, so the
+  // outside check reads the opening press as an outside click. The link
+  // popover has the same requirement.
   const { open: calloutOpen, setOpen: setCalloutOpen, wrapRef: calloutWrapRef, btnRef: calloutBtnRef, popoverRef: calloutPopoverRef, pos: calloutPos } =
     useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
@@ -484,26 +452,12 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
 
-  // Escape closes whichever popover is open. Six of the seven register
-  // through useToolbarPopover; the '+' menu (ToolbarInsertMenu.tsx),
-  // anchored to the whole right cluster, registers its own the same way.
-  //
-  // They each had an outside-pointerdown check and nothing else, so the one
-  // key every other overlay in the app answers to did nothing here. The hook
-  // is the documented route (ui-patterns.md): it keeps a LIFO stack and only
-  // the topmost entry acts, and `enabled` gated on the open flag means a
-  // CLOSED popover registers no listener at all - which is what keeps this
-  // from touching any other Escape behaviour in the app.
-  //
-  // It also settles the one collision worth checking. useEditorPanels swallows
-  // Escape while find-in-note is open, from a capture-phase listener on
-  // `document`; this hook's is capture-phase on `window`, and capture runs
-  // window before document, so an open popover wins and closes, and the find
-  // bar stays up. With every popover closed the hook is not listening, so that
-  // swallow and the global Esc cascade behave exactly as they did before.
-  //
-  // Registering also hands these popovers to the Android back button,
-  // which walks the same stack via closeTopOverlay().
+  // Escape closes whichever popover is open: six of the seven register through
+  // useToolbarPopover, the '+' menu (ToolbarInsertMenu.tsx) its own. Only the
+  // topmost entry acts, and a closed popover registers no listener. The hook
+  // captures on `window`, before useEditorPanels' find-bar swallow on `document`,
+  // so an open popover closes and the find bar stays up. The same stack feeds
+  // the Android back button via closeTopOverlay().
 
   // Row 1 shows as many buttons as fit; the rest wait behind the ••• in a
   // full-width row 2. On a touch screen it is one strip that scrolls.
@@ -558,8 +512,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
         >
           {/* A plain button box with no caret: its one press opens the level
               list, as alignment, font and callout do. The glyph names the
-              level the caret is in, so the box never changes width.
-              Spec: docs/internal/design/ui-patterns.md (section 23 - editor toolbar fit) */}
+              level the caret is in, so the box never changes width. */}
           <HeadingIcon size={TB_ICON} />
         </button>
       </HoverLabel>
@@ -713,13 +666,10 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     justify: TextAlignJustifyIcon,
   } as const;
   const ALIGNMENTS = ALIGNMENT_VALUES.map((value) => ({ value, Icon: ALIGN_ICONS[value] }));
-  // NULL means the block carries no textAlign attribute at all, which is a
-  // different state from an explicit 'left' and must not be collapsed into it:
-  // TextAlign's defaultAlignment is null, so an untouched paragraph matches no
-  // alignment. Defaulting this to 'left' lit up the Align-left entry on every
-  // unaligned paragraph, and worse, made the unset-on-repick branch below fire
-  // on it - so clicking Align left called unsetTextAlign() and explicit left
-  // could never be set.
+  // NULL means the block carries no textAlign attribute, a different state from
+  // an explicit 'left' (TextAlign's defaultAlignment is null). Collapsing it to
+  // 'left' would light Align left on every unaligned paragraph and fire the
+  // unset-on-repick branch below, so explicit left could never be set.
   const currentAlign =
     ALIGNMENTS.find((a) => editor.isActive({ textAlign: a.value }))?.value ?? null;
   // The trigger mirrors the active alignment so the row shows state without
@@ -815,7 +765,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     </ToolbarBtn>
   );
 
-  // Collapse all / Expand all (#779): it closes every callout and code block
+  // Collapse all / Expand all: it closes every callout and code block
   // while one is open, and opens them all once every one is closed. With
   // nothing to fold it stays dimmed on the bar and leaves the + menu.
   const folds = foldSummary(editor.state);
@@ -841,7 +791,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   type MenuAction = { hint: string | null; active: boolean; run: () => void; label?: string; Icon?: Icon };
   const kbHint = (s: string | null) => (isTouchOnly() ? null : s);
   const actions: Record<string, MenuAction> = {
-    // Keep a closed touch keyboard down while keeping an open one up (#1173).
+    // Keep a closed touch keyboard down while keeping an open one up.
     undo: { hint: kbHint(keyText('undo')), active: false, run: () => toolbarChain(editor).undo().run() },
     redo: { hint: kbHint(keyText('redo')), active: false, run: () => toolbarChain(editor).redo().run() },
     bold: { hint: FORMAT_BAR_HINT.bold, active: isActive('bold'), run: () => toolbarChain(editor).toggleBold().run() },
@@ -863,12 +813,13 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     // than any button.
     bullets: { hint: FORMAT_BAR_HINT.bullets, active: isActive('bulletList'), run: () => toolbarChain(editor).toggleBulletList().run() },
     numbered: { hint: FORMAT_BAR_HINT.numbered, active: isActive('orderedList'), run: () => toolbarChain(editor).toggleOrderedList().run() },
-    // Tab and Shift+Tab for a phone, which has neither key (#614): the list
+    // Tab and Shift+Tab for a phone, which has neither key: the list
     // item moves a level, and elsewhere the line takes or loses spaces.
     indent: { hint: kbHint(bindingKeyText({ key: 'Tab' })), active: false, run: () => { if (!indentListItem(editor, 1)) indentText(editor, 1); } },
     outdent: { hint: kbHint(bindingKeyText({ shift: true, key: 'Tab' })), active: false, run: () => { if (!indentListItem(editor, -1)) indentText(editor, -1); } },
     date: { hint: kbHint(keyText('insertDate')), active: false, run: () => insertDateText(editor, 'date') },
     dateTime: { hint: kbHint(keyText('insertDateTime')), active: false, run: () => insertDateText(editor, 'dateTime') },
+    time: { hint: null, active: false, run: () => insertDateText(editor, 'time') },
     template: { hint: null, active: false, run: () => onInsertTemplate?.() },
     lorem: {
       hint: FORMAT_BAR_HINT.lorem,
@@ -930,7 +881,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     // The note's place window, prefilled; Insert map puts a map block at the caret.
     location: { hint: null, active: false, run: () => setLocationOpen(true) },
     doodle: { hint: null, active: false, run: () => { void import('./doodle/insertDoodle').then((m) => m.insertDoodle(editor)); } },
-    // The touch home of the selection menu's "Copy as ..." and Clear formatting entries (#546, #973).
+    // The touch home of the selection menu's "Copy as ..." and Clear formatting entries.
     copyAsPlain: { hint: null, active: false, run: () => copySelectionAs(editor, 'plain') },
     copyAsMarkdown: { hint: null, active: false, run: () => copySelectionAs(editor, 'markdown') },
     clearFormatting: { hint: null, active: false, run: () => { void import('./editorClearFormatting').then((m) => m.clearFormatting(editor)); } },
@@ -938,7 +889,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   if (folds.foldable > 0) {
     actions.foldAll = { hint: null, active: false, run: runFoldAll, label: foldAllLabel, Icon: FoldAllIcon };
   }
-  // A picture already in Files, shown without a copy (#330). A modal, so the
+  // A picture already in Files, shown without a copy. A modal, so the
   // menu closing under the press cannot close it. Absent where the media
   // buttons are: a Markdown folder cannot hold a reference to our encrypted
   // store.
@@ -959,9 +910,9 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     };
   }
   if (!hideEncryptedMedia) {
+    actions.cover = { hint: null, active: false, run: () => { void import('./image/cover').then((m) => m.pickCoverFile(editor.view)); } };
     actions.fromFiles = {
-      hint: null,
-      active: false,
+      hint: null, active: false,
       run: () => {
         const view = editor.view;
         openPicturePicker({
@@ -978,9 +929,9 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   // The recording and "from Files" buttons only make an encrypted blob, which
   // a Markdown folder note cannot hold; the picture and file buttons stay when
   // the folder takes their files (`onInsertFiles`). The Linux app has no
-  // recorder (its WebKitGTK has no MediaRecorder; docs/contrib/gotchas.md). An item
+  // recorder. An item
   // this editor does not offer is left out wherever it was placed.
-  const MEDIA = new Set(onInsertFiles ? ['audio', 'fromFiles', 'scan'] : ['image', 'attach', 'audio', 'fromFiles', 'scan']);
+  const MEDIA = new Set(onInsertFiles ? ['audio', 'fromFiles', 'scan', 'cover'] : ['image', 'attach', 'audio', 'fromFiles', 'scan', 'cover']);
   // "Customize toolbar" is the door to Settings > Toolbar, where this bar is
   // arranged: an item like the others, so a person can hide it there. Only
   // where there is room for it; on a phone that tab is reached through
@@ -1273,8 +1224,8 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
               // "Also add the text": the Text in pictures sheet on the warped
               // page, whose "Add text to note" puts it below the scan. The
               // scan is found when the button is pressed: the cursor position
-              // from before the scan is not where it went, and edits move it
-              // (beta #240 item 5). Not there (yet, or any more): it throws,
+              // from before the scan is not where it went, and edits move it.
+              // Not there (yet, or any more): it throws,
               // and the sheet points to Copy.
               const page = result.page;
               if (page) {

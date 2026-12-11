@@ -11,6 +11,8 @@ type Props = {
   /** Optional block above the intro and links (e.g. a check-first card). */
   before?: ReactNode;
   intro: string;
+  /** Optional block between the intro and the links (the Rate window's share block). */
+  aboveLinks?: ReactNode;
   links: readonly ModalLink[];
   /** Optional extra block between the links and the closing line. */
   children?: ReactNode;
@@ -27,7 +29,7 @@ type Props = {
 // with title + close, an intro line, then one row per link with icon, label,
 // description and an external-arrow affordance. Extracted from FeedbackModal
 // when the Rate modal reused the same layout.
-export function LinksModal({ title, titleIcon, before, intro, links, children, outro, onLinkClick, onClose, grid = false }: Props) {
+export function LinksModal({ title, titleIcon, before, intro, aboveLinks, links, children, outro, onLinkClick, onClose, grid = false }: Props) {
 
   return (
     <Modal onClose={onClose} title={title} icon={titleIcon} header="bar" className={`${grid ? 'max-w-2xl' : 'max-w-sm'} max-h-full overflow-y-auto`}>
@@ -36,6 +38,7 @@ export function LinksModal({ title, titleIcon, before, intro, links, children, o
         <div className="px-5 py-4">
           {before}
           <p className="text-body text-pn-muted mb-3">{intro}</p>
+          {aboveLinks}
           <LinksList links={links} onLinkClick={onLinkClick} grid={grid} />
           {children}
           {outro && (

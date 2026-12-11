@@ -1,10 +1,8 @@
 /**
- * A list of hotkey groups in the printed cheat sheet's layout: one key cap
- * per key, "/" between alternatives, two columns once there is room (a
- * container query, so the copy embedded in Settings follows its own width).
- * Settings > Hotkeys (HotkeysPane.tsx) and the drawing canvas's own list
- * (drawing/DrawingHotkeys.tsx) both draw through it, translating each group
- * and row label while the printable cheat sheet stays in English.
+ * Hotkey groups in the printed cheat sheet's layout. Two columns come from a
+ * container query, so the copy embedded in Settings follows its own width.
+ * Settings > Hotkeys and the drawing canvas's list both draw through it,
+ * translating labels while the printable cheat sheet stays in English.
  */
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from './icons';

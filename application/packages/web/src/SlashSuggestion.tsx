@@ -1,17 +1,7 @@
 /**
- * The `/` slash menu in the note editor.
- *
- * Sibling of `NoteLinkSuggestion.tsx`, `CalloutSuggestion.tsx`, and
- * `FormulaSuggestion.tsx`, backed by a stateful ProseMirror plugin so only a
- * typed `/` at the start of a block or after whitespace opens the menu:
- * pastes, Undo/Redo, code spans/fences, URLs, fractions, and cursor movements
- * onto an existing `/` stay silent.
- *
- * Live editor insert and block actions come from `SLASH_FORMAT_BAR_KEYS`
- * through the mounted toolbar's `slashActionsRef`, so adding an item to the
- * `+` or attach menu adds it here automatically.
- *
- * Spec: docs/internal/specs/slash-menu.md
+ * The `/` slash menu in the note editor. A stateful ProseMirror plugin opens it
+ * only for a typed `/` at the start of a block or after whitespace: pastes,
+ * Undo/Redo, code spans/fences, URLs, fractions and cursor moves stay silent.
  */
 
 import { Extension, type Editor } from '@tiptap/core';
@@ -105,7 +95,7 @@ type SlashSession = {
 
 /** Format-bar keys that insert inline at the caret instead of starting or converting a block. */
 const INLINE_FORMAT_KEYS: ReadonlySet<string> = new Set([
-  'notelink', 'link', 'date', 'dateTime', 'icon', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler', 'footnote',
+  'notelink', 'link', 'date', 'dateTime', 'time', 'icon', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler', 'footnote',
 ]);
 
 /** Format-bar keys promoted to the Basic blocks group at the top of the slash menu. */
@@ -126,9 +116,16 @@ function slashGroupOfFormatKey(key: string): 'basic' | 'blocks' | 'insert' | 'no
 /** Extra search words so people find entries under common Markdown or Notion names too. */
 const EXTRA_KEYWORDS = FORMAT_BAR_SEARCH_KEYWORDS;
 
+/**
+ * A query that names a callout type and an insert entry alike, mapped to the
+ * entry listed first: `/time` asks for the time at the caret more often than a
+ * Time callout, which the plain rank puts on top.
+ */
+const SLASH_QUERY_LEADS: Readonly<Record<string, string>> = { time: 'dateTime' };
+
 /** Keys allowed inside a table cell (inline items + cell formula; block structures stay out). */
 const TABLE_CELL_ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  'notelink', 'link', 'date', 'dateTime', 'icon', 'lorem', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
+  'notelink', 'link', 'date', 'dateTime', 'time', 'icon', 'lorem', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
 ]);
 
 function isInsideTableCell(state: EditorState, pos: number): boolean {
@@ -493,8 +490,10 @@ export function buildSlashEntries(
 
   const loremMod = smartDateDeps?.lorem ?? null;
   const lorem = loremMod ? loremMod.parseLoremQuery(q) : null;
+  const lead = SLASH_QUERY_LEADS[q.toLowerCase()];
+  const leads = (r: { entry: SlashMenuEntry }) => Number(r.entry.id === lead);
   const combined = [...rankedBase, ...directCallouts, ...directTemplates]
-    .sort((a, b) => b.rank - a.rank || a.idx - b.idx)
+    .sort((a, b) => leads(b) - leads(a) || b.rank - a.rank || a.idx - b.idx)
     .map((r) => r.entry)
     .filter((entry) => !(lorem && entry.id === 'lorem'));
 
@@ -556,12 +555,9 @@ export function buildSlashEntries(
 }
 
 /**
- * Execute a picked slash entry:
- * - Ask Ninja leaves or removes `/query` cleanly and opens Ninja prefilled.
- * - Whole-line `/query` deletes `/query` and runs in place on that empty block.
- * - Mid-line inline entries delete `/query` (keeping any space before `/`) and run at the caret.
- * - Mid-line block entries delete `/query` (and a single space before `/`), open a clean
- *   paragraph right below (splitting if text follows), move the caret there, and run.
+ * Picked slash entry: Ask Ninja leaves or removes `/query` and opens Ninja
+ * prefilled; a whole-line or inline entry deletes `/query` and runs in place or
+ * at the caret; a mid-line block entry also opens a paragraph right below.
  */
 export function executeSlashEntry(
   editor: Editor,

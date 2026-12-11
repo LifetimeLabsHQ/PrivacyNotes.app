@@ -1,11 +1,7 @@
 /**
- * The last fence before a clip becomes a note: parse the Markdown the way
- * the note editor does (markdown-it with raw HTML on) and accept it only
- * when it holds no HTML, no picture but a stored one or a picture token, and
- * no link to a scheme other than http, https or mailto. A page that slips
- * something past the conversion rules gets its text only, every Markdown
- * character escaped, so nothing in it can be read as markup.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 7, traps)
+ * The last fence before a clip becomes a note: parse as the editor does
+ * (markdown-it, raw HTML on), accept only with no HTML, no picture but a
+ * stored one or token, and no link scheme but http, https, mailto; else text.
  */
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
@@ -20,13 +16,11 @@ function md(): MarkdownIt {
 }
 
 /** Parser for `editKeeps` / `appendKeeps`: keeps `validateLink` permissive so
- *  unsafe schemes like `javascript:` or `data:` still parse into link/image
- *  tokens and are explicitly rejected by our scheme allowlist rather than
- *  slipping through as plain text. Also mirrors the editor's custom markdown-it
- *  rules (inline/block math, note-links, highlights, spoilers) using custom
- *  non-HTML token types so smuggling media refs inside those delimiters fails
- *  `liveRefs` parity while legitimate math, note-link, highlight, and spoiler
- *  edits are not mistaken for raw HTML. */
+ *  unsafe schemes like `javascript:` still parse into link/image tokens and
+ *  our allowlist rejects them. Mirrors the editor's custom markdown-it rules
+ *  (math, note-links, highlights, spoilers) with non-HTML token types, so
+ *  media refs smuggled inside those delimiters fail `liveRefs` parity while
+ *  legitimate edits are not mistaken for raw HTML. */
 const SPOILER_OUTSIDE = /[|\\]/;
 const SPOILER_TERMINATORS = new Set(Array.from('\n!#$%&*+-:<=>@[\\]^_`{}~|', (c) => c.charCodeAt(0)));
 const SUGGESTED_LINK_MARKER = '<!--pn-suggested-->';
@@ -362,7 +356,6 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
  * Whether an agent edit from `oldBody` to `newBody` preserves every blob
  * reference in its live editor position and introduces no new HTML, no new
  * reference link definitions, no new picture targets, and no unsafe links.
- * Spec: docs/internal/specs/cli-local-access.md (section 5.5, step 4)
  */
 export function editKeeps(oldBody: string, newBody: string): boolean {
   if (utf8Length(newBody) > CLIP_MAX_BODY_BYTES) return false;
@@ -407,7 +400,6 @@ export function editKeeps(oldBody: string, newBody: string): boolean {
  * Check an append operation: `addedText` alone must pass `isSafeMarkdown` with
  * zero pictures and zero reference definitions, AND the joined body must pass
  * `editKeeps(oldBody, joined)` (including the 700 KiB cap).
- * Spec: docs/internal/specs/cli-local-access.md (section 5.5, step 4, Append)
  */
 export function appendKeeps(oldBody: string, addedText: string): { ok: true; joined: string } | { ok: false } {
   if (!isSafeMarkdown(addedText)) return { ok: false };
@@ -474,12 +466,10 @@ export function extractLiveImages(markdown: string): { id: string; alt: string }
 }
 
 /**
- * Check an image attach operation: `newBody` must add exactly one live
- * `image:<newImageRef>` token compared to `oldBody` (so an unclosed fence,
- * open HTML comment, or malformed alt cannot swallow or break out of the
- * picture syntax), add no other blob ref in live or dead text, introduce no
- * new raw HTML, no new links, and no new reference definitions, and stay
- * within the body size cap.
+ * Check an image attach: `newBody` must add exactly one live
+ * `image:<newImageRef>` token over `oldBody` (an unclosed fence, open HTML
+ * comment or bad alt must not break out of the picture syntax), no other blob
+ * ref, no new raw HTML, links or reference definitions, within the size cap.
  */
 export function attachKeeps(oldBody: string, newBody: string, newImageRef: string): boolean {
   if (!LIVE_IMAGE_SRC.test(newImageRef)) return false;

@@ -12,7 +12,6 @@
  * and a dead end the moment editing exists - and a read-only path that cannot
  * grow into the real one is a second implementation to keep working.
  *
- * Spec: docs/internal/specs/markdown-folder.md (section 5, platform matrix)
  */
 import type { TFunction } from 'i18next';
 import { detectPlatform } from '../devices';
@@ -144,7 +143,6 @@ function isSkippedFile(name: string): boolean {
  * is read - the same shape `isSkippedDir` uses, and for the same reason: to
  * be true by construction rather than by remembering.
  *
- * Pinned by `tests/markdownFolderAssetPath.test.ts`.
  */
 export function isScannableFile(entry: {
   name: string;
@@ -431,7 +429,7 @@ async function resolveLoneTauriAsset(file: string, relPath: string): Promise<str
  * `assets -> /somewhere` showed whatever lay there, and the asset scope's deny
  * list sees the link's own path, not its target. `lstat` never follows the
  * last link, so each part of the path is asked on its own, as the scan asks
- * each entry (`isScannableFile`). Pinned by tests/markdownFolderAssetLink.test.ts.
+ * each entry (`isScannableFile`).
  */
 async function crossesLink(fs: TauriFs, root: string, relPath: string): Promise<boolean> {
   let at = root;

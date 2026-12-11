@@ -1,6 +1,6 @@
 /**
  * The move of an account's files from one store to another
- * (docs/contrib/own-storage.md, 4.5 and PR 3; fig 6 and fig 13): a one-time
+ * : a one-time
  * copy on one device. Each encrypted object goes over unchanged, under the
  * same name, and is checked by its size in a listing of the store it went
  * to. The move keeps no state of its own: each run lists both stores and
@@ -196,7 +196,7 @@ export async function removeHeld(
 export type Fit = { used: number; limit: number; fits: boolean };
 
 /**
- * The three fits of O1 (docs/contrib/own-storage.md, decided 2026-11-23), the
+ * The three fits of O1, the
  * way our storage counts (`blob_room`): every file after the move back (the
  * person's and ours, a name counted once) with the uploads still waiting on
  * this device under the plan's files cap; those and the notes under the

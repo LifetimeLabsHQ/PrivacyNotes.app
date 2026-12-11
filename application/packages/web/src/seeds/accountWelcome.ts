@@ -22,7 +22,7 @@
  *     file, a real account has none;
  *   - a task loses its reminder, so a sample task never notifies a real person.
  *
- * `tests/accountWelcome.test.ts` runs this over every locale and checks that
+ * A test runs this over every locale and checks that
  * each link lands on a heading the note holds.
  */
 

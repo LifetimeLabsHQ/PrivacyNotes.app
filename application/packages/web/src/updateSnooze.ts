@@ -1,19 +1,7 @@
 /**
  * 48h dismiss for the two manual-install update toasts (direct APK, Linux .deb).
- *
- * Both channels end in a user-driven download + install, so the only lever we
- * have is the toast itself - which is why it used to be permanent. That made
- * every ordinary patch as loud as a protocol break, on the one platform where
- * updating costs the user data and attention (issue #224). Severity now comes
- * from the release (update-policy.json's minVersion), and anything above the
- * floor can be pushed away for two days.
- *
- * Keyed by the version that was dismissed, never a bare boolean: snoozing
- * v0.305.0 must not also hide v0.306.0, so a genuinely newer release always
- * cuts straight through an active snooze. Required updates never reach here -
- * they render without a dismiss button at all.
- *
- * Spec: docs/internal/android-update-check.md (optional vs required updates)
+ * Keyed by the dismissed version, never a bare boolean: a newer release must
+ * cut through an active snooze. Required updates never reach here.
  */
 
 const KEY = 'privacynotes.updateSnooze';

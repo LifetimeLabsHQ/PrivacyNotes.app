@@ -7,7 +7,6 @@ import { Banner, Button, FeedbackButton, Modal, ModalFooter, SETTINGS_BTN_PRIMAR
  * The offer to open a shortcut in the desktop app, in a computer browser.
  * Loaded only when a shortcut is waiting, so the boot path does not carry it.
  *
- * Spec: docs/internal/specs/note-shortcuts.md (6)
  */
 
 /** The bar over a note a shortcut opened in a computer browser. "Open in

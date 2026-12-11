@@ -1,25 +1,14 @@
-// The Ninja mark: a round face with an eye slit and a bandana whose tails fly
-// back. Phosphor has no ninja, so it is drawn here, on Phosphor's 24-unit
-// grid, and takes Phosphor's `size` prop.
-//
+// The Ninja mark, drawn on Phosphor's 24-unit grid (Phosphor has no ninja).
 // Two looks, like the logo (index.css, `.pn-ninja`):
-// - `theme` (the app): one ink in the theme's accent, the eye slit cut out in
-//   the surface color, the bandana a lighter wash of the same ink, so the mark
-//   sits in every palette. A pointer over its button (`.pn-jump`) shows the
-//   real colors; a custom theme whose code says logo=original keeps them.
-// - `real` (the homepage): the real colors always: an ink face, a cream eye
-//   slit and the site's amber bandana (#F59E0B), with a light rim in a dark
-//   theme so the face does not vanish on a dark surface.
-// Used for Ninja, the ⌘K box: the sidebar button, the collapsed rail, the
-// list header below lg and the homepage tile.
-// Spec: docs/internal/design/patterns/145-150.md section 145
+// - `theme`: one ink in the accent; `.pn-jump` hover or logo=original shows real colors.
+// - `real` (the homepage): the real colors, with a light rim in a dark theme.
 
 /** The key's memory trick: ⌘K, K for Katana. English in every language on
- *  purpose (owner, 2026-10-23): the K is the key's letter, so a translation
- *  would lose the joke. Never move it into a catalog. */
+ *  purpose: the K is the key's letter, so a translation would lose the joke.
+ *  Never move it into a catalog. */
 export const KATANA_LINE = 'K for Katana';
 /** The same trick straight after the key cap itself, where the full line
- *  would say the K twice: "[⌘K] for Katana" (owner, 2026-12-04). */
+ *  would say the K twice: "[⌘K] for Katana". */
 export const KATANA_AFTER_KEY = 'for Katana';
 
 export function NinjaIcon({ size = 16, tone = 'theme', className }: { size?: number; tone?: 'theme' | 'real'; className?: string }) {

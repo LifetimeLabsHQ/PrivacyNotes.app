@@ -7,7 +7,7 @@
     "mindfulness": "Všímavost",
     "sleep": "Spánek",
     "sleepScore": "Skóre spánku",
-    "heartRate": "Srdeční tep",
+    "heartRate": "Klidový tep",
     "hrv": "HRV",
     "bloodPressure": "Krevní tlak",
     "bloodOxygen": "Kyslík v krvi",
@@ -135,7 +135,7 @@
     }
   },
   "heartRate": {
-    "prompt": "Průměrný tep"
+    "prompt": "Denní klidový tep"
   },
   "hrv": {
     "prompt": "Variabilita srdečního tepu"
@@ -355,6 +355,7 @@
       "number": "Číslo",
       "pair": "Dvě čísla",
       "counter": "Počítadlo",
+      "duration": "Doba trvání",
       "yesno": "Ano / Ne"
     }
   },
@@ -372,7 +373,7 @@
     "medicationCard": "Karta léků",
     "medicationCardHelp": "„Jsou dnešní léky užité?“ na tomto zařízení, jen v den, kdy je na řadě nějaký lék.",
     "customHelp": "Sledované hodnoty, které si pojmenuješ: stupnice, číslo nebo ano či ne. Až {{max}}.",
-    "customHelpPair": "Sledované hodnoty, které si pojmenuješ: stupnice, číslo, dvě čísla, počítadlo nebo ano či ne. Až {{max}}.",
+    "customHelpPair": "Sledované hodnoty, které si pojmenuješ: stupnice, číslo, dvě čísla, počítadlo, doba trvání nebo ano či ne. Až {{max}}.",
     "yourCustomTrackers": "Tvoje vlastní sledované hodnoty",
     "categoryMoodMind": "Nálada a mysl",
     "categoryBodyHealth": "Tělo a zdraví",

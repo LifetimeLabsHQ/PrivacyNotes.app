@@ -3,9 +3,9 @@ id: 7f21
 title: "Freitag: gelandet"
 ---
 
-Mittags gelandet, nach drei Stunden Schlaf.
+![Eine enge Gasse in Tokio bei Nacht, behängt mit roten Papierlaternen.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Eine enge Gasse in Tokio bei Nacht, behängt mit roten Papierlaternen.](/onboarding/tokyo-night.webp)
+Mittags gelandet, nach drei Stunden Schlaf.
 
 Der Zug in die Stadt war das Erste, was mich überrascht hat. Niemand hat gesprochen. Er kam auf die Sekunde genau. Auf dem Bahnsteig stand ein Automat, der heißen Kaffee in Dosen verkauft.
 

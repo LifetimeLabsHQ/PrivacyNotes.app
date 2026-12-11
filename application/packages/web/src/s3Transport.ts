@@ -1,9 +1,7 @@
 /**
- * The S3 module's transport (docs/contrib/own-storage.md, 7.2 and PR 4): one
- * request to the account's folder, signed and sent by whoever implements it.
- * In the apps that is the native command (`nativeS3Transport`); in the web dev
- * build and the module's own tests, s3SignedTransport.ts. A leaf, so the
- * setting and its test round trip use it without the storage adapter.
+ * The S3 module's transport: one request to the
+ * account's folder, signed and sent by the native command (`nativeS3Transport`) in the apps, or
+ * by s3SignedTransport.ts in the web dev build and tests. A leaf: it loads without the storage adapter.
  */
 import type { StorageAnswer, StorageOp, StorageTarget } from './ownStorageNative';
 

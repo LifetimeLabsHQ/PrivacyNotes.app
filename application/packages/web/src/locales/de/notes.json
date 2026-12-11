@@ -92,7 +92,7 @@
     "event": "Termin"
   },
   "vaultFilter": {
-    "label": "Tresor nach Typ filtern",
+    "label": "Tresor-Einträge nach Typ filtern",
     "all": "Alle",
     "logins": "Logins",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Personas",
     "identities": "Identitäten",
     "keys": "Schlüssel",
-    "wifi": "WLAN-Netzwerke"
+    "wifi": "WLAN-Netzwerke",
+    "weak": "Schwache Passwörter",
+    "leaked": "Geleakte Passwörter",
+    "reused": "Mehrfach verwendete Passwörter"
   },
   "journal": {
     "newEntry": "Neuer Tagebucheintrag"
@@ -124,7 +127,9 @@
     "placeholderVault": "Tresor durchsuchen…",
     "placeholderNotes": "Notizen durchsuchen…",
     "placeholderEvents": "Termine durchsuchen…",
-    "placeholderDrawings": "Canvases durchsuchen…"
+    "placeholderDrawings": "Canvases durchsuchen…",
+    "resultCount_other": "{{formatted}} Ergebnisse",
+    "resultCount_one": "{{formatted}} Ergebnis"
   },
   "selection": {
     "countOf": "{{selected}} von {{total}} ausgewählt",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Ø Tempo",
     "statMax": "Max. {{value}}",
     "statAscentDescent": "Aufstieg / Abstieg",
+    "statHeartRate": "Herzfrequenz",
     "statPower": "Leistung",
     "statPowerCadence": "Leistung · Trittfrequenz",
     "statCadence": "Trittfrequenz",

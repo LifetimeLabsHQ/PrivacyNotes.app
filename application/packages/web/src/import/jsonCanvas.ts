@@ -1,28 +1,7 @@
 /**
- * JSON Canvas (Obsidian's `.canvas` file) to a drawing body.
- *
- * Format facts: the open JSON Canvas 1.0 spec (jsoncanvas.org/spec/1.0),
- * `{ nodes, edges }`. A node is a `text`, `file`, `link` or `group` box with
- * an `x`, `y`, `width` and `height` in pixels, in z-order (first is lowest);
- * an edge joins two nodes, from a side to a side, with an arrowhead at
- * either end (`fromEnd` defaults to none, `toEnd` to an arrow) and an
- * optional label. A color is a preset "1" to "6" (red, orange, yellow,
- * green, cyan, purple) or a hex value.
- *
- * Each node becomes an Excalidraw rectangle with its text bound inside (a
- * group's label sits above its box); a picture file the import holds
- * becomes an image; each edge an arrow bound to its two boxes. The body is
- * the drawing format of `drawing/scene.ts`; Excalidraw fills the fields it
- * restores (index, line height) when the drawing opens.
- *
- * Kept as text: a text node's Markdown (a drawing has no formatting), a
- * file node that is a note or a file other than a picture (its name), a
- * link node's URL (also the box's link). A note file node's box links to
- * that note, `[[Note]]`, and a text node's box to its first note-link: a
- * click on the box opens the note (`drawing/DrawingItem.tsx`). Not kept: a group's background
- * picture.
- * Synthetic only: built from the public spec, with no lab fixture.
- * Spec: docs/internal/specs/drawing.md (section 0, Exports)
+ * JSON Canvas 1.0 (Obsidian's `.canvas`) to a drawing body. Text stays plain
+ * (a drawing has no formatting). Synthetic only: built from the public spec,
+ * with no lab fixture.
  */
 
 import { serializeScene, emptyScene } from '../drawing/scene';

@@ -19,19 +19,11 @@ export type KindChip<K extends string> = {
  * never: a horizontal-scrolling kind bar; a hand-drawn row of type filter pills.
  */
 /**
- * The kind bar below a list's search row (the Vault's kinds, the Files types,
- * the Task filters): one row of
- * cells that share the pane's width, so it never scrolls and never wraps; a
- * hovered cell grows to fit its name and the others give up their spare room.
- * Each cell is its glyph and its count; the name slides open on hover, the
- * way the sidebar footer names its actions (`ExpandLabel`), and the glyph
- * fills. All has no glyph and always shows its name. A kind with no items
- * is left out, unless it is the filter in force, and a bar left with All
- * alone is not drawn. In a bar under 250px the other cells drop their count
- * (it stays in the `aria-label`). On a touch screen the
- * cells are glyphs and counts, named by `aria-label` ("Logins, 97").
- * `aria-pressed` marks the filter in force.
- * Spec: docs/internal/design/ui-patterns.md section 190
+ * One row of cells that share the pane's width, so it never scrolls or wraps;
+ * a hovered cell grows to fit its name (`ExpandLabel`) and the others give up
+ * spare room. All has no glyph and always shows its name. A kind with no
+ * items is left out unless it is the filter in force. In a bar under 250px
+ * the other cells drop their count (it stays in the `aria-label`).
  */
 export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, leadingIcon, expandActive = false, bare = false, variant = 'surface' }: {
   kinds: readonly KindChip<K>[];

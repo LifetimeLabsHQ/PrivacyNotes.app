@@ -8,11 +8,9 @@ import { storedVaultKeys } from './vaultBody';
 
 /* ────────────────────────────────────────────────────────────────
  * IdentityData - the JSON blob stored in the note body for identity-type
- * Vault notes. Covers all 18 Bitwarden identity fields plus birthDate
- * (imported from 1Password, Proton Pass, Dashlane, and Enpass), suffix and
- * jobTitle (the fields a contact has and a web form asks for), and notes.
- * The note's `title` field serves as the display name (e.g. "Personal ID")
- * and is auto-derived from the full name, email, or company when empty.
+ * Vault notes: the Bitwarden identity fields plus birthDate, suffix,
+ * jobTitle and notes. The note's `title` is the display name, derived from
+ * the full name, email, or company when empty.
  * ──────────────────────────────────────────────────────────────── */
 export interface IdentityData {
   // Personal details

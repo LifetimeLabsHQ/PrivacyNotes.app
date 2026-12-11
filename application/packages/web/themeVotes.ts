@@ -5,7 +5,6 @@
  * Worker talks to GitHub, with a read-only token, so a visitor never does.
  * At most one GitHub request per edge cache per day, and any failure leaves
  * the baked counts in place.
- * Spec: docs/contrib/community-themes.md
  */
 
 /** The Themes category, so other discussions never push a theme thread out

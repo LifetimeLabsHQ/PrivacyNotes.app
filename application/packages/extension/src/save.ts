@@ -1,9 +1,7 @@
 /**
  * Save a clip, note, or vault item (login, card, SSH key): seal it in the
- * background, queue it, send it. The popup hands the save over at once and
- * may close; nothing is lost. Save is answered only after the sealed rows are
- * stored.
- * Spec: docs/internal/plans/browser-extension-build.md (sections 3.3 and 3.4, step 6)
+ * background, queue it, send it. The popup hands it over and may close;
+ * Save is answered only after the sealed rows are stored.
  */
 import { browser } from 'wxt/browser';
 import {
@@ -75,7 +73,6 @@ function seal(connection: Connection, kind: InboxKind, id: string, plain: Uint8A
   };
 }
 
-// Spec: docs/internal/plans/browser-extension-build.md (section 4, 1.5 MiB a row)
 const ROW_MAX = 1572864;
 
 const sanitizeTags = (tags?: string[]): string[] | undefined => {
@@ -238,16 +235,13 @@ export type LoginEditRequest = Omit<InboxLoginEdit, 'v' | 'id' | 'queuedAt'> & {
 };
 
 /** `unknown`: a row that must reach the server now got no answer in its
- *  time, so the server may have taken it (`postNow`, beta #125). */
+ *  time, so the server may have taken it (`postNow`). */
 export type LoginEditResult = { state: 'sent' | 'queued' } | { state: 'invalid' | 'full' | 'notConnected' | 'notAllowed' | 'revoked' | 'failed' | 'unknown' };
 
 /**
- * A change to a login, or a new login with a site passkey: the inbox kind
- * `loginedit`, with the logins permission. Checked with the app's own shape
- * check before it is sealed. Once the row is sent (or, for an edit without
- * a passkey, queued) it goes into the pending store, so the popup shows it
- * before the next pull.
- * Spec: docs/contrib/passkeys.md (sections 5.4 Saving and 6)
+ * A change to a login, or a new login with a site passkey: inbox kind
+ * `loginedit`, logins permission. Once sent (an edit without a passkey:
+ * queued) it enters the pending store; the popup shows it before the next pull.
  */
 export async function saveLoginEdit(req: LoginEditRequest): Promise<LoginEditResult> {
   const connection = await readConnection();
@@ -255,8 +249,7 @@ export async function saveLoginEdit(req: LoginEditRequest): Promise<LoginEditRes
   if (!connection.logins) return { state: 'notAllowed' };
   const id = crypto.randomUUID();
   const { mustSend, ...fields } = req;
-  // The queue time, sealed in the row and kept as the queue's `at`
-  // (beta #140 item 1).
+  // The queue time, sealed in the row and kept as the queue's `at`.
   const queuedAt = Date.now();
   const edit = parseInboxLoginEdit({ v: 1, id, ...fields, queuedAt }, id);
   if (!edit) return { state: 'invalid' };
@@ -280,7 +273,7 @@ export async function saveLoginEdit(req: LoginEditRequest): Promise<LoginEditRes
   const row = seal(connection, kind, id, padInboxJson(edit));
   if (row.payload.length > ROW_MAX) return { state: 'invalid' };
   // A row that may wait in the queue carries the server's time from before
-  // it, so its age is counted on the server's clock (queue.ts, beta #129).
+  // it, so its age is counted on the server's clock (queue.ts).
   // The newest server answer, not the last completed pull: an old pull with
   // a fresh unlock would date the row past the 80 days (410 too_old).
   const since = mustSend ? undefined : Math.max((await serverClock()) ?? 0, (await lastPullAt()) ?? 0) || undefined;
@@ -675,7 +668,6 @@ export type NoteResult = { state: 'sent' | 'queued' } | { state: 'tooLong' | 'fu
  * A note typed in the popup: sealed as the inbox kind `note`, with `from`
  * set so the app puts it at the root, not in the Agent folder. It needs the
  * clips permission, not the vault unlock, and waits in the queue offline.
- * Spec: docs/internal/specs/quick-note-694.md (section 4.2)
  */
 export async function saveNote(req: NoteRequest): Promise<NoteResult> {
   const connection = await readConnection();
@@ -704,7 +696,7 @@ export async function saveNote(req: NoteRequest): Promise<NoteResult> {
 }
 
 /**
- * Save a batch of open browser tabs in one sealed `tabs` row (#998).
+ * Save a batch of open browser tabs in one sealed `tabs` row.
  * Atomic: the popup only closes tabs after this returns `sent` or `queued`.
  */
 export async function saveTabs(req: TabsRequest): Promise<SaveResult> {

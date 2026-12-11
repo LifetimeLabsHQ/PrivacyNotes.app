@@ -2,13 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { Modal } from './ui';
 
 /**
- * Shown on the sign-in screen when the page opened with a `#phrase=`
- * fragment that held a valid phrase: an old sign-in QR read by a phone's
- * camera app. The link no longer signs in, and the browser history already
- * holds it, so this says what to delete and which door to use instead. It
- * never says "your phrase": anyone can make such a link. An information
- * window: the X, Escape and a click outside close it.
- * Spec: docs/internal/plans/qr-signin-content.md (3.3)
+ * Sign-in notice for an old QR link (`#phrase=` holding a valid phrase). It
+ * no longer signs in and the history holds it, so this says what to delete
+ * and which door to use. Never says "your phrase": anyone can make such a link.
  */
 export function QrLinkNotice({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('auth');

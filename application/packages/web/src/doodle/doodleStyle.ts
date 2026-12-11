@@ -1,9 +1,8 @@
 /**
- * The doodle block's settings and colours (issue #736), with no drawing code,
- * so the editor and the note previews can read a block's text without the
- * stroke engine. The values are the demo app of the perfect-freehand
- * repository (`packages/dev`, MIT) as it is; keep them in step with that demo
- * on an update (docs/contrib/map/editor.md, doodle). The paper is ours.
+ * The doodle block's settings and colors, with no drawing code, so the editor
+ * and note previews can read a block's text without the stroke engine. The
+ * values are the perfect-freehand demo app's (`packages/dev`, MIT); keep them
+ * in step. The paper is ours.
  */
 
 // The demo's `state/easings.ts`.

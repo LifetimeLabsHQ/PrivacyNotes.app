@@ -1,19 +1,8 @@
 /**
- * The emptying of an account's own storage (docs/contrib/own-storage.md O3,
- * 8.2 S10, 8.10; step 3's PR 7a, D7): the files and every kind of step 3
- * (notes, history, settings, the lists), of this account only. One function
- * for the two places that empty a storage:
- * - deleting the account (DangerZone.tsx), after `delete-account` answered;
- * - the dead man's switch (ownStorageUse.ts, `startEmptying`), on the first
- *   device that sees the wipe, only when the person armed it for the storage:
- *   a job of its own there, which calls this again until a pass is done.
- *
- * It never names anything outside the account's folder: the file backend and
- * the object store both build every name under the account. What it could
- * not remove is counted, so the caller can say it or try again; `left` is
- * null when the storage did not list, so nothing can be said of what stayed.
- *
- * Imported lazily behind the literal `import.meta.env.DEV` (decision 8).
+ * Empties an account's own storage, files and step 3 kinds
+ * ; every name is built under the account. Used by account deletion
+ * (DangerZone.tsx) and the dead man's switch (emptying.ts), which calls again until a pass is
+ * done. `left` is null when the storage did not list. Imported lazily behind `import.meta.env.DEV`.
  */
 import type { BlobBackend } from './blobStore';
 import { emptyRun, listAll } from './ownStorageMove';

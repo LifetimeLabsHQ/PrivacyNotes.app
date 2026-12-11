@@ -28,10 +28,9 @@ export function useNoteIndexes(args: {
   const { selectedId, showGraph } = shell;
   const { notes, userSettings } = settingsBag;
   // Which items link to which, for the Connections panel, and which notes use
-  // each file item, for Files and the file's panel (#852). One build for both.
+  // each file item, for Files and the file's panel. One build for both.
   // A locked note answers to its gated name, so the locked set keys the memo.
   // Deferred: the scan reads every body, and a save must not wait for it.
-  // Spec: docs/internal/issues/0351.md (Spec), docs/internal/issues/0852.md
   const deferredLinkNotes = useDeferredValue(notes);
   const liveLinkNotes = useMemo(() => deferredLinkNotes.filter((n) => n.trashed === 0 && n.type !== 'template'), [deferredLinkNotes]);
   const deferredTemplateNotes = useMemo(() => deferredLinkNotes.filter((n) => n.trashed === 0 && n.type === 'template'), [deferredLinkNotes]);
@@ -50,7 +49,7 @@ export function useNoteIndexes(args: {
   // The related notes of the Connections panel follow the same state, from
   // the notes that may be listed there: live markdown notes, never one behind
   // a PIN. The index starts with the first note opened, so a session that
-  // opens none never pays for it. Spec: docs/internal/specs/related-notes.md
+  // opens none never pays for it.
   const [relatedArmed, setRelatedArmed] = useState(false);
   useEffect(() => {
     if (selectedId || showGraph) setRelatedArmed(true);
@@ -67,12 +66,10 @@ export function useNoteIndexes(args: {
   const meaningOn = useMeaningState().status === 'on';
   // A plugin job stops, its result with it, when its note is deleted, locked
   // or PIN-guarded, and when this view closes (sign-out). A job with no note
-  // (a door with none, beta #240 item 4) has no note to check. The request
-  // of an open sheet goes at the close too, so the next view opens no sheet
-  // by itself (beta #218, PR #247).
-  // Spec: docs/internal/plans/plugins.md (section 3.1)
+  // (a door with none) has no note to check. The request of an open sheet
+  // goes at the close too, so the next view opens no sheet by itself.
   const pluginJobs = useJobs();
-  // A door gives its job the note it sits in (beta #240 item 4); the viewer's
+  // A door gives its job the note it sits in; the viewer's
   // door names none and takes the note open in the pane.
   const pluginRequest = usePluginRequest();
   useEffect(() => {
@@ -93,7 +90,6 @@ export function useNoteIndexes(args: {
   // With Settings > Plugins, the meaning index is fed whenever Smart
   // connections is on, from boot, so Find duplicates and the tag and folder
   // suggestions work with Suggested connections off and before a note opens.
-  // Spec: docs/internal/plans/plugins.md (section 5, The meaning index)
   const pluginsFeed = pluginsShown();
   const meaningInput = useMemo(() => {
     if (!pluginsFeed || !meaningOn) return NO_NOTES;

@@ -1,15 +1,7 @@
 /**
- * Pure GPS track / route types, compact Markdown fence codec, bounds, and
- * display formatting helpers.
- *
- * Heavyweight math (Haversine, Douglas-Peucker simplification) and GPX/GeoJSON
- * exporters live in `geoTrackIO.ts` so they never land on the editor boot path.
- *
- * A track lives inside a standard ` ```map ` fence on a `track: {...}` line so
- * older clients and other Markdown apps still read line 1 (`lat, lng`) and
- * line 2 (the place name) as a normal map block.
- *
- * Spec: docs/internal/specs/note-location.md
+ * Pure GPS track helpers; heavy math and the GPX/GeoJSON exporters live in
+ * `geoTrackIO.ts`, off the editor boot path. A `track: {...}` line in a ` ```map `
+ * fence keeps lines 1-2 readable as a normal map block for older clients and other apps.
  */
 import { clipGraphemes } from './clipText';
 import { measurementUnitsSetting, type MeasurementUnits } from './measurementUnits';
@@ -234,7 +226,7 @@ function decodeDeltaVlq(raw: unknown, expectedLen: number, scale = 1): number[] 
   if (expectedLen < 2) return undefined;
   const deltas = decodeVlqInts(raw, expectedLen);
   if (!deltas || deltas.length !== expectedLen) return undefined;
-  const out = new Array<number>(expectedLen);
+  const out = Array.from<number>({ length: expectedLen });
   let acc = 0;
   for (let i = 0; i < expectedLen; i++) {
     acc += deltas[i]!;

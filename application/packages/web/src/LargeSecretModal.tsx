@@ -67,10 +67,9 @@ function isPhraseWord(part: string, allowHyphen: boolean): boolean {
 
 /**
  * Detect a recovery phrase or multi-word passphrase so Large Type can show
- * numbered words instead of character boxes.
- *
- * Invariant: whenever non-null, `words.join(separator) === value`, so no
- * leading/trailing space, double separator or newline is ever hidden.
+ * numbered words instead of character boxes. Invariant: whenever non-null,
+ * `words.join(separator) === value`, so no leading/trailing space, double
+ * separator or newline is ever hidden.
  */
 export function parseSecretPhrase(value: string): ParsedSecretPhrase | null {
   if (!value || value !== value.trim() || /[\r\n\t]/.test(value)) return null;
@@ -165,14 +164,17 @@ function SecretStepTile({
 }
 
 /**
- * Full-size interactive view of a secret (issue #1057): phrases default to a
- * numbered word grid, while character secrets open in the user's last-chosen
- * layout on this device (4-char groups by default, plus 5+5 row tape, step
- * focus reader, and 1-by-1 grid) with click/arrow progress tracking.
+ * Full-size interactive view of a secret: phrases default to a numbered word
+ * grid; character secrets open in the last-chosen layout on this device (4-char
+ * groups by default, 5+5 row tape, step focus reader, 1-by-1 grid) with
+ * click/arrow progress tracking. A card number opens in Step (`view`).
  */
-export function LargeSecretModal({ title, value, onClose }: {
+export function LargeSecretModal({ title, value, view, onClose }: {
   title: string;
   value: string;
+  /** A view of this secret's own (a card number opens in Step): it opens
+   *  there, and a pick made here is not remembered for other secrets. */
+  view?: LargeSecretCharView;
   onClose: () => void;
 }) {
   useSecretOnScreen(true);
@@ -182,15 +184,15 @@ export function LargeSecretModal({ title, value, onClose }: {
   const { copy, copied } = useCopyToClipboard();
   const chars = useMemo(() => Array.from(value), [value]);
   const phrase = useMemo(() => parseSecretPhrase(value), [value]);
-  const [mode, setMode] = useState<LargeSecretMode>(() => (phrase ? 'words' : readLargeSecretView()));
+  const [mode, setMode] = useState<LargeSecretMode>(() => (phrase ? 'words' : view ?? readLargeSecretView()));
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
-    setMode(phrase ? 'words' : readLargeSecretView());
+    setMode(phrase ? 'words' : view ?? readLargeSecretView());
     setActiveIdx(0);
-  }, [value, phrase]);
+  }, [value, phrase, view]);
 
-  const effectiveMode: LargeSecretMode = mode === 'words' && !phrase ? readLargeSecretView() : mode;
+  const effectiveMode: LargeSecretMode = mode === 'words' && !phrase ? view ?? readLargeSecretView() : mode;
 
   const chunks4 = useMemo(() => buildChunks(chars, GROUP_SIZE), [chars]);
   const groupRows = useMemo(() => {
@@ -219,10 +221,10 @@ export function LargeSecretModal({ title, value, onClose }: {
   const handleModeChange = useCallback((next: LargeSecretMode) => {
     setMode(next);
     setActiveIdx(0);
-    if (next !== 'words') {
+    if (next !== 'words' && !view) {
       writeLargeSecretView(next);
     }
-  }, []);
+  }, [view]);
 
   const stepPrev = useCallback(() => {
     setActiveIdx((i) => Math.max(0, Math.min(i, maxIdx) - 1));

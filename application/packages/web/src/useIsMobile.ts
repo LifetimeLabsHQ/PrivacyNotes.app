@@ -29,33 +29,14 @@ function useMediaQuery(query: string): boolean {
 }
 
 /**
- * Returns `true` when the viewport is below the `lg` breakpoint.
- *
- * Primary use: set `tabIndex={-1}` on inputs so iOS Safari doesn't
- * show the prev/next form-assistant toolbar above the keyboard.
- * Users can still tap to focus - only the automatic tab chain is
- * removed.
- *
- * This is a WIDTH test, so a desktop window narrowed below `lg` counts as
- * mobile. For an affordance that needs a finger rather than a small
- * viewport, use `useIsTouchDevice()` instead.
+ * True below the `lg` breakpoint. Inputs use it for `tabIndex={-1}` so iOS Safari
+ * shows no form-assistant toolbar above the keyboard.
+ * A WIDTH test: a narrowed desktop window counts. For a finger, use `useIsTouchDevice()`.
  */
 export function useIsMobile(): boolean {
   return useMediaQuery(MQ);
 }
 
-/**
- * Returns `true` on a touch-first device (phone, tablet), `false` wherever
- * there is a mouse or a trackpad.
- *
- * Use it for an affordance only a finger has. The case it was built for:
- * a chip row that scrolls sideways with its scrollbar hidden. A finger
- * swipes it; a pointer cannot reach it at all, because the scrollbar is
- * gone and a vertical wheel does not move a horizontal scroller.
- * Spec: docs/internal/design/ui-patterns.md section 85 (hidden sideways scroll).
- */
-/** The phone bar is on screen: below the md breakpoint, where an open item
- *  fills the screen, and taller than the 320px at which the bar hides. */
 /** The phone layout: below the md breakpoint, where an open item fills the
  *  screen, at any height. */
 export function useIsPhoneLayout(): boolean {
@@ -77,13 +58,15 @@ export function useIsSmallScreen(): boolean {
   return small && !isBrowserExtension();
 }
 
+/** The phone bar is on screen: below the md breakpoint, and taller than the 320px
+ *  at which the bar hides. */
 export function useHasPhoneBar(): boolean {
   return useMediaQuery('(max-width: 767px) and (min-height: 321px)');
 }
 
 /** The bottom bar holds Menu and Ninja: wherever the sidebar is a drawer
  *  (under 1024 px) and the window is tall enough for a bar at all. The list
- *  headers then draw neither. Spec: docs/internal/design/ui-patterns.md section 137 */
+ *  headers then draw neither. */
 export function useMenuInBar(): boolean {
   return useMediaQuery('(max-width: 1023px) and (min-height: 321px)');
 }
@@ -100,6 +83,10 @@ export function useHasDesktopFooter(): boolean {
   return useMediaQuery('(min-width: 768px) and (min-height: 501px)');
 }
 
+/**
+ * True on a touch-first device. Use it for an affordance only a finger has: a chip
+ * row with a hidden sideways scrollbar, which a pointer cannot scroll.
+ */
 export function useIsTouchDevice(): boolean {
   return useMediaQuery(TOUCH_MQ);
 }

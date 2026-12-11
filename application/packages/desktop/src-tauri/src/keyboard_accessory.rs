@@ -1,19 +1,9 @@
-//! No form bar above the iOS keyboard.
-//!
-//! WKWebView puts its own bar (previous, next, Done) above the keyboard for
-//! every focused field. The note editor has a format bar of its own that sits
-//! on the keyboard, so the system bar only stacks a second row between the two
-//! and takes the space of a line of text (GitHub #533).
-//!
-//! There is no setting for it. The bar is the `inputAccessoryView` of the web
-//! view's private content view (`WKContentView`), which UIKit asks for each time
-//! a field takes focus. The content view is moved to a subclass made at run
-//! time whose `inputAccessoryView` returns nil, the way Capacitor's keyboard
-//! plugin hides the same bar. A load can replace the content view, so this runs
-//! again on every page load; a view already moved is left alone.
-//!
-//! Bound with raw `msg_send!` like `privacy_screen.rs`, so no new package
-//! enters Cargo.lock: UIKit and WebKit are linked already by tao and wry.
+//! No form bar above the iOS keyboard. WKWebView puts its own bar above the
+//! keyboard for every focused field; the note editor has a format bar of its
+//! own, so the system bar would stack a second row between them. The web view's
+//! private content view (`WKContentView`) is moved to a run-time subclass whose
+//! `inputAccessoryView` returns nil, again on every page load, since a load can
+//! replace the view. Raw `msg_send!` like `privacy_screen.rs`: no new package.
 
 use objc2::msg_send;
 use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, Sel};
@@ -72,6 +62,7 @@ pub unsafe fn hide(webview: *mut AnyObject) {
 
 /// Runs `hide` on a web view of the app.
 pub fn hide_in<R: tauri::Runtime>(view: &tauri::Webview<R>) {
+    // SAFETY: with_webview runs on the UI thread and webview.inner() is the live WKWebView pointer.
     let _ = view.with_webview(|webview| unsafe {
         hide(webview.inner() as *mut AnyObject);
     });

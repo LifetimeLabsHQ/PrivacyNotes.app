@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Ako sem prenesiem poznámky z inej aplikácie?",
       "a": [
-        "Otvor Nastavenia > Prenos a vyber zdroj. Zoznam pokrýva aplikácie, z ktorých ľudia prichádzajú: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes a Apple Journal. Bitwarden a heslá uložené v prehliadači [skončia v Trezore](/sk/help/vault), záložky z prehliadača [sa prenesú ako záložky](/sk/help/bookmarks) a [všeobecný importér Markdownu](/sk/help/import/markdown) zoberie ľubovoľný priečinok so súbormi .md.",
+        "Otvor Nastavenia > Prenos > Import, vyhľadaj svoju aplikáciu a vyber ju. Zoznam obsahuje aplikácie na poznámky ako Apple Notes, Evernote, Notion, OneNote a Obsidian, denníky ako Day One, aplikácie na úlohy ako Todoist, [záložky z tvojho prehliadača](/sk/help/bookmarks) a správcov hesiel ako Bitwarden a 1Password, ktorých prihlasovacie údaje [skončia v Trezore](/sk/help/vault). Väčšina tamojších aplikácií má tlačidlo Návod s krokmi exportu, napríklad [návod pre Notion](/sk/help/import/notion). [Dokumenty Word](/sk/help/import-documents) a [tabuľky](/sk/help/import-spreadsheets) majú vlastné riadky a ak tvoja aplikácia v zozname nie je, [importér Markdownu](/sk/help/import/markdown) zoberie ľubovoľný priečinok so súbormi .md.",
         "Import prebieha celý na tvojom zariadení: exportované súbory sa spracujú, zašifrujú a uložia lokálne, nič sa nenahráva na spracovanie. Každá importovaná poznámka dostane značku podľa zdroja, takže celú dávku si potom môžeš prejsť, a kontrolné zoznamy z Google Keep sa dokonca premenia na natívne zoznamy úloh."
+      ]
+    },
+    "import-documents": {
+      "q": "Môžem importovať súbory Word (.docx) alebo Google Docs?",
+      "a": [
+        "Áno, zadarmo na každom účte. Otvor Nastavenia > Prenos > Import > „Dokumenty“ a pusť tam súbory .docx alebo .odt, alebo ich .zip, z Wordu, Google Docs, LibreOffice, OpenOffice alebo Apple Pages, vrátane archívu Google Drive Takeout. Každý dokument sa stane poznámkou s názvom podľa súboru, so svojimi nadpismi, formátovaním, zoznamami, odkazmi, tabuľkami a obrázkami, a priečinky vnútri .zip sa prenesú tiež.",
+        "Google Doc alebo dokument Pages treba najprv stiahnuť alebo exportovať ako .docx. Starý súbor .doc alebo dokument chránený heslom sa neotvorí: ulož ho ako .docx alebo .odt bez hesla a importuj znova. Rovnako ako [každý import](/sk/help/import-from-other-apps) prebieha na tvojom zariadení."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Môžem importovať tabuľku z Excelu, Google Sheets alebo CSV?",
+      "a": [
+        "Áno, zadarmo na každom účte. Otvor Nastavenia > Prenos > Import > „Tabuľky“ a pusť tam súbory .xlsx, .ods, .csv alebo .tsv, alebo ich .zip, z Excelu, Google Sheets, LibreOffice, OpenOffice alebo Apple Numbers. Každý hárok sa stane poznámkou s tabuľkou. Zošit s viacerými hárkami sa stane priečinkom s názvom podľa súboru, s jednou poznámkou na každý hárok.",
+        "Vzorce, ktoré editor vie vypočítať, zostanú živé ako [vzorce v tabuľke](/sk/help/table-formulas) a ostatné si ponechajú výsledok, ktorý hárok naposledy uložil, takže čísla sedia s hárkom tak, ako si ho uložil. Farby pozadia buniek sa priradia k palete editora. Google Sheet alebo súbor Numbers treba najprv stiahnuť alebo exportovať ako .xlsx alebo .csv. Starý súbor .xls alebo hárok chránený heslom sa neotvorí: ulož ho ako .xlsx alebo .csv bez hesla a importuj znova."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Je editor priateľský k Markdownu?",
       "a": [
         "Áno. [Píš Markdown a formátuje sa naživo](/sk/help/markdown-syntax): # nadpisy, **tučné písmo**, zoznamy, - [ ] začiarkavacie políčka úloh, citácie a callouty. [Poznámky sa exportujú aj ako čistý Markdown](/sk/help/export), takže to, čo napíšeš, zostáva prenosné.",
-        "Poznámky môžeš aj navzájom prepájať: napíš [[ a automatické dopĺňanie ti ponúkne tvoje existujúce poznámky. Odkaz na poznámku otvorí cieľovú poznámku jedným kliknutím a panel s osnovou spolu s hľadaním v poznámke udržiavajú dlhé dokumenty prehľadné."
+        "Poznámky môžeš aj navzájom prepájať: napíš [[ a automatické dopĺňanie ti ponúkne tvoje existujúce poznámky. Odkaz na poznámku otvorí cieľovú poznámku jedným kliknutím a panel s osnovou spolu s hľadaním v poznámke udržiavajú dlhé dokumenty prehľadné. Text, ktorý skopíruješ do inej aplikácie, si nesie svoj Markdown, pokiaľ [neprepneš kopírovanie na obyčajný text](/sk/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Prečo štítok ochrany súkromia v App Store tvrdí, že moje údaje sú prepojené so mnou?",
       "a": [
         "Pretože Apple chce jeden štítok, ktorý pokryje všetko, čo sa môže dostať na náš server, aj keď to príde šifrované a aj keď to posiela iba časť účtov. Prepojené s tebou znamená priradené k účtu a účet za registráciou frázou je kľúč, nie meno. Nič sa nepoužíva na sledovanie a aplikácia neobsahuje reklamy, hlásenia o pádoch ani analytiku toho, čo píšeš. Každý riadok štítka znamená jednu vec:",
-        "- **Obsah používateľa**: tvoje poznámky a súbory, šifrované na tvojom zariadení. [Pri vlastnej správe](/sk/help/threat-model-levels) server nedrží nič, čo by ich otvorilo.\n- **Identifikátory**: verejný kľúč odvodený z tvojej obnovovacej frázy a hash zariadenia vypočítaný na tvojom zariadení, ktorý iba vynucuje [limit zariadení v bezplatnom tarife](/sk/help/device-limit).\n- **Kontaktné údaje**: e-mailová adresa, iba ak sa prihlásiš cez Google, Apple alebo GitHub.\n- **Nákupy**: či má tvoj účet Pro. Platbu spracúva Apple a tvoju kartu nikdy nevidíme.",
+        "- **Obsah používateľa**: tvoje poznámky a súbory, šifrované na tvojom zariadení. [Pri vlastnej správe](/sk/help/threat-model-levels) server nedrží nič, čo by ich otvorilo.\n- **Identifikátory**: verejný kľúč odvodený z tvojej obnovovacej frázy a hash zariadenia vypočítaný na tvojom zariadení, ktorý iba vynucuje [limit zariadení v bezplatnom tarife](/sk/help/device-limit).\n- **Kontaktné údaje**: e-mailová adresa, iba ak sa prihlásiš cez Google, Apple alebo GitHub.\n- **Nákupy**: či má tvoj účet Pro. Platbu spracúva Apple a tvoju kartu nikdy nevidíme.\n- **Zdravie a kondícia**: voliteľná synchronizácia [Apple Health](/sk/help/health-sync) iba na čítanie do sledovaných hodnôt tvojho denníka. Je predvolene vypnutá a nikdy sa nevyžaduje, kým ju nezapneš; všetko, čo synchronizuješ, je šifrované na tvojom zariadení rovnako ako tvoje poznámky.\n- **Poloha**: voliteľné miesto, ktoré pripojíš k poznámke, šifrované na tvojom zariadení rovnako ako tvoje poznámky. V telefóne sa GPS číta, iba keď sa rozhodneš pridať svoju aktuálnu polohu alebo zapneš automatickú polohu pre nové poznámky.",
         "Aby bol tento zoznam pre tvoj účet čo najkratší, [zaregistruj sa obnovovacou frázou](/sk/help/signup-options) namiesto prihlásenia cez Google, Apple alebo GitHub a ponechaj si vlastnú správu. Nastavenia > Účet > Správa kľúča ukazuje tvoj aktuálny režim. [Čo vidí PrivacyNotes](/sk/help/what-can-you-see) vysvetľuje zvyšok."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "Chráni PrivacyNotes aj pred kvantovými počítačmi (postkvantová ochrana)?",
       "a": [
-        "Tvoje poznámky, súbory a položky trezora sú už chránené pred útokmi typu „zachyť teraz, dešifruj neskôr“. Pri [vlastnej správe](/sk/help/threat-model-levels) je všetko šifrované na tvojom zariadení 256-bitovým symetrickým šifrovaním (XChaCha20-Poly1305), odvodeným priamo z tvojej obnovovacej frázy, bez obalenia verejným kľúčom, ktoré by sa dalo neskôr prelomiť. Ak chceš plnú 256-bitovú koreňovú entropiu aj proti kvantovému hľadaniu, vyber si pri registrácii [24-slovnú obnovovaciu frázu](/sk/help/twelve-word-phrase) alebo prepni v Nastavenia > Zabezpečenie > Fráza.",
+        "Tvoje poznámky, súbory a položky trezora sú už chránené pred útokmi typu „zachyť teraz, dešifruj neskôr“. Pri [vlastnej správe](/sk/help/threat-model-levels) je všetko šifrované na tvojom zariadení 256-bitovým symetrickým šifrovaním (XChaCha20-Poly1305), odvodeným priamo z tvojej obnovovacej frázy, bez obalenia verejným kľúčom, ktoré by sa dalo neskôr prelomiť. Obe dĺžky frázy sú voči kvantovým počítačom bezpečné. Kvantový počítač by mohol iba urýchliť hádanie tvojej frázy a ani s týmto urýchlením by hádanie 12-slovnej frázy trvalo ďaleko príliš dlho. [24-slovná obnovovacia fráza](/sk/help/twelve-word-phrase) pridáva ďalšiu bezpečnostnú rezervu; vyber si ju pri registrácii alebo prepni v Nastavenia > Zabezpečenie > Fráza.",
         "Podpisy s verejným kľúčom, ktoré overujú požiadavky (Ed25519), tvoje poznámky nikdy nešifrujú a nedajú sa spätne použiť na získanie tvojho šifrovacieho kľúča. Ich prelomenie vyžaduje živý kvantový počítač v reálnom čase, nie zaznamenanú komunikáciu, takže postkvantové podpisy sa dajú pridať neskôr bez opätovného šifrovania uložených dát.",
         "Položky odoslané cez [rozšírenie prehliadača](/sk/help/browser-extension-security) alebo [príkazový riadok](/sk/help/cli-security) používajú počas čakania na prevzatie aplikáciou samostatný kľúč doručenej schránky. Pre túto schránku je pripravený hybridný postkvantový formát (X25519 s ML-KEM-768), ktorý sa aktivuje, keď ho budú vedieť čítať všetci klienti."
       ]
@@ -233,10 +247,10 @@
       "q": "Používa PrivacyNotes AI na moje poznámky?",
       "a": [
         "Žiadna AI nečíta tvoje poznámky, pokiaľ ju nezapneš, a nič, čo napíšeš, nikdy nejde do služby s AI. Nie je tu chatbot, AI na našich serveroch ani trénovanie na tvojom obsahu. Ninja a vyhľadávanie sú obyčajný kód v tvojom zariadení. [Tvoje poznámky sú vždy šifrované, na tvojom zariadení aj na ceste na server](/sk/help/what-can-you-see) a cloudová AI by ich z tohto šifrovania vyňala, preto do nej nejde žiadna poznámka.",
-        "Výnimkou sú voliteľné pluginy v časti Nastavenia > Na stiahnutie > Pluginy, ktoré bežia iba v tvojom zariadení. Inteligentné prepojenia nájdu poznámky s rovnakým významom. Text v obrázkoch prečíta text v obrázku, skene alebo PDF. Preklad poznámok preloží poznámku. Hlas na text prevedie nahrávku na text. Každý z nich zapínaš ty. Plugin sa stiahne raz alebo použije jadro vstavané v tvojom zariadení a potom funguje bez pripojenia; Odstrániť ho odstráni zo zariadenia. Plugin nikdy sám nezmení poznámku: najprv uvidíš jeho výsledok a rozhodneš sa, či ho pridáš. Nič, čo sa o poznámke zistí, sa neukladá ani neposiela."
+        "Výnimkou sú voliteľné pluginy v Nastavenia > Na stiahnutie > Pluginy a bežia iba v tvojom zariadení. Inteligentné prepojenia nájdu poznámky s rovnakým významom, Text v obrázkoch prečíta slová v obrázkoch, skenoch a PDF, Preklad poznámok preloží poznámku, Hlas na text prevedie nahrávku na text a Odstránenie šumu ju vyčistí. Hlas na text je zadarmo, ostatné vyžadujú Pro. Každý sa stiahne raz alebo použije vlastné jadro tvojho zariadenia a potom funguje offline. Plugin nikdy sám nezmení poznámku: spustí sa, keď o to požiadaš, a jeho výsledok uvidíš alebo ho vrátiš späť. Nič, čo o poznámke zistí, sa neukladá ani neposiela."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Vytvára PrivacyNotes AI alebo vývojári?",
       "a": [
         "Vývojári. PrivacyNotes vytvárajú ľudia, ktorí píšu pre web od konca 90. rokov a viac než desať rokov pracujú v oblasti súkromia, okrem iného aj v [PrivacyTools.io](https://privacytools.io). Každý riadok si prečítajú a schvália pred vydaním. Nástroje AI na programovanie im pomáhajú, tak ako dnes pomáhajú väčšine vývojárov.",
@@ -245,6 +259,13 @@
         "Každá zmena prechádza rovnakou cestou. Prečíta ju a schváli človek. Potom bežia automatické kontroly: kontroly typov, testy a brány pre pravidlá, ktoré sme si určili sami, od slov, ktoré aplikácia používa, až po to, koľko kódu sa načíta pri štarte. Mnohé z týchto kontrol pomohla napísať AI a každú zmenu merajú rovnakým štandardom, nech ju napísal ktokoľvek. AI tiež číta každú zmenu druhýkrát a upozorňuje na okrajové prípady, ktoré môže unavený recenzent prehliadnuť. Toto druhé čítanie dopĺňa kontrolu človekom a nikdy ju nenahrádza.",
         "Zmeny v šifrovaní, synchronizácii a prihlasovaní dostávajú najprísnejšiu kontrolu, riadok po riadku, a pred vydaním musia prejsť rovnakými testami. Návrh tohto kódu a kompromisy, ktoré robí, sú zapísané v našom [modeli hrozieb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), takže môžeš posúdiť rozhodnutia, nielen kód.",
         "Toto všetko si môžeš overiť sám. Kód aplikácie je [verejný](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), každá verzia má v [Changelogu](/changelog) dátum a [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) ukazuje, ako si vo vlastnom prehliadači overiť naše hlavné bezpečnostné tvrdenie. Samostatne platí, že aplikácia nikdy nepošle tvoje poznámky AI ([podrobnosti](/sk/help/no-ai)). Táto otázka sa objavuje často. Táto stránka je odpoveď, za ktorou stojíme."
+      ]
+    },
+    "app-lock": {
+      "q": "Ako zariadim, aby PrivacyNotes pri otvorení pýtal PIN alebo odtlačok prsta?",
+      "a": [
+        "Zapni zámok aplikácie. Nastav PIN alebo prístupový kód v Nastavenia > Zabezpečenie > PIN, potom otvor Nastavenia > Zabezpečenie > Zámok, zapni „Zamknúť aplikáciu“ a na potvrdenie raz zadaj svoj PIN. Odvtedy ho toto zariadenie pýta pri každom otvorení PrivacyNotes a znova aj po nečinnosti, ktorú zvolíš v „Znova zamknúť po“. Zámok aplikácie je zadarmo.",
+        "Ak ho chceš otvárať odtlačkom prsta alebo tvárou, vyber v tej istej karte „Zapnúť biometrické odomknutie“, kde to zariadenie podporuje; v prehliadači to [vytvorí prístupový kľúč](/sk/help/passkey-unlock). Zámok patrí každému zariadeniu zvlášť, takže ho zapni všade, kde ho chceš, a výberom **Zamknúť aplikáciu** v pätičke zamkneš hneď. Vyžaduje „Dôverovať tomuto zariadeniu“, čo zaškrtneš pri prihlásení. Zabudnutý PIN [sa vymaže pomocou tvojej obnovovacej frázy](/sk/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -280,9 +301,9 @@
     "lost-2fa": {
       "q": "Moje kódy 2FA sú preč. Ako sa dostanem späť?",
       "a": [
-        "Pridaj svoj záložný kľúč 2FA do ľubovoľnej overovacej aplikácie a potom zadaj kód, ktorý zobrazí, keď ho PrivacyNotes bude chcieť. Záložný kľúč je [ten, ktorý máš uložený zo zapnutia 2FA](/sk/help/enable-2fa), a funguje zakaždým, keď ho potrebuješ.",
+        "Pridaj svoj záložný kľúč 2FA do ľubovoľnej overovacej aplikácie a potom zadaj kód, ktorý zobrazí, keď ho PrivacyNotes bude chcieť. Záložný kľúč je [ten, ktorý máš uložený od zapnutia 2FA](/sk/help/enable-2fa), a funguje zakaždým, keď ho potrebuješ.",
         "Ak je preč overovacia aplikácia aj záložný kľúč, 2FA neresetujeme a naša podpora s tým nevie pomôcť. Poznámky, ktoré už máš vo svojich zariadeniach, zostanú čitateľné.",
-        "Ak ich chceš zachovať, choď v zariadení, ktoré ich ešte má, do Nastavenia > Zálohovanie > Ručné a vyber „Všetko, nešifrované (.zip)“: šifrované zálohy otvorí iba účet, ktorý ich vytvoril. Potom vytvor nový trezor a [export tam importuj](/sk/help/restore-backup)."
+        "Ak ich chceš zachovať, choď v zariadení, ktoré ich ešte má, do Nastavenia > Zálohovanie > Ručné. Vyber „Všetko, šifrované (.pnbackupz)“, ak máš obnovovaciu frázu, ktorú v tom zariadení ukáže Nastavenia > Zabezpečenie > Fráza, alebo „Všetko, nešifrované (.zip)“, ktoré frázu nepotrebuje. Potom vytvor nový trezor a [obnov tam súbor](/sk/help/restore-backup): šifrovaný súbor sa spýta na tvoju starú obnovovaciu frázu."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Čo sa stane po príliš veľa chybných pokusoch o zadanie PIN alebo prístupového kódu?",
       "a": [
         "Päť chybných pokusov po sebe zamkne zadávanie PIN alebo prístupového kódu na 30 sekúnd a každý ďalší chybný pokus čakanie zdvojnásobí, najviac na 1 hodinu. Po 10 chybných pokusoch na obrazovke zámku sa aplikácia prepne na zadanie obnovovacej frázy, aby ti nehrozilo dlhé čakanie. Počítadlo zostáva zachované aj po reštarte aplikácie, zdieľa sa medzi všetkými výzvami na PIN v danom zariadení a vynuluje sa hneď, ako zadáš správny PIN alebo prístupový kód.",
-        "Chybné pokusy ťa nikdy neodhlásia ani neodstránia tvoje poznámky. Späť sa dostaneš, alebo zámok zrušíš, vždy pomocou obnovovacej frázy cez [Zabudnutý PIN?](/sk/help/forgot-pin). Ak máš nastavený núdzový PIN, spustí sa iba vtedy, keď zadáš práve tento núdzový kód, a nikdy sa nespustí, kým je zadávanie zamknuté."
+        "Chybné pokusy ťa nikdy neodhlásia ani neodstránia tvoje poznámky. Späť sa dostaneš, alebo zámok zrušíš, vždy pomocou obnovovacej frázy cez [Zabudnutý PIN?](/sk/help/forgot-pin). Ak máš nastavený [núdzový PIN](/sk/help/duress-pin), spustí sa iba vtedy, keď zadáš práve tento núdzový kód, a nikdy sa nespustí, kým je zadávanie zamknuté."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Všetko, čo čakáš, a všetko je zašifrované v tvojom zariadení: poznámky, úlohy, záznamy v denníku, [tvoj trezor](/sk/help/vault) a súbory v ňom. Prenášajú sa aj tvoje nastavenia - obľúbené značky, predvoľby zoradenia a zobrazenia, farebný motív, tvoj PIN (ako hash so soľou, nikdy nie samotný PIN), nastavenie sledovaných hodnôt a liekov a [automatické odstraňovanie z koša](/sk/help/trash-auto-delete). Nastav niečo raz a každé zariadenie si to prevezme.",
         "Niekoľko vecí zostáva zámerne iba v zariadení: svetlý alebo tmavý režim (každé zariadenie sleduje vlastné systémové nastavenie), biometrické odomknutie (viazané na hardvér každého zariadenia), zámok aplikácie a to, ako skoro sa aplikácia a tvoj PIN znova pýtajú (telefón sa tak môže zamknúť skôr ako počítač doma), [priestor, ktorý zobrazuje bočný panel](/sk/help/spaces), a stav odomknutia (zatvorením aplikácie sa vždy znova zamkne). Všetko, čo sa synchronizuje, server ukladá vždy iba zašifrované."
+      ]
+    },
+    "sync-status": {
+      "q": "Prečo PrivacyNotes hovorí „Nesynchronizované“ alebo „Bez zálohy“?",
+      "a": [
+        "Pretože toto zariadenie a server sa ešte nezhodujú a synchronizácia sa sama dorovná, len čo príčina zmizne. Kliknutím na ikonu synchronizácie v pätičke otvoríš Nastavenia > ID & Sync. „Bez zálohy“ tam vypíše každú poznámku alebo súbor, ktoré sa nepodarilo nahrať, aj s dôvodom, a „Nesynchronizované“ znamená, že toto zariadenie ešte nedokončilo sťahovanie zo servera; „Synchronizovať teraz“ to skúsi znova hneď.",
+        "- „Nad limitom 1 MB“ pri poznámke: [rozdeľ poznámku](/sk/help/note-size-limit).\n- „Nepodarilo sa nahrať“ alebo „Nezmestí sa do tvojho úložiska“ pri súbore: [prečo nahrávanie zlyhá](/sk/help/upload-failed).\n- „Úložisko je plné“: [uvoľni miesto alebo pridaj úložisko](/sk/help/over-quota).\n- „Čaká sa na Wi-Fi“: súbory čakajú na Wi-Fi, poznámky sa synchronizujú ďalej ([prečo](/sk/help/wifi-only)).\n- „Synchronizácia vypnutá“ alebo „Iba lokálne“: [synchronizácia je pozastavená](/sk/help/pause-sync), alebo [trezor zostáva v tomto zariadení](/sk/help/local-only).\n- „Offline“ alebo „Vyžaduje sa aktualizácia“: pripoj sa znova alebo aktualizuj aplikáciu a synchronizácia sa obnoví sama."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "Ak chceš poznámky preniesť na iné zariadenie alebo si ponechať vlastnú kópiu, použi **Nastavenia > Zálohovanie > Ručné** a vyber „Všetko, šifrované (.pnbackupz)“. Obsahuje tvoje poznámky, súbory a nastavenia (história poznámky a PIN zámku aplikácie v nej nie sú), je zašifrovaná kľúčom z tvojej frázy a [obnovíš ju svojou frázou na akomkoľvek zariadení](/sk/help/restore-backup). [Viac o zálohách](/sk/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Ako dostanem zmazanú poznámku späť z koša?",
+      "a": [
+        "Otvor **Kôš** v bočnom paneli, klikni na položku pravým tlačidlom a vyber **Obnoviť** a vráti sa rovno do svojho zoznamu. V telefóne potiahni riadok doľava a ťukni na **Obnoviť**. Môžeš tiež otvoriť položku a kliknúť hore na **Obnoviť**, alebo vybrať viac položiek a obnoviť ich spolu z lišty výberu. Vyhľadávacie pole nad zoznamom koša nájde položku podľa jej slov a obnovenie je zadarmo.",
+        "Kôš drží položku 30 dní a potom ju [odstráni navždy](/sk/help/trash-auto-delete), pokiaľ v zobrazení Koša nevypneš **Automatické odstránenie po 30 dňoch**. Potom ju môže vrátiť už len [záloha vytvorená skôr](/sk/help/restore-backup). Ak chceš niečo dostať zo zoznamov bez tohto odpočtu, [archivuj to](/sk/help/archive) namiesto odstránenia."
+      ]
+    },
     "export": {
       "q": "Môžem si poznámky exportovať, alebo ostanú zamknuté v aplikácii?",
       "a": [
         "Exportovať môžeš kedykoľvek všetko, celé sa to vytvára na tvojom zariadení a nič ťa nedrží. Prenosné exporty nájdeš v Nastavenia > Prenos > Export (každý súbor tam je nešifrovaný) a úplné zálohy, ktoré sa dajú obnoviť, v Nastavenia > Zálohovanie > Ručné. Čo ktorá možnosť obsahuje a čo vynecháva:",
-        "- **Iba poznámky (.zip):** Aktuálne poznámky ako súbory Markdown v ich priečinkoch, s vloženými obrázkami a priloženými súbormi. Vynecháva úlohy, záznamy v denníku, udalosti, položky trezora, záložky, kontakty, kresby, kôš a nastavenia aplikácie; späť sa importuje cez súbory Markdown, nie cez Obnovu.\n- **Archív HTML (.zip):** Jedna offline stránka HTML na tlač pre každú položku (poznámky, denníky, úlohy, udalosti, záložky, kontakty a položky trezora ako čistý text) s vloženými obrázkami, plus `calendar.ics`. Vynecháva kresby, plátna, náčrty, šablóny a prílohy, ktoré nie sú obrázky; slúži na čítanie alebo archiváciu, nie na obnovu.\n- **Všetok text (.json):** Všetok textový obsah, metadáta, priečinky a značky ako obyčajný JSON. Vynecháva obrázky, zvuk a priložené súbory.\n- **Položky trezora (.json):** Aktuálne prihlasovacie údaje (s URL, kľúčmi 2FA, prístupovými kľúčmi a vlastnými poľami), karty, identity, SSH kľúče a siete Wi-Fi v JSON kompatibilnom s Bitwardenom, s priečinkami a značkami, pre Bitwarden, 1Password alebo KeePass ([Trezor](/sk/help/vault)). Vynecháva priložené súbory, obrázky, poznámky mimo trezora a kôš.\n- **Exporty jedného typu:** Záložky (`.html`), Kontakty (`.vcf` vrátane fotiek), Kalendár (`.ics`), Kresby (`.zip` so súbormi `.excalidraw` aj s obrázkami) a Miesta a trasy (`.geojson`) sa objavia, keď máš také položky. Každý exportuje aktuálne položky daného druhu a vynecháva kôš; Miesta a trasy vynechávajú aj položky chránené PIN-om a položky trezora.\n- **Úplné zálohy:** V Nastavenia > Zálohovanie > Ručné obsahujú „Všetko, šifrované (.pnbackupz)“ a „Všetko, nešifrované (.zip)“ každý typ položky, kôš, obrázky, zvuk, súbory, priečinky a nastavenie ([čo obsahuje úplná záloha](/sk/help/trackers-in-backup)) a vynechávajú tvoj PIN zámku aplikácie, históriu poznámky a zoznam zariadení. „Iba text, šifrované (.pnbackup)“ vynecháva obrázky a súbory.",
-        "Jednotlivé poznámky sa dajú z ponuky poznámky exportovať aj ako Markdown, HTML, PDF alebo obrázok. Cez Nastavenia > Zálohovanie > Obnova sa obnovia iba úplné zálohy ([ako obnova funguje](/sk/help/restore-backup)). Prechod k nám funguje rovnako z Obsidianu, Evernotu, Apple Notes, Standard Notes, Bitwardenu a ďalších ([prechod z inej aplikácie](/sk/help/import-from-other-apps))."
+        "- **Iba poznámky (.zip):** Aktuálne poznámky ako súbory Markdown v ich priečinkoch, s vloženými obrázkami a priloženými súbormi. Vynecháva každý iný druh položiek, kôš a nastavenia aplikácie; späť sa importuje cez súbory Markdown, nie cez Obnovu.\n- **Archív HTML (.zip)** a **Archív Word (.zip):** Jedna stránka HTML na tlač alebo upraviteľný dokument Word (.docx) pre každú položku, položky trezora ako čistý text, s vloženými obrázkami, plus `calendar.ics`. Vynecháva kresby, plátna, náčrty, šablóny a súbory, ktoré nie sú obrázky; nie je na obnovu.\n- **Všetok text (.json):** Všetok textový obsah, metadáta, priečinky a značky ako obyčajný JSON. Vynecháva obrázky, zvuk a priložené súbory.\n- **Položky trezora (.json):** Aktuálne prihlasovacie údaje [Trezora](/sk/help/vault) (s URL, kľúčmi 2FA, prístupovými kľúčmi a vlastnými poľami), karty, identity, persony, kľúče SSH a siete Wi-Fi, ako „Bitwarden (.json)“ pre väčšinu správcov hesiel alebo [„Credential Exchange (.json)“](/sk/help/credential-exchange); niektoré iPhony a iPady ponúkajú aj „Preniesť do inej aplikácie“. Vynecháva priložené súbory a kôš.\n- **Exporty jedného typu:** Záložky (`.html`), Kontakty (`.vcf` vrátane fotiek), Kalendár (`.ics`), Kresby (`.zip` so súbormi `.excalidraw` aj s obrázkami) a Miesta a trasy (`.geojson`) sa objavia, keď máš také položky. Každý exportuje aktuálne položky daného druhu a vynecháva kôš; Miesta a trasy vynechávajú aj položky chránené PIN-om a položky trezora.\n- **Úplné zálohy:** V Nastavenia > Zálohovanie > Ručné obsahujú „Všetko, šifrované (.pnbackupz)“ a „Všetko, nešifrované (.zip)“ každý typ položky, kôš, obrázky, zvuk, súbory, priečinky a nastavenie ([čo obsahuje úplná záloha](/sk/help/trackers-in-backup)) a vynechávajú tvoj PIN zámku aplikácie, históriu poznámky a zoznam zariadení. „Iba text, šifrované (.pnbackup)“ vynecháva obrázky a súbory.",
+        "Jednotlivá poznámka sa exportuje z ponuky Zdieľať / Exportovať ako Markdown, webová stránka, obrázok, dokument Word (.docx) alebo PDF cez Tlač. Cez Nastavenia > Zálohovanie > Obnova sa obnovia iba úplné zálohy ([ako obnova funguje](/sk/help/restore-backup)). [Prechod k nám](/sk/help/import-from-other-apps) prebieha tiež na tvojom zariadení."
       ]
     },
     "attachment-limits": {
       "q": "Aké súbory môžem pripájať a ako veľké môžu byť?",
       "a": [
-        "[Akýkoľvek typ súboru: obrázky](/sk/help/image-quality), PDF, zvuk, archívy, čokoľvek, čo tam pustíš. Každý súbor je vždy zašifrovaný, na tvojom zariadení aj na ceste na server, presne ako text poznámky, a zobrazenie Súbory zhromažďuje všetky prílohy na jednom mieste.",
-        "Limit na súbor je 5 MB v bezplatnom tarife a 50 MB v Pro. Súbory sa počítajú do celkového synchronizačného úložiska (50 MB zadarmo, 1 GB v Pro, [rozšíriteľné až na 101 GB pomocou rozšírení úložiska](/sk/help/storage-addons)) a [ukazovateľ úložiska](/sk/help/storage-usage) v Nastavenia > Úložisko vždy ukazuje, ako na tom si."
+        "[Akýkoľvek typ súboru: obrázky](/sk/help/image-quality), PDF, zvuk, archívy, čokoľvek, čo tam pustíš. Každý súbor je vždy šifrovaný, na tvojom zariadení aj na ceste na server, presne ako text poznámky, a zobrazenie Súbory zhromažďuje všetky prílohy na jednom mieste.",
+        "Limit na súbor je 5 MB v bezplatnom tarife a v Pro až 5 GB v aplikáciách pre počítač a telefón alebo 2 GB v prehliadači (vlastné úložisko WebDAV má strop 100 MB na súbor). Súbory sa počítajú do celkového synchronizačného úložiska (50 MB zadarmo, 1 GB v Pro, [rozšíriteľné až na 101 GB pomocou rozšírení úložiska](/sk/help/storage-addons)) a [ukazovateľ úložiska](/sk/help/storage-usage) v Nastavenia > Úložisko vždy ukazuje, ako na tom si."
       ]
     },
     "vault": {
       "q": "Čo je Trezor?",
       "a": [
-        "Trezor je samostatná sekcia pre štruktúrované tajomstvá: prihlasovacie údaje s používateľskými menami a heslami, kreditné a debetné karty a kľúče SSH. Záznamy majú riadne polia namiesto voľného textu, pri prihlasovacích údajoch sa zobrazuje ikona webu a všetko je šifrované na tvojom zariadení ako zvyšok tvojich dát.",
-        "Dáva tým niekoľkým prihlasovacím údajom, ktoré by sa inak rozpŕchli po poznámkach, upratané a chránené miesto. [Skombinuj ho so zámkom aplikácie a ochranou PIN](/sk/help/locked-vs-protected) a najcitlivejšie záznamy dostanú druhú bránu. [Import z Bitwardenu tu skončí automaticky](/sk/help/import/bitwarden)."
+        "Trezor je sekcia pre štruktúrované tajomstvá: prihlasovacie údaje s prístupovými kľúčmi a kľúčmi 2FA, kreditné a debetné karty, identity s číslami tvojho pasu a preukazov, kľúče SSH, siete Wi-Fi a persony, vymyslené identity pre registračné formuláre. Každá položka má riadne polia namiesto voľného textu a všetko je šifrované na tvojom zariadení ako zvyšok tvojich dát. Trezor je zadarmo; uloženie novej persony je Pro.",
+        "Tvoje prihlasovacie údaje sa vypĺňajú na webe cez [rozšírenie prehliadača](/sk/help/browser-extension) a v aplikáciách v telefóne cez [automatické vypĺňanie v telefóne](/sk/help/phone-autofill) a [generátor](/sk/help/password-generator) vytvára nové heslá. Pre druhú bránu [chráň celý Trezor svojím PIN](/sk/help/protect-section). Prechádzaš z iného správcu hesiel? [Tu je postup](/sk/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Môže Trezor nahradiť môj správca hesiel, napríklad Bitwarden?",
       "a": [
-        "Áno. Trezor uchováva tvoje prihlasovacie údaje, karty a kľúče SSH, šifrované na tvojom zariadení. Bezplatné rozšírenie prehliadača vyplní prihlasovacie údaje iba na stránke, ku ktorej patria. [Import z Bitwardenu](/sk/help/import/bitwarden) prenesie tvoje heslá jediným krokom.",
-        "Hlavným kľúčom je tvoja [obnovovacia fráza](/sk/help/phrase-vs-password), nie PIN. PIN alebo prístupový kód zamyká zariadenie, na ktorom si už prihlásený, podobne ako kód na telefóne. Rozšírenie má vlastný PIN alebo prístupový kód, oddelený od toho v aplikácii. Po 10 nesprávnych pokusoch do 30 dní rozšírenie odpojí daný prehliadač.",
-        "Pre najsilnejšiu ochranu zvoľ v Nastavenia > Zabezpečenie > PIN namiesto 4-ciferného PIN prístupový kód a prístupový kód zvoľ aj pre rozšírenie. Nechaj zapnuté šifrovanie disku a zámku obrazovky na svojom počítači. Podrobnosti sú v našom [modeli hrozieb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Áno. Trezor uchováva tvoje prihlasovacie údaje s ich prístupovými kľúčmi a kľúčmi 2FA, karty, identity, kľúče SSH a siete Wi-Fi, šifrované na tvojom zariadení. Bezplatné [rozšírenie prehliadača](/sk/help/browser-extension) ponúkne prihlasovacie údaje iba na stránke, ku ktorej patria, a [automatické vypĺňanie v telefóne](/sk/help/phone-autofill) vypĺňa heslá a prístupové kľúče na iPhone aj Androide. Bitwarden, 1Password, KeePass a ďalší správcovia hesiel [prejdú z ich exportu](/sk/help/import-from-other-apps) a Apple Passwords [cez Credential Exchange](/sk/help/credential-exchange).",
+        "Hlavným kľúčom je tvoja [obnovovacia fráza](/sk/help/phrase-vs-password), nie PIN. PIN alebo prístupový kód zamyká zariadenie, na ktorom si už prihlásený. Rozšírenie má vlastný PIN alebo prístupový kód, oddelený od toho v aplikácii, a 10 nesprávnych pokusov do 30 dní odpojí daný prehliadač.",
+        "Pre najsilnejší zámok zvoľ v Nastavenia > Zabezpečenie > PIN namiesto 4-ciferného PIN prístupový kód, aj pre rozšírenie. Nechaj zapnuté šifrovanie disku a zámku obrazovky na svojom počítači. Podrobnosti sú v našom [modeli hrozieb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Ako prenesiem heslá a prístupové kľúče z Apple Passwords?",
+      "a": [
+        "Na iPhone s iOS 26 alebo novším ich pošli priamo cez Credential Exchange, štandard, ktorým si správcovia hesiel odovzdávajú trezor. V aplikácii Heslá vyber export údajov do inej aplikácie a zvoľ PrivacyNotes. PrivacyNotes sa otvorí s náhľadom tvojich prihlasovacích údajov a prístupových kľúčov a nič sa neuloží, kým ich neimportuješ. Je to zadarmo.",
+        "Na Androide ich Nastavenia > Prenos > Import > „Credential Exchange“ > „Preniesť z inej aplikácie“ prinesie z Google Password Manager alebo inej aplikácie v telefóne. V ktoromkoľvek zariadení ten istý riadok zoberie aj súbor Credential Exchange (.json). Na Macu aplikácia Heslá exportuje .csv tvojich hesiel bez prístupových kľúčov a zoberie ho riadok Apple Passwords v Nastavenia > Prenos > Import ([ako](/sk/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Ako si automaticky vyplním heslá na iPhone alebo telefóne s Androidom?",
+      "a": [
+        "Zapni automatické vypĺňanie v telefóne v aplikácii PrivacyNotes v telefóne a tvoje prihlasovacie údaje z Trezora sa tam vypĺňajú do iných aplikácií a prehliadačov: heslá, prístupové kľúče a kódy 2FA. Je to zadarmo, funguje offline a položky chránené PIN-om zostávajú vonku. Na Androide a na iOS 26.2 alebo novšom [ponúkne aj uloženie nových prihlasovacích údajov](/sk/help/save-new-logins).",
+        "Otvor Nastavenia > Automatické vypĺňanie v telefóne a zapni „Automatické vypĺňanie cez PrivacyNotes“; ak PIN nemáš, najprv ťa vyzve na pridanie PIN. Potom vyber „Otvoriť Nastavenia iOS“ a zapni PrivacyNotes v časti Všeobecné > Automatické vypĺňanie a heslá, alebo „Otvoriť Nastavenia Androidu“ a vyber PrivacyNotes ako preferovanú službu. „Vyžadovať Face ID“ alebo „Vyžadovať odtlačok prsta“ si pred každým vyplnením vyžiada biometriu. Chrome na Androide potrebuje [ešte jeden prepínač](/sk/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Prečo automatické vypĺňanie PrivacyNotes nefunguje v Chrome na Androide?",
+      "a": [
+        "Chrome na Androide predvolene blokuje iných správcov hesiel a Brave s Vivaldi robia to isté. Keď prehliadač prepneš na službu automatického vypĺňania, ktorú máš vybranú v Androide, PrivacyNotes tam vypĺňa tvoje prihlasovacie údaje ako v ktorejkoľvek inej aplikácii.",
+        "Otvor Nastavenia > Automatické vypĺňanie v telefóne v aplikácii PrivacyNotes. Keď to prehliadač blokuje, upozornenie tam prehliadač pomenuje: vyber „Otvoriť nastavenia automatického vypĺňania Chrome“ (Brave a Vivaldi majú vlastné tlačidlo) a zvoľ „Automaticky dopĺňať pomocou inej služby“. Ak sa upozornenie nezobrazí, skontroluj, či je „Automatické vypĺňanie cez PrivacyNotes“ zapnuté a či je PrivacyNotes tvoja preferovaná služba v nastaveniach Androidu ([nastavenie](/sk/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Ponúkne PrivacyNotes uloženie hesla, keď sa niekde zaregistrujem?",
+      "a": [
+        "Áno, zadarmo. V prehliadači na počítači sa [rozšírenie](/sk/help/browser-extension) opýta „Uložiť tieto prihlasovacie údaje?“, keď sa prihlásiš alebo zaregistruješ s údajmi, ktoré nepozná, a „Aktualizovať uložené heslo?“, keď jedno zmeníš. Výberom „Tu nikdy neukladať“ ponuky na jednej stránke zastavíš, alebo v nastaveniach rozšírenia vypni „Ponúkať uloženie prihlasovacích údajov“ či „Ponúkať aktualizáciu hesiel“.",
+        "V telefóne zapni [automatické vypĺňanie v telefóne](/sk/help/phone-autofill). Android a iPhone s iOS 26.2 alebo novším potom ponúknu uloženie nového alebo zmeneného hesla v PrivacyNotes. Prihlasovacie údaje sa pridajú do tvojho Trezora, keď aplikáciu nabudúce otvoríš."
+      ]
+    },
+    "password-generator": {
+      "q": "Ako vygenerujem silné heslo alebo prístupovú frázu?",
+      "a": [
+        "V Trezore otvor Nové a pod Generátor vyber Heslo alebo Prístupová fráza. Heslo má od 4 do 128 znakov s písmenami, číslicami a symbolmi, ktoré si zvolíš, „Bez zameniteľných znakov“ vynechá podobné znaky ako 0 a O a režim PIN používa iba číslice. Prístupová fráza spája 3 až 20 náhodných slov s oddeľovačom, veľkými písmenami, číslom alebo symbolom, v jazyku slov, ktorý si vyberieš.",
+        "Merač pod každým ukazuje jeho silu v bitoch. Skopíruj výsledok, alebo použi tlačidlo generovania vedľa poľa hesla prihlasovacích údajov a výberom Použiť vložíš nové rovno dovnútra. Generátory hesiel, používateľských mien a e-mailových aliasov sú zadarmo; prístupové frázy sú Pro. V [rozšírení prehliadača](/sk/help/browser-extension) Control+Shift+G na Macu alebo Alt+Shift+G inde vygeneruje heslo a skopíruje ho."
       ]
     },
     "note-size-limit": {
       "q": "Ako dlhá môže byť jedna poznámka a čo znamenajú upozornenia na veľkosť?",
       "a": [
-        "Píš, koľko chceš - pri bežných poznámkach na veľkosť nikdy nedôjde. Keď jedna poznámka veľmi narastie, objaví sa pod ňou malá nápoveda, ktorá sa stupňuje v troch krokoch: okolo 50 000 slov upozorní, že poznámka je dlhá a na pomalších zariadeniach sa môže spomaliť; okolo 75 000 slov sa sfarbí do oranžova, čo znamená, že písanie sa môže začať sekať; a okolo 100 000 slov odporučí poznámku rozdeliť, pretože sa blížiš k limitu synchronizácie. Sú to usmernenia, nie pevné zábrany, a nič ti nebráni pokračovať.",
-        "Ten limit synchronizácie je jediný skutočný strop. Jedna poznámka pojme po zašifrovaní asi 1 MB textu - veľmi zhruba 120 000 slov bežnej angličtiny a menej pri nelatinkovom písme alebo silne formátovanom texte. Poznámka nad týmto limitom ďalej funguje a na zariadení, kde vznikla, je v bezpečí, ale práve táto jedna poznámka sa na tvoje ostatné zariadenia nesynchronizuje (uvidíš hlásenie „nepodarilo sa synchronizovať“). Ostatných poznámok sa to nedotkne: jedna prerastená poznámka nikdy nič iné neblokuje.",
-        "Náprava je jednoduchá: rozdeľ veľmi dlhú poznámku na niekoľko menších. Obsah je rovnaký, synchronizuje sa bez problémov a editor ostane rýchly. Živý počet slov pod každou poznámkou ti umožní sledovať veľkosť priebežne."
+        "Píš, koľko chceš - pri bežných poznámkach na veľkosť nikdy nedôjde. Keď jedna poznámka veľmi narastie, objaví sa pod ňou malá nápoveda, ktorá sa stupňuje v troch krokoch: okolo 50 000 slov upozorní, že poznámka je dlhá a na pomalších zariadeniach sa môže spomaliť; okolo 75 000 slov sa sfarbí do oranžova, čo znamená, že písanie sa môže začať sekať; a od približne 86 000 slov ukáže, koľko z limitu synchronizácie 1 MB poznámka využíva, a ponúkne **Rozdeliť poznámku**. Sú to usmernenia, nie pevné zábrany.",
+        "Ten limit synchronizácie je jediný skutočný strop. Jedna poznámka pojme po zašifrovaní asi 1 MB textu - veľmi zhruba 120 000 slov bežnej angličtiny a menej pri nelatinkovom písme alebo silne formátovanom texte. Poznámka nad týmto limitom ďalej funguje a na zariadení, kde vznikla, je v bezpečí, ale práve táto jedna poznámka sa na tvoje ostatné zariadenia nesynchronizuje. Jedna prerastená poznámka nikdy neblokuje ostatné.",
+        "**Rozdeliť poznámku** ju rozreže pri najbližšom nadpise nad kurzorom, alebo pri kurzore. Zvyšok sa stane novou poznámkou v tom istom priečinku s rovnakými značkami, prvá časť končí odkazom „Pokračovanie v“ na ňu a Vrátiť späť vráti obe. Počet slov pod každou poznámkou ukazuje veľkosť priebežne."
       ]
     },
     "shutdown": {
       "q": "Čo sa stane s mojimi poznámkami, ak PrivacyNotes skončí?",
       "a": [
-        "Ostanú ti. Tvoje poznámky, úlohy, záznamy v denníku a položky trezora žijú na tvojom zariadení, pretože aplikácia je local-first, a [ich export do Markdownu, JSON alebo HTML funguje offline](/sk/help/export). Obrázok alebo súbor na zariadení ostane, hneď ako ho tam pridáš alebo otvoríš, a ten, ktorý toto zariadenie nikdy neotvorilo, sa stiahne, keď ho otvoríš, takže [si rob úplnú zálohu](/sk/help/backup-strategy): stiahne každý obrázok a súbor, ktorý tomuto zariadeniu chýba, a povie ti, keď sa niektorý stiahnuť nedá.",
+        "Ostanú ti. Tvoje poznámky, úlohy, záznamy v denníku a položky trezora žijú na tvojom zariadení, pretože aplikácia je local-first, a [ich export do Markdownu, JSON alebo HTML funguje offline](/sk/help/export). Obrázok alebo súbor ostane v zariadení, hneď ako ho tam pridáš alebo otvoríš, a ten, ktorý toto zariadenie nikdy neotvorilo, sa stiahne, keď ho otvoríš, takže [si rob úplnú zálohu](/sk/help/backup-strategy): stiahne každý obrázok a súbor, ktorý tomuto zariadeniu chýba, a povie ti, keď sa niektorý stiahnuť nedá. Už aktivované zariadenia si tiež ponechajú svoje lokálne funkcie Pro [offline](/sk/help/pro-offline), hoci aktivácia Pro v novej inštalácii alebo obnova prihlásenia so správou kľúča u nás vyžaduje naše servery.",
         "Šifrovací kód je tiež [open source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), takže formát ostane nezávisle čitateľný aj vo svete, kde by naše servery cez noc zmizli."
       ]
     },
     "free-vs-pro": {
       "q": "Čo je zadarmo a čo je Pro?",
       "a": [
-        "Zadarmo je celý produkt, nie ukážka: poznámky, úlohy, denník a trezor, všetko šifrované na tvojom zariadení, práca offline, import aj export - [na najviac 2 zariadeniach](/sk/help/device-limit) a s 50 MB synchronizačného úložiska.",
-        "[Pro je jednorazový nákup](/sk/help/one-time-pricing), ktorý pridáva neobmedzený počet zariadení, [1 GB synchronizačného úložiska (rozšíriteľné)](/sk/help/storage-addons), [históriu verzií poznámok](/sk/help/note-history), [väčšie prílohy](/sk/help/attachment-limits), [zamykanie poznámok a ochranu PIN](/sk/help/locked-vs-protected), [pokročilé sledovanie pohody](/sk/help/statistics), [režim Zen](/sk/help/zen-mode) a [všetky farebné motívy](/sk/help/appearance)."
+        "Bezplatný tarif je celá aplikácia bez časového limitu: poznámky, úlohy, denník, kalendár, kontakty, záložky, súbory a Trezor, šifrované na tvojom zariadení, s prácou offline, importom a exportom, na [2 zariadeniach](/sk/help/device-limit) s 50 MB synchronizačného úložiska; [Pro, jedna platba na celý život](/sk/help/pro-price), pridáva neobmedzený počet zariadení, [1 GB úložiska, ktoré môžeš rozšíriť](/sk/help/storage-addons), [väčšie súbory](/sk/help/attachment-limits) a viac synchronizovaných položiek.",
+        "Bezplatné účty majú značky, prehliadanie priečinkov, predvolený a sviatočné motívy; Pro pridáva vytváranie [priečinkov](/sk/help/folders) a [priestorov](/sk/help/spaces), ikony a farby priečinkov a značiek, [poznámky iba na čítanie a chránené PIN-om](/sk/help/locked-vs-protected), [históriu poznámky](/sk/help/note-history), [každý ďalší farebný motív](/sk/help/appearance) a [tvoj vlastný](/sk/help/custom-themes), [režim Zen](/sk/help/zen-mode) a usporiadanie panela nástrojov.",
+        "Úlohy, kalendár, tabuľky, tabule a sledované hodnoty sú zadarmo; Pro pridáva [pripomienky](/sk/help/reminders), ponuku vzorcov v tabuľke, nahrádzanie v poznámke, [úpravu PDF](/sk/help/edit-pdf), viac [stĺpcov tabule](/sk/help/kanban) a [šablón](/sk/help/templates), [vlastné sledované hodnoty](/sk/help/custom-trackers) s [úplnými štatistikami](/sk/help/statistics), [vlastné úložisko](/sk/help/own-storage), [príkazový riadok](/sk/help/command-line), viac rozšírení prehliadača, niekoľko [widgetov Domova](/sk/help/home-widgets), doplnky Trezora ako [kontrolu únikov](/sk/help/leak-check) a každý plugin okrem bezplatného Hlasu na text."
+      ]
+    },
+    "pro-price": {
+      "q": "Koľko stojí PrivacyNotes Pro?",
+      "a": [
+        "Pro je jedna platba na celý život, nie predplatné: nikdy sa neobnovuje a nikdy nevyprší. Aktuálna cena je vždy v [sekcii cien na našom webe](https://privacynotes.app/#price) a v okne Prejsť na Pro v aplikácii, ktoré sa otvorí z Nastavenia > Účet > „Prejsť na Pro“. Verzie z App Store a Google Play ukazujú cenu svojho obchodu.",
+        "Bezplatný tarif nemá časový limit a jedna platba za Pro pokrýva tvoj účet na každom zariadení a platforme: neobmedzený počet zariadení, 1 GB synchronizačného úložiska, priečinky, priestory, poznámky iba na čítanie a chránené PIN-om, históriu poznámky, každý farebný motív, režim Zen a ďalšie ([čo je zadarmo a čo je Pro](/sk/help/free-vs-pro)). Viac úložiska je jediný voliteľný ročný poplatok ([rozšírenia úložiska](/sk/help/storage-addons)).",
+        "Mimo obchodov s aplikáciami platíš kartou, cez PayPal, Apple Pay alebo Google Pay, alebo [kryptomenou](/sk/help/pay-with-crypto); verzie z obchodov fakturuje Apple alebo Google ([nákupy v obchodoch](/sk/help/store-purchases)). K platbe kartou patrí [30-dňové vrátenie peňazí](/sk/help/refunds) a platba kryptomenou je konečná."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Môžem získať zľavu, kupón alebo Black Friday ponuku na Pro?",
       "a": [
-        "Nie. Pro má férovú cenu pre všetkých a platíš ju raz: [Pro je jednorazový nákup](/sk/help/one-time-pricing), nie predplatné. Black Friday, Deň vďakyvzdania ani iné sviatočné výpredaje nerobíme a nerozdávame žiadne zľavové kódy ani kupóny, takže nemá zmysel čakať na lepší deň.",
+        "Nie. [Pro má férovú cenu](/sk/help/pro-price) pre všetkých a platíš ju raz: [Pro je jednorazový nákup](/sk/help/one-time-pricing), nie predplatné. Black Friday, Deň vďakyvzdania ani iné sviatočné výpredaje nerobíme a nerozdávame žiadne zľavové kódy ani kupóny, takže nemá zmysel čakať na lepší deň.",
         "Prosím, nepíš nám e-mail ani sa nepýtaj na Reddite, na X či inde na zľavu: odpoveď je vždy táto stránka a čas, ktorý také žiadosti zaberú, sa uberá z času, ktorý venujeme aplikácii. [Bezplatný tarif](/sk/help/free-vs-pro) nemá časový limit, takže najprv môžeš používať celú aplikáciu v ňom a Pro si kúpiť v deň, keď ho budeš chcieť. K platbe kreditnou alebo debetnou kartou, alebo cez obchod s aplikáciami, patrí [30-dňové vrátenie peňazí](/sk/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Áno. Pro je viazané na tvoj účet, [nie na zariadenie, platformu ani obchod](/sk/help/store-purchases). Kúp ho raz, prihlás sa s rovnakou frázou (alebo rovnakým prihlásením cez Google, Apple či GitHub) kdekoľvek a Pro je aktívne aj tam.",
         "To zahŕňa aj platformy, ktoré ešte neexistujú: keď vyjde nová aplikácia, tvoje existujúce Pro sa prenesie bez ďalších nákladov."
+      ]
+    },
+    "pro-offline": {
+      "q": "Fungujú funkcie Pro offline bez kontroly online?",
+      "a": [
+        "Áno. Keď sa Pro v zariadení aktivuje, tvoj stav Pro sa uloží lokálne bez dátumu skončenia a bez pravidelnej kontroly online. Lokálne funkcie Pro - priečinky, motívy, režim Zen, zamknuté poznámky a poznámky chránené PIN-om, vlastné sledované hodnoty, pripomienky v kalendári, tabuľkové vzorce, šablóny, nájsť a nahradiť a úprava PDF - fungujú offline aj po reštartoch, kým je zariadenie prihlásené aspoň s jednou lokálnou poznámkou.",
+        "Funkcie, ktoré závisia od našich serverov - cloudová [história poznámky](/sk/help/note-history), [cloudové úložisko](/sk/help/storage-addons) a spárovanie ďalších prehliadačov alebo príkazového riadka - potrebujú pripojenie. Voliteľné pluginy AI v zariadení potrebujú pripojenie raz, aby si stiahli súbory modelu, a potom bežia offline.",
+        "Internetové pripojenie je potrebné iba raz na zariadenie, na prihlásenie a aktiváciu Pro (alebo znova po odhlásení, preinštalovaní či v novom zariadení). Kým si online, aplikácia na pozadí kontroluje stav účtu kvôli upgradom a refundáciám; offline stav ani nedostupnosť našich serverov Pro nikdy nezruší."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Moja požiadavka na funkciu alebo hlásenie chyby: ako dlho potrvá, kým to vyjde?",
       "a": [
-        "Často pár dní. Malé požiadavky a hlásenia chýb sa zvyčajne dostanú do ďalšej verzie a nové verzie vychádzajú takmer každý týždeň, nie len párkrát do roka. [Changelog](/changelog) je toho záznamom: každá položka má dátum, je napísaná zrozumiteľne a hovorí, čo sa zmenilo. Prečítaj si mesiac dozadu a budeš presne vedieť, čo od nás čakať, ešte skôr než aplikácii niečo zveríš.",
-        "Toto tempo vychádza z toho, ako je práca rozdelená. Šifrovacie jadro, synchronizačný protokol a prihlasovanie napísali ľudia popri svojich zamestnaniach, dávno predtým, než aplikácia mala meno. Keď bol tento základ pevný, na jar 2026, začali sme používať nástroje AI na programovanie podľa pevného protokolu ([ako ich používame](/sk/help/vibe-coded)): najprv na [preklady](/sk/help/translation-quality), potom na články pomocníka, potom na funkcie rozhrania a nekritické opravy chýb, kde sú dobré v odhaľovaní zriedkavých okrajových prípadov, ktorých odhalenie by inak trvalo týždne, a v písaní testovacích skriptov, vďaka ktorým viacerí vývojári dodržiavajú rovnaký štandard. Preto sa oplatí splniť aj požiadavku jediného človeka namiesto toho, aby musela čakať na vybavenie požiadaviek na začiatku zoznamu.",
+        "Často pár dní. Malé požiadavky a [hlásenia chýb](/sk/help/contact-support) sa zvyčajne dostanú do ďalšej verzie a nové verzie vychádzajú takmer každý týždeň, nie len párkrát do roka. [Changelog](/changelog) je toho záznamom: každá položka má dátum, je napísaná zrozumiteľne a hovorí, čo sa zmenilo. Prečítaj si mesiac dozadu a budeš presne vedieť, čo od nás čakať, ešte skôr než aplikácii niečo zveríš.",
+        "Toto tempo vychádza z toho, ako je práca rozdelená. Šifrovacie jadro, synchronizačný protokol a prihlasovanie napísali ľudia popri svojich zamestnaniach, dávno predtým, než aplikácia mala meno. Keď bol tento základ pevný, na jar 2026, začali sme používať nástroje AI na programovanie podľa pevného protokolu ([ako ich používame](/sk/help/how-we-build)): najprv na [preklady](/sk/help/translation-quality), potom na články pomocníka, potom na funkcie rozhrania a nekritické opravy chýb, kde sú dobré v odhaľovaní zriedkavých okrajových prípadov, ktorých odhalenie by inak trvalo týždne, a v písaní testovacích skriptov, vďaka ktorým viacerí vývojári dodržiavajú rovnaký štandard. Preto sa oplatí splniť aj požiadavku jediného človeka namiesto toho, aby musela čakať na vybavenie požiadaviek na začiatku zoznamu.",
         "Každý riadok si pred vydaním prečíta a schváli človek a zmeny v šifrovaní, synchronizácii alebo prihlasovaní dostávajú najprísnejšiu kontrolu. Ten kód je [verejný](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), takže si ho môžeš prečítať namiesto spoliehania sa na naše slovo. Viac o tíme a o tom, ako pracujeme, nájdeš na našej [stránke o nás](https://lifetimelabs.dev/about).",
-        "Samotná aplikácia nikdy nepošle tvoje poznámky AI a jediná funkcia s AI, ktorú má, beží iba v tvojom zariadení, ak ju zapneš ([podrobnosti](/sk/help/no-ai)). Tento sľub je samostatný a nemení sa."
+        "Samotná aplikácia nikdy nepošle tvoje poznámky AI a jej voliteľné pluginy s AI bežia iba v tvojom zariadení, ak ich zapneš ([podrobnosti](/sk/help/no-ai)). Tento sľub je samostatný a nemení sa."
       ]
     },
     "android-updates": {
       "q": "Bude sa aplikácia pre Android aktualizovať sama?",
       "a": [
-        "Nainštaluj ju cez [Obtainium](/sk/help/obtainium) a potom áno: číta naše vydania a ponúkne každú novú verziu hneď, ako vyjde, a práve preto túto cestu na Androide odporúčame. [Súbor APK stiahnutý priamo z nášho webu](/sk/help/play-vs-apk) sa aktualizuje na tvoj pokyn, pretože Android automaticky aktualizuje len aplikácie z obchodu.",
+        "Áno, ak pochádza z Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) alebo [Obtainium](/sk/help/obtainium): každý z nich ju udržiava aktuálnu, keď vychádzajú nové verzie. Zapstore odporúčame, pretože pred každou inštaláciou skontroluje náš podpis. [Súbor APK stiahnutý priamo z nášho webu](/sk/help/play-vs-apk) sa aktualizuje na tvoj pokyn.",
         "Súbor APK z webu ti to povie sám. Aplikácia skontroluje, či existuje novšia verzia, a zobrazí oznam „Je dostupná aktualizácia“ s tlačidlom „Stiahnuť“. Ťukni na Stiahnuť a potom otvor stiahnutý súbor, aby sa nainštaloval cez starú verziu; poznámky aj nastavenia zostanú nedotknuté. Kontrola sa pýta len na to, či novšia verzia existuje, tvojich poznámok sa nikdy nedotkne a tie zostávajú celý čas zašifrované."
       ]
     },
     "obtainium": {
       "q": "Ako nainštalujem aplikáciu pre Android cez Obtainium?",
       "a": [
-        "Obtainium je bezplatná open source aplikácia pre Android, ktorá inštaluje iné aplikácie priamo zo stránok ich vydaní, a je to teraz spôsob, ktorý odporúčame na inštaláciu PrivacyNotes na Android, pretože je to jediná cesta, ktorá sa udržiava aktuálna sama. Už ho máš? Ťukni na odznak a PrivacyNotes sa ti pridá sám.",
+        "Obtainium je bezplatná open source aplikácia pre Android, ktorá inštaluje iné aplikácie priamo zo stránok ich vydaní a udržiava ich aktuálne. Už ho máš? Ťukni na odznak a PrivacyNotes sa ti pridá sám.",
         "[![Získať v Obtainiume](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Používaš ho prvýkrát? Najprv nainštaluj [Obtainium](https://obtainium.imranr.dev/), potom pridaj aplikáciu a vlož tento odkaz:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium číta naše vydania, vyberie súbor APK a nainštaluje každú novú verziu hneď, ako vyjde. Účet Google sa nepoužije v žiadnom kroku.",
-        "Obtainium nie je naša aplikácia a Android ťa stále žiada o potvrdenie každej inštalácie, takže aktualizácia príde ako upozornenie a jedno ťuknutie, nie potichu. Súbor APK je rovnaké zostavenie, aké sa ponúka na našej stránke na stiahnutie, [podpísané rovnakým kľúčom](/sk/help/verify-download), takže Obtainium prevezme aplikáciu, ktorú už máš nainštalovanú mimo obchodu: nič sa nemusí odinštalovať a nikde sa netreba znova prihlasovať. Bez neho ti aplikácia vie len [oznámiť priamo v aplikácii](/sk/help/android-updates), že je nová verzia pripravená."
+        "Obtainium nie je naša aplikácia a Android ťa stále žiada o potvrdenie každej inštalácie, takže aktualizácia príde ako upozornenie a jedno ťuknutie, nie potichu. Súbor APK je rovnaké zostavenie, aké ponúka naša stránka na stiahnutie a Zapstore, [podpísané rovnakým kľúčom](/sk/help/verify-download), takže Obtainium prevezme aplikáciu, ktorú už máš nainštalovanú mimo obchodu: nič sa nemusí odinštalovať a nikde sa netreba znova prihlasovať. Bez Obtainium alebo [Zapstore](/sk/help/play-vs-apk) ti APK vie len [oznámiť priamo v aplikácii](/sk/help/android-updates), že je nová verzia pripravená."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Môžeš ich vylepšiť. Ak niektorá veta v tvojom jazyku znie zvláštne, [nahlás preklad](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): tvoj jazyk, obrazovku, na ktorej sa nachádza, a ako by to malo znieť namiesto toho. Opravy vyjdú v ďalšom vydaní."
       ]
     },
+    "contact-support": {
+      "q": "Ako nahlásim chybu alebo kontaktujem podporu PrivacyNotes?",
+      "a": [
+        "Otvor Pomocník, otáznik dole v bočnom paneli, a vyber Spätná väzba. „Nahlásiť chybu“ otvorí hlásenie chyby na GitHube s už vyplnenou verziou aplikácie a riadok GitHub berie návrhy funkcií a opravy prekladov. Otázky patria na [Reddit](https://www.reddit.com/r/PrivacyNotes/). [Bezpečnostná zraniteľnosť](/sk/help/report-vulnerability) ide namiesto toho na súkromný kontakt, nikdy do verejného hlásenia.",
+        "Keď synchronizácia alebo prihlásenie zlyháva, pridaj správu pre podporu: otvor Nastavenia > ID & Sync, potom stlač „Správa pre podporu“ pod ID účtu. Skopíruje krátky text so skráteným ID účtu, tvojím zariadením a verziou aplikácie, tým, čo čaká na nahratie, a nedávnymi udalosťami synchronizácie a prihlásenia. Neobsahuje žiadne názvy poznámok, žiadny text ani názvy súborov, takže ju možno bezpečne vložiť do verejného hlásenia. Malé opravy [zvyčajne prídu v ďalšej verzii](/sk/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Ktorej syntaxi Markdownu editor rozumie?",
       "a": [
-        "Štandardný Markdown sa formátuje priamo pri písaní: nadpisy, zdôraznenie, prečiarknutie a zvýrazňovač, odrážkové a číslované zoznamy, [zoznamy úloh](/sk/help/tasks) (Tab a Shift+Tab zmenia úroveň zanorenia v ľubovoľnom zozname, zoznamy úloh nevynímajúc), citáty, oddeľovače, kód v riadku a bloky kódu so zvýrazňovaním syntaxe, matematika v riadku aj v bloku (KaTeX) a [odkazy na poznámky](/sk/help/note-links) z jednej poznámky do druhej s automatickým dopĺňaním.",
-        "[Formátovacia lišta](/sk/help/format-bar) a jej ponuka Vložiť pridávajú zvyšok: [tabuľky](/sk/help/table-formulas), callouty, ktoré sa dajú zbaliť, podčiarknutie, horný a dolný index, zarovnanie textu, farby textu a zvýraznenia, písma, odkazy, obrázky a prílohy. Všetko sa uloží a znova načíta ako Markdown: „Zobraziť markdown“ pod každou poznámkou odhalí zdrojový text a [exporty sú čisté súbory .md](/sk/help/export), takže nič, čo napíšeš, nie je zamknuté v uzavretom formáte."
+        "Štandardný Markdown sa formátuje priamo pri písaní: nadpisy, zdôraznenie, prečiarknutie a zvýraznenie, odrážkové a číslované zoznamy, [zoznamy úloh](/sk/help/tasks) (Tab a Shift+Tab zmenia úroveň zanorenia v ľubovoľnom zozname, zoznamy úloh nevynímajúc), citácie, oddeľovače, kód v riadku a bloky kódu so zvýrazňovaním syntaxe, matematika v riadku aj v bloku (KaTeX) a [odkazy na poznámky](/sk/help/note-links) z jednej poznámky do druhej s automatickým dopĺňaním.",
+        "[Formátovacia lišta](/sk/help/format-bar) a jej ponuka Vložiť pridávajú zvyšok: [tabuľky](/sk/help/table-formulas), callouty, ktoré sa dajú zbaliť, podčiarknutie, horný a dolný index, zarovnanie textu, farby textu a zvýraznenia, písma, odkazy, [obrázky](/sk/help/image-toolbar) a prílohy. Všetko sa uloží a znova načíta ako Markdown: „Zobraziť markdown“ pod každou poznámkou odhalí zdrojový text a [exporty sú čisté súbory .md](/sk/help/export), takže nič, čo napíšeš, nie je zamknuté v uzavretom formáte."
       ]
     },
     "slash-commands": {
       "q": "Môžem na vkladanie blokov používať príkazy s lomkou /?",
       "a": [
-        "Áno. Napíš `/` na začiatku riadka alebo po medzere, čím otvoríš ponuku blokov, potom napíš slovo ako `/tabuľka`, `/h2`, `/kanban` alebo `/warn` a stlač Enter. Tvoje posledné voľby zostávajú navrchu a môžeš tiež napísať [prirodzený dátum](/sk/help/ninja-dates), napríklad `/piatok` alebo `/zajtra`, `/remind` vnútri úlohy pre [pripomienku](/sk/help/reminders), alebo `/formula` vnútri bunky tabuľky pre [tabuľkové vzorce](/sk/help/table-formulas). Ponuka s lomkou je zadarmo; bloky, ktoré vyžadujú Pro, zobrazujú značku Pro.",
-        "Ponuka funguje popri [živom Markdowne](/sk/help/markdown-syntax) a zostáva dostupná, aj keď skryješ tlačidlá na [lište formátovania](/sk/help/format-bar) alebo píšeš v [režime Zen](/sk/help/zen-mode). Ak nič v ponuke nezodpovedá tomu, čo napíšeš, stlač Enter a vyhľadávanie sa odovzdá priamo do [Ninja](/sk/help/ninja). Napísanie `/` vnútri webovej adresy, dátumu, zlomku, bloku kódu alebo vloženého textu zostane obyčajným textom a ponuku nikdy neotvorí; zavrieš ju klávesom Escape alebo medzerou hneď po `/`."
+        "Áno. Napíš `/` na začiatku riadka alebo po medzere, čím otvoríš ponuku blokov, potom napíš slovo ako `/table`, `/h2`, `/kanban` alebo `/warn` a stlač Enter. Tvoje posledné voľby zostávajú navrchu a môžeš tiež napísať [prirodzený dátum](/sk/help/ninja-dates), napríklad `/piatok`, názov [šablóny](/sk/help/templates), `/remind` vnútri úlohy pre [pripomienku](/sk/help/reminders), alebo `/formula` vnútri bunky tabuľky pre [vzorce v tabuľke](/sk/help/table-formulas). Ponuka s lomkou je zadarmo; bloky, ktoré vyžadujú Pro, zobrazujú značku Pro.",
+        "Ponuka funguje popri [živom Markdowne](/sk/help/markdown-syntax) a zostáva dostupná, aj keď skryješ tlačidlá na [formátovacej lište](/sk/help/format-bar) alebo píšeš v [režime Zen](/sk/help/zen-mode). Ak nič v ponuke nezodpovedá tomu, čo napíšeš, stlač Enter a vyhľadávanie sa odovzdá priamo do [Ninja](/sk/help/ninja). Napísanie `/` vnútri webovej adresy, dátumu, zlomku, bloku kódu alebo vloženého textu zostane obyčajným textom a ponuku nikdy neotvorí; zavrieš ju klávesom Escape alebo medzerou hneď po `/`."
+      ]
+    },
+    "templates": {
+      "q": "Ako vytvorím šablónu, ktorú môžem použiť pre nové poznámky?",
+      "a": [
+        "Napíš poznámku tak, ako má začínať každá nová, a potom vyber **Uložiť ako šablónu** v jej ponuke „...“. Použiješ ju tak, že v ponuke Nové vyberieš **Šablóna** a zvolíš ju, alebo napíšeš / a názov šablóny v poznámke a vloží sa pri kurzore. Bezplatné účty majú 3 šablóny, Pro nemá limit.",
+        "Nastavenia > Šablóny zobrazí tvoje šablóny, s rýchlymi začiatkami, kým žiadne nemáš, a **Nová šablóna** vytvorí jednu od nuly. Otvor šablónu a vyber, čo **Vytvára**: poznámku, úlohu, záznam v denníku alebo udalosť. Vedľa nej prepínač nastaví šablónu ako predvolenú pre daný typ, takže každá nová z nej začne, a **Token** vloží výplne ako dnešný dátum alebo otázku, ktorú sa ťa pri každom použití opýta."
       ]
     },
     "tasks": {
       "q": "Ako fungujú úlohy?",
       "a": [
         "Každý riadok, ktorý v ktorejkoľvek poznámke napíšeš ako - [ ], sa stane úlohou a zobrazenie Úlohy v bočnom paneli ich zozbiera na jednom mieste. Keď tam úlohu odškrtneš, zmena sa prenesie do poznámky, v ktorej leží, a otvorením úlohy skočíš do tej poznámky. Nie je tu žiadna samostatná databáza úloh, ktorú by bolo treba udržiavať: úlohy sú jednoducho riadky v tvojich poznámkach, zašifrované ako všetko ostatné.",
-        "Jednotlivé zaškrtávacie políčka môžu mať prioritu (`P1` Vysoká, `P2` Stredná, `P3` Nízka) a [pripomienku alebo opakovanie](/sk/help/reminders). Prejdi myšou na ľubovoľné zaškrtávacie políčko a klikni na jeho ikonu vlajky alebo zvončeka, použi `/priority` alebo `/remind`, prípadne napíš `p1 `, `!high ` alebo `!1 ` priamo do riadku so zaškrtávacím políčkom. Prioritu môžu mať aj celé zoznamy úloh, z ich ponuky „...“ alebo cez [Ninja](/sk/help/ninja-quick-add), a v zobrazení Úlohy môžeš filtrovať podľa priority, keď existujú úlohy s prioritou.",
-        "Pole rýchleho pridania navrchu v Úlohách (aj vo widgete Úlohy na Domove) pripisuje do poznámky Quick Tasks (pri prvom použití sa vytvorí za teba) a rozumie bežným slovám aj [obľúbeným skratkám rýchleho pridania](/sk/help/ninja-short-syntax), takže dátumy, časy, opakovania a priority automaticky mení na vložené čipy pripomienky a priority. To isté zobrazenie ponúka rozloženie Zoznam a Mriežka, prepínač dokončených úloh a vyhľadávanie v úlohách a tlačidlo + v zobrazení Všetko vie založiť poznámku s úlohami priamo. Odkiaľkoľvek napíš do Ninja `mlieko, vajcia >> potr` a [pridáš úlohy do zoznamu bez jeho otvorenia](/sk/help/ninja-add-to-list)."
+        "Prejdi myšou na úlohu a klikni na vlajku na konci jej riadka (Nastaviť prioritu) pre `P1` Vysoká, `P2` Stredná alebo `P3` Nízka, alebo na kalendár vedľa nej (Nastaviť dátum) pre [termín, opakovanie alebo upozornenie](/sk/help/task-due-dates). Funguje aj `/priority`, `/remind`, alebo napísanie `p1 `, `!high ` či `!1 ` na riadku so zaškrtávacím políčkom. Priorita sa dá nastaviť aj celým zoznamom úloh z ich ponuky „...“ alebo cez [Ninja](/sk/help/ninja-quick-add) a Úlohy filtrujú podľa priority a dátumu. Stĺpce kariet nájdeš v [tabuliach Kanban](/sk/help/kanban).",
+        "Pole rýchleho pridania navrchu v Úlohách (aj vo widgete Úlohy na Domove) pripisuje do poznámky Quick Tasks (pri prvom použití sa vytvorí za teba) a rozumie bežným slovám aj [obľúbeným skratkám rýchleho pridania](/sk/help/ninja-short-syntax), takže dátumy, opakovania a priority premení na čipy na úlohe. To isté zobrazenie ponúka rozloženie Zoznam a Mriežka, prepínač dokončených úloh a vyhľadávanie v úlohách. Odkiaľkoľvek napíš do Ninja `mlieko, vajcia >> potr` a [pridáš úlohy do zoznamu bez jeho otvorenia](/sk/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Ako nastavím termín alebo dátum začiatku úlohy?",
+      "a": [
+        "Prejdi myšou na úlohu a klikni na ikonu kalendára na konci jej riadka (Nastaviť dátum), ktorá je na dotykovej obrazovke slabo viditeľná stále, alebo napíš `/remind` vnútri úlohy. Ponuka Dátum a pripomienky ponúka Dnes, Zajtra a Ďalší týždeň jedným ťuknutím, plus Dátum začiatku, Termín splnenia, Upozornenie a Opakovať. S dátumom začiatku sa úloha rozprestrie cez tieto dni v [kalendári](/sk/help/calendar). Dátum sa zobrazí ako čip na riadku: kliknutím ho zmeníš alebo vyberieš Odobrať dátum.",
+        "Dátumy a [opakovania](/sk/help/repeating-tasks) sú zadarmo a ostávajú tiché; čas upozornenia, ktoré [zazvoní ako pripomienka](/sk/help/reminders), je súčasťou Pro. Dátum môžeš napísať aj priamo s úlohou, napríklad `Call dentist friday`, do poľa rýchleho pridania v Úlohách alebo [v Ninja](/sk/help/ninja-add-to-list). Keď úlohy nesú dátumy, Úlohy ich filtrujú podľa Po termíne, Dnes a Nadchádzajúce a Po termíne ponúka Presunúť všetko na dnes."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Ako fungujú opakujúce sa úlohy?",
+      "a": [
+        "Klikni na ikonu kalendára na úlohe (Nastaviť dátum) a vyber Opakovať: Každý deň, Každý pracovný deň (pondelok až piatok), Každý týždeň, Každý mesiac, Každý rok alebo Vlastné. Keď opakujúcu sa úlohu odškrtneš, zostane v zozname ako hotová kópia a objaví sa nová neodškrtnutá kópia s ďalším dátumom a neodškrtnutými podúlohami. Hotová kópia si ponechá tvoju históriu a už sa nikdy neopakuje.",
+        "Vo Vlastné drží Podľa plánu pevné dátumy, napríklad každý pondelok, a preskakuje vynechané dni; Po dokončení počíta odo dňa, keď úlohu odškrtneš, napríklad pre prácu ako polievanie rastlín každé 3 dni. Opakovania sú zadarmo; čas upozornenia, ktorý sa prenáša na každú novú kópiu, je súčasťou Pro. Ak chceš prestať, vyber Neopakuje sa a staré kópie vyčisti cez [Odstrániť označené položky](/sk/help/checklists)."
       ]
     },
     "journal": {
       "q": "Ako funguje denník a čo si v ňom môžem sledovať?",
       "a": [
-        "Denníky sú samostatné zobrazenie pre datované záznamy: jedno ťuknutie vytvorí dnešný záznam a tlačidlo kalendára vedľa neho [doplní nedávny deň, ktorý ti chýba](/sk/help/log-missed-day). Záznam je bežná poznámka plus voliteľné sledované hodnoty: nálada na stupnici 1-10 s 24 značkami emócií, spánok, aktivita, [lieky](/sk/help/add-medication), energia, sústredenie a ďalšie. [„Nastaviť sledovanie“ v ktoromkoľvek zázname zapína a vypína tie vstavané](/sk/help/choose-trackers) a Pro pridáva [až 20 vlastných sledovaných hodnôt](/sk/help/custom-trackers) (stupnice, čísla, áno/nie).",
-        "Štatistiky (v časti Nastavenia alebo cez ikonu štatistík v pätičke) majú tri karty. Prehľad zhŕňa dnešok a tvoj týždeň; Sledované hodnoty zobrazujú v grafoch každú sledovanú hodnotu, ktorú zapisuješ, aj vlastné, za obdobie, ktoré si vyberieš, [ukazujú, čo sprevádza lepšiu alebo horšiu náladu](/sk/help/what-moves-mood) v ten istý deň alebo nasledujúci, a ťuknutím otvoria vlastnú stránku sledovanej hodnoty; Písanie pokrýva tvoje slová a poznámky. Liek otvára kalendár dodržiavania užívania. Exporty vznikajú na tvojom zariadení: „Stiahnuť JSON“ je zadarmo a Pro pridáva [„PDF pre lekára“](/sk/help/doctor-pdf) na návštevy u lekára, [prompt pre AI pripravený na skopírovanie](/sk/help/ai-prompt) do chatbota podľa tvojho výberu, porovnania a [Prehľad týždňa](/sk/help/week-in-review). Údaje zo sledovania sú uložené vnútri zašifrovaného záznamu, takže [server z nich neprečíta nič](/sk/help/tracker-privacy)."
+        "Denníky sú samostatné zobrazenie pre datované záznamy: jedno ťuknutie vytvorí dnešný záznam a tlačidlo kalendára vedľa neho [doplní nedávny deň, ktorý ti chýba](/sk/help/log-missed-day). Záznam je bežná poznámka plus voliteľné sledované hodnoty: nálada na stupnici 1-10 s 24 značkami emócií, spánok, aktivita, [lieky](/sk/help/add-medication), energia, sústredenie a ďalšie. [„Nastaviť sledovanie“ v ktoromkoľvek zázname zapína a vypína tie vstavané](/sk/help/choose-trackers) a Pro pridáva [až 20 vlastných sledovaných hodnôt](/sk/help/custom-trackers) (stupnice, čísla, áno/nie). V iPhone a Androide môžeš tiež [synchronizovať denné metriky z Apple Health alebo Health Connect](/sk/help/health-sync).",
+        "Štatistiky (v časti Nastavenia alebo cez ikonu štatistík v pätičke) majú tri karty. Prehľad zhŕňa dnešok a tvoj týždeň; Sledované hodnoty zobrazujú v grafoch každú sledovanú hodnotu, ktorú zapisuješ, aj vlastné, za obdobie, ktoré si vyberieš, [ukazujú, čo sprevádza lepšiu alebo horšiu náladu](/sk/help/what-moves-mood) v ten istý deň alebo nasledujúci, a ťuknutím otvoria vlastnú stránku sledovanej hodnoty; Písanie pokrýva tvoje slová a poznámky. Liek otvára kalendár dodržiavania užívania. Exporty vznikajú na tvojom zariadení: „Stiahnuť JSON“ je zadarmo a Pro pridáva [„PDF pre lekára“](/sk/help/doctor-pdf) na návštevy u lekára, [prompt pre AI pripravený na skopírovanie](/sk/help/ai-prompt) do chatbota podľa tvojho výberu, porovnania a [Prehľad týždňa](/sk/help/week-in-review). Údaje zo sledovania sú uložené vnútri zašifrovaného záznamu, takže [pri vlastnej správe server nedrží nič, čo ich otvorí](/sk/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Existuje rozšírenie prehliadača pre PrivacyNotes?",
       "a": [
-        "Áno, pre prehliadače založené na Chromiu a Firefoxe na počítači, a je zadarmo. Uloží stránku, ktorú čítaš, ako poznámku (jej hlavný text a obrázky) alebo ako záložku, umožní napísať vlastnú novú poznámku a dokáže zobraziť prihlasovacie údaje, karty, kľúče SSH a záložky pre stránku, na ktorej si. Hodnotu skopíruješ jedným kliknutím, alebo zvoľ Vyplniť (alebo stlač Control+Shift+L na Macu, inde Alt+Shift+L) a rozšírenie vpíše prihlasovacie údaje pre tento web do stránky. Formuláre nikdy nevypĺňa samo.",
+        "Áno, pre prehliadače založené na Chromiu a Firefoxe na počítači, a je zadarmo. Uloží stránku, ktorú čítaš, ako poznámku alebo záložku, napíše novú vlastnú poznámku a ukáže prihlasovacie údaje, karty, identity, kľúče SSH a záložky pre stránku, na ktorej si. Vyber prihlasovacie údaje z ponuky v poli prihlásenia, skopíruj hodnotu jedným kliknutím alebo zvoľ **Automaticky vyplniť** (Control+Shift+L na Macu, inde Alt+Shift+L). „Automaticky vyplniť pri načítaní stránky“ v jeho nastaveniach vypĺňa pri otvorení stránky; predvolene je vypnuté.",
         "Otvor Nastavenia > Na stiahnutie > Rozšírenie prehliadača, pridaj rozšírenie z obchodu svojho prehliadača, vyber, čo môže robiť, a potom zvoľ Vytvoriť kód. Skopíruj jednorazový kód a vlož ho do rozšírenia. Ak ho chceš odstrániť, zvoľ Odobrať vedľa neho v časti Rozšírenia prehliadača na tej istej stránke. Rozšírenie nezaberá jedno z tvojich miest pre zariadenie. Bezplatný účet pripojí jeden prehliadač; Pro pripojí až 10. [Ako chráni tvoje poznámky](/sk/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Môže rozšírenie prehliadača čítať moje poznámky?",
       "a": [
         "Nie. Rozšírenie nikdy nedrží kľúč, ktorý otvára tvoje poznámky. Každý uložený záznam zamkne skôr, než opustí tvoj prehliadač, a jedna z tvojich aplikácií ho pri najbližšej synchronizácii premení na poznámku.",
-        "Ak zapneš prihlasovacie údaje, rozšírenie vidí tvoje prihlasovacie údaje a prístupové kľúče v nich uložené, karty, verejnú polovicu kľúčov SSH, záložky a názvy tvojich odomknutých značiek a priečinkov (názvy priečinkov v Pro), nikdy text poznámky a nikdy súkromný kľúč SSH. Chráni ich PIN alebo prístupový kód, ktorý pre rozšírenie nastavíš, oddelený od kódu aplikácie. Po 10 nesprávnych pokusoch do 30 dní sa prehliadač odpojí, takže kópiu tvojho prehliadača nemožno otvoriť hádaním. Prihlasovacie údaje sa zamknú, keď počítač nezaznamenal žiadny vstup z klávesnice ani myši počas času, ktorý si vyberieš v rozšírení (15 minút, ak to nezmeníš), najneskôr po 7 dňoch a vždy, keď sa prehliadač zatvorí. Podrobnosti nájdeš v našom [modeli hrozieb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Ak zapneš prihlasovacie údaje, rozšírenie vidí tvoje prihlasovacie údaje a prístupové kľúče, karty, identity s ich číslami sociálneho poistenia, pasu a preukazov, verejnú polovicu tvojich kľúčov SSH, záložky a názvy tvojich odomknutých značiek a priečinkov (názvy priečinkov v Pro), nikdy text poznámky ani súkromný kľúč SSH. Chráni ich PIN alebo prístupový kód, ktorý pre rozšírenie nastavíš, oddelený od kódu aplikácie. Po 10 nesprávnych pokusoch do 30 dní sa prehliadač odpojí, takže kópiu tvojho prehliadača nemožno otvoriť hádaním. Prihlasovacie údaje sa zamknú, keď počítač nezaznamenal žiadny vstup z klávesnice ani myši počas času, ktorý si vyberieš (15 minút, ak to nezmeníš), najneskôr po 7 dňoch a vždy, keď sa prehliadač zatvorí. Podrobnosti nájdeš v našom [modeli hrozieb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,16 +791,23 @@
     "protect-section": {
       "q": "Môžem zamknúť PIN-om iba Trezor alebo inú sekciu?",
       "a": [
-        "Áno, a je to zadarmo. Klikni na Trezor na bočnom paneli pravým tlačidlom alebo ho na telefóne podrž a vyber **Chrániť Trezor**. Rovnako fungujú Poznámky, Úlohy, Kresby, Súbory, Denníky, Kalendár, Kontakty, Záložky a Kôš. Ak ešte nemáš PIN, aplikácia ťa najprv požiada o jeho nastavenie. Sekciu otvoríš PIN-om alebo [biometrickým odomknutím](/sk/help/biometric-unlock).",
-        "Kým je sekcia zamknutá, jej položky sa nezobrazujú ani nikde inde: ani v zobrazení Všetko, ani na Domove, vo vyhľadávaní či v Koši. Jedno odomknutie otvorí každú chránenú sekciu a [každú chránenú poznámku](/sk/help/locked-vs-protected) na čas, ktorý nastavíš v Nastavenia > Zabezpečenie > Zámok > „Znova vyžiadať PIN po“. Ak chceš sekciu zamknúť skôr, klikni na otvorený zámok vedľa jej názvu alebo v jej ponuke vyber **Zamknúť teraz**.",
+        "Áno, a je to zadarmo. Klikni na Trezor na bočnom paneli pravým tlačidlom alebo ho na telefóne podrž a vyber **Chrániť Trezor**. Rovnako fungujú Poznámky, Úlohy, [Plátno](/sk/help/canvas), Súbory, Denníky, Kalendár, Kontakty, Záložky a Kôš. Ak ešte nemáš PIN, aplikácia ťa najprv požiada o jeho nastavenie. Sekciu otvoríš PIN-om alebo [biometrickým odomknutím](/sk/help/biometric-unlock).",
+        "Kým je sekcia zamknutá, jej položky sa nezobrazujú ani nikde inde: ani vo Všetkom, ani na Domove, vo vyhľadávaní či v Koši. Jedno odomknutie otvorí každú chránenú sekciu a [každú chránenú poznámku](/sk/help/locked-vs-protected) na čas, ktorý nastavíš v Nastavenia > Zabezpečenie > Zámok > „Znova vyžiadať PIN po“. Ak chceš sekciu zamknúť skôr, klikni na otvorený zámok vedľa jej názvu alebo v jej ponuke vyber **Zamknúť teraz**.",
         "[Rozšírenie prehliadača](/sk/help/browser-extension-security) má vlastné odomknutie, takže ďalej vypĺňa tvoje prihlasovacie údaje. Položky, ktoré odstrániš zo zamknutej sekcie, sa stále riadia [automatickým odstraňovaním z koša](/sk/help/trash-auto-delete) a **Vyprázdniť** v Koši si najprv vyžiada tvoj PIN."
       ]
     },
     "lock-reload": {
       "q": "Prečo sa stránka znovu načíta, keď sa PrivacyNotes zamkne?",
       "a": [
-        "Znovu načítanie je spôsob, akým zamknutá aplikácia pustí tvoje poznámky z pamäte. Keď je zámok aplikácie zapnutý, zamknutie uloží tvoju poslednú úpravu a potom spustí aplikáciu znova za zamknutou obrazovkou, takže zamknutá aplikácia už nedrží tvoju obnovovaciu frázu, jej kľúče ani poznámky, ktoré boli otvorené. Stane sa to, keď vyberieš **Zamknúť aplikáciu**, a tiež keď sa aplikácia zamkne sama po čase, ktorý si nastavíš v Nastavenia > Zabezpečenie > Zámok > „Znova zamknúť po“.",
+        "Znovu načítanie je spôsob, akým zamknutá aplikácia pustí tvoje poznámky z pamäte. Keď je [zámok aplikácie](/sk/help/app-lock) zapnutý, zamknutie uloží tvoju poslednú úpravu a potom spustí aplikáciu znova za zamknutou obrazovkou, takže zamknutá aplikácia už nedrží tvoju obnovovaciu frázu, jej kľúče ani poznámky, ktoré boli otvorené. Stane sa to, keď vyberieš **Zamknúť aplikáciu**, a tiež keď sa aplikácia zamkne sama po čase, ktorý nastavíš v Nastavenia > Zabezpečenie > Zámok > „Znova zamknúť po“.",
         "Odomkni ako zvyčajne cez PIN, prístupový kód alebo [biometrické odomknutie](/sk/help/biometric-unlock) a otvorená poznámka sa vráti. Nič z tvojho písania sa nestratí. [Pripomienky](/sk/help/reminders) zvonia aj počas zamknutej aplikácie, ako „Pripomienka“ a čas."
+      ]
+    },
+    "duress-pin": {
+      "q": "Môžem nastaviť núdzový PIN, ktorý aplikáciu vymaže, ak ma niekto núti ju odomknúť?",
+      "a": [
+        "Áno. Núdzový PIN je druhý PIN, ktorý zadáš namiesto skutočného. Zadaný na obrazovke zámku alebo na chránenej poznámke ťa nenápadne odhlási a odstráni dáta PrivacyNotes z tohto zariadenia. Tvoje synchronizované poznámky ostanú na serveri a vrátia sa, keď sa neskôr prihlásiš obnovovacou frázou alebo svojimi prihlasovacími údajmi. Je to zadarmo a pri prístupovom kóde je to núdzový prístupový kód.",
+        "Najprv nastav PIN alebo prístupový kód, potom otvor Nastavenia > Zabezpečenie > PIN a vyber „Nastaviť núdzový PIN“. Patrí zariadeniu, kde ho nastavíš, a vyžaduje zapnutú synchronizáciu, aby sa poznámky mohli vrátiť, a „Dôverovať tomuto zariadeniu“ pri prihlásení. Zapni „Zamknúť aplikáciu“ v Nastavenia > Zabezpečenie > Zámok, aby sa [obrazovka zámku](/sk/help/app-lock) pýtala pri každom otvorení, a vypni biometrické odomknutie, pretože odtlačok prsta alebo tvár otvoria aplikáciu bez núdzového PIN."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "Stratilo sa mi zariadenie. Ako ochránim svoje poznámky?",
       "a": [
         "Na ktoromkoľvek prihlásenom zariadení otvor Nastavenia > Účet > „Registrované zariadenia“ a [stratené zariadenie odober](/sk/help/remove-device). Keď sa toto zariadenie nabudúce pripojí k internetu, odhlási sa a jeho lokálne dáta sa vymažú, zhruba do minúty po ďalšom použití. Na 72 hodín zostane uvedené v časti „Nedávno odobraté“, aby bolo možné potvrdiť, že je preč.",
-        "Na všetkom prenosnom nastav zámok aplikácie (PIN alebo biometriu) a nechaj zapnutý aj zámok obrazovky operačného systému. Zariadenie sa vymaže až pri ďalšom pripojení, takže tieto lokálne zámky sú dovtedy jediné, čo stojí medzi strateným telefónom a tvojimi poznámkami. Fráza je skutočný kľúč: ktokoľvek, kto ju drží, sa môže prihlásiť znova, takže ak máš podozrenie, že unikla samotná fráza, riaď sa radšej [návodom pri úniku frázy](/sk/help/phrase-compromised)."
+        "Na všetkom prenosnom nastav [zámok aplikácie](/sk/help/app-lock) (PIN alebo biometriu) a nechaj zapnutý aj zámok obrazovky operačného systému. Zariadenie sa vymaže až pri ďalšom pripojení, takže tieto lokálne zámky sú dovtedy jediné, čo stojí medzi strateným telefónom a tvojimi poznámkami. Fráza je skutočný kľúč: ktokoľvek, kto ju drží, sa môže prihlásiť znova, takže ak máš podozrenie, že unikla samotná fráza, riaď sa radšej [návodom pri úniku frázy](/sk/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -759,9 +881,9 @@
     "backup-strategy": {
       "q": "Aký je najlepší spôsob zálohovania mojich poznámok?",
       "a": [
-        "Zapni automatické zálohy v Nastavenia > Zálohovanie > Automatické. Vyber priečinok a interval, a PrivacyNotes tam sám zapíše čerstvý súbor „Všetko, šifrované (.pnbackupz)“: poznámky, denníky, položky trezora, úlohy, obrázky, zvuk aj súbory. Je to zadarmo a [takto to funguje](/sk/help/automatic-backups).",
+        "Zapni automatické zálohy v Nastavenia > Zálohovanie > Automatické. Vyber priečinok a interval a PrivacyNotes tam sám zapíše čerstvý súbor „Všetko, šifrované (.pnbackupz)“: poznámky, denníky, položky trezora, úlohy, obrázky, zvuk aj súbory. Je to zadarmo a [takto to funguje](/sk/help/automatic-backups).",
         "Vyber priečinok, ktorý synchronizuje tvoj cloudový disk alebo NAS, a kópia opustí aj tvoje zariadenie. Súbor je šifrovaný kľúčom z tvojej frázy, takže [je v priečinku v cloude v bezpečí](/sk/help/backup-cloud-folder). Ak chceš vytvoriť jednu kópiu ručne, použi Nastavenia > Zálohovanie > Ručné > „Všetko, šifrované (.pnbackupz)“.",
-        "Uchovaj si aj jeden súbor „Všetko, nešifrované (.zip)“ pre prípad, že bude treba [prejsť na novú frázu](/sk/help/phrase-compromised): obnoví sa do ktoréhokoľvek trezora, preto ho ulož na miesto, ktorému dôveruješ. [Synchronizácia nie je záloha](/sk/help/sync-not-backup), pretože odstránenie skopíruje do každého zariadenia."
+        "Záloha vytvorená pred [zmenou frázy](/sk/help/phrase-compromised) sa po zmene stále obnoví, bez ďalšieho kroku. [Synchronizácia nie je záloha](/sk/help/sync-not-backup), pretože odstránenie skopíruje do každého zariadenia."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Môže niekto otvoriť môj súbor zálohy bez mojej obnovovacej frázy?",
       "a": [
-        "Nie, ak je šifrovaný. Súbor „Všetko, šifrované (.pnbackupz)“ alebo „Iba text, šifrované (.pnbackup)“ je šifrovaný kľúčom z tvojej frázy, takže sa [otvorí iba v tvojom účte](/sk/help/backup-lost-phrase). Kto súbor nájde, uvidí jeho názov, veľkosť a dátum, a vnútri nič.",
+        "Nie, ak je šifrovaný. Súbor „Všetko, šifrované (.pnbackupz)“ alebo „Iba text, šifrované (.pnbackup)“ je šifrovaný kľúčom z tvojej frázy, takže sa [otvorí iba s tvojou obnovovacou frázou](/sk/help/backup-lost-phrase). Kto súbor nájde, uvidí jeho názov, veľkosť a dátum, a vnútri nič.",
         "Výnimkou je „Všetko, nešifrované (.zip)“ z Nastavenia > Zálohovanie > Ručné: otvorí sa na akomkoľvek počítači, bez frázy. Automatické zálohy tento typ nikdy nevytvárajú ([prečo nie](/sk/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "Ako obnovím automatickú zálohu na novom zariadení?",
       "a": [
-        "Prihlás sa na novom zariadení rovnakou obnovovacou frázou alebo rovnakým prihlásením cez Google, Apple či GitHub a počkaj, kým pätička neukáže „Synchronizované“. Väčšina tvojich poznámok je v tej chvíli už späť, vďaka synchronizácii.",
-        "Potom otvor Nastavenia > Zálohovanie > Obnova, zvoľ „Šifrovaná záloha (.pnbackup, .pnbackupz)“ a vyber najnovší súbor [zo svojho priečinka so zálohami](/sk/help/automatic-backups). Obnova pridá, čo účtu chýba, a ponechá to, čo tam už je ([ako funguje obnova](/sk/help/restore-backup)). Šifrovaná záloha sa otvorí iba v účte, ktorý ju vytvoril."
+        "Prihlás sa na novom zariadení rovnakou obnovovacou frázou alebo rovnakým prihlásením cez Google, Apple či GitHub a počkaj, kým [pätička neukáže „Synchronizované“](/sk/help/sync-status). Väčšina tvojich poznámok je v tej chvíli už späť, vďaka synchronizácii.",
+        "Potom otvor Nastavenia > Zálohovanie > Obnova, zvoľ „Šifrovaná záloha (.pnbackup, .pnbackupz)“ a vyber najnovší súbor [zo svojho priečinka so zálohami](/sk/help/automatic-backups). Obnova pridá, čo účtu chýba, a ponechá to, čo tam už je ([ako funguje obnova](/sk/help/restore-backup)). Záloha z iného účtu sa najprv spýta na obnovovaciu frázu tohto účtu."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Stratil som obnovovaciu frázu. Môžu mi zálohy ešte pomôcť?",
       "a": [
         "Nie, ak sa už nikto nevie prihlásiť do tvojho účtu. Šifrovaná záloha sa otvorí iba kľúčom z tvojej frázy, takže pri vlastnej správe a bez frázy ju nikto neotvorí, ani my. Ak sa tvoj kľúč pri registrácii cez Google, Apple alebo GitHub uložil u nás, prihlás sa týmto prihlásením a tvoje zálohy sa otvoria ako predtým ([stratená fráza](/sk/help/lost-phrase)).",
-        "Ručne vytvorený súbor „Všetko, nešifrované (.zip)“ je jediný súbor, ktorý sa obnoví do nového účtu, pretože nepotrebuje frázu. Najlepšie riešenie stojí desať sekúnd: uchovaj si dnes obnovovaciu frázu na papieri alebo v samostatnom správcovi hesiel."
+        "Ručne vytvorený súbor „Všetko, nešifrované (.zip)“ je jediný súbor, ktorý sa obnoví bez tvojej frázy. Najlepšie riešenie stojí desať sekúnd: uchovaj si dnes obnovovaciu frázu na papieri alebo v samostatnom správcovi hesiel."
       ]
     },
     "restore-backup": {
       "q": "Ako obnovím zálohu?",
       "a": [
         "Otvor Nastavenia > Zálohovanie > Obnova a vyber formát, ktorý máš. „Úplná záloha (.zip)“ berie [kompletný export](/sk/help/export): poznámky, denníky, položky trezora, úlohy, obrázky, zvuk a súbory. „Šifrovaná záloha (.pnbackup, .pnbackupz)“ berie oba šifrované exporty. Tvoj súbor sa číta a dešifruje na tvojom zariadení a obnova je zadarmo v každom tarife.",
-        "Obnova priraďuje poznámky podľa id. Poznámka, ktorú už máš, sa aktualizuje, iba ak je kópia v zálohe novšia, poznámka v koši sa z neho vráti, chýbajúca poznámka sa pridá raz a opätovná obnova toho istého súboru nič nezmení, ibaže medzitým upravíš obnovenú poznámku - vtedy sa vedľa tvojej úpravy vráti staršia kópia. Súbor bez našich id, z inej aplikácie alebo zo zálohy vytvorenej staršou verziou tejto aplikácie, pridá svoje poznámky vždy ako nové. Oba šifrované formáty sa otvoria iba v účte, ktorý ich vytvoril, pretože sú zašifrované kľúčom z frázy tohto účtu, kým .zip sa obnoví do ktoréhokoľvek trezora ([akú zálohu vytvoriť](/sk/help/backup-strategy))."
+        "Obnova priraďuje poznámky podľa id. Poznámka, ktorú už máš, sa aktualizuje, iba ak je kópia v zálohe novšia, poznámka v koši sa z neho vráti, chýbajúca poznámka sa pridá raz a opätovná obnova toho istého súboru nič nezmení, ibaže medzitým upravíš obnovenú poznámku - vtedy sa vedľa tvojej úpravy vráti staršia kópia. Súbor bez našich id, z inej aplikácie alebo zo zálohy vytvorenej staršou verziou tejto aplikácie, pridá svoje poznámky vždy ako nové. Šifrovaná záloha z iného účtu sa najprv spýta na obnovovaciu frázu tohto účtu, kým .zip sa obnoví do ktoréhokoľvek trezora bez frázy ([akú zálohu vytvoriť](/sk/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,15 +1030,15 @@
     "upload-failed": {
       "q": "Prečo sa nahrávanie môjho súboru nepodarilo?",
       "a": [
-        "Chyba ti povie, o ktorý strop ide. Na súbor: 5 MB v bezplatnom tarife, 50 MB v Pro, [100 MB s akýmkoľvek rozšírením úložiska](/sk/help/storage-addons). Celkovo: všetko, čo synchronizuješ, sa musí zmestiť do úložiska tvojho účtu (50 MB v bezplatnom tarife, 1 GB v Pro, viac s rozšíreniami), takže plná kvóta spôsobí zlyhanie nahrávania aj pri malom súbore. Akceptujeme akýkoľvek typ súboru.",
+        "Chyba ti povie, o ktorý strop ide. Na súbor: 5 MB v bezplatnom tarife a v Pro až 5 GB v aplikáciách pre počítač a telefón alebo 2 GB v prehliadači (100 MB pri vlastnom úložisku WebDAV). Celkovo: všetko, čo synchronizuješ, sa musí zmestiť do úložiska tvojho účtu (50 MB v bezplatnom tarife, 1 GB v Pro, [viac s rozšíreniami](/sk/help/storage-addons)), takže plná kvóta spôsobí zlyhanie nahrávania aj pri malom súbore. Akceptujeme akýkoľvek typ súboru.",
         "Skontroluj ukazovateľ úložiska v zobrazení Súbory alebo v Nastavenia > Úložisko a potom vyber najlacnejšie riešenie: [uvoľni miesto](/sk/help/storage-usage), prejdi na Pro alebo súbor zmenši (fotky z telefónu bývajú originály s niekoľkými MB; [komprimovaný obrázok JPEG](/sk/help/image-quality) má zlomok pôvodnej veľkosti). Nahrávanie, ktoré zlyhá pre chýbajúce pripojenie, sa nestratí: súbor zostane v tomto zariadení a nahrá sa sám, hneď ako budeš znova online, a v časti Nastavenia > ID & Sync sa dovtedy počíta ako čakajúci."
       ]
     },
     "trash-auto-delete": {
       "q": "Prečo zmizli poznámky z môjho koša?",
       "a": [
-        "[Kôš nie je archív](/sk/help/archive): predvolene sa všetko v ňom natrvalo odstráni po 30 dňoch. Prepínač je priamo v zobrazení Kôš s názvom „Automatické odstránenie po 30 dňoch“ - vypni ho tam, ak chceš kôš ponechať navždy, a nastavenie sa synchronizuje do všetkých tvojich zariadení. Čistenie beží na tvojom zariadení pri otvorení aplikácie, pretože server nevidí, ktoré šifrované poznámky sú v koši.",
-        "Natrvalo odstránené znamená preč: žiadne zariadenie ani nikto z našej strany to nevráti, [iba záloha vytvorená skôr](/sk/help/backup-strategy). Ak používaš kôš ako odkladisko „možno niekedy“, vypni automatické odstraňovanie alebo poznámky obnov pred 30. dňom. Dovtedy sa poznámky v koši stále počítajú do [tvojho úložiska](/sk/help/storage-usage) - „Vyprázdniť“ v tom istom zobrazení toto miesto uvoľní okamžite."
+        "[Kôš nie je archív](/sk/help/archive): predvolene sa všetko v ňom natrvalo odstráni po 30 dňoch. Prepínač je priamo v zobrazení Koša s názvom „Automatické odstránenie po 30 dňoch“ - vypni ho tam, ak chceš kôš ponechať navždy, a nastavenie sa synchronizuje do všetkých tvojich zariadení. Čistenie beží na tvojom zariadení pri otvorení aplikácie, pretože server nevidí, ktoré šifrované poznámky sú v koši.",
+        "Natrvalo odstránené znamená preč: žiadne zariadenie ani nikto z našej strany to nevráti, [iba záloha vytvorená skôr](/sk/help/backup-strategy). Ak používaš kôš ako odkladisko „možno niekedy“, vypni automatické odstraňovanie alebo [obnov poznámky](/sk/help/restore-from-trash) pred 30. dňom. Dovtedy sa poznámky v koši stále počítajú do [tvojho úložiska](/sk/help/storage-usage) - „Vyprázdniť“ v tom istom zobrazení toto miesto uvoľní okamžite."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Ako PrivacyNotes úplne opustím?",
       "a": [
-        "[Najprv export](/sk/help/export), potom odstránenie - oboje cez samoobsluhu. Všetky cesty von pokrývajú dve stránky. Nastavenia > Zálohovanie > Ručné obsahuje „Všetko, nešifrované (.zip)“ pre kompletnú kópiu. Nastavenia > Prenos > Export obsahuje „Iba poznámky (.zip)“ v Markdowne a archív HTML pre tvoju ďalšiu aplikáciu na poznámky a „Položky trezora (.json)“ vo formáte kompatibilnom s Bitwardenom pre tvojho ďalšieho správcu hesiel. Exporty sa vytvárajú na tvojom zariadení.",
+        "[Najprv export](/sk/help/export), potom odstránenie - oboje cez samoobsluhu. Všetky cesty von pokrývajú dve stránky. Nastavenia > Zálohovanie > Ručné obsahuje „Všetko, nešifrované (.zip)“ pre kompletnú kópiu. Nastavenia > Prenos > Export obsahuje „Iba poznámky (.zip)“ v Markdowne a archív HTML pre tvoju ďalšiu aplikáciu na poznámky a „Položky trezora (.json)“ vo formáte Bitwarden alebo Credential Exchange pre tvojho ďalšieho správcu hesiel. Exporty sa vytvárajú na tvojom zariadení.",
         "Potom Nastavenia > Účet > „Odstrániť účet a dáta…“: napíš DELETE a tvoje synchronizované poznámky, súbory, zariadenia, nastavenia aj samotný účet sa natrvalo odstránia. Zostanú záznamy o predplatnom úložiska a minimálny bezpečnostný identifikátor, zálohy vytvorené pred odstránením vypršia po siedmich dňoch a šifrované kópie súborov najneskôr po 30 dňoch ([podrobnosti](/sk/help/delete-account)). [Aktívne rozšírenie úložiska treba najprv zrušiť](/sk/help/manage-storage-addon) v časti Nastavenia > Úložisko. Žiadne manipulatívne triky a žiadne e-maily, ktoré ťa majú vrátiť späť - tvoje dáta sú tvoje, aj na ceste von."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, priame APK alebo Google Play: čo si stiahnuť do Androidu?",
+      "q": "Google Play, Zapstore, Obtainium alebo APK: ktoré stiahnutie pre Android?",
       "a": [
-        "Vyber si Google Play, ak chceš bežnú cestu: nainštaluje a aktualizuje aplikáciu ako každú inú a nákupy v aplikácii účtuje Google. Vyber si [Obtainium](/sk/help/obtainium), ak chceš, aby sa aplikácia udržiavala aktuálna sama bez účtu Google, a [priame APK](/sk/help/android-updates), ak kvôli tomu nechceš mať druhú aplikáciu. Obtainium a APK ti dajú ten istý súbor podpísaný tým istým kľúčom, takže medzi týmito dvoma môžeš kedykoľvek prejsť: Obtainium prevezme APK nainštalované ručne a APK z webu sa nainštaluje aj cez verziu, ktorú nainštaloval Obtainium. Verzia z Google Play je podpísaná iným kľúčom, takže prechod medzi Google Play a ktoroukoľvek z ostatných dvoch ciest vyžaduje najprv odinštalovanie.",
+        "Odporúčame [Zapstore](https://zapstore.dev/apps/app.privacynotes): udržiava aplikáciu aktuálnu bez účtu Google a pred každou inštaláciou skontroluje náš podpis. Vyber si Google Play, ak chceš bežnú cestu, kde nákupy v aplikácii účtuje Google. [Obtainium](/sk/help/obtainium) tiež udržiava aplikáciu aktuálnu bez Googlu a [priame APK](/sk/help/android-updates) ti sedí, ak kvôli tomu nechceš mať druhú aplikáciu. Zapstore, Obtainium aj APK ti dajú ten istý súbor podpísaný tým istým kľúčom, takže medzi týmito tromi môžeš kedykoľvek prejsť. Verzia z Google Play je podpísaná iným kľúčom, takže prechod medzi Google Play a ktoroukoľvek z ostatných troch ciest vyžaduje najprv odinštalovanie.",
         "Svoj názor môžeš neskôr zmeniť bez problémov. Pred každým prechodom, ktorý vyžaduje najprv odinštalovať, over, že aplikácia ukazuje „Synchronizované“, a priprav si obnovovaciu frázu alebo [prihlasovací QR kód z iného zariadenia](/sk/help/add-second-device), pretože odinštalovanie vymaže lokálnu kópiu."
       ]
     },
@@ -1023,8 +1145,8 @@
     "spaces": {
       "q": "Ako fungujú priestory?",
       "a": [
-        "Priestory [delia tvoju knižnicu na samostatné pohľady](/sk/help/organize). Osobné a Práca sú vždy pripravené, môžeš pridať až štyri ďalšie vlastné priestory (spolu najviac šesť) a každému dať vlastný názov a ikonu v **Nastavenia > Zoznamy > Priestory** alebo cez **+ Nový priestor** v ponuke priestorov v bočnom paneli. Voľba **Všetky priestory** ukáže každú položku, kým voľba jedného priestoru obmedzí zoznamy, kalendár, značky a graf na tento priestor. Každé zariadenie si pamätá vlastný aktívny priestor a voliteľný farebný motív pre jednotlivé priestory a otvorenie odkazu na položku v inom priestore naň prepne. Priestory sú iba filter zobrazenia: každá položka sa stále synchronizuje na všetky zariadenia a ide do každej zálohy.",
-        "Priečinok najvyššej úrovne patrí s celým obsahom do jedného priestoru a ponuka ľubovoľného priečinka alebo položky ho dokáže presunúť do iného aktívneho priestoru. Položka bez priečinka patrí do priestoru Osobné (prvý predvolený priestor) a všetko, čo vytvoríš, keď je vybraté **Všetky priestory**, skončí tiež v priestore Osobné. Ľubovoľný ďalší priestor môžeš v Nastaveniach skryť bez odstránenia jeho priečinkov či položiek (zobrazia sa v priestore Osobné, kým ho znova nezapneš), alebo vypnúť **Priestory** v Nastavenia > Zoznamy > Priestory a zobraziť všetko opäť spolu. Priestory vyžadujú Pro."
+        "Priestory [delia tvoju knižnicu na samostatné pohľady](/sk/help/organize). Osobné a Práca sú vždy pripravené, môžeš pridať až štyri ďalšie vlastné priestory (spolu najviac šesť) a každému dať vlastný názov a ikonu v **Nastavenia > Zoznamy > Priestory** alebo cez **+ Nový priestor** v ponuke priestorov v bočnom paneli. Voľba **Všetky priestory** ukáže každú položku, kým voľba jedného priestoru obmedzí zoznamy, kalendár, značky a [graf](/sk/help/graph-view) na tento priestor. Každé zariadenie si pamätá vlastný aktívny priestor a voliteľný farebný motív pre jednotlivé priestory a otvorenie odkazu na položku v inom priestore naň prepne. Priestory sú iba filter zobrazenia: každá položka sa stále synchronizuje na všetky zariadenia a ide do každej zálohy.",
+        "Priečinok najvyššej úrovne patrí s celým obsahom do jedného priestoru a ponuka ľubovoľného priečinka alebo položky ho dokáže presunúť do iného aktívneho priestoru. Položka bez priečinka patrí do priestoru Osobné (prvý predvolený priestor) a všetko, čo vytvoríš vo **Všetky priestory**, skončí tiež v priestore Osobné. Ľubovoľný ďalší priestor môžeš v Nastaveniach skryť bez odstránenia jeho priečinkov či položiek (zobrazia sa v priestore Osobné, kým ho znova nezapneš), alebo vypnúť **Priestory** v Nastavenia > Zoznamy > Priestory a zobraziť všetko opäť spolu. Priestory vyžadujú Pro."
       ]
     },
     "hide-sections": {
@@ -1034,18 +1156,60 @@
         "Nastavenia > Zoznamy > Bočný panel a Všetko obsahujú rovnakú voľbu ako tabuľku, plus ešte jednu. Stĺpec **Bočný panel** určuje sekcie, ktoré bočný panel zobrazuje, a stĺpec **Všetko** určuje, aké druhy položiek obsahuje zoznam Všetko, takže záznamy v denníku môžu zo Všetkého zmiznúť, zatiaľ čo Denníky zostanú v bočnom paneli. Obe voľby sa prenášajú s tvojím účtom na ďalšie zariadenia a obe sú zadarmo. Ak chceš Denníky ponechať, ale zbaviť sa karty „Ako sa dnes máš?“, skry ju v [možnostiach záznamu nálady](/sk/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Ako si nastavím stránku Domov a jej widgety?",
+      "a": [
+        "Klikni na **Domov** v bočnom paneli a potom na **Pridať widget** a vyber karty z galérie, napríklad Otvorené úlohy, Najbližšie, Nedávno upravené, Rýchly záznam, Poznámka alebo V tento deň. **Rozloženia** vymenia celú stránku za hotovú sadu (Na každý deň, Denník, Plánovanie, Písanie alebo Pohoda) a jej posledný riadok ju obnoví. Každá zmena sa uloží hneď, Domov pojme až 40 widgetov a tvoje rozloženie sa cez účet prenáša do tvojich ďalších zariadení.",
+        "Kartu presunieš ťahaním za úchyt na jej hornom okraji a myšou jej veľkosť zmeníš ťahaním za spodný roh. Kliknutie na úchyt otvorí jej ponuku s veľkosťami, presunmi a **Odobrať**, čo ponúkne Vrátiť späť. Ak chceš poznámku, značku alebo priečinok dať na Domov tam, kde sa nachádza, vyber v jeho ponuke **Zobraziť na Domove**. Domov a väčšina widgetov je zadarmo a galéria označí widgety, ktoré potrebujú Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "Ako vyhľadám slovo alebo frázu vo všetkých poznámkach?",
+      "a": [
+        "Píš do vyhľadávacieho poľa navrchu zoznamu alebo tam skoč klávesom /. Každé slovo, ktoré napíšeš, sa musí objaviť v názve, texte, značkách alebo mieste položky, v ľubovoľnom poradí, a na veľkých písmenách ani diakritike nezáleží. Slovo nájde aj dlhšie slová, ktoré ním začínajú, takže „kvet“ nájde „kvetináč“. Slová v úvodzovkách, napríklad „zvýšenie nájomného“, nájdu presne túto frázu. Vo Všetkom hľadanie pokrýva každý druh položky a v sekcii, priečinku či značke iba ich zoznam.",
+        "Najlepšie zhody sú prvé a poznámka, ktorú otvoríš, ukáže tvoje slová v paneli hľadania. Napísanie dátumu, napríklad 2026-10-14, vypíše aj položky s týmto dátumom. Kým je [poznámka chránená PIN-om](/sk/help/locked-vs-protected) zamknutá, hľadanie ju nájde iba podľa názvu a značiek. [Hľadanie beží na tvojom zariadení](/sk/help/search-local), aj offline, a je zadarmo. Na hľadanie vnútri jednej otvorenej poznámky použi [hľadanie v poznámke](/sk/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Ako zoradím alebo zoskupím zoznam poznámok?",
+      "a": [
+        "Klikni na **Možnosti zoradenia a zobrazenia**, tlačidlo vedľa vyhľadávacieho poľa navrchu zoznamu. Pod **Zoradiť podľa** vyber Dátum vytvorenia, Dátum úpravy, Názov alebo Veľkosť a tlačidlo VZOST. alebo ZOST. vedľa nich otočí poradie. **Zoskupiť podľa** rozdelí zoznam pod nadpisy podľa Dátumu, Prvého písmena alebo Priečinka a niektoré zoznamy pridávajú Typ alebo Webovú stránku. Pripnuté položky zostávajú vždy navrchu, nech je zoradenie akékoľvek.",
+        "Kliknutím na nadpis skupiny ju zbalíš, alebo na nadpis klikni pravým tlačidlom pre **Zbaliť všetky skupiny**. **Riadok zobrazuje** v tom istom paneli vyberá, čo každý riadok nesie, napríklad náhľad, dátum alebo obálku. V priečinku alebo značke dá **Ponechať pre priečinok** alebo **Ponechať pre značku** tomu jednému zoznamu vlastné zoradenie, zobrazenie a rozloženie. Tvoje zoradenie a skupiny sa cez účet prenášajú do tvojich ďalších zariadení a všetko je zadarmo."
+      ]
+    },
+    "tabs": {
+      "q": "Môžem otvoriť viac poznámok na kartách?",
+      "a": [
+        "Áno. Klikni na položku v zozname pravým tlačidlom a vyber **Otvoriť na karte**, alebo na ňu klikni s Option na Macu, s Alt vo Windowse, alebo stredným tlačidlom. Funguje aj pretiahnutie položiek na pás kariet nad otvorenou poznámkou. Karta, na ktorej si, predvolene sleduje to, čo otvoríš ďalej, ako karta prehliadača, a **Pripnúť kartu** v ponuke karty po kliknutí pravým tlačidlom jej položku zachová. Tá istá ponuka má **Zavrieť kartu**, **Zavrieť ostatné karty** a **Zavrieť všetky karty** a pripnuté karty sa cez účet prenášajú do tvojich ďalších zariadení.",
+        "Ak chceš karty iba zámerne, vypni Nastavenia > Zoznamy > Všeobecné > „Otvorenie položky nahradí aktuálnu kartu“. Zavrie sa tým karty, ktoré nie sú pripnuté, a odvtedy novú vytvorí iba **Otvoriť na karte**. V telefóne ukazuje počítadlo kariet v dolnej lište tvoje karty ako kartičky, s **Nájsť poznámku** a **Nová karta** na pridanie ďalších. Karty sú zadarmo."
+      ]
+    },
     "note-links": {
       "q": "Ako prepojím jednu poznámku s druhou?",
       "a": [
         "Napíš [[ kdekoľvek v poznámke a začni písať názov. Vyber poznámku zo zoznamu a vznikne odkaz na poznámku, na ktorý sa dá kliknúť. Ak nič nesedí, zvoľ „Vytvoriť“ a nová poznámka sa v jednom kroku vytvorí aj prepojí. Tlačidlo „Odkaz na inú poznámku“ na paneli nástrojov robí to isté. Ak chceš poznámku otvoriť pri jednej z jej častí, napíš za názov # a vyber nadpis. Ikona odkazu pri nadpise v osnove takýto odkaz skopíruje za teba.",
-        "Odkazy na poznámky žijú vo vnútri poznámky, takže sa exportujú spolu s ňou a prežijú import: [vault v Obsidiane si svoje odkazy ponechá](/sk/help/import/obsidian) a [odkazy na poznámky z Evernotu sa cestou prevedú](/sk/help/import/evernote). Ak chceš nájsť, čo na poznámku smeruje, vyhľadaj jej názov: každá poznámka, ktorá na ňu odkazuje, tie slová obsahuje."
+        "Odkazy na poznámky žijú vo vnútri poznámky, takže sa exportujú spolu s ňou a prežijú import: [vault v Obsidiane si svoje odkazy ponechá](/sk/help/import/obsidian) a [odkazy na poznámky z Evernotu sa cestou prevedú](/sk/help/import/evernote). Ak chceš vidieť, čo na poznámku smeruje, otvor **Prepojenia** v jej rohu, alebo stlač Cmd+Shift+X na Macu či Ctrl+Shift+X vo Windowse a Linuxe: **Odkazujú sem** [vypíše každú poznámku, ktorá na ňu odkazuje](/sk/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Ako zistím, ktoré poznámky odkazujú na túto (spätné odkazy)?",
+      "a": [
+        "Klikni na **Prepojenia** v rohu otvorenej poznámky, alebo stlač Cmd+Shift+X na Macu či Ctrl+Shift+X vo Windowse a Linuxe; zobrazí sa, keď má poznámka odkaz alebo návrh. **Odkazujú sem** vypíše každú poznámku, ktorá odkazuje na túto, a **Odkazuje na** vypíše poznámky, na ktoré odkazuje ona, vrátane tých, ktoré ešte nie sú vytvorené. Malý graf navrchu ukazuje tých istých susedov na jeden alebo dva kroky a **Celý graf** otvorí [celú mapu](/sk/help/graph-view). Prepojenia sú zadarmo.",
+        "**Navrhované prepojenia** pridávajú poznámky na rovnakú tému, ktoré ešte žiadny odkaz nespája, a povedia prečo. Klikni v poznámke na miesto, kam odkaz patrí, a potom pri návrhu vyber **Vložiť odkaz na miesto kurzora** alebo **Vložiť odkaz ako poznámku pod čiarou**; **Nesúvisí** prestane ponúkať danú dvojicu. Ak chceš vypísať iba odkazy, vypni **Navrhované prepojenia** v Nastavenia > Editor > Správanie. Plugin [Inteligentné prepojenia](/sk/help/no-ai), súčasť Pro, nájde aj poznámky s rovnakým významom."
+      ]
+    },
+    "graph-view": {
+      "q": "Existuje grafové zobrazenie toho, ako sa moje poznámky prepájajú?",
+      "a": [
+        "Áno, a je zadarmo. Klikni na **Graf** v pätičke, alebo stlač Cmd+Option+G na Macu či Alt+Shift+G vo Windowse a Linuxe. Tvoje položky sa zobrazia ako bodky a tvoje [odkazy na poznámky](/sk/help/note-links) ako čiary medzi nimi: posúvaním priblížiš, dvojitým kliknutím na bodku ju otvoríš a podržaním Option alebo Alt pri ťahaní z jednej bodky na druhú ich prepojíš. **Zbaliť priečinky** zmení každý priečinok na jednu bodku a **Navrhované** pridá pravdepodobné odkazy, ktoré ešte nie sú vytvorené.",
+        "**Ovládanie** zafarbí bodky podľa Vzhľadu, Typu alebo Hlavných uzlov a vyberie, čo zahrnúť, **Zobrazenia** uložia filter a zameranie, ku ktorým sa vrátiš jedným ťuknutím, a **Prehrať znova** prehrá rast tvojho grafu v čase. Karta **Preskúmať** vypisuje navrhované mosty, chýbajúce odkazy na poznámky, nepripojené položky a tvoje hlavné uzly. Graf a Preskúmať sú zadarmo a karta **Miesta** vedľa nich, mapa tvojich položiek s polohou, potrebuje Pro. Každá otvorená poznámka ukazuje aj vlastný malý graf v [Prepojeniach](/sk/help/connections)."
       ]
     },
     "appearance": {
       "q": "Môžem zmeniť, ako aplikácia vyzerá?",
       "a": [
-        "Áno. V časti Nastavenia > Vzhľad nastavíš vzhľad aplikácie: **Režim** prepína medzi režimami Svetlý, Tmavý a Auto, pričom Auto sa riadi systémom, a vyberieš si jeden farebný motív pre svetlý režim a jeden pre tmavý. V časti Nastavenia > Editor nastavíš, ako píšeš: **Veľkosť textu** má päť stupňov a mení iba tvoju písaciu plochu, takže rozhranie okolo nej zostáva, aké je, **Písmo poznámok** ponúka Sans, Serif alebo Mono, [prípadne písmo nainštalované v tvojom počítači](/sk/help/note-font), **Vnorené číslovanie** určuje, či číslovaný zoznam vnútri číslovaného zoznamu počíta 1, 1, 1 alebo 1.1.1, a **Editor** rozhoduje, či sa poznámky otvárajú v režime Formátovaný alebo ako čistý Markdown. V časti Nastavenia > Zoznamy si vyberieš zobrazenie položiek Zoznam alebo Mriežka. V aplikáciách pre počítač [mení mierku celého okna](/sk/help/window-zoom) **Veľkosť aplikácie** v časti Nastavenia > Vzhľad. Tlačidlo **Vzhľad** v pätičke obsahuje nastavenia, ktoré meníš najčastejšie, a k tomu tri obľúbené motívy pre každý režim.",
-        "Farebné motívy vyžadujú Pro: predvolený motív je zadarmo a Pro odomkne zvyšok, vo svetlom aj v tmavom režime, a k tomu [vlastné motívy](/sk/help/custom-themes). [Režim Zen, ktorý skryje všetko okrem tvojho textu](/sk/help/zen-mode) (Cmd+Shift+F), je tiež súčasťou Pro. Presunúť [lištu](/sk/help/format-bar) nahor alebo nadol môžeš zadarmo, usporiadanie jej tlačidiel je v Pro. Režim, farebné motívy, ktoré si vyberieš, a tvoje tri obľúbené, veľkosť textu, písmo poznámok, Zoznam alebo Mriežka a veľkosť aplikácie zostávajú na zariadení, kde ich nastavíš. Režim editora, riadkovanie, vnorené číslovanie, farby poznámok a nastavenia zoznamov idú s tvojím účtom na ďalšie zariadenia."
+        "Áno. Nastavenia > Vzhľad obsahuje vzhľad: **Režim** prepína medzi Svetlý, Tmavý a Auto, ktoré sa riadi systémom, a vyberieš si jeden farebný motív pre svetlý režim a jeden pre tmavý. Nastavenia > Editor obsahuje, ako píšeš: **Veľkosť textu** má päť stupňov a mení mierku iba tvojho písania, **Písmo poznámok** vyberie Sans, Serif alebo Mono, [alebo písmo nainštalované v tvojom počítači](/sk/help/note-font), **Vnorené číslovanie** určuje, či číslovaný zoznam vnútri číslovaného zoznamu počíta 1, 1, 1 alebo 1.1.1, a **Editor** rozhoduje, či sa poznámky otvárajú Formátované alebo ako čistý Markdown. Nastavenia > Zoznamy rozloží položky ako Zoznam alebo Mriežku. V aplikáciách pre počítač a telefón [mení mierku celej aplikácie](/sk/help/window-zoom) **Veľkosť aplikácie** v Nastavenia > Vzhľad. Tlačidlo **Vzhľad** v pätičke obsahuje nastavenia, ktoré meníš najčastejšie, a k tomu tri obľúbené motívy pre každý režim.",
+        "Predvolený, Christmas Light, Christmas Dark a New Year's Eve sú zadarmo a Pro odomkne každý ďalší farebný motív, vo svetlom aj v tmavom režime, a k tomu [vlastné motívy](/sk/help/custom-themes). [Režim Zen, ktorý skryje všetko okrem tvojho textu](/sk/help/zen-mode) (Cmd+Shift+F), je tiež Pro. Presunutie [lišty](/sk/help/format-bar) nahor alebo nadol je zadarmo a usporiadanie jej tlačidiel je Pro. Režim, farebné motívy, ktoré si vyberieš, a tvoje tri obľúbené, veľkosť textu, písmo poznámok, Zoznam alebo Mriežka a veľkosť aplikácie zostávajú na zariadení, kde ich nastavíš. Režim editora, riadkovanie, vnorené číslovanie, farby poznámok a nastavenia zoznamov sa cez účet prenášajú do tvojich ďalších zariadení."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Áno. Otvor Nastavenia > ID & Sync a stlač „Pozastaviť synchronizáciu“. Toto zariadenie prestane posielať na server čokoľvek: poznámky, nastavenia aj súbory. Píšeš presne ako predtým, všetko sa hromadí lokálne a hneď ako synchronizáciu obnovíš, všetko sa odošle.",
         "Pauza patrí iba tomuto zariadeniu. Neprenáša sa na tvoje ostatné zariadenia a nikdy sa sama nezruší, pretože prepínač, ktorý drží tvoje poznámky na tomto zariadení, nesmie nič okrem teba vrátiť späť. Jedna vec beží ďalej zámerne: malý signál, vďaka ktorému sa odstránené zariadenie dozvie, že bolo odstránené. Takto sa [stratené zariadenie](/sk/help/lost-device) predsa len samo vymaže.",
-        "Nový účet takto začína, keď pri registrácii zostane „Synchronizácia medzi zariadeniami“ vypnutá, čo je predvolené pre účet vytvorený iba s frázou. Kým synchronizáciu nezapneš, tvoje poznámky existujú iba na tomto zariadení: ak ho stratíš alebo vymažeš údaje prehliadača, nevráti ich ani tvoja fráza, ani tvoje prihlasovacie údaje, preto si tu a tam exportuj zálohu."
+        "Nový účet takto začína, keď pri registrácii zostane „Synchronizácia medzi zariadeniami“ vypnutá, čo je predvolené pre účet vytvorený iba s frázou. Kým synchronizáciu nezapneš, tvoje poznámky existujú iba na tomto zariadení: ak ho stratíš alebo vymažeš údaje prehliadača, nevráti ich ani tvoja fráza, ani tvoje prihlasovacie údaje, preto si tu a tam exportuj zálohu. Ručné exporty v Nastavenia > Zálohovanie > Ručné fungujú kedykoľvek aj počas pauzy a [automatické zálohy](/sk/help/automatic-backups) bežia offline ďalej, hneď ako zariadenie dokončí jednu úvodnú synchronizáciu; [obnova zálohy](/sk/help/restore-backup) v aplikácii počká na stiahnutie synchronizácie v aktuálnej relácii, aby nemohla zduplikovať synchronizované poznámky (iba [trezor iba lokálne](/sk/help/local-only) sa trvalo obnovuje offline)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "Čo sa stane, ak vymažem údaje prehliadača alebo súbory cookie?",
       "a": [
         "Webová aplikácia drží tvoje poznámky vo vlastnom úložisku prehliadača, takže vymazanie údajov stránky PrivacyNotes vymaže lokálnu kópiu a odhlási ťa. Všetko, čo sa už synchronizovalo, je v bezpečí: prihlás sa svojou obnovovacou frázou a vráti sa to. Čo sa ešte nesynchronizovalo, je preč, pretože sme z toho nikdy nemali kópiu.",
-        "Preto urob dve veci. Skontroluj, že pätička hovorí „Synchronizované“, skôr než niečo vymažeš, a nechaj si frázu na papieri alebo v samostatnom správcovi hesiel, pretože vymazaný prehliadač sa o ňu slušne nepýta. [Aplikácií pre počítač a mobilných aplikácií](/sk/help/platforms) sa to netýka vôbec: [majú vlastné úložisko](/sk/help/data-on-disk), ktorého sa čistenie prehliadača nikdy nedotkne."
+        "Preto urob dve veci. Skontroluj, že [pätička hovorí „Synchronizované“](/sk/help/sync-status), skôr než niečo vymažeš, a nechaj si frázu na papieri alebo v samostatnom správcovi hesiel, pretože vymazaný prehliadač sa o ňu slušne nepýta. [Aplikácií pre počítač a mobilných aplikácií](/sk/help/platforms) sa to netýka vôbec: [majú vlastné úložisko](/sk/help/data-on-disk), ktorého sa čistenie prehliadača nikdy nedotkne."
+      ]
+    },
+    "sign-out": {
+      "q": "Čo sa stane s mojimi poznámkami, keď sa odhlásim?",
+      "a": [
+        "Všetko, čo sa synchronizovalo, zostane na serveri a vráti sa, keď sa znova prihlásiš; preč ide iba kópia v tomto zariadení. Nastavenia > Účet > „Odhlásiť sa“ najprv nahrá zmeny poznámok, ktoré toto zariadenie ešte neposlalo, a potom tu odstráni tvoje poznámky a súbory. Maj poruke [svoju obnovovaciu frázu](/sk/help/lost-phrase) alebo prihlásenie, pretože ho potrebuješ na opätovné prihlásenie.",
+        "Obrázky a súbory, ktoré sa ešte nenahrali, sa najprv neodošlú: potvrdenie ich pomenuje a odhlásenie ich odstráni, takže vyber „Neodhlasovať sa“ a nechaj ich dokončiť. Ak sa nahrávanie tvojich poznámok nedá dokončiť, napríklad offline, aplikácia sa spýta „Niektoré zmeny ešte nie sú nahrané“ a „Napriek tomu sa odhlásiť“ tie zmeny stratí. Trezor, ktorý sa nikdy nesynchronizoval, sa spýta „Odstrániť všetko na tomto zariadení?“, pretože server nemá kópiu: najprv vyber „Exportovať zálohu“."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Môžem používať PrivacyNotes na zdieľanom alebo verejnom počítači?",
       "a": [
         "Áno. Otvor webovú aplikáciu na https://use.privacynotes.app, prihlás sa obnovovacou frázou a skôr než budeš pokračovať, zruš začiarknutie **Dôverovať tomuto zariadeniu**. Prehliadač si potom ponechá prihlásenie iba v tejto karte: zatvorením karty alebo okna sa odhlásiš a pri ďalšej návšteve sa znova pýta celá fráza. Nie je potrebné nič inštalovať ani nič nosiť na USB kľúči.",
-        "Tvoje poznámky sú šifrované na počítači a fráza, ktorá ich otvára, odíde spolu s kartou. Zámok aplikácie a biometrické odomknutie tam zostanú vypnuté, pretože obe uchovávajú na zariadení chránenú kópiu tvojej frázy. Políčko sa zobrazí iba pri prihlásení [obnovovacou frázou](/sk/help/lost-phrase): prihlásenie cez Google, Apple alebo GitHub zariadeniu vždy dôveruje. Keď skončíš, odhlás sa, čím sa z toho prehliadača odstráni aj šifrovaná kópia tvojich poznámok. Na vlastných zariadeniach nechaj políčko začiarknuté, aby prihlásenie zostalo zachované."
+        "Tvoje poznámky sú šifrované na počítači a fráza, ktorá ich otvára, odíde spolu s kartou. Zámok aplikácie a biometrické odomknutie tam zostanú vypnuté, pretože obe uchovávajú na zariadení chránenú kópiu tvojej frázy. Políčko sa zobrazí iba pri prihlásení [obnovovacou frázou](/sk/help/lost-phrase): prihlásenie cez Google, Apple alebo GitHub zariadeniu vždy dôveruje. Keď skončíš, [odhlás sa](/sk/help/sign-out), čím sa z toho prehliadača odstráni aj šifrovaná kópia tvojich poznámok. Na vlastných zariadeniach nechaj políčko začiarknuté, aby prihlásenie zostalo zachované."
       ]
     },
     "android-backup": {
@@ -1116,15 +1287,15 @@
     "print": {
       "q": "Môžem poznámku vytlačiť alebo uložiť ako PDF?",
       "a": [
-        "Áno. Klikni na poznámku pravým tlačidlom alebo otvor jej ponuku zdieľania a vyber „Tlačiť / Uložiť ako PDF“. Otvorí sa systémový dialóg tlače, takže ju pošleš na tlačiareň alebo odtiaľ uložíš PDF. Stránka sa vykreslí čisto na bielom pozadí a s tvojím formátovaním, nech v aplikácii používaš akýkoľvek motív.",
+        "Áno. Klikni na poznámku pravým tlačidlom a vyber Exportovať > „Tlačiť / Uložiť ako PDF“, alebo vyber **Tlačiť** v jej ponuke zdieľania. Otvorí sa systémový dialóg tlače, takže ju pošleš na tlačiareň alebo odtiaľ uložíš PDF. Stránka sa vytlačí vo svetlých farbách s tvojím formátovaním, nech v aplikácii používaš akýkoľvek motív: na bielom, alebo na svetlej verzii farby pozadia poznámky, ak ju má.",
         "Vzniká na tvojom zariadení ako každý iný [export](/sk/help/export), takže sa kvôli nej nič nenahráva. Ak chceš viac poznámok naraz, označ ich a exportuj ako HTML: dostaneš jednu tlačiteľnú stránku na poznámku. [„PDF pre lekára“ v Štatistikách](/sk/help/doctor-pdf) je samostatná, na tento účel vytvorená správa o pohode a vyžaduje Pro."
       ]
     },
     "note-history": {
       "q": "Môžem dostať späť staršiu verziu poznámky?",
       "a": [
-        "Áno, s Pro. Otvor ponuku „...“ pri poznámke, vyber „História“ a prezri si až 50 starších verzií. Vybranú verziu môžeš porovnať s aktuálnou poznámkou a obnoviť ju. Obnovením sa nič nestráca: aktuálny text sa najprv uloží ako verzia, takže môžeš chodiť tam a späť. Verzie sú šifrované na tvojom zariadení rovnako ako samotná poznámka.",
-        "Každá verzia je poznámka v stave pred úpravou: jedna sa uloží pri tvojej prvej úprave po päťminútovej prestávke, jedna každých desať minút, kým píšeš, a jedna pred úpravou, ktorá odstráni viac ako polovicu poznámky s aspoň 200 znakmi, ak posledná verzia nie je mladšia ako 30 sekúnd. História poznámky je jediná funkcia Pro, ktorá ide cez server, a preto si [ukážková verzia drží vlastnú lokálnu kópiu](/sk/help/try-before-signup). Každý tarif má navyše [kôš](/sk/help/trash-auto-delete), ktorý odstránenú poznámku drží 30 dní."
+        "Áno, s Pro. Otvor ponuku „...“ pri poznámke, vyber „História“ a prezri si až 50 starších verzií. Vybranú verziu môžeš porovnať s aktuálnou poznámkou a obnoviť ju. Obnovením sa nič nestráca: aktuálny text sa najprv uloží ako verzia, takže môžeš chodiť tam a späť. Verzia položky trezora označuje polia, ktoré sa zmenili oproti predchádzajúcej. Kôš vedľa verzie ju odstráni a „Odstrániť všetko“ odstráni celú históriu tejto položky. Verzie sú šifrované na tvojom zariadení rovnako ako samotná poznámka.",
+        "Každá verzia je poznámka v stave pred úpravou: jedna sa uloží pri tvojej prvej úprave po päťminútovej prestávke, jedna každých desať minút, kým píšeš, a jedna pred úpravou, ktorá odstráni viac ako polovicu poznámky s aspoň 200 znakmi, ak posledná verzia nie je mladšia ako 30 sekúnd. História poznámky je jediná funkcia Pro, ktorá ide cez server, a preto si namiesto toho [ukážková verzia drží vlastnú lokálnu kópiu](/sk/help/try-before-signup). Každý tarif má navyše [kôš](/sk/help/trash-auto-delete), ktorý odstránenú poznámku drží 30 dní."
       ]
     },
     "vault-totp": {
@@ -1261,7 +1432,7 @@
       "q": "Môžem si vytvoriť vlastný farebný motív?",
       "a": [
         "Áno, s Pro. Otvor Nastavenia > Vzhľad a vyber **Nový motív**. Vyber šesť farieb (Pozadie, Bočný panel, Okraj, Text, Tlmený text a Akcent) a aplikácia navrhne zvyšok, pričom aplikácia za panelom ukazuje tvoj motív priebežne. Kontrola kontrastu upozorní na každý ťažko čitateľný text a ponúkne **Opraviť všetko**. Uložiť sa sprístupní, keď prejdú všetky kontroly.",
-        "Ponuka na každej karte motívu obsahuje **Kopírovať kód**, ktorý skopíruje motív ako krátky textový kód, ktorý môžeš poslať komukoľvek, a **Vložiť kód motívu**, ktorý pridá motív, ktorý ti niekto poslal. [Vyberieš si jeden motív pre svetlý režim a jeden pre tmavý](/sk/help/appearance) a **Obľúbený** v ponuke karty umiestni až tri motívy každého režimu na tlačidlo **Vzhľad** v päte; motívy, ktoré vytvoríš, sa synchronizujú do všetkých tvojich zariadení. Ďalšie nájdeš na [stránke motívov](https://privacynotes.app/themes), kde môžeš poslať aj vlastný. Napíš do [Ninja](/sk/help/ninja) názov motívu, napríklad `frost`, a prepneš naň, alebo `motív` a uvidíš ich všetky. Predvolený motív je zadarmo a každý ďalší motív vyžaduje Pro."
+        "Ponuka na každej karte motívu obsahuje **Kopírovať kód**, krátky textový kód, ktorý môžeš poslať komukoľvek, a **Vložiť kód motívu** pridá motív, ktorý ti niekto poslal. [Vyberieš si jeden motív pre svetlý režim a jeden pre tmavý](/sk/help/appearance) a hviezdička na karte umiestni až tri motívy každého režimu na tlačidlo **Vzhľad** v pätičke; motívy, ktoré vytvoríš, sa synchronizujú do všetkých tvojich zariadení. Ďalšie nájdeš na [stránke motívov](https://privacynotes.app/themes), kde môžeš poslať aj vlastný. Napíš do [Ninja](/sk/help/ninja) názov motívu, napríklad `frost`, a prepneš naň, alebo `motív` a uvidíš ich všetky. Predvolený, Christmas Light, Christmas Dark a New Year's Eve sú zadarmo a každý ďalší motív vyžaduje Pro."
       ]
     },
     "note-font": {
@@ -1276,15 +1447,15 @@
     "format-bar": {
       "q": "Môžem si vybrať, ktoré tlačidlá sa zobrazia na lište?",
       "a": [
-        "Áno. Klikni na ozubené koliesko na konci lišty alebo otvor Nastavenia > Panel nástrojov. Každé tlačidlo má tri miesta: **Na lište**, **V ponuke +** alebo **Skryté**. Tlačidlo presuň ťahaním alebo naň klikni a zobrazia sa jeho možnosti. Skryté tlačidlo stále funguje cez [svoju klávesovú skratku](/sk/help/keyboard-shortcuts) [a svoj Markdown](/sk/help/markdown-syntax), takže skrytím nič nestratíš.",
-        "Presunutie lišty nahor alebo nadol je zadarmo v každom účte. Usporiadanie jej tlačidiel je súčasťou Pro: v bezplatnom účte funguje časť Nastavenia > Panel nástrojov ako ukážka, ktorú môžeš vyskúšať, a tvoje rozloženie sa uloží, keď budeš mať Pro. Tvoje usporiadanie sa prenáša do každého zariadenia a **Obnoviť predvolené** vráti štandardnú lištu. Na dotykovej obrazovke je lišta jediný riadok, ktorý sa posúva do strán, v každom účte, takže žiadne tlačidlo nie je ukryté za druhým riadkom."
+        "Áno. Klikni na ozubené koliesko na konci lišty alebo otvor Nastavenia > Panel nástrojov, ktorého karty **Písanie** a **Kresba** usporadúvajú lištu poznámok a lištu kreslenia. Tlačidlo je **Na lište**, **V ponuke +**, **V ponuke príloh** (obrázok, súbor a nahrávka) alebo **Skryté**. Tlačidlo presuň ťahaním alebo naň klikni a zobrazia sa jeho možnosti. Skryté tlačidlo stále funguje cez [svoju klávesovú skratku](/sk/help/keyboard-shortcuts) [a svoj Markdown](/sk/help/markdown-syntax), takže skrytím nič nestratíš.",
+        "Presunutie lišty nahor alebo nadol je zadarmo v každom účte. Usporiadanie jej tlačidiel je súčasťou Pro: v bezplatnom účte funguje Nastavenia > Panel nástrojov ako ukážka, ktorú môžeš vyskúšať, a tvoje rozloženie sa uloží, keď budeš mať Pro. Tvoje usporiadanie sa prenáša do každého zariadenia a **Obnoviť predvolené** vráti štandardnú lištu. Na dotykovej obrazovke je lišta jediný riadok, ktorý sa posúva do strán, takže žiadne tlačidlo nie je ukryté za druhým riadkom."
       ]
     },
     "ninja": {
       "q": "Čo môžem robiť s Ninja, poľom na Cmd+K?",
       "a": [
         "Ninja otvára každú položku, pridáva nové a spúšťa príkazy, všetko z jedného poľa. Stlač Cmd+K na Macu alebo Ctrl+K vo Windowse a Linuxe, K ako Katana (funguje aj Cmd+P alebo Ctrl+P), alebo klikni na **Ninja** v bočnom paneli či v hlavičke zoznamu. Napíš časť názvu a nájdeš poznámky, úlohy, udalosti, záznamy v denníku, položky Trezora, záložky, kontakty, súbory, nastavenia, značky a priečinky. Pod názvami ukazuje **V texte** riadok vnútri poznámky, ktorý obsahuje tvoje slová, alebo názov jej polohy.",
-        "Režim určí prvý znak, ktorý napíšeš: `+` [pridá položku obyčajnými slovami](/sk/help/ninja-quick-add), `>` spustí príkaz, `#` vypíše tvoje značky a `/` tvoje priečinky a `>>` za nejakým textom [ho pridá do zoznamu, ktorý už máš](/sk/help/ninja-add-to-list). Tab na riadku otvorí ponuku danej položky, Option+Enter alebo Alt+Enter ju otvorí v karte a Q kdekoľvek otvorí pole s napísaným `+`. [Porovnávanie prebieha v tvojom zariadení](/sk/help/search-local) a Ninja je zadarmo."
+        "Režim určí prvý znak, ktorý napíšeš: `+` [pridá položku obyčajnými slovami](/sk/help/ninja-quick-add), `>` spustí príkaz, `#` vypíše tvoje značky a `/` tvoje priečinky a `>>` za nejakým textom [ho pridá do zoznamu, ktorý už máš](/sk/help/ninja-add-to-list). Tab na riadku otvorí ponuku danej položky, Option+Enter alebo Alt+Enter ju [otvorí na karte](/sk/help/tabs) a Q kdekoľvek otvorí pole s napísaným `+`. [Porovnávanie prebieha v tvojom zariadení](/sk/help/search-local) a Ninja je zadarmo."
       ]
     },
     "ninja-quick-add": {
@@ -1297,9 +1468,9 @@
     "ninja-dates": {
       "q": "Aké dátumy a časy môžem písať do Ninja?",
       "a": [
-        "Ninja číta dátumy tak, ako ich hovoríš človeku. Napíš samotný dátum, napríklad `zajtra` alebo `31.10.`, a prvý riadok otvorí kalendár na tom dni. Za `+` tie isté slová určia termín novej položky a pred `>>` [nastavia vloženú pripomienku alebo opakovanie pre úlohu](/sk/help/ninja-add-to-list) (o 9:00, keď vynecháš čas):",
+        "Ninja číta dátumy tak, ako ich hovoríš človeku. Napíš samotný dátum, napríklad `zajtra` alebo `31.10.`, a prvý riadok otvorí kalendár na tom dni. Za `+` tie isté slová určia termín novej položky a pred `>>` [nastavia dátum alebo opakovanie úlohy](/sk/help/ninja-add-to-list):",
         "- Dni: `dnes večer`, `túto sobotu`, `pozajtra`, `o 3 dni`, `31.10.`, `2026-12-24`\n- Časy a dĺžky: `poludnie`, `15:00`, `9-17`, `15:00 na 30 min`, `na 3 dni`\n- Rozsahy: `piatok až nedeľa`, `20.-25.10.`\n- Opakovania: `každý pracovný deň`, `každý druhý piatok`, `každý posledný piatok v mesiaci`, `každý piatok do 20.12.`, `každý pondelok 10 krát`\n- Upozornenia udalostí: `1 h vopred`, `upozornenie 1 d a 1 h`",
-        "Dátum v číslach sa riadi **Formátom dátumu** v časti Nastavenia > Kalendár > Dátum a čas, takže `12.10.` sa číta ako deň a mesiac alebo ako mesiac a deň podľa tvojho nastavenia. Rok ostane rokom: `31.10.2027` nikdy nie je 20:27. Slová pre dátumy sledujú jazyk aplikácie a slovo `pridaj` funguje ako `+` v angličtine aj v tvojom jazyku. Uprednostňuješ symbolové skratky z inej aplikácie? Pozri [podporovanú syntax rýchleho pridania](/sk/help/ninja-short-syntax). [Ninja je zadarmo](/sk/help/ninja) a [pripomienky zvonia s Pro](/sk/help/reminders)."
+        "Dátum v číslach sa riadi **Formátom dátumu** v Nastavenia > Kalendár > Dátum a čas, takže `12.10.` sa číta ako deň a mesiac alebo ako mesiac a deň podľa tvojho nastavenia. Rok ostane rokom: `31.10.2027` nikdy nie je 20:27. Slová pre dátumy sledujú jazyk aplikácie a slovo `pridaj` funguje ako `+` v angličtine aj v tvojom jazyku. Uprednostňuješ symbolové skratky z inej aplikácie? Pozri [podporovanú syntax rýchleho pridania](/sk/help/ninja-short-syntax). [Ninja je zadarmo](/sk/help/ninja) a [pripomienky zvonia s Pro](/sk/help/reminders)."
       ]
     },
     "ninja-short-syntax": {
@@ -1310,14 +1481,14 @@
         "Tento riadok vytvorí dnešnú položku od 13:00 do 14:00 so značkou `#priatelia` a vysokou prioritou (`P1`) - a Ninja priamo pod ním našepká `Bez symbolov: 13:00 na 60 min vysoká priorita`. Kliknutím na nápovedu prepneš na bežné slová, alebo klikni na ľubovoľný čip, ak chceš toto slovo ponechať v názve.",
         "**Podporovaná syntax podľa aplikácie:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (dátum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (trvanie), `+Priečinok`, `#značka`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` alebo `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Priečinok`, `#značka`, prirodzené dátumy\n- **Things 3:** `#značka`, `tod` / `tom`, `this evening`, prirodzené dátumy a časy\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#značka`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#značka`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#značka`\n- **Vikunja:** `+Priečinok`, prirodzené dátumy a časy\n- **Obsidian Tasks:** `#značka`, priorita (`🔺` / `⏫` Vysoká, `🔼` Stredná, `🔽` Nízka), dátumy (`📅` / `🛫` / `⏳ 2026-12-12`), opakovania (`🔁 every week`)\n- **todo.txt:** na začiatku `(A)` / `(B)` / `(C)`, `+Priečinok`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-maily (`max@example.com`), kódy veľkými písmenami (`Fix P1`), typy súborov (`mp3`) a interpunkcia (`Hotovo!`) zostávajú v názve nedotknuté. Všetko beží lokálne na tvojom zariadení. [Ninja](/sk/help/ninja) aj priority sú zadarmo a [pripomienky úloh](/sk/help/reminders) sú súčasťou Pro."
+        "E-maily (`max@example.com`), kódy veľkými písmenami (`Fix P1`), typy súborov (`mp3`) a interpunkcia (`Hotovo!`) zostávajú v názve nedotknuté. Všetko beží lokálne na tvojom zariadení. [Ninja](/sk/help/ninja), priority a dátumy sú zadarmo; [časy upozornení](/sk/help/reminders) vyžadujú Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Ako pridám úlohy do zoznamu bez jeho otvorenia?",
       "a": [
-        "Do Ninja napíš úlohy, potom `>>` a názov zoznamu a stlač Enter: `mlieko, vajcia >> potr` pridá dve úlohy do tvojho zoznamu Potraviny a ostaneš vo svojej poznámke. Stačí pár písmen názvu a nový názov ti taký zoznam rovno vytvorí. V zozname úloh sa [dátumy, časy, opakovania](/sk/help/ninja-dates) aj priority (napríklad `Zavolať zubárovi zajtra 9:00 p1 >> Vybavovačky`) zobrazia v náhľade a uložia ako vložené čipy pripomienky a priority (o 9:00, ak nie je zadaný čas). Do poznámky alebo záznamu v denníku sa text vloží ako odsek.",
-        "Čiarky oddeľujú úlohy a úvodzovky čiarku zachovajú, takže `\"ponožky, teplé\", nabíjačka` vytvorí dve. Oznámenie potvrdí, čo sa pridalo, a keď je ten zoznam otvorený, jedno Vrátiť späť to zruší. Ninja nikdy nezapisuje do [položky za tvojím PIN-om](/sk/help/locked-vs-protected), do položky iba na čítanie ani do kanbanovej tabule. [Úlohy](/sk/help/tasks), priority a Ninja sú zadarmo; [pripomienky úloh](/sk/help/reminders) vyžadujú Pro."
+        "V Ninja napíš úlohy, potom `>>` a názov zoznamu a stlač Enter: `mlieko, vajcia >> potr` pridá dve úlohy do tvojho zoznamu Potraviny a ostaneš vo svojej poznámke. Stačí pár písmen názvu a nový názov ti taký zoznam rovno vytvorí. V zozname úloh sa [dátumy, opakovania](/sk/help/ninja-dates) aj priority (napríklad `Zavolať zubárovi zajtra p1 >> Vybavovačky`) zobrazia v náhľade a uložia ako čipy dátumu a priority na úlohe. Do poznámky alebo záznamu v denníku sa text vloží ako odsek.",
+        "Čiarky oddeľujú úlohy a úvodzovky čiarku zachovajú, takže `\"ponožky, teplé\", nabíjačka` vytvorí dve. Oznámenie potvrdí, čo sa pridalo, a keď je ten zoznam otvorený, jedno Vrátiť späť to zruší. Ninja nikdy nezapisuje do [položky za tvojím PIN-om](/sk/help/locked-vs-protected), do položky iba na čítanie ani do kanbanovej tabule. [Úlohy](/sk/help/tasks), priority, [dátumy a opakovania](/sk/help/task-due-dates) a Ninja sú zadarmo; čas ako `9:00` [zazvoní ako pripomienka](/sk/help/reminders) s Pro a bez neho zostane obyčajným textom."
       ]
     },
     "screen-capture": {
@@ -1352,6 +1523,13 @@
         "Klikni na bunku, ktorá ukazuje výsledok, a vzorec sa vráti, pripravený na úpravu. Poznámka ukladá samotný vzorec, nikdy výsledok, takže export aj akákoľvek iná aplikácia na Markdown ukážu `=SUM(B2:B10)` presne v tvare, v akom ho zadáš."
       ]
     },
+    "canvas": {
+      "q": "Ako vytvorím myšlienkovú mapu, vývojový diagram alebo tabuľu?",
+      "a": [
+        "Otvor **Plátno** v bočnom paneli a použi jeho tlačidlo Nové, alebo vyber **Myšlienková mapa**, **Voľná tabuľa**, **Kresba** alebo **Náčrt** v ponuke Nové kdekoľvek v aplikácii. Myšlienková mapa sa rozloží sama, ako pridávaš nápady. Voľná tabuľa je tabuľa na kreslenie: kamkoľvek umiestni karty, lepiace poznámky, zoznamy úloh, obrázky a vložené poznámky a potom ich prepoj. **Kresba** otvorí náčrt v Excalidraw a **Náčrt** je na kreslenie perom voľnou rukou. Plátno je zadarmo na každom účte.",
+        "Tlačidlo Nové v Plátne začína aj z hotových rozložení, ako Vývojový diagram, Rozhodovací strom, Organizačná schéma, Časová os a Moodboard. **Previesť na tabuľu** zmení myšlienkovú mapu na voľnú tabuľu a Vrátiť späť ju prepne späť. Stlač ? na plátne pre jeho skratky. Ponuka zdieľania exportuje plátno ako Obrázok (.png), Vektor (.svg) alebo JSON a myšlienkovú mapu aj ako Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Môžem do poznámky pridať GPS trasy alebo súbory GPX?",
       "a": [
@@ -1363,6 +1541,34 @@
         "Medzi **Metrické (km, m, °C)** a **Imperiálne (mi, ft, °F)** prepneš v časti Nastavenia > Kalendár > Dátum a čas. Trasy sú uložené v štandardných blokoch Markdownu a šifrované na tvojom zariadení spolu so zvyškom poznámky a ktorúkoľvek trasu môžeš kedykoľvek exportovať späť do súboru `.gpx`."
       ]
     },
+    "image-toolbar": {
+      "q": "Ako zmením veľkosť, zarovnanie alebo pridám popisok k obrázku v poznámke?",
+      "a": [
+        "Klikni alebo ťukni na obrázok a zobrazí sa jeho lišta. Tlačidlá veľkosti XS, S, M a L nastavia jeho šírku, pole vedľa nich prijme ľubovoľnú šírku od 10 do 100 percent stĺpca textu a môžeš ho aj ťahať za roh. Tlačidlá zarovnania umiestnia obrázok doľava, na stred alebo doprava a **Popisok** pridá pod neho riadok textu. Tlačidlo odkazu urobí z obrázka odkaz, ktorý otvorí kliknutie s Cmd na Macu alebo s Ctrl vo Windowse a Linuxe.",
+        "Tá istá lišta obrázok skopíruje, otvorí v plnej veľkosti, stiahne alebo odstráni. **Text** prečíta slová v obrázku cez [Text v obrázkoch](/sk/help/ocr), čo je súčasť Pro, kým všetko ostatné na lište je zadarmo. Na počítači klikni na obrázok pravým tlačidlom pre tie isté akcie plus **Použiť ako obálku**, čo z neho urobí obálku poznámky."
+      ]
+    },
+    "scan-documents": {
+      "q": "Môžem skenovať dokumenty s automatickým orezaním?",
+      "a": [
+        "Áno. PrivacyNotes má vstavaný skener dokumentov, ktorý beží v tvojom zariadení, a skenovanie je zadarmo. V poznámke otvor na paneli nástrojov ponuku **Priložiť** (kancelárska sponka) a vyber **Skenovanie / OCR**, alebo napíš `/scan`. Na iPhone a iPade používa dokumentovú kameru od Apple, ktorá stránku orezá a narovná; inde PrivacyNotes zistí okraje stránky z tvojej kamery alebo fotky, nechá ťa potiahnutím rohu upraviť orezanie a po výbere **Použiť stránku** ju narovná.",
+        "V náhľade zapni **Vyčistiť pozadie**, ktoré odfiltruje nerovnomerné osvetlenie a vybieli papier, a potom vyber **Vložiť ako obrázok** (JPEG), **Vložiť ako PDF** (jednostránkové PDF) alebo **Vložiť ako text** (Pro, pomocou [Textu v obrázkoch](/sk/help/ocr)). Keď je zapnutý Text v obrázkoch, **Pridať aj text** vloží sken aj jeho slová spolu. Každý sken pridá jednu stránku; **Skenovanie / OCR** si môžeš pripnúť priamo na panel nástrojov v Nastavenia > Panel nástrojov."
+      ]
+    },
+    "ocr": {
+      "q": "Vie PrivacyNotes čítať text z obrázkov, skenov alebo PDF (OCR)?",
+      "a": [
+        "Áno, s voliteľným pluginom **Text v obrázkoch** (Pro). Zapni ho v Nastavenia > Na stiahnutie > Pluginy: aplikácie pre iOS a macOS používajú Apple Vision zabudovaný v zariadení bez sťahovania a Windows, Linux, Android a webová aplikácia raz stiahnu offline model OCR. Všetko beží v tvojom zariadení a funguje bez pripojenia, takže nič neopustí tvoje zariadenie ([ako fungujú pluginy](/sk/help/no-ai)).",
+        "Ak chceš získať text, klikni na **Text** pri ľubovoľnom obrázku alebo PDF v poznámke a vyber **Kopírovať text** alebo **Pridať text do poznámky**, alebo pri [skenovaní dokumentu](/sk/help/scan-documents) zvoľ **Vložiť ako text**. Pri PDF PrivacyNotes najprv prečíta vložený text a OCR spustí na naskenovaných stránkach, najviac 50 stránok naraz. Rozpoznaný text uvidíš a môžeš upraviť skôr, než zvolíš **Kopírovať** alebo **Pridať text do poznámky**; najlepšie funguje tlačený text. Ak chceš PDF namiesto toho otočiť, zlúčiť alebo komprimovať, použi [Upraviť PDF](/sk/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Môžem zlúčiť, rozdeliť, otočiť alebo komprimovať PDF?",
+      "a": [
+        "Áno. Čítanie PDF je zadarmo na každom účte a ich úprava je súčasťou Pro. Klikni na **Upraviť** pri PDF v poznámke, na **Upraviť PDF** v prehliadači PDF, alebo klikni pravým tlačidlom na PDF v Súboroch a vyber **Upraviť PDF**. Na karte **Strany** vyber strany, ktoré chceš otočiť, odstrániť alebo vybrať do nového PDF, a **Pridať PDF** zlúči strany ďalšieho. **Komprimovať** zmenší súbor na Štandardný, Malý alebo Veľmi malý a **Na obrázky** zmení strany na obrázky JPEG alebo PNG.",
+        "Ak chceš zlúčiť viac PDF jedným krokom, vyber v Súboroch dve alebo viac a zvoľ **Zlúčiť PDF**. Ak namiesto toho vyberieš dva alebo viac obrázkov, **Vytvoriť PDF** ich zviaže do jedného PDF. Všetko beží na tvojom zariadení. Keď skončíš, stiahni výsledok, ulož ho ako novú kópiu alebo nahraď PDF v poznámke. Komprimovanie ukladá strany ako obrázky, takže ich text sa už nedá označiť."
+      ]
+    },
     "checklists": {
       "q": "Môžem vyčistiť, zoradiť alebo preusporiadať zoznam úloh?",
       "a": [
@@ -1370,18 +1576,46 @@
         "Ak chceš poradie zmeniť ručne, potiahni úchyt na konci položky. Vnorené položky sa presunú s ňou a Escape potiahnutie zruší. Úchyt sa na počítači zobrazí, keď nad ním prejdeš myšou, a na dotykovej obrazovke je stále slabo viditeľný. Zaškrtnutá položka sa v zozname predvolene presunie pod nezaškrtnuté; zmeníš to na **Ponechať na mieste** alebo **Zoskupiť** (v jednej zbaliteľnej sekcii Dokončené v dolnej časti poznámky) pod položkou **Po zaškrtnutí** v časti Nastavenia > Úlohy. Všetko je zadarmo."
       ]
     },
+    "kanban": {
+      "q": "Ako vytvorím tabuľu Kanban?",
+      "a": [
+        "Vyber Kanban v ponuke Nové pre vlastnú tabuľu, alebo napíš `/kanban` v ľubovoľnej poznámke a pridá sa tam. Tabuľa začína stĺpcami Na vykonanie, Prebieha a Hotovo a každá karta je riadok úlohy, takže sa zobrazuje aj v [Úlohách](/sk/help/tasks). Kartu presuň ťahaním za úchyt do iného stĺpca, alebo ťukni na úchyt a vyber stĺpec pod Presunúť do. Kliknutím na názov stĺpca ho premenuješ.",
+        "Ponuka „...“ tabule prepína medzi 3 stĺpcami a 4 stĺpcami a zapína Zaškrtávacie políčka; so zapnutým Presunúť zaškrtnuté do stĺpca Hotovo sa karta, ktorú zaškrtneš, presunie do stĺpca Hotovo. Ponuka „...“ každého stĺpca nastaví jeho Farbu a ikonu, presunie ho doľava alebo doprava, alebo ho odstráni a jeho karty sa pridajú k stĺpcu vedľa. Odstrániť tabuľu ju zmení späť na obyčajné riadky bez straty karty. Tabule s 3 alebo 4 stĺpcami sú zadarmo; Pridať stĺpec, až do 6 stĺpcov, je súčasťou Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Ako vyhľadám slovo v jednej poznámke?",
       "a": [
-        "V otvorenej poznámke stlač Cmd+F na Macu alebo Ctrl+F vo Windowse a Linuxe, alebo klikni na lupu v hornom rohu dlhej poznámky. Napíš slovo, potom Enterom prejdeš na ďalšiu zhodu a Shift+Enter na predchádzajúcu, pričom panel zhody počíta. Rovnakými klávesmi, alebo kliknutím na X, ho zavrieš. Hľadanie funguje aj v poznámkach iba na čítanie.",
-        "S Pro môžeš aj nahrádzať: stlač Option+Cmd+F na Macu alebo Ctrl+H vo Windowse a Linuxe, alebo v ponuke „...“ poznámky vyber **Nájsť a nahradiť**. Nahraď jednu zhodu alebo **Všetko** naraz, s voľbou **Rozlišovať veľké a malé písmená**, keď ju potrebuješ. Oba panely fungujú aj po zapnutí **Zobraziť markdown**, kde siahajú na surový text, napríklad na jazyk bloku kódu. Ak chceš prehľadať všetky poznámky, použi vyhľadávanie v zozname, na ktoré ťa prenesie kláves /. [Každé vyhľadávanie prebieha v tvojom zariadení](/sk/help/search-local)."
+        "V otvorenej poznámke stlač Cmd+F na Macu alebo Ctrl+F vo Windowse a Linuxe, alebo klikni na lupu v hornom rohu dlhej poznámky. Napíš slovo, potom Enterom prejdeš na ďalšiu zhodu a Shift+Enter na predchádzajúcu, pričom panel počíta zhody. Rovnakými klávesmi, alebo kliknutím na X, ho zavrieš. Hľadanie funguje aj v poznámkach iba na čítanie.",
+        "S Pro môžeš aj nahrádzať: stlač Option+Cmd+F na Macu alebo Ctrl+H vo Windowse a Linuxe, alebo v ponuke „...“ poznámky vyber **Nájsť a nahradiť**. Nahraď jednu zhodu alebo **Všetko** naraz, s voľbou **Rozlišovať veľké a malé písmená**, keď ju potrebuješ. Oba panely fungujú aj v **Zobraziť markdown**, kde siahajú na surový text, napríklad na jazyk bloku kódu. Ak chceš namiesto toho prehľadať všetky poznámky, použi [vyhľadávanie v zozname](/sk/help/search-notes), na ktoré ťa prenesie kláves /. [Každé vyhľadávanie prebieha v tvojom zariadení](/sk/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Prečo text, ktorý skopírujem, ukazuje v iných aplikáciách ** alebo - [ ]?",
+      "a": [
+        "Poznámky sa píšu v Markdowne, takže aplikácie, ktoré berú iba obyčajný text, dostanú Markdown skrytý za skopírovaným textom: hviezdičky okolo tučných slov a `- [ ]` pred zaškrtávacím políčkom. Aplikácie, ktoré čítajú formátovanie, napríklad e-mailové aplikácie a textové procesory, dostanú formátovanie ďalej. Ak chceš skopírovať iba slová, otvor Nastavenia > Editor > Správanie a nastav **Kopírovaný text** na **Obyčajný text**, alebo klikni na výber pravým tlačidlom a pre jednu kópiu vyber **Kopírovať ako obyčajný text**.",
+        "Vkladanie má vlastný prepínač. **Vložený text** na tej istej karte určuje, čo si zachová vloženie z inej aplikácie: **Formátovaný** ponechá jeho formátovanie a **Obyčajný text** ho vloží ako riadky obyčajného textu. Vo Windowse a Linuxe Ctrl+Shift+V vloží obyčajný text jednorazovo. Obe nastavenia sú zadarmo a platia pre zariadenie, na ktorom ich nastavíš."
+      ]
+    },
+    "spell-check": {
+      "q": "Ako vypnem kontrolu pravopisu alebo zmením jej jazyk?",
+      "a": [
+        "Kontrola pravopisu pochádza z tvojho zariadenia: tvoj prehliadač alebo operačný systém kreslí červené podčiarknutia a vyberá ich jazyk. Ak ich chceš vypnúť, otvor Nastavenia > Jazyk a vypni **Kontrola pravopisu zariadenia**. Ak ich chceš vypnúť iba v jednej poznámke, vypni **Kontrola pravopisu** v ponuke „...“ tej poznámky. Obe sú zadarmo a zostávajú na zariadení, na ktorom ich nastavíš.",
+        "Ak chceš kontrolovať iný jazyk, pridaj ho alebo vyber v nastaveniach pravopisu alebo klávesnice svojho prehliadača či systému, pretože tam žije slovník. Jazyk, ktorý vyberieš pre aplikáciu v Nastavenia > Jazyk, mení jej ponuky, nie podčiarknutia. Ak tvoje zariadenie stále kontroluje jazyk, v ktorom nepíšeš, najrýchlejšia oprava je kontrolu pravopisu vypnúť."
       ]
     },
     "window-zoom": {
-      "q": "Môžem zväčšiť alebo zmenšiť celú desktopovú aplikáciu?",
+      "q": "Môžem zväčšiť alebo zmenšiť celú aplikáciu?",
       "a": [
-        "Áno, v desktopových aplikáciách pre Mac, Windows a Linux. Stlač Cmd a kláves plus na Macu alebo Ctrl a kláves plus vo Windowse a Linuxe a celé okno sa zväčší. Kláves mínus ho zmenší a 0 ho vráti do normálu. To isté ovládanie je **Veľkosť aplikácie** v časti Nastavenia > Vzhľad, s krokmi od 80 % do 200 %.",
-        "Veľkosť aplikácie mení všetko naraz: bočný panel, zoznam, ponuky aj tvoj text. [Ak chceš zmeniť iba písanie](/sk/help/appearance), použi **Veľkosť textu** v časti Nastavenia > Editor. Veľkosť aplikácie platí pre zariadenie, na ktorom ju nastavíš. V prehliadači rovnakú prácu robí vlastné priblíženie prehliadača."
+        "Áno, v aplikáciách pre počítač pre Mac, Windows a Linux a v aplikáciách pre iOS a Android. Otvor Nastavenia > Vzhľad a vyber krok pod **Veľkosť aplikácie**: od 80 % do 200 % na počítači a od 100 % do 150 % na telefóne alebo tablete. Na počítači fungujú aj klávesy: Cmd a kláves plus na Macu, alebo Ctrl a kláves plus vo Windowse a Linuxe ju zväčšia, kláves mínus ju zmenší a 0 ju vráti do normálu.",
+        "Veľkosť aplikácie mení všetko naraz: bočný panel, zoznam, ponuky aj tvoj text. [Ak chceš zmeniť iba písanie](/sk/help/appearance), použi **Veľkosť textu** v Nastavenia > Editor. Veľkosť aplikácie platí pre zariadenie, na ktorom ju nastavíš. V prehliadači rovnakú prácu robí vlastné priblíženie prehliadača."
+      ]
+    },
+    "app-icon": {
+      "q": "Môžem zmeniť ikonu aplikácie na niečo nenápadné?",
+      "a": [
+        "Áno, v aplikáciách pre Mac, Windows, Linux, iPhone, iPad a Android. Otvor Nastavenia > Systém > Ikona aplikácie a vyber jednu: popri štýloch PrivacyNotes obsahuje **Nenápadné a neutrálne** Prázdnu stránku, Minimalistický záhyb, Denník, Počasie, Utility a Fotoaparát, ktoré vyzerajú ako bežná aplikácia. Aplikácie pre počítač pridávajú aj ikony motívov. Ikona platí pre zariadenie, na ktorom ju vyberieš, a je zadarmo.",
+        "Na počítači zostáva názov PrivacyNotes vo vyhľadávaní a pri prejdení myšou. Na Androide Denník, Počasie, Utility a Fotoaparát menia aj názov pod ikonou, kým oznámenia a systémové nastavenia stále hovoria PrivacyNotes. iPhone alebo iPad si ponechá názov pod ikonou a pri každej zmene žiada potvrdenie, takže aplikáciu presuň do docku, aby sa zobrazila bez názvu. Ak chceš poznámky držať súkromné aj na obrazovke, [zamkni aplikáciu](/sk/help/app-lock) a [skry ju pred zachytením obrazovky](/sk/help/screen-capture)."
       ]
     },
     "share-into-app": {
@@ -1415,8 +1649,8 @@
     "date-format": {
       "q": "Môžem zmeniť, ako sa zobrazujú dátumy?",
       "a": [
-        "Áno, v časti Nastavenia > Kalendár > Dátum a čas. **Formát dátumu** ponúka Automaticky, Najprv deň, Najprv mesiac a Najprv rok (ISO), a **Hodiny** ponúkajú Automaticky, 24-hodinový a 12-hodinový. Automaticky sa riadi jazykom aplikácie a regiónom každého zariadenia a tvoja voľba platí na všetkých tvojich zariadeniach.",
-        "[Záznamy v denníku preberajú názov z dátumu](/sk/help/journal) a **Názvy záznamov v denníku** na tom istom mieste ponúkajú hotové formáty v tvojom formáte dátumu, alebo **Vlastný vzor**, v ktorom si zostavíš vlastný z kódov ako `YYYY`, `MMMM` a `ddd`, pričom slová v hranatých zátvorkách zostanú tak, ako ich napíšeš. Nový vzor platí iba pre nové záznamy. Ak chceš vložiť dnešný dátum do ľubovoľnej poznámky, stlač Cmd+; na Macu alebo Ctrl+; vo Windowse a Linuxe, a so Shiftom sa vloží aj čas. Všetko je zadarmo."
+        "Áno, v Nastavenia > Kalendár > Dátum a čas. **Formát dátumu** ponúka Automaticky, Najprv deň, Najprv mesiac a Najprv rok (ISO) a **Hodiny** ponúkajú Automaticky, 24-hodinový a 12-hodinový. Automaticky sa riadi jazykom aplikácie a regiónom každého zariadenia a tvoja voľba platí na všetkých tvojich zariadeniach.",
+        "[Záznamy v denníku preberajú názov z dátumu](/sk/help/journal) a **Názvy záznamov v denníku** na tom istom mieste ponúkajú hotové formáty v tvojom formáte dátumu, alebo **Vlastný vzor**, v ktorom si zostavíš vlastný z kódov ako `YYYY`, `MMMM` a `ddd`, pričom slová v hranatých zátvorkách zostanú tak, ako ich napíšeš. Pod **Použiť pre** to zapni aj pre poznámky, zoznamy úloh, kresby, náčrty alebo plátna: tie potom začínajú dátumom a časom ako názvom. Zmena platí iba pre nové položky. Ak chceš vložiť dnešný dátum do ľubovoľnej poznámky, stlač Cmd+; na Macu alebo Ctrl+; vo Windowse a Linuxe a so Shiftom sa vloží aj čas. Všetko je zadarmo."
       ]
     },
     "connected-logins": {
@@ -1429,15 +1663,30 @@
     "calendar": {
       "q": "Existuje kalendár a čo sa v ňom zobrazuje?",
       "a": [
-        "Áno. Kalendár v bočnom paneli zobrazuje na jednom mieste každú položku s dátumom: udalosti, [záznamy v denníku](/sk/help/journal), poznámky a zoznamy úloh s dátumom aj [narodeniny a ďalšie dátumy tvojich kontaktov](/sk/help/contacts). Zoznam vedľa neho je prehľad najbližších dní a vo veľkom zobrazení môžeš prepínať medzi režimami Deň, Týždeň a Mesiac. Klikni na prázdny deň alebo potiahni cez prázdne hodiny a udalosť pridáš priamo v kalendári, kliknutím na ľubovoľnú udalosť ju upravíš na mieste, ikona Ninja slúži na textové rýchle pridanie, alebo presuň položku na iný deň.",
-        "Udalosť je samostatný druh položky: poznámka s dňom, posledným dňom, časom a opakovaním. Napíš celý riadok do [Ninja](/sk/help/ninja-quick-add) za `+`, napríklad `+Zubár piatok 15:00 1 h vopred`, a on za teba prečíta deň, čas aj [upozornenie](/sk/help/reminders). Samotný deň, napríklad `31.10.`, otvorí kalendár na tom dni. Poznámka alebo zoznam úloh môže mať aj deň, čas a posledný deň, a to z riadku Termín v ponuke „...“. Kalendár je zadarmo."
+        "Áno. Kalendár v bočnom paneli zobrazuje na jednom mieste každú položku s dátumom: udalosti, [záznamy v denníku](/sk/help/journal), poznámky s dátumom, zoznamy úloh a [jednotlivé úlohy](/sk/help/task-due-dates) a [narodeniny a ďalšie dátumy tvojich kontaktov](/sk/help/contacts). Zoznam vedľa neho je program najbližších dní a vo veľkom zobrazení môžeš prepínať medzi režimami Deň, Týždeň a Mesiac. Klikni na prázdny deň alebo potiahni cez prázdne hodiny a udalosť pridáš, kliknutím na ľubovoľnú udalosť ju upravíš na mieste, ikona Ninja slúži na textové rýchle pridanie, alebo presuň položku na iný deň.",
+        "Udalosť je samostatný druh položky: poznámka s dňom, posledným dňom, časom a opakovaním. Napíš celý riadok do [Ninja](/sk/help/ninja-quick-add) za `+`, napríklad `+Zubár piatok 15:00 1 h vopred`, a Ninja za teba prečíta deň, čas aj [upozornenie](/sk/help/reminders). Samotný deň, napríklad `31.10.`, otvorí kalendár na tom dni. Poznámky a zoznamy úloh majú deň, čas a posledný deň v riadku Dátum a pripomienky v ponuke „...“ (Dátum záznamu pri denníku). Kalendár je zadarmo."
       ]
     },
     "reminders": {
       "q": "Fungujú pripomienky z kalendára, aj keď je aplikácia zatvorená?",
       "a": [
-        "Na telefóne áno: až 64 upozornení na najviac 400 dní dopredu sa odovzdá priamo telefónu, takže zazvonia, aj keď je aplikácia PrivacyNotes zatvorená; otvorením a odomknutím aplikácie sa odovzdajú ďalšie. V desktopovej aplikácii pripomienka zazvoní, kým aplikácia beží, a v prehliadači, kým máš PrivacyNotes otvorené na karte. Každé zariadenie si plánuje pripomienky z položiek, ktoré má, takže žiadna pripomienka nepochádza zo servera a názov, čas a deň položky sa synchronizujú iba vnútri zašifrovanej položky.",
-        "Upozornenie pridáš z riadku Upozornenie v zobrazení Termín pri položke, najviac päť na položku, a predvolené hodnoty nastavíš v časti Nastavenia > Kalendár. Nájdeš tam aj možnosť „Zobrazovať názvy v pripomienkach“ s čipmi pre jednotlivé typy, takže si môžeš vybrať, ktoré upozornenia ukážu názvy na zamknutej obrazovke (položky trezoru a lieky zostávajú predvolene skryté). [Položky chránené PIN-om a zamknuté sekcie](/sk/help/locked-vs-protected) zazvonia vždy len ako „Pripomienka“ a čas. Oznámenia v telefóne sú mimo zámku aplikácie, takže ak chceš mať upozornenia skryté, kým je zapnutý zámok aplikácie, vypni „Zobrazovať názvy v pripomienkach“. Pripomienky sú súčasťou Pro; [samotný kalendár je zadarmo](/sk/help/calendar)."
+        "Na telefóne áno: až 64 upozornení na najviac 400 dní dopredu sa odovzdá priamo telefónu, takže zazvonia, aj keď je aplikácia PrivacyNotes zatvorená; otvorením a odomknutím aplikácie sa odovzdajú ďalšie. V aplikácii pre počítač pripomienka zazvoní, kým aplikácia beží, a v prehliadači, kým máš PrivacyNotes otvorené na karte. Každé zariadenie si plánuje pripomienky z položiek, ktoré má, takže žiadna pripomienka nepochádza zo servera a názov, čas a deň položky sa synchronizujú iba vnútri zašifrovanej položky.",
+        "Upozornenie pridáš z riadku Upozornenie v zobrazení Dátum a pripomienky pri položke, najviac päť na položku, a predvolené hodnoty nastavíš v Nastavenia > Kalendár. Nájdeš tam aj „Zobrazovať názvy v pripomienkach“ s čipmi pre jednotlivé typy, ktoré určujú, ktoré upozornenia ukážu názvy na [zamknutej obrazovke](/sk/help/notification-privacy); [položky chránené PIN-om a zamknuté sekcie](/sk/help/locked-vs-protected) zazvonia vždy len ako „Pripomienka“ a čas. Oznámenia v telefóne sú mimo zámku aplikácie, takže ak chceš mať upozornenia skryté, kým je zapnutý zámok aplikácie, vypni názvy. Ak jedno zostane ticho, pozri [prečo pripomienka nezazvonila](/sk/help/reminder-not-ringing). Pripomienky sú súčasťou Pro; [samotný kalendár je zadarmo](/sk/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Prečo moja pripomienka nezazvonila?",
+      "a": [
+        "Najprv skontroluj, či má položka upozornenie: samotný dátum zostáva tichý, rovnako ako odškrtnutá úloha. [Upozornenia zvonia s Pro](/sk/help/reminders), kým bezplatný účet si ponechá každý dátum a stále dostáva [dennú pripomienku záznamu nálady](/sk/help/daily-check-in). Potom otvor Nastavenia > Kalendár > Všeobecné > Pripomienky na tomto zariadení, kde uvidíš, kedy toto zariadenie zvoní: telefón aj vtedy, keď je PrivacyNotes zatvorený, aplikácia pre počítač, kým beží, a prehliadač, kým máš PrivacyNotes otvorené na karte.",
+        "Ak ten riadok ukazuje „Povoliť upozornenia“, klikni naň. Ak hovorí, že oznámenia sú zablokované, povoľ ich pre PrivacyNotes v nastaveniach prehliadača alebo zariadenia; v telefóne ťa tam dostane „Otvoriť nastavenia“. Každé zariadenie si plánuje upozornenia z položiek, ktoré má, takže upozornenie pridané v inom zariadení zazvoní v telefóne, až keď sa tam PrivacyNotes otvorí a synchronizuje. Po ceste pozri [časové pásma](/sk/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Sú oznámenia o pripomienkach súkromné?",
+      "a": [
+        "PrivacyNotes nikdy neposiela pripomienky cez server push oznámení. Každé upozornenie sa plánuje lokálne v tvojom zariadení z položiek, ktoré drží, a v telefóne sa odovzdáva priamo lokálnemu plánovaču operačného systému, takže [upozornenia môžu zvoniť aj pri zatvorenej aplikácii](/sk/help/reminders). Poznámky, udalosti, úlohy a narodeniny predvolene ukazujú v oznámení svoje názvy, kým položky trezoru a lieky zostávajú skryté za všeobecnou pripomienkou.",
+        "Keďže oznámenia v telefóne sú mimo zámku aplikácie a môžu sa zobraziť na zamknutej obrazovke, môžeš ich sprísniť v Nastavenia > Kalendár > Zobrazovať názvy v pripomienkach - buď prepínač úplne vypni, alebo prepínaj jednotlivé kategórie. [Položky chránené PIN-om a zamknuté sekcie](/sk/help/locked-vs-protected) zazvonia vždy ako „Pripomienka“ a čas bez ohľadu na toto nastavenie. V počítači a v prehliadači ukazujú upozornenia spustené počas zamknutej aplikácie tiež iba všeobecný popis a čas.",
+        "Server nikdy nevidí názvy tvojich pripomienok, časy upozornení ani to, kedy sa oznámenie spustí - či sú názvy zobrazené, alebo skryté. Všetko o pripomienke zostáva v tvojej šifrovanej položke v tvojom zariadení a zmena nastavenia súkromia názvov určuje iba to, čo zobrazuje lokálny plánovač oznámení tvojho zariadenia."
       ]
     },
     "calendar-time-zones": {
@@ -1450,8 +1699,8 @@
     "calendar-subscribe": {
       "q": "Môžem odoberať kalendár z Googlu, iCloudu alebo Nextcloudu?",
       "a": [
-        "Áno. Klikni na glóbus v hornej časti [kalendára](/sk/help/calendar), vlož adresu kalendára a klikni na Odoberať. Adresu ti poskytne tvoja aplikácia kalendára: v Kalendári Google je to „Tajná adresa vo formáte iCal“, v iCloude kalendár zdieľaš ako verejný kalendár a v Nextcloude skopíruješ jeho odkaz na odber.",
-        "Udalosti sa v tvojom kalendári zobrazujú s glóbusom. Každé zariadenie kontroluje zmeny pri otvorení aplikácie a potom každú hodinu, kým je otvorená. Presunuté alebo zrušené stretnutie sa tu aktualizuje tiež. Odoberané udalosti sú iba na čítanie a nemajú pripomienky. Ak chceš niektorú zmeniť, zmeň ju v kalendári, z ktorého pochádza. Neukladajú sa ako poznámky, preto nezaberajú úložisko a nie sú vo vyhľadávaní ani v zálohách. Ak chceš kópie, ktoré môžeš upravovať, použi radšej Import.",
+        "Áno. Otvor Nastavenia > Kalendár > Všeobecné > Odoberané kalendáre, vlož adresu kalendára a klikni na Odoberať. Adresu ti poskytne tvoja aplikácia kalendára: v Kalendári Google je to „Tajná adresa vo formáte iCal“, v iCloude kalendár zdieľaš ako verejný kalendár a v Nextcloude skopíruješ jeho odkaz na odber. Udalosti sa zobrazia v tvojom [kalendári](/sk/help/calendar), iba na čítanie a bez pripomienok, a každé zariadenie kontroluje zmeny pri otvorení aplikácie a potom každú hodinu, kým je otvorená.",
+        "Ak chceš jeden na čas skryť, vypni jeho prepínač (Pozastaviť kalendár), tam alebo pod glóbusom Kalendáre v hornej časti kalendára. Ak ho chceš zastaviť, klikni na kôš vedľa neho a potvrď; jeho udalosti zmiznú zo všetkých tvojich zariadení. Odoberané udalosti sa neukladajú ako poznámky, takže nezaberajú úložisko a nie sú vo vyhľadávaní ani v zálohách; pre kópie, ktoré môžeš upravovať, použi Nastavenia > Prenos > Import > Webcal. Môžeš odoberať až 20 kalendárov, zadarmo. Tvoja adresa sa uchováva v tvojich šifrovaných nastaveniach a vo webovej aplikácii náš server kalendár stiahne za teba a nič si neponechá.",
         "Odber zrušíš kliknutím na Odstrániť v tom istom okne. Jeho udalosti zmiznú zo všetkých tvojich zariadení. Odoberať môžeš až 20 kalendárov a je to zadarmo. Adresa tvojho kalendára sa uchováva v tvojich šifrovaných nastaveniach. Vo webovej aplikácii kalendár sťahuje náš server a nič si neponecháva."
       ]
     },
@@ -1467,6 +1716,13 @@
       "a": [
         "Otvor Nastavenia > Sledované hodnoty > Všeobecné. Vstavané sledované hodnoty sú v troch skupinách, Nálada a myseľ, Telo a zdravie a Životný štýl, a ťuknutím ich zapneš alebo vypneš. **Vybrať sledované hodnoty** [v možnostiach záznamu nálady](/sk/help/daily-check-in) otvorí rovnaké prepínače. Zapnutá sledovaná hodnota sa zobrazuje ako políčko v každom zázname denníka a ako krok v zázname nálady.",
         "Vypnutie sledovanej hodnoty ju skryje z nových záznamov; hodnoty, ktoré už máš zapísané, zostanú vo svojich dňoch. Každá vstavaná sledovaná hodnota je zadarmo. Pro pridáva sledované hodnoty, ktoré si zadefinuješ, pozri [vlastné sledované hodnoty](/sk/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Môžem synchronizovať Apple Health alebo Health Connect so svojím denníkom?",
+      "a": [
+        "Áno. V iPhone a Androide vie PrivacyNotes čítať denné metriky z Apple Health alebo Health Connect a vyplniť ti vstavané sledované hodnoty denníka, zadarmo v každom tarife. Otvor v telefóne Nastavenia > Sledované hodnoty > Všeobecné, zapni „Automaticky synchronizovať zdravotné údaje“ a vyber metriky, ktoré chceš: kroky, spánok, pokojový tep, HRV, krvný tlak, okysličenie krvi, dychovú frekvenciu, glukózu v krvi, hmotnosť, telesný tuk, vodu, kofeín, všímavosť a aktivitu. Z tej istej časti môžeš importovať aj až 3 roky minulých dní.",
+        "Prístup je voliteľný, iba na čítanie a nikdy sa nevyžaduje pri spustení. Hodnoty sa načítavajú priamo v tvojom telefóne bez cloudu tretej strany, šifrujú sa v tvojom zariadení vo vnútri záznamov denníka a synchronizujú sa do tvojich ďalších zariadení rovnako ako tvoje poznámky. PrivacyNotes nikdy nezapisuje späť do Apple Health ani Health Connect a hodnoty, ktoré zadáš alebo vymažeš ručne, sa nikdy neprepíšu. Pozri [kto môže čítať údaje sledovaných hodnôt](/sk/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1486,7 +1742,7 @@
     "custom-trackers": {
       "q": "Môžem sledovať aj niečo, čo aplikácia nemá vstavané?",
       "a": [
-        "Áno. S Pro môžeš v Nastavenia > Sledované hodnoty > Vlastné vytvoriť až 20 vlastných sledovaných hodnôt. Každej daj názov dlhý najviac 24 znakov, ikonu, farbu a typ: stupnica od 0 do 10, stupnica od 0 do 5, skóre od 0 do 100, číslo, alebo áno či nie. Ukážka zobrazí políčko skôr, než ťukneš na **Vytvoriť**.",
+        "Áno. S Pro môžeš v Nastavenia > Sledované hodnoty > Vlastné vytvoriť až 20 vlastných sledovaných hodnôt. Každej daj názov dlhý najviac 24 znakov, ikonu, farbu a typ: stupnica od 0 do 10, stupnica od 0 do 5, skóre od 0 do 100, číslo, dve čísla, počítadlo, trvanie, alebo áno či nie. Trvanie sú hodiny a minúty, ako pri políčku Spánok, pre veci ako čítanie alebo cvičenie. Ukážka zobrazí políčko skôr, než ťukneš na **Vytvoriť**.",
         "Číselná sledovaná hodnota môže mať zapnuté **Pamätať si posledný záznam**, vďaka čomu každý deň začína od tvojej predchádzajúcej hodnoty: hodí sa pri niečom, čo sa mení zriedka, napríklad pri hmotnosti. Vlastnú sledovanú hodnotu môžeš pozastaviť a neskôr obnoviť, jej história zostane. Vlastné sledované hodnoty sa zobrazujú [v zázname nálady](/sk/help/daily-check-in), v štatistikách a [v exportoch sledovaných hodnôt](/sk/help/tracker-json-csv) rovnako ako vstavané."
       ]
     },
@@ -1598,8 +1854,8 @@
     "tracker-privacy": {
       "q": "Kto môže čítať moje údaje zo sledovaných hodnôt a liekov?",
       "a": [
-        "Údaje zo sledovaných hodnôt sú v tvojich záznamoch v denníku, ktoré sú šifrované na tvojom zariadení a pri synchronizácii zostávajú šifrované. Zoznam liekov a vlastné sledované hodnoty sú v tvojich nastaveniach. Synchronizujú sa šifrované ako tvoje poznámky a kópia, ktorú o nich drží toto zariadenie, je uzamknutá kľúčom z tvojej frázy, rovnako ako tvoje poznámky. Štatistiky, [PDF pre lekára](/sk/help/doctor-pdf), [prompt pre AI](/sk/help/ai-prompt) aj oba stiahnuteľné súbory sa vytvárajú na tvojom zariadení.",
-        "[Pri vlastnej správe kľúča](/sk/help/threat-model-levels) server nedrží nič, čo ich otvorí. Ak je tvoj účet založený cez Google, Apple alebo GitHub a zvolená je možnosť „Jednoducho a pohodlne“, tvoja fráza je uložená na našom serveri pod naším kľúčom; Nastavenia > Účet > Správa kľúča ukazuje tvoj režim a umožňuje ho prepnúť. Viac v [čo vidí PrivacyNotes](/sk/help/what-can-you-see)."
+        "Údaje zo sledovaných hodnôt sú v tvojich záznamoch v denníku, ktoré sú šifrované na tvojom zariadení a pri synchronizácii zostávajú šifrované. Ak v telefóne zapneš [synchronizáciu Apple Health alebo Health Connect](/sk/help/health-sync), hodnoty sa čítajú iba na čítanie v tvojom zariadení bez cloudu tretej strany pre zdravotné údaje a ukladajú sa do týchto istých šifrovaných záznamov. Zoznam liekov a vlastné sledované hodnoty sú v tvojich nastaveniach. Synchronizujú sa šifrované ako tvoje poznámky a kópia, ktorú o nich drží toto zariadenie, je uzamknutá kľúčom z tvojej frázy, rovnako ako tvoje poznámky. Štatistiky, [PDF pre lekára](/sk/help/doctor-pdf), [prompt pre AI](/sk/help/ai-prompt) aj oba stiahnuteľné súbory sa vytvárajú na tvojom zariadení.",
+        "[Pri vlastnej správe](/sk/help/threat-model-levels) server nedrží nič, čo ich otvorí. Ak je tvoj účet založený cez Google, Apple alebo GitHub a zvolená je možnosť „Jednoducho a pohodlne“, tvoja fráza je uložená na našom serveri pod naším kľúčom; Nastavenia > Účet > Správa kľúča ukazuje tvoj režim a umožňuje ho prepnúť. Viac v [čo vidí PrivacyNotes](/sk/help/what-can-you-see)."
       ]
     },
     "trackers-in-backup": {
@@ -1607,6 +1863,20 @@
       "a": [
         "Všetko, čo máš vytvorené: poznámky, záznamy v denníku so všetkými zapísanými hodnotami, úlohy, udalosti, položky trezora, záložky, kontakty, kresby, obrázky, zvuk a súbory, aj tie v koši. Obsahuje aj tvoje ručné nastavenia: priečinky a ich farby, pripnuté značky, vlastné motívy, tvoje lieky, vlastné sledované hodnoty, faktory a otázky na návyky, zapnuté sledované hodnoty a ich jednotky, odoberané kalendáre a rozloženie tvojho Domova.",
         "Vynecháva PIN zámku aplikácie, históriu poznámky, zoznam tvojich zariadení a vzhľad aplikácie, napríklad motív a veľkosť textu. [Obnova](/sk/help/restore-backup) pridá, čo tvojmu účtu chýba, a ponechá tvoje neskoršie úpravy. Poznámka presunutá do koša alebo odstránená po zálohe sa vráti. Ak chceš mať svoje sledované hodnoty v súbore, ktorý vieš otvoriť, použi **Stiahnuť JSON** v Nastavenia > Prenos > Sledované hodnoty ([súbory sledovaných hodnôt](/sk/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Odosiela kontrola únikov moje heslo?",
+      "a": [
+        "Nie. Tvoje zariadenie zmení heslo na hash SHA-1 a odošle iba jeho prvých 5 znakov službe [Have I Been Pwned](https://haveibeenpwned.com). Služba odpovie zoznamom všetkých uniknutých hashov, ktoré začínajú týmito znakmi, doplneným o návnady, a zhodu hľadá tvoje zariadenie samo. Have I Been Pwned vidí tvoju IP adresu a týchto 5 znakov, ktoré zdieľajú tisíce hesiel, nikdy nie heslo ani zvyšok jeho hashu. PrivacyNotes nevidí nič, pretože požiadavka ide priamo z tvojho zariadenia do služby.",
+        "Kontrola únikov je súčasťou Pro. Otvor prihlasovacie údaje a stlač **Skontrolovať úniky** pod položkou Sila hesla, alebo skontroluj všetky naraz z filtra typov v Trezore cez **Skontrolovať úniky všetkých prihlasovacích údajov**. Prihlasovacie údaje za PIN-om sa preskočia a demo nikdy nekontroluje. Možnosť „Pýtať sa pred kontrolou únikov“ v Nastavenia > Editor vráti okno, ktoré sa najprv spýta."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Vymaže PrivacyNotes skopírované heslá zo schránky?",
+      "a": [
+        "Áno, v aplikáciách pre počítač a telefón, a je to zadarmo. Heslo, kľúč, číslo karty alebo kód 2FA, ktoré skopíruješ, sa po 1 minúte vymaže, ak ho nič iné nenahradilo, a je označené ako citlivé pre správcov schránky. Čas zmeň, alebo to vypni, v Nastavenia > Zabezpečenie > Zámok > „Vymazať skopírované tajné údaje po“; voľba platí iba pre dané zariadenie.",
+        "[Rozšírenie prehliadača](/sk/help/browser-extension) vymaže aj to, čo z neho skopíruješ, po čase nastavenom pod „Vymazať schránku“ v jeho nastaveniach (1 minúta, ak to nezmeníš). Webová aplikácia kopíruje ako každá iná webová stránka, takže tam tajný údaj zostáva v schránke, kým neskopíruješ niečo iné."
       ]
     }
   }

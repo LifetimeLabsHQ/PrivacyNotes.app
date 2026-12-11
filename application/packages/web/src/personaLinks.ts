@@ -1,17 +1,14 @@
 /**
- * Logins and personas: one index of who uses whom, built once from the
- * listed notes, and filling a login's draft from a persona. Linking writes
- * only the login's own draft; nothing here writes another item.
- * An item behind the PIN keeps its body to itself: a gated login's link is
- * not read, a gated persona shows its title only.
- * Spec: docs/contrib/personas.md (section 6)
+ * One index of which login uses which persona, and filling a login's draft
+ * from a persona. Linking writes only the login's own draft. A gated login's
+ * link is not read and a gated persona shows its title only.
  */
 import type { TFunction } from 'i18next';
 import type { LocalNote } from './db';
 import { loginPersonaId, parseLoginBody, serializeLoginBody, withLoginPersona } from './loginBody';
 import { newLoginField, type LoginField } from './loginExtras';
 import { generateFrom, type PwGen } from './passwordGen';
-import { parsePersonaBody, personaFullName, type AvatarStyle, type PersonaData } from './personaBody';
+import { parsePersonaBody, personaFullName, type PersonaData } from './personaBody';
 
 export interface PersonaSummary {
   id: string;
@@ -19,7 +16,7 @@ export interface PersonaSummary {
   name: string;
   email: string;
   username: string;
-  avatar: { style: AvatarStyle; n: number };
+  avatar: PersonaData['avatar'];
   /** Behind the PIN right now: only the id and the title are known. */
   gated: boolean;
   /** Live logins linked to it that are not gated. */
@@ -174,11 +171,9 @@ export function personaTrashAsk(inUse: boolean): { enterConfirms: boolean; dontA
 }
 
 /**
- * A login's draft linked to a persona and, with `fill`, filled from it
- * (spec 6.2): the email in the main field, the username in a text field
- * labelled Username (replacing one with that label), and a new password from
- * the person's generator settings. With `replaceTyped` false, a username or
- * password already typed stays. Without `fill`, only `personaId` changes.
+ * Links a login's draft to a persona (spec 6.2); with `fill` it also writes
+ * the email, the username (custom text field) and a new password from the
+ * generator settings. A typed username or password stays unless `replaceTyped`.
  */
 export function fillLogin(
   loginBody: string,
@@ -211,7 +206,7 @@ export function fillLogin(
 
 /** The personas among `ids` that live logins use, with how many: what the
  *  trash question names. Nothing is written to those logins; their link
- *  waits for the persona's restore. Spec: docs/contrib/personas.md (decision 15, 6.4) */
+ *  waits for the persona's restore. */
 export function personasInUse(ids: readonly string[], index: PersonaIndex): { id: string; name: string; logins: number; gatedLogins: number; gated: boolean; titles: string[]; users: string[]; sites: string[]; more: number }[] {
   // Logins behind the PIN are not read, so any of them may use a persona: the
   // question counts the logins it can read and says the others are not counted.

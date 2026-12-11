@@ -1,13 +1,7 @@
 /**
- * Pick a picture that is already in Files and show it in the note (issue
- * #330). Nothing is uploaded or copied: the note points at the stored file,
- * so the picture costs no extra storage however many notes show it.
- *
- * The list is the Files pillar's pictures, newest note first, one entry per
- * stored file, and never a picture from a PIN-protected note that is still
- * locked (NotesView builds it).
- *
- * Spec: docs/internal/design/ui-patterns.md (section 107, the file card and the picker)
+ * Pick a picture already in Files and show it in the note. Nothing is uploaded or
+ * copied: the note points at the stored file. The list (built by NotesView) is
+ * one entry per stored file, newest note first, never from a still-locked PIN note.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

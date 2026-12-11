@@ -3,6 +3,7 @@ import { isUnsyncedLocalVault } from '../localOnly';
 import { hasLiveSignIn, signInStamp, signedOutSince, isLivePhrase } from '../liveSignIn';
 import { heartbeat } from '../devices';
 import { reportIfPhraseReplaced } from '../identity';
+import { reportSessionUnbound } from '../sessionUnbound';
 import type { Authed } from './shellTypes';
 import type { SupabaseClient } from '@notes/shared';
 
@@ -40,8 +41,9 @@ export function useDeviceHeartbeat(args: {
       // The 2FA gate refused this session: it may be one a phrase change
       // deleted. Asked here too, because the throttle lets only one of this
       // timer and the sync pass send the heartbeat.
-      // Spec: docs/internal/plans/phrase-change.md (section 7)
       else if (ok === 'mfa_required') await reportIfPhraseReplaced(livePhrase, 'heartbeat');
+      // A session with no device binding past its grace: register again.
+      else if (ok === 'session_unbound') void reportSessionUnbound();
     };
     const interval = setInterval(() => {
       if (!document.hidden) void check();

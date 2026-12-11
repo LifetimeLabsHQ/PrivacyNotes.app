@@ -33,7 +33,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites extra e os campos personalizados também vêm. Um cartão passa a cartão, e uma nota segura ou uma identidade passa a nota. As etiquetas continuam etiquetas, as aninhadas também, os favoritos chegam fixados e os itens arquivados vão para o arquivo. Os ficheiros anexados ficam para trás: guarda-os a partir do 1Password e anexa-os aqui.",
+            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites extra e os campos personalizados também vêm. Um cartão passa a cartão, uma identidade passa a identidade e um router sem fios passa a rede Wi-Fi. Uma nota segura, ou qualquer outro item como um passaporte, passa a nota. As etiquetas continuam etiquetas, as aninhadas também, os favoritos chegam fixados e os itens arquivados vão para o arquivo. Os ficheiros anexados ficam para trás: guarda-os a partir do 1Password e anexa-os aqui.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -316,7 +316,7 @@
       "app": "Bitwarden",
       "title": "Exporta o teu cofre do Bitwarden",
       "metaTitle": "Exportar um cofre do Bitwarden - PrivacyNotes",
-      "lead": "O Bitwarden exporta o teu cofre inteiro num único ficheiro .json não encriptado, ou num .zip com os teus anexos, e o PrivacyNotes arruma cada item no seu lugar: logins, cartões, chaves SSH e notas seguras.",
+      "lead": "O Bitwarden exporta o teu cofre inteiro num único ficheiro .json não encriptado, ou num .zip com os teus anexos, e o PrivacyNotes arruma cada item no seu lugar: logins, cartões, identidades, chaves SSH e notas seguras.",
       "sections": [
         {
           "h": "Exporta o teu cofre do Bitwarden",
@@ -330,8 +330,8 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Os logins passam a [entradas de login do Cofre](/pt/help/vault) (com os ícones dos sites), os cartões passam a entradas de cartão, as chaves SSH passam a entradas de chave SSH, e as notas seguras mais as identidades chegam como notas legíveis. As pastas do Bitwarden passam a etiquetas, e os favoritos chegam com estrela. As chaves de autenticação (TOTP) vêm também, por isso [os teus códigos 2FA continuam a funcionar](/pt/help/vault-totp), e o mesmo acontece com as passkeys que guardaste no Bitwarden. A partir de um .zip, cada anexo vai para o respetivo item.",
-            "O ficheiro exportado contém as tuas palavras-passe em texto simples, por isso importa-o, confirma que chegou tudo e depois apaga o ficheiro em condições. Dentro do PrivacyNotes tudo volta a ficar encriptado, no teu dispositivo e a caminho do servidor."
+            "Os logins passam a [entradas de login do Cofre](/pt/help/vault) (com os ícones dos sites), os cartões passam a entradas de cartão, as identidades passam a entradas de identidade, as chaves SSH passam a entradas de chave SSH, e as notas seguras chegam como notas legíveis. As pastas do Bitwarden passam a etiquetas, e os favoritos chegam com estrela. As chaves de autenticação (TOTP) vêm também, por isso [os teus códigos 2FA continuam a funcionar](/pt/help/vault-totp), e o mesmo acontece com as passkeys que guardaste no Bitwarden. A partir de um .zip, cada anexo vai para o respetivo item.",
+            "O ficheiro exportado contém as tuas palavras-passe em texto simples, por isso importa-o, confirma que chegou tudo e depois apaga o ficheiro em condições. Dentro do PrivacyNotes, os teus logins são encriptados no teu dispositivo."
           ]
         }
       ]
@@ -353,7 +353,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites extra e os campos personalizados também vêm. Um cartão passa a cartão, e uma nota segura ou uma identidade passa a nota. As pastas passam a etiquetas, as aninhadas também, os favoritos chegam fixados e os itens arquivados vão para o arquivo. Os itens do lixo do Enpass e os ficheiros anexados ficam para trás.",
+            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites extra e os campos personalizados também vêm. Um cartão passa a cartão, uma identidade passa a identidade, e uma nota segura ou qualquer outro item passa a nota. As pastas passam a etiquetas, as aninhadas também, os favoritos chegam fixados e os itens arquivados vão para o arquivo. Os itens do lixo do Enpass e os ficheiros anexados ficam para trás.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -838,7 +838,7 @@
         {
           "h": "Apaga o ficheiro exportado quando acabares: são as tuas palavras-passe em texto simples",
           "p": [
-            "No .csv exportado não há nada encriptado, venha ele dentro de um .zip ou não. Quem o abrir lê todas as palavras-passe que guardaste, por isso mantém-no na tua própria máquina, importa-o, confirma que chegou tudo e depois apaga o ficheiro e esvazia a reciclagem. Dentro do PrivacyNotes tudo volta a estar encriptado, no teu dispositivo e a caminho do servidor."
+            "No .csv exportado não há nada encriptado, venha ele dentro de um .zip ou não. Quem o abrir lê todas as palavras-passe que guardaste, por isso mantém-no na tua própria máquina, importa-o, confirma que chegou tudo e depois apaga o ficheiro e esvazia o Lixo. Dentro do PrivacyNotes, os teus logins são encriptados no teu dispositivo."
           ]
         }
       ]
@@ -1189,7 +1189,7 @@
       "app": "LastPass",
       "title": "Exporta o teu cofre do LastPass",
       "metaTitle": "Como exportar o teu cofre do LastPass - PrivacyNotes",
-      "lead": "O LastPass exporta o teu cofre num único ficheiro .csv, e o PrivacyNotes transforma as palavras-passe em logins e as notas seguras em notas ou cartões.",
+      "lead": "O LastPass exporta o teu cofre num único ficheiro .csv, e o PrivacyNotes transforma as palavras-passe em logins e as notas seguras em notas, cartões ou redes Wi-Fi.",
       "sections": [
         {
           "h": "Exporta a partir do LastPass",
@@ -1202,7 +1202,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada palavra-passe passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp). Uma nota segura passa a nota, e uma nota de cartão de pagamento passa a cartão. As pastas passam a etiquetas, as aninhadas também, e os favoritos chegam fixados. O ficheiro não tem datas, por isso cada item fica com o dia em que o importas.",
+            "Cada palavra-passe passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp). Uma nota segura passa a nota, uma nota de cartão de pagamento passa a cartão, e uma nota de palavra-passe Wi-Fi passa a rede Wi-Fi. As pastas passam a etiquetas, as aninhadas também, e os favoritos chegam fixados. O ficheiro não tem datas, por isso cada item fica com o dia em que o importas.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -1212,7 +1212,7 @@
       "app": "mSecure",
       "title": "Exporta o teu cofre do mSecure",
       "metaTitle": "Como exportar o teu cofre do mSecure - PrivacyNotes",
-      "lead": "O mSecure exporta os teus registos num único ficheiro .csv a partir da app de computador, e o PrivacyNotes transforma-os em logins, cartões e notas do Cofre, com os campos personalizados incluídos.",
+      "lead": "O mSecure exporta os teus registos num único ficheiro .csv a partir da app de computador, e o PrivacyNotes transforma-os em logins, cartões, identidades, redes Wi-Fi e notas do Cofre, com os campos personalizados incluídos.",
       "sections": [
         {
           "h": "Exporta a partir do mSecure",
@@ -1227,7 +1227,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites adicionais e os campos personalizados também vêm, com os seus nomes. Um campo secreto, como um PIN ou um código de recuperação, continua oculto. Um cartão passa a cartão. Uma nota segura passa a nota, e os outros tipos de registo, como uma identidade ou uma conta bancária, passam a notas que listam os seus campos, com o tipo de registo como etiqueta. As tuas etiquetas continuam a ser etiquetas. O ficheiro não tem datas nem favoritos, por isso cada item fica com o dia em que o importas.",
+            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e os sites adicionais e os campos personalizados também vêm, com os seus nomes. Um campo secreto, como um PIN ou um código de recuperação, continua oculto. Um cartão passa a cartão, uma identidade passa a identidade, e um registo de Wi-Fi ou de router passa a rede Wi-Fi. Uma nota segura passa a nota, e os outros tipos de registo, como uma conta bancária, passam a notas que listam os seus campos, com o tipo de registo como etiqueta. As tuas etiquetas continuam a ser etiquetas. O ficheiro não tem datas nem favoritos, por isso cada item fica com o dia em que o importas.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -1250,7 +1250,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada palavra-passe passa a [login do Cofre](/pt/help/vault) com os seus sites extra e campos personalizados, um campo escondido continua escondido. As notas chegam como notas, os cartões como cartões, e os dados pessoais como uma nota com cada detalhe na sua própria linha. A pasta de cada item passa a etiqueta. O ficheiro indica apenas a pasta onde um item está, não as pastas acima dela.",
+            "Cada palavra-passe passa a [login do Cofre](/pt/help/vault) com os seus sites extra e campos personalizados, e um campo escondido continua escondido. As notas chegam como notas, os cartões como cartões, e os dados pessoais como uma identidade. A pasta de cada item passa a etiqueta. O ficheiro indica apenas a pasta onde um item está, não as pastas acima dela.",
             "No plano gratuito o NordPass não guarda chaves 2FA, por isso o ficheiro não tem nenhuma. O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -1273,13 +1273,13 @@
         {
           "h": "Escolhe ZIP, não o encriptado com PGP",
           "p": [
-            "O ficheiro encriptado com PGP está bloqueado com a tua frase-passe, por isso o PrivacyNotes não o consegue ler, e a importação di-lo. O .csv também serve, mas não tem campos personalizados."
+            "O ficheiro encriptado com PGP está bloqueado com a tua frase-passe, por isso o PrivacyNotes não o consegue ler, e a importação di-lo. O .csv também serve, mas não tem campos personalizados nem passkeys."
           ]
         },
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada login passa a [login do Cofre](/pt/help/vault) com os seus sites extra, campos personalizados e datas. A chave 2FA também vem, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp). Quando um item tem email e nome de utilizador, o nome de utilizador preenche o login e o email passa a campo. As notas chegam como notas, os cartões como cartões, e as identidades como notas com cada detalhe na sua própria linha. Cada alias hide-my-email passa a nota com o seu endereço, para manteres a lista de que endereço deste a que site; o Proton continua a reencaminhar o correio enquanto a tua conta Proton estiver aberta. Com mais do que um cofre, cada cofre passa a etiqueta. Os itens no lixo ficam para trás.",
+            "Cada login passa a [login do Cofre](/pt/help/vault) com os seus sites extra, campos personalizados e datas. A chave 2FA também vem, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp), e o mesmo acontece com as passkeys que guardaste no Proton Pass. Quando um item tem e-mail e nome de utilizador, o nome de utilizador preenche o login e o e-mail passa a campo. As notas chegam como notas, os cartões como cartões, as identidades como identidades, as chaves SSH como chaves SSH e as redes Wi-Fi como redes Wi-Fi. Cada alias hide-my-email passa a nota com o seu endereço, para manteres a lista de que endereço deste a que site; o Proton continua a reencaminhar o correio enquanto a tua conta Proton estiver aberta. Com mais do que um cofre, cada cofre passa a etiqueta. Os itens no lixo ficam para trás.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }
@@ -1338,7 +1338,7 @@
         {
           "h": "Onde as coisas vão parar",
           "p": [
-            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp). Uma nota segura passa a nota e um cartão de pagamento passa a cartão. Os documentos de identificação e os dados pessoais passam a notas com os seus detalhes. As categorias passam a etiquetas, as aninhadas também. O Dashlane guarda um site por login, por isso um segundo site não está no ficheiro.",
+            "Cada login passa a [login do Cofre](/pt/help/vault) com a sua chave 2FA, por isso [os teus códigos continuam a funcionar](/pt/help/vault-totp). Uma nota segura passa a nota e um cartão de pagamento passa a cartão. Um nome nos teus dados pessoais passa a identidade, e os documentos de identificação e outros dados pessoais, como uma morada, passam a notas com os seus detalhes. As categorias passam a etiquetas, as aninhadas também. O Dashlane guarda um site por login, por isso um segundo site não está no ficheiro.",
             "O ficheiro exportado contém as tuas palavras-passe em texto simples. Importa-o, confirma que chegou tudo e depois apaga o ficheiro."
           ]
         }

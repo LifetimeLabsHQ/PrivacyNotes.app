@@ -3,7 +3,7 @@ id: 7f23
 title: "Domingo: sin planes"
 ---
 
-![El cruce de Shibuya de noche, bajo las pantallas.](/onboarding/shibuya.webp)
+![El cruce de Shibuya de noche, bajo las pantallas.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Hoy sin planes. El mejor de los tres días.*</span>
 

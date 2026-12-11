@@ -1,9 +1,7 @@
 /**
  * A captured page into a clip, with the app's clip engine (packages/clipper):
- * Readability and Turndown, the same rules and limits as Save as note in the
- * app. Needs a DOMParser, so it runs in the popup, in Chrome's offscreen
- * document, or in Firefox's background page.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E10)
+ * Readability and Turndown, the same rules and limits as Save as note. Needs
+ * a DOMParser: popup, Chrome's offscreen document, or Firefox's background page.
  */
 import { clipFits, clipHtml, isShortText, type Clip } from '@notes/clipper';
 import type { CapturedPage } from './capture';

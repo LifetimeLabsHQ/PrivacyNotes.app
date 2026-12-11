@@ -207,12 +207,8 @@ function TemplateRow({
 
 /**
  * Templates picker and manager window (lazy-loaded off the boot path).
- *
- * Uses `DockableWindow` (normal, full-window, and side-docked live panel - the
- * same controls as Settings and Graph), `KindChips` + grouped target-type
- * sections so each template's custom icon stays free in its left tile, and
- * inline `DeleteButton` on every row per RULES.md rule 6.
- * Spec: docs/internal/specs/templates.md (section 5.2)
+ * Rows are grouped by target type so each template's custom icon stays free
+ * in its left tile; every row has an inline `DeleteButton` (RULES.md rule 6).
  */
 export function TemplatesModal({
   mode,

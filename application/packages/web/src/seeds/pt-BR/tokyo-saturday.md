@@ -3,9 +3,9 @@ id: 7f22
 title: "Sábado: monte Fuji"
 ---
 
-Saí do hotel às cinco. Duas horas de trem, e a cidade simplesmente sumiu.
+![O monte Fuji com neve no topo, emoldurado por flores de cerejeira.](/onboarding/fuji.webp){width=100 cover=50}
 
-![O monte Fuji com neve no topo, emoldurado por flores de cerejeira.](/onboarding/fuji.webp)
+Saí do hotel às cinco. Duas horas de trem, e a cidade simplesmente sumiu.
 
 ```map
 35.3606, 138.7274

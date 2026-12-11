@@ -2,7 +2,6 @@
  * A whole new persona made outside the form (the login picker's New persona): in the country chosen last, from that
  * country's data and the full US town list, as the form's first roll is. Waits at most
  * NEW_PERSONA_WAIT_MS for the data, then rolls from what has loaded (the US and the built-in cities at worst).
- * Spec: docs/contrib/personas.md (sections 6.2, 16.6)
  */
 import { emptyPersonaData, type PersonaData } from './personaBody';
 import { rollPersona } from './personaGen';

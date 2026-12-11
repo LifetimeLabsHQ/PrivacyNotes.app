@@ -13,14 +13,12 @@ import { FOOTER_LINES_CSS, footerLinesHtml, mountFooterLines } from './footerLin
 
 const KICKER = 'font-mono text-meta font-semibold uppercase tracking-[0.18em] text-[#8F8776]';
 
-// Homepage footer. Link columns come from the shared ./footerData module,
-// the single source also used by the static /faq + /changelog pages
-// (../static-page-chrome.ts). Styling stays Tailwind here because the
-// static pages can't load it (see footerData.ts header).
-// The slab is dark ink in BOTH themes (like the static pages' footer).
-// Only its background rides a variable (--wl-footer): in dark mode the
-// slab lifts slightly above the page so the footer has a visible start;
-// the text colors stay warm literals because the ground is always dark.
+// Homepage footer. Link columns come from ./footerData, shared with the static
+// /faq + /changelog pages, which can't load Tailwind (see footerData.ts header).
+// The slab is dark ink in BOTH themes. Only its background rides a variable
+// (--wl-footer): in dark mode it lifts slightly above the page so the footer
+// has a visible start; the text colors stay warm literals because the ground
+// is always dark.
 
 // Also the glyph of the homepage header rail (LandingNav.tsx), at 15px like
 // the static-page rail, so a section shows one icon on every surface.

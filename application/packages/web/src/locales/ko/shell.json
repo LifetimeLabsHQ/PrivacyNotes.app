@@ -192,7 +192,6 @@
     "feedback": "피드백",
     "import": "가져오기",
     "downloads": "다운로드",
-    "rate": "평가",
     "markdown": "Markdown",
     "markdownTip": "암호화 안 함",
     "bookmarks": "북마크",
@@ -322,6 +321,8 @@
     "aboveList": "목록 위",
     "chipIcon": "아이콘",
     "chipLongPreview": "긴 미리보기",
+    "chipCover": "커버",
+    "chipLargeCover": "큰 커버",
     "chipSize": "파일 크기",
     "chipTags": "폴더 및 태그",
     "chipStatus": "상태 아이콘",
@@ -1191,7 +1192,8 @@
     "chipJson": "JSON 출력",
     "chipMcp": "AI 앱용 MCP",
     "factAddTitle": "추가만 가능",
-    "factAddSub": "이 명령어는 노트를 열거나 변경하거나 삭제할 수 없어요",
+    "factCloudAddTitle": "클라우드 수신함은 추가만 가능",
+    "factAddSub": "읽거나 편집하려면 아래에서 로컬 접근을 켜야 해요",
     "factEncTitle": "컴퓨터에서 암호화",
     "factEncSub": "보관함의 모든 노트와 마찬가지로요",
     "tagline": "터미널에서 모든 기기로",
@@ -1201,7 +1203,12 @@
     "stepSave": "첫 노트 저장",
     "mcpTitle": "AI 앱에서 사용하기",
     "mcpGuide": "MCP 설정 가이드",
-    "mcpHint": "이 내용을 AI 앱의 MCP 서버에 추가하세요. 그러면 같은 연결을 통해 어떤 채팅에서든 노트를 저장할 수 있어요.",
+    "mcpHint": "이 내용을 AI 앱의 MCP 서버에 추가하면 노트를 저장할 수 있고, 로컬 접근이 켜져 있으면 노트를 읽고 관리할 수도 있어요.",
+    "aiSetupTitle": "어디서부터 시작할지 모르겠나요? AI에게 설정을 맡기세요.",
+    "aiSetupSub": "이 프롬프트를 복사해 AI 앱이나 코딩 에이전트에 붙여 넣으세요. AI가 문서를 읽고 모든 단계를 안내하거나 직접 설정해 줘요.",
+    "aiSetupCopy": "설정 프롬프트 복사",
+    "aiSetupPreview": "프롬프트 미리 보기",
+    "aiSetupPrivacy": "계정 ID, 폴더 이름, 개인 경로는 포함되지 않아요",
     "statusConnected_other": "컴퓨터 {{count}}대 연결됨",
     "statusNone": "아직 연결 안 됨",
     "whereHeading": "노트가 저장되는 곳",
@@ -1453,6 +1460,10 @@
       },
       "storage": {
         "help": "암호화된 저장 공간 링과 다시 계산"
+      },
+      "vaultScore": {
+        "name": "보관함 점수",
+        "help": "저장된 비밀번호가 얼마나 강한지 100점 만점으로 보여 줘요"
       }
     },
     "empty": {
@@ -1474,6 +1485,12 @@
       "birthdays": "앞으로 30일 안에 생일이 없어요",
       "tracker": "아직 기록이 없어요",
       "milestone": "모든 마일스톤을 달성했어요"
+    },
+    "vaultScore": {
+      "empty": "아직 저장된 비밀번호가 없어요",
+      "leaked": "유출됨",
+      "reused": "재사용됨",
+      "aria": "보관함 점수 100점 중 {{score}}점. 보관함 열기"
     }
   }
 }

@@ -45,8 +45,6 @@ import {
  * items, on foreground and on launch; Pro locked (a refund) plans nothing,
  * which cancels everything this device scheduled. The daily check-in
  * reminder is one more item of the same plan, free, with no private text.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 7, section 8);
- * docs/internal/issues/0439.md (Reminder plan)
  */
 
 const ANDROID = __PN_BUILD_PLATFORM__ === 'android';
@@ -659,8 +657,6 @@ function ringAlert(a: Pick<PlannedAlert, 'key' | 'itemId'> & { title: string; bo
  * item id and the locked text, which holds no title. The view's next plan
  * removes it. A cold start in a new tab has neither and rings nothing until
  * the first unlock.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 8)
- * Spec: docs/internal/plans/phrase-lock-hardening.md (section 4 Q2)
  */
 type LockedAlert = Pick<PlannedAlert, 'key' | 'at' | 'itemId'> & { title: string; body: string };
 let lockedPlan: readonly LockedAlert[] = [];
@@ -802,7 +798,7 @@ export function useReminders({
 }: {
   notes: readonly LocalNote[];
   /** Protected sections: an item in one rings as "Reminder" with no title,
-   *  as a protected note does. Spec: docs/internal/specs/section-lock.md */
+   *  as a protected note does. */
   protectedViews?: readonly View[];
   /** The first read of this device's items has landed. Before it the list is
    *  empty, and a plan made from it would cancel every alert on the phone,

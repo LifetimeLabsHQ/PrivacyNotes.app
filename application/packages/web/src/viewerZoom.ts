@@ -1,9 +1,7 @@
 /**
- * The geometry of a zoomed picture in the viewer. The picture is laid out
- * once at its largest size and shown through one transform, so a pinch frame
- * changes no layout and no scroll position; iOS shows those a frame late,
- * which made the scroll-based zoom jitter under the fingers.
- * Spec: docs/internal/specs/viewer-pinch-zoom.md
+ * The geometry of a zoomed picture in the viewer. The picture is laid out once
+ * at its largest size and shown through one transform, so a pinch frame changes
+ * no layout and no scroll position (iOS shows those a frame late).
  */
 
 /** Where the picture sits: its zoom, and the stage pixel of its top left corner. */
@@ -50,9 +48,9 @@ export function clampViewerZoom(zoom: number, maxZoom: number): number {
 export const DOUBLE_TAP_ZOOM = 2;
 
 /**
- * Next zoom level for a double-tap gesture (#1134):
- * zooms in to `DOUBLE_TAP_ZOOM` (clamped to `maxZoom`) from fitted size,
- * or resets back to 1x when already zoomed in.
+ * Next zoom level for a double-tap gesture: zooms in to `DOUBLE_TAP_ZOOM`
+ * (clamped to `maxZoom`) from fitted size, or resets back to 1x when already
+ * zoomed in.
  */
 export function doubleTapZoom(currentZoom: number, maxZoom: number): number {
   return currentZoom > 1.05 ? 1 : clampViewerZoom(DOUBLE_TAP_ZOOM, maxZoom);
@@ -60,7 +58,7 @@ export function doubleTapZoom(currentZoom: number, maxZoom: number): number {
 
 /**
  * Vertical pixels of drag for an e-fold (~2.72x) zoom change during
- * double-tap + swipe up/down (#1134). Dragging down zooms in, up zooms out.
+ * double-tap + swipe up/down. Dragging down zooms in, up zooms out.
  */
 const DRAG_ZOOM_PX = 160;
 

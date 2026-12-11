@@ -5,35 +5,71 @@ import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction }
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import type { EditorState } from '@tiptap/pm/state';
 import { isPictureSelection } from './EncryptedImage';
-import { copySelectionAs } from './clipboardSpacing';
+import { copySelectionAs, pasteFromClipboard } from './clipboardSpacing';
 import { useContextMenu, isTouchContextMenu, isLongPressEcho, type ContextMenuItem } from './ContextMenu';
 import {
   iconCopy,
   iconEditPencil,
   iconExternal,
   iconTrash,
+  Clipboard,
   ClipboardText,
   Code,
   FileMd,
+  Globe,
   Highlighter,
   Link as LinkGlyph,
   Scissors,
   SortAscending,
   SortDescending,
+  TextAa,
   TextB,
   TextItalic,
   TextStrikethrough,
+  TextT,
   TextTSlash,
 } from './icons';
 import { linkHrefAt, openLinkHref } from './editorLinks';
+import { openExternal } from './openExternal';
+import { webSearchQuery, webSearchUrl } from './webSearch';
 import { planLineSort } from './sortLines';
 import { activeLocale } from './i18n';
 import { readColorPref } from './editorPrefs';
 import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS } from './editorColors';
+import { readPasteFormat } from './theme';
+import { inNativeShell } from './appShell';
+import { bindingKeyText } from './shortcutMatch';
 import type { TFunction } from 'i18next';
 
 /** Room under a touch selection for the drag handles Android hangs below it. */
 const TOUCH_HANDLE_HEIGHT = 32;
+
+/**
+ * The paste rows of the selection menu. "Paste" follows Settings > Editor >
+ * Pasted text, as Cmd/Ctrl+V does, and the row under it pastes the other
+ * way: as plain text, as Cmd/Ctrl+Shift+V does, or with formatting, which
+ * has no key. Both replace the selection. The apps show neither, because a
+ * page there never reads the clipboard (`pasteFromClipboard`).
+ * Spec: GitHub #1223
+ */
+export function pasteMenuItems(ed: TipTapEditor, t: TFunction<'editor'>): ContextMenuItem[] {
+  if (inNativeShell()) return [];
+  const paste: ContextMenuItem = {
+    label: t('bodyMenu.paste'),
+    icon: <Clipboard />,
+    shortcut: bindingKeyText({ mod: true, key: 'v' }),
+    onSelect: () => void pasteFromClipboard(ed),
+  };
+  if (readPasteFormat() === 'plain') {
+    return [paste, { label: t('bodyMenu.pasteWithFormatting'), icon: <TextAa />, onSelect: () => void pasteFromClipboard(ed, 'formatted') }];
+  }
+  return [paste, {
+    label: t('bodyMenu.pasteAsPlain'),
+    icon: <TextT />,
+    shortcut: bindingKeyText({ mod: true, shift: true, key: 'v' }),
+    onSelect: () => void pasteFromClipboard(ed, 'plain'),
+  }];
+}
 
 /** The menu state and the two handlers the editor root binds (`onMouseDownCapture`, `onContextMenu`). */
 export function useEditorBodyMenu({
@@ -69,10 +105,12 @@ export function useEditorBodyMenu({
    * of the toolbar, a link, and Sort when the selection is two or more lines
    * of one kind. Cut and Copy go through the browser so the editor's own
    * copy path writes the clipboard. "Copy as plain text" and "Copy as Markdown"
-   * write that text alone, so every app pastes what the label says. Highlight applies the colour the
+   * write that text alone, so every app pastes what the label says. The paste
+   * rows go through the editor's own paste path (`pasteMenuItems`). Highlight applies the colour the
    * toolbar remembers, or removes a highlight that is already there.
    */
   const selectionMenuItems = (ed: TipTapEditor): ContextMenuItem[] => {
+    const query = webSearchQuery(ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to, ' '));
     const remembered = readColorPref('highlight');
     const highlight = HIGHLIGHT_COLORS.find((c) => c.name.toLowerCase() === remembered) ?? DEFAULT_HIGHLIGHT;
     const toggleHighlight = () => {
@@ -85,6 +123,9 @@ export function useEditorBodyMenu({
       { label: t('common:actions.copy'), icon: iconCopy(), onSelect: () => { ed.commands.focus(); document.execCommand('copy'); } },
       { label: t('bodyMenu.copyAsPlain'), icon: <ClipboardText />, onSelect: () => copySelectionAs(ed, 'plain') },
       { label: t('bodyMenu.copyAsMarkdown'), icon: <FileMd />, onSelect: () => copySelectionAs(ed, 'markdown') },
+      ...pasteMenuItems(ed, t),
+      // The selected words in the system browser (#1255); a picture alone has none.
+      ...(query ? [{ type: 'separator' } as const, { label: t('bodyMenu.searchWeb'), icon: <Globe />, onSelect: () => openExternal(webSearchUrl(query), { browser: true }) }] : []),
       { type: 'separator' },
       { label: t('toolbar.bold'), icon: <TextB />, checked: ed.isActive('bold'), onSelect: () => ed.chain().focus().toggleBold().run() },
       { label: t('toolbar.italic'), icon: <TextItalic />, checked: ed.isActive('italic'), onSelect: () => ed.chain().focus().toggleItalic().run() },
@@ -149,7 +190,6 @@ export function useEditorBodyMenu({
       // menu. A caret, an empty line, a word and a selected picture keep the
       // browser menu, with its spelling, Look Up, Paste and Copy image. In
       // the desktop app the picture's own menu opens first (EncryptedImage.tsx).
-      // Spec: docs/internal/issues/archive/0414.md, docs/internal/issues/archive/0488.md
       const before = preClickRef.current;
       const sel = before?.selection;
       if (!before || !sel || sel.empty || before.doc !== ed.state.doc || at.pos < sel.from || at.pos > sel.to) return;

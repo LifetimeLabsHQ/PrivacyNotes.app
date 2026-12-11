@@ -30,13 +30,9 @@ import { extractKeyComment, parseSshKeyBody, serializeSshKeyBody, sshKeyFingerpr
 const SSH_FIELD_TYPES = ['text', 'date', 'hidden'] as const;
 const NO_SSH_FIELDS: LoginField[] = [];
 
-/* ────────────────────────────────────────────────────────────────
- * Ed25519 key pair generation via Web Crypto (or fallback message)
- *
- * Web Crypto doesn't support Ed25519 in all browsers. We attempt
- * it and show a message if it fails. Both keys are written in the
- * OpenSSH formats, the only ones every `ssh` build reads.
- * ──────────────────────────────────────────────────────────────── */
+/* Ed25519 key pair generation via Web Crypto, with a message if it fails: not
+ * every browser supports Ed25519. Both keys are written in the OpenSSH
+ * formats, the only ones every `ssh` build reads. */
 
 /** The key comment runs to the end of the line, so the label is folded onto one line. An
  *  empty label writes no comment, which is still a valid public key. Loaded on use so
@@ -79,7 +75,7 @@ interface SshKeyFormProps {
 }
 
 /** A browser download lands wherever the browser puts it; the desktop app
- *  never writes into ~/.ssh, and Windows has no chmod (issue #673). */
+ *  never writes into ~/.ssh, and Windows has no chmod. */
 function sshKeyDownloadHint() {
   if (detectPlatform() !== 'desktop') return 'sshKeyForm.downloadHint';
   return __PN_BUILD_PLATFORM__ === 'windows' ? 'sshKeyForm.downloadHintWindows' : 'sshKeyForm.downloadHintDesktop';

@@ -1,18 +1,9 @@
-/**
- * AWS Signature Version 4 for S3 requests (service `s3`), with WebCrypto only,
- * so it runs in the files Worker (`lib: ["ES2022", "WebWorker"]`), in a page
- * and under Node. Moved here from `packages/files-worker/src/queue.ts`, where
- * it signed the second copy, with what a client of a person's own bucket
- * needs (docs/contrib/own-storage.md, 7.4 and D6): the query decoded, each
- * name and value encoded again and sorted; any path encoded; and the address
- * of a bucket in the host-name style as well as the path style (T7).
- *
- * Its own subpath (`@notes/shared/sigv4`), off the barrel: the web app loads
- * it only by a dynamic import, in the web dev build of a bucket and in the S3
- * module's own tests, so it never reaches the boot path. In the desktop and
- * Android apps the native command signs (PR 4, rule 16), against the same
- * published examples.
- */
+/** AWS Signature Version 4 for S3 requests, with WebCrypto only, so it runs in
+ *  the files Worker, a page and Node. It signs what a client of a person's own
+ *  bucket needs: the query decoded,
+ *  each name and value encoded again and sorted; any path encoded. Off the barrel:
+ *  the web app loads it only by a dynamic import, off the boot path. The desktop
+ *  and Android apps sign natively, against the same published examples. */
 
 import { hexOfBytes, sha256Hex } from './digest.js';
 
@@ -140,14 +131,11 @@ export async function signS3(
   return { ...all, Authorization: `AWS4-HMAC-SHA256 Credential=${target.keyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` };
 }
 
-/**
- * The address of a bucket, or of `key` in it, in either style (T7): the path
- * style `https://<host>/<bucket>/<key>` that MinIO and most NAS software
- * want, or the host-name style `https://<bucket>.<host>/<key>` that AWS
- * wants. `endpoint` is the storage's address without the bucket. A bucket
- * name with a dot stays on the path style (a wildcard certificate covers one
- * label): the caller decides, and this refuses it in the host style.
- */
+/** The address of a bucket, or of `key` in it (T7): path style
+ *  `https://<host>/<bucket>/<key>` (MinIO, most NAS) or host-name style
+ *  `https://<bucket>.<host>/<key>` (AWS); `endpoint` excludes the bucket. A
+ *  bucket name with a dot stays on the path style (a wildcard certificate
+ *  covers one label): the caller decides, and the host style refuses it. */
 export function s3Url(endpoint: string, bucket: string, style: 'path' | 'host', key = '', query = ''): URL {
   const base = new URL(endpoint);
   const path = base.pathname.replace(/\/+$/, '');

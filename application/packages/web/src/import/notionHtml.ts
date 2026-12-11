@@ -1,12 +1,7 @@
 /**
- * Notion HTML export page -> PrivacyNotes Markdown converter.
- *
- * Verified against real Notion Web HTML exports (2026-11-25,
- * `.agents/skills/importer-lab/apps/notion.md`). Unlike Notion's "Markdown & CSV"
- * export (which flattens columns and drops text colors/highlights), the HTML
- * export carries explicit `data-notion-*` attributes for columns, column ratios,
- * callouts, text colors, background highlights, inline/block equations, code
- * languages, images, files, and page IDs.
+ * Notion HTML export page -> PrivacyNotes Markdown converter. Unlike the "Markdown & CSV" export, the
+ * HTML export carries explicit `data-notion-*` attributes for columns, column ratios, callouts, text
+ * colors, highlights, equations, code languages, images, files and page IDs.
  */
 
 import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS, TEXT_COLORS } from '../editorColors';
@@ -175,6 +170,7 @@ function readPropertiesTable(table: Element): { lines: string[]; tags: string[] 
         const href = a?.getAttribute('href')?.trim() ?? '';
         const text = inlineOnly(td.textContent ?? '');
         value =
+          // eslint-disable-next-line no-control-regex -- reject ASCII control characters in autolink href
           href && /^(?:https?:\/\/|mailto:)/i.test(href) && !/[\s<>`\x00-\x1f\x7f]/.test(href) && href === text
             ? `<${href}>`
             : escapeMarkdownText(text);
@@ -331,12 +327,12 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
     };
 
     const firstIsHeader = rows[0]!.querySelector('th') !== null || table.querySelector('thead') !== null;
-    const headerRow = firstIsHeader ? pad(grid[0]!) : new Array<string>(width).fill(' ');
+    const headerRow = firstIsHeader ? pad(grid[0]!) : Array.from({ length: width }, () => ' ');
     const bodyRows = (firstIsHeader ? grid.slice(1) : grid).map(pad);
 
     const lines = [
       `| ${headerRow.join(' | ')} |`,
-      `| ${new Array<string>(width).fill('---').join(' | ')} |`,
+      `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
       ...bodyRows.map((r) => `| ${r.join(' | ')} |`),
     ];
     return `\n${lines.join('\n')}\n\n`;

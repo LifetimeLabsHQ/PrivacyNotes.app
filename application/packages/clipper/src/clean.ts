@@ -1,11 +1,8 @@
 /**
- * Turn a downloaded HTML string into an inert document that holds only what
- * a reader of the page would see.
- *
- * `DOMParser` builds a document that runs no script and loads nothing, so a
- * stranger's page is safe to walk. It also has no layout, so nothing here can
- * ask the browser whether an element is visible: the attribute and inline
- * style checks below stand in for that.
+ * Turn downloaded HTML into an inert document of what a reader would see.
+ * `DOMParser` runs no script and loads nothing, so a stranger's page is safe
+ * to walk. It has no layout, so the attribute and inline style checks below
+ * stand in for asking the browser whether an element is visible.
  */
 
 /** Elements that never carry text a reader sees, or that run or embed code. */
@@ -27,9 +24,15 @@ const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b
 const LAZY_SRC = ['data-src', 'data-lazy-src', 'data-original', 'data-url', 'data-hi-res-src'];
 const LAZY_SRCSET = ['data-srcset', 'data-lazy-srcset'];
 
-/** Parse `html` and point its base at `finalUrl`, so every relative address
+/** The base each parsed page resolves against. Kept beside the document,
+ *  not in a `<base>` element: the app's CSP (`base-uri 'none'`) blocks that
+ *  element, so Readability would resolve against the app's own origin. */
+const BASES = new WeakMap<Document, string>();
+
+/** Parse `html` and record `finalUrl` as its base, so every relative address
  *  resolves against the page's own location after redirects. A `<base>` the
- *  page carries is kept, resolved against that same location. */
+ *  page carries is honored, resolved against that same location, then
+ *  removed. */
 export function parsePage(html: string, finalUrl: string): Document {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const own = doc.querySelector('base[href]')?.getAttribute('href');
@@ -43,15 +46,13 @@ export function parsePage(html: string, finalUrl: string): Document {
     }
   }
   for (const el of Array.from(doc.querySelectorAll('base'))) el.remove();
-  const el = doc.createElement('base');
-  el.setAttribute('href', base);
-  (doc.head ?? doc.documentElement).prepend(el);
+  BASES.set(doc, base);
   return doc;
 }
 
 /** The address the document resolves relative addresses against. */
 export function baseOf(doc: Document): string {
-  return doc.querySelector('base')?.getAttribute('href') ?? '';
+  return BASES.get(doc) ?? '';
 }
 
 /** Remove everything a reader would not see, and give every lazily loaded
@@ -63,6 +64,39 @@ export function cleanPage(doc: Document): void {
     if (HIDDEN_STYLE.test(el.getAttribute('style') ?? '')) el.remove();
   }
   for (const img of Array.from(doc.querySelectorAll('img'))) fixLazyImage(img);
+  resolveAddresses(doc, baseOf(doc));
+}
+
+/** A value that names its own scheme (`https:`, `mailto:`, `data:`). */
+const HAS_SCHEME = /^[a-z][a-z\d+.-]*:/i;
+
+function resolved(raw: string, base: string): string {
+  const value = raw.trim();
+  if (!value || HAS_SCHEME.test(value)) return raw;
+  try {
+    return new URL(value, base).href;
+  } catch {
+    return raw;
+  }
+}
+
+/** Make every relative `href`, `src` and `srcset` absolute against `base`,
+ *  so Readability, which resolves against the document's own base URI,
+ *  keeps the page's addresses. */
+function resolveAddresses(doc: Document, base: string): void {
+  if (!base) return;
+  for (const el of Array.from(doc.querySelectorAll('[href]'))) el.setAttribute('href', resolved(el.getAttribute('href')!, base));
+  for (const el of Array.from(doc.querySelectorAll('[src]'))) el.setAttribute('src', resolved(el.getAttribute('src')!, base));
+  for (const el of Array.from(doc.querySelectorAll('[srcset]'))) {
+    const set = el.getAttribute('srcset')!
+      .split(/,\s+(?=\S)/)
+      .map((part) => {
+        const [url = '', ...rest] = part.trim().split(/\s+/);
+        return [resolved(url, base), ...rest].join(' ');
+      })
+      .join(', ');
+    el.setAttribute('srcset', set);
+  }
 }
 
 function fixLazyImage(img: Element): void {

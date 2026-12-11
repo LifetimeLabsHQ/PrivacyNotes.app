@@ -11,7 +11,7 @@ type ChangelogItem = {
   type: ChangelogItemType;
   text: string;
   /** Key of a screenshot on the /changelog page only, or several in order;
-   *  the app never loads them. Spec: docs/internal/plans/changelog-screenshots.md */
+   *  the app never loads them. */
   shot?: string | string[];
   /** Numbers of the public GitHub issues this item answers, linked on the
    *  /changelog page to credit the people who asked. */
@@ -29,6 +29,202 @@ export type ChangelogRelease = {
 };
 
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.992',
+    date: '2026-12-10',
+    title: 'Vault health: weak, reused, leaked and expired at a glance',
+    items: [
+      { type: 'new', text: 'See how strong each saved password is, why, and how to make it stronger, in every login and in the browser extension, and find the weak ones with the new Weak passwords filter in the Vault.', issues: [1158], shot: 'password-strength' },
+      { type: 'new', text: 'Check one login or all of them for passwords found in known data breaches (Pro), without your password ever leaving your device, then open the leaked ones with the Leaked passwords filter.', issues: [1158], link: { phrase: 'known data breaches', href: '/help/leak-check' }, shot: ['leak-check', 'leak-check-ask'] },
+      { type: 'new', text: 'Find logins that share a password with the new Reused passwords filter, and items past their expiration date with the Expired filter.', issues: [1158], shot: 'vault-reused' },
+      { type: 'new', text: 'A Vault score widget on Home (Pro) rates your passwords out of 100, counts the Weak, Reused, Leaked and Expired ones, and opens the Vault on each with a click.', issues: [1158], shot: 'vault-score' },
+      { type: 'new', text: 'Cards recognize their network as you type and show its logo, with the right number spacing and security code length.', shot: 'card-network' },
+      { type: 'improved', text: 'On phones a login shows Username, Password and 2FA first with the website below, and the login view shows each full web address instead of just its domain.', issues: [1277, 1278] },
+      { type: 'improved', text: 'Cmd/Ctrl + Enter now saves contacts and calendar events too, just like Vault items.' },
+    ],
+  },
+  {
+    version: '0.991',
+    date: '2026-12-10',
+    title: 'Credential Exchange: move passwords and passkeys between apps',
+    items: [
+      { type: 'new', text: 'Import and export Credential Exchange files, the new standard for moving logins, passkeys, 2FA keys, cards, identities and more between password managers.', issues: [1168], shot: 'credential-exchange' },
+      { type: 'new', text: 'On iOS 26 and later, bring your passwords and passkeys straight over from Apple Passwords, or send them from PrivacyNotes to another app, with no file in between.', issues: [1168] },
+      { type: 'new', text: 'On Android, move logins, 2FA keys and passkeys to and from other password managers on the same phone, after a fresh unlock.', issues: [1168] },
+      { type: 'improved', text: 'Passkeys now come along when you import a Bitwarden or Proton Pass file.' },
+    ],
+  },
+  {
+    version: '0.990',
+    date: '2026-12-10',
+    title: 'Note covers: a banner picture at the top of a note',
+    items: [
+      { type: 'new', text: 'Give any note a cover picture at the top and reposition it, from the note menu under Design > Cover, Insert > Cover image, or a right-click on a picture already in the note.', issues: [1238], shot: 'note-cover' },
+      { type: 'new', text: 'Covers help you tell notes apart in lists and the grid, as a soft wash behind the row or as a large picture on top, with the Cover and Large cover list options.', issues: [1238], shot: ['list-cover-fade', 'list-covers'] },
+    ],
+  },
+  {
+    version: '0.989',
+    date: '2026-12-11',
+    title: 'Phones: swipe back, drag the sidebar, swipe sheets away',
+    items: [
+      { type: 'new', text: 'On phones, swipe from the left edge to go back from a note or a Settings section, and the page follows your finger the whole way.', issues: [1266], shot: 'swipe-back' },
+      { type: 'new', text: 'Drag the sidebar open and closed with your finger, and swipe a sheet down to close it.', issues: [1266] },
+      { type: 'new', text: 'On Android 14 and later, the back gesture shows where it takes you before you let go.', issues: [1266] },
+      { type: 'improved', text: 'Rows light up when you tap them, so you see what you picked.', issues: [1266] },
+    ],
+  },
+  {
+    version: '0.988',
+    date: '2026-12-10',
+    title: 'Calendar: drag tasks, swipe on phones, and fold Tasks sections',
+    items: [
+      { type: 'new', text: 'Drag a dated task to another day, stretch it over several days, or right-click it (long press on phones) to move it to today, tomorrow or next week, mark it complete or remove its date.', issues: [1235], shot: 'calendar-task-menu' },
+      { type: 'new', text: 'Swipe sideways over the calendar on a phone to go to the next or previous day, week or month.', issues: [1244] },
+      { type: 'new', text: 'Fold the Items with tasks and All tasks sections in Tasks, and they stay folded on that device.', issues: [1236] },
+    ],
+  },
+  {
+    version: '0.987',
+    date: '2026-12-10',
+    title: 'Password generator: PINs, character groups, custom characters',
+    items: [
+      { type: 'new', text: 'Turn letters, numbers and symbols on or off as groups, make a PIN of 4 to 16 digits in one tap, and add or leave out characters of your own under Advanced, in the app and the browser extension.', issues: [1216, 1217, 1218, 1260], shot: ['generator-groups', 'generator-pin'] },
+      { type: 'improved', text: 'The generator and the login form now agree on how strong a password is, and a generator opened for a username or a Wi-Fi password only offers what fits there.' },
+      { type: 'improved', text: 'Advanced tells you when a left-out character empties a group, or when a character you added belongs to a group that is off.' },
+      { type: 'fixed', text: 'Your own characters follow the group switches, PIN mode makes digits only, and every control fits at the extension width in every language.', issues: [1246] },
+      { type: 'fixed', text: 'Avoid ambiguous leaves out only the look-alike characters it shows, so the lowercase i is back.', issues: [1259] },
+    ],
+  },
+  {
+    version: '0.986',
+    date: '2026-12-10',
+    title: 'Ninja learns your favorite picks and searches the web',
+    items: [
+      { type: 'new', text: 'Ninja learns what you pick on each device and puts your usual choices first, and plain words after + now make a note first.', issues: [1255] },
+      { type: 'new', text: 'In the desktop app, Cmd/Ctrl + 1 to 9 opens one of the first nine Ninja results, and holding Cmd/Ctrl shows each number.', issues: [1255] },
+      { type: 'new', text: 'Search the web for your words from the last row in Ninja, or from the right-click menu on selected text.', issues: [1255], shot: 'ninja-web-search' },
+      { type: 'new', text: 'Paste with or without formatting right from the right-click menu in the web app.', issues: [1223], shot: 'text-menu-web' },
+    ],
+  },
+  {
+    version: '0.985',
+    date: '2026-12-11',
+    title: 'Date titles: start new items with the date',
+    items: [
+      { type: 'new', text: 'Notes, task lists, drawings, doodles and canvases can start with the date as their title, like journals, chosen per type in Settings > Calendar > Date & Time > Date titles.', issues: [1262], shot: ['date-titles', 'date-title-list'] },
+      { type: 'improved', text: 'Typing /time puts Date and time first in the menu.', issues: [1271] },
+      { type: 'fixed', text: 'A note titled from its first line no longer repeats that line as its preview in the list.', issues: [1262] },
+    ],
+  },
+  {
+    version: '0.984',
+    date: '2026-12-10',
+    title: 'History shows what changed in a Vault item and deletes versions',
+    items: [
+      { type: 'new', text: 'History marks which fields of a Vault item changed and shows the old value struck through, while passwords and other secrets stay hidden.', issues: [1245], shot: 'vault-history' },
+      { type: 'new', text: 'Delete a single version or the whole history of any note or Vault item.', issues: [1245] },
+    ],
+  },
+  {
+    version: '0.983',
+    date: '2026-12-11',
+    title: 'CLI: let your AI app set it up for you',
+    items: [
+      { type: 'new', text: 'Copy a ready-made setup prompt from Settings > CLI into your AI app or coding agent, and it walks you through the setup or does it for you, never asking for your recovery phrase, PIN or login codes.', shot: 'cli-ai-setup' },
+      { type: 'improved', text: 'Turning on Local access alone now shows the setup for AI apps, and the CLI settings fit narrow windows.' },
+    ],
+  },
+  {
+    version: '0.982',
+    date: '2026-12-10',
+    title: 'Duration trackers for screen time, reading or practice',
+    items: [
+      { type: 'new', text: 'Log time in hours and minutes with the new Duration type for custom trackers, with the average, low and high in Statistics.', issues: [1195], shot: ['duration-type', 'duration-checkin'] },
+      { type: 'improved', text: 'The heart rate tracker now reads Resting heart rate, which is what Apple Health and Health Connect share, and sleep under an hour shows in minutes.' },
+    ],
+  },
+  {
+    version: '0.981',
+    date: '2026-12-10',
+    title: 'Nine new picture styles for Vault Personas',
+    items: [
+      { type: 'new', text: 'Persona pictures come in nine styles, including Mask, Bot, Prism and theme Icons, with a larger picker, Undo, and full-size PNG export.', shot: 'persona-styles' },
+      { type: 'improved', text: 'The Persona form opens on a tidy identity card with the picture, the country and New person in one place.', shot: 'persona-card' },
+    ],
+  },
+  {
+    version: '0.980',
+    date: '2026-12-10',
+    title: 'Twelve new community themes',
+    items: [
+      { type: 'new', text: 'Twelve community themes join the theme gallery, each with its own icon: Bauhaus 1919, Terracotta, Feel Good Inc., Hallownest, Gotham, Dune, Dark Side, Backrooms, The Gentlemen, Breaking Bad, Better Call Notes and HHM.', link: { phrase: 'theme gallery', href: '/themes' }, shot: 'community-themes' },
+    ],
+  },
+  {
+    version: '0.979',
+    date: '2026-12-10',
+    title: 'Selected word counts, search totals and times on list rows',
+    items: [
+      { type: 'new', text: 'Select text to see its word and character count next to the note\'s total in the status bar.', issues: [1230], shot: 'selected-word-count' },
+      { type: 'new', text: 'Every list shows how many items match while you search.', issues: [1212], shot: 'search-count' },
+      { type: 'new', text: 'Show the time beside the date on list rows with the new Time option, in your own date and clock format.', shot: 'list-time' },
+      { type: 'new', text: 'Draw a thin line between list rows with the new Divider option.' },
+    ],
+  },
+  {
+    version: '0.978',
+    date: '2026-12-10',
+    title: 'Linux: fast long notes and big tables, and your own file picker',
+    items: [
+      { type: 'new', text: 'The Linux app opens your desktop\'s own file picker, such as the KDE or GNOME one, whenever your system offers it.', issues: [1250] },
+      { type: 'improved', text: 'Long notes stay fast in the Linux app: saving, typing, selecting and switching notes no longer slow down as a note grows.', issues: [806] },
+      { type: 'improved', text: 'Large tables no longer freeze in the Linux app when you hover, click or type in them.', issues: [806] },
+      { type: 'fixed', text: 'Dropping a file onto the Linux app no longer pastes its local path into a note; attach files with Click to choose.', issues: [1249] },
+    ],
+  },
+  {
+    version: '0.977',
+    date: '2026-12-10',
+    title: 'Arabic letters larger and clearer in notes',
+    items: [
+      { type: 'improved', text: 'Arabic letters in notes draw larger, so vowel marks read clearly beside Latin text, with no setting and no change to your notes.', issues: [1253], shot: 'arabic-vowels' },
+      { type: 'fixed', text: 'Arabic follows each note font on Linux, and right-to-left event titles and notes type and trim in the right direction.', issues: [1232, 1222, 1226] },
+    ],
+  },
+  {
+    version: '0.976',
+    date: '2026-12-11',
+    title: 'Share PrivacyNotes with a friend, and new help answers',
+    items: [
+      { type: 'new', text: 'Rate or share, in the Help menu and the About tab, lets you send PrivacyNotes to a friend in one tap.', issues: [1190], shot: 'rate-or-share' },
+      { type: 'improved', text: 'New help answers cover templates, tabs, kanban boards, repeating tasks, graph view, editing PDFs, scanning documents, reading text from pictures, using Pro offline, health sync and more, and older answers now match the app.', issues: [1251] },
+    ],
+  },
+  {
+    version: '0.975',
+    date: '2026-12-11',
+    title: 'Faster sign-in and new vaults, and fixes',
+    items: [
+      { type: 'improved', text: 'Signing in and creating a new vault are faster, the app starts sooner, and a slow sign-in says it is still working instead of timing out.', issues: [1269] },
+      { type: 'improved', text: 'The app lock shows its unlock prompt sooner when you come back to the app, and Dead man\'s switch settings are easier to read.' },
+      { type: 'improved', text: 'Every release on GitHub now comes with a software bill of materials that lists each component it ships.' },
+      { type: 'improved', text: 'Google Play no longer lists PrivacyNotes as incompatible with laptops and tablets that have no camera or GPS.' },
+      { type: 'fixed', text: 'Lock app now locks every open tab of the web app at once.' },
+      { type: 'fixed', text: 'A device that needs your own storage secret says so instead of Not synced, and Intel Macs without a T2 chip remember the secret after a restart.', issues: [1273, 1276] },
+      { type: 'fixed', text: 'Passkeys in the browser extension work inside sign-in frames, such as on banking sites, and Firefox no longer drops the passkey prompt.' },
+      { type: 'fixed', text: 'Dollar signs stay as typed in PDF and other exports, a free account can turn read-only off on items restored from a Pro backup, and the New button sits centered on iPad.', issues: [1274, 1275, 1272] },
+      { type: 'fixed', text: 'Clicking into another column after selecting a picture moves the caret there, a picture dropped on a callout\'s edge stays inside it, and moving an item into a space with one folder files it there without asking.', issues: [1257, 1258, 1261] },
+      { type: 'fixed', text: 'Clicking another Vault item with unsaved changes asks before leaving, and Discard on a new item no longer leaves an empty row.' },
+      { type: 'fixed', text: 'Scrolling a long note on a phone stays smooth to the end, and double-clicking a card on a zoomed-out canvas no longer resets the view.', issues: [1255] },
+      { type: 'fixed', text: 'Fully completed task notes leave Items with tasks while completed tasks are hidden, ticked tasks finish their animation before they move, multi-day bars open on a click, the phone calendar handle and space switch behave, and the Home calendar shrinks when folded to one week.', issues: [1234, 1211, 1224, 1227, 1201, 1241] },
+      { type: 'fixed', text: 'Open in tab is back in item menus, the docked panel you used last stays in front, Zen mode and your reading place survive the app lock, and Windows no longer flashes white when the window comes back.', issues: [1214, 1220, 1225, 1233] },
+      { type: 'fixed', text: 'Changing to a 24-word phrase no longer starts over when the PIN times out, and turning fingerprint unlock on or off is kept even if the app lock fires during the prompt.', issues: [1242] },
+      { type: 'fixed', text: 'A note with a typed sidebar tag no longer also shows under Untagged, and a click beside a small picture puts the caret after it instead of opening its toolbar.', issues: [1213, 1256] },
+      { type: 'fixed', text: 'Vault polish: matching SSH key icons, passkey marks that fit the row, Cmd/Ctrl + Enter saving from the title, renaming files in View mode, smooth resizing of small pictures, and the Android keyboard staying up on a long-press paste.', issues: [1152, 1167, 1192, 1196] },
+      { type: 'fixed', text: 'The browser extension signs in with a passkey on sites that redirect first, such as Google accounts, toolbar buttons open with Enter and Space, phone tab tiles no longer overlap their buttons, and site icons line up with titles.' },
+    ],
+  },
   {
     version: '0.972',
     date: '2026-12-07',

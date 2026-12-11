@@ -7,11 +7,8 @@ import { ListPaneHeader } from './ui';
 
 /**
  * A shut section's one pane. There is nothing to list, so the list column
- * steps aside and this takes the wide pane, as the Markdown entry state does;
- * its title row is the list's own, which carries the section switcher and the
- * phone's drawer button. The gate is the protected note's own, worded for a
- * section.
- * Spec: docs/internal/specs/section-lock.md (section 7)
+ * steps aside and this takes the wide pane; its title row is the list's own,
+ * which carries the section switcher and the phone's drawer button.
  */
 export function SectionGate({
   view,

@@ -32,6 +32,8 @@
     "lostPasskeys_one": "{{count}} passkey salva com um login ficou de fora. Mantenha-a no seu app antigo, ou adicione uma nova passkey nesse site.",
     "lostPasskeys_many": "{{count}} passkeys salvas com logins ficaram de fora. Mantenha-as no seu app antigo, ou adicione novas passkeys nesses sites.",
     "lostPasskeys_other": "{{count}} passkeys salvas com logins ficaram de fora. Mantenha-as no seu app antigo, ou adicione novas passkeys nesses sites.",
+    "passkeysOverLimit_one": "{{count}} passkey além das 10.000 que uma importação verifica ficou de fora. Importe o resto a partir de um segundo arquivo.",
+    "passkeysOverLimit_other": "{{count}} passkeys além das 10.000 que uma importação verifica ficaram de fora. Importe o resto a partir de um segundo arquivo.",
     "foldersFromNotebooks_one": "{{count}} pasta recriada a partir dos seus cadernos ({{filed}}).",
     "foldersFromNotebooks_other": "{{count}} pastas recriadas a partir dos seus cadernos ({{filed}}).",
     "parsingJson": "Analisando o JSON…",
@@ -325,6 +327,22 @@
     "unsupportedFiles_one": "{{count}} arquivo vinculado é de um tipo que uma importação em Markdown não consegue trazer, como um arquivo .txt. O nome dele foi mantido. A exportação SiYuan .sy.zip traz o arquivo junto.",
     "unsupportedFiles_other": "{{count}} arquivos vinculados são de um tipo que uma importação em Markdown não consegue trazer, como arquivos .txt. Os nomes deles foram mantidos. A exportação SiYuan .sy.zip traz os arquivos junto.",
     "tooDeep": "Alguns blocos estavam aninhados fundo demais para serem lidos e ficaram de fora."
+  },
+  "cxf": {
+    "notCxf": "Este arquivo não é um arquivo Credential Exchange. No seu gerenciador de senhas, exporte um arquivo .json no formato Credential Exchange (CXF).",
+    "tooLarge": "Este arquivo tem mais de 16 MB, o máximo que uma importação Credential Exchange lê.",
+    "truncatedItems_one": "{{count}} item além dos 10.000 que uma importação aceita ficou de fora.",
+    "truncatedItems_other": "{{count}} itens além dos 10.000 que uma importação aceita ficaram de fora.",
+    "truncatedCollections_one": "{{count}} coleção está aninhada em mais de 32 níveis e não virou pasta.",
+    "truncatedCollections_other": "{{count}} coleções estão aninhadas em mais de 32 níveis e não viraram pastas.",
+    "skippedDuplicatePasskeys_one": "{{count}} passkey que aparece duas vezes no arquivo ficou de fora. A primeira cópia foi importada.",
+    "skippedDuplicatePasskeys_other": "{{count}} passkeys que aparecem duas vezes no arquivo ficaram de fora. As primeiras cópias foram importadas.",
+    "skippedUncertifiedApps_one": "{{count}} link de app Android sem certificado de assinatura ficou de fora, porque não dá para distinguir o app de uma cópia dele.",
+    "skippedUncertifiedApps_other": "{{count}} links de apps Android sem certificado de assinatura ficaram de fora, porque não dá para distinguir os apps de cópias deles.",
+    "skippedSshKeys_one": "{{count}} chave SSH com a chave privada em um formato que este app não lê ficou de fora.",
+    "skippedSshKeys_other": "{{count}} chaves SSH com as chaves privadas em formatos que este app não lê ficaram de fora.",
+    "unknownTypes_one": "{{count}} entrada de um tipo que este app não conhece foi ignorada.",
+    "unknownTypes_other": "{{count}} entradas de um tipo que este app não conhece foram ignoradas."
   },
   "bitwarden": {
     "convertingItems": "Convertendo os itens…",

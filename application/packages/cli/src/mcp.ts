@@ -1,14 +1,7 @@
 /**
- * `privacynotes mcp`: the same `privacynotes`, as a Model Context Protocol server over stdio,
- * so an AI app with no terminal can work with PrivacyNotes as tools. One JSON-RPC 2.0
- * message a line on stdin, one answer a line on stdout; nothing else may reach stdout.
- *
- * All 16 tools are always listed in `tools/list`; a tool whose action is switched off
- * (or when the desktop app is closed/locked) answers `isError: true` with the plain fix.
- * `bridge.json` is re-read on every tool call because its endpoint and key rotate at each
- * desktop listener start.
- *
- * Spec: docs/internal/plans/agent-cli.md (section 3.9); docs/internal/specs/cli-local-access.md (sections 3.1, 3.4, 3.5)
+ * `privacynotes mcp`: an MCP server over stdio, one JSON-RPC message a line; nothing but answers may reach
+ * stdout. Every tool is always listed: one whose action is off, or whose app is closed or locked, answers
+ * `isError: true` with the fix. `bridge.json` is re-read per call: its endpoint and key rotate per start.
  */
 import { bridgeCall, isAbsoluteLocalPath, readLocalImageFile, saveWithBridgeFallback, type BridgeCaller, type LocalImageFile } from './bridge';
 import { CliError, splitFolderCreateTarget, type Connection } from './core';

@@ -3,7 +3,7 @@ id: 7f23
 title: "Неділя: нічого не заплановано"
 ---
 
-![Перехрестя Сібуя вночі під екранами.](/onboarding/shibuya.webp)
+![Перехрестя Сібуя вночі під екранами.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Сьогодні без плану. Найкращий із трьох днів.*</span>
 

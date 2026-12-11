@@ -3,7 +3,7 @@ id: "9110"
 title: 搬家
 ---
 
-![夜里一条安静的街道。只有一家店亮着灯，门边挂着一盏纸灯笼。](/onboarding/moving-in.webp)
+![夜里一条安静的街道。只有一家店亮着灯，门边挂着一盏纸灯笼。](/onboarding/moving-in.webp){width=100 cover=50}
 
 你可以把四类东西搬过来：笔记、日记条目、书签和密码。
 

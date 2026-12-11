@@ -15,7 +15,6 @@
  * Move, Delete and the menu button. A list that passes `moreItems` keeps the menu button on
  * the bar at every width: below the folded actions it lists the bulk actions
  * that have no button, such as Read-only, Protect and Duplicate.
- * Spec: docs/internal/design/ui-patterns.md (toolbar icon-only buttons, section 194)
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -117,7 +116,11 @@ export function SelectionToolbar({
   const actions: Action[] =
     mode === 'normal'
       ? [
-          { key: 'export', label: t('selectionToolbar.export'), onClick: onExport, icon: <Download /> },
+          // The More menu's rows carry an Export submenu, so the plain button
+          // stays only where no More menu is passed (beta.privacynotes.app #284).
+          ...(moreItems === undefined
+            ? [{ key: 'export', label: t('selectionToolbar.export'), onClick: onExport, icon: <Download /> }]
+            : []),
           {
             key: 'pin',
             label: allStarred ? t('shell:contextMenu.unpin') : t('shell:contextMenu.pin'),

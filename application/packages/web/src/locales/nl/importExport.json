@@ -30,7 +30,9 @@
     "healthDetail": "Synchronisatie op het apparaat",
     "healthDescIos": "Importeer je eerdere stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne en work-outs rechtstreeks uit Apple Health op deze telefoon.",
     "healthDescAndroid": "Importeer je eerdere stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne en work-outs rechtstreeks uit Health Connect op deze telefoon.",
-    "healthOpenAction": "Gezondheidsimport instellen"
+    "healthOpenAction": "Gezondheidsimport instellen",
+    "transferFromApp": "Overzetten vanuit een andere app",
+    "importCxfFile": ".json-bestand importeren"
   },
   "folderImport": {
     "tagLabel": "Notities ook taggen per map",
@@ -136,6 +138,8 @@
     "browserBookmarks": "Het bladwijzerbestand (.html) uit \"Export bookmarks\" in je browser, of de .zip die Safari schrijft. Chrome, Firefox, Safari, Edge, Opera, Brave en Vivaldi bevatten allemaal hetzelfde bestand. Mappen en datums gaan mee.",
     "vcard": "Het .vcf-bestand dat je adresboek exporteert: iPhone en Mac via iCloud of Contacten, Android, Google Contacten. Elke kaart komt mee, foto's inbegrepen, en hetzelfde bestand twee keer importeren slaat de mensen over die je al hebt.",
     "bitwarden": "Onversleutelde kluisexport uit Bitwarden (Tools > Export vault > .json, of .zip (with attachments)). Logins, kaarten, identiteiten, SSH-sleutels, beveiligde notities, TOTP-codes, passkeys en bijlagen komen allemaal mee.",
+    "cxf": "Een Credential Exchange-bestand (.json) is de standaard van de FIDO Alliance om een kluis tussen wachtwoordmanagers te verhuizen. Logins, passkeys, 2FA-sleutels, kaarten, identiteiten, SSH-sleutels en wifinetwerken gaan mee, en collecties worden mappen. Het bestand is niet versleuteld, dus verwijder het zodra de import klaar is.",
+    "cxfAndroid": "Zet logins, passkeys, 2FA-sleutels, kaarten, identiteiten, SSH-sleutels en wifinetwerken rechtstreeks over uit een andere wachtwoordmanager op deze telefoon, of importeer een Credential Exchange-bestand (.json), de standaard van de FIDO Alliance. Er wordt niets opgeslagen totdat je het voorbeeld hebt gecontroleerd.",
     "browserPasswords": "Het wachtwoordbestand (.csv) uit Chrome, Edge, Brave, Opera, Vivaldi, Firefox of Safari, of de .zip die Safari schrijft. Elke regel wordt een login. Gooi het bestand weg als je klaar bent - het bevat je wachtwoorden in platte tekst.",
     "gpx": "Importeer wandelingen, hardloop- of fietstochten of routepunten (.gpx, of meerdere samen in een .zip) uit Garmin, Komoot, AllTrails, OsmAnd of Apple Watch-apps. Elke track wordt een notitie met een interactieve routekaart, afstand, hoogte en datum.",
     "strava": "Vraag in Strava je archief aan onder Settings > My Account > Download or Delete Your Account en sleep de .zip hierheen, of sleep een losse .gpx-activiteit. Behoudt titels, datums, sporttags, beschrijvingen en GPX-routes.",
@@ -154,7 +158,8 @@
     "gpx": "GPX-tracks",
     "kmlGeoJson": "KML & GeoJSON",
     "spreadsheets": "Spreadsheets",
-    "documents": "Documentbestanden"
+    "documents": "Documentbestanden",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Herstel een PrivacyNotes-back-up die je eerder hebt geëxporteerd.",
@@ -331,7 +336,13 @@
     "textBackupTitle": "Alle tekst (.json)",
     "textBackupDesc": "Alle tekstinhoud en metagegevens als gewone JSON, om te lezen of voor scripts. Laat afbeeldingen, audio en bestanden weg. Niet versleuteld, dus bewaar het op een veilige plek.",
     "vaultExportTitle": "Kluisitems (.json)",
-    "vaultExportDesc": "Logins, kaarten, identiteiten, SSH-sleutels, wifinetwerken en persona's in Bitwarden-formaat, dat de meeste wachtwoordmanagers kunnen importeren. Laat bijgevoegde bestanden weg. Niet versleuteld, dus bewaar het op een veilige plek.",
+    "vaultExportDesc": "Logins, kaarten, identiteiten, SSH-sleutels, wifinetwerken en persona's, met hun passkeys. Het Bitwarden-formaat kunnen de meeste wachtwoordmanagers importeren. Credential Exchange is de standaard van de FIDO Alliance. Laat bijgevoegde bestanden weg. Niet versleuteld, dus bewaar het op een veilige plek.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Overzetten naar een andere app",
+    "vaultAndroidTransferHint": "Om je logins en passkeys naar een andere app op deze telefoon te verhuizen, zet je hier Automatisch invullen op telefoon aan, start je de import in die app en kies je PrivacyNotes. Je ontgrendelt met biometrie of je app-PIN of toegangscode voordat er iets wordt verstuurd.",
+    "cxfDemotedSshKeys_other": "{{count}} SSH-sleutels staan in het bestand als tekst in verborgen velden, niet als sleutels. Dit formaat bevat een privésleutel alleen zonder wachtwoordzin, als PKCS#8 of als OpenSSH Ed25519-sleutel.",
+    "cxfDemotedSshKeys_one": "{{count}} SSH-sleutel staat in het bestand als tekst in een verborgen veld, niet als sleutel. Dit formaat bevat een privésleutel alleen zonder wachtwoordzin, als PKCS#8 of als OpenSSH Ed25519-sleutel.",
     "placesExportTitle": "Plaatsen en tracks (.geojson)",
     "placesExportDesc": "Elke notitie met een plaats en elke GPS-route in standaard GeoJSON-formaat, klaar voor QGIS, uMap of een andere kaartviewer. Met PIN beveiligde items en de prullenbak blijven erbuiten.",
     "bookmarksOnlyHeading": "Alleen bladwijzers",
@@ -394,10 +405,8 @@
     "summaryFailed": "{{count}} mislukt",
     "typesHint": "Afbeeldingen, documenten, audio, video, zip. Max {{limit}} MB per bestand.",
     "typesHintSize": "Afbeeldingen, documenten, audio, video, zip. Max. {{limit}} per bestand.",
-    "proPitch": "Met Pro gaat de limiet naar 50 MB per bestand.",
     "proPitchSize": "Pro verhoogt de limiet naar {{limit}} per bestand.",
     "proPitchCta": "Upgraden",
-    "storagePitch": "Met een opslaguitbreiding gaat hij naar 100 MB per bestand.",
     "storagePitchCta": "Opslag toevoegen",
     "pausedTitle": "Uploads gepauzeerd",
     "minimize": "Uploads minimaliseren",
@@ -527,5 +536,12 @@
     "afterExportAction": "Automatisch back-up maken",
     "toastOverdue_one": "Je laatste back-up is {{count}} dag oud",
     "logMissing_one": "{{count}} afbeelding of bestand is niet meegenomen"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "Op deze iOS-versie gaan passkeys zonder hun PRF-geheim mee. De paar sites die dat gebruiken om versleutelde gegevens te ontgrendelen, kunnen je vragen de passkey opnieuw in te stellen. Vanaf iOS 26.4 gaat het wel mee.",
+    "signInToFinish": "Een andere app heeft je wachtwoorden en passkeys gestuurd. Meld je aan om ze te importeren.",
+    "noExporterAndroid": "Nog geen app op deze telefoon biedt zijn logins aan om over te zetten. Exporteer in plaats daarvan een Credential Exchange-bestand (.json) uit die app en importeer dat bestand.",
+    "failed": "Het overzetten is niet afgerond. Probeer het opnieuw, of verhuis de items in plaats daarvan met een Credential Exchange-bestand.",
+    "tooLarge": "Dit is meer dan een overdracht tussen apps aankan. Verhuis de items in plaats daarvan met een Credential Exchange-bestand (.json)."
   }
 }

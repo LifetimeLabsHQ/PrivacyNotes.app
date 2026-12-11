@@ -8,7 +8,7 @@ import { db, type LocalNote } from '../db';
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
 import { currentKeyEpoch, epochOf, keyEpochColumn, ringKeyCopies } from '../keyRing';
 import { isPhraseReplacedRefusal, phraseReplacedStop } from '../phraseReplaced';
-import { buildSyncBase, fieldsOfLocal, serverStamp } from '../noteMerge';
+import { buildSyncBase, fieldsOfLocal, serverCreatedAt } from '../noteMerge';
 import { healthDeleteTokensOf, rememberDeletedHealthSyncIds } from '../notesRepo';
 import { rememberUnsyncedDeletes } from '../unsyncedDeletes';
 import { isUuid } from '../uuid';
@@ -55,19 +55,11 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
       ? []
       : dirty.filter((n) => n.deleted !== 1);
 
-  // 2a. Batch tombstone - set deleted_at on the server. Other devices
-  // see the tombstone via the changed_at pull sweep and bulkDelete locally.
-  // The server empties the row and keeps it as a marker for good (0098).
-  // `.is('deleted_at', null)` makes the operation idempotent: rows
-  // already tombstoned by another device are skipped without error.
-  // Chunked in groups of 50 to keep the `.in()` URL under server limits.
-  // On chunk failure, continue pushing remaining chunks so one bad note
-  // doesn't block others. Failed chunks stay in Dexie for retry. (#91)
-  // Each tombstone carries its seal (tombstoneSeal.ts), so the other
-  // devices can tell this delete from one made with a session alone. A
-  // server without migration 0130 answers PGRST202, and the rest of the
-  // pass sends the plain update with no seal, as an older app does.
-  // Spec: docs/contrib/sync-protocol.md (section 3, sealed deletes)
+  // 2a. Batch tombstone: set deleted_at on the server; `.is('deleted_at', null)`
+  // makes it idempotent. Chunks of 50 keep the `.in()` URL short; a failed chunk
+  // stays in Dexie for retry and does not block the rest. Each tombstone
+  // carries its seal (tombstoneSeal.ts); on PGRST202 (no migration 0130) the
+  // rest of the pass sends the plain update.
   let sealedDeletes = true;
   const sendTombstones = async (chunk: string[]) => {
     if (sealedDeletes) {
@@ -98,24 +90,20 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
         break;
       }
       const chunk = deleteIds.slice(i, i + TOMBSTONE_CHUNK);
-      // `.select('id')` is load-bearing: without it PostgREST answers 204
-      // with no body and no row count, so an UPDATE that matched NOTHING
-      // is indistinguishable from one that tombstoned every row. This
-      // code then bulkDeleted the local tombstones either way, which
-      // destroyed the only record that the delete was still pending -
-      // the note stayed alive on the server, kept counting against the
-      // quota, and came back on the next device to pull from epoch.
+      // `.select('id')` is load-bearing: without it PostgREST answers 204 with
+      // no body or row count, so an UPDATE that matched nothing looks like one
+      // that tombstoned every row. The local tombstones would be bulkDeleted,
+      // losing the only record the delete is pending: the note stays alive on
+      // the server, counts against the quota, and returns on a device that
+      // pulls from epoch.
       const { data: tombstoned, error, status: tombstoneStatus } = await sendTombstones(chunk);
       if (!error) {
         const confirmed = new Set((tombstoned ?? []).map((r) => r.id as string));
-        // Rows the UPDATE did not touch are not automatically failures.
-        // The `.is('deleted_at', null)` guard makes this idempotent, so a
-        // row another device already tombstoned is legitimately skipped,
-        // and a row that never reached the server has nothing to
-        // tombstone. Both are done. What must NOT be dropped is a row
-        // that is still alive and simply out of reach - an RLS rejection
-        // under a session whose pubkey link is broken looks exactly like
-        // a successful no-op from here.
+        // Untouched rows are not all failures: one another device already
+        // tombstoned is skipped by the `.is` guard, and one that never reached
+        // the server has nothing to tombstone. Both are done. A row still alive
+        // but out of reach must not be dropped: an RLS rejection under a session
+        // with a broken pubkey link looks like a successful no-op from here.
         const unaccounted = chunk.filter((id) => !confirmed.has(id));
         // The confirmed ids the server held no live row for: tombstoned by
         // another device, or never pushed. A never-pushed one leaves no record
@@ -206,7 +194,7 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
       user_pubkey: pubkey,
       ciphertext: bytesToBase64(ciphertext),
       nonce: bytesToBase64(nonce),
-      created_at: serverStamp(note.createdAt),
+      created_at: serverCreatedAt(note),
       updated_at: sentStampOf(note),
       ...keyEpochColumn(),
       ...clientBindColumn(),
@@ -214,13 +202,11 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
   };
 
   /** Record rows the server accepted: each takes the generation it was
-   *  pushed as, its nonce and its base. That holds even for a row edited
-   *  while the push was in flight, because the edit was made on the very
-   *  copy that was pushed, so the next push goes out over this generation
-   *  instead of meeting its own write as a conflict. Only a row with no
-   *  such edit (unchangedSince) is marked clean. A text note whose body
-   *  changed meanwhile keeps the pushed body as its base body, so a later
-   *  edit on another device merges over it line by line. */
+   *  pushed as, its nonce and its base, even if edited while the push was in
+   *  flight, so the next push goes over this generation instead of meeting its
+   *  own write as a conflict. Only a row with no such edit (unchangedSince) is
+   *  marked clean. A text note whose body changed meanwhile keeps the pushed
+   *  body as its base body, so another device's edit merges line by line. */
   const recordPushed = async (pushed: Array<{ note: LocalNote; nonce: string }>) => {
     const synced = pushed.map(({ note, nonce }) => ({
       note,
@@ -244,30 +230,19 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
     ctx.state.pushedCount += pushed.length;
   };
 
-  // 2b-i. Bulk-insert first-time pushes.
-  //
-  // The conflict-aware path below costs up to THREE sequential round
-  // trips per note that does not exist server-side yet: a conditional
-  // update that matches nothing, a select to find out why, then the
-  // insert. On a 500-note import that is ~1500 requests in strict
-  // series - about ten minutes, during which the app reports each pass
-  // as a successful sync while other devices watch the notes trickle in
-  // twenty at a time.
-  //
-  // One batched probe tells us which ids the server already has. The
-  // ones it does not can be inserted in bulk, with no conflict to
-  // detect: there is nothing on the server to conflict with. Everything
-  // else falls through to the per-note path completely unchanged, so
-  // conflict detection for real edits is untouched.
+  // 2b-i. Bulk-insert first-time pushes. The conflict-aware path below costs
+  // up to three sequential round trips per note not yet on the server (a
+  // conditional update that matches nothing, a select, the insert): ~1500
+  // requests in series for a 500-note import. One batched probe finds which
+  // ids the server has; the rest insert in bulk, with nothing to conflict
+  // with, and the others fall through to the per-note path unchanged.
   let pending = toUpsert;
-  // A quota refusal does not stop the other rows: the server refuses only a
-  // write that grows the count or the bytes, so an account at its limit can
-  // still save every note it holds, and a shorter edit or a move to the
-  // Trash behind a refused one is what makes the room. The refusal is
-  // remembered (a refused new note in bulk, or any refused row of the
-  // per-note path), every worker goes on to the end of the queue, and the
-  // pass reports it in its result instead of throwing (beta #204 items 1
-  // and 2). The cost is one refused request per grown note on each pass.
+  // A quota refusal does not stop the other rows: only a write that grows the
+  // count or bytes is refused, so an account at its limit can still save
+  // every note it holds, and a shorter edit or a move to Trash behind a
+  // refused one makes the room. The refusal is remembered, every worker goes
+  // on to the end of the queue, and the pass reports it in its result instead
+  // of throwing. Cost: one refused request per grown note on each pass.
   if (toUpsert.length > 1 && !ctx.state.pushEnded) {
     const PROBE_CHUNK = 200;
     const INSERT_CHUNK = 50;
@@ -341,7 +316,7 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
         }
         // Remembered before the send, as the per-note path does: an insert
         // whose answer is lost has landed, and the per-note path that retries
-        // it must read the row as this device's own (beta #197 item 9).
+        // it must read the row as this device's own.
         sendable.forEach((note, k) => rememberSent(note.id, rows[k]!.nonce));
         const bulkReq = supabase.from('notes').insert(step3 ? rows.map((r) => sentRow(ctx, r)) : rows);
         const { data: insertedRows, error, status: insertStatus } = step3
@@ -449,13 +424,12 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
       uploaded = true;
     }
 
-    // The update lands only while the server row still carries the nonce
-    // this device recorded as synced. A stamp cannot say that: a copy that
-    // missed another device's edit takes a fresh stamp the moment anyone
-    // stars, retags or files it, and a stamp guard would let its old body
-    // replace the newer one. A row with no recorded generation guards on
-    // UNRECORDED_GENERATION, so its update always misses and the conflict
-    // read below decides.
+    // The update lands only while the server row still carries the nonce this
+    // device recorded as synced. A stamp cannot say that: a copy that missed
+    // another device's edit takes a fresh stamp when anyone stars or files it,
+    // and a stamp guard would let its old body replace the newer one. No
+    // recorded generation guards on UNRECORDED_GENERATION, so the update always
+    // misses and the conflict read decides.
     rememberSent(note.id, row.nonce);
     const { data: updated, error: updateErr, status: updateStatus } = await supabase
       .from('notes')
@@ -621,28 +595,11 @@ export async function pushPass(ctx: PassCtx): Promise<void> {
     await resolvePushConflict(ctx, note, existing);
   };
 
-  // Run the per-note pushes with bounded concurrency rather than one at
-  // a time.
-  //
-  // Serially, every note the server ALREADY HAS costs one strictly
-  // serialized round trip, and the 2b-i bulk path above never helps
-  // them - it only batches first-time inserts. So any bulk action over
-  // existing notes (trash 500, restore 500, star 500, retag 500, move
-  // 500 to a folder) paid 500 sequential round trips with the sync
-  // mutex held: about 40 s at an 80 ms RTT and 100 s at 200 ms, during
-  // which the app reports itself as merely "syncing".
-  //
-  // Every iteration of pushOne is independent and order-free: the
-  // generation guard, the zero-rows conflict probe and the recordPushed
-  // timestamp check are all keyed on one note.id, and no cross-note ordering
-  // exists server-side either - each write gets its own trigger-stamped
-  // changed_at (migration 0066) and the pull applies rows one by one.
-  // Concurrency therefore changes throughput only, never the outcome of
-  // any single note. Deliberately modest: concurrent writes contend on
-  // the same pubkey_quotas row through the notes_enforce_quota trigger,
-  // so a high number buys little and just moves the queue into the
-  // database.
-  // Spec: docs/internal/design-decisions.md (sync push concurrency)
+  // Per-note pushes run with bounded concurrency: serially, every note the
+  // server already has costs one round trip with the sync mutex held (500
+  // notes at an 80 ms RTT is about 40 s). Each pushOne is independent and
+  // order-free (the guards key on one note.id), so this changes throughput
+  // only. Kept modest: writes contend on the pubkey_quotas row via a trigger.
   const PUSH_CONCURRENCY = 8;
 
   // The first SessionExpiredError (or another throw) wins and stops

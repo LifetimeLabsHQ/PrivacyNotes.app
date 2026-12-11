@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">Autorrelleno de PrivacyNotes</string>
     <string name="pn_af_config_body">Gestiona el autorrelleno del teléfono, la biometría y las sugerencias del teclado en PrivacyNotes &gt; Ajustes &gt; Autorrelleno del teléfono.</string>
     <string name="pn_af_biometric_prompt_reason">Desbloquea PrivacyNotes para rellenar tus credenciales</string>
+    <string name="pn_af_cxp_export_account_sub">Inicios de sesión y passkeys guardados</string>
+    <string name="pn_af_cxp_export_title">¿Exportar a {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Desbloquea PrivacyNotes para enviar tus inicios de sesión y passkeys guardados a {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Desbloquear y exportar</string>
     <string name="pn_af_wrong_passcode_remaining_one">Código de acceso incorrecto - queda {{count}} intento</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN incorrecto - queda {{count}} intento</string>
     <string name="pn_af_title">PrivacyNotes</string>

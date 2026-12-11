@@ -8,7 +8,7 @@ export const PN_ICON = '/favicon.svg';
 
 /** One source card: the mark beside the name, the file types under it. A
  *  click opens the source's panel (`SourcePanel`) under the card's row; a
- *  second click closes it. Spec: docs/internal/design/patterns/151-160.md (section 157) */
+ *  second click closes it. */
 export function SourceTile({ icon, label, detail, open, panelId, disabled, onToggle, ...rest }: {
   icon: ReactNode;
   label: string;

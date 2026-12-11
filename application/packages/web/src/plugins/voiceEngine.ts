@@ -1,12 +1,7 @@
 /**
- * Voice to text, the web engine, inside the plugin worker: Whisper small (q8)
- * on onnxruntime-web directly, not transformers.js (plugins-files.md 1.4):
- * the log-mel input, one encoder run per 30-second window, the merged
- * decoder with its cache, greedy search **with timestamp tokens** (without
- * them Whisper stops at a pause and drops most of a German clip,
- * plugins-bench.md 4.1), and the byte-level decode. The audio comes as 16 kHz
- * mono PCM, decoded on the main thread.
- * Spec: docs/internal/plans/plugins.md (section 6.6)
+ * Voice to text, the web engine, in the plugin worker: Whisper small (q8) on
+ * onnxruntime-web, not transformers.js (plugins-files.md 1.4). Greedy search
+ * **needs timestamp tokens**: without them Whisper stops at a pause (plugins-bench.md 4.1).
  */
 import type * as Ort from 'onnxruntime-web/wasm';
 import { applyTimestampRules, cutWindow, joinSegments, logMel, makeDecoder, SAMPLE_RATE, SAMPLES_PER_TIMESTAMP, WINDOW, type Tokens } from './whisper';
@@ -123,7 +118,7 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
         }
         const prompt = [config.decoder_start_token_id, langIds.get(lang)!, config.task_to_id.transcribe];
         let out = await step(prompt, hidden, null);
-        // "No speech" is what the model says right after <|startoftranscript|>: the first row of this step, not the last (beta #240 item 7).
+        // "No speech" is what the model says right after <|startoftranscript|>: the first row of this step, not the last.
         const afterStart = (out.logits!.data as Float32Array).subarray(0, out.logits!.dims[2]!);
         if (softmaxAt(afterStart, noSpeech) > NO_SPEECH) {
           seek += slice.length;

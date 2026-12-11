@@ -1,15 +1,7 @@
 /**
- * The Counter custom tracker type (GitHub #812): something used again and
- * again up to a limit, such as a razor blade that lasts 30 shaves.
- *
- * Nothing stores a running total. A total on a template or in one entry
- * would change with each use, and a whole-value merge would keep one
- * device's count, as the medication supply would (section 6.7 of the
- * tracker spec). So each journal day holds the uses of that day, and the
- * total is computed: the uses of the day and the days before it, back to
- * the newest day with a "Start again". That day's entry also holds `reset`,
- * the uses after the restart, and only those count.
- * Spec: docs/internal/mood-wellness-tracker.md section 16.1 (Counter)
+ * The Counter custom tracker type: something used up to a limit, e.g. a razor blade
+ * that lasts 30 shaves. No running total is stored, as a whole-value merge would keep one
+ * device's count: each day holds its uses, summed back to the newest "Start again" (`reset`).
  */
 
 import { COUNTER_DAY_MAX, type CustomTrackerEntry, type JournalTrackerData } from './trackerTypes';
@@ -23,12 +15,9 @@ function restarted(e: CustomTrackerEntry): boolean {
 }
 
 /**
- * The total of a counter on `day`: the uses of `day` (from `live`, the entry
- * as the open panel holds it, when there is one) and of every day before
- * it, back to the newest restart. Without `live`, the day's uses come from
- * the history, so a second entry of one day that holds no count shows the
- * count of the first. `history` is the tracker history, newest day first;
- * an entry without its day cannot be placed and does not count, and of two
+ * The total of a counter on `day`: its uses (from `live`, the entry the open panel holds,
+ * else the history) and those of every day before it, back to the newest restart.
+ * `history` is newest day first; an entry without its day does not count, and of two
  * entries of one day that both hold the counter, only the first counts.
  */
 export function counterTotal(

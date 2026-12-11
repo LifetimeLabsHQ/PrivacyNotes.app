@@ -4,22 +4,13 @@ import type { LocalNote } from './db';
 import { HoverLabel } from './HoverLabel';
 import { useIsTouchDevice } from './useIsMobile';
 import { ArrowSquareOut, DotsThreeOutlineVertical, Trash } from './icons';
-import { SETTINGS_BTN } from './ui';
+import { Button } from './ui';
 import { ARMED_MS } from './ui/DeleteButton';
 
 /**
- * The row / tile actions a saved bookmark wears across Bookmarks, All and Pinned.
- *
- * Clicking or tapping the bookmark row opens its detail pane (`BookmarkItem`,
- * matching Notes, Vault and Contacts) so accidental taps never launch the
- * browser (#981, #1027). The Open icon stays visible at rest on both phone and
- * desktop for fast 1-click launches, routed through the PIN-gated `onOpen`.
- *
- * On desktop, Delete sits to the start of Open inside `.pn-action-hover` and
- * fades in on hover with its inline armed "Delete?" pill (`ARMED_MS`).
- * On touch, a "..." menu button sits beside Open for edit, copy, delete, etc.
- *
- * Spec: docs/internal/design/ui-patterns.md (sections 74 and 104)
+ * Clicking or tapping the bookmark row opens its detail pane (`BookmarkItem`)
+ * so accidental taps never launch the browser. The Open icon stays visible at
+ * rest for 1-click launches, routed through the PIN-gated `onOpen`.
  */
 export function BookmarkRowActions({
   note,
@@ -88,17 +79,16 @@ export function BookmarkRowActions({
 
   if (armed) {
     return (
-      <button
-        type="button"
+      <Button
+        action="delete"
+        variant="secondary"
         onClick={arm}
         /* Opaque bg-surface-2, and bordered like the icon button it replaces,
-           so the row title underneath never bleeds through.
-           Spec: docs/internal/design/ui-patterns.md (section 74) */
-        className={`${SETTINGS_BTN} !rounded-full !border-danger/50 !bg-surface-2 !px-2.5 !py-1 !text-small !text-danger hover:!border-danger`}
+           so the row title underneath never bleeds through. */
+        className="!rounded-full !border-danger/50 !bg-surface-2 !px-2.5 !py-1 !text-small !text-danger hover:!border-danger"
       >
-        <Trash aria-hidden="true" />
         {t('common:actions.deleteConfirm')}
-      </button>
+      </Button>
     );
   }
 
@@ -111,8 +101,7 @@ export function BookmarkRowActions({
             onClick={arm}
             aria-label={t('common:actions.delete')}
             /* Opaque bg-surface-1 / hover:bg-surface-2 so the row title underneath
-               never bleeds through on hover (reported 2026-08-25).
-               Spec: docs/internal/design/ui-patterns.md (section 74) */
+               never bleeds through on hover (reported 2026-08-25). */
             className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-danger inline-flex items-center justify-center transition hover:border-danger hover:bg-surface-2"
           >
             <Trash aria-hidden="true" />

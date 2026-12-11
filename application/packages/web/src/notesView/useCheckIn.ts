@@ -1,8 +1,8 @@
 import type { TrackerSetupTab } from '../TrackerConfig';
-import { isWeekJournal, getMondayIso, journalTitle, toLocalIso } from '../notesViewUtils';
+import { isWeekJournal, getMondayIso, toLocalIso } from '../notesViewUtils';
+import { newJournalTitle } from '../newItem';
 import type { JournalTrackerData } from '../trackerTypes';
 import { createNote, updateNote } from '../notesRepo';
-import { activeLocale } from '../languages';
 import { useMemo, useRef } from 'react';
 import { checkInEntry, checkInOwnGate } from '../checkIn';
 import { db, type LocalNote } from '../db';
@@ -74,7 +74,7 @@ export function useCheckIn(args: {
     );
     if (existing) {
       const trackers = {
-        ...((existing.trackers as Record<string, unknown> | undefined) ?? {}),
+        ...(existing.trackers as Record<string, unknown> | undefined),
         weekReflection: text,
       };
       // handleTrackersChange, not updateNote: it patches React state and
@@ -84,13 +84,7 @@ export function useCheckIn(args: {
     }
     const monday = getMondayIso();
     const note = await createNote(
-      journalTitle(
-        new Date(monday + 'T12:00:00'),
-        userSettings.journalTitleFormat,
-        userSettings.journalTitleSuffix,
-        activeLocale(),
-        userSettings.journalTitlePattern,
-      ),
+      newJournalTitle(new Date(monday + 'T12:00:00'), userSettings),
       '',
       undefined,
       undefined,
@@ -107,7 +101,6 @@ export function useCheckIn(args: {
    * the entry when the day has none, as the New button does. Writes run one
    * after another, so two quick taps never create two entries, and each
    * merges against the stored row (handleTrackersPatch).
-   * Spec: docs/internal/issues/0439.md (Spec)
    */
   // A shut Journals section is out of `listedNotes`, but a check-in still
   // writes today's entry: find it in the whole store, or a second one is made.
@@ -147,7 +140,7 @@ export function useCheckIn(args: {
       if (!id) {
         const date = new Date(day + 'T12:00:00');
         const note = await createNote(
-          journalTitle(date, userSettings.journalTitleFormat, userSettings.journalTitleSuffix, activeLocale(), userSettings.journalTitlePattern),
+          newJournalTitle(date, userSettings),
           '', undefined, undefined, 'journal', spaceFolderForNew(),
         );
         const stamp = { journalDate: day, ...(day < toLocalIso(new Date()) ? { backfilled: true } : {}) };

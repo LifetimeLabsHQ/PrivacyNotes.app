@@ -667,6 +667,8 @@
     "appLockOff": "Opcja Blokuj aplikację jest wyłączona - włącz ją na <tab>karcie Blokada</tab>, aby ekran blokady pojawiał się przy otwarciu.",
     "biometricWarningTitle": "Wyłącz odblokowanie biometryczne, aby uzyskać prawdziwą ochronę alarmową",
     "biometricWarningTitlePasscode": "Wyłącz odblokowanie biometryczne, aby uzyskać prawdziwą ochronę alarmowym kodem dostępu",
+    "biometricEnableTitle": "Odblokowanie biometryczne omija Twój PIN alarmowy",
+    "biometricEnableTitlePasscode": "Odblokowanie biometryczne omija Twój alarmowy kod dostępu",
     "biometricWarning": "Przy włączonym odblokowaniu biometrycznym ktoś może skierować urządzenie na Twoją twarz lub przyłożyć Twój palec, aby odblokować PrivacyNotes bez sięgania po PIN alarmowy.",
     "biometricWarningPasscode": "Przy włączonym odblokowaniu biometrycznym ktoś może skierować urządzenie na Twoją twarz lub przyłożyć Twój palec, aby odblokować PrivacyNotes bez sięgania po alarmowy kod dostępu.",
     "disableBiometrics": "Wyłącz biometrię",

@@ -8,27 +8,11 @@ import { stripToPlainText } from './notesViewUtils';
 import type { NotesIndexOps } from './searchIndexSync';
 
 /**
- * The Related group of the Connections panel: notes the open note does not
- * link, but that are about the same thing. Three signals, each a ranking of
- * its own, fused by Reciprocal Rank Fusion (`fuseRankings`):
- *
- * - Words: the open note's 25 heaviest terms by TF-IDF, compared by cosine
- *   with every note that shares one of them (the MoreLikeThis method).
- * - Links: notes that link to the same note, and notes linked from the same
- *   note, weighed by how rare that shared note's links are (Adamic-Adar).
- * - Tags: a shared tag that few notes carry.
- * - Meaning, when the user turned on the on-device model (onDeviceAi.ts):
- *   the notes nearest in meaning. It joins the fusion; it never replaces words.
- *
- * Every hit carries its reason, so the panel can say why it is there. Only
- * markdown notes that are listable take part: never a PIN-protected or locked
- * note, never a vault entry or a contact (`isEligible` in the caller). The
- * index lives in memory only, like the search index, and is never persisted.
- *
- * Spec: docs/internal/specs/related-notes.md (section 5)
+ * The Related group of the Connections panel: unlinked notes sharing words,
+ * links, tags or meaning, each ranked alone and fused (`fuseRankings`). Never
+ * a PIN-protected or locked note, vault entry or contact; index in memory only.
  */
 
-// Spec: docs/internal/specs/related-notes.md (section 5)
 const TOP_TERMS = 25;
 const MIN_DF = 2;
 const MAX_DF_SHARE = 0.2;
@@ -58,18 +42,15 @@ function scoredText(n: Pick<LocalNote, 'title' | 'body'>): string {
  * A note as plain text, read as the list row reads it: markup, image syntax
  * and link targets add no words. The meaning index reads the same text
  * (onDeviceAiModel.ts), so a file note does not match another on its markup.
- * Spec: docs/internal/specs/related-notes.md (section 4e)
  */
 export function plainNoteText(n: Pick<LocalNote, 'title' | 'body'>): string {
   return `${n.title}\n${n.body.split('\n').map(stripToPlainText).join('\n')}`;
 }
 
 /**
- * English words too common to say two notes share a topic. The rarity cut
- * (MAX_DF_SHARE) drops them in a large library, but in a small one "for" or
- * "with" can pass it and end up in the reason line ("Buy and for"). Three
- * letters and up only: shorter terms never count (keepTerm).
- * Spec: docs/internal/specs/related-notes.md (section 9, "Not related")
+ * English words too common to say two notes share a topic. MAX_DF_SHARE drops
+ * them in a large library, but in a small one "for" can pass it and reach the
+ * reason line. Terms under three letters never count (keepTerm).
  */
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'any', 'can', 'had', 'her', 'was', 'one', 'our', 'out', 'has', 'him', 'his',

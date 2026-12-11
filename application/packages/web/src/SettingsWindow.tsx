@@ -1,9 +1,11 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ensureSettingsSearchLoaded } from './i18n';
 import { isImeComposing } from './imeComposing';
 import { APP_KEYS, keyText, matchesKey } from './shortcutMatch';
 import { useEdgeSwipe, EDGE_START_PX } from './useEdgeSwipe';
+import { usePhoneNoteTransition } from './usePhoneNoteTransition';
+import { useSwipeDownDismiss } from './useSwipeDownDismiss';
 import { ArrowLeft, ArrowSquareOut, X } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { AccentBar, HeadlineRule, SETTINGS_CARD, SETTINGS_CARD_REST, SETTINGS_EYEBROW } from './settingsUI';
@@ -12,7 +14,7 @@ import type { SettingsShellProps as Props } from './SettingsShell';
 import { Button, CloseButton, FIELD_CLASS, Kbd } from './ui';
 import { HideKeyboardButton } from './HideKeyboardButton';
 import { NO_TEXT_ASSIST } from './formFields';
-import { MAC_DRAG_PROPS } from './macTitlebar';
+import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import {
   ANDROID_LIKE,
   NATIVE_PHONE,
@@ -22,6 +24,7 @@ import {
   dockPanelClass,
   useWindowDock,
 } from './ui/DockableWindow';
+import { SETTINGS_DOCK_PREFIX } from './ui/dockFront';
 import { UpdateDot } from './UpdateDot';
 
 /** The pane open when Settings last closed, for this visit only: a plain
@@ -63,7 +66,6 @@ function openLink(href: string) {
  * section with no hit and counts the hits of the others. A result opens its
  * section on the result's tab and flashes the row; "Back to results" keeps
  * the query. Escape clears the query before it closes anything.
- * Spec: docs/internal/design/ui-patterns.md (section 114, settings search)
  *
  * The frame is intentionally dumb - it knows nothing about individual
  * panes. Callers pass a `categories` array whose `render()` returns the
@@ -80,15 +82,15 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     canDock,
     canFull,
     isMobile,
-    insets,
     mountReady,
     dockRef,
+    layerProps,
     onTop,
     pickSize,
     flipEdge,
     onDockedKey,
   } = useWindowDock({
-    storagePrefix: 'privacynotes.settings',
+    storagePrefix: SETTINGS_DOCK_PREFIX,
     legacyWideKey: 'privacynotes.settings.wide',
     onEscape: () => onEscapeRef.current(),
   });
@@ -99,9 +101,10 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
   // no pane to land on).
   const desktopLanding =
     initialCategory ?? lastPane ?? defaultCategory ?? categories.find((c) => !c.href)?.id ?? null;
-  // null = the mobile list view. Desktop always has a selection.
+  // null = the list view (phone, and docked: #1220). The full desktop window
+  // always has a selection.
   const [activeId, setActiveId] = useState<string | null>(
-    isMobile ? (initialCategory ?? null) : desktopLanding,
+    stacked ? (initialCategory ?? null) : desktopLanding,
   );
   useEffect(() => {
     if (activeId && !isMobile) lastPane = activeId;
@@ -208,35 +211,61 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     return () => window.removeEventListener('keydown', onKey, true);
   }, [stacked, activeId, docked]);
 
-  // Escape: a query clears first. Then, if a detail is open on mobile or
-  // docked, back to the list; else close.
+  const active = categories.find((c) => c.id === activeId && !c.href) ?? null;
+
+  const settingsBackdropRef = useRef<HTMLDivElement | null>(null);
+  const settingsPanelRef = useRef<HTMLDivElement | null>(null);
+  const settingsStackRef = useRef<HTMLDivElement | null>(null);
+  const settingsListRef = useRef<HTMLDivElement | null>(null);
+  const settingsScrimRef = useRef<HTMLDivElement | null>(null);
+  const settingsDetailRef = useRef<HTMLDivElement | null>(null);
+  const settingsNavRef = useRef<HTMLElement | null>(null);
+
+  const phoneStackEnabled = stacked && isMobile && !docked;
+  const closeSectionImmediate = useCallback(() => {
+    setLanding(null);
+    setActiveId(null);
+  }, []);
+
+  const { requestAnimatedClose: closeSettingsSection } = usePhoneNoteTransition({
+    enabled: phoneStackEnabled,
+    paneOccupied: !!active,
+    localReadDone: true,
+    blocked: false,
+    isBlocked: () => !onTop(),
+    canPredictiveBack: () => onTop() && !!active,
+    onCloseImmediate: closeSectionImmediate,
+    shellRef: settingsStackRef,
+    listRef: settingsListRef,
+    scrimRef: settingsScrimRef,
+    editorRef: settingsDetailRef,
+  });
+
+  // Escape / Android Back: clear query first, then animate back to the Settings
+  // list on phone, or close Settings.
   onEscapeRef.current = () => {
     if (query) clearSearch();
+    else if (phoneStackEnabled && activeId) closeSettingsSection();
     else if (stacked && activeId) setActiveId(null);
     else onClose();
   };
 
-  // Resize across the breakpoint while open: desktop must never show an
-  // empty detail, so adopt the default when crossing up from the list.
-  useEffect(() => {
-    if (!stacked && activeId === null) setActiveId(desktopLanding);
-  }, [stacked, activeId, desktopLanding]);
+  useSwipeDownDismiss({
+    enabled: phoneStackEnabled && !active,
+    panelRef: settingsPanelRef,
+    backdropRef: settingsBackdropRef,
+    scrollRef: settingsNavRef,
+    isBlocked: () => !onTop(),
+    onDismiss: onClose,
+  });
 
-  const active = categories.find((c) => c.id === activeId && !c.href) ?? null;
-
-  // Phone: a swipe from the left edge goes back from a page to the list, as
-  // the arrow does (#839) and as Android Back does through `onEscape`, and
-  // from the list it closes Settings, so nobody has to reach for the X at
-  // the top. Only while Settings is the topmost overlay, and never from a
-  // field or a slider.
+  // Phone Settings list (when no section is open): a left-edge swipe closes Settings.
   useEdgeSwipe(
     () => {
-      if (!onTop()) return;
-      if (!active) { onClose(); return; }
-      setLanding(null);
-      setActiveId(null);
+      if (!onTop() || active) return;
+      onClose();
     },
-    isMobile && !docked,
+    phoneStackEnabled && !active,
     (t) => {
       if (t.clientX > EDGE_START_PX) return false;
       const el = t.target instanceof Element ? t.target : null;
@@ -352,6 +381,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
   function backdrop(children: ReactNode) {
     return (
       <div
+        ref={settingsBackdropRef}
         // Settings is prose, not app chrome: the global right-click menu
         // only gets in the way of selecting text here. Spec: issue #208.
         data-no-app-menu
@@ -362,7 +392,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
         role={docked ? 'region' : 'dialog'}
         aria-modal={docked ? undefined : 'true'}
         aria-label={t('shell:contextMenu.settings')}
-        style={docked ? { top: insets.top, bottom: insets.bottom } : undefined}
+        {...layerProps}
         className={dockBackdropClass({ docked, wide, edge, isMobile, backdropTone: 'subtle' })}
         onPointerDown={(e) => {
           if (mountReady && e.target === e.currentTarget) onClose();
@@ -408,31 +438,20 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     : wide
       ? `w-full h-full max-h-full flex flex-col text-pn bg-surface-2 ${SAFE_INSET_PAD}`
       : `w-full flex flex-col text-pn bg-surface-2 ${phoneHeight} ${SAFE_INSET_PAD} sm:p-0 sm:max-w-2xl sm:h-[92vh] sm:max-h-[min(960px,100%)] sm:rounded-lg sm:border sm:border-divider`;
-  // The docked panel takes the focus and its own Escape (see `onDockedKey`).
-  const dockProps = docked ? { ref: dockRef, tabIndex: -1, onKeyDown: onDockedKey } : {};
+  // Resize across the breakpoint while open: desktop must never show an
+  // empty detail, so adopt the default when crossing up from the list.
+  useEffect(() => {
+    if (!stacked && activeId === null) setActiveId(desktopLanding);
+  }, [stacked, activeId, desktopLanding]);
+
+  const setStackedPanelRef = useCallback((el: HTMLDivElement | null) => {
+    settingsPanelRef.current = el;
+    if (docked) dockRef.current = el;
+  }, [docked, dockRef]);
+  const dockProps = docked
+    ? { ref: setStackedPanelRef, tabIndex: -1, onKeyDown: onDockedKey }
+    : { ref: setStackedPanelRef };
   if (stacked) {
-    if (active) {
-      return backdrop(
-        <div className={phoneFill} {...dockProps}>
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-divider">
-            <button
-              onClick={() => {
-                // Back from a result returns to the results.
-                setLanding(null);
-                setActiveId(null);
-              }}
-              aria-label={t('common:actions.back')}
-              className="text-pn-muted hover:text-pn transition p-1 -m-1"
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <h2 className="min-w-0 text-title font-semibold leading-tight">{active.title ?? active.label}</h2>
-            <div className="ms-auto flex items-center gap-1">{sizeButtons}{closeButton}</div>
-          </div>
-          {paneBody}
-        </div>,
-      );
-    }
     const grouped: { group: string; items: typeof categories }[] = [];
     for (const c of categories) {
       const name = c.group ?? '';
@@ -440,75 +459,122 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
       if (last && last.group === name) last.items.push(c);
       else grouped.push({ group: name, items: [c] });
     }
-    const tileClass = `${SETTINGS_CARD} ${SETTINGS_CARD_REST} !px-3 !py-2.5 text-body text-pn`;
+    const tileClass = `${SETTINGS_CARD} ${SETTINGS_CARD_REST} active:bg-pn/10 !px-3 !py-2.5 text-body text-pn`;
+    const stackedMacHead = wide && !NATIVE_PHONE
+      ? ' pn-mac-full-head'
+      : !docked
+        ? ' pn-mac-narrow-head'
+        : '';
+    const stackedDrag = !docked ? MAC_DRAG_PROPS : {};
     return backdrop(
       <div className={phoneFill} {...dockProps}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-divider">
-          <h2 className="text-heading font-semibold">{t('shell:contextMenu.settings')}</h2>
-          <div className="flex items-center gap-1">{sizeButtons}{closeButton}</div>
-        </div>
-        <div className="px-4 pt-3 pb-1 flex">{field}</div>
-        {searching ? (
-          <div className="flex-1 min-h-0 flex flex-col">{results}</div>
-        ) : (
-          <nav className="flex-1 overflow-y-auto px-4 pt-2 pb-4 space-y-4">
-            {grouped.map((g, gi) => (
-              <div key={g.group || gi} className="space-y-1.5">
-                {g.group && (
-                  <div className={SETTINGS_EYEBROW}>
-                    {g.group}
+        <div ref={settingsStackRef} className="pn-shell-panes relative flex-1 min-h-0 flex overflow-hidden">
+          <div
+            ref={settingsListRef}
+            data-pane="list"
+            inert={active ? true : undefined}
+            aria-hidden={active ? true : undefined}
+            className={`flex-1 flex flex-col min-h-0 min-w-0 bg-surface-2 ${active ? 'invisible pointer-events-none absolute inset-0 z-0' : 'relative'}`}
+          >
+            {phoneStackEnabled && !IS_MAC_TITLEBAR && (
+              <div data-sheet-handle="" className="flex justify-center pt-1.5 sm:hidden" aria-hidden="true">
+                <span className="h-1 w-9 rounded-full bg-pn/20" />
+              </div>
+            )}
+            <div {...stackedDrag} data-sheet-handle="" className={`flex items-center justify-between px-4 py-3 border-b border-divider${stackedMacHead}`}>
+              <h2 className="text-heading font-semibold">{t('shell:contextMenu.settings')}</h2>
+              <div className="flex items-center gap-1">{sizeButtons}{closeButton}</div>
+            </div>
+            <div className="px-4 pt-3 pb-1 flex">{field}</div>
+            {searching ? (
+              <div className="flex-1 min-h-0 flex flex-col">{results}</div>
+            ) : (
+              <nav ref={settingsNavRef} className="flex-1 overflow-y-auto px-4 pt-2 pb-4 space-y-4">
+                {grouped.map((g, gi) => (
+                  <div key={g.group || gi} className="space-y-1.5">
+                    {g.group && (
+                      <div className={SETTINGS_EYEBROW}>
+                        {g.group}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-2">
+                      {g.items.map((c) =>
+                        c.href ? (
+                          <a
+                            key={c.id}
+                            href={c.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={tileClass}
+                          >
+                            <span className="shrink-0 text-accent">{c.icon}</span>
+                            <span className="min-w-0 flex-1 inline-flex items-center gap-1.5">
+                              <span className="truncate font-medium">{c.label}</span>
+                              <ArrowSquareOut className="text-accent shrink-0" />
+                            </span>
+                          </a>
+                        ) : (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => openCategory(c.id)}
+                            aria-label={c.badgeTip ? `${c.label} - ${c.badgeTip}` : undefined}
+                            className={tileClass}
+                          >
+                            <span className="relative inline-flex shrink-0 text-accent">
+                              {c.icon}
+                              {c.badgeTip && <UpdateDot ring="ring-surface-2" />}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate font-medium">{c.label}</span>
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {/* On a phone Sign out ends the list. Pinned under it, the
+                    button sat where the thumb rests and was pressed by accident;
+                    the docked desktop panel keeps it pinned below. */}
+                {footer && isMobile && !docked && (
+                  <div className="border-t border-divider pt-3">
+                    {footer}
                   </div>
                 )}
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-2">
-                  {g.items.map((c) =>
-                    c.href ? (
-                      <a
-                        key={c.id}
-                        href={c.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={tileClass}
-                      >
-                        <span className="shrink-0 text-accent">{c.icon}</span>
-                        <span className="min-w-0 flex-1 inline-flex items-center gap-1.5">
-                          <span className="truncate font-medium">{c.label}</span>
-                          <ArrowSquareOut className="text-accent shrink-0" />
-                        </span>
-                      </a>
-                    ) : (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => openCategory(c.id)}
-                        aria-label={c.badgeTip ? `${c.label} - ${c.badgeTip}` : undefined}
-                        className={tileClass}
-                      >
-                        <span className="relative inline-flex shrink-0 text-accent">
-                          {c.icon}
-                          {c.badgeTip && <UpdateDot ring="ring-surface-2" />}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate font-medium">{c.label}</span>
-                      </button>
-                    ),
-                  )}
-                </div>
-              </div>
-            ))}
-            {/* On a phone Sign out ends the list. Pinned under it, the
-                button sat where the thumb rests and was pressed by accident;
-                the docked desktop panel keeps it pinned below. */}
-            {footer && isMobile && !docked && (
-              <div className="border-t border-divider pt-3">
+              </nav>
+            )}
+            {footer && !searching && !(isMobile && !docked) && (
+              <div className="border-t border-divider p-3">
                 {footer}
               </div>
             )}
-          </nav>
-        )}
-        {footer && !searching && !(isMobile && !docked) && (
-          <div className="border-t border-divider p-3">
-            {footer}
+            {phoneStackEnabled && (
+              <div
+                ref={settingsScrimRef}
+                aria-hidden="true"
+                className="pn-slide-scrim hidden pointer-events-none absolute inset-0 z-20 bg-black opacity-0"
+              />
+            )}
           </div>
-        )}
+          {active && (
+            <div ref={settingsDetailRef} data-pane="editor" className="relative flex-1 flex flex-col min-h-0 min-w-0 bg-surface-2">
+              <div {...stackedDrag} className={`flex items-center gap-2 px-4 py-3 border-b border-divider${stackedMacHead}`}>
+                <button
+                  onClick={() => {
+                    if (phoneStackEnabled) closeSettingsSection();
+                    else closeSectionImmediate();
+                  }}
+                  aria-label={t('common:actions.back')}
+                  className="text-pn-muted hover:text-pn transition p-1 -m-1"
+                >
+                  <ArrowLeft size={20} />
+                </button>
+                <h2 className="min-w-0 truncate text-title font-semibold leading-tight">{active.title ?? active.label}</h2>
+                <div className="ms-auto flex items-center gap-1">{sizeButtons}{closeButton}</div>
+              </div>
+              {paneBody}
+            </div>
+          )}
+        </div>
       </div>,
     );
   }
@@ -570,7 +636,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
               const on = !searching && c.id === activeId;
               const count = counts.get(c.id) ?? 0;
               // A rail is not a result set: a section with no hit dims and
-              // stays. Spec: docs/internal/design/ui-patterns.md section 52
+              // stays.
               const dim = searching && hits !== null && count === 0;
               const showHeader = c.group && c.group !== categories[i - 1]?.group;
               const badge = searching && count > 0 && (
@@ -611,8 +677,7 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
                         } ${dim ? 'opacity-45' : ''}`}
                       >
                         {/* Category icons are always accent, active or not, so the
-                            rail reads as one family and matches the sidebar.
-                            Spec: docs/internal/design/ui-patterns.md section 36 */}
+                            rail reads as one family and matches the sidebar. */}
                         <span className="relative inline-flex shrink-0 text-accent">
                           {c.icon}
                           {c.badgeTip && <UpdateDot ring="ring-surface-2" />}

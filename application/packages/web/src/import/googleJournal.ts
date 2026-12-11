@@ -12,23 +12,9 @@ import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:googleJournal.${key}`, options);
 
 /**
- * Google Journal importer.
- *
- * Reads the Google Takeout archive. Takeout lists Journal only after
- * "Back up your journal" is on in the app. Each entry is a folder
- * `Takeout/Journal/<UTC yyyyMMdd_HHmmss>[_<title>]/` holding one JSON file and
- * the entry's pictures and videos, which the JSON does not name:
- *
- *   { journal_content: { journalContentEntity: {
- *       title, content (plain text), createdTime, modifiedTime } } }
- *
- * `createdTime` is the day the entry is for, as seconds and nanos. A map comes
- * as a picture, and Takeout leaves out the place name, the writing prompt,
- * the bookmark and the AI reflection, which the summary says.
- *
- * Format facts come from a real export made in the importer lab (the app
- * file of the importer-lab skill); Journal is closed source.
- * Spec: docs/internal/issues/0494.md
+ * Google Journal importer. An entry is a folder `Takeout/Journal/<UTC
+ * yyyyMMdd_HHmmss>[_<title>]/` with one JSON file plus media it does not name;
+ * Takeout omits place name, prompt, bookmark and AI reflection.
  */
 
 type Json = Record<string, unknown>;

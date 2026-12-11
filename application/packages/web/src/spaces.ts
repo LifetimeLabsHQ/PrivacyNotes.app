@@ -1,16 +1,7 @@
 /**
- * Spaces: up to 6 customizable views of one vault (`personal`, `work`, `s1`-`s4`).
- *
- * A space is a filter of the lists and nothing more. Every item still syncs
- * to every device, and sync, backup and export never drop an item by space.
- *
- * A root folder carries its space as a `space` register in `itemStyles`; no
- * register, or a reset, is Personal. A subfolder is in its root's space, and
- * an item in its folder's. Unfiled items are always Personal: non-Personal
- * spaces have no unfiled list, so an item made there files into a root folder
- * of that space.
- *
- * Spec: docs/internal/specs/spaces.md
+ * Spaces: up to 6 views of one vault (`personal`, `work`, `s1`-`s4`) that only
+ * filter lists; sync, backup and export never drop an item by space. Unfiled
+ * items are Personal, so an item made in another space files into a root folder.
  */
 import type { TFunction } from 'i18next';
 import { clipGraphemes } from './clipText';
@@ -432,8 +423,7 @@ export function setRootSpace(styles: ItemStyles, folderId: string, space: SpaceI
 
 /** The space a subscribed calendar shows in: one space, or `all` (every space).
  *  No register, or an invalid value, is `all`; an off spare slot resolves to
- *  `personal` while that slot is hidden.
- *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 14) */
+ *  `personal` while that slot is hidden. */
 export function feedSpace(
   styles: ItemStyles,
   feedId: string,
@@ -486,7 +476,6 @@ export function carrySpaces(
  * The tag look and the star after a rename (`newTag`) or a delete (null) of
  * a tag in one space. Both are keyed by name for the whole account, so the
  * old name keeps them while an item outside the space still carries it.
- * Spec: docs/internal/specs/spaces.md (section 8)
  */
 export function tagAfterScopedChange<T extends { itemStyles: ItemStyles; favoriteTags: string[] }>(
   prev: T,

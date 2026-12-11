@@ -14,7 +14,6 @@ import { hasCJK } from './cjkSegment';
  * letters, and any name three: a drawing called "Test" or a contact called
  * "Mom" would come up in every other note. A name of digits only matches
  * nothing.
- * Spec: docs/internal/issues/0852.md (Smart connections by name)
  */
 
 const WORD = /[\p{L}\p{N}]+/gu;

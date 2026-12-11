@@ -1,25 +1,14 @@
 /**
- * The name a stored file shows, and the two characters that decide whether
- * it survives.
- *
- * A file's name is the link text of its reference in the note body,
- * `[name|size|mime](pn:file/<uuid>)`, so it is written and read as markdown.
- * `|` separates the three fields and the markdown serializer does not escape
- * it, so a name holding one re-parses as a shorter name plus a wrong size
- * and mime. `cleanFileName` takes it out on the way in.
- *
- * The serializer does escape ` * \ ~ [ ] _ and the editor is fine, because
- * markdown-it unescapes on the way back. The surfaces that read the raw body
- * text instead of the parsed document are not: they show the backslashes.
- * `unescapeMarkdownText` is for those, and `escapeMarkdownText` is for the
- * one place that writes a link by hand rather than through the serializer.
+ * The name a stored file shows. It is the link text of the note body's
+ * `[name|size|mime](pn:file/<uuid>)`; the serializer does not escape `|`, so a
+ * name holding one re-parses wrong and `cleanFileName` removes it. Surfaces that
+ * read raw body text show escape backslashes: `unescapeMarkdownText` is for those.
  */
 
 import { nextStop } from './linkScan';
 
 /** Longest name a file may carry. Matches the note title cap, because a
  *  single-file note carries its name in both places. */
-// Spec: docs/internal/specs/file-rename-and-audio-seek.md (character rules)
 export const FILE_NAME_MAX_LENGTH = 200;
 
 /**
@@ -58,15 +47,10 @@ export function cleanMimeType(raw: unknown, fallback = ''): string {
 }
 
 /**
- * Undo the escaping the markdown serializer applies to link text. The
- * character class mirrors prosemirror-markdown's own `esc`, and
- * `tests/fileNames.test.ts` pins the pair against a real serializer round
- * trip - a dependency that starts escaping something new reddens there
- * rather than shipping a stray backslash into the Files list.
- *
- * One left-to-right pass is correct for the nested case: `a\b` serializes
- * as `a\\b`, whose leading `\\` is consumed as an escaped backslash before
- * the `b` is reached.
+ * Undo the markdown serializer's escaping of link text. The class mirrors
+ * prosemirror-markdown's `esc`; A test pins it to a round trip.
+ * One pass handles nesting: `a\b` serializes as `a\\b`, whose leading `\\` is
+ * consumed as an escaped backslash before the `b`.
  */
 export function unescapeMarkdownText(s: string): string {
   return s.replace(/\\([`*\\~[\]_])/g, '$1');
@@ -89,11 +73,10 @@ export function attachmentLine(name: string, size: string, mime: string, uuid: s
 }
 
 /**
- * Split a name into the part a rename may change and the extension it may
- * not. The extension is the last dot's tail when that tail is at most ten
- * characters, holds no space and holds a letter; everything else is all
- * base. So nothing is appended to a name that arrived without an extension,
- * and a date such as `Notes 2026.09.10 draft` is not mistaken for one.
+ * Split a name into the part a rename may change and the extension it may not:
+ * the last dot's tail when at most ten characters, with no space and a letter.
+ * So nothing is appended to a name without one, and `Notes 2026.09.10 draft`
+ * is not mistaken for one.
  */
 export function splitFileName(name: string): { base: string; ext: string } {
   const dot = name.lastIndexOf('.');
@@ -112,22 +95,10 @@ export type AttachmentLink = { index: number; end: number; name: string; size: s
 const UUID_TAIL_RE = /^[0-9a-f-]{36}\)/;
 
 /**
- * Every attachment link in a body, as
- * `/\[([^|\n]*)\|([^|\n]*)\|([^\]\n]*)\]\(pn:file\/([0-9a-f-]{36})\)/g` finds
- * them. No field spans a line, so the name cannot swallow the text before it
- * (a `- [ ] task` checkbox) up to the first `|` further down.
- *
- * `acrossLines` lets the fields span lines, as
- * `/\[([^|]*)\|([^|]*)\|([^\]]*)\]\(pn:file\/[0-9a-f-]{36}\)/g` does; the
- * readers that sum sizes, name a file note's type and print a body use that
- * one. `anyId` drops the uuid check, as `/\[[^|]*\|[^|]*\|([^\]]*)\]\(pn:file\//`
- * does, and gives an empty uuid.
- *
- * Each field ends at its first stop character, so a link opening at a bracket
- * has one possible shape (see `linkScan.ts`). The regex read from every
- * bracket to the next `]`, and a long line of `[a|` cost quadratic time
- * (external report, 2026-10-24, bug report 23.1). `tests/bracketRunCost.test.ts`
- * and `tests/linkScan.test.ts` compare this with the regexes.
+ * Every attachment link in a body. No field spans a line (a name cannot swallow
+ * a `- [ ] task`) unless `acrossLines`; `anyId` drops the uuid check. Fields end
+ * at their first stop character, so `[a|` runs stay linear: a test
+ * and a test.
  */
 export function attachmentLinks(
   body: string,
@@ -171,12 +142,10 @@ export function joinFileName(base: string, ext: string): string {
 }
 
 /**
- * The name a single-file item's file takes when its title changes (GitHub
- * #610): the title as the base, with the file's own extension kept, as a
- * chip rename keeps it. A title that already ends in that extension does not
- * get it twice. Null when the name would not change or nothing usable is left.
+ * The name a single-file item's file takes when its title changes: the title as
+ * the base, the file's own extension kept (a title already ending in it does not
+ * get it twice). Null when the name would not change or nothing usable is left.
  */
-// Spec: docs/internal/specs/file-rename-and-audio-seek.md (section 3.4)
 export function fileNameForTitle(title: string, current: string): string | null {
   const { ext } = splitFileName(current);
   let base = title.trim();

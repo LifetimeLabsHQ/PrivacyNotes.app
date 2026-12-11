@@ -1,28 +1,11 @@
 /**
- * The row binding of a file. A file's ciphertext carries no associated data,
- * so a party who can write the account's bucket could put file X at the path
- * of file Y. A file written once per random id needs only that id inside it.
- *
- * The id says whether the object is bound: a bound object has a uuid of its
- * own form (version nibble `8`; `crypto.randomUUID()` makes `4`), and a
- * reader requires the id inside such an object. Without that, an object with
- * no id would have to be taken, and any older file could replace a bound one.
- *
- * - An attachment carries the id in its JSON header. Old readers keep the
- *   extra key and ignore it.
- * - An image is raw bytes, so a bound image is a container: BLOB_MAGIC, a
- *   4-byte little-endian header length, the JSON header `{"id": ...}`, then
- *   the image. An old reader would show a broken picture.
- * New files of both kinds take a bound id only once NOTE_BIND_REQUIRED_FROM
- * has passed: an old app cannot sync then, and so cannot upload, under a
- * bound id from a backup, an object with no id inside (its restore keeps the
- * archive's ids). Every app reads both forms from now on.
- * Spec: docs/internal/plans/payload-row-binding.md (section 6)
+ * Row binding: file ciphertext has no associated data, so a bucket writer could
+ * put file X at Y's path. A bound object (uuid nibble `8`) carries its random id
+ * inside and readers require it, or an id-less older file could replace it.
  */
 import { NOTE_BIND_REQUIRED_FROM } from '@notes/shared';
 
 /** The first bytes of a bound image: no image format starts with them. */
-// Spec: docs/internal/plans/payload-row-binding.md (section 6)
 const BLOB_MAGIC = new Uint8Array([0x00, 0x50, 0x4e, 0x42, 0x49, 0x4e, 0x44, 0x31]); // \0PNBIND1
 
 const utf8In = new TextDecoder();

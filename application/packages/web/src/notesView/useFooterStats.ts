@@ -35,7 +35,6 @@ export function useFooterStats(args: {
   const footerStats = useMemo((): FooterStats => {
     // Each view counts the rows it draws, under the same name its rail row
     // carries. Words are summed only where text is the content.
-    //
     // The Markdown pillar counts FILES ON DISK, not notes. Its displayNotes is
     // empty by design (nothing encrypted belongs to it). Its words are a true
     // total, summed from full bodies the tag index already read, and climb as

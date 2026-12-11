@@ -3,7 +3,7 @@ id: 7f23
 title: "Воскресенье: ничего не запланировано"
 ---
 
-![Перекрёсток Сибуя ночью под экранами.](/onboarding/shibuya.webp)
+![Перекрёсток Сибуя ночью под экранами.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Сегодня без плана. Лучший из трёх дней.*</span>
 

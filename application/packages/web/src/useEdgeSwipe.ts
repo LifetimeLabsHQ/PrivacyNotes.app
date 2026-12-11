@@ -1,25 +1,20 @@
 import { useEffect, useRef } from 'react';
 
-// Spec: docs/internal/design/ui-patterns.md (section 38 - mobile drawer gestures)
 /** Default eligibility: touches starting within this many px of the left viewport edge. */
 export const EDGE_START_PX = 24;
-/** Rightward travel that commits the gesture. */
-const OPEN_DISTANCE_PX = 60;
+/** Rightward travel that commits the gesture. The calendar's swipe step
+ *  (`useSwipeStep.ts`) takes the same travel. */
+export const OPEN_DISTANCE_PX = 60;
+/** A swipe's sideways travel must exceed its vertical travel this many times. */
+export const SWIPE_DOMINANCE = 1.5;
 /** Vertical travel beyond this cancels the gesture (it is a scroll). */
 const VERTICAL_SLOP_PX = 30;
 
 /**
- * Rightward swipe-to-open gesture (fling, not drag-follow). Fires
- * `onSwipe` once when an eligible touch travels far enough rightward
- * while staying dominantly horizontal. Eligibility defaults to "starts
- * within EDGE_START_PX of the left viewport edge"; pass `eligibleStart`
- * to widen it (e.g. anywhere inside the notes list pane), since on
- * gesture-nav Android and iOS Safari the OS reserves the literal edge
- * for its own back gesture and edge touches never reach us - which is
- * the intended degradation there (Back must keep meaning Back).
- *
- * Listeners are passive and touch-only, so desktop mice never trigger
- * it and scrolling never janks.
+ * Rightward swipe-to-open (fling, not drag-follow): fires `onSwipe` once when
+ * an eligible touch travels far enough, staying dominantly horizontal. Starts
+ * within EDGE_START_PX of the left edge unless `eligibleStart` widens it; the
+ * OS keeps the literal edge for Back on gesture-nav Android and iOS Safari.
  */
 export function useEdgeSwipe(
   onSwipe: () => void,
@@ -70,7 +65,7 @@ export function useEdgeSwipe(
         start = null;
         return;
       }
-      if (dx >= OPEN_DISTANCE_PX && dx > dy * 1.5) {
+      if (dx >= OPEN_DISTANCE_PX && dx > dy * SWIPE_DOMINANCE) {
         start = null;
         cbRef.current();
       }

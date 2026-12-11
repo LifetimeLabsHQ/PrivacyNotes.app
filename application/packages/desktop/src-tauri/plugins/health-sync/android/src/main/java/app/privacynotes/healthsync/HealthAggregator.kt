@@ -13,30 +13,9 @@ import kotlin.math.min
 import kotlin.math.round
 
 /**
- * Pure, Health Connect-independent sleep session aggregation, exercise
- * interval deduplication, midnight history clamping, and activity bucketing.
- * Compiled unconditionally in `src/main/java` so unit tests run regardless of
- * PN_ENABLE_HEALTH_SYNC, and guarded with `@RequiresApi(O)` so API 24-25
- * builds pass `:app:lintVitalRelease` cleanly.
- *
- * Sleep rules (mirrors iOS SleepAggregator.swift):
- * 1. Staged sessions contribute only asleep stages (UNKNOWN, SLEEPING, LIGHT,
- *    DEEP, REM). Every staged session's full `[start, end]` coverage is
- *    subtracted from any overlapping unstaged session so a phone fallback
- *    never fills in a watch's wake periods or sleep latency gaps.
- * 2. Overlapping/touching asleep spans are union-merged, keeping the latest
- *    span's `endZoneOffset`.
- * 3. Consecutive merged spans separated by `<= 3 hours` are clustered into one
- *    sleep episode (so a midnight bathroom gap never splits one night across two days).
- * 4. Each episode is attributed to the local calendar wake day in
- *    `episode.endZoneOffset ?: fallbackZone`.
- * 5. Results are strictly filtered to `[fromDay, toDay]` so `+/-18h` query buffers
- *    never leak adjacent days.
- * 6. A wake day is marked `open = true` when any episode on that day ended
- *    at/after 12:00 local time and `< 3 hours` before `now` (morning wakes
- *    settle immediately; afternoon/evening naps or pre-midnight sleeps stay
- *    retractable if chained across midnight into D+1).
- * Spec: docs/internal/plans/health-sync.md (sections 3.1, 3.3, 4.2)
+ * Pure, Health Connect-independent sleep, exercise and activity aggregation. In `src/main/java`
+ * so unit tests run without PN_ENABLE_HEALTH_SYNC; `@RequiresApi(O)` keeps API 24-25 lint clean.
+ * Sleep rules mirror iOS SleepAggregator.swift; staged coverage is subtracted from unstaged sessions.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 object HealthAggregator {

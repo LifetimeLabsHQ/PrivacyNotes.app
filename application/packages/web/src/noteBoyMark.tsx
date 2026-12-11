@@ -2,10 +2,8 @@ import { useId } from 'react';
 import type { ThemeLogoProps } from './themeLogos';
 
 /**
- * Shared DMG-01 handheld mark used by the NOTE BOY desktop app icon preset
- * (`AppIconPicker.tsx`), the sidebar brand mark when the Note Boy theme is
- * active (`LogoIcon.tsx`), and the Note Boy card on `/themes` (`themes-page.ts`).
- *
+ * Shared DMG-01 handheld mark: the NOTE BOY app icon preset, the sidebar
+ * brand mark under the Note Boy theme, and the card on `/themes`.
  * Kept pure (React-only, no DOM or storage imports) so static page builds can
  * render it in Node via `renderToStaticMarkup`.
  */

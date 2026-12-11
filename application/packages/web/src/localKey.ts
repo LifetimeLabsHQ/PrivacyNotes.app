@@ -1,15 +1,7 @@
 /**
- * Holder for the local-data key (the at-rest seal key derived from the
- * phrase, deriveLocalDataKey in @notes/shared). Auth registers it the
- * moment it is derived - BEFORE setAuth, because the fresh-vault seed
- * writes notes before the auth state exists - and clears it on sign-out.
- *
- * Consumers never keep the registered reference across an await:
- * sign-out zeroes key material in place (the imageStore keyCopy
- * precedent), so every use takes a fresh copy and treats an all-zero
- * read as "no key".
- *
- * Spec: docs/internal/specs/local-at-rest.md (key lifecycle, section 3.1)
+ * Holder for the local-data key (the at-rest seal key). Auth registers it
+ * BEFORE setAuth: the fresh-vault seed writes notes first. Sign-out zeroes it
+ * in place, so take `localDataKeyCopy()` per use, never across an await.
  */
 
 let current: Uint8Array | null = null;

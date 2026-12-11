@@ -6,12 +6,15 @@ import type { NoteLocation } from './noteLocation';
 import type { NoteFontOverride } from './noteFont';
 import type { SlashRange, SlashTemplateCandidate } from './SlashSuggestion';
 import type { SourcePreviewControls } from './sourcePreviewButtons';
+import type { SelectionCounts } from './wordCountUtils';
 
 export type EditorProps = {
   /** Initial markdown content. Only read on mount - use a `key` prop to force reload. */
   value: string;
   /** Called with the latest markdown, debounced by 300ms of idle typing. */
   onChange: (markdown: string) => void;
+  /** Called with selected text counts while text is selected, or null when cleared. */
+  onSelectionChange?: (selection: SelectionCounts | null) => void;
   /** Id of the note being edited - enables the synchronous close-flush
    *  stash (flushStash.ts) so a tab closed mid-debounce loses nothing. */
   noteId?: string;
@@ -20,8 +23,7 @@ export type EditorProps = {
   mergeGuardId?: string;
   /** Title of the note being edited, used to auto-name pasted clipboard images. */
   noteTitle?: string;
-  /** Spell check is off for this note. It only takes the device switch away.
-   *  Spec: docs/internal/specs/note-spell-check.md */
+  /** Spell check is off for this note. It only takes the device switch away. */
   noSpellcheck?: boolean;
   /** When true, nothing edits the note: no toolbar, no "Add a line at
    *  the top" zone, no replace. Find and the outline stay, because they only read it. */
@@ -37,7 +39,7 @@ export type EditorProps = {
    */
   preview?: boolean;
   /** The other side of two items side by side: no keys, no commands
-   *  (useEditorPanels.ts). Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
+   *  (useEditorPanels.ts). */
   idle?: boolean;
   /** Called when the editor gains or loses focus. */
   onFocusChange?: (focused: boolean) => void;
@@ -55,12 +57,10 @@ export type EditorProps = {
   /** Takes the picture and file buttons' files when that group is hidden - see Toolbar. */
   onInsertFiles?: (files: File[]) => void;
   /**
-   * Controls for the BODY, rendered in the top-right slot beside the
-   * collapsed outline pill: find, the rich/markdown switch, invisible
-   * characters. They are built by NoteEditorPane, which owns their state,
-   * and land here because this is the corner they act on. Hidden while a
-   * find or replace bar is up - the bar owns the corner then, and closes
-   * itself.
+   * Controls for the BODY in the top-right slot beside the collapsed outline
+   * pill (find, the rich/markdown switch, invisible characters), built by
+   * NoteEditorPane, which owns their state. Hidden while a find or replace
+   * bar owns the corner.
    */
   bodyControls?: ReactNode;
   /**
@@ -93,7 +93,7 @@ export type EditorProps = {
   place?: NoteLocation;
   /** Sets the note's own place when a GPS track is inserted or dropped on an unplaced note. */
   onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
-  /** Per-note font override (`note.trackers.font`, GitHub #1099). */
+  /** Per-note font override (`note.trackers.font`). */
   noteFont?: NoteFontOverride;
   /** Sets or clears this note's per-note font override. Absent on read-only / non-tracked views. */
   onSetNoteFont?: (font: NoteFontOverride | null) => void;
@@ -118,10 +118,10 @@ export type EditorProps = {
    *  at the bottom of the note (the synced `groupCheckedTasks` setting). Defaults to off. */
   groupCheckedTasks?: boolean;
   /** Whether ticking a task stamps a `:done[...]` completion date chip (the
-   *  synced `taskDoneStamp` setting, #1080). Defaults to on. */
+   *  synced `taskDoneStamp` setting). Defaults to on. */
   taskDoneStamp?: boolean;
   /** Whether a typed pair such as `->` turns into its symbol (the synced
-   *  `typedSymbols` setting, #660). Defaults to off. */
+   *  `typedSymbols` setting). Defaults to off. */
   typedSymbols?: boolean;
   /** The empty body's hint, when the item type has its own ("Add an agenda..." on an event). */
   placeholder?: string;
@@ -164,7 +164,7 @@ export type EditorHandle = {
    *  leaves the note at its top, without a message. */
   scrollToHeadingCode: (itemId: string, code: string) => void;
   /** Open the find bar on the first of `candidates` the text holds, hits
-   *  marked: the list search following into the open note (GitHub #288). A
+   *  marked: the list search following into the open note. A
    *  no-op in the history preview, which has no bar, and when the text as
    *  written holds none of them. */
   highlightSearch: (candidates: string[], opts?: { exactTag?: boolean }) => void;

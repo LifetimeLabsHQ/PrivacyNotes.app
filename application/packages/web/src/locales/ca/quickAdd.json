@@ -48,6 +48,9 @@
     "biweekly": "quinzenalment",
     "quarterly": "trimestralment",
     "halfPast": "i mitja",
+    "priorityHigh": "prioritat alta, alta prioritat",
+    "priorityMedium": "prioritat mitjana, mitjana prioritat",
+    "priorityLow": "prioritat baixa, baixa prioritat",
     "numbers": "u, dos, tres, quatre, cinc, sis, set, vuit, nou, deu, onze, dotze",
     "a": "un, una"
   }

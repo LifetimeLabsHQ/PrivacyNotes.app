@@ -12,7 +12,6 @@
  * keyboard navigation, Files lightbox) shares one on-screen order.
  *
  * Generic over the item, so the list shell of every pane can call it.
- * Spec: docs/internal/specs/list-groups.md
  */
 import { type GroupBy, type SortField } from './listPrefs';
 import { linkDomain, parseLinkBody } from './linkBody';

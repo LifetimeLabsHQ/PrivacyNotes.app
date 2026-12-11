@@ -1,28 +1,7 @@
 /**
- * Which published source document a help answer hands the reader.
- *
- * The help center answers "what does it do". These four files answer
- * "prove it": this map is the route from an answer to its evidence, so a
- * reader who finishes an answer about encryption can go straight to the
- * encryption.
- *
- * STRUCTURE, NOT COPY. A row renders as the file name plus the exact
- * heading it jumps to, both quoted from the document itself, so there is
- * nothing here to translate and no locale batch when an entry gains a
- * row. The two strings around the block (its title and the line saying
- * the documents are English) live in `page.sourcesTitle` and
- * `page.sourcesNote` in every faq.json.
- *
- * A `heading` must match a real heading in that file character for
- * character: `pnpm check:docs` reads the four documents and fails when
- * one does not resolve, which is the only thing standing between a
- * renamed heading and a link that silently drops the reader at the top
- * of a long page. Omit `heading` to link the whole document.
- *
- * Keep this module import-free. `help-page.ts` evaluates it in Node at
- * build time, next to `faq.ts`.
- *
- * // Spec: docs/contrib/help-center.md (source blocks)
+ * Source documents a help answer links to: file name plus exact heading, both
+ * quoted from the document, so nothing is translated. A `heading` must match
+ * character for character (`pnpm check:docs`). Import-free: `help-page.ts` runs it in Node.
  */
 
 /** Repository root. Every document below is published from it. */
@@ -46,15 +25,9 @@ export type FaqSource = {
 };
 
 /**
- * GitHub's heading anchor: lower case, punctuation dropped, then every
- * space becomes a hyphen. Runs of spaces are NOT collapsed, because
- * GitHub does not collapse them either: a heading with a standalone
- * slash leaves two spaces behind once the slash is stripped, and the
- * anchor it serves carries two hyphens ("Lock / PIN-protect notes"
- * becomes `lock--pin-protect-notes`).
- *
- * `check:docs` re-derives every anchor with this function from the real
- * headings, so the two can never drift apart.
+ * GitHub's heading anchor: lower case, punctuation dropped, every space a
+ * hyphen. Runs of spaces are NOT collapsed, as on GitHub: "Lock / PIN-protect
+ * notes" becomes `lock--pin-protect-notes`. `check:docs` re-derives every anchor.
  */
 function headingAnchor(heading: string): string {
   return heading
@@ -138,6 +111,9 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
 
   // Getting started
   'signup-options': [{ doc: 'threatModel', heading: 'OAuth users' }],
+
+  // Writing
+  'ocr': [{ doc: 'threatModel', heading: 'Plugins' }],
 
   // Sync & devices
   'add-second-device': [{ doc: 'threatModel', heading: 'QR sign-in and phrase handoff' }],

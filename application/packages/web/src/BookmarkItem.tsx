@@ -11,7 +11,7 @@ import { openExternal } from './openExternal';
 import { hasPin } from './pin';
 import { CaretDown, Info, NotePencil, NEW_GLYPHS } from './icons';
 import { isImeComposing } from './imeComposing';
-import { Button, PinProtectToggle, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, StatusLine } from './ui';
+import { Button, PinProtectToggle, SETTINGS_BTN_PRIMARY, Spinner, StatusLine } from './ui';
 import { formatInstant } from './intlFormat';
 import { DEMO_APP_URL } from './demo';
 import { withSource } from './campaignSource';
@@ -28,28 +28,14 @@ export interface BookmarkClip {
 }
 
 /**
- * The bookmark column, the vault's `VAULT_COLUMN` one size up: the URL row
- * carries a long value plus the Copy and Open buttons, so it needs more room
- * than the vault's label + value pairs. Wider than 720 and the field trails a
- * lane of empty space to the buttons.
- * Spec: docs/internal/design/ui-patterns.md (the vault column)
+ * The vault's `VAULT_COLUMN` one size up: the URL row carries a long value
+ * plus the Copy and Open buttons. Wider than 720 the field trails empty space.
  */
 const BOOKMARK_COLUMN = 'w-full max-w-[720px]';
 
 /**
- * The bookmark body, seated under the STANDARD note header exactly like
- * VaultItem: the header owns title, pin, share, trash and the options
- * menu (read-only, PIN-protect), the shared tag line owns folder + tags,
- * and this component owns only what a bookmark is - its URL.
- *
- * Edits auto-save through the normal note pipeline (onBodyChange ->
- * useNoteEditing's debounced sync), but ONLY when the value parses as an
- * http(s) URL and no OTHER bookmark already holds it: a half-typed edit
- * shows the red hint, a collision shows the amber one, and neither touches
- * the stored body. The duplicate half is the same guard the quick-add bar
- * runs, against the same account-wide key map - editing a bookmark onto a
- * URL you already have was the one way past it (fixed 2026-08-26).
- * Spec: docs/internal/specs/bookmarks-pillar.md (standard-header rework)
+ * A URL edit saves only once it parses as http(s); one another bookmark holds
+ * (the quick-add bar's account-wide key map) saves only after a confirm.
  */
 /** Save as note, its spinner and Open the note. */
 const CLIP_BUTTON = 'shrink-0 @max-[44rem]:flex-1 @max-[26rem]:basis-full';
@@ -132,7 +118,7 @@ export function BookmarkItem({
     }
     setInvalid(false);
     if (normalized === parseLinkBody(latestBody.current).url) return;
-    // Soft duplicate warning (#998): warn when another bookmark has the same URL,
+    // Soft duplicate warning: warn when another bookmark has the same URL,
     // but let the user confirm with "Save anyway" or a second Enter.
     if (!force && !duplicate && duplicateBookmarkId(bookmarkKeys, normalized, note.id)) {
       setDuplicate(true);
@@ -144,10 +130,9 @@ export function BookmarkItem({
 
   return (
     <div className={`@container flex-1 p-6 ${BOOKMARK_COLUMN}`}>
-      {/* The pane holds one field, so the label carries it as a heading
-          rather than the form-label 12px it used to wear. Two steps under
-          `pn-note-title` above it - H3 to the title's H1 - because at H2 a
-          one-field pane read as two titles competing (reported 2026-08-25). */}
+      {/* The pane holds one field, so the label carries it as a heading, two
+          steps under `pn-note-title` (H3 to the title's H1): at H2 a
+          one-field pane reads as two titles competing. */}
       <label className="block text-title lg:text-heading font-semibold tracking-tight text-pn mb-3">
         {t('bookmarks.urlLabel')}
       </label>
@@ -158,8 +143,7 @@ export function BookmarkItem({
           sooner, so that row breaks at 44rem, and the third button takes a
           line of its own only under 26rem. A container query, because the
           pane is a column the user drags and a viewport breakpoint cannot
-          see it.
-          Spec: docs/internal/design/ui-patterns.md (section 77) */}
+          see it. */}
       <div className={`flex items-center gap-1.5 ${wide ? '@max-[44rem]:flex-wrap' : '@max-[30rem]:flex-wrap'}`}>
         {/* The website icon sits inside the field, behind a hairline, where a
             browser's address bar carries it: no extra line, and the address

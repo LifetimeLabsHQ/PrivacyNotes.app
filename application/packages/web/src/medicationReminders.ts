@@ -15,13 +15,9 @@ import {
 } from './medicationDoses';
 
 /**
- * Medication reminders. The switch is THIS device's, like the check-in
- * reminder: a list of template ids in local storage, never synced, so a phone
- * and a desktop ring only where the person switched it on. Each dose with a
- * time becomes one item of the reminder plan in useReminders. By default the
- * text never names the medication; opting in via Settings > Calendar passes
- * `showNames = true`.
- * Spec: docs/internal/mood-wellness-tracker.md section 6.7
+ * Medication reminders switch per device: template ids in local storage,
+ * never synced. By default the text never names the medication; `showNames`
+ * (Settings > Calendar) opts in.
  */
 
 /** The prefix of a medication reminder's item id: `medication:<templateId>:<doseId>`. */

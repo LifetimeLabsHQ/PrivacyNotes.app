@@ -644,6 +644,8 @@
     "appLockOff": "앱 잠금이 꺼져 있어요 - 열 때 잠금 화면이 나타나도록 <tab>잠금 탭</tab>에서 켜세요.",
     "biometricWarningTitle": "실질적인 비상 보호를 위해 생체 인증 잠금 해제를 끄세요",
     "biometricWarningTitlePasscode": "실질적인 비상 패스코드 보호를 위해 생체 인증 잠금 해제를 끄세요",
+    "biometricEnableTitle": "생체 인증 잠금 해제는 비상 PIN을 우회해요",
+    "biometricEnableTitlePasscode": "생체 인증 잠금 해제는 비상 패스코드를 우회해요",
     "biometricWarning": "생체 인증 잠금 해제가 켜져 있으면 누군가 기기를 얼굴에 비추거나 손가락을 대서 비상 PIN 화면에 닿기도 전에 PrivacyNotes 잠금을 해제할 수 있어요.",
     "biometricWarningPasscode": "생체 인증 잠금 해제가 켜져 있으면 누군가 기기를 얼굴에 비추거나 손가락을 대서 비상 패스코드 화면에 닿기도 전에 PrivacyNotes 잠금을 해제할 수 있어요.",
     "disableBiometrics": "생체 인증 끄기",

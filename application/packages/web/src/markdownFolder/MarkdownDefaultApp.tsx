@@ -19,7 +19,6 @@
  * Rendered as a button rather than a toggle because desktop OSes provide no API
  * to relinquish default-handler ownership (`defaultApp.ts`).
  *
- * Spec: docs/internal/specs/markdown-folder.md (section 11)
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -329,7 +328,6 @@ const ROW: Record<AssocKind, {
  * Row in Settings > Editor under "Open with PrivacyNotes" for Markdown or Text
  * (`.txt`) files. Omitted for `text` on Linux where no plain-text claim is offered.
  *
- * Spec: docs/internal/specs/default-app-settings.md (sections 4 and 6)
  */
 export function DefaultAppSettingsRow({ kind }: { kind: AssocKind }) {
   const { t } = useTranslation('settings');

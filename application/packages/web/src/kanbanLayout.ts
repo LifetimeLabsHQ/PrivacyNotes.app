@@ -2,7 +2,6 @@
  * The layout a new Kanban board starts with, and the empty body of a new
  * Kanban task. No editor code here: the New menus and the empty-draft check
  * read it without loading the editor.
- * Spec: docs/internal/issues/0270.md (Spec)
  */
 
 import { readKanbanPref } from './editorPrefs';
@@ -27,7 +26,7 @@ export function slotName(t: Translate, count: number, slot: number): string {
 }
 
 /** The look icon each default slot starts with, before its name in the
- *  title (`:icon[eye] Review`). GitHub #752. */
+ *  title (`:icon[eye] Review`). */
 const SLOT_ICONS: Record<string, string> = {
   todo: 'clipboard-text',
   inProgress: 'person-simple-run',

@@ -11,23 +11,13 @@ import { saveBlob, type SaveResult } from '../saveFile';
 import { Button, ButtonRow, Callout, SETTINGS_HELP } from '../ui';
 
 /**
- * Phrase display - words-first layout: a full-width 2-column word grid
- * on top, the QR collapsed behind a Show/Hide toggle, two action
- * buttons (Save QR / Copy), and a single dismiss button. Stacking
- * vertically keeps the words readable on narrow phone screens, where
- * the old side-by-side QR + grid clipped longer words.
- *
- * Single source of truth for showing a recovery phrase. Used by:
- *  - SecurityModal -> PhraseTab (full screen, no callout)
- *  - DeviceLimitModal (embedded in OAuth amber warning, no callout)
- *
- * `showCallout` and `cancelLabel` let callers tweak chrome without
- * duplicating the QR + grid + button logic.
+ * The shared view of a recovery phrase (PhraseTab, PhraseChangeWizard,
+ * DeviceLimitModal). The words stack above the QR so long words do not clip
+ * on narrow phones.
  */
 
 /**
  * How long the words stay on screen once the reader asks for them.
- * Spec: docs/internal/design-decisions.md (recovery phrase: reveal gate and auto-hide)
  */
 const AUTO_HIDE_SECONDS = 60;
 export function PhraseView({
@@ -128,7 +118,6 @@ export function PhraseView({
     const canvas = qrWrapperRef.current?.querySelector('canvas');
     if (!canvas) return;
 
-    // canvas.toBlob is async; wrap so we can await it.
     const blob = await new Promise<Blob | null>((resolve) => {
       try {
         canvas.toBlob((b) => resolve(b), 'image/png');
@@ -140,12 +129,7 @@ export function PhraseView({
 
     const filename = 'privacynotes-phrase-qr.png';
 
-    // Download only. Never route this through `navigator.share` - the
-    // QR decrypts the entire vault, and the system share sheet would
-    // happily hand it to WhatsApp, Teams, AirDrop, nearby Bluetooth
-    // devices, etc. Direct local save only.
-    // saveBlob is a direct local save (web download / native Save As); it never
-    // touches navigator.share, so the vault-decrypting QR can't reach a share sheet.
+    // Never navigator.share: the QR decrypts the whole vault.
     reportSave(filename, await saveBlob(blob, filename));
   }
 
@@ -156,7 +140,7 @@ export function PhraseView({
       oneLine: t('auth:createPhrase.txtOneLine', { count: words.length }),
       footer: t('auth:createPhrase.txtFooter', { count: words.length }),
     });
-    // Direct local save, never navigator.share: the file decrypts the vault.
+    // Never navigator.share: the file decrypts the vault.
     const saved = await saveBlob(new Blob([text], { type: 'text/plain' }), PHRASE_FILE_NAME);
     reportSave(PHRASE_FILE_NAME, saved);
   }
@@ -201,13 +185,9 @@ export function PhraseView({
             ))}
           </div>
 
-          {/* Cover them again, by hand or when the minute runs out. Sits
-              directly under the grid rather than at the end of the pane: a
-              full-width button below the last control reads as the end of
-              the pane, which is the reason PhraseTab suppresses the dismiss
-              button (see hideDismiss). The label carries the seconds and
-              the bar drains alongside it, so the reader can see the reveal
-              expiring without reading a number. */}
+          {/* Cover them again, by hand or when the minute runs out. Sits under
+              the grid, not at the end: a full-width button there reads as the
+              end of the pane (see hideDismiss). */}
           {gated && (
             <Button
               icon={<EyeSlash aria-hidden="true" />}
@@ -247,17 +227,10 @@ export function PhraseView({
           </ButtonRow>
 
           {/*
-            The canvas stays mounted even when collapsed (hidden via CSS, not
-            unmounted) so handleDownloadQR can always read it - Save QR works
-            whether or not the QR is on screen.
-
-            marginSize=4 bakes a spec-compliant quiet zone into the canvas
-            pixels - NOT just CSS padding around the wrapper. The wrapper's
-            p-2 only shows on screen; once the user downloads the canvas or
-            screenshots it for sharing, only the canvas bytes travel. With
-            marginSize=0 (qrcode.react v4 default) WhatsApp / gallery
-            fullscreen viewers display the image edge-to-edge, swallow the
-            finder patterns into the screen border, and scanners fail.
+            The canvas stays mounted while collapsed so Save QR can always read
+            it. marginSize=4 bakes the quiet zone into the canvas pixels: a
+            saved image shown edge to edge otherwise loses its finder patterns
+            into the screen border, and scanners fail.
           */}
           <div className={showQR ? 'flex justify-center' : 'hidden'}>
             <div

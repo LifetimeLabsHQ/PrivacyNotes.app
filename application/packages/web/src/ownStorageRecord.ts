@@ -1,6 +1,6 @@
 /**
- * The key record of a person's own storage (docs/contrib/own-storage.md,
- * section 4.4): the settings of the storage every device of the account reads
+ * The key record of a person's own storage
+ * : the settings of the storage every device of the account reads
  * from our server, in `own_storage_records` (migration 0185). One row per
  * account, sealed with the account's sync key of its key epoch, like the
  * settings row: the kind, the endpoint, the bucket or folder, the region, the
@@ -132,7 +132,7 @@ export function readRecord(plain: Record<string, unknown>): StorageRecord | null
 
 /** The record's plain object for `record`, over what an earlier read held (unknown fields kept; the seal drops any named as a secret). */
 export function recordPlain(record: StorageRecord, earlier: Record<string, unknown> | null = null): Record<string, unknown> {
-  const keep = { ...(earlier ?? {}) };
+  const keep = { ...earlier };
   for (const k of ['kind', 'endpoint', 'bucket', 'region', 'style', 'keyId', 'address', 'user', 'state', 'notes']) delete keep[k];
   const plain: Record<string, unknown> = { ...keep, ...record };
   return plain;
@@ -293,8 +293,8 @@ export async function readRecordRow(supabase: SupabaseClient, account: string): 
   if (isBarred()) return null;
   const { data, error } = await supabase.from('own_storage_records').select('ciphertext, nonce, key_epoch, updated_at').eq('user_pubkey', account).maybeSingle();
   // Before the owner applies 0185 there is no table: `no-table`, which the
-  // phrase change reads as no record (an app released first still changes
-  // every phrase, docs/contrib/supabase.md), and so does the file layer's
+  // phrase change reads as no record
+  // , and so does the file layer's
   // chooser (ownStorageUse.ts): with no table no account has a record, so its
   // files stay in our storage. The tab shows the setup with a line that it
   // cannot be saved on this server.

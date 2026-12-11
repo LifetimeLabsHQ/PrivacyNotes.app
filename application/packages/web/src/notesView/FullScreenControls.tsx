@@ -16,14 +16,10 @@ const HIDE_DELAY_MS = 2200;
 const WHEEL_THROTTLE_MS = 140;
 
 /**
- * Floating hover-only controls for Full screen mode (GitHub #911).
- *
- * Starts hidden so projecting a note onto a second screen shows zero UI.
- * Any pointer movement reveals the corner pill briefly and fades it away
- * once the pointer stops; hovering or focusing inside holds it open.
- *
- * Also intercepts +/-/0 and Ctrl/Cmd+scroll while Full screen is active so
- * text resizing stays local to the note without changing the app's zoom.
+ * Floating hover-only controls for Full screen mode. Hidden at start so a
+ * projected note shows no UI; pointer movement reveals the corner pill and it
+ * fades once the pointer stops, held open while hovered or focused.
+ * +/-/0 and Ctrl/Cmd+scroll resize the note text only, not the app zoom.
  */
 export function FullScreenControls({
   scale,

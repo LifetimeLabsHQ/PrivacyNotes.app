@@ -1,6 +1,6 @@
 /**
- * Step 3's object store (docs/contrib/own-storage.md, 8.3 and 8.4;
- * docs/contrib/sync-protocol.md, section 9): a sealed version put create-only
+ * Step 3's object store
+ * : a sealed version put create-only
  * under its name and read back by it, on S3 and on WebDAV, through the same
  * transport the file modules use (s3Transport.ts).
  *
@@ -9,7 +9,8 @@
  *   WebDAV a 409, or a 404 on Nextcloud, is a folder missing: the account's
  *   folder, the kind's folder and the shard are made (201 made it, 405 it was
  *   there), then the create once more.
- * - get: 200 is the body, 404 is null (not there yet, or removed).
+ * - get: 200 is the body, 404 is null (not there yet, or removed; on WebDAV,
+ *   anchored on the account folder answering 207 so an unmounted share fails closed).
  * - Every other answer, and a transport that did not answer, is `transient`,
  *   with the S3 code or the HTTP status, and a `bucket` fault that names the
  *   note's id or the kind, never the endpoint.
@@ -22,7 +23,7 @@ import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
 import type { Kind } from './ownStorageForm';
 import type { StorageAnswer, StorageFolder, StorageObject, StorageOp } from './ownStorageNative';
-import { instant, noAnswer } from './ownStorageAnswers';
+import { accountRootExists, instant, noAnswer } from './ownStorageAnswers';
 import { isGone } from './ownStorageKind';
 import { folderKey, parseObjectName, shardOf } from './ownStorageNames';
 import { parseCommonPrefixes, parseListing } from './s3Backend';
@@ -138,15 +139,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
     }
   }
 
-  /** Anchors WebDAV 404 -> [] on the account root answering 207 so an unmounted share fails closed (null). */
-  async function accountRootExists(): Promise<boolean> {
-    try {
-      const root = await transport.send({ kind: 'propfind', depth: 0 });
-      return root.status === 207;
-    } catch {
-      return false;
-    }
-  }
+  const rootExists = () => accountRootExists(transport);
 
   const store: ObjectStore = {
     async put(object, bytes) {
@@ -155,6 +148,9 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       try {
         let a = await send({ kind: 'put', object, cond: 'create' }, bytes);
         if (kind === 'webdav' && (a.status === 409 || a.status === 404)) {
+          // Creates the account/object folders on first write. If the configured
+          // folder is itself an empty unmounted mount point, MKCOL creates the
+          // account folder there and the 404 anchor only protects until that write.
           await makeFolders(object);
           a = await send({ kind: 'put', object, cond: 'create' }, bytes);
         }
@@ -172,7 +168,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
         const a = await send({ kind: 'get', object });
-        if (isGone(kind, a)) return null;
+        if (kind === 'webdav' ? a.status === 404 && (await rootExists()) : isGone(kind, a)) return null;
         if (a.status !== 200) throw refusalOf(a);
         return a.body;
       } catch (e) {
@@ -186,7 +182,10 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
         const a = await send({ kind: 'head', object });
-        if (a.status === 404) return null;
+        if (a.status === 404) {
+          if (kind !== 'webdav' || (await rootExists())) return null;
+          throw refusalOf(a);
+        }
         if (!ok(a.status)) throw refusalOf(a);
         const raw = a.headers['content-length'];
         const size = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
@@ -206,7 +205,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       try {
         const a = await send({ kind: 'delete', object });
         if (ok(a.status)) return;
-        if (isGone(kind, a)) return;
+        if (kind === 'webdav' ? a.status === 404 && (await rootExists()) : isGone(kind, a)) return;
         throw refusalOf(a);
       } catch (e) {
         fault(e, object);
@@ -257,7 +256,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
       try {
         const a = await transport.send({ kind: 'propfind', depth: 1, folder });
-        if (a.status === 404) return (await accountRootExists()) ? [] : null;
+        if (a.status === 404) return (await rootExists()) ? [] : null;
         if (a.status !== 207) return null;
         const entries = parseMultistatus(text(a.body));
         if (!entries) return null;
@@ -317,7 +316,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
       try {
         const a = await transport.send({ kind: 'propfind', depth: 1, folder });
-        if (a.status === 404) return (await accountRootExists()) ? [] : null;
+        if (a.status === 404) return (await rootExists()) ? [] : null;
         if (a.status !== 207) return null;
         const entries = parseMultistatus(text(a.body));
         if (!entries) return null;
@@ -350,7 +349,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
           if (a && ok(a.status) && a.status !== 207) continue;
           // A folder that was never made is done, but only on a storage that answers for the account's own
           // folder: a share that is not mounted answers 404 for everything.
-          if (a && a.status === 404 && (await accountRootExists())) continue;
+          if (a && a.status === 404 && (await rootExists())) continue;
           unknown = true;
         }
         return unknown ? null : { left: 0 };

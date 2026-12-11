@@ -3,13 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { StatusLine } from './ui';
 
 /**
- * How far the background pass of a phrase change has come, and the one
- * quiet line in Settings > Security > Your Phrase that shows it while the
- * pass runs. Null while no pass runs.
- * The pass itself (reencryptPass.ts) loads only for an account that changed
- * its phrase, so this store stays apart from it and the settings read it
- * without loading the pass.
- * Spec: docs/internal/plans/phrase-change.md (6.4, item 5)
+ * How far the phrase-change pass has come, for the line in Settings >
+ * Security > Your Phrase; null while none runs. Kept apart from
+ * reencryptPass.ts, which loads only after a phrase change.
  */
 let percent: number | null = null;
 const listeners = new Set<() => void>();

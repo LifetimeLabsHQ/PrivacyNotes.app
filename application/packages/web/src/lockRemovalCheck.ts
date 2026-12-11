@@ -1,22 +1,9 @@
-/**
- * The device removal check while the app is locked (beta.privacynotes.app
- * #214 item 10).
- *
- * A removal reaches a device through the heartbeat of a sync pass, and the
- * sync runs only in the notes view, which a locked app does not draw. So a
- * lost phone with the app lock on, removed by its owner, kept its sealed
- * notes and the PIN wrap of the phrase for as long as nobody unlocked it,
- * online or not. The lock screen asks the heartbeat's verdict with the
- * session this device stores, through `device_registered` (migration 0154),
- * which writes nothing: the heartbeat itself moves `devices.last_seen_at`,
- * activity for the dead man's switch, so a thief who kept the locked app
- * online would hold the switch off. An explicit `false` (no live device row,
- * or a ban) is the removal verdict, and the device wipes as a forced sign-out does,
- * keeping rows the server has not confirmed. Anything else, a failed call
- * included, is no verdict and changes nothing: only a definitive server
- * verdict ends a session.
- * A device kept offline is out of reach of any remote wipe.
- */
+/** The removal check while locked, where sync does not run: without it a
+ *  removed phone keeps its sealed notes and the PIN wrap of the phrase until
+ *  somebody unlocks it. It writes nothing: a heartbeat would let a thief who
+ *  keeps the locked app online hold off the dead man's switch. Only an explicit
+ *  `false` wipes; a failed call does not. A device kept offline is out of
+ *  reach of any remote wipe. */
 import type { SupabaseClient } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault } from './localOnly';

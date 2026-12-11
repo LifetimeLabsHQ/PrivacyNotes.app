@@ -654,6 +654,8 @@
     "appLockOff": "App vergrendelen staat uit - zet het aan op het <tab>tabblad Slot</tab> zodat het vergrendelscherm verschijnt bij het openen.",
     "biometricWarningTitle": "Schakel biometrisch ontgrendelen uit voor echte nood-PIN-bescherming",
     "biometricWarningTitlePasscode": "Schakel biometrisch ontgrendelen uit voor echte bescherming met je noodtoegangscode",
+    "biometricEnableTitle": "Biometrisch ontgrendelen omzeilt je nood-PIN",
+    "biometricEnableTitlePasscode": "Biometrisch ontgrendelen omzeilt je noodtoegangscode",
     "biometricWarning": "Met biometrisch ontgrendelen aan kan iemand je apparaat op je gezicht richten of je vinger erop leggen om PrivacyNotes te ontgrendelen zonder ooit bij je nood-PIN te komen.",
     "biometricWarningPasscode": "Met biometrisch ontgrendelen aan kan iemand je apparaat op je gezicht richten of je vinger erop leggen om PrivacyNotes te ontgrendelen zonder ooit bij je noodtoegangscode te komen.",
     "disableBiometrics": "Biometrie uitschakelen",

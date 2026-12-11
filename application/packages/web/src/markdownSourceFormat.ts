@@ -12,7 +12,6 @@
  * line already carries them. Blocks (divider, code block, table) sit on their
  * own lines with a blank line before them, because a `---` right under a line
  * of text makes that line a heading.
- * Spec: docs/internal/specs/editor-mode-toggle.md (Source bar edits)
  */
 
 import { setSourceFolded, sourceFoldSummary } from './markdownSourceFolds';

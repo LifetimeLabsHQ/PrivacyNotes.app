@@ -8,7 +8,6 @@
 //! and asset scopes, works for folders already saved in `.persisted-scope`
 //! without a re-pick, and enforces containment, extension, deny-list and
 //! symlink checks natively.
-//! Spec: docs/internal/specs/markdown-folder.md (section 6)
 
 use crate::opened_file::{deny_scope, in_fs_scope, is_openable, DenyPath};
 use std::io::ErrorKind;

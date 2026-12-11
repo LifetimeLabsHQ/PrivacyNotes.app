@@ -19,11 +19,9 @@ function linksAsText(html: string): string {
 }
 
 /**
- * An event of a subscribed calendar, read-only (GitHub #619): its title, its
- * day and time, the calendar it comes from, and its details as the calendar
- * import writes them. It has no item behind it, so nothing here edits. A
- * repeating event shows the occurrence that was clicked. Loaded on demand.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
+ * An event of a subscribed calendar, read-only: it has no item behind it, so
+ * nothing here edits. A repeating event shows the occurrence that was clicked.
+ * Loaded on demand.
  */
 export default function FeedEventModal({ item, feed, occurrence, onClose }: {
   item: LocalNote;
@@ -33,7 +31,7 @@ export default function FeedEventModal({ item, feed, occurrence, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation(['shell', 'common']);
-  // The calendar's own icon and color, as its events wear them (#811).
+  // The calendar's own icon and color, as its events wear them.
   const look = useFeedLook(feedIdOf(item.id));
   const when = useMemo(() => {
     const s = scheduleOf(item.trackers, item.type);

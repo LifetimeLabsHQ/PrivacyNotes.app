@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import i18n from '../i18n';
 import { mediaTooLargeWarning, zipEntryBytes, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
-import { extractInlineTags, normalizeTag } from '../notesRepo';
+import { normalizeTag } from '../notesRepo';
 import { INLINE_TAG_RE } from '../inlineTags';
 import { createFolder, type FolderDef } from '../folders';
 import { IMPORT_FOLDER_LIMIT, commonRootPrefix } from './folderImport';
@@ -24,10 +24,9 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
 /**
  * SiYuan importer.
  *
- * Reads the three exports SiYuan 3.x writes (format facts from the SiYuan and
- * Lute sources, checked against a real 3.8.10 export by the importer lab):
+ * Reads the three exports SiYuan 3.x writes:
  *
- *   Data.zip      the whole workspace `data/` folder under `data-<time>/`:
+ *   Data.zip      the workspace `data/` folder under `data-<time>/`:
  *                 `<boxId>/.siyuan/conf.json` per notebook, documents as
  *                 `<boxId>/<id>.sy`, children in `<boxId>/<id>/<child>.sy`,
  *                 and `assets/`, `storage/av/` beside the notebooks
@@ -43,15 +42,11 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  *   notebook                   -> a top folder
  *   document with children     -> a folder of its name; its own text, when it
  *                                 has any, is a note inside that folder
- *   Properties.title / tags    -> title (plain; DocumentTitle formatting is
- *                                 dropped) and tags
+ *   Properties.title           -> title (plain; DocumentTitle formatting is dropped)
  *   id (YYYYMMDDHHmmss-xxxxxxx)-> created date, local time; `updated` likewise
- *   bookmark attribute         -> starred
  *   block-ref                  -> note-link to the document, `#Heading` when
  *                                 the target is a heading; plain anchor text
  *                                 when the target is not in the export
- *   tabs / mindmap             -> folds / a nested list, with a warning
- *   attribute view (database)  -> a table from storage/av/<id>.json
  *   HTML, iframe, audio, video,
  *   widget, query embed        -> a link or a code block, never live HTML
  *   encrypted notebook         -> skipped with a warning naming it; its key
@@ -147,6 +142,7 @@ function stampDate(raw: string): string | null {
 /** A link destination our markdown reads back whole. */
 function linkTarget(url: string): string {
   return url.trim().replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\|/g, '%7C')
+    // eslint-disable-next-line no-control-regex -- percent-encode ASCII control characters in URL
     .replace(/[\x00-\x1f\x7f<>]/g, (c) => encodeURIComponent(c));
 }
 
@@ -237,7 +233,7 @@ interface RenderEnv {
   blocks: Map<string, BlockInfo>;
   assets: Map<string, JSZip.JSZipObject>;
   avs: Map<string, unknown>;
-  /** The fixed-width key of each asset a note shows (fileRefs.ts, beta #152). */
+  /** The fixed-width key of each asset a note shows (fileRefs.ts). */
   assetKeys: FileKeys;
   flags: Flags;
 }
@@ -360,6 +356,7 @@ function renderDoc(doc: SyDoc, env: RenderEnv): DocResult {
         if (asset) core = asset;
         else if (!href) core = label;
         else if (html) core = `<a href="${escapeHtml(href)}">${label}</a>`;
+        // eslint-disable-next-line no-control-regex -- reject ASCII control characters in autolink href
         else if (text === href && !title && !/[\s<>\x00-\x1f\x7f]/.test(href)) {
           links++;
           core = autolink(href);
@@ -1081,11 +1078,9 @@ function plainTitle(md: string): string {
 }
 
 /**
- * SiYuan's Markdown export. Its own syntax is rewritten first, in a copy of the
- * zip: the `# Title` line it writes at the top (`addTitle`, on by default),
- * `#tag#` tags, links between exported documents, colored spans, media HTML
- * and missing assets. The copy then goes through the Markdown importer, which
- * rebuilds the folders and brings the referenced files across.
+ * SiYuan's Markdown export: its own syntax (the `# Title` line `addTitle` writes, `#tag#`, links
+ * between documents, colored spans, media HTML, missing assets) is rewritten in a copy of the
+ * zip, which then goes through the Markdown importer.
  */
 async function parseSiyuanMarkdown(zip: JSZip, file: File, onProgress?: (msg: string) => void): Promise<ParsedImport> {
   let noteLinks = 0;

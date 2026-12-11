@@ -11,7 +11,6 @@
  *   > > [!column|purple]+ To do
  *   > > - [ ] A card
  *
- * Spec: docs/internal/issues/0270.md (Spec)
  */
 
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
@@ -26,6 +25,7 @@ import {
 } from './calloutKeywords';
 import { stampTaskItemDone } from './editorTaskDone';
 import { taskDoneNow } from './taskDoneSyntax';
+import { writtenRanges } from './changedRanges';
 import { emojiChar } from './looks/lookIconsLoader';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 
@@ -773,6 +773,21 @@ export function stepKanban(state: EditorState, dispatch: (tr: Transaction) => vo
   return true;
 }
 
+/** A board around `from`, or one inside `from..to`. */
+function touchesBoard(doc: PMNode, from: number, to: number): boolean {
+  const size = doc.content.size;
+  const a = Math.max(0, Math.min(from, size));
+  const b = Math.max(a, Math.min(to, size));
+  const $a = doc.resolve(a);
+  for (let d = $a.depth; d > 0; d--) if (isBoard($a.node(d))) return true;
+  let hit = false;
+  doc.nodesBetween(a, b, (node) => {
+    if (isBoard(node)) hit = true;
+    return !hit;
+  });
+  return hit;
+}
+
 const kanbanNormalizeKey = new PluginKey('kanbanNormalize');
 
 export function kanbanNormalizePlugin(): Plugin {
@@ -780,6 +795,10 @@ export function kanbanNormalizePlugin(): Plugin {
     key: kanbanNormalizeKey,
     appendTransaction(trs, _old, state) {
       if (!trs.some((t) => t.docChanged)) return null;
+      // A board can break only where a change wrote; elsewhere this would
+      // walk the whole note on every key.
+      const ranges = writtenRanges(trs);
+      if (ranges && !ranges.some(([from, to]) => touchesBoard(state.doc, from, to))) return null;
       return normalizeBoards(state);
     },
   });

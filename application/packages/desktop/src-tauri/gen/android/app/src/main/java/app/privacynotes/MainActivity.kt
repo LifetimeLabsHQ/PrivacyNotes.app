@@ -37,6 +37,7 @@ import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.contentcapture.ContentCaptureManager
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -72,12 +73,14 @@ class AppActivity : TauriActivity() {
   private var printWebView: WebView? = null
   // Whether the app lock is on, pushed by the web layer through the
   // __pnPrivacy bridge below. Decides whether the recents card shows the
-  // notes. Spec: docs/internal/specs/app-switcher-privacy-screen.md
+  // notes.
   private var privacyScreenArmed = false
   // Whether the user turned on the capture block, pushed through the same
   // bridge. While true, FLAG_SECURE stays up even with the app in focus, so a
   // screenshot or a screen recording of the app comes out black.
   private var captureBlocked = false
+  // Live OS soft-keyboard visibility from WindowInsetsCompat.Type.ime() (#1192).
+  @Volatile private var imeVisible = false
   // The black view laid over the content while the window has no focus.
   private var privacyCover: View? = null
   // Whether an autofill service shows its fill prompt over the app (#754).
@@ -120,7 +123,6 @@ class AppActivity : TauriActivity() {
   // silently swallow the entire cascade. Registering on webview
   // creation keeps ours on top of the dispatcher stack.
   // Tracked in git; restore after any `tauri android init`.
-  // Spec: docs/internal/android-setup.md (re-apply checklist)
   override fun onWebViewCreate(webView: WebView) {
     // Bar-color bridge (#205). wry calls setWebView() before it loads the
     // app URL, so the interface is in place for the very first document
@@ -145,6 +147,16 @@ class AppActivity : TauriActivity() {
     webView.post { webView.webChromeClient = DialogGate(RustWebChromeClient(this, (webView as RustWebView).id)) }
 
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackStarted(backEvent: BackEventCompat) {
+        webView.evaluateJavascript("window.__pnBackStart?.(${backEvent.swipeEdge})", null)
+      }
+      override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+        val progress = String.format(Locale.US, "%.4f", backEvent.progress)
+        webView.evaluateJavascript("window.__pnBackProgress?.($progress,${backEvent.swipeEdge})", null)
+      }
+      override fun handleOnBackCancelled() {
+        webView.evaluateJavascript("window.__pnBackCancel?.()", null)
+      }
       override fun handleOnBackPressed() {
         webView.evaluateJavascript("window.__pnHandleBack ? window.__pnHandleBack() : false") { consumed ->
           if (consumed != "true") moveTaskToBack(true)
@@ -176,7 +188,6 @@ class AppActivity : TauriActivity() {
     // 3-button navigation. Against a strip we color ourselves that reads as a
     // seam between the app's bottom bar and the bar below it, so opt out.
     // Tracked in git; restore after any `tauri android init`.
-    // Spec: docs/internal/android-setup.md (re-apply checklist)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       window.isNavigationBarContrastEnforced = false
       // Disable Android Content Capture for the activity and exclude the view
@@ -192,6 +203,7 @@ class AppActivity : TauriActivity() {
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+      imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()) || ime.bottom > bars.bottom
       view.setPadding(bars.left, bars.top, bars.right, max(bars.bottom, ime.bottom))
       WindowInsetsCompat.CONSUMED
     }
@@ -229,7 +241,6 @@ class AppActivity : TauriActivity() {
    * is copied with a byte cap under a .tmp- name, and the items of one share
    * are renamed into place together once every copy is done: the app is in
    * front while this runs, and a drain must see the whole share or none of it.
-   * Spec: docs/internal/specs/share-into-app.md
    */
   private fun takeShare(intent: Intent?) {
     val action = intent?.action
@@ -435,7 +446,6 @@ class AppActivity : TauriActivity() {
    * the flag up.
    *
    * Tracked in git; restore after any `tauri android init`.
-   * Spec: docs/internal/android-setup.md (re-apply checklist)
    */
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
@@ -472,7 +482,6 @@ class AppActivity : TauriActivity() {
    * Registered from onWebViewCreate, once the web view exists. Registered in
    * onCreate, the callback did not fire in one device run, and every run
    * from onWebViewCreate did.
-   * Spec: docs/internal/specs/app-switcher-privacy-screen.md (section 6.1)
    */
   private fun watchFillUi() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -619,7 +628,6 @@ class AppActivity : TauriActivity() {
    * binder thread, so clipboard writes hop to the UI thread.
    *
    * Tracked in git; restore after any `tauri android init`.
-   * Spec: docs/internal/android-setup.md (re-apply checklist)
    */
   private inner class ClipboardBridge {
     @JavascriptInterface
@@ -657,7 +665,7 @@ class AppActivity : TauriActivity() {
    * Android's WebView ignores JavaScript's `window.print()` exactly the way
    * WKWebView does - it returns, throws nothing, logs nothing, and no dialog
    * appears - so the frontend's hidden-iframe print path was dead here too
-   * (see docs/contrib/gotchas.md). Printing on Android belongs to the app: only
+   * Printing on Android belongs to the app: only
    * PrintManager can start a job, and only a WebView can turn HTML into
    * printable pages. wry has no Android print of its own (its `print()` is an
    * empty stub), so unlike macOS and iOS there is nothing to reach from Rust
@@ -701,14 +709,13 @@ class AppActivity : TauriActivity() {
    * alone whether anything else is going to update this app. Android knows,
    * and this is the only way to ask: androidInstaller.ts turns the answer
    * into "a store keeps this current" and suppresses the update prompt on a
-   * true. Spec: docs/internal/android-update-check.md (store-installed APKs)
+   * true.
    *
    * An empty string means nobody claimed the install, which is what a raw
    * sideload looks like. getInstallSourceInfo arrived in API 30 and the app
    * runs from API 24, hence the deprecated call underneath it.
    *
    * Tracked in git; restore after any `tauri android init`.
-   * Spec: docs/internal/android-setup.md (re-apply checklist)
    */
   private inner class InstallerBridge {
     @JavascriptInterface
@@ -792,6 +799,9 @@ class AppActivity : TauriActivity() {
         imm?.hideSoftInputFromWindow(wv.windowToken, 0)
       }
     }
+
+    @JavascriptInterface
+    fun isVisible(): Boolean = imeVisible
   }
 
   /**

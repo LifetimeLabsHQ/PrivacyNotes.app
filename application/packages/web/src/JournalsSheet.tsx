@@ -2,15 +2,18 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from './languages';
 import {
+  DATE_TITLE_TYPES,
+  dateTimeTitle,
   distinctJournalFormats,
   JOURNAL_SUFFIX_MAX,
   journalTitle,
+  type DateTitleType,
   type JournalTitleFormat,
 } from './notesViewUtils';
-import { formatPattern, PATTERN_TOKENS, type PatternResult } from './intlFormat';
+import { formatPattern, PATTERN_TOKENS, useDateFormatKey, type PatternResult } from './intlFormat';
 import { NO_TEXT_ASSIST } from './formFields';
-import { RowTitle, SETTINGS_HELP, SETTINGS_ROW, settingsChipClass } from './settingsUI';
-import { Notebook } from './icons';
+import { RowTitle, SETTINGS_HELP, SETTINGS_ROW, settingsChipClass, ToggleChip } from './settingsUI';
+import { NEW_GLYPHS, Notebook } from './icons';
 import { Select, TextField } from './ui';
 
 export type JournalTitlesProps = {
@@ -23,37 +26,34 @@ export type JournalTitlesProps = {
   /** A custom title pattern; a non-empty one is the active choice. */
   pattern: string;
   onPatternChange: (pattern: string) => void;
+  /** The item types a new one of takes the date title (#1262), and its setter. */
+  types: DateTitleType[];
+  onTypesChange: (types: DateTitleType[]) => void;
+};
+
+/** Each "Use for" chip: its type's word and its New menu glyph. */
+const TYPE_CHIPS: Record<DateTitleType, { label: string; Glyph: (typeof NEW_GLYPHS)[keyof typeof NEW_GLYPHS] }> = {
+  journal: { label: 'notes:newMenu.journal', Glyph: NEW_GLYPHS.journal },
+  note: { label: 'notes:newMenu.note', Glyph: NEW_GLYPHS.note },
+  task: { label: 'editor:toolbar.taskList', Glyph: NEW_GLYPHS.task },
+  drawing: { label: 'notes:newMenu.drawing', Glyph: NEW_GLYPHS.drawing },
+  doodle: { label: 'editor:doodle.title', Glyph: NEW_GLYPHS.doodle },
+  canvas: { label: 'notes:newMenu.canvas', Glyph: NEW_GLYPHS.mindmap },
 };
 
 /**
- * The "Journal entry titles" section of Settings > Date: how new entries
- * are titled. The spelled-out shapes and the digits follow the Date format
- * above it, so the section only chooses a shape, never an order.
- *
- * Every option renders today's date in its own shape, with the suffix
- * applied live, so the picker IS the preview and no shape needs a
- * translated label ("2026-07-29" says ISO in every language). Shapes that
- * write the same text today share one row. Only new
- * entries are affected - existing titles are free text the user may
- * have edited by hand, so nothing rewrites them.
- *
- * The last row is a custom pattern of Day.js tokens: a non-empty pattern is
- * the active choice and takes no suffix, so the suffix field hides while one
- * is set, and picking a preset clears it. The preset rows preview without the
- * pattern, or every row would show the custom title.
- *
- * The entry's calendar date is stored separately in
- * `trackers.journalDate`, which is what the Week in Review card matches
- * on. Nothing infers a date from the title. See notesViewUtils.ts.
- *
- * GitHub #200. Spec: docs/internal/design/ui-patterns.md section 36 (settings standard),
- * docs/internal/specs/dates.md (section 3.5)
+ * The digits and order follow the Date format, so this only picks a shape.
+ * Only new entries are affected: existing titles may be edited by hand, and
+ * the calendar date lives in `trackers.journalDate`, never in the title.
+ * GitHub #200.
  */
 /** The select's value for the custom pattern, which no preset uses. */
 const CUSTOM = 'custom';
 
-export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, pattern, onPatternChange }: JournalTitlesProps) {
+export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, pattern, onPatternChange, types, onTypesChange }: JournalTitlesProps) {
   const { t } = useTranslation('settings');
+  // The time in the second preview follows a Clock change at once.
+  useDateFormatKey();
   const locale = activeLocale();
   const today = new Date();
   const patternActive = pattern.trim() !== '';
@@ -95,6 +95,7 @@ export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, 
         <div className="min-w-0">
           <RowTitle icon={Notebook}>{t('journals.titlesTitle')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('journals.titlesPreview', { title: journalTitle(today, format, suffix, locale, pattern) })}</p>
+          <p className={SETTINGS_HELP}>{t('journals.titlesPreviewTimed', { title: dateTimeTitle(today, format, suffix, locale, pattern) })}</p>
           <p className={SETTINGS_HELP}>{t('journals.titlesDesc')}</p>
         </div>
         {/* Each option is today's date in that shape, so the shapes need no
@@ -124,6 +125,26 @@ export function JournalTitles({ format, onFormatChange, suffix, onSuffixChange, 
             className="w-44"
           />
         )}
+        </div>
+        {/* Full width, so the row wraps it under the title and the select. */}
+        <div role="group" aria-label={t('journals.useFor')} className="w-full">
+          <p className={`${SETTINGS_HELP} mb-1.5`}>{t('journals.useFor')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {DATE_TITLE_TYPES.map((type) => {
+              const { label, Glyph } = TYPE_CHIPS[type];
+              const on = types.includes(type);
+              return (
+                <ToggleChip
+                  key={type}
+                  check={false}
+                  on={on}
+                  label={t(label)}
+                  icon={<Glyph />}
+                  onToggle={() => onTypesChange(on ? types.filter((x) => x !== type) : [...types, type])}
+                />
+              );
+            })}
+          </div>
         </div>
       </div>
       {customOpen && (

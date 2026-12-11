@@ -1,0 +1,529 @@
+@layer utilities {
+  /* Note text in every theme. The typography plugin colors prose from its
+     own --tw-prose-* variables, which are fixed greys; prose-pn points them
+     at the palette tokens. Body text is the soft level in light mode and the
+     full text level in dark mode, where the soft level reads dim on a long
+     page. The code panel is dark in every theme, so its two values stay
+     fixed (theme-ok). */
+  .prose.prose-pn {
+    --tw-prose-body: rgb(var(--pn-text-soft));
+    --tw-prose-headings: rgb(var(--pn-text));
+    --tw-prose-lead: rgb(var(--pn-text-soft));
+    --tw-prose-links: rgb(var(--pn-accent));
+    --tw-prose-bold: rgb(var(--pn-text));
+    --tw-prose-counters: rgb(var(--pn-text-muted));
+    --tw-prose-bullets: rgb(var(--pn-text-muted));
+    --tw-prose-hr: rgb(var(--pn-divider));
+    --tw-prose-quotes: rgb(var(--pn-text));
+    --tw-prose-quote-borders: rgb(var(--pn-divider));
+    --tw-prose-captions: rgb(var(--pn-text-muted));
+    --tw-prose-kbd: rgb(var(--pn-text));
+    --tw-prose-kbd-shadows: rgb(var(--pn-text) / 10%);
+    --tw-prose-code: rgb(var(--pn-text));
+    --tw-prose-pre-code: #e5e5e5; /* theme-ok: the code panel */
+    --tw-prose-pre-bg: #262626; /* theme-ok: the code panel */
+    --tw-prose-th-borders: rgb(var(--pn-divider));
+    --tw-prose-td-borders: rgb(var(--pn-divider));
+    --pn-table-border: rgb(var(--pn-divider));
+    --pn-muted: rgb(var(--pn-text-muted));
+    --pn-rem-border: rgb(var(--pn-accent) / 0.28);
+    --pn-rem-bg: rgb(var(--pn-accent) / 0.1);
+    --pn-rem-fg: rgb(var(--pn-accent));
+    overflow-wrap: break-word;
+  }
+  .prose.prose-pn a {
+    text-decoration: none;
+  }
+  .prose.prose-pn a:hover {
+    text-decoration: underline;
+  }
+  /* Tiered bullets by nesting depth (GitHub #1007): disc, circle, square,
+     cycling for deeper levels. Display-only CSS - stored Markdown stays plain
+     `-` items. Task lists (data-type="taskList" in the editor, inline
+     list-style:none in preview/burn/export) are excluded, and a bullet list
+     nested inside a task or numbered list starts fresh at disc. */
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: disc;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: circle;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: square;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: disc;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: circle;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: square;
+  }
+  .prose.prose-pn .pn-note-link {
+    color: rgb(var(--pn-accent));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose.prose-pn .pn-inline-tag {
+    padding: 0.04em 0.36em;
+    border-radius: 9999px;
+    background: rgb(var(--pn-accent) / 0.12);
+    color: rgb(var(--pn-accent-strong));
+    font-weight: 500;
+  }
+  .prose.prose-pn .pn-formula-value {
+    border-bottom: 1px dotted rgb(var(--pn-text) / 0.35);
+  }
+  .prose.prose-pn .pn-task-done .pn-task-reminder,
+  .prose.prose-pn .pn-task-done .pn-task-priority {
+    border-color: rgb(var(--pn-divider)) !important;
+    background: rgb(var(--pn-surface-1)) !important;
+    color: rgb(var(--pn-text-muted)) !important;
+    text-decoration: line-through;
+  }
+  .prose.prose-pn .pn-map-card {
+    margin: 0.75em 0;
+  }
+  .prose.prose-pn .pn-map-link {
+    color: rgb(var(--pn-accent));
+  }
+  .prose.prose-pn .pn-map-link:hover {
+    text-decoration: none;
+    background: rgb(var(--pn-text) / 0.08) !important;
+  }
+  .prose.prose-pn pre[data-lang]::before {
+    content: attr(data-lang);
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: #8b949e; /* theme-ok: the code panel is dark in every theme */
+    margin-bottom: 0.5rem;
+  }
+  .prose.prose-pn pre .code-title[data-lang]::after {
+    content: attr(data-lang);
+    font-family: var(--font-sans);
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: #8b949e; /* theme-ok: the code panel is dark in every theme */
+    flex-shrink: 0;
+  }
+  .prose.prose-pn pre.pn-copybox {
+    background: rgb(var(--pn-text) / 0.04);
+    color: rgb(var(--pn-text));
+    border: 1px solid rgb(var(--pn-text) / 0.14);
+    border-radius: 10px;
+    padding: 0.6rem 0.9rem;
+    font-family: inherit;
+    font-size: var(--pn-editor-body);
+    line-height: var(--pn-line-height);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+  .prose.prose-pn pre.pn-copybox code {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+    background: transparent;
+    padding: 0;
+  }
+  .prose.prose-pn details.pn-callout:not([open]) > summary .pn-caret-down {
+    display: none !important;
+  }
+  .prose.prose-pn details.pn-callout:not([open]) > summary .pn-caret-right {
+    display: inline-block !important;
+  }
+  .prose.prose-pn details.pn-callout-typed > summary .pn-callout-caret {
+    display: none;
+  }
+  .prose.prose-pn details.pn-callout-typed > summary:hover .pn-callout-type-icon,
+  .prose.prose-pn details.pn-callout-typed > summary:focus-visible .pn-callout-type-icon {
+    display: none !important;
+  }
+  .prose.prose-pn details.pn-callout-typed > summary:hover .pn-callout-caret,
+  .prose.prose-pn details.pn-callout-typed > summary:focus-visible .pn-callout-caret {
+    display: inline-flex !important;
+  }
+  .prose.prose-pn .pn-callout-body > :first-child {
+    margin-top: 0;
+  }
+  .prose.prose-pn .pn-callout-body > :last-child {
+    margin-bottom: 0;
+  }
+  .prose.prose-pn .pn-callout-column .pn-kanban-col-body > ul {
+    margin: 0.45em 0 0 !important;
+    padding: 0 !important;
+  }
+  .prose.prose-pn .pn-callout-column .pn-kanban-col-body > ul > li {
+    margin: 0.4em 0 0 !important;
+    padding: 0.35em 0.45em !important;
+    border: 1px solid rgb(var(--pn-text) / 0.1);
+    border-radius: 6px;
+    background: var(--color-surface-1);
+    font-size: 0.933em;
+  }
+  .prose.prose-pn .pn-callout-kanban[data-kanban-checkboxes='false'] .pn-callout-column .pn-kanban-col-body > ul > li > input[type='checkbox'] {
+    display: none !important;
+  }
+  .prose.prose-pn .pn-callout-kanban[data-kanban-checkboxes='false'] .pn-callout-column .pn-kanban-col-body > ul > li > span > .pn-task-done {
+    text-decoration: none !important;
+    opacity: 1 !important;
+  }
+  .prose.prose-pn .pn-callout-column .pn-kanban-col-body > ul > li ul {
+    margin-inline-start: 0.4em;
+  }
+  .prose.prose-pn table th:not([data-fill]) {
+    background: rgb(var(--pn-text) / 0.05);
+  }
+  .prose.prose-pn table :is(th, td) {
+    vertical-align: top;
+  }
+  .prose.prose-pn table :is(th, td) > p {
+    margin: 0;
+  }
+  .prose.prose-pn table :is(th, td) > p + p {
+    margin-top: 0.375em;
+  }
+  :root.dark .prose.prose-pn table :is(td, th)[data-fill='yellow'] {
+    background-color: rgb(250 204 21 / 0.24) !important;
+  }
+  .prose.prose-pn .footnote-ref a {
+    color: rgb(var(--pn-accent));
+    font-weight: 600;
+    text-decoration: none;
+    padding: 0 0.15em;
+  }
+  .prose.prose-pn .footnotes {
+    margin-top: 2em;
+    padding-top: 0.75em;
+    border-top: 1px solid rgb(var(--pn-divider));
+    font-size: 0.92em;
+  }
+  .prose.prose-pn .footnotes hr {
+    display: none;
+  }
+  .prose.prose-pn .footnotes ol {
+    margin: 0;
+  }
+  .prose.prose-pn .footnotes li p {
+    margin: 0.2em 0;
+  }
+  .prose.prose-pn .footnotes li p:first-child {
+    margin-top: 0;
+  }
+  .prose.prose-pn .footnotes li p:last-child {
+    margin-bottom: 0;
+  }
+  .prose.prose-pn .footnote-backref {
+    color: rgb(var(--pn-text-muted));
+    text-decoration: none;
+    margin-inline-start: 0.25em;
+  }
+  .prose.prose-pn .footnote-backref:hover {
+    color: rgb(var(--pn-accent));
+    text-decoration: none;
+  }
+  :root.dark .prose.prose-pn {
+    --tw-prose-body: rgb(var(--pn-text));
+    /* The body already takes the full text level here, so bold mixes
+       toward white to keep an ink cue on top of its weight. */
+    --tw-prose-bold: color-mix(in srgb, rgb(var(--pn-text)) 25%, #fff); /* theme-ok: lifts every dark palette's text */
+    --tw-prose-pre-code: #d4d4d4; /* theme-ok: the code panel */
+    --tw-prose-pre-bg: rgb(0 0 0 / 50%); /* theme-ok: the code panel */
+  }
+
+  /* Scrollbar theming - native scrollbars inherit the active color theme.
+   Uses scrollbar-color (Firefox, Chrome 121+) for broad coverage. */
+  * {
+    scrollbar-color: rgb(var(--pn-divider)) transparent;
+    scrollbar-width: thin;
+  }
+
+  /* Scrollbar-less horizontal scroller - the editor tag bar scrolls
+   sideways instead of wrapping, and a visible bar under the chips
+   would read as clutter. Content stays reachable via wheel/drag. */
+  .pn-scrollbar-none {
+    scrollbar-width: none;
+  }
+  .pn-scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Spinner for image upload placeholder */
+  @keyframes pn-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Slide-up + fade-in for the version-update toast (and any future
+   toasts that want the same entrance). 280ms matches the theme-flip
+   crossfade so animations feel coordinated. */
+  @keyframes pn-toast-in {
+    from {
+      transform: translateY(20px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  .pn-toast-in {
+    animation: pn-toast-in 280ms ease-out both;
+  }
+
+  /* Busy trace on a button border ("Compare with server"). The rect
+   carries pathLength="100", so the dash and the offset are percentages
+   of the perimeter whatever the button's size. Reduced motion holds the
+   whole border in the accent color instead. */
+  @keyframes pn-border-trace {
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+  .pn-border-trace {
+    fill: none;
+    stroke: rgb(var(--pn-accent));
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-dasharray: 18 82;
+    animation: pn-border-trace 1.8s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pn-border-trace {
+      animation: none;
+      stroke-dasharray: none;
+    }
+  }
+
+  /* The Ninja buttons (TagsRail, CollapsedSidebar, ListNav): on hover a
+     katana cuts the tile. One steel line with an amber edge crosses it
+     corner to corner, slowly (1.1 s), then the mark gives a small nod as it
+     shows its real colors. The line is the child span .pn-jump-charge, over
+     the content, clipped by the button. Pointer devices only; under reduced
+     motion the colors change and nothing moves. */
+  .pn-jump {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .pn-jump-charge {
+    position: absolute;
+    left: -60%;
+    top: 50%;
+    width: 220%;
+    height: 2px;
+    z-index: 2;
+    /* theme-ok: the blade's steel and the bandana's amber */
+    background: linear-gradient(90deg, transparent, #fff 40%, #f59e0b 58%, transparent);
+    transform: rotate(-35deg) translateX(-120%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  @keyframes pn-ninja-slash {
+    0% { transform: rotate(-35deg) translateX(-120%); opacity: 1; }
+    75% { opacity: 1; }
+    100% { transform: rotate(-35deg) translateX(120%); opacity: 0; }
+  }
+  @keyframes pn-ninja-nod {
+    40% { transform: translate(1px, 1px) scale(0.94); }
+  }
+  /* The logo and the "Privacy" half of the wordmark take the accent in every
+     palette but Default, and show the real colors while the brand button is
+     hovered. A palette opts in by setting --pn-logo-tint and --pn-logo-ink on
+     the root, scoped to its mode like the palette blocks. */
+  :root:not(.dark):is(.theme-warm-cream, .theme-slate, .theme-sage, .theme-custom-light),
+  :root.dark:is(.theme-soft-dark, .theme-navy-depths, .theme-oled, .theme-custom-dark) {
+    --pn-logo-tint: 1;
+    --pn-logo-ink: var(--pn-accent);
+  }
+  .pn-logo {
+    isolation: isolate;
+  }
+  .pn-logo-bespoke {
+    display: block;
+    filter: drop-shadow(0 1.5px 2.5px rgba(0, 0, 0, 0.28));
+  }
+  .pn-logo-tint {
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--pn-accent));
+    mix-blend-mode: color;
+    mask: url('/privacy-notes.webp') center / contain no-repeat;
+    opacity: var(--pn-logo-tint, 0);
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .pn-logo-host .pn-brand-blue {
+    /* theme-ok: Fold Blue, the wordmark's real color, unless a palette tints it */
+    color: rgb(var(--pn-logo-ink, 79 107 213));
+    transition: color 0.2s;
+  }
+  /* A custom theme whose code says logo=original keeps the real colors in
+     its own mode. */
+  :root:not(.dark).logo-light-original .pn-logo-tint,
+  :root.dark.logo-dark-original .pn-logo-tint {
+    opacity: 0;
+  }
+  :root:not(.dark).logo-light-original .pn-logo-host .pn-brand-blue,
+  :root.dark.logo-dark-original .pn-logo-host .pn-brand-blue {
+    color: #4f6bd5; /* theme-ok: Fold Blue, the wordmark's real color */
+  }
+  @media (hover: hover) {
+    .pn-logo-host:hover .pn-logo-tint {
+      opacity: 0;
+    }
+    .pn-logo-host:hover .pn-brand-blue {
+      color: #4f6bd5; /* theme-ok: Fold Blue, the wordmark's real color */
+    }
+  }
+  /* The Ninja mark (NinjaIcon.tsx) follows the theme like the logo above:
+     one accent ink with the eye slit cut out in the surface color, and the
+     real colors (ink face, cream slit, amber bandana) while a pointer is on
+     its button, on the homepage (.pn-ninja-real), and in a custom theme whose
+     code keeps the original logo. */
+  .pn-ninja .nj-face,
+  .pn-ninja .nj-eye {
+    fill: currentColor;
+    stroke: transparent;
+  }
+  .pn-ninja .nj-band {
+    fill: currentColor;
+    opacity: 0.55;
+  }
+  .pn-ninja .nj-slit {
+    fill: rgb(var(--pn-surface-2));
+  }
+  [role='menuitem'].bg-accent-fill .pn-ninja .nj-slit {
+    fill: rgb(var(--pn-accent-fill));
+  }
+  .pn-ninja .nj-glint {
+    fill: transparent;
+  }
+  .pn-ninja * {
+    transition: fill 0.2s, opacity 0.2s;
+  }
+  .pn-ninja-real .nj-face,
+  :root:not(.dark).logo-light-original .pn-ninja .nj-face,
+  :root.dark.logo-dark-original .pn-ninja .nj-face {
+    fill: #1c1917; /* theme-ok: the mark's real ink */
+  }
+  .pn-ninja-real .nj-eye,
+  :root:not(.dark).logo-light-original .pn-ninja .nj-eye,
+  :root.dark.logo-dark-original .pn-ninja .nj-eye {
+    fill: #1c1917; /* theme-ok: the mark's real ink */
+  }
+  .pn-ninja-real .nj-band,
+  :root:not(.dark).logo-light-original .pn-ninja .nj-band,
+  :root.dark.logo-dark-original .pn-ninja .nj-band {
+    fill: #f59e0b; /* theme-ok: the site's amber, the bandana's real color */
+    opacity: 1;
+  }
+  .pn-ninja-real .nj-slit,
+  :root:not(.dark).logo-light-original .pn-ninja .nj-slit,
+  :root.dark.logo-dark-original .pn-ninja .nj-slit {
+    fill: #fbefc4; /* theme-ok: the mark's real cream */
+  }
+  .pn-ninja-real .nj-glint {
+    fill: #fff; /* theme-ok: catchlight */
+  }
+  .dark .pn-ninja-real .nj-face {
+    stroke: rgba(237, 231, 219, 0.55); /* theme-ok: rim on a dark surface */
+  }
+  @media (hover: hover) {
+    .pn-jump:hover .pn-ninja .nj-face,
+    .pn-jump:hover .pn-ninja .nj-eye {
+      fill: #1c1917; /* theme-ok: the mark's real ink */
+    }
+    .pn-jump:hover .pn-ninja .nj-band {
+      fill: #f59e0b; /* theme-ok: the bandana's real amber */
+      opacity: 1;
+    }
+    .pn-jump:hover .pn-ninja .nj-slit {
+      fill: #fbefc4; /* theme-ok: the mark's real cream */
+    }
+    .dark .pn-jump:hover .pn-ninja .nj-face {
+      stroke: rgba(237, 231, 219, 0.55); /* theme-ok: rim on a dark surface */
+    }
+  }
+  @media (hover: hover) {
+    .pn-jump:hover .pn-jump-charge {
+      animation: pn-ninja-slash 1.1s cubic-bezier(0.75, 0, 0.2, 1) forwards;
+    }
+    .pn-jump:hover .pn-ninja {
+      animation: pn-ninja-nod 0.6s 0.75s ease;
+    }
+  }
+  /* The same cut on the mark in the Ninja box, once per opening. */
+  .pn-ninja-open .pn-jump-charge {
+    /* theme-ok: amber edges carry the cut over the light input row, the white
+       core over the dark face */
+    background: linear-gradient(90deg, transparent, #f59e0b 35%, #fff 50%, #f59e0b 65%, transparent);
+    height: 2.5px;
+    animation: pn-ninja-slash 1.1s 0.15s cubic-bezier(0.75, 0, 0.2, 1) forwards;
+  }
+  .pn-ninja-open .pn-ninja {
+    animation: pn-ninja-nod 0.6s 0.9s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pn-jump:hover .pn-jump-charge,
+    .pn-jump:hover .pn-ninja,
+    .pn-ninja-open .pn-jump-charge,
+    .pn-ninja-open .pn-ninja {
+      animation: none;
+    }
+    .pn-ninja * {
+      transition: none;
+    }
+  }
+
+  /* Base background - uses the sidebar surface tier (darkest panel).
+   Works for both light and dark: the CSS variable handles the switch. */
+}
+@layer base {
+  html {
+    background-color: rgb(var(--pn-surface-0));
+    color: rgb(var(--pn-text));
+  }
+  /* No rubber-band on the page itself: the app is a fixed shell, and the
+     elastic overscroll of WebView2 on a precision touchpad slid the whole
+     window content (issue #593). Inner scrollers still scroll. */
+  html, body {
+    overscroll-behavior: none;
+  }
+}
+
+/* The paragraph the editor draws on a phone (GitHub #345) is a block, as a
+   <p> is. */
+@layer base {
+  pn-p { display: block; }
+}
+
+/* Line-wrapping: balance headings and prevent orphans in body copy so text
+   reflows cleanly across languages without per-locale hand-tuning. The editor
+   stays on default wrapping (the writing surface must stay predictable). */
+@layer base {
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  .ProseMirror :is(h1, h2, h3, h4, h5, h6, p, pn-p) { text-wrap: wrap; }
+}
+
+@layer editor {
+  @keyframes pn-file-flash {
+    0%,
+    55% {
+      box-shadow: 0 0 0 3px rgb(var(--pn-accent) / 0.55);
+      background: rgb(var(--pn-accent) / 0.12);
+    }
+    100% {
+      box-shadow: 0 0 0 3px rgb(var(--pn-accent) / 0);
+      background: rgb(var(--pn-accent) / 0);
+    }
+  }
+  @keyframes pn-toolbar-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

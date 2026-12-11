@@ -9,29 +9,12 @@ import { brandMark, CHROME_CSS, OG_IMAGE_TAGS, ogLocaleTag, SITE_FOOTER, siteNav
 import type { RoadmapIcon } from './src/roadmap.ts';
 import { EARLY_PRICE_ENDS_AT, earlyPriceDaysLeft } from './src/pricing.ts';
 
-// Pre-renders a static /roadmap page from the single source of truth:
-// src/roadmap.ts. Emitted as roadmap/index.html so Cloudflare serves it
-// directly at /roadmap (a real file always wins over the SPA fallback),
-// and it stays in sync with the in-app Roadmap tab because both read the
-// same array.
-//
-// Layout is a centered zigzag: one spine down the middle, cards alternating
-// left and right off it. The spine is the point of the page - solid through
-// everything shipped, accent-colored across the work in flight, dashed
-// beyond it - so the shape of the progress reads before a single word does.
-// A "You are here" marker sits on the boundary.
-//
-// Why zigzag rather than the old single left-aligned column: the shell is
-// header-wide because the header nav needs that room, and a one-sided timeline
-// left half of every row empty. This uses the width it already has.
-//
-// Below 860px it folds back to exactly what it was - one column, spine on
-// the left - because alternating sides needs width to read as alternating.
-//
-// The page ships zero inline scripts: the deployed CSP allows
-// 'unsafe-inline' for style-src but NOT script-src, so inline <script>
-// would be blocked. The only JS is the external same-origin
-// /theme-toggle.js (script-src 'self'), shared via static-page-theme.ts.
+// Pre-renders /roadmap from src/roadmap.ts, the array the in-app Roadmap tab also reads.
+// Emitted as roadmap/index.html: a real file wins over the SPA fallback on Cloudflare.
+// Layout: a centered zigzag around one spine (solid through shipped work, accent across
+// work in flight, dashed beyond, "You are here" on the boundary); below 860px one column.
+// Zero inline scripts: the deployed CSP allows 'unsafe-inline' for style-src, NOT script-src.
+// The only JS is the external /theme-toggle.js, shared via static-page-theme.ts.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROADMAP_SRC = path.resolve(__dirname, 'src/roadmap.ts');

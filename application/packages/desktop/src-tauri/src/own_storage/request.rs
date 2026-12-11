@@ -1,26 +1,9 @@
 //! Every request the own storage command may send, built from the pin and
-//! typed values only (own-storage.md, PR 4, rule 7, and step 3's kinds, 8.10).
-//! Nothing the web view sends becomes part of a URL except a name of the right
-//! shape (`names`), a version ID and a list token, each checked and encoded
-//! here; after building, the path and host are compared with what the pin
-//! allows once more.
-//!
-//! S3: GET, HEAD, PUT, DELETE on an object of `names` (a file
-//! `<pubkey>/<uuid>`, or a note, history, settings or list object of step 3);
-//! a list of the account's files or of one step 3 folder, one level down, with
-//! `delimiter=/`, or of everything under the account with none (an emptying);
-//! a HEAD on the bucket for the region. WebDAV: GET, HEAD, PUT, DELETE on the
-//! same objects under the folder; MKCOL and PROPFIND (depth 0 or 1, with this
-//! module's body) on the account's folder or a step 3 folder; DELETE of a step
-//! 3 kind's folder. No query on WebDAV. Headers from the web view: on a PUT
-//! only, and only `if-none-match: *` or `if-match` with one strong tag; a step
-//! 3 object takes `if-none-match: *` alone, so it is only ever created (S12);
-//! `content-type` is always `application/octet-stream`, set here.
-//!
-//! A restore (S6, 8.10) has its own builder, `build_restore`, for a storage
-//! with no account pinned: the storage's top level one level down, one
-//! account's lists, and a GET of a list, a note version, the settings or a
-//! file of one account. It builds nothing that writes.
+//! typed values only. Nothing the web view sends becomes part of a URL except
+//! a name of the right shape (`names`), a version ID and a list token, each
+//! checked and encoded here; the path and host are compared with the pin once
+//! more after building. The web view's headers: on a PUT only, `if-none-match: *`
+//! or `if-match` with one strong tag (a step 3 object takes only the first).
 
 use url::Url;
 
@@ -129,6 +112,7 @@ pub fn build(pin: &Pin, op: &Op) -> Result<Built, &'static str> {
 const RESTORE_PAGE: u32 = 1000;
 
 /// One read of a restore: the operation as `send` knows it, and the request.
+/// It builds nothing that writes.
 pub fn build_restore(pin: &RestorePin, op: &RestoreOp) -> Result<(Op, Built), &'static str> {
     let s3 = matches!(pin.target, Target::S3 { .. });
     let (op, built) = match op {

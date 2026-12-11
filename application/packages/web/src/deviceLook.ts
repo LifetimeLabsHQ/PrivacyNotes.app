@@ -1,13 +1,7 @@
 /**
- * What a registered device looks like in the Account pane's device list: the
- * operating system behind its logo, the kind of device behind its badge, and
- * whether the version it last reported is below the release floor.
- *
- * Everything is read from the server row. `device_name` is what the device
- * built from its own platform sniff ("macOS", "iPad app", "Desktop app on
- * Windows"), so the OS comes from the name first and from `platform` second.
- *
- * Spec: docs/internal/design/ui-patterns.md (section 142, Registered devices row)
+ * What a device looks like in the Account pane's list: its OS, kind and whether
+ * its last version is below the floor. `device_name` comes from the device's own
+ * platform sniff, so the OS is read from the name first, `platform` second.
  */
 import policy from '../../desktop/update-policy.json';
 import type { DeviceRow } from './devices';

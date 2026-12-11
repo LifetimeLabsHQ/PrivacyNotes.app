@@ -21,27 +21,10 @@ import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, parseF
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:markdown.${key}`, options);
 
 /**
- * Markdown importer - handles:
- *   1. A .zip of .md files (bulk import, including PrivacyNotes exports)
- *   2. Individual .md files
- *
- * PrivacyNotes exports include YAML front-matter with title, created,
- * updated, and tags fields. Plain .md files use the filename as title
- * and the full content as body. The parser is intentionally lenient -
- * it accepts any file the Markdown folder adapter would open, with or
- * without front-matter: `.md`, `.markdown`, `.mdown`, `.mkd` and `.txt`.
- * `.txt` is in that list because Nextcloud Notes writes it by DEFAULT, so
- * rejecting it meant telling a whole app's users to rename their notes
- * first. On disk a `.txt` opens in the source editor rather than the rich
- * one; an import is a copy, not the file, so the distinction ends here.
- *
- * A zip also carries its STRUCTURE across: subfolders are rebuilt as real
- * folders and referenced images and attachments come with the notes.
- * Rebuilding folders here means a Typora, iA Writer, Zettlr or Nextcloud
- * user keeps their folder tree without having to guess that the "Obsidian"
- * row would do it. The two importers differ only where they should: this one
- * takes any pile of markdown as it finds it, obsidian.ts additionally
- * translates a dialect (embeds, callouts, comments, inline #tags).
+ * Markdown importer: a .zip of .md files (PrivacyNotes exports included) or one
+ * file, with or without YAML front matter, any file the Markdown folder adapter
+ * opens (`.txt` too: Nextcloud Notes writes it by default). A zip's subfolders
+ * become folders and linked images and attachments come along.
  */
 
 /** Minimal YAML front-matter parser - just the fields we care about. */
@@ -54,7 +37,7 @@ function parseFrontMatter(content: string): {
     return { meta: {}, body: content };
   }
 
-  // No prototype: a `__proto__:` line is then an ordinary key (#656).
+  // No prototype: a `__proto__:` line is then an ordinary key.
   const meta: Record<string, string> = Object.create(null);
   for (const line of fmMatch[1].split('\n')) {
     const colonIdx = line.indexOf(':');
@@ -90,12 +73,10 @@ function unquote(s: string | undefined): string {
 }
 
 /**
- * A front-matter date as the instant the app stores. A date-only value
- * (`created: 2024-05-12`) is that local day at noon, the app's reading of a
- * day (MonthGrid.tsx), so the note lands on the same day in every zone;
- * read as midnight UTC it was the evening before west of Greenwich. A
- * date-time without a zone is local time, as the editor that wrote it
- * meant it. Null when the value does not parse. Shared with obsidian.ts.
+ * A front-matter date as the instant the app stores. A date-only value is that
+ * local day at noon (MonthGrid.tsx), so the note lands on the same day in every
+ * zone; midnight UTC is the evening before west of Greenwich. A zoneless
+ * date-time is local time. Null when it does not parse. Shared with obsidian.ts.
  */
 export function parseFrontMatterDate(raw: string | undefined): string | null {
   const value = unquote(raw).trim();
@@ -171,7 +152,6 @@ function parseOneMd(
   const isJournal = meta['type'] === 'journal' || (trackers !== undefined && !meta['type']);
   // The place joins the trackers only after the journal test above: a note
   // that has a place and nothing else is still a note.
-  // Spec: docs/internal/specs/note-location.md (section 6)
   const place = parseFrontMatterLocation(meta[FRONT_MATTER_LOCATION], unquote(meta[FRONT_MATTER_LOCATION_NAME]));
   const carried = place ? { ...trackers, [LOCATION_KEY]: place } : trackers;
   // A task list, an event and a template name themselves; a note is the default.
@@ -187,7 +167,7 @@ function parseOneMd(
     // Bare URLs and emails are made links after the parse (`withBareLinks`
     // on parseMarkdown, `linkifyNote` in parseMarkdownFile). Newline-only,
     // not `.trim()`: trimming eats the leading spaces of a note that opens
-    // with an indented code block, demoting it to a paragraph (#148). See
+    // with an indented code block, demoting it to a paragraph. See
     // stripFrontMatterPadding.
     body: detailsToFold(stripFrontMatterPadding(body)),
     tags,
@@ -274,7 +254,7 @@ async function parseZip(
   // Only files a note actually links to, on the same reasoning as obsidian.ts:
   // an unreferenced blob is storage quota spent to render nothing. Each link
   // is resolved from the note's own folder and gets a fixed-width key
-  // (fileRefs.ts, beta #152).
+  // (fileRefs.ts).
   const files = new Map(attachments);
   const resolve = fileResolver(files.keys());
   const keys = new FileKeys('mdfile');
@@ -295,18 +275,10 @@ function parseSingleMd(file: File, text: string): ParsedOne {
 }
 
 /**
- * One markdown file, converted the way an IMPORT converts it: front matter
- * becomes title, tags, dates and trackers, and the body comes back without
- * the block.
- *
- * Exported for the Markdown pillar's "Save to notes" button, so the same file
- * arrives as the same note whichever door it comes through: dropped on the app
- * or saved from the folder view, one parser, one result. Passing the raw text
- * through instead keeps the YAML block, which renders as a horizontal rule
- * plus a setext heading at the top of the note.
- *
- * Note what this is NOT: the file on disk is never touched by either path, so
- * nothing the user owns loses its front matter. A copy is a copy.
+ * One markdown file converted as an IMPORT converts it: front matter becomes
+ * title, tags, dates and trackers, and the body comes back without the block.
+ * Exported for the Markdown pillar's "Save to notes" button, so both doors give
+ * the same note; the raw YAML block would render as a rule plus a setext heading.
  */
 export function parseMarkdownFile(filename: string, content: string): ImportedNote {
   // The bare-link pass runs here too: this door makes no import run.

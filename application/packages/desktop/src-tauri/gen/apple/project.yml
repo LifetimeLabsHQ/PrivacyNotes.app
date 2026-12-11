@@ -60,8 +60,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.921.8
-        CFBundleVersion: "0.921.8"
+        CFBundleShortVersionString: 0.974.1
+        CFBundleVersion: "0.974.1"
     entitlements:
       path: privacynotes_iOS/privacynotes_iOS.entitlements
     scheme:
@@ -102,7 +102,6 @@ targets:
   # The share extension: PrivacyNotes in the system share sheet. Appended by
   # scripts/apply-ios-appearance-icons.sh, because a fresh `tauri ios init`
   # writes a spec without it. Its sources live outside gen/ for the same reason.
-  # Spec: docs/internal/specs/share-into-app.md
   privacynotes_Share:
     type: app-extension
     platform: iOS
@@ -128,7 +127,6 @@ targets:
   # Appended by scripts/apply-ios-appearance-icons.sh when PN_ENABLE_PHONE_AUTOFILL=1.
   # Compiles Core/Sources/PhoneAutofillCore directly so FillCrypto stays single-source
   # without adding a packages: section after targets: in project.yml.
-  # Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
   privacynotes_AutoFill:
     type: app-extension
     platform: iOS

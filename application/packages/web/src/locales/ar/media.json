@@ -26,6 +26,16 @@
     "captionClearAria": "مسح التعليق",
     "captionHint": "Enter للحفظ · Esc للإلغاء"
   },
+  "cover": {
+    "use": "استخدام كصورة غلاف",
+    "first": "استخدام الصورة الأولى",
+    "plain": "العرض كصورة عادية",
+    "change": "تغيير صورة الغلاف",
+    "remove": "إزالة صورة الغلاف",
+    "dragHint": "اسحب الصورة لتحديد موضعها",
+    "reposition": "تغيير الموضع",
+    "savePosition": "حفظ الموضع"
+  },
   "attachment": {
     "fallbackName": "مرفق",
     "renamePlaceholder": "اسم الملف",

@@ -1,31 +1,32 @@
-import katex, { type KatexOptions } from 'katex';
+import type { KatexOptions } from 'katex';
 import type { NodeViewRendererProps } from '@tiptap/core';
 import type { NodeView } from '@tiptap/pm/view';
 import i18n from './i18n';
 import { isImeComposing } from './imeComposing';
 
+type KatexRender = (latex: string, element: HTMLElement, options?: KatexOptions) => void;
+let katexRender: KatexRender | null = null;
+let katexPromise: Promise<KatexRender> | null = null;
+
+// Load KaTeX JS and CSS on first math node so notes without equations pay
+// zero bytes on the boot path.
+function loadKatex(): Promise<KatexRender> {
+  if (!katexPromise) {
+    katexPromise = Promise.all([
+      import('katex'),
+      import('katex/dist/katex.min.css'),
+    ]).then(([mod]) => {
+      katexRender = mod.default.render;
+      return katexRender;
+    });
+  }
+  return katexPromise;
+}
+
 /**
- * Math node view: KaTeX output that swaps to its own LaTeX source in place.
- *
- * The formula stays a NODE the whole time, and that is the point. A math
- * node serializes through its own markdown spec, which writes `$$latex$$`
- * with `state.write` and escapes nothing. Plain text does not: every text
- * node goes through prosemirror-markdown's `esc`, which escapes a backslash
- * as `\\`. LaTeX is almost all backslashes, so a source run parked in a text
- * node doubled every backslash on each save - `\hbar` became `\\hbar`, which
- * KaTeX reads as a line break, and a second edit doubled it again.
- *
- * So the source line lives in an input inside the node view instead of in
- * the document. Nothing the user types is part of the document until it is
- * committed back onto the `latex` attribute, and the document never holds a
- * `$$...$$` text run at all.
- *
- * Committing on blur is what makes the formula come back. Leaving it as raw
- * source had no way back: the input rule fires on typed input matching a
- * complete `$$...$$`, and the caret sits INSIDE the closing delimiter, so no
- * keystroke ever completed the pattern.
- *
- * Spec: docs/internal/design-decisions.md (Math extension: official over third-party)
+ * Math node view: KaTeX output that swaps to its LaTeX source in place. It stays
+ * a NODE: as text, prosemirror-markdown's `esc` doubles every backslash per save.
+ * Commit on blur turns it back: no keystroke ever completes the `$$...$$` rule.
  */
 export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptions }) {
   const { block, katexOptions } = config;
@@ -56,9 +57,24 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
     dom.appendChild(rendered);
     dom.appendChild(input);
 
+    let destroyed = false;
+    let latestLatex = '';
+
     function renderLatex(latex: string): void {
+      latestLatex = latex;
+      if (!katexRender) {
+        rendered.textContent = latex;
+        dom.classList.remove('math-error');
+        void loadKatex().then(
+          () => {
+            if (!destroyed && latestLatex === latex) renderLatex(latex);
+          },
+          () => {},
+        );
+        return;
+      }
       try {
-        katex.render(latex, rendered, katexOptions);
+        katexRender(latex, rendered, katexOptions);
         dom.classList.remove('math-error');
       } catch {
         rendered.textContent = latex;
@@ -169,6 +185,7 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       stopEvent: () => true,
       ignoreMutation: () => true,
       destroy() {
+        destroyed = true;
         dom.removeEventListener('mousedown', onMouseDown);
         input.removeEventListener('keydown', onKeyDown);
         input.removeEventListener('input', onInput);

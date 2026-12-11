@@ -6,7 +6,7 @@ import { HoverLabel } from './HoverLabel';
 import { SortRow } from './ListPrefsPopover';
 import { TAG_MAX_LENGTH } from './notesRepo';
 import type { UserSettings } from './userSettings';
-import { subtreeIds, type FolderDef, type FolderSortDir, type FolderSortField } from './folders';
+import { subtreeIds, type FolderDef, type FolderSortField } from './folders';
 import { FolderTree, type FolderTreeProps } from './FolderTree';
 import { useFolderExpansion } from './folderTreeState';
 import { DashedAddButton, Popover } from './ui';
@@ -74,7 +74,7 @@ interface OpenTagMenu {
  */
 export interface SidebarBrowseData {
   /** Home's "Show on Home" rows in the tag and folder menus. Absent while
-   *  the layout cannot be written. Spec: docs/internal/specs/dashboard.md (section 6) */
+   *  the layout cannot be written. */
   home?: { has: (kind: 'tag' | 'folder', target: string) => boolean; toggle: (kind: 'tag' | 'folder', target: string) => void };
   spaces?: {
     active: SpaceView;
@@ -756,7 +756,6 @@ export function SidebarBrowse({
                 </div>
               </div>
             ) : (
-              /* Spec: docs/internal/design/ui-patterns.md (section 76) */
               <DashedAddButton
                 icon={<Plus className="shrink-0 text-pn-muted" aria-hidden="true" />}
                 onClick={() => {

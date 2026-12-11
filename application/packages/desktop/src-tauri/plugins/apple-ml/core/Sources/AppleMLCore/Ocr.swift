@@ -31,8 +31,7 @@ public enum CoreFailure: Error {
 
 /// The largest picture Vision reads, in pixels: 100 million, more than a
 /// 48 MP phone photo, and about 400 MB once decoded. A picture can come from
-/// someone else, and its header can ask for a far larger bitmap
-/// (beta #242 entry 6).
+/// someone else, and its header can ask for a far larger bitmap.
 let maxPixels = 100_000_000
 
 /// Image bytes in, lines out. Rust lets only JPEG, PNG, WebP, GIF, HEIC and

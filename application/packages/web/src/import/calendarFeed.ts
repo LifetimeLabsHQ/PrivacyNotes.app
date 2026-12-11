@@ -1,18 +1,14 @@
 /**
- * A calendar address (a `webcal://` link) for the calendar import. Webcal is
- * no format of its own: it is an `.ics` file at a web address, and the scheme
- * only asks a calendar app to open it. The file is downloaded once, through
- * the clipper's download path, and read by the Google Calendar importer.
- * Nothing is kept: a private calendar address is as secret as a password, so
- * it never goes into a log, a message or the import summary.
- * Spec: docs/internal/issues/0548.md (Spec, design A)
+ * A calendar address (`webcal://`): an `.ics` file at a web address, downloaded
+ * once through the clipper's download path. A private address is as secret as
+ * a password, so it never goes into a log, a message or the import summary.
  */
 import { clipDownload, type TokenSource } from '../clipDownload';
 
 /** The address to download, or null when it is not a calendar address.
  *  `webcal`, `webcals` and `http` become `https`, and `https` stays: a
  *  calendar is never downloaded over plain http, which would show its
- *  address and its events to anyone on the network path (beta #159). */
+ *  address and its events to anyone on the network path. */
 export function calendarFeedUrl(raw: string): string | null {
   const text = raw.trim();
   const m = /^(webcals?|https?):\/\//i.exec(text);

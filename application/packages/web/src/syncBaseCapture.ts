@@ -6,17 +6,9 @@ import { BASE_BODY_MAX_CHARS, fingerprint, trustedBase } from './noteMerge';
 import { isTextMergeableType } from './noteTypes';
 
 /**
- * Keeps the synced body of a text note as `SyncBase.b` from its first unsynced
- * body edit until the next sync landing writes a fresh base, so a body
- * conflict can merge line by line (bodyMerge.ts). A clean row never holds it.
- *
- * It sits in the DBCore stack above the at-rest seal (level 20 over its 10),
- * so every row it reads and writes is open in memory and the base it attaches
- * goes down to the seal, which puts it in the row's sealed base envelope.
- * Below the seal the base would reach the disk in the clear. One middleware
- * covers every writer (`update`, `modify`, `put`, `bulkPut`, a restore) with
- * no table hook. It fails open: a row it cannot read is written as asked.
- * Spec: docs/contrib/sync-protocol.md
+ * Keeps a text note's synced body as `SyncBase.b` from its first unsynced edit
+ * until the next sync landing, so a body conflict merges by line. It sits above
+ * the at-rest seal (level 20 over 10): below it the base would reach disk in the clear.
  */
 
 type NoteRow = {

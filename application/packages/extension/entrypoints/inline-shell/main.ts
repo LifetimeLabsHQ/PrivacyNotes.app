@@ -1,12 +1,7 @@
 /**
- * Extension-origin bridge frame (`inline-shell.html`).
- *
- * Holds the authenticated `browser.runtime.Port` to the background worker and
- * mounts the sandboxed UI iframe (`inline-button.html` or `inline-list.html`,
- * `sandbox="allow-scripts"`, `origin: null`). Enforces a strict session-token
- * and command allowlist firewall between the untrusted-data UI frame and the
- * privileged background worker.
- * Spec: docs/internal/specs/inline-autofill-menu.md (section 2.2)
+ * Extension-origin bridge frame (`inline-shell.html`). Holds the authenticated
+ * `browser.runtime.Port` to the background and mounts the sandboxed UI iframe
+ * (`origin: null`), enforcing a session-token and command allowlist between them.
  */
 import { browser } from 'wxt/browser';
 import {
@@ -63,18 +58,16 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
         : 'PrivacyNotes save login';
   document.body.appendChild(inner);
 
-  const port = browser.runtime.connect({
-    name:
-      role === 'button'
-        ? INLINE_PORT_BUTTON
-        : role === 'list'
-          ? INLINE_PORT_LIST
-          : INLINE_PORT_NOTIFY,
-  });
+  const portName =
+    role === 'button'
+      ? INLINE_PORT_BUTTON
+      : role === 'list'
+        ? INLINE_PORT_LIST
+        : INLINE_PORT_NOTIFY;
 
-  if (role === 'notify') {
-    pendingToBg.push({ cmd: 'notifyHello', nonce: notifyNonce });
-  }
+  let port: ReturnType<typeof browser.runtime.connect> | null = null;
+  let notifyVerified = role !== 'notify';
+  let reconnecting = false;
 
   const postToInner = (msg: unknown) => {
     if (!innerReady || !inner.contentWindow) {
@@ -84,28 +77,76 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
     inner.contentWindow.postMessage(msg, '*');
   };
 
-  port.onMessage.addListener((msg: unknown) => {
-    const m = msg as { type?: string; portKey?: string; data?: unknown; key?: string; focus?: boolean } | null;
-    if (!m || typeof m !== 'object') return;
-    if (m.type === 'init' && typeof m.portKey === 'string') {
-      portKey = m.portKey;
-      while (pendingToBg.length) {
-        const nextPayload = pendingToBg.shift();
-        try {
-          port.postMessage({ portKey, payload: nextPayload });
-        } catch {
-          break;
+  const flushPendingToBg = (activePort: ReturnType<typeof browser.runtime.connect>) => {
+    if (!portKey || !notifyVerified) return;
+    while (pendingToBg.length) {
+      const nextPayload = pendingToBg.shift();
+      try {
+        activePort.postMessage({ portKey, payload: nextPayload });
+      } catch {
+        if (nextPayload) pendingToBg.unshift(nextPayload);
+        break;
+      }
+    }
+  };
+
+  const connectPort = () => {
+    if (port || reconnecting) return;
+    reconnecting = true;
+    try {
+      const next = browser.runtime.connect({ name: portName });
+      port = next;
+      portKey = '';
+      notifyVerified = role !== 'notify';
+      next.onMessage.addListener((msg: unknown) => {
+        if (port !== next) return;
+        const m = msg as { type?: string; portKey?: string; data?: unknown; key?: string; focus?: boolean } | null;
+        if (!m || typeof m !== 'object') return;
+        if (m.type === 'init' && typeof m.portKey === 'string') {
+          portKey = m.portKey;
+          if (role === 'notify') {
+            // Send `notifyHello` alone first; wait for the background's first
+            // post-verification `render` before flushing queued user actions so
+            // async `readPendingForTab` verification never disconnects the port.
+            try {
+              next.postMessage({ portKey, payload: { cmd: 'notifyHello', nonce: notifyNonce } });
+            } catch {
+              port = null;
+              portKey = '';
+            }
+            return;
+          }
+          flushPendingToBg(next);
+          return;
         }
-      }
-      return;
+        if (m.type === 'render' || m.type === 'key') {
+          if (role === 'notify' && !notifyVerified) {
+            notifyVerified = true;
+            flushPendingToBg(next);
+          }
+          if (m.type === 'key' && m.focus) {
+            try { inner.focus(); } catch { /* ignore */ }
+          }
+          postToInner(m);
+        }
+      });
+      next.onDisconnect.addListener(() => {
+        if (port === next) {
+          port = null;
+          portKey = '';
+          notifyVerified = role !== 'notify';
+        }
+      });
+    } catch {
+      port = null;
+      portKey = '';
+      notifyVerified = role !== 'notify';
+    } finally {
+      reconnecting = false;
     }
-    if (m.type === 'render' || m.type === 'key') {
-      if (m.type === 'key' && m.focus) {
-        try { inner.focus(); } catch { /* ignore */ }
-      }
-      postToInner(m);
-    }
-  });
+  };
+
+  connectPort();
 
   const allowedCmds = ALLOWED_BY_ROLE[role];
   window.addEventListener('message', (event) => {
@@ -136,7 +177,15 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
     if (typeof data.saveGenerated === 'boolean') payload.saveGenerated = data.saveGenerated;
     if (data.direction === 'next' || data.direction === 'prev') payload.direction = data.direction;
 
-    if (!portKey) {
+    // Reconnect transparently if the MV3 service worker / Firefox event page
+    // slept and dropped the port while the bar or inline button stayed on screen.
+    if (!port) {
+      pendingToBg.push(payload);
+      connectPort();
+      return;
+    }
+
+    if (!portKey || !notifyVerified) {
       pendingToBg.push(payload);
       return;
     }
@@ -144,7 +193,11 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
     try {
       port.postMessage({ portKey, payload });
     } catch {
-      // Port disconnected (tab navigated or background cycled).
+      port = null;
+      portKey = '';
+      notifyVerified = role !== 'notify';
+      pendingToBg.push(payload);
+      connectPort();
     }
   });
 }

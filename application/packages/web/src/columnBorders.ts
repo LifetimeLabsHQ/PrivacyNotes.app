@@ -1,19 +1,7 @@
 /**
- * Column layout and border codec, CSS grid templates, and container styles.
- *
- * Kept free of ProseMirror and React imports so both the TipTap editor
- * (`columns.ts`, `ColumnsBlock.tsx`, `ColumnsControls.tsx`, `Callout.tsx`)
- * and the standalone HTML/PDF/Burn renderer (`markdownRender.ts`) share one
- * source of truth.
- *
- * Stored as nested callout metadata:
- *   > [!columns]+                           (borderless default)
- *   > [!columns|divider]+                   (1px solid default divider)
- *   > [!columns|boxes-dashed-blue-tint]+    (dashed blue boxes with soft tint)
- *   > [!columns|frame-dotted-thick-teal]+   (2px dotted teal frame)
- *   > > [!col|33]+                          (column width share, omitted when equal)
- *
- * Spec: docs/contrib/callouts.md (Columns)
+ * Column layout and border codec, CSS grid templates and container styles. Free of
+ * ProseMirror and React so the editor and the standalone renderer (`markdownRender.ts`)
+ * share one source of truth. Stored as callout metadata: `> [!columns|boxes-dashed-blue-tint]+`.
  */
 
 import { PALETTE } from './editorColors';

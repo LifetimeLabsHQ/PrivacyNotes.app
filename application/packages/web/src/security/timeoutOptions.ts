@@ -1,15 +1,8 @@
 /**
- * Re-lock timeout options shared between the Biometric and PIN tabs.
- *
- * "Immediately" (value 0) used to be here but was removed: for
- * PIN-protected notes it would re-prompt on every re-render, and a
- * correct per-note unlock scope would be more complexity than the
- * feature is worth. Users who want a hair-trigger can pick 1 minute.
- *
- * `-1` means "never re-ask for the life of this tab".
- *
- * Labels are keys rather than text: both call sites already hold the
- * `security` namespace, so each one resolves its own option list.
+ * Re-lock timeouts for both windows of the Lock tab (the app lock's and
+ * the PIN's). There is no 0 ("immediately"): PIN-protected notes would
+ * re-prompt on every render. `-1` means never re-ask for the life of
+ * this tab.
  */
 export const TIMEOUT_OPTIONS: Array<{ value: number; labelKey: string; nativeLabelKey?: string }> = [
   { value: 1, labelKey: 'timeout.min1' },

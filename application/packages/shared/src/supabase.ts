@@ -43,14 +43,36 @@ export type CreateSupabaseClientOptions = {
    */
   storageKey?: string;
   /**
-   * OAuth flow. `pkce` sends a code challenge with the authorize request
-   * and gets back a one-time `?code=` that only the client holding the
-   * matching verifier can exchange; `implicit` gets tokens in the URL
-   * fragment. Omitted, supabase-js applies its own default (implicit).
-   * The app client sets `pkce`.
+   * OAuth flow. `pkce` gets a one-time `?code=` that only the client holding
+   * the verifier can exchange; `implicit` gets tokens in the URL fragment.
+   * Omitted, supabase-js uses implicit. The app client sets `pkce`.
    */
   flowType?: 'implicit' | 'pkce';
 };
+
+/**
+ * The database's region. An edge function otherwise runs nearest the caller,
+ * and each database call inside it crosses to the database and back, which
+ * put the sign-in past its 15 s notice far from it.
+ */
+export const FUNCTIONS_REGION = 'eu-central-2';
+
+/** An edge function URL with its region pinned to the database's. Other URLs pass unchanged. */
+export function pinFunctionRegion(url: string): string {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  if (!parsed.pathname.startsWith('/functions/v1/')) return url;
+  parsed.searchParams.set('forceFunctionRegion', FUNCTIONS_REGION);
+  return parsed.toString();
+}
+
+function regionPinnedFetch(base: typeof fetch | undefined): typeof fetch {
+  return (input, init) => {
+    const pinned = typeof input === 'string' ? pinFunctionRegion(input)
+      : input instanceof URL ? pinFunctionRegion(input.href) : input;
+    return (base ?? fetch)(pinned, init);
+  };
+}
 
 /**
  * Create a Supabase client configured for PrivacyNotes.
@@ -62,7 +84,7 @@ export function createSupabaseClient(
   options?: CreateSupabaseClientOptions
 ): SupabaseClient {
   return createClient(url, anonKey, {
-    ...(options?.fetch ? { global: { fetch: options.fetch } } : {}),
+    global: { fetch: regionPinnedFetch(options?.fetch) },
     auth: {
       persistSession: options?.persistSession ?? true,
       autoRefreshToken: options?.persistSession ?? true,

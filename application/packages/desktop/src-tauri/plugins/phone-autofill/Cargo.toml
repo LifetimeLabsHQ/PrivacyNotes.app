@@ -1,7 +1,6 @@
 # Native mobile bridge for Phone Autofill & Passkeys (iOS + Android).
 # Reached from Rust (`src/fill_copy.rs`) only: build.rs registers zero commands
 # so no Tauri capability can expose this plugin directly to any web view.
-# Spec: docs/internal/plans/mobile-password-manager.md (section 4.1)
 [package]
 name = "tauri-plugin-phone-autofill"
 version = "0.1.0"

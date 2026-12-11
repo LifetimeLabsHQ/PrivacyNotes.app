@@ -1,19 +1,12 @@
 /**
- * Vault item -> labelled field rows.
- *
- * A vault note keeps its fields as a JSON blob in the note body, so every
- * surface that shows a note body without the vault forms behind it printed
- * that raw JSON: the HTML/PDF export did until it grew its own table, and
- * the Burn-After-Reading page still did. Both build their presentation from
- * the rows below, so one shared login reads the same in the PDF, in the
- * .html file and on the burn page.
- *
- * Labels are the ones the vault forms use, so a printed field carries the
- * same name as the field the user typed it into.
+ * Vault item -> labelled field rows. A vault note keeps its fields as JSON in
+ * the note body, so the HTML/PDF export and the Burn-After-Reading page build
+ * their presentation from these rows instead of printing raw JSON. Labels are
+ * the ones the vault forms use.
  */
 import i18n, { activeLocale } from './i18n';
 import type { LocalNote } from './db';
-import { parseLoginBody } from './LoginForm';
+import { parseLoginBody } from './loginBody';
 import { parseCardBody, detectCardNetwork } from './CardForm';
 import { parseSshKeyBody } from './SshKeyForm';
 import { identityAddressText, identityFullName, parseIdentityBody } from './identityBody';
@@ -39,7 +32,7 @@ export interface VaultContent {
   /** The item's freeform notes - body text under the table, not a row. */
   notes: string;
   notesLabel: string;
-  /** Names of the files attached to a login, card or SSH key (#563). An
+  /** Names of the files attached to a login, card or SSH key. An
    *  export lists them; the files themselves travel only in the backup. */
   files?: string[];
 }
@@ -67,7 +60,6 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
     }
     // A site passkey is named, never carried: its site and account only, so
     // a print, an HTML or Markdown file and a burn share hold no key.
-    // Spec: docs/contrib/passkeys.md (P26)
     for (const p of l.passkeys) {
       fields.push({ label: i18n.t('notes:vaultPasskey.forSite', { rpId: p.rpId }), value: p.userName || p.displayName || p.rpId });
     }
@@ -144,7 +136,6 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
     return { fields, notes: w.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
   }
 
-  // Spec: docs/contrib/personas.md (section 9.3)
   if (note.type === 'persona') {
     const p = parsePersonaBody(note.body);
     const fields: VaultField[] = [];
@@ -212,10 +203,9 @@ function literalMarkdown(text: string): string {
 
 /**
  * One field as a markdown block: `**Label:** \`value\``, or a label over a
- * fenced block when the value spans lines, which in practice means a private
- * key. The fence is always longer than the longest backtick run in the value,
- * because a password is arbitrary bytes and an unfenced one renders its
- * asterisks as emphasis.
+ * fenced block when the value spans lines (a private key). The fence is longer
+ * than the longest backtick run in the value, because a password is arbitrary
+ * bytes and an unfenced one renders its asterisks as emphasis.
  */
 function fieldBlock(rawLabel: string, value: string): string {
   // A custom field's name is user input: keep it one line and literal.
@@ -233,13 +223,10 @@ function fieldBlock(rawLabel: string, value: string): string {
 }
 
 /**
- * Render a vault item as readable markdown, for the SINGLE-NOTE .md export.
- *
- * Never for the full backup zip. That one writes the stored JSON body, which
- * is what `import/privacynotes.ts` reads back - together with the `type:` line
- * in its front matter - to rebuild the item. A single .md carries no type and
- * no importer reads one, so there the blob restores nothing and only hides the
- * fields from the person who asked for the file.
+ * Render a vault item as markdown for the SINGLE-NOTE .md export, never the
+ * full backup zip: that writes the stored JSON body, which `import/privacynotes.ts`
+ * reads back to rebuild the item. No importer reads a single .md, so a JSON
+ * blob there would only hide the fields from the person who asked.
  */
 export function vaultToMarkdown(vault: VaultContent): string {
   const blocks = vault.fields.map((f) => fieldBlock(f.label, f.value));

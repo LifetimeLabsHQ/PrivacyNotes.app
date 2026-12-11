@@ -1,30 +1,21 @@
-//! `clip_fetch`: download one web page or one picture for the web clipper, or
-//! one calendar file for the calendar import, from this device, with no server
-//! of ours in between.
-//!
-//! The command fetches an address the person typed or a page named, so it is
-//! a door from the web view to the network. What keeps it from reaching
-//! anything but the public web:
+//! `clip_fetch`: download one web page or picture for the web clipper, or one
+//! calendar file for the calendar import, from this device, with no server of
+//! ours in between. It is a door from the web view to the network, so it
+//! reaches only the public web:
 //! - only `http` and `https` (only `https` for a calendar), no user name or
 //!   password in the address;
 //! - the host is resolved here, every answer is checked against the private
-//!   and local ranges, and the connection goes to the address that was
-//!   checked, so a second DNS answer cannot move it;
+//!   and local ranges (and this device's own addresses, which catches a global
+//!   IPv6 address that routes back to it), and the connection goes to the
+//!   address that was checked, so a second DNS answer cannot move it;
 //! - redirects are followed by hand, at most five, each hop checked the same
 //!   way, and a chain that reached https never steps down to http;
-//! - an address assigned to this device is refused too, which catches a
-//!   global IPv6 address that routes back to it;
-//! - the ports browsers refuse (the Fetch standard's bad-port list) are
-//!   refused;
+//! - the Fetch standard's bad ports are refused;
 //! - certificates are checked offline against the Mozilla root list, so the
 //!   check itself never downloads anything;
 //! - no proxy, no cookies, no referrer, no stored credentials;
 //! - a type and size limit per kind, and one deadline for the whole download.
-//!
-//! The answer goes back as raw bytes: four bytes of header length (big
-//! endian), a JSON header `{ url, contentType }`, then the body. A refusal is
-//! an error string of one opaque code, mapped to a message by the web view.
-//! Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
+//! A refusal is one opaque error code, mapped to a message by the web view.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -35,13 +26,10 @@ use reqwest::Url;
 
 const MAX_REDIRECTS: usize = 5;
 const DEADLINE: Duration = Duration::from_secs(20);
-/// Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1, page: 5 MB)
 const PAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
 /// One picture may be as large as the per-clip picture budget.
-/// Spec: docs/internal/specs/web-clipper-stage1.md (section 3.3, 10 MB per clip)
 const IMAGE_MAX_BYTES: usize = 10_000_000;
 /// A public calendar feed of several years is a few MB.
-/// Spec: docs/internal/issues/0548.md (Spec, design A)
 const CALENDAR_MAX_BYTES: usize = 10_000_000;
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
@@ -85,8 +73,7 @@ impl Kind {
     }
 
     /// A calendar is never downloaded over plain http: its address works like
-    /// a password, and its events would be readable and changeable on the
-    /// way (beta #159).
+    /// a password, and its events would be readable and changeable on the way.
     fn allows(self, url: &Url) -> bool {
         self != Kind::Calendar || url.scheme() == "https"
     }

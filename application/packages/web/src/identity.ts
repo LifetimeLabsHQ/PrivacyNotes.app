@@ -20,27 +20,10 @@ import { localAad } from './localSeal';
 import { hash53 } from './noteMerge';
 import { PhraseReplacedError, reportPhraseReplaced, type PhraseReplacedSource } from './phraseReplaced';
 
-/**
- * The identity a phrase signs in as: the account id, the signing key and
- * the key epoch.
- *
- * A phrase change keeps the account id (the public key of the account's
- * first phrase) and gives the account a new signing key. So "the key this
- * phrase derives" and "the account" are two values, and every place that
- * compared them as one asks here instead. Three sources, in order:
- * - the local binding record: `{accountId, signingPubkey, epoch}`, sealed
- *   under the local key OF THIS PHRASE with its own AAD, so only a holder of
- *   the phrase can write a record that opens. A device writes it once a
- *   sign-in proved the binding: bind-session verified this phrase's
- *   signature under the account's current key (auth.tsx);
- * - the server: link-pubkey `resolve`, signed by the phrase's key over a
- *   server nonce;
- * - neither: the phrase is its own account at epoch 1, which is every
- *   account that never changed its phrase.
- * A record is written by a sign-in the server resolved (auth.tsx) and by
- * the device that changed the phrase, once the change landed (bindNewPhrase
- * in phraseChange.ts).
- * Spec: docs/internal/plans/phrase-change.md (4.3, 4.6)
+/** The identity a phrase signs in as (a phrase change keeps the account id, not
+ * the signing key). Sources in order: the local binding record (sealed under this
+ * phrase's key, so only its holder writes one), the server's `resolve`, asked with
+ * this phrase's signature over a server nonce, else the phrase's own account at epoch 1.
  */
 export type Identity = { accountId: string; signingPubkey: string; epoch: number };
 
@@ -133,15 +116,10 @@ export function forgetResolveAnswers(): void {
 }
 
 /**
- * Ask the server which account `signingPubkey` belongs to. Null when it gave
- * no answer (offline, a refusal, an answer it cannot read). A function that
- * predates the op answers 400 to it, and that is `unknown`: no account can
- * have changed its phrase before the server knows how.
- *
- * The question goes out with the anon key, never with the session this
- * device holds: asked at the account-switch question, the session would tell
- * the server which account was asking about which phrase, a pair this
- * question never sent before. No anon key registered, no question.
+ * Ask the server which account `signingPubkey` belongs to; null on no answer.
+ * A 400 (a function older than the op) is `unknown`: no phrase changed before it.
+ * Sent with the anon key, never this device's session, which would tell the
+ * server which account asked about which phrase. No anon key, no question.
  */
 export async function resolveSigningKey(
   supabase: SupabaseClient,
@@ -195,14 +173,9 @@ export async function resolveRegistered(signingPubkey: string, signingPrivateKey
 }
 
 /**
- * Whether the account replaced this phrase: `resolve` answers `retired`.
- * For a device whose session the change revoked, where sync meets a refusal
- * that says nothing about the phrase (a missing second factor on a managed
- * account whose session is gone, a dead session): the answer turns it into
- * the change it is (phraseReplaced.ts). Through the registered client and
- * its anon key, at most once per phrase in ten minutes, keyed by a mark of
- * the phrase rather than a copy; no answer is no.
- * Spec: docs/internal/plans/phrase-change.md (section 7)
+ * Whether the account replaced this phrase (`resolve` says `retired`), for a
+ * device meeting a refusal that says nothing about the phrase. At most once
+ * per phrase in ten minutes, keyed by a mark of the phrase, never a copy.
  */
 const REPLACED_CHECK_MS = 10 * 60_000;
 const replacedChecks = new Map<string, number>();
@@ -255,15 +228,10 @@ export async function phraseSignsFor(phrase: string, accountId: string, online =
 export type SignInIdentity = Identity & { source: 'record' | 'own' | 'server' };
 
 /**
- * The identity a sign-in goes on with.
- * - A record of this phrase wins: the device proved it before.
- * - A phrase generated this second, or one whose key is the account this
- *   device already holds, is its own account, and nothing is asked: every
- *   returning device of an account that never changed its phrase signs in
- *   exactly as before.
- * - Otherwise the server is asked once. `retired` and `deleted` throw, so
- *   the caller never makes an account for a replaced phrase; no answer is
- *   the phrase's own account, as today.
+ * The identity a sign-in goes on with: this phrase's record wins; a fresh
+ * phrase or the account this device holds is its own account, with nothing
+ * asked; else the server is asked once. `retired` and `deleted` throw so no
+ * account is made for a replaced phrase; no answer means its own account.
  */
 export async function identityForSignIn(opts: {
   supabase: SupabaseClient;
@@ -301,10 +269,8 @@ async function refusalCode(error: unknown): Promise<string | null> {
 
 /**
  * Prove the account's current signing key for the session behind
- * `accessToken`, so the key-epoch write gate lets it write. An account that
- * never changed its phrase has nothing to bind and the server says so in
- * one call. Answers the epoch the session is bound to, or throws.
- * Spec: docs/internal/plans/phrase-change.md (4.4)
+ * `accessToken`, so the key-epoch write gate lets it write. Answers the epoch
+ * the session is bound to, or throws.
  */
 export async function bindSessionEpoch(
   supabase: SupabaseClient,

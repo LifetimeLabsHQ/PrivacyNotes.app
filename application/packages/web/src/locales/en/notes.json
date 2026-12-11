@@ -92,7 +92,7 @@
     "event": "Event"
   },
   "vaultFilter": {
-    "label": "Filter vault by type",
+    "label": "Filter Vault by type",
     "all": "All",
     "logins": "Logins",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Personas",
     "identities": "Identities",
     "keys": "Keys",
-    "wifi": "Wi-Fi networks"
+    "wifi": "Wi-Fi networks",
+    "weak": "Weak passwords",
+    "leaked": "Leaked passwords",
+    "reused": "Reused passwords"
   },
   "journal": {
     "newEntry": "New journal entry"
@@ -124,7 +127,9 @@
     "placeholderVault": "Search vault…",
     "placeholderNotes": "Search notes…",
     "placeholderEvents": "Search events…",
-    "placeholderDrawings": "Search canvas…"
+    "placeholderDrawings": "Search canvas…",
+    "resultCount_one": "{{formatted}} result",
+    "resultCount_other": "{{formatted}} results"
   },
   "selection": {
     "countOf": "{{selected}} of {{total}} selected",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Avg speed",
     "statMax": "Max {{value}}",
     "statAscentDescent": "Ascent / Descent",
+    "statHeartRate": "Heart rate",
     "statPower": "Power",
     "statPowerCadence": "Power · Cadence",
     "statCadence": "Cadence",

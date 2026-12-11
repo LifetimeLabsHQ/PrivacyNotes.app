@@ -42,6 +42,10 @@
 "configTitle" = "Automatické vyplňování PrivacyNotes";
 "configBody" = "Spravuj automatické vyplňování v telefonu, biometriku a návrhy nad klávesnicí v PrivacyNotes > Nastavení > Automatické vyplňování v telefonu.";
 "biometricPromptReason" = "Odemkni PrivacyNotes pro vyplnění přihlašovacích údajů";
+"cxpExportAccountSub" = "Uložené přihlašovací údaje a přístupové klíče";
+"cxpExportTitle" = "Exportovat do {{app}}?";
+"cxpExportBody" = "Odemkni PrivacyNotes a pošli své uložené přihlašovací údaje a přístupové klíče do {{app}} ({{packageName}}).";
+"cxpExportAction" = "Odemknout a exportovat";
 "wrongPasscodeRemaining_one" = "Nesprávný přístupový kód - zbývá {{count}} pokus";
 "wrongPasscodeRemaining_few" = "Nesprávný přístupový kód - zbývají {{count}} pokusy";
 "wrongPinRemaining_one" = "Nesprávný PIN - zbývá {{count}} pokus";

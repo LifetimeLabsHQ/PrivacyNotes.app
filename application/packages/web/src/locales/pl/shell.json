@@ -197,7 +197,6 @@
     "feedback": "Opinie",
     "import": "Import",
     "downloads": "Do pobrania",
-    "rate": "Oceń",
     "markdown": "Markdown",
     "markdownTip": "Niezaszyfrowane",
     "bookmarks": "Zakładki",
@@ -334,6 +333,8 @@
     "aboveList": "Nad listą",
     "chipIcon": "Ikona",
     "chipLongPreview": "Długi podgląd",
+    "chipCover": "Okładka",
+    "chipLargeCover": "Duża okładka",
     "chipSize": "Rozmiar pliku",
     "chipTags": "Folder i tagi",
     "chipStatus": "Ikony stanu",
@@ -1304,7 +1305,8 @@
     "chipJson": "JSON na wyjściu",
     "chipMcp": "MCP dla aplikacji AI",
     "factAddTitle": "Tylko dodawanie",
-    "factAddSub": "Polecenie nie może otwierać, zmieniać ani usuwać Twoich notatek",
+    "factCloudAddTitle": "Chmurowa skrzynka odbiorcza tylko dodaje",
+    "factAddSub": "Odczyt i edycja wymagają włączenia Dostępu lokalnego poniżej",
     "factEncTitle": "Zaszyfrowane na Twoim komputerze",
     "factEncSub": "Jak każda notatka w Twoim sejfie",
     "tagline": "Z Twojego terminala na każde urządzenie",
@@ -1314,7 +1316,12 @@
     "stepSave": "Zapisz pierwszą notatkę",
     "mcpTitle": "Używaj go z aplikacji AI",
     "mcpGuide": "Przewodnik konfiguracji MCP",
-    "mcpHint": "Dodaj to do serwerów MCP aplikacji AI. Będzie mogła wtedy zapisywać notatki z dowolnego czatu, przez to samo połączenie.",
+    "mcpHint": "Dodaj to do serwerów MCP aplikacji AI, aby mogła zapisywać notatki, a gdy włączony jest Dostęp lokalny, także je czytać i nimi zarządzać.",
+    "aiSetupTitle": "Nie wiesz, od czego zacząć? Niech AI skonfiguruje to za Ciebie.",
+    "aiSetupSub": "Skopiuj ten prompt i wklej go do swojej aplikacji AI lub agenta AI do kodowania. AI przeczyta naszą dokumentację i przeprowadzi Cię przez każdy krok - albo skonfiguruje wszystko za Ciebie.",
+    "aiSetupCopy": "Kopiuj prompt konfiguracji",
+    "aiSetupPreview": "Podgląd promptu",
+    "aiSetupPrivacy": "Bez ID konta, nazw folderów i osobistych ścieżek",
     "statusConnected_one": "{{count}} komputer połączony",
     "statusNone": "Jeszcze nie połączono",
     "whereHeading": "Dokąd trafiają notatki",
@@ -1574,6 +1581,10 @@
       },
       "storage": {
         "help": "Pierścień Twojej zaszyfrowanej pamięci, z ponownym przeliczeniem"
+      },
+      "vaultScore": {
+        "name": "Wynik Sejfu",
+        "help": "Jak silne są Twoje zapisane hasła, w skali do 100"
       }
     },
     "empty": {
@@ -1595,6 +1606,12 @@
       "birthdays": "Brak urodzin w najbliższych 30 dniach",
       "tracker": "Nic jeszcze nie zapisano",
       "milestone": "Osiągnięto wszystkie kamienie milowe"
+    },
+    "vaultScore": {
+      "empty": "Nie ma jeszcze zapisanych haseł",
+      "leaked": "Z wycieków",
+      "reused": "Powtórzone",
+      "aria": "Wynik Sejfu {{score}} na 100. Otwórz Sejf"
     },
     "headerTasks_few": "{{formatted}} otwarte zadania",
     "headerTasks_many": "{{formatted}} otwartych zadań",

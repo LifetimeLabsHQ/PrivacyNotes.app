@@ -48,6 +48,9 @@
     "biweekly": "tweewekelijks",
     "quarterly": "driemaandelijks, per kwartaal",
     "halfPast": "half past",
+    "priorityHigh": "hoge prioriteit",
+    "priorityMedium": "gemiddelde prioriteit, normale prioriteit",
+    "priorityLow": "lage prioriteit",
     "numbers": "een, twee, drie, vier, vijf, zes, zeven, acht, negen, tien, elf, twaalf",
     "a": "een"
   }

@@ -41,12 +41,6 @@ export function useCalendarData(args: {
   const { view, selectedId, setSelectedId } = shell;
   const { notes, userSettings, shutViews } = settingsBag;
   const { spacesOn, spaceOfFolder, activeSpace, liveSpaces, liveIds, filterSpace } = spacesBag;
-  // Lightweight stats used in the footer's clickable stats chip. We only
-  // need the total note count and word count here; the full heatmap +
-  // streaks still live inside StatsModal (opened by clicking the chip).
-  // Derived from `displayNotes` so the chip matches the current view.
-  // Tasks/files views return an empty displayNotes - fall back to all
-  // active notes so the chip isn't blank.
   // The calendar's day map; with Spaces on it also knows each entry's space,
   // by its folder.
   const journalEntries = useMemo(
@@ -63,7 +57,7 @@ export function useCalendarData(args: {
 
   // The Calendar pillar's month, layout and open occurrence. A function
   // declaration is passed for the view switch: it is hoisted, and only runs
-  // on a click. Spec: docs/internal/specs/calendar-pillar-spec.md (step 3)
+  // on a click.
   const calendar = useCalendarPillar({ view, selectedId, setSelectedId, selectView: (v) => handleSelectView(v) });
   // The remembered occurrence as one value for the editor header, the Schedule
   // view and both actions: none once the series no longer holds that day (a
@@ -73,10 +67,9 @@ export function useCalendarData(args: {
     : null;
   // The events of the subscribed calendars, downloaded by this device and
   // held in memory only; they join the index read-only and are no items.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
   const feedToken = useMemo(() => sessionTokenOf(supabase), [supabase]);
   const calendarFeeds = useCalendarFeeds(userSettings.calendarFeeds, feedToken, userSettings.itemStyles);
-  // A removed calendar drops its space (#772), icon and color (#811), and paused flag (#1106).
+  // A removed calendar drops its space, icon and color, and paused flag.
   const feedsControl = useMemo(
     () => ({
       list: userSettings.calendarFeeds,
@@ -114,7 +107,7 @@ export function useCalendarData(args: {
     [userSettings.calendarFeeds, userSettings.itemStyles, spacesOn, liveIds, mutateSettings],
   );
   // One index for every calendar: journal entries, notes and task lists on
-  // their day, contacts on their birthday and other dates. Spec: docs/internal/specs/note-date.md (section 4)
+  // their day, contacts on their birthday and other dates.
   const calendarDays = useMemo(
     () => calendarIndex(calendarFeeds.items.length && !shutViews.has('calendar') ? [...notes, ...calendarFeeds.items] : notes, {
       feedOf: calendarFeeds.feedOf,
@@ -127,7 +120,7 @@ export function useCalendarData(args: {
       ...(spacesOn ? {
         // The calendar follows the open space, like the list.
         openOnly: !!filterSpace,
-        // A subscribed calendar's event takes its calendar's space; All is null (#772).
+        // A subscribed calendar's event takes its calendar's space; All is null.
         spaceOf: (n: LocalNote): SpaceId | null => {
           const feedId = feedIdOf(n.id);
           if (feedId) {

@@ -1,11 +1,7 @@
 /**
- * A login's persona, in the login form: Use a persona (a new login: link and
- * fill) or Link a persona (a saved one: link only), the picker, the pill of
- * the linked persona with its x, and the fill of a login that Use for a new
- * login just made. Every change goes into the login's draft, so nothing is
- * written until Save and Cancel undoes it. A persona behind the PIN is
- * chosen after the PIN gate.
- * Spec: docs/contrib/personas.md (sections 6.1, 6.2, 6.5)
+ * A login's persona in the login form: Use (link and fill), Link (link only),
+ * the picker and the linked pill. Every change goes into the login's draft,
+ * so nothing is written until Save. A persona behind the PIN waits for the gate.
  */
 import { textMatcher } from './textMatch';
 import { useEffect, useRef, useState } from 'react';
@@ -120,7 +116,7 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
     <RowChip
       icon={linked.gated
         ? <Lock aria-hidden="true" className="shrink-0" />
-        : <PersonaAvatar style={linked.avatar.style} n={linked.avatar.n} name={linked.name} size={16} decorative />}
+        : <PersonaAvatar style={linked.avatar.style} n={linked.avatar.n} icon={linked.avatar.icon} name={linked.name} size={16} decorative />}
       onClick={!locked && PERSONAS_OFFERED ? () => setOpen(true) : undefined}
       label={t('shell:vaultItem.badgePersona')}
       onRemove={!locked ? () => onBodyChange(noteId, withLoginPersona(body, null)) : undefined}
@@ -180,7 +176,7 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
                 onClick={() => choose(p)}
                 className="flex items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-pn/5"
               >
-                {p.gated ? <Lock aria-hidden="true" /> : <PersonaAvatar style={p.avatar.style} n={p.avatar.n} name={p.name} size={32} decorative />}
+                {p.gated ? <Lock aria-hidden="true" /> : <PersonaAvatar style={p.avatar.style} n={p.avatar.n} icon={p.avatar.icon} name={p.name} size={32} decorative />}
                 <span className="min-w-0 flex-1">
                   <span className="block text-body text-pn truncate">{p.title}</span>
                   {!p.gated && (

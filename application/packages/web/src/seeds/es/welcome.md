@@ -3,7 +3,7 @@ id: 1e1c
 title: Bienvenido a PrivacyNotes
 ---
 
-![Globos aerostáticos sobre un valle amplio con la luz de la mañana.](/onboarding/welcome.webp)
+![Globos aerostáticos sobre un valle amplio con la luz de la mañana.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Este es tu espacio privado</span></h1>
 

@@ -57,13 +57,11 @@ export function useNoteReveal(args: {
         openTemplate(match.id);
         return;
       }
-      // A bookmark is a URL, not an editor document: selecting it would
-      // land on an empty Notes pane, which is what #238 reported. Open
-      // the URL instead - the same rule a bookmark row click follows,
-      // gate included: a bookmark behind a closed gate is selected, never
-      // opened, so its address stays behind the PIN. A shortcut names the
-      // item itself, so it passes `openBookmark: false` and lands on the
-      // bookmark's own editor in its pillar.
+      // A bookmark is a URL, not an editor document: selecting it would land
+      // on an empty Notes pane. Open the URL, as a bookmark row click does,
+      // gate included: behind a closed gate it is selected, never opened, so
+      // its address stays behind the PIN. A shortcut passes `openBookmark: false`
+      // and lands on the bookmark's own editor in its pillar.
       const bookmarkUrl =
         opensBookmarkOnClick(match, isNoteLocked(match)) ? parseLinkBody(match.body).url : '';
       if (opts?.openBookmark !== false) {
@@ -91,12 +89,10 @@ export function useNoteReveal(args: {
         match.type === 'link' ? 'bookmarks' :
         'all';
       setView(targetView);
-      // The pillar alone is not enough. A tag, a folder, a search and the
-      // Vault type filter each scope the LIST, and the auto-select effect
-      // above replaces any selection the list does not hold - so a link
-      // into a note the active filter hides opened it and was bounced
-      // straight back, either to the first note the filter did leave or to
-      // nothing at all. The link looked dead. Clear whatever hides the
+      // The pillar alone is not enough. A tag, a folder, a search and the Vault
+      // type filter each scope the LIST, and the auto-select effect above
+      // replaces any selection the list does not hold, so a link into a note
+      // the filter hides would bounce straight back. Clear whatever hides the
       // target; a filter the target passes is the user's context and stays.
       if (!inScope(match)) {
         setSelectedTag(null);
@@ -116,7 +112,6 @@ export function useNoteReveal(args: {
       // index query to keep a box that is now stale.
       if (search) setSearch('');
       // A filter the target passes stays: a login with a passkey keeps Passkeys.
-      // Spec: docs/contrib/passkeys.md (section 5.1, Kinds)
       if (vaultFilter !== 'all' && !matchesVaultFilter(vaultFilter, match, isNoteLocked(match))) setVaultFilter('all');
       if (targetView === 'drawings' && canvasFilter !== 'all' && (isNoteLocked(match) || canvasItemKindOf(match) !== canvasFilter)) setCanvasFilter('all');
       linkTargetRef.current = match.id;

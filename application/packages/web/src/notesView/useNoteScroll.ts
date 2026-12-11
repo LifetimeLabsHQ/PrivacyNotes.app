@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { computeScrollPage, type ScrollPage } from '../pageNumbers';
 
-// Spec: docs/internal/design/ui-patterns.md section 137
 /** Travel that counts as a scroll in one direction; less is a jitter. */
 const STEP_PX = 8;
 /** Near the top of a note the bar is always on screen. */
@@ -18,11 +17,10 @@ type BarState = { away: boolean; lastY: number };
  * One scroll position in, the phone bar's next state out. Down sends the bar
  * away, up brings it back, and so do the top and the end of the note.
  *
- * Hiding the bar makes the note column taller by the bar's height, which
- * lowers the furthest scroll position by the same amount. The bar therefore
- * only leaves while more than its own height of text remains below: closer to
- * the end, the browser would pull the text down to the new end, the reader
- * would see it jump, and the jump would read as a scroll up.
+ * The bar floats over the note and slides, so leaving never changes the
+ * column's height (#1255). It still only leaves while more than its own
+ * height of text remains below: in the last stretch, and in the bounce past
+ * the end, it stays on screen instead of flickering away and back.
  */
 export function stepBarAway(s: BarState, y: number, maxY: number, barH: number): BarState {
   if (y <= TOP_PX) return { away: false, lastY: y };

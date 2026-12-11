@@ -1,22 +1,10 @@
 import Foundation
 
 /// Pure, HealthKit-independent sleep aggregation and activity bucketing.
-///
-/// Sleep spans are:
-/// 1. Clamped to valid intervals (`end > start`) and sorted by `start`.
-/// 2. Overlap-merged across overlapping wearables (Apple Watch + ring + phone),
-///    retaining the timezone of the span with the latest `end`.
-/// 3. Clustered into sleep episodes separated by awake gaps `> 3 hours`, so a
-///    midnight bathroom trip never splits one night across two days.
-/// 4. Assigned to the wake day (`YYYY-MM-DD`) in the episode's wake timezone
-///    (sample `HKMetadataKeyTimeZone`, fallback to device timezone).
-/// 5. Filtered strictly to `[fromDay, toDay]` so query boundary buffers (`+/-18h`)
-///    never leak adjacent days.
-/// 6. Flagged `open = true` when any episode on that day ended at/after 12:00
-///    local time and `< 3 hours` before `now` (so morning wakes settle
-///    immediately while afternoon/evening naps or pre-midnight sleeps remain
-///    retractable if chained into a midnight-crossing night).
-/// Spec: docs/internal/plans/health-sync.md (section 3.3, 4.2)
+/// Spans from overlapping wearables are merged, clustered into episodes by awake
+/// gaps `> 3 hours` (so a midnight bathroom trip never splits one night across
+/// two days), assigned to the wake day, and filtered strictly to `[fromDay, toDay]`
+/// so the `+/-18h` query buffers never leak adjacent days.
 struct SleepSpan {
   let start: Date
   let end: Date

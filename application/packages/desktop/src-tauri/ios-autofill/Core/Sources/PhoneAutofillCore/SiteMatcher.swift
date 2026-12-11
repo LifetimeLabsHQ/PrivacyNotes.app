@@ -70,7 +70,6 @@ public enum SiteMatcher {
   /// no web address. Its passkeys came from that app, whose RP ID claim nothing
   /// checked, so iOS never offers them. Mirrors `isAppBoundLogin` in
   /// packages/shared/src/extension.ts.
-  /// Spec: docs/internal/plans/mobile-password-manager.md (decision D10)
   public static func isAppBoundLogin(urls: [String]) -> Bool {
     var app = false
     for raw in urls {

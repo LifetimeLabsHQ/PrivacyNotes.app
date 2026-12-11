@@ -1,12 +1,7 @@
 /**
- * The command line `privacynotes`, without its terminal: arguments, the note row, the
- * seal, the server calls and the config file. `pn.ts` wires it to the process.
- * `privacynotes` never holds the content key or the inbox private key: its config file
- * holds the account's inbox public key and a token that can only add notes, with the
- * account id, the token id, the label and, after a save, the title and time of the
- * last note, all in the clear (`Connection`). A connection made with a version 2 code also
- * holds its own sender seed and the account's ML-KEM public key, and seals signed rows.
- * Spec: docs/internal/plans/agent-cli.md (sections 3.2 to 3.5); docs/internal/plans/inbox-signed-hybrid.md (section 5.3)
+ * `privacynotes` never holds the content key or the inbox private key. Its config file keeps in the clear
+ * (`Connection`): the inbox public key, a token that can only add notes, the account and token ids, the label,
+ * the last note's title and time, and for a version 2 code its sender seed and the account's ML-KEM public key.
  */
 import {
   decodePairingCode,
@@ -31,7 +26,7 @@ const bytesToBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString
 const bytesToHex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
 const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'));
 
-/** Exit codes. Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/specs/cli-local-access.md (section 3.3) */
+/** Exit codes. */
 export const EXIT = { ok: 0, refused: 1, input: 2, notConnected: 3, network: 4, conflict: 5 } as const;
 
 /** A refusal `privacynotes` can explain: an exit code, a stable id for `--json`, the
@@ -52,7 +47,7 @@ export class CliError extends Error {
 export interface Connection {
   /** 2 for a version 2 code's connection, which holds `signSeed` and
    *  `kemPublic`: an older `privacynotes` reads that file as not connected,
-   *  never as a connection it would save back without them (spec review H4). */
+   *  never as a connection it would save back without them. */
   v: 1 | 2;
   token: string;
   tokenId: string;
@@ -320,7 +315,7 @@ export interface PendingStore {
  * Redeem a code from Settings > CLI: a fresh token, sent as its hash. A
  * login tried again with the same code sends the same token: the server
  * answers a repeat of a redeem whose answer was lost as it did the first
- * time (beta #184, item 6), where a fresh token would find the code used.
+ * time, where a fresh token would find the code used.
  */
 export async function login(
   fetchFn: Fetch,
@@ -344,7 +339,7 @@ export async function login(
     tokenHash: hashHex(token),
     label: [...label].slice(0, 80).join(''),
     version,
-    // The server refuses a browser code to a command line (beta #184, item 3):
+    // The server refuses a browser code to a command line:
     // a browser code with logins off carries no key half for the check above.
     client: 'cli',
     ...(code.signed ? { kem: true } : {}),
@@ -361,7 +356,7 @@ export async function login(
   const connection: Connection = { v: 1, token: bytesToHex(token), tokenId: id, account, inboxPublic: bytesToBase64(code.inboxPublic), label };
   if (!code.signed) return connection;
   // A version 2 code connects only with the ML-KEM key its hash names: never
-  // as an unsigned connection. Spec: docs/internal/plans/inbox-signed-hybrid.md (section 5.5)
+  // as an unsigned connection.
   const kemPublic = checkedInboxKemPublic(answer.kem, code.signed.kemHash);
   if (!kemPublic) throw new CliError(EXIT.refused, 'unknown_answer', 'UNKNOWN ANSWER', 'The server gave an answer privacynotes does not know.', 'make a new code and try again');
   return { ...connection, v: 2, signSeed: bytesToBase64(code.signed.seed), kemPublic: bytesToBase64(kemPublic) };

@@ -2,8 +2,7 @@
 // it when sync is turned on, and leaving a registration that met the device limit.
 // The functions are the provider's own. AuthProvider (auth.tsx) calls buildLocalVault on every
 // render, so each function closes over that render. No state, no hook and no client is created here.
-// Imported only by auth.tsx and the modules split out of it (tests/authModules.test.ts).
-// Seams and traps: docs/internal/refactor-auth.md
+// Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
 import {
   phraseToSeed,
@@ -23,7 +22,6 @@ import { suspendSync, resumeSync } from './sync';
 import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './userSettings';
 import { isDemoMode } from './demo';
 import { dismissMfaPrompt } from './mfaStep';
-import { seedOnboardingNotes } from './welcomeNote';
 import { trustAwareStorage, setTrustedDevice } from './trustStorage';
 import { adoptSessionSeal, holdSessionSeal } from './sessionSeal';
 import { holdLocalDataLock, waitForLocalDataLock } from './localDataLock';
@@ -61,7 +59,7 @@ import {
   markLocalOnlyVault,
   withBackendNetworkAllowed,
 } from './localOnly';
-import { LOCAL_DATA_LOCK_WAIT_MS, cancelPhoneReminders, dropMeaningIndex } from './authLoaders';
+import { LOCAL_DATA_LOCK_WAIT_MS, cancelPhoneReminders, dropMeaningIndex, seedOnboardingNotes } from './authLoaders';
 import type { buildHandshake } from './authHandshake';
 import type { AuthState } from './auth';
 
@@ -205,7 +203,6 @@ export function buildLocalVault(deps: {
       setSyncPaused(true);
       // Default website icons off on new local-only vaults (AFTER any
       // appearance reset in wipePrior above, which resets them to true).
-      // Spec: docs/internal/specs/local-only-862.md (D2, section 5.1)
       setFavicons(false);
       trustAwareStorage.removeItem(OAUTH_FLAG_KEY);
 

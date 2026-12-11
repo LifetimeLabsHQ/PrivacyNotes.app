@@ -25,7 +25,7 @@ type Props = {
   /** A touch screen: one strip that scrolls sideways. */
   strip: boolean;
   onHideKeyboard: () => void;
-  /** Active editable element so touch taps on toolbar buttons keep a closed keyboard down (#1173). */
+  /** Active editable element so touch taps on toolbar buttons keep a closed keyboard down. */
   getEditable?: () => HTMLElement | null | undefined;
   tabIndex?: number;
   rootRef?: Ref<HTMLDivElement>;
@@ -34,20 +34,15 @@ type Props = {
 };
 
 /**
- * The format bar as it is drawn, for every view that edits a note's body:
- * the formatted editor (EditorToolbar.tsx) and the Markdown view
- * (MarkdownSourceBar.tsx) hand it their buttons, built from the one
- * arrangement in Settings > Toolbar (FormatBarContext), and it draws the
- * row with its ••• overflow, the '+' menu, the end of the bar and row 2 the
- * same way for both. Sticky under the tag row at the top, or the pane's own
- * row at the bottom.
- * Spec: docs/internal/specs/format-bar.md
+ * The format bar for the formatted editor (EditorToolbar.tsx) and the Markdown
+ * view (MarkdownSourceBar.tsx), built from the one arrangement in Settings >
+ * Toolbar (FormatBarContext). Sticky under the tag row, or at the pane's bottom.
  */
 export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atBottom, strip, onHideKeyboard, getEditable, tabIndex, rootRef, children }: Props) {
   const { t } = useTranslation('editor');
   // Only show the in-app hide-keyboard button when the runtime has no system
-  // Done bar (the native iOS app, where `keyboard_accessory.rs` strips it for
-  // #533). Mobile Safari draws its own `^ v Done` bar and Android has its
+  // Done bar (the native iOS app, where `keyboard_accessory.rs` strips it).
+  // Mobile Safari draws its own `^ v Done` bar and Android has its
   // system chevron/Back gesture; showing CaretLineDown there duplicates the OS
   // control. Outside the arrangeable items so it can never be hidden on iOS.
   const keyboardUp = useKeyboardOpen();
@@ -98,8 +93,7 @@ export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atB
           <>
           {/* Hairline, not a tinted box. An accent fill here would be the only
               filled container in the editor's three control rows, reading as a
-              different kind of control rather than the last group in a row.
-              Spec: docs/internal/design/ui-patterns.md (section 80) */}
+              different kind of control rather than the last group in a row. */}
           <span aria-hidden="true" className="shrink-0 mx-0.5 h-4 w-px bg-pn-muted/35" />
           <div className="flex items-center gap-0.5">
             {end}

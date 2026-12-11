@@ -46,6 +46,10 @@
     <string name="pn_af_config_title">PrivacyNotes AutoFill</string>
     <string name="pn_af_config_body">Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes &gt; Settings &gt; Phone autofill.</string>
     <string name="pn_af_biometric_prompt_reason">Unlock PrivacyNotes to fill your credentials</string>
+    <string name="pn_af_cxp_export_account_sub">Saved logins and passkeys</string>
+    <string name="pn_af_cxp_export_title">Export to {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Unlock PrivacyNotes to send your saved logins and passkeys to {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Unlock and export</string>
     <string name="pn_af_title">PrivacyNotes</string>
     <string name="pn_af_cancel">Cancel</string>
     <string name="pn_af_done">Done</string>

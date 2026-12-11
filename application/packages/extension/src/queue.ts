@@ -6,7 +6,6 @@
  * (offline, busy, full, or a page from something in front of the function)
  * keeps the row and stops the send until the next try. The badge shows how
  * many clips wait.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.3, step 4)
  */
 import { browser } from 'wxt/browser';
 import { showMark, showQueueCount } from './badge';
@@ -33,7 +32,6 @@ export interface Queued {
 
 export const QUEUE_KEY = 'queue';
 const KEY = QUEUE_KEY;
-// Spec: docs/internal/plans/browser-extension-build.md (section 3.3, 50 items and 8 MB)
 const MAX_GROUPS = 50;
 const MAX_BYTES = 8_000_000;
 export const FLUSH_ALARM = 'flush-queue';
@@ -45,7 +43,7 @@ export const FLUSH_ALARM = 'flush-queue';
 // copy's first pull ended, or by an older build) falls back to this
 // browser's clock: dropped when 80 days older than its `at`, and dropped
 // with no `at` at all. That fallback still trusts two readings of this
-// browser's clock. Spec: docs/contrib/passkeys.md (section 16, finding 6)
+// browser's clock.
 const LOGINEDIT_MAX_AGE_MS = 80 * 24 * 60 * 60 * 1000;
 const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
 const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'identity', 'loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
@@ -209,7 +207,6 @@ export type PostNowResult = 'sent' | 'revoked' | 'failed' | 'unknown';
  * browser. One the server had already taken can still land: the Vault then
  * holds a passkey the site never got (section 16, finding 16), so no answer
  * reads as `unknown`, never as a refusal.
- * Spec: docs/contrib/passkeys.md (section 5.4, Saving)
  */
 export async function postNow(row: Queued, limitMs = 10_000): Promise<PostNowResult> {
   const connection = await readConnection();

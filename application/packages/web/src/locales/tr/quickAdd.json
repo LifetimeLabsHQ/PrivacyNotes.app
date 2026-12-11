@@ -48,6 +48,9 @@
     "biweekly": "on beş günde bir, onbeş günde bir, 15 günde bir",
     "quarterly": "üç aylık, üç ayda bir, 3 ayda bir, çeyreklik",
     "halfPast": "half past",
+    "priorityHigh": "yüksek öncelik, yüksek öncelikli",
+    "priorityMedium": "orta öncelik, orta öncelikli",
+    "priorityLow": "düşük öncelik, düşük öncelikli",
     "numbers": "bir, iki, üç, dört, beş, altı, yedi, sekiz, dokuz, on, onbir, oniki",
     "a": "bir"
   }

@@ -1,16 +1,11 @@
 /**
- * When each login was last filled in this browser, so the login key, the
- * right-click rows and the window's For this site put the one used last
- * first among the logins that match the page equally well (`matchLogins`
- * takes the map). Kept per item id with a time and nothing else: the item
- * already names its site, so no address is stored. Local only, never
- * synced; Disconnect clears it with the rest of `storage.local`.
- * Spec: docs/internal/plans/click-to-fill.md (section 3.8)
+ * When each login was last filled in this browser, so `matchLogins` puts the
+ * one used last first among equal matches. Kept per item id with a time only:
+ * the item names its site, so no address is stored. Local only, never synced.
  */
 import { browser } from 'wxt/browser';
 
 const LAST_FILL_KEY = 'lastFill';
-// Spec: docs/internal/plans/click-to-fill.md (section 3.8)
 const KEEP = 500;
 
 export type LastFill = Record<string, number>;
@@ -31,11 +26,9 @@ export async function markFilled(item: string): Promise<void> {
 export interface Cycle { url: string; order: string[]; index: number; at: number }
 
 /**
- * Which login a press of the login key fills, Bitwarden's way: a press
- * within `windowMs` of a fill on the same page, with the same logins, takes
- * the next one in the order that press saw (the list wraps); any other press
- * starts again at the top of `order` (the strongest match, the login filled
- * last among equals).
+ * Which login a press of the login key fills: a press within `windowMs` of a
+ * fill on the same page, with the same logins, takes the next one in the order
+ * that press saw (the list wraps); any other press starts at the top of `order`.
  */
 export function nextFill(order: string[], url: string, prev: Cycle | undefined, now: number, windowMs: number): Cycle {
   const again = !!prev && prev.url === url && now - prev.at < windowMs

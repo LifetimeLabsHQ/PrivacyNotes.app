@@ -106,7 +106,6 @@ export function createAccountLoginsAdapter(options: {
   // A changed account's session writes only once it proved the current key
   // (the key-epoch gate), as at sign-in. `skipBound` makes a session already
   // bound one request; an account that never changed its phrase makes none.
-  // Spec: docs/internal/plans/phrase-change.md (4.4, section 7)
   async function bindSession(accessToken: string, authUid: string, actor: AccountLoginActor, epoch = currentKeyEpoch()) {
     if (epoch < 2) return;
     const sessionId = jwtPayloadSessionId(accessToken);

@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Bifana é um sanduíche português de porco. Porco em fatias finas, cozido devagar em alho, vinho e cerveja, e depois colocado no pão que absorve o molho. Esta é a receita do próprio fundador do PrivacyNotes e a comida preferida dele, enfim escrita para não se perder.
+![Uma bifana em um pão crocante, com o molho escorrendo no prato.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Uma bifana em um pão crocante, com o molho escorrendo no prato.](/onboarding/bifana.webp)
+Bifana é um sanduíche português de porco. Porco em fatias finas, cozido devagar em alho, vinho e cerveja, e depois colocado no pão que absorve o molho. Esta é a receita do próprio fundador do PrivacyNotes e a comida preferida dele, enfim escrita para não se perder.
 
 <p style="text-align: center"><strong>Uma panela. Cerca de meia hora. Serve quatro pessoas com fome.</strong></p>
 

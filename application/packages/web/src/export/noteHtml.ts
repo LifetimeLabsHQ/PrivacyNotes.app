@@ -116,7 +116,7 @@ function renderContactHtml(title: string, c: Contact, renderLocale?: string): st
 
 /** The contact's round tile for the page header: the photo, else the initials. */
 function contactTileHtml(title: string, c: Contact): string {
-  if (/^data:image\//.test(c.photo)) {
+  if (c.photo.startsWith('data:image/')) {
     return `<img class="contact-tile" src="${escapeHtml(c.photo)}" alt="" />`;
   }
   const initials = contactInitialsFor(title, c);
@@ -185,7 +185,6 @@ export function buildNoteHtmlDocument(
   // The schedule under the title: an event's, or a dated note's or task
   // list's, and a journal entry's time when it has one. The day of a journal
   // entry is its title already.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (step 4)
   const schedule = scheduleOf(note.trackers as Record<string, unknown> | undefined, note.type);
   const scheduleHtml = schedule && !titleOnly && (note.type !== 'journal' || schedule.time)
     ? `\n      <div class="meta schedule">${escapeHtml(describeSchedule(schedule, i18n.getFixedT(null, 'shell')))}</div>`

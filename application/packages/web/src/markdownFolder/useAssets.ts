@@ -1,22 +1,7 @@
 /**
- * Making a note's relative image references displayable, and putting them back
- * exactly as they were on save.
- *
- * A vault writes images as paths: `![](attachments/x.png)`, or Obsidian's
- * `![[x.png]]`. Neither means anything to an `<img>` in our app - one resolves
- * against the page URL, the other is not even image syntax. So on the way IN
- * each reference is swapped for a URL the webview can load, and on the way OUT
- * every one of those URLs is swapped back for the original text.
- *
- * The round trip is the entire point, and it is why this is a two-way map
- * rather than a rewrite. **The user's file must keep saying what it said.** A
- * blob URL reaching disk would be a dead link the moment the tab closed, and it
- * would have replaced a path that was correct in every other editor they own.
- * Anything that fails to resolve is left completely untouched, so a broken
- * image link stays broken-but-intact rather than being rewritten into
- * something new.
- *
- * Spec: docs/internal/specs/markdown-folder.md (section 8, media)
+ * Swaps a note's relative image references (`![](x.png)`, Obsidian's `![[x.png]]`)
+ * for loadable URLs on the way in and back on save. The file must keep saying what
+ * it said: a blob URL on disk is a dead link, and an unresolved reference stays as is.
  */
 import { useEffect, useState } from 'react';
 import type { OpenedDirectoryRef } from './fileAccess';
@@ -51,11 +36,9 @@ function imageRefs(markdown: string): string[] {
 }
 
 /**
- * Swap resolved references for their URLs.
- *
- * Obsidian embeds become ordinary markdown images, because that is the only
- * form our editor renders. `restoreAssets` turns them back, so the file keeps
- * its `![[…]]` syntax.
+ * Swap resolved references for their URLs. Obsidian embeds become ordinary
+ * markdown images, the only form our editor renders; `restoreAssets` turns them
+ * back, so the file keeps its `![[…]]` syntax.
  */
 export function applyAssets(markdown: string, urls: Map<string, string>): string {
   if (urls.size === 0) return markdown;
@@ -111,12 +94,10 @@ export function useAssets(
   noteDir: string,
 ): Map<string, string> {
   // Reference text -> loadable URL. The key is the reference EXACTLY as the
-  // file spells it, because `restoreAssets` writes that key straight back into
-  // the note on save; only the filesystem lookup below sees a decoded path.
-  // Stamped with the folder it was resolved in: the same reference names
-  // another file in another folder, so a map made for the file before is
-  // handed on only while the folder is the same, where every reference the
-  // two files share resolves to the same picture.
+  // file spells it, because `restoreAssets` writes it straight back on save;
+  // only the lookup below sees a decoded path. Stamped with its folder: the same
+  // reference names another file elsewhere, so a map is handed on only while the
+  // folder is the same, where shared references resolve to the same picture.
   const [state, setState] = useState<{ dir: Pick<OpenedDirectoryRef, 'resolveAsset'> | null; noteDir: string; urls: Map<string, string> }>(
     () => ({ dir, noteDir, urls: new Map() }),
   );
@@ -178,14 +159,10 @@ function markdownIdentity(markdown: string): string {
 }
 
 /**
- * Resolution never throws.
- *
- * `applyAssets` runs during render and there is no error boundary anywhere in
- * the app, so a throw on one broken image reference unmounts the whole window
- * to a blank screen. Failing to null instead lands on the behaviour this module
- * already wants: an unresolvable reference is left exactly as the file wrote
- * it. The adapters return null for the ordinary missing-file case on their own,
- * so anything caught here is a genuine fault and is worth a console line.
+ * Resolution never throws: `applyAssets` runs during render and no error
+ * boundary exists, so a throw on one broken reference blanks the whole window.
+ * Null leaves the reference as the file wrote it. Adapters return null for a
+ * missing file themselves, so anything caught here is a real fault.
  */
 async function resolveQuietly(dir: Pick<OpenedDirectoryRef, 'resolveAsset'>, relPath: string): Promise<string | null> {
   try {

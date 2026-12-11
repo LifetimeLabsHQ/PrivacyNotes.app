@@ -8,13 +8,10 @@ use tauri::{ipc::Channel, AppHandle, Runtime};
 
 // Never a plain `extern "C"` block with `&SRString`: that passes a pointer to
 // the Rust handle, not the Swift object, and the first objc_msgSend crashes.
-// swift! passes the object pointer. The progress callback goes as a raw
-// pointer; Swift reads it as a @convention(c) function.
-//
-// Each call runs in its own autorelease pool: the calls run on tokio's
-// blocking threads, which have none, so the Swift copies of a picture or a
-// recording and the answer's text would wait for the thread to exit
-// (beta #242 entry 8). swift-rs retains the answer, so it outlives the pool.
+// Each call runs in its own autorelease pool: tokio's blocking threads have
+// none, so the Swift copies of a picture, a recording and the answer's text
+// would wait for the thread to exit. swift-rs retains the answer, so it
+// outlives the pool. The progress callback goes as a raw pointer.
 swift!(fn apple_ml_ocr(image: &SRData, languages: &SRString) -> SRString);
 swift!(fn apple_ml_speech_status(locale: &SRString) -> SRString);
 swift!(fn apple_ml_speech_install(locale: &SRString, context: *const c_void, progress: *const c_void) -> SRString);

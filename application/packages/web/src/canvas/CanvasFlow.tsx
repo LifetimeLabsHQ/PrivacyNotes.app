@@ -1,11 +1,7 @@
 /**
- * Lazy-loaded React Flow Canvas engine (`CanvasFlow.tsx`).
- * THE SOLE runtime importer of `@xyflow/react` in the entire application so the
- * diagram bundle stays completely off the boot path and out of `NotesView`.
- * Never imports `NotesView`-chunk modules; all external integrations arrive
- * via props from `CanvasItem.tsx`.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3)
+ * The only runtime importer of `@xyflow/react`, so the diagram bundle stays off the
+ * boot path. Never imports `NotesView`-chunk modules; integrations arrive as props
+ * from `CanvasItem.tsx`.
  */
 import './canvas.css';
 import {
@@ -17,8 +13,6 @@ import {
   MarkerType, MiniMap, NodeResizer, NodeToolbar, Panel, Position, ReactFlow,
   ReactFlowProvider, SelectionMode,
   getBezierPath, getSmoothStepPath, getStraightPath, useReactFlow,
-  type Connection, type EdgeChangeset, type MarkerType as MarkerTypeValue,
-  type NodeChangeset, type OnConnectEnd, type OnReconnect,
 } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
 import { Button, CanvasControlBar, IconButton, Popover } from '../ui';
@@ -29,19 +23,21 @@ import {
   GitBranch, BookmarkSimple, Image as ImageIcon, Rectangle, Diamond, Swatches,
 } from '../icons';
 import {
-  absOrigin, cloneCanvasSubgraph, DEFAULT_SWATCH_HEX, MAX_CANVAS_EDGES, MAX_CANVAS_NODES,
-  MAX_CANVAS_TREE_DEPTH, normalizeCanvasColor, parseCanvas, serializeCanvas,
-  type CanvasBgStyle, type CanvasDoc, type CanvasEdgeCurve, type CanvasKind, type CanvasNodeType,
-  type CanvasStoredEdge, type CanvasStoredEdgeData, type CanvasStoredNode, type CanvasStoredNodeData,
+  cloneCanvasSubgraph, MAX_CANVAS_EDGES, MAX_CANVAS_NODES,
+  normalizeCanvasColor, parseCanvas, serializeCanvas,
+  type CanvasBgStyle, type CanvasDoc, type CanvasEdgeCurve,
+  type CanvasStoredEdge, type CanvasStoredNode,
 } from './doc';
 import {
-  addMindChild, addMindSibling, deleteMindNode, findMindNode, layoutMindTree,
-  mindTreeStats, mindTreeToSpatial, navigateMindNode, reparentMindNode, setMindBranchAccent, updateMindNode,
+  findMindNode, layoutMindTree, mindTreeToSpatial, navigateMindNode, setMindBranchAccent, updateMindNode,
 } from './mindLayout';
-import { CanvasCallbacksContext, type NoteEmbedPreview, type XyFlowRuntime } from './nodeContext';
-import { accentVar, CANVAS_NODE_TYPES, type CanvasFlowNode } from './nodes';
+import { BOARD_FIT, CanvasCallbacksContext, type NoteEmbedPreview, type XyFlowRuntime } from './nodeContext';
+import { CANVAS_NODE_TYPES, type CanvasFlowNode } from './nodes';
 import { CANVAS_EDGE_TYPES, type CanvasFlowEdge } from './SmartEdge';
 import { CanvasToolbar, type SpatialCardOption } from './CanvasToolbar';
+import { makeId, storedEdgeToFlow, storedNodeToFlow } from './flowConvert';
+import { useCanvasBoardActions, useCanvasNodeActions } from './useCanvasActions';
+import { useCanvasFlowHandlers } from './useCanvasFlowHandlers';
 
 const SAVE_DEBOUNCE_MS = 500;
 const MAX_UNDO_STEPS = 50;
@@ -77,125 +73,6 @@ export function clearCanvasClipboard(): void {
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pn-security-clear', clearCanvasClipboard);
-}
-
-function makeId(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function defaultCardSize(type: SpatialCardOption): { width: number; height: number } {
-  switch (type) {
-    case 'sticky': return { width: 190, height: 140 };
-    case 'checklist': return { width: 220, height: 180 };
-    case 'embed': return { width: 220, height: 130 };
-    case 'bookmark': return { width: 220, height: 100 };
-    case 'media': return { width: 240, height: 180 };
-    case 'swatch': return { width: 140, height: 132 };
-    case 'pill': return { width: 140, height: 48 };
-    case 'decision': return { width: 180, height: 96 };
-    case 'groupBox': return { width: 320, height: 240 };
-    default: return { width: 230, height: 130 };
-  }
-}
-
-function defaultCardData(type: SpatialCardOption, t: (k: string) => string): CanvasStoredNodeData {
-  switch (type) {
-    case 'sticky': return { text: '', tone: 'yellow' };
-    case 'checklist': return { title: t('canvas.tools.checklist'), items: [{ id: makeId('c'), text: '', done: false }] };
-    case 'embed': return { noteTitle: '' };
-    case 'bookmark': return { title: '', url: '' };
-    case 'media': return {};
-    case 'swatch': return { hex: DEFAULT_SWATCH_HEX, label: t('canvas.node.swatchLabelPlaceholder') };
-    case 'pill': return { label: t('canvas.tools.pill'), accent: 'blue' };
-    case 'decision': return { label: t('canvas.tools.decisionNode'), accent: 'yellow' };
-    case 'groupBox': return { label: t('canvas.tools.groupBox') };
-    default: return { title: t('canvas.node.titlePlaceholder'), body: '' };
-  }
-}
-
-function defaultEdgeCurve(kind: CanvasKind): CanvasEdgeCurve {
-  if (kind === 'flowchart' || kind === 'orgchart' || kind === 'familytree') return 'step';
-  if (kind === 'storyboard' || kind === 'timeline') return 'straight';
-  return 'bezier';
-}
-
-function oppositeHandle(handle: string | null | undefined): string {
-  switch (handle) {
-    case 'bottom': return 'top';
-    case 'top': return 'bottom';
-    case 'right': return 'left';
-    case 'left': return 'right';
-    default: return 'top';
-  }
-}
-
-function storedNodeToFlow(n: CanvasStoredNode, selectedIds: ReadonlySet<string>, readOnly: boolean): CanvasFlowNode {
-  return {
-    id: n.id,
-    type: n.type,
-    position: { ...n.position },
-    ...(n.width !== undefined ? { width: n.width } : {}),
-    ...(n.height !== undefined ? { height: n.height } : {}),
-    ...(n.parentId ? { parentId: n.parentId } : {}),
-    ...(n.parentId && n.extent ? { extent: n.extent } : {}),
-    data: { ...n.data },
-    selected: selectedIds.has(n.id),
-    draggable: !readOnly && !n.data.locked,
-    selectable: true,
-    zIndex: n.type === 'groupBox' ? -1 : 0,
-  };
-}
-
-function storedEdgeToFlow(e: CanvasStoredEdge, selectedIds: ReadonlySet<string>, markerClosed: MarkerTypeValue): CanvasFlowEdge {
-  const arrow = e.data?.arrow !== false;
-  const selected = selectedIds.has(e.id);
-  const arrowColor = selected
-    ? 'rgb(var(--pn-accent))'
-    : (accentVar(e.data?.accent) ?? 'rgb(var(--pn-text-muted) / 0.72)');
-  return {
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    ...(e.sourceHandle !== undefined ? { sourceHandle: e.sourceHandle } : {}),
-    ...(e.targetHandle !== undefined ? { targetHandle: e.targetHandle } : {}),
-    type: 'smart',
-    selected,
-    animated: !!e.data?.animated,
-    data: e.data ? { ...e.data } : { curve: 'bezier', arrow: true },
-    markerEnd: arrow ? { type: markerClosed, width: 16, height: 16, color: arrowColor } : undefined,
-  };
-}
-
-function flowNodesToStored(flowNodes: readonly CanvasFlowNode[], prevStored: readonly CanvasStoredNode[]): CanvasStoredNode[] {
-  const prevById = new Map(prevStored.map((n) => [n.id, n]));
-  return flowNodes.map((fn) => {
-    const prev = prevById.get(fn.id);
-    const width = fn.width ?? fn.measured?.width ?? prev?.width;
-    const height = fn.height ?? fn.measured?.height ?? prev?.height;
-    const { parentId: _oldParent, extent: _oldExtent, ...restPrev } = prev ?? {};
-    return {
-      ...restPrev,
-      id: fn.id,
-      type: (fn.type as CanvasNodeType) ?? prev?.type ?? 'richNote',
-      position: {
-        x: Math.round(fn.position.x * 100) / 100,
-        y: Math.round(fn.position.y * 100) / 100,
-      },
-      ...(width ? { width: Math.round(width) } : {}),
-      ...(height ? { height: Math.round(height) } : {}),
-      ...(fn.parentId
-        ? {
-            parentId: fn.parentId,
-            ...(prev?.extent
-              ? { extent: prev.extent }
-              : fn.extent === 'parent'
-                ? { extent: 'parent' as const }
-                : {}),
-          }
-        : {}),
-      data: prev?.data ?? (fn.data as CanvasStoredNodeData),
-    };
-  });
 }
 
 export interface CanvasFlowCommands {
@@ -567,126 +444,12 @@ function CanvasFlowInner({
 
   const flowEdges = computedFlowEdges;
 
-  // Mind map actions
-  const updateMindLabel = useCallback((id: string, label: string) => {
-    applyDocUpdate((cur) => {
-      if (cur.kind !== 'mindmap' || !cur.mindTree) return cur;
-      const existing = findMindNode(cur.mindTree, id);
-      if (!existing || existing.label === label) return cur;
-      return { ...cur, mindTree: updateMindNode(cur.mindTree, id, { label }) };
-    });
-  }, [applyDocUpdate]);
-
-  const addMindChildNode = useCallback((parentId: string, preferredSide?: 'left' | 'right') => {
-    const cur = docStateRef.current.doc;
-    if (!cur || cur.kind !== 'mindmap' || !cur.mindTree || readOnly) return;
-    const stats = mindTreeStats(cur.mindTree, parentId);
-    if (stats.count >= MAX_CANVAS_NODES || stats.targetDepth < 0 || stats.targetDepth >= MAX_CANVAS_TREE_DEPTH) return;
-    const newId = makeId('m');
-    let added = false;
-    applyDocUpdate((d) => {
-      if (d.kind !== 'mindmap' || !d.mindTree) return d;
-      const curStats = mindTreeStats(d.mindTree, parentId);
-      if (curStats.count >= MAX_CANVAS_NODES || curStats.targetDepth < 0 || curStats.targetDepth >= MAX_CANVAS_TREE_DEPTH) return d;
-      let nextTree = addMindChild(d.mindTree, parentId, newId, t('canvas.node.mindPlaceholder').replace(/…$/, ''));
-      if (nextTree === d.mindTree) return d;
-      added = true;
-      if (parentId === d.mindTree.id && preferredSide) {
-        nextTree = updateMindNode(nextTree, newId, { side: preferredSide });
-      }
-      const nextCollapsed = (d.collapsedIds ?? []).filter((cid) => cid !== parentId);
-      return {
-        ...d,
-        mindTree: nextTree,
-        ...(nextCollapsed.length ? { collapsedIds: nextCollapsed } : { collapsedIds: undefined }),
-      };
-    });
-    if (added) {
-      setSelectedNodeIds([newId]);
-      setEditingId(`node:${newId}`);
-    }
-  }, [applyDocUpdate, readOnly, t]);
-
-  const addMindSiblingNode = useCallback((siblingId: string) => {
-    const cur = docStateRef.current.doc;
-    if (!cur || cur.kind !== 'mindmap' || !cur.mindTree || readOnly) return;
-    const stats = mindTreeStats(cur.mindTree, siblingId);
-    if (stats.count >= MAX_CANVAS_NODES || stats.targetDepth < 0) return;
-    const newId = makeId('m');
-    let added = false;
-    applyDocUpdate((d) => {
-      if (d.kind !== 'mindmap' || !d.mindTree) return d;
-      const curStats = mindTreeStats(d.mindTree, siblingId);
-      if (curStats.count >= MAX_CANVAS_NODES || curStats.targetDepth < 0) return d;
-      const nextTree = addMindSibling(d.mindTree, siblingId, newId, t('canvas.node.mindPlaceholder').replace(/…$/, ''));
-      if (nextTree === d.mindTree) return d;
-      added = true;
-      return { ...d, mindTree: nextTree };
-    });
-    if (added) {
-      setSelectedNodeIds([newId]);
-      setEditingId(`node:${newId}`);
-    }
-  }, [applyDocUpdate, readOnly, t]);
-
-  const toggleMindCollapse = useCallback((id: string) => {
-    applyDocUpdate((cur) => {
-      if (cur.kind !== 'mindmap' || !cur.mindTree || cur.mindTree.id === id) return cur;
-      const list = cur.collapsedIds ?? [];
-      const exists = list.includes(id);
-      const next = exists ? list.filter((c) => c !== id) : [...list, id];
-      return { ...cur, collapsedIds: next.length ? next : undefined };
-    });
-  }, [applyDocUpdate]);
-
-  // Spatial actions
-  const patchNodeData = useCallback((id: string, patch: Partial<CanvasStoredNodeData>) => {
-    applyDocUpdate((cur) => {
-      if (cur.kind === 'mindmap') return cur;
-      const target = (cur.nodes ?? []).find((n) => n.id === id);
-      if (!target) return cur;
-      const keys = Object.keys(patch) as (keyof CanvasStoredNodeData)[];
-      if (keys.every((k) => Object.is(target.data[k], patch[k]))) return cur;
-      const nodes = (cur.nodes ?? []).map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n));
-      return { ...cur, nodes };
-    });
-  }, [applyDocUpdate]);
-
-  const toggleNodeLock = useCallback((id: string) => {
-    applyDocUpdate((cur) => {
-      if (cur.kind === 'mindmap') return cur;
-      const nodes = (cur.nodes ?? []).map((n) =>
-        n.id === id ? { ...n, data: { ...n.data, locked: n.data.locked ? undefined : true } } : n,
-      );
-      return { ...cur, nodes };
-    });
-  }, [applyDocUpdate]);
-
-  const duplicateNodes = useCallback((ids: readonly string[]) => {
-    const cur = docStateRef.current.doc;
-    if (!cur || cur.kind === 'mindmap' || ids.length === 0 || readOnly) return;
-    let createdIds: string[] = [];
-    applyDocUpdate((d) => {
-      const cloned = cloneCanvasSubgraph(
-        d.nodes ?? [],
-        d.edges ?? [],
-        ids,
-        { x: 28, y: 28 },
-        () => makeId('n'),
-        () => makeId('e'),
-      );
-      if (cloned.nodes.length === 0) return d;
-      if ((d.nodes?.length ?? 0) + cloned.nodes.length > MAX_CANVAS_NODES) return d;
-      if ((d.edges?.length ?? 0) + cloned.edges.length > MAX_CANVAS_EDGES) return d;
-      createdIds = cloned.nodes.map((n) => n.id);
-      return {
-        ...d,
-        nodes: [...(d.nodes ?? []), ...cloned.nodes],
-        edges: [...(d.edges ?? []), ...cloned.edges],
-      };
-    });
-    if (createdIds.length) setSelectedNodeIds(createdIds);
-  }, [applyDocUpdate, readOnly]);
+  const {
+    updateMindLabel, addMindChildNode, addMindSiblingNode, toggleMindCollapse,
+    patchNodeData, toggleNodeLock, duplicateNodes,
+  } = useCanvasNodeActions({
+    readOnly, t, applyDocUpdate, docStateRef, setSelectedNodeIds, setEditingId,
+  });
 
   const copySelection = useCallback((ids: readonly string[]) => {
     const cur = docStateRef.current.doc;
@@ -755,461 +518,20 @@ function CanvasFlowInner({
     }
   }, [applyDocUpdate, readOnly, pinProtected]);
 
-  const deleteByIds = useCallback((nodeIds: readonly string[], edgeIds: readonly string[]) => {
-    if (readOnly) return;
-    const cur = docStateRef.current.doc;
-    if (!cur) return;
-    const keepFocus =
-      !document.activeElement ||
-      document.activeElement === document.body ||
-      !!hostRef.current?.contains(document.activeElement);
-    if (cur.kind === 'mindmap') {
-      const targets = nodeIds.filter((nid) => cur.mindTree && nid !== cur.mindTree.id);
-      if (targets.length === 0 || !cur.mindTree) return;
-      let focusId = cur.mindTree.id;
-      applyDocUpdate((d) => {
-        if (d.kind !== 'mindmap' || !d.mindTree) return d;
-        let tree = d.mindTree;
-        for (const target of targets) {
-          const res = deleteMindNode(tree, target);
-          tree = res.tree;
-          focusId = res.focusId;
-        }
-        return { ...d, mindTree: tree };
-      });
-      setSelectedNodeIds([focusId]);
-      if (keepFocus) hostRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    const delN = new Set(nodeIds);
-    const delE = new Set(edgeIds);
-    if (delN.size === 0 && delE.size === 0) return;
-    applyDocUpdate((d) => {
-      const stored = d.nodes ?? [];
-      const byId = new Map(stored.map((n) => [n.id, n]));
-      const remainingNodes = stored
-        .filter((n) => !delN.has(n.id))
-        .map((n) => {
-          if (!n.parentId || !delN.has(n.parentId)) return n;
-          const pos = absOrigin(n, byId);
-          return {
-            ...n,
-            position: { x: Math.round(pos.x * 100) / 100, y: Math.round(pos.y * 100) / 100 },
-            parentId: undefined,
-            extent: undefined,
-          };
-        });
-      const remainingEdges = (d.edges ?? []).filter(
-        (e) => !delE.has(e.id) && !delN.has(e.source) && !delN.has(e.target),
-      );
-      return { ...d, nodes: remainingNodes, edges: remainingEdges };
-    });
-    setSelectedNodeIds([]);
-    setSelectedEdgeIds([]);
-    if (keepFocus) hostRef.current?.focus({ preventScroll: true });
-  }, [applyDocUpdate, readOnly]);
+  const {
+    deleteByIds, patchEdgeData, addSpatialNodeAt, alignSelected, wrapSelectedInGroup,
+  } = useCanvasBoardActions({
+    readOnly, rf, t, applyDocUpdate, docStateRef, hostRef,
+    selectedNodeIds, setSelectedNodeIds, setSelectedEdgeIds,
+  });
 
-  const patchEdgeData = useCallback((id: string, patch: Partial<CanvasStoredEdgeData>) => {
-    applyDocUpdate((cur) => {
-      if (cur.kind === 'mindmap') return cur;
-      const target = (cur.edges ?? []).find((e) => e.id === id);
-      if (!target) return cur;
-      const curData = target.data ?? {};
-      const keys = Object.keys(patch) as (keyof CanvasStoredEdgeData)[];
-      if (keys.every((k) => Object.is(curData[k], patch[k]))) return cur;
-      const edges = (cur.edges ?? []).map((e) =>
-        e.id === id ? { ...e, data: { ...e.data, ...patch } } : e,
-      );
-      return { ...cur, edges };
-    });
-  }, [applyDocUpdate]);
-
-  const addSpatialNodeAt = useCallback((type: SpatialCardOption, flowPos?: { x: number; y: number }) => {
-    const cur = docStateRef.current.doc;
-    if (!cur || cur.kind === 'mindmap' || readOnly) return;
-    if ((cur.nodes?.length ?? 0) >= MAX_CANVAS_NODES) return;
-    const size = defaultCardSize(type);
-    const center = flowPos ?? (() => {
-      const r = hostRef.current?.getBoundingClientRect();
-      if (!r || !r.width || !r.height) return { x: 180, y: 140 };
-      return rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-    })();
-    const nid = makeId('n');
-    const newNode: CanvasStoredNode = {
-      id: nid,
-      type,
-      position: {
-        x: Math.round(center.x - size.width / 2),
-        y: Math.round(center.y - size.height / 2),
-      },
-      width: size.width,
-      height: size.height,
-      data: defaultCardData(type, t),
-    };
-    let added = false;
-    applyDocUpdate((d) => {
-      if ((d.nodes?.length ?? 0) >= MAX_CANVAS_NODES) return d;
-      added = true;
-      return { ...d, nodes: [...(d.nodes ?? []), newNode] };
-    });
-    if (added) {
-      setSelectedNodeIds([nid]);
-      setSelectedEdgeIds([]);
-    }
-  }, [applyDocUpdate, readOnly, rf, t]);
-
-  // Alignment & Group wrapping on multi-select
-  const alignSelected = useCallback((axis: 'x' | 'y') => {
-    if (selectedNodeIds.length < 2 || readOnly) return;
-    const sel = new Set(selectedNodeIds);
-    applyDocUpdate((d) => {
-      const all = d.nodes ?? [];
-      const byId = new Map(all.map((n) => [n.id, n]));
-      const hasSelectedAncestor = (node: CanvasStoredNode): boolean => {
-        let parentId = node.parentId;
-        const seen = new Set<string>([node.id]);
-        while (parentId && !seen.has(parentId)) {
-          if (sel.has(parentId)) return true;
-          seen.add(parentId);
-          parentId = byId.get(parentId)?.parentId;
-        }
-        return false;
-      };
-      const targets = all.filter((n) => sel.has(n.id) && !n.data.locked && !hasSelectedAncestor(n));
-      if (targets.length < 2) return d;
-      const targetIds = new Set(targets.map((n) => n.id));
-      const minAbs = Math.min(
-        ...targets.map((n) => {
-          const orig = absOrigin(n, byId);
-          return axis === 'x' ? orig.x : orig.y;
-        }),
-      );
-      const nodes = all.map((n) => {
-        if (!targetIds.has(n.id)) return n;
-        const parent = n.parentId ? byId.get(n.parentId) : undefined;
-        const parentAbs = parent ? absOrigin(parent, byId) : { x: 0, y: 0 };
-        const rawCoord = Math.round((minAbs - (axis === 'x' ? parentAbs.x : parentAbs.y)) * 100) / 100;
-        const nextCoord = n.extent === 'parent' ? Math.max(0, rawCoord) : rawCoord;
-        return { ...n, position: { ...n.position, [axis]: nextCoord } };
-      });
-      return { ...d, nodes };
-    });
-  }, [selectedNodeIds, readOnly, applyDocUpdate]);
-
-  const wrapSelectedInGroup = useCallback(() => {
-    if (selectedNodeIds.length < 2 || readOnly) return;
-    const sel = new Set(selectedNodeIds);
-    const gid = makeId('g');
-    let wrapped = false;
-    applyDocUpdate((d) => {
-      if ((d.nodes?.length ?? 0) >= MAX_CANVAS_NODES) return d;
-      const targets = (d.nodes ?? []).filter((n) => sel.has(n.id) && n.type !== 'groupBox' && !n.parentId);
-      if (targets.length === 0) return d;
-      wrapped = true;
-      const minX = Math.min(...targets.map((n) => n.position.x)) - 28;
-      const minY = Math.min(...targets.map((n) => n.position.y)) - 44;
-      const maxX = Math.max(...targets.map((n) => n.position.x + (n.width ?? 220))) + 28;
-      const maxY = Math.max(...targets.map((n) => n.position.y + (n.height ?? 130))) + 28;
-      const groupNode: CanvasStoredNode = {
-        id: gid,
-        type: 'groupBox',
-        position: { x: Math.round(minX), y: Math.round(minY) },
-        width: Math.max(240, Math.round(maxX - minX)),
-        height: Math.max(180, Math.round(maxY - minY)),
-        data: { label: t('canvas.tools.groupBox') },
-      };
-      const updated = (d.nodes ?? []).map((n) =>
-        targets.some((tn) => tn.id === n.id)
-          ? {
-              ...n,
-              parentId: gid,
-              extent: 'parent' as const,
-              position: { x: Math.round(n.position.x - minX), y: Math.round(n.position.y - minY) },
-            }
-          : n,
-      );
-      return { ...d, nodes: [groupNode, ...updated] };
-    });
-    if (wrapped) setSelectedNodeIds([gid]);
-  }, [selectedNodeIds, readOnly, applyDocUpdate, t]);
-
-  // React Flow event handlers
-  const resizingDirtyRef = useRef(false);
-
-  const onNodesChange = useCallback((changes: NodeChangeset<CanvasFlowNode>) => {
-    const selChanges = changes.getByType('select');
-    if (selChanges.length > 0) {
-      setSelectedNodeIds((prev) => {
-        const s = new Set(prev);
-        for (const sc of selChanges) {
-          if (sc.selected) s.add(sc.id);
-          else s.delete(sc.id);
-        }
-        return [...s];
-      });
-    }
-
-    const removedIds = changes.getByType('remove').map((c) => c.id);
-    if (removedIds.length > 0) {
-      deleteByIds(removedIds, []);
-      return;
-    }
-
-    const next = changes.applyTo(liveNodesRef.current);
-    liveNodesRef.current = next;
-    setLiveNodes(next);
-
-    const dimChanges = changes.getByType('dimensions');
-    if (dimChanges.some((c) => c.resizing === true)) {
-      resizingDirtyRef.current = true;
-    }
-    const endedResize = dimChanges.some((c) => c.resizing === false);
-    if (endedResize && resizingDirtyRef.current && docStateRef.current.doc?.kind !== 'mindmap') {
-      resizingDirtyRef.current = false;
-      applyDocUpdate((d) => ({ ...d, nodes: flowNodesToStored(next, d.nodes ?? []) }));
-    }
-  }, [deleteByIds, applyDocUpdate]);
-
-  const onEdgesChange = useCallback((changes: EdgeChangeset<CanvasFlowEdge>) => {
-    const selChanges = changes.getByType('select');
-    if (selChanges.length > 0) {
-      setSelectedEdgeIds((prev) => {
-        const s = new Set(prev);
-        for (const sc of selChanges) {
-          if (sc.selected) s.add(sc.id);
-          else s.delete(sc.id);
-        }
-        return [...s];
-      });
-    }
-    const removed = changes.getByType('remove').map((c) => c.id);
-    if (removed.length > 0) {
-      deleteByIds([], removed);
-    }
-  }, [deleteByIds]);
-
-  const onConnect = useCallback((connection: Connection) => {
-    if (readOnly || !connection.source || !connection.target) return;
-    applyDocUpdate((d) => {
-      if (d.kind === 'mindmap' || (d.edges?.length ?? 0) >= MAX_CANVAS_EDGES) return d;
-      const curve = defaultEdgeCurve(d.kind);
-      const newEdge: CanvasStoredEdge = {
-        id: makeId('e'),
-        source: connection.source,
-        target: connection.target,
-        ...(connection.sourceHandle !== undefined ? { sourceHandle: connection.sourceHandle } : {}),
-        ...(connection.targetHandle !== undefined ? { targetHandle: connection.targetHandle } : {}),
-        type: 'smart',
-        data: { curve, arrow: true },
-      };
-      return { ...d, edges: [...(d.edges ?? []), newEdge] };
-    });
-  }, [readOnly, applyDocUpdate]);
-
-  const onConnectEnd: OnConnectEnd = useCallback((event, connectionState) => {
-    setIsConnecting(false);
-    const cur = docStateRef.current.doc;
-    if (readOnly || !cur || cur.kind === 'mindmap') return;
-    if ((cur.nodes?.length ?? 0) >= MAX_CANVAS_NODES || (cur.edges?.length ?? 0) >= MAX_CANVAS_EDGES) return;
-    if (connectionState.isValid || !connectionState.fromNode) return;
-    const fromId = connectionState.fromNode.id;
-    const fromHandle = connectionState.fromHandle?.id;
-    const target = event.target as Element | null;
-    if (!target || !target.closest('.react-flow__pane')) return;
-
-    const pt =
-      'changedTouches' in event && event.changedTouches[0]
-        ? { x: event.changedTouches[0].clientX, y: event.changedTouches[0].clientY }
-        : 'clientX' in event
-          ? { x: event.clientX, y: event.clientY }
-          : null;
-    if (!pt) return;
-
-    const flowPos = rf.screenToFlowPosition(pt);
-    const size = defaultCardSize('richNote');
-    const newId = makeId('n');
-    let added = false;
-    applyDocUpdate((d) => {
-      if (d.kind === 'mindmap' || (d.nodes?.length ?? 0) >= MAX_CANVAS_NODES || (d.edges?.length ?? 0) >= MAX_CANVAS_EDGES) return d;
-      added = true;
-      const newNode: CanvasStoredNode = {
-        id: newId,
-        type: 'richNote',
-        position: { x: Math.round(flowPos.x - size.width / 2), y: Math.round(flowPos.y - size.height / 2) },
-        width: size.width,
-        height: size.height,
-        data: defaultCardData('richNote', t),
-      };
-      const newEdge: CanvasStoredEdge = {
-        id: makeId('e'),
-        source: fromId,
-        target: newId,
-        ...(fromHandle ? { sourceHandle: fromHandle } : {}),
-        targetHandle: oppositeHandle(fromHandle),
-        type: 'smart',
-        data: { curve: defaultEdgeCurve(d.kind), arrow: true },
-      };
-      return { ...d, nodes: [...(d.nodes ?? []), newNode], edges: [...(d.edges ?? []), newEdge] };
-    });
-    if (added) {
-      setSelectedNodeIds([newId]);
-      setEditingId(`node:${newId}:title`);
-    }
-  }, [readOnly, rf, applyDocUpdate, t]);
-
-  const onReconnect: OnReconnect<CanvasFlowEdge> = useCallback((oldEdge, newConn) => {
-    if (readOnly || !newConn.source || !newConn.target) return;
-    applyDocUpdate((d) => {
-      if (d.kind === 'mindmap') return d;
-      const edges = (d.edges ?? []).map((e) =>
-        e.id === oldEdge.id
-          ? {
-              ...e,
-              source: newConn.source,
-              target: newConn.target,
-              ...(newConn.sourceHandle !== undefined ? { sourceHandle: newConn.sourceHandle } : {}),
-              ...(newConn.targetHandle !== undefined ? { targetHandle: newConn.targetHandle } : {}),
-            }
-          : e,
-      );
-      return { ...d, edges };
-    });
-  }, [readOnly, applyDocUpdate]);
-
-  const onNodeDrag = useCallback((_e: unknown, dragged: CanvasFlowNode) => {
-    setIsDragging(true);
-    const curDoc = docStateRef.current.doc;
-    if (!curDoc) return;
-    if (curDoc.kind === 'mindmap') {
-      const dwMind = dragged.measured?.width ?? dragged.width ?? 140;
-      const dhMind = dragged.measured?.height ?? dragged.height ?? 40;
-      const cx = dragged.position.x + dwMind / 2;
-      const cy = dragged.position.y + dhMind / 2;
-      const hit = (mindLayout?.nodes ?? []).find((candidate) => {
-        if (candidate.id === dragged.id) return false;
-        return (
-          cx >= candidate.x - 16 &&
-          cx <= candidate.x + candidate.width + 16 &&
-          cy >= candidate.y - 12 &&
-          cy <= candidate.y + candidate.height + 12
-        );
-      });
-      setDropTargetId(hit?.id ?? null);
-      return;
-    }
-
-    // Magnetic alignment guides in spatial mode using absolute coordinates and measured dimensions.
-    const currentNodes = liveNodesRef.current;
-    const liveAsStored: CanvasStoredNode[] = currentNodes.map((fn) => ({
-      id: fn.id,
-      type: (fn.type as CanvasNodeType) ?? 'richNote',
-      position: fn.position,
-      width: fn.measured?.width ?? fn.width,
-      height: fn.measured?.height ?? fn.height,
-      parentId: fn.parentId,
-      data: fn.data as CanvasStoredNodeData,
-    }));
-    const liveById = new Map(liveAsStored.map((n) => [n.id, n]));
-    const draggedStored = liveById.get(dragged.id) ?? {
-      id: dragged.id,
-      type: 'richNote' as CanvasNodeType,
-      position: dragged.position,
-      parentId: dragged.parentId,
-      data: {},
-    };
-    const dPos = absOrigin({ ...draggedStored, position: dragged.position }, liveById);
-    const dw = dragged.measured?.width ?? dragged.width ?? 220;
-    const dh = dragged.measured?.height ?? dragged.height ?? 130;
-    const dcx = dPos.x + dw / 2;
-    const dcy = dPos.y + dh / 2;
-    let gx: number | undefined;
-    let gy: number | undefined;
-    const isDescendant = (candidateId: string): boolean => {
-      let pid = liveById.get(candidateId)?.parentId;
-      const seen = new Set<string>([candidateId]);
-      while (pid && !seen.has(pid)) {
-        if (pid === dragged.id) return true;
-        seen.add(pid);
-        pid = liveById.get(pid)?.parentId;
-      }
-      return false;
-    };
-    const rect = hostRef.current?.getBoundingClientRect();
-    for (const other of currentNodes) {
-      if (other.id === dragged.id || isDescendant(other.id)) continue;
-      const oStored = liveById.get(other.id);
-      const oPos = oStored ? absOrigin(oStored, liveById) : other.position;
-      const ow = other.measured?.width ?? other.width ?? 220;
-      const oh = other.measured?.height ?? other.height ?? 130;
-      if (rect) {
-        if (Math.abs(oPos.x - dPos.x) < 6) {
-          gx = rf.flowToScreenPosition(oPos).x - rect.left;
-        } else if (Math.abs(oPos.x + ow / 2 - dcx) < 6) {
-          gx = rf.flowToScreenPosition({ x: oPos.x + ow / 2, y: oPos.y }).x - rect.left;
-        }
-        if (Math.abs(oPos.y - dPos.y) < 6) {
-          gy = rf.flowToScreenPosition(oPos).y - rect.top;
-        } else if (Math.abs(oPos.y + oh / 2 - dcy) < 6) {
-          gy = rf.flowToScreenPosition({ x: oPos.x, y: oPos.y + oh / 2 }).y - rect.top;
-        }
-      }
-    }
-    setGuides(gx !== undefined || gy !== undefined ? { x: gx, y: gy } : {});
-  }, [mindLayout, rf]);
-
-  const onNodeDragStop = useCallback((_e: unknown, dragged: CanvasFlowNode) => {
-    setIsDragging(false);
-    setGuides({});
-    const curDoc = docStateRef.current.doc;
-    if (!curDoc || readOnly) {
-      setDropTargetId(null);
-      return;
-    }
-    if (curDoc.kind === 'mindmap') {
-      const targetId = dropTargetId;
-      setDropTargetId(null);
-      if (targetId && targetId !== dragged.id && curDoc.mindTree) {
-        const dwMind = dragged.measured?.width ?? dragged.width ?? 140;
-        const dropSide = dragged.position.x + dwMind / 2 < 0 ? 'left' : 'right';
-        let updated = false;
-        applyDocUpdate((d) => {
-          if (d.kind !== 'mindmap' || !d.mindTree) return d;
-          const nextTree = reparentMindNode(d.mindTree, dragged.id, targetId, dropSide);
-          if (nextTree === d.mindTree) return d;
-          updated = true;
-          const nextCollapsed = (d.collapsedIds ?? []).filter((cid) => cid !== targetId);
-          return {
-            ...d,
-            mindTree: nextTree,
-            ...(nextCollapsed.length ? { collapsedIds: nextCollapsed } : { collapsedIds: undefined }),
-          };
-        });
-        if (!updated) setLiveNodes(computedFlowNodes);
-      } else {
-        // Snap node back cleanly to deterministic tree position
-        setLiveNodes(computedFlowNodes);
-      }
-      return;
-    }
-
-    applyDocUpdate((d) => {
-      const prev = d.nodes ?? [];
-      const next = flowNodesToStored(liveNodesRef.current, prev);
-      const unchanged =
-        next.length === prev.length &&
-        next.every((n, i) => {
-          const p = prev[i];
-          return (
-            !!p &&
-            n.id === p.id &&
-            n.position.x === p.position.x &&
-            n.position.y === p.position.y &&
-            n.parentId === p.parentId
-          );
-        });
-      return unchanged ? d : { ...d, nodes: next };
-    });
-  }, [readOnly, dropTargetId, applyDocUpdate, computedFlowNodes]);
+  const {
+    onNodesChange, onEdgesChange, onConnect, onConnectEnd, onReconnect, onNodeDrag, onNodeDragStop,
+  } = useCanvasFlowHandlers({
+    readOnly, rf, t, applyDocUpdate, deleteByIds, docStateRef, liveNodesRef, setLiveNodes, hostRef,
+    mindLayout, computedFlowNodes, dropTargetId, setSelectedNodeIds, setSelectedEdgeIds, setEditingId,
+    setIsConnecting, setIsDragging, setDropTargetId, setGuides,
+  });
 
   const editTargetKey = (node: CanvasStoredNode | undefined): string | null => {
     if (!node || node.type === 'media') return null;
@@ -1434,10 +756,10 @@ function CanvasFlowInner({
     dropTargetId,
     startEdit: (targetKey: string) => {
       setEditingId(targetKey);
-      // Zoom in on the edited node when zoomed out so a phone user never types
-      // inside a 49x14 px box (SE-31).
+      // Zoomed out on a phone-wide canvas, zoom in on the edited node so nobody types in a tiny
+      // box; a wider canvas edits in place and keeps the view the person set.
       const nodeId = targetKey.startsWith('node:') ? targetKey.split(':')[1] : null;
-      if (nodeId && typeof rf.getZoom === 'function' && rf.getZoom() < 1) {
+      if (nodeId && (hostRef.current?.clientWidth ?? innerWidth) < PHONE_BREAKPOINT && typeof rf.getZoom === 'function' && rf.getZoom() < 1) {
         void rf.fitView?.({ nodes: [{ id: nodeId }], minZoom: 1, maxZoom: 1.25, padding: 0.4, duration: 180 });
       }
     },
@@ -1572,7 +894,7 @@ function CanvasFlowInner({
         onRedo={redo}
         onZoomIn={() => void rf.zoomIn({ duration: 150 })}
         onZoomOut={() => void rf.zoomOut({ duration: 150 })}
-        onFitView={() => void rf.fitView({ padding: '14%', maxZoom: 1.15, duration: 180 })}
+        onFitView={() => void rf.fitView({ ...BOARD_FIT, duration: 180 })}
         onShowKeys={() => onShowKeys?.()}
       />
 
@@ -1591,7 +913,7 @@ function CanvasFlowInner({
           connectionMode={ConnectionMode.Loose}
           proOptions={{ hideAttribution: true }}
           fitView
-          fitViewOptions={{ padding: '14%', maxZoom: 1.15 }}
+          fitViewOptions={BOARD_FIT}
           minZoom={0.15}
           maxZoom={2.5}
           nodesDraggable={!readOnly}

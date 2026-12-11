@@ -30,7 +30,6 @@ export type ExportRow = ComponentType<{
  * Settings > Import & Export > Trackers: the tracker exports, over a range
  * picked here. The range is the one Statistics > Trackers shows, so both
  * places agree on what "the last 30 days" holds.
- * Spec: docs/internal/specs/wellness-statistics.md (section 3)
  */
 export function WellnessExportTab({ notes, isNoteLocked, gateExport, trackerSettings, factors = NO_FACTORS, medications, isPro, onOpenUpgrade, Row }: {
   notes: LocalNote[];
@@ -94,12 +93,14 @@ export function WellnessExportTab({ notes, isNoteLocked, gateExport, trackerSett
   }, [model, t]);
 
   const handleCopyAIPrompt = useCallback(() => {
-    if (promptText === null) { onOpenUpgrade?.(); return; }
+    // Unlocked first: an empty range is no reason to offer the upgrade.
+    if (!unlocked) { onOpenUpgrade?.(); return; }
+    if (promptText === null) return;
     void navigator.clipboard.writeText(promptText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
-  }, [promptText, onOpenUpgrade]);
+  }, [unlocked, promptText, onOpenUpgrade]);
 
   const handleReport = useCallback(async () => {
     if (!unlocked) { onOpenUpgrade?.(); return; }
@@ -107,7 +108,8 @@ export function WellnessExportTab({ notes, isNoteLocked, gateExport, trackerSett
     if (detectPlatform() === 'web') {
       // link-ok: blank print window populated synchronously with generated HTML
       const w = window.open('', '_blank');
-      if (w) { w.document.write(html); w.document.close(); return; }
+      // Printed from here: the CSP blocks an inline script in the report.
+      if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); return; }
       // A blocked window (after a PIN ask the click no longer counts): it saves instead.
     }
     // The webview cannot open a print window; the report saves as HTML the

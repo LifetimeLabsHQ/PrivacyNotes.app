@@ -1,9 +1,7 @@
 /**
- * The messages between the main thread and the plugin worker. Types only, so
- * both sides import it without code. Every request carries an id; the worker
- * answers each with `loaded`, `result` or `error`, and a run may send
- * `progress` first.
- * Spec: docs/internal/plans/plugins.md (section 4)
+ * Messages between the main thread and the plugin worker. Types only, so both
+ * sides import it without code. Every request carries an id; the worker answers
+ * `loaded`, `result` or `error`, and a run may send `progress` first.
  */
 export type WorkerRequest =
   | { op: 'load'; id: number; pluginId: string; files: Record<string, ArrayBuffer>; runtime?: ArrayBuffer }

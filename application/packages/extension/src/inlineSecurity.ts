@@ -1,12 +1,7 @@
 /**
- * Anti-clickjacking and overlay integrity defenses for the inline autofill menu.
- *
- * Hardening beyond standard autofill overlays:
- * - Full ancestor opacity / visibility / CSS filter chain check (piercing Shadow DOM).
- * - 350 ms post-show & post-reposition pointer click guard.
- * - 5-point synchronous `elementsFromPoint` obscuration verification before any fill.
- * - Bounded tamper restoration counters that fail closed silently (no `window.alert` DoS).
- * Spec: docs/internal/specs/inline-autofill-menu.md (section 7)
+ * Anti-clickjacking defenses for the inline autofill menu: an ancestor opacity,
+ * visibility and filter check (piercing Shadow DOM), a click guard after show or
+ * move, a 5-point `elementsFromPoint` check before any fill, bounded tamper counters.
  */
 import type { InlineViewport } from './inlineTypes';
 
@@ -54,7 +49,10 @@ export function checkAncestorVisibility(el: Element, requirePointerEvents = fals
     const opacity = parseFloat(cs.opacity);
     if (Number.isFinite(opacity) && opacity < MIN_VISIBLE_OPACITY) return false;
     if (hasDimmingFilter(cs.filter)) return false;
-    if (requirePointerEvents && cs.pointerEvents === 'none') return false;
+    // Check `pointer-events: none` on the host element itself, not ancestors:
+    // modal libraries (Radix/shadcn/Chakra) set `body { pointer-events: none }`
+    // while our `:host { pointer-events: auto }` explicitly overrides it.
+    if (requirePointerEvents && cur === el && cs.pointerEvents === 'none') return false;
 
     if (cur === doc.documentElement) break;
     if (cur.parentElement) {

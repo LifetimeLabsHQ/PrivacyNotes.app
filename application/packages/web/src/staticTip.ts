@@ -1,11 +1,7 @@
 /**
- * The CSS tooltip of the pages that have no React: the site footer and the
- * static pages (/changelog). It draws the element's `data-tip` with the look
- * and the places of the app's HoverLabel, so a tip reads the same everywhere.
- * Put `tip` and one place class on the element:
- *   tip-start      left of the control, centered (HoverLabel `start`)
- *   tip-above-end  above it, end edges lined up (HoverLabel `above-end`)
- * A `.done` element keeps its tip shown, for a "copied" answer.
+ * The CSS tooltip of pages without React (site footer, /changelog): draws
+ * `data-tip` like the app's HoverLabel. Put `tip` and a place class
+ * (`tip-start` or `tip-above-end`) on the element; `.done` keeps the tip shown.
  * Spec: packages/web/src/HoverLabel.tsx (TIP_SKIN and positionClasses)
  */
 export const STATIC_TIP_CSS = `.tip{position:relative}

@@ -103,7 +103,7 @@ export function ShareMenu({
   /** Copy the note-link to this item, for a link inside the notes; null
    *  when it has no name a note-link can carry. */
   onCopyNoteLink: ((n: LocalNote) => void) | null;
-  /** Synced page-number setting for print and HTML export (#944). */
+  /** Synced page-number setting for print and HTML export. */
   pageNumbers?: PageNumbersSetting;
   /** Cycles placement directly from the share menu without leaving the note. */
   onCyclePageNumbers?: () => void;
@@ -145,7 +145,7 @@ export function ShareMenu({
             }`}
           >
             {/* 18px in a 32px box, the size every button in the editor header
-                wears. Spec: docs/internal/design/ui-patterns.md (section 80) */}
+                wears. */}
             <Export />
           </button>
         </HoverLabel>
@@ -158,8 +158,7 @@ export function ShareMenu({
         label={t('share.ariaLabel')}
         className="w-80 max-w-[calc(100vw-1rem)] !p-0 text-body"
       >
-        {/* Copy section: shortcut and note-link, shared by notes and drawings.
-            Spec: docs/internal/specs/note-shortcuts.md (4) */}
+        {/* Copy section: shortcut and note-link, shared by notes and drawings. */}
         {hasCopySection && (
           <>
             <div className="p-2">
@@ -206,8 +205,7 @@ export function ShareMenu({
         )}
 
         {/* A drawing has no text to print or burn: it leaves as a PNG, SVG,
-            or Excalidraw file (the orphaned 3rd tile stretches full width).
-            Spec: docs/internal/specs/drawing.md (section 7, Export) */}
+            or Excalidraw file (the orphaned 3rd tile stretches full width). */}
         {selected.type === 'drawing' ? (
           <>
             <div className="p-2">

@@ -1,9 +1,7 @@
 /**
- * Install for `privacynotes` from Settings > CLI, through the desktop app's two Tauri
- * commands (`cli_status`, `install_cli` in src-tauri/src/cli_install.rs).
- * Outside the desktop app there is nothing to install from: the hook answers
- * null and the pane shows the help only.
- * Spec: docs/internal/plans/agent-cli.md (section 3.7)
+ * Install for `privacynotes` from Settings > CLI, through the desktop app's two
+ * Tauri commands (`cli_status`, `install_cli` in src-tauri/src/cli_install.rs).
+ * Outside the desktop app the hook answers null and the pane shows help only.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { DESKTOP_APP } from './shortcutMatch';

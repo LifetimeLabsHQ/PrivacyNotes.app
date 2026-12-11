@@ -2,7 +2,6 @@
  * Deterministic two-sided balanced mind-map layout engine and pure tree
  * mutation helpers. Zero React and zero `@xyflow/react` imports.
  *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3.1 / 3.2)
  */
 import { sanitizeCanvasAccent, type CanvasDoc, type CanvasStoredEdge, type CanvasStoredNode, type MindTreeNode } from './doc';
 

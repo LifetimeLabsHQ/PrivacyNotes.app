@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IMPORTERS, sourceLabel } from './registry';
 import { useAuth } from '../auth';
@@ -10,6 +11,7 @@ import { AutomaticCallout, AutomaticPane } from '../autoBackup/AutomaticPane';
 import type { ImportTab, ImportModalProps } from './importModal/types';
 import { pickerAccept } from './importModal/pickerAccept';
 import { useImportFlow } from './importModal/useImportFlow';
+import { useHoldActiveImport } from './importModal/activeImports';
 import { useRestoreFlow, restoreTabBody, settingsResetConfirm } from './importModal/restoreFlow';
 import { ActionRow } from './importModal/cards';
 import { ImportPickPhase } from './importModal/ImportPickPhase';
@@ -26,22 +28,10 @@ const TRANSFER_TABS: readonly ImportTab[] = ['import', 'export', 'wellness'];
 const BACKUP_TABS: readonly ImportTab[] = ['manual', 'automatic', 'restore'];
 
 /**
- * Import / Export modal - tabbed shell.
- *
- * Import tab - three-phase flow:
- *   1. pick   → choose which importer to run
- *   2. parse  → user picks a file; we read, parse, show preview + warnings
- *   3. apply  → user confirms; we write to Dexie, close, parent triggers sync
- *
- * Export tab - the portable whole-set exports (.zip of md, .zip of html,
- * .json), plus the bookmarks-only and vault-only writers when there is
- * something for them to write. The full backups (.pnbackupz, .pnbackup,
- * .zip) are the Manual tab of the Backup page. Callbacks come from
- * the parent so the telemetry wrapper stays in one place.
- *
- * The parent wires an `onImported` callback that refreshes the notes
- * list and kicks off a sync. No server writes happen inside this modal -
- * all encryption / upload goes through the normal sync pass.
+ * Import / Export modal, tabbed shell. Import writes to Dexie, then the parent
+ * syncs (no server writes here). Export: the portable whole-set, bookmarks-only
+ * and vault-only writers; the full backups are the Backup page's Manual tab.
+ * Callbacks come from the parent so the telemetry wrapper stays in one place.
  */
 export function ImportModal({
   onClose,
@@ -49,6 +39,7 @@ export function ImportModal({
   section = 'transfer',
   initialTab,
   initialRestoreFile,
+  initialImport,
   notes,
   isNoteLocked,
   gateExport,
@@ -58,6 +49,8 @@ export function ImportModal({
   onExportAllJson,
   onExportEncrypted,
   onExportVault,
+  onExportVaultCxf,
+  onCxpExport,
   onExportBookmarks,
   onExportContacts,
   onExportCalendar,
@@ -107,6 +100,20 @@ export function ImportModal({
     handlePickImporter, handleFileSelected, runParseFlow, handleConfirm, handleBackToPick,
   } = flow;
   const { handleConfirmSettingsRestore } = restore;
+  // Hooks 24 to 26: a run past the picker holds back a Credential Exchange
+  // import another app hands over, and a file handed in (`initialImport`) runs
+  // once, straight to the preview like a picked file.
+  useHoldActiveImport(phase.kind !== 'pick');
+  const startedInitialImport = useRef<typeof initialImport>(undefined);
+  useEffect(() => {
+    if (!initialImport || startedInitialImport.current === initialImport) return;
+    const importer = IMPORTERS.find((i) => i.id === initialImport.importerId && i.enabled);
+    if (!importer) return;
+    startedInitialImport.current = initialImport;
+    setTab('import');
+    void runParseFlow(importer, initialImport.file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per handed-in file
+  }, [initialImport]);
 
   return (
     <Modal
@@ -153,6 +160,7 @@ export function ImportModal({
               {phase.kind === 'pick' && (
                   <ImportPickPhase
                     onPick={handlePickImporter}
+                    onPickFile={(imp, file) => void runParseFlow(imp, file)}
                     calendarFeeds={calendarFeeds}
                     onOpenHealthSync={onOpenHealthSync ? () => {
                       if (!embedded) onClose();
@@ -252,6 +260,8 @@ export function ImportModal({
               onExportDrawings={onExportDrawings}
               onExportNotesMdZip={onExportNotesMdZip}
               onExportVault={onExportVault}
+              onExportVaultCxf={onExportVaultCxf}
+              onCxpExport={onCxpExport}
             />
           )}
         </div>

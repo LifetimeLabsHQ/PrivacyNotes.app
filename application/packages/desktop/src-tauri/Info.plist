@@ -11,9 +11,7 @@
      NSFaceIDUsageDescription is required by the native biometric unlock on iOS:
      LocalAuthentication crashes the app outright when Face ID is invoked without
      it. Touch ID (macOS and iPhone SE class) needs no string, and macOS ignores
-     this key entirely, but the file is shared by both bundles.
-     Spec: docs/internal/macos-ios-setup.md (camera + mic access),
-     docs/contrib/biometric-unlock.md (native path) -->
+     this key entirely, but the file is shared by both bundles. -->
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
@@ -31,8 +29,7 @@
 	     SUPPORTED_LOCALES in packages/web/src/i18n.ts before every desktop and
 	     iOS build, so a language is added there, never here. Traditional Chinese
 	     is declared as the script tag zh-Hant, matching the fallbackLng map that
-	     serves TW, HK and Macau from the one zh-TW catalog.
-	     Spec: docs/contrib/i18n-spec.md section 10d (wiring checklist) -->
+	     serves TW, HK and Macau from the one zh-TW catalog. -->
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

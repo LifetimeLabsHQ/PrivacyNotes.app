@@ -1,17 +1,13 @@
 /**
- * TipTap nodes and React node view for borderless side-by-side columns (#647).
- *
- * Stored as nested Obsidian callouts (`> [!columns]+` holding `> > [!col|33]+`),
- * parsed through Callout.tsx's markdown-it block rule so load, import, paste,
- * export, Markdown folder and older clients all preserve every word.
- *
- * Spec: docs/contrib/callouts.md (Columns)
+ * Side-by-side columns, stored as nested Obsidian callouts (`> [!columns]+`
+ * holding `> > [!col|33]+`) and parsed by Callout.tsx's markdown-it rule, so
+ * load, import, paste, export, Markdown folder and older clients keep every word.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { GapCursor } from '@tiptap/pm/gapcursor';
+import { caretAtGap } from './editorGapCaret';
 import { TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { useTranslation } from 'react-i18next';
@@ -72,24 +68,7 @@ function escapeAboveColumns(state: EditorState, view: EditorView, requireStart: 
   const nodeBefore = state.doc.resolve(before).nodeBefore;
   if (nodeBefore && nodeBefore.isTextblock) return false;
 
-  const $pos = state.doc.resolve(before);
-  const parent = $pos.parent;
-  const deflt = parent.contentMatchAt($pos.index()).defaultType;
-  const gapCursorOk =
-    !parent.isTextblock &&
-    parent.type.spec.allowGapCursor !== false &&
-    !!deflt &&
-    deflt.isTextblock;
-  if (gapCursorOk) {
-    view.dispatch(state.tr.setSelection(new GapCursor($pos)).scrollIntoView());
-    return true;
-  }
-  const paragraph = state.schema.nodes.paragraph?.createAndFill();
-  if (!paragraph) return false;
-  const tr = state.tr.insert(before, paragraph);
-  tr.setSelection(TextSelection.create(tr.doc, before + 1));
-  view.dispatch(tr.scrollIntoView());
-  return true;
+  return caretAtGap(view, before);
 }
 
 /**
@@ -358,7 +337,7 @@ export const ColumnsBlock = Node.create({
 
   addNodeView() {
     return ReactNodeViewRenderer(ColumnsBlockView as never, {
-      // Same Android WebView safeguard as Callout.tsx (docs/contrib/callouts.md).
+      // Same Android WebView safeguard as Callout.tsx.
       ignoreMutation: ({ mutation }) => mutation.type !== 'selection',
     });
   },

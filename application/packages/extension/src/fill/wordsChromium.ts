@@ -7,7 +7,7 @@
  * binary forms, with or without modification, are permitted under the BSD
  * 3-Clause License of the Chromium project; its text is in
  * LICENSE-chromium.txt beside this file.
- * Changes: entries removed (docs/internal/plans/click-to-fill-words.md, section 3c).
+ * Changes: entries removed.
  */
 export const CHROMIUM_PASSWORD = [
   'parola', 'wagwoord', 'wachtwoord', 'parole', 'achinsinsi', 'parool', 'facalfaire', 'lozinka', 'pasahitza',

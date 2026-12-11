@@ -1,18 +1,7 @@
 /**
- * Client-side favicon fetch queue with IndexedDB persistence.
- *
- * Two layers:
- * 1. Concurrency queue - caps outbound requests at 5 so mass-import
- *    vaults (2000+ logins) don't hammer the Worker.
- * 2. IndexedDB cache - stores favicon blobs locally with a 90-day TTL,
- *    sealed under the local seal key and keyed by an HMAC of the URL.
- *    Eliminates network requests for repeat loads and works offline.
- *    With no local key (locked, signed out) nothing is read or written.
- *
- * Flow: check in-memory map → check IndexedDB → fetch through queue →
- * store in IndexedDB → return blob URL.
- *
- * Spec: docs/internal/backlog.md (#69 - favicon concurrency cap + IDB cache)
+ * Favicon fetch queue: caps outbound requests at 5 so mass imports don't hammer
+ * the Worker, and caches icons in IndexedDB for 90 days, sealed under the local
+ * seal key and keyed by an HMAC of the URL. No local key, nothing read or written.
  */
 
 import { bytesToHex, decryptBytesAad, encryptBytesAad } from '@notes/shared';
@@ -22,7 +11,6 @@ import { localAad } from './localSeal';
 
 // ── Concurrency queue ────────────────────────────────────────────
 
-// Spec: docs/internal/backlog.md (#69 - client concurrency cap of 5)
 const MAX_CONCURRENT = 5;
 
 let active = 0;
@@ -38,11 +26,10 @@ function drain() {
 // ── IndexedDB cache ──────────────────────────────────────────────
 
 // Spec: docs/public/THREAT_MODEL.md (Local storage at rest - the favicon cache)
-// Version 2 drops the version 1 store, whose keys were the lookup URLs (so
-// the domain of every link and login, readable on disk) and whose values
-// were the plain icons. Version 2 keys each icon by an HMAC of its URL under
-// the local seal key and seals the icon under the same key, so a copy of the
-// files shows only how many icons there are, their sizes, types and times.
+// Keys are an HMAC of the URL under the local seal key and icons are sealed
+// under it too, so a copy of the files shows only how many icons there are,
+// their sizes, types and times. Version 2 drops the version 1 store, which
+// held the plain lookup URLs and icons.
 const DB_NAME = 'pn-favicons';
 const STORE_NAME = 'sealed';
 const OLD_STORE_NAME = 'icons';
@@ -212,15 +199,10 @@ const misses = new Set<string>();
 const inFlight = new Set<string>();
 
 /**
- * Wipe the favicon cache, in memory and on disk.
- *
- * The favicon cache is a SEPARATE IndexedDB (`pn-favicons`), outside the
- * Dexie database, so neither `clearLocalDatabase` nor `db.delete()` reaches
- * it. Left alone it kept a per-domain record derived from a user's links and
- * vault logins for 90 days after sign-out or account deletion, which made
- * THREAT_MODEL.md's "sign-out clears the local database" untrue and let the
- * next account on a shared machine inherit the previous one's domains.
- * Callers: clearLocalDatabase and deleteEntireLocalDatabase. Added 2026-08-28.
+ * Wipe the favicon cache, memory and disk. It is a SEPARATE IndexedDB, outside
+ * the Dexie database, so `clearLocalDatabase` and `db.delete()` never reach it;
+ * left alone it keeps the domains of the user's links after sign-out. Callers:
+ * clearLocalDatabase and deleteEntireLocalDatabase.
  */
 export async function clearFaviconCache(): Promise<void> {
   // Session memory first, so a re-render right after cannot resurrect an
@@ -315,14 +297,10 @@ export async function prefetchFavicon(url: string): Promise<string | null> {
 }
 
 /**
- * Synchronous read of a favicon that is already in hand, starting the fetch
- * if it is not. Returns the blob URL when the icon is known to exist, and
- * `undefined` in every other case - not yet fetched, no icon, offline.
- *
- * Callers that paint the icon into a live DOM (the editor's decoration
- * plugin) need exactly this shape: something to render NOW, and a callback
- * for the one moment the answer changes. `onResolved` fires only when an
- * icon actually arrives, so a miss never triggers a repaint.
+ * Synchronous read of a favicon already in hand, starting the fetch if not.
+ * Returns the blob URL when the icon is known to exist, else `undefined`. For
+ * callers painting into a live DOM (the editor's decoration plugin):
+ * `onResolved` fires only when an icon arrives, so a miss never repaints.
  */
 export function ensureFavicon(url: string, onResolved: () => void): string | undefined {
   const existing = blobUrls.get(url);

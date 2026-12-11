@@ -1,30 +1,17 @@
 import { STATIC_TIP_CSS } from './staticTip.ts';
 import { buildPool, linesStartPaused, mountTypewriter, TYPEWRITER_CSS } from './typewriter.ts';
 
-// The typewriter lines as the site footer's closing line (owner, 2026-10-23,
-// variant B of the mockups, moved onto the seam 2026-10-23): a pill with the
-// lock screen's line and a pause button, centered on the footer's top edge,
-// half on the page and half on the footer. The pill is as wide as the
-// longest line of the page's language (`--fl-ch`, from footerLinesHtml), so
-// it holds still while a line types inside it and no line wraps where the
-// page is wide enough. On a narrow page a long line wraps and the pill grows
-// both ways from the seam. A
-// zero-height row, so the footer
-// keeps its own spacing; it must be the footer's first child.
-//
-// One source for both footers. The markup, the CSS and the behavior are
-// here; SiteFooter.tsx (homepage, React) and siteFooterFor() in
-// static-page-chrome.ts (every static page) both render footerLinesHtml() with
-// FOOTER_LINES_CSS and call mountFooterLines(), the static pages through the
-// /footer-lines.js bundle of this module (footer-lines-script.ts). The line itself is the
-// app's typewriter engine (./typewriter). Framework-free on purpose, so the
-// static bundle stays small. Callers pass the words: the homepage from
-// i18next, the static pages from the locale catalogs.
+// The site footer's closing line: a pill with the typewriter line and a pause
+// button, centered on the footer's top edge in a zero-height row; it must be the
+// footer's first child. Its width follows the longest line of the page's
+// language (`--fl-ch`) so it holds still while typing. One source for both
+// footers (SiteFooter.tsx, siteFooterFor() in static-page-chrome.ts), kept
+// framework-free so the static /footer-lines.js bundle stays small.
 
 export type FooterLinesText = {
   /** `loading.lines` */
   lines: string[];
-  /** `loading.loadingOnly`: the footer may say them too (owner, 2026-10-23). */
+  /** `loading.loadingOnly`: the footer may say them too. */
   loadingOnly: string[];
   /** `loading.pause` and `loading.play`, the button's label and tooltip. */
   pause: string;

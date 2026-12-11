@@ -12,30 +12,13 @@ import { textDirection } from './textDirection';
 import { isCompletedFoldCallout } from './calloutKeywords';
 
 /**
- * Heading and list folds (GitHub #727). A top-level heading folds every block
- * after it up to the next heading of the same level or higher; a list item
- * that holds a nested list folds what follows its first line. The control is
- * a faint chevron at the end of the line, shown on hover (always, faintly,
- * on a touch screen). The gutter before the line is not an option: the
- * editor scrolls wide content sideways and clips what sits outside its box,
- * the reason the task grip sits at the end of its row too.
- *
- * A fold is a view, never an edit: node decorations hide the blocks, the
- * document and its Markdown stay whole, so sync, export, print, copy and the
- * Markdown view see everything. The fold callouts (`[!note]-`) are a
- * different thing, stored in the note, and stay as they are.
- *
- * A folded section opens by itself when something needs to show a place in
- * it: the caret, the find bar's current match, an outline or note-link jump
- * (`openFoldsAt`), and a Backspace or Delete that would join a line into
- * hidden text. Enter at the end of a folded heading opens it (a line after
- * the hidden part would belong to the section and be hidden too); at the end
- * of a folded list item it starts the next item after the hidden part.
- *
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 1)
+ * Heading and list folds. A fold is a view, never an edit: node decorations hide
+ * the blocks, so the document, sync, export and the Markdown view stay whole.
  */
 
-/** A place that can fold: a heading, or a list item with a nested list. */
+/** A place that can fold: a heading (hides the blocks after it up to the next
+ *  heading of the same level or higher) or a list item with a nested list
+ *  (hides what follows its first line). */
 export type Foldable = {
   /** The heading or the list item. */
   pos: number;
@@ -162,17 +145,10 @@ const BUTTON_MIN_W = 14;
 const TOUCH_W = 32;
 
 /**
- * The chevrons live in a layer beside the text, never in it: a control in the
- * line took width at its end (the end of a heading was hard to reach) and the
- * editor clips anything drawn before its own left edge, because it scrolls
- * wide content sideways. The layer sits in the editor's padding, which the
- * pane does not clip, and each chevron is placed against its line's box.
- *
- * Every line that can fold has its chevron in place at all times, so nothing
- * is built or removed while the pointer moves. Buttons are keyed by their
- * DOM line element rather than document offset, and `draw()` batches all DOM
- * reads ahead of any writes so typing above headings neither recreates buttons
- * nor forces per-heading layout reflows.
+ * Chevrons live in a layer in the editor's padding, never in a line: a control
+ * in the line took width at its end, and the editor clips what is drawn before
+ * its left edge. Buttons are keyed by their DOM line element and `draw()` batches
+ * DOM reads before writes, so typing above headings does not recreate or reflow.
  */
 class FoldGutter {
   private layer = document.createElement('div');
@@ -253,7 +229,7 @@ class FoldGutter {
 
   // Chromium hit-tests siblings before `.ProseMirror` while dragging a text
   // selection: crossing a `.pn-fold-toggle` button makes the selection jump to
-  // the top of the note (#1120). Making the gutter pass pointer events through
+  // the top of the note. Making the gutter pass pointer events through
   // while a non-gutter press is held keeps the selection anchored to the text,
   // and restoring on `mouseup` (not `pointerup`) keeps it suppressed while the
   // browser finalizes the selection on release.
@@ -306,14 +282,14 @@ class FoldGutter {
 
   /** The line whose band holds the pointer: its height, from the chevron to
    *  the editor's far edge. The innermost (last drawn) wins for nested items. */
-  private markHover() {
+  private markHover(origin?: DOMRect, viewBox?: DOMRect) {
     let hit: HTMLElement | null = null;
     if (this.touch) {
       // No hover on a phone: the line that holds the caret shows its chevron.
       hit = this.view.hasFocus() ? this.caretLine() : null;
     } else if (this.pointer && this.entries.size) {
-      const o = this.layer.getBoundingClientRect();
-      const box = this.view.dom.getBoundingClientRect();
+      const o = origin ?? this.layer.getBoundingClientRect();
+      const box = viewBox ?? this.view.dom.getBoundingClientRect();
       const x = this.pointer.x - o.left;
       const y = this.pointer.y - o.top;
       const left = box.left - o.left;
@@ -346,9 +322,10 @@ class FoldGutter {
     r: DOMRect,
     folded: boolean,
     origin: DOMRect,
-    bounds: { left: number; right: number },
+    bounds: { left: number; right: number } | null,
     viewBox: DOMRect,
     touchFloat: TouchFloat | null,
+    listBoxes: Map<Element, DOMRect>,
   ): Placed {
     const cs = getComputedStyle(line);
     const fontSize = parseFloat(cs.fontSize) || 16;
@@ -360,7 +337,12 @@ class FoldGutter {
     if (line.nodeName.startsWith('H')) {
       edge = rtl ? viewBox.right : viewBox.left;
     } else {
-      const lb = (line.closest('ul, ol') ?? line).getBoundingClientRect();
+      const container = line.closest('ul, ol') ?? line;
+      let lb = listBoxes.get(container);
+      if (!lb) {
+        lb = container.getBoundingClientRect();
+        listBoxes.set(container, lb);
+      }
       edge = rtl ? lb.right : lb.left;
     }
     // A touch screen's gutter is 16px: a chevron there sat on the screen's
@@ -377,10 +359,11 @@ class FoldGutter {
     }
     // A narrow gutter takes the room there is, down to BUTTON_MIN_W, and
     // never leaves the pane's visible box.
-    const room = rtl ? bounds.right - edge : edge - bounds.left;
+    const box = bounds ?? { left: 0, right: window.innerWidth };
+    const room = rtl ? box.right - edge : edge - box.left;
     const w = Math.max(BUTTON_MIN_W, Math.min(BUTTON_W, room - 2));
     let left = rtl ? edge + 2 : edge - w - 2;
-    left = Math.min(Math.max(left, bounds.left), bounds.right - w);
+    left = Math.min(Math.max(left, box.left), box.right - w);
     return {
       folded, rtl, w, h: lh,
       x: left - origin.left,
@@ -421,16 +404,18 @@ class FoldGutter {
         this.entries.get(this.hovered)?.btn.removeAttribute('data-hover');
         this.hovered = null;
       }
-      this.markHover();
+      this.markHover(origin, viewBox);
       return;
     }
     this.dirty = false;
     this.lastLayout = { ox: origin.left, oy: origin.top, vw: viewBox.width, vh: viewBox.height, tailBottom };
     this.lastFoldRev = st.rev;
     this.lastStructRev = st.structRev;
-    const bounds = visibleBox(this.layer);
+    // Notes with no foldables and no stale chevrons need no ancestor/style walks.
+    if (st.foldables.length === 0 && this.entries.size === 0) return;
+    const bounds = !this.touch && st.foldables.length > 0 ? visibleBox(this.layer) : null;
     let touchFloat: TouchFloat | null = null;
-    if (this.touch) {
+    if (this.touch && st.foldables.length > 0) {
       const fl = getComputedStyle(this.view.dom, '::before');
       const padTop = parseFloat(getComputedStyle(this.view.dom).paddingTop) || 0;
       touchFloat = {
@@ -440,6 +425,7 @@ class FoldGutter {
       };
     }
     const foldedSet = st.folded.length ? new Set(st.folded) : null;
+    const listBoxes = new Map<Element, DOMRect>();
     const measured: { line: HTMLElement; pos: number; at: Placed }[] = [];
     for (const f of st.foldables) {
       const line = this.view.nodeDOM(f.line.from);
@@ -447,7 +433,7 @@ class FoldGutter {
       const r = line.getBoundingClientRect();
       // A line inside a folded section has no box.
       if (r.width === 0 && r.height === 0) continue;
-      const at = this.place(line, r, foldedSet ? foldedSet.has(f.pos) : false, origin, bounds, viewBox, touchFloat);
+      const at = this.place(line, r, foldedSet ? foldedSet.has(f.pos) : false, origin, bounds, viewBox, touchFloat, listBoxes);
       measured.push({ line, pos: f.line.from, at });
     }
 
@@ -480,7 +466,7 @@ class FoldGutter {
       this.entries.get(this.hovered)?.btn.removeAttribute('data-hover');
       this.hovered = null;
     }
-    this.markHover();
+    this.markHover(origin, viewBox);
   }
 
   private paint(entry: GutterEntry, at: Placed) {
@@ -670,7 +656,7 @@ export function foldedPositions(state: EditorState): readonly number[] | null {
   return foldsKey.getState(state)?.folded ?? null;
 }
 
-/** For Collapse all / Expand all (#779): how many places can fold, and how
+/** For Collapse all / Expand all: how many places can fold, and how
  *  many are folded now. */
 export function foldCounts(state: EditorState): { foldable: number; folded: number } {
   const st = foldsKey.getState(state);
@@ -686,7 +672,9 @@ export function setAllFolded(tr: Transaction, folded: boolean): Transaction {
 }
 
 /** Opens every fold that hides `pos`, so a jump to it lands on something
- *  drawn. True when one opened. */
+ *  drawn. True when one opened. A section also opens by itself for the caret,
+ *  the find bar's current match and a Backspace or Delete that would join a
+ *  line into hidden text. */
 export function openFoldsAt(view: EditorView, pos: number): boolean {
   const st = foldsKey.getState(view.state);
   if (!st || st.folded.length === 0) return false;

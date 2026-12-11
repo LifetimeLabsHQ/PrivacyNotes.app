@@ -3,7 +3,7 @@ id: 7f23
 title: "Domenica: niente in programma"
 ---
 
-![L'incrocio di Shibuya di notte, sotto gli schermi.](/onboarding/shibuya.webp)
+![L'incrocio di Shibuya di notte, sotto gli schermi.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Niente in programma oggi. Il migliore dei tre giorni.*</span>
 

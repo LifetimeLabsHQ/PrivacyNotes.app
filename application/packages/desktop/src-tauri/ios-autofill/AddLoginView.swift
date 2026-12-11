@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Native AutoFill sheet for creating and saving a new login into the sealed
 /// local outbox + optimistic pending copy, then immediately filling it.
-/// Spec: docs/internal/specs/save-login-parity.md (section 2)
 struct AddLoginView: View {
   let initialName: String
   let initialUrl: String

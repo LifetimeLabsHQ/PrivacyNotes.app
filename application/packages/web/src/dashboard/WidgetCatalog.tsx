@@ -1,9 +1,7 @@
 /**
- * The two windows of Home's edit mode: the redesigned visual widget gallery
- * (search, category rail, mini previews) and the chooser of what a note, tag,
- * folder, tracker, counter or item-list widget shows. A widget that points at
- * something is only made once the person picks, so a cancel adds nothing.
- * Spec: docs/internal/specs/dashboard.md (section 6)
+ * Home's widget gallery and the chooser of what a note, tag, folder, tracker,
+ * counter or item-list widget shows. A widget that points at something is only
+ * made once the person picks, so a cancel adds nothing.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +22,6 @@ import { CustomTrackerGlyph } from '../trackers/CustomTrackerGlyph';
 import { activeCustomTrackers } from '../trackerTypes';
 import { WIDGETS, WIDGET_KINDS, formatItemTypes, parseItemTypes, type WidgetGroup, type WidgetKind, type WidgetTarget } from './dashboardLayout';
 import { itemTypeViewRows } from '../viewRows';
-import type { View } from '../views';
 import { useDashboardEnv } from './env';
 import { GROUP_KEY, WidgetGlyph, widgetNameKey } from './widgetGlyphs';
 import { WidgetPreview } from './WidgetPreview';

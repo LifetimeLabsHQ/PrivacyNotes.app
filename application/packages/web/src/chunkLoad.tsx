@@ -1,23 +1,20 @@
-import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
 /**
  * Code split into chunks that load on first use, and what happens when one
  * fails to load. Vite raises `vite:preloadError` for a failed chunk, almost
  * always because the tab outlived a deploy and asks for a chunk hash the CDN
  * no longer has; one reload per tab session fetches the new entry bundle.
- * The native apps load chunks from the bundle, so this is the web tab's.
  */
 
 const RELOADED_KEY = 'pn:reloaded-for-preload-error';
 let prefetches = 0;
 
 /**
- * The `vite:preloadError` handler. It reloads once per tab session (the flag
- * clears on tab close, and a second failure after the reload falls through
- * to the caller, because then a reload will not help). Never offline: the
- * reload would land on the browser's error page, so the failure goes to the
- * caller and `pn:chunk-offline` lets the app say why. Never for a prefetch:
- * nobody asked for that chunk yet, and its caller ignores the failure.
+ * The `vite:preloadError` handler. Reloads once per tab session; a second
+ * failure falls through to the caller, since a reload will not help. Never
+ * offline (the reload would land on the browser's error page; `pn:chunk-offline`
+ * lets the app say why) and never for a prefetch (nobody asked for it yet).
  */
 export function onPreloadError(event: Event): void {
   if (prefetches > 0) return;
@@ -54,17 +51,17 @@ export function isChunkLoadError(err: unknown): boolean {
  * above: a bug in a component must not read as a missing chunk.
  */
 class ChunkBoundary extends Component<{ onError: () => void; children: ReactNode }, { error: unknown }> {
-  state: { error: unknown } = { error: null };
+  override state: { error: unknown } = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
     return { error };
   }
 
-  componentDidCatch(error: unknown) {
+  override componentDidCatch(error: unknown) {
     if (isChunkLoadError(error)) this.props.onError();
   }
 
-  render() {
+  override render() {
     const { error } = this.state;
     if (error === null) return this.props.children;
     if (!isChunkLoadError(error)) throw error;
@@ -86,18 +83,10 @@ function retryingLazy<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 /**
- * Code-split a modal component while keeping its call sites identical.
- * The returned component lazy-loads the chunk on first render; the null
- * Suspense fallback means the modal simply appears a frame later (instant
- * on warm cache, ~one round-trip cold). This keeps the heavy, rarely-open
- * modals (stats, settings, security, about, feedback, import, history) and the
- * Settings window with its sheets out of the boot-path bundle. Never wrap a
- * component that renders an editor this way: see the Markdown imports in
- * NotesView.tsx for the crash a Suspense boundary above TipTap causes.
- *
- * A chunk that fails to load closes the modal (its `onClose`) instead of
- * replacing the app with the crash screen, and the next open loads it again.
- * A lazy part inside a modal is a `lazyPart`, so it loads again too.
+ * Code-split a modal; the null Suspense fallback shows it a frame later. Never
+ * wrap a component that renders an editor this way: see the Markdown imports in
+ * NotesView.tsx for the crash a Suspense boundary above TipTap causes. A failed
+ * chunk closes the modal (`onClose`); the next open loads it again.
  */
 export function lazyModal<P extends object>(
   load: () => Promise<ComponentType<P>>,
@@ -139,4 +128,64 @@ export function lazyPart<P extends object>(
       </ChunkBoundary>
     );
   };
+}
+
+/**
+ * Code-split a boot route without React 19's 300ms Suspense fallback throttle.
+ * When a Suspense fallback commits and a lazy chunk resolves within 300ms,
+ * React delays revealing the tree until the throttle expires; rendering the
+ * fallback directly while pending paints on the first frame the module lands.
+ */
+export function createBootRoute<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+) {
+  let Loaded: ComponentType<P> | null = null;
+  let loadError: unknown = null;
+  let pending: Promise<void> | null = null;
+  let version = 0;
+  const listeners = new Set<() => void>();
+
+  const notify = () => {
+    version++;
+    for (const fn of listeners) fn();
+  };
+
+  const subscribe = (onChange: () => void) => {
+    listeners.add(onChange);
+    return () => { listeners.delete(onChange); };
+  };
+  const getSnapshot = () => version;
+
+  const preload = (): Promise<void> => {
+    if (Loaded) return Promise.resolve();
+    if (!pending) {
+      loadError = null;
+      pending = load().then(
+        (Comp) => {
+          Loaded = Comp;
+          pending = null;
+          notify();
+        },
+        (err: unknown) => {
+          loadError = err;
+          pending = null;
+          notify();
+        },
+      );
+    }
+    return pending;
+  };
+
+  function BootRouteView({ fallback, ...rest }: P & { fallback: ReactNode }) {
+    useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+    useEffect(() => {
+      if (!Loaded && loadError === null) void preload();
+    }, []);
+    if (loadError !== null) throw loadError;
+    if (!Loaded) return <>{fallback}</>;
+    const Comp = Loaded;
+    return <Comp {...(rest as unknown as P)} />;
+  }
+
+  return { preload, View: BootRouteView };
 }

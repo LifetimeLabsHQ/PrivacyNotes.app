@@ -22,7 +22,6 @@
  * grid scrolls, and a hover label above a cell would be clipped by it. A
  * query in the search field swaps the groups for one list of hits; with no
  * query, the icons the folders and tags already wear lead as one row.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 6)
  */
 import { useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -583,7 +582,6 @@ export function LookPicker({
   // A folder or tag icon can show on its notes: on the Icon, Logo, Emoji and
   // Custom tabs, pinned above the footer so the scrolling grid never hides it.
   // Off and greyed while there is no icon to show.
-  // Spec: docs/internal/specs/folder-tag-icons.md (section 4.11)
   const onNotesSwitch = !iconOnly && target.kind !== 'calendar' && tab !== 'color' && (
     <Switch
       className="shrink-0 border-t border-divider px-4 py-2.5"

@@ -10,13 +10,10 @@ import type { SegmentButtons } from './segmentButtons';
 import { CustomFontField } from './CustomFontField';
 
 /**
- * Settings > Editor > Display: text size and line spacing, the note font,
- * nested numbers, editor width, the editor mode, invisible characters, line
- * numbers and page numbers.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * Settings > Editor > Display: text, font, numbering, width, editor mode,
+ * invisible characters, line numbers and page numbers.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange, lineNumbers, layout, themeApi, settings, examples, segments }: {
   t: SheetT;
@@ -52,8 +49,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
 
           The example starts closed. The pane already runs a long column of
           rows, and a sample that is always open makes this group twice the
-          height of anything else for a reader who never asked to see it.
-          Spec: docs/internal/design-decisions.md (editor paragraph rhythm) */}
+          height of anything else for a reader who never asked to see it. */}
       <div>
         <div data-setting="appearance.textSize" className={row}>
           <div className="min-w-0">
@@ -197,8 +193,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
 
       {/* Editor - formatted / markdown. This is the default every note
           opens in; the per-note "Show markdown" link in the editor footer
-          overrides it for one note only.
-          Spec: docs/internal/specs/editor-mode-toggle.md */}
+          overrides it for one note only. */}
       <div data-setting="appearance.editor" className={row}>
         <div className="min-w-0">
           <RowTitle icon={PencilLine}>{t('notes:settings.editorLabel')}</RowTitle>
@@ -225,7 +220,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
           it and a permanent button over the note text the wrong one. The
           editor keeps the quick toggle beside the word count for the
           person who wants it on for one note.
-          Spec: docs/internal/design-decisions.md (the editor corner holds only controls that can hide themselves) */}
+          The editor corner holds only controls that can hide themselves. */}
       <Switch
         setting="appearance.invisibles"
         icon={<Paragraph className="text-accent" />}

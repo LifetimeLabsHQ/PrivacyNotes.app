@@ -1,22 +1,16 @@
 import { HIGHLIGHT_COLORS, TEXT_COLORS } from '../editorColors';
 
 /**
- * A color out of another app's export, moved onto the editor's own palette.
- *
- * The note keeps only a palette value, never the stranger's string, so an
- * imported color reads in both themes, shows as the active swatch in the
- * toolbar, and passes `sanitizeColor` in the HTML export and the burn viewer.
- * The same rule the paste path follows (`keepPaletteStyles`).
- *
- * Spec: docs/internal/issues/0553.md (Spec)
+ * A color out of another app's export, moved onto the editor's palette. The note keeps only a palette
+ * value, never the stranger's string, so it reads in both themes, shows as the active swatch and passes
+ * `sanitizeColor`, as on the paste path (`keepPaletteStyles`).
  */
 
 /**
- * Hue bands in degrees, start inclusive, end exclusive; red wraps through 0.
- * Every palette value falls in its own band (tests/paletteColor.test.ts), so
- * the table and editorColors.ts cannot drift apart. The edges sit between the
- * palette hues, not on them: Open Color's yellow is at 35, lime at 85, indigo at
- * 228, purple at 255 and grape at 288.
+ * Hue bands in degrees, start inclusive, end exclusive; red wraps through 0. Every palette value
+ * falls in its own band, so the table and editorColors.ts cannot drift
+ * apart. Edges sit between the palette hues (Open Color's yellow is at 35, lime 85, indigo 228,
+ * purple 255, grape 288).
  */
 const HUE_BANDS: readonly [name: string, from: number, to: number][] = [
   ['Red', 345, 12],

@@ -1,25 +1,7 @@
 /**
- * The pending-sign-in gate in front of the native OAuth callback.
- *
- * A privacynotes:// URL is trusted only when this install started an OAuth
- * sign-in a short time ago and has not yet consumed a callback for it. The
- * marker is written before the system browser (or the iOS sign-in sheet)
- * opens and consumed by the first callback delivered afterwards, so a URL
- * nobody asked for, a replay of one already processed, or a second delivery
- * of the same one is refused before anything in it is parsed.
- *
- * Two homes for one value. The module variable serves the warm and resume
- * paths even when storage throws. localStorage serves the cold-start path:
- * Android can kill the app process while the browser is open, and the
- * callback then arrives at a fresh process with an empty module scope.
- * Plain localStorage, never trustAwareStorage: the marker predates any trust
- * decision and must survive a restart.
- *
- * Fails closed. An unreadable store or a corrupt value reads as missing.
- * Refusing a callback costs the user one retry; accepting a foreign one
- * hands the device to another account.
- *
- * Spec: docs/internal/plans/deep-link-callback-hardening.md (section 2.1)
+ * Gate in front of the native OAuth callback: a privacynotes:// URL is trusted
+ * only once, soon after this install began a sign-in. Fails closed: a refusal
+ * costs one retry, a foreign one accepted hands the device to another account.
  */
 
 export type OAuthPendingVerdict = 'ok' | 'missing' | 'stale';
@@ -34,9 +16,12 @@ const PENDING_KEY = 'privacynotes.oauth.pending';
 
 // Long enough for an account picker plus a second factor; a flow that takes
 // longer is refused as stale and lands on the retry screen, never in a hang.
-// Spec: docs/internal/plans/deep-link-callback-hardening.md (section 2.1)
 export const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 
+// Two homes for the marker. This variable serves the warm and resume paths even
+// when storage throws. Plain localStorage (never trustAwareStorage: the marker
+// predates any trust decision and must survive a restart) serves the cold
+// start, as Android can kill the process while the browser is open.
 let inMemory: number | null = null;
 
 function defaultStore(): PendingStore | null {
@@ -110,7 +95,7 @@ export function hasOAuthPending(store: PendingStore | null = defaultStore(), now
  * Drop the marker without a verdict: a sign-in went live another way (the
  * phrase, a QR, a stored session), so a provider return that arrives later
  * belongs to a flow the person left, and is refused in silence as one this
- * install never asked for (beta.privacynotes.app #213 item 5).
+ * install never asked for.
  */
 export function dropOAuthPending(store: PendingStore | null = defaultStore()): void {
   inMemory = null;

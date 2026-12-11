@@ -30,7 +30,9 @@
     "healthDetail": "裝置端同步",
     "healthDescIos": "直接在這支手機上從 Apple 健康匯入過去的步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因與體能訓練紀錄。",
     "healthDescAndroid": "直接在這支手機上從 Health Connect 匯入過去的步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因與體能訓練紀錄。",
-    "healthOpenAction": "設定健康資料匯入"
+    "healthOpenAction": "設定健康資料匯入",
+    "transferFromApp": "從其他應用程式轉移",
+    "importCxfFile": "匯入 .json 檔案"
   },
   "folderImport": {
     "tagLabel": "同時依資料夾加上標籤",
@@ -132,6 +134,8 @@
     "browserBookmarks": "瀏覽器「Export bookmarks」產生的書籤檔（.html），或 Safari 寫出的 .zip。Chrome、Firefox、Safari、Edge、Opera、Brave 和 Vivaldi 裝的都是同一種檔案，資料夾和日期都會一起帶過來。",
     "vcard": "通訊錄匯出的 .vcf 檔：iPhone 和 Mac 透過 iCloud 或聯絡人，Android，Google 聯絡人。每張名片都會匯入，照片也一起，同一個檔案匯入第二次會略過你已經有的人。",
     "bitwarden": "Bitwarden 未加密的密碼庫匯出檔（Tools > Export vault > .json，或 .zip (with attachments)）。登入資訊、卡片、身分、SSH 金鑰、安全筆記、TOTP 驗證碼、密碼金鑰與附件都會一起帶進來。",
+    "cxf": "Credential Exchange 檔案（.json）是 FIDO Alliance 用來在密碼管理器之間搬移保險庫的標準。登入資訊、密碼金鑰、2FA 金鑰、卡片、身分、SSH 金鑰和 Wi-Fi 網路都會一起帶進來，集合會變成資料夾。這個檔案未加密，所以匯入完成後請將它刪除。",
+    "cxfAndroid": "直接從這支手機上的其他密碼管理器搬移登入資訊、密碼金鑰、2FA 金鑰、卡片、身分、SSH 金鑰和 Wi-Fi 網路，或匯入 FIDO Alliance 標準的 Credential Exchange 檔案（.json）。在你檢查預覽之前，什麼都不會儲存。",
     "browserPasswords": "來自 Chrome、Edge、Brave、Opera、Vivaldi、Firefox 或 Safari 的密碼檔（.csv），或 Safari 寫出的 .zip。每一列都會變成一組登入資料。用完請把檔案刪除 - 裡面是你的明文密碼。",
     "gpx": "從 Garmin、Komoot、AllTrails、OsmAnd 或 Apple Watch 應用程式匯入健行、跑步、騎乘或航點檔案（.gpx，或多個壓縮成 .zip）。每條軌跡都會變成一則筆記，附上互動式路線地圖、距離、海拔高度與日期。",
     "strava": "在 Strava 的 Settings > My Account > Download or Delete Your Account 申請你的封存檔，把 .zip 拖到這裡，或直接拖入單一 .gpx 活動檔。會保留標題、日期、運動標籤、說明與 GPX 路線。",
@@ -150,7 +154,8 @@
     "gpx": "GPX 軌跡",
     "kmlGeoJson": "KML 與 GeoJSON",
     "spreadsheets": "試算表",
-    "documents": "文件檔案"
+    "documents": "文件檔案",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "還原你先前匯出的 PrivacyNotes 備份。",
@@ -310,7 +315,12 @@
     "textBackupTitle": "所有文字（.json）",
     "textBackupDesc": "所有文字內容與中繼資料，純 JSON 格式，可供閱讀或給指令碼使用。不含圖片、音訊和檔案。未加密，請存放在安全的地方。",
     "vaultExportTitle": "保險庫項目（.json）",
-    "vaultExportDesc": "登入資訊、卡片、身分、SSH 金鑰、Wi-Fi 網路和人設，Bitwarden 格式，多數密碼管理器都能匯入。不含附加的檔案。未加密，請存放在安全的地方。",
+    "vaultExportDesc": "登入資訊、卡片、身分、SSH 金鑰、Wi-Fi 網路和人設，連同它們的密碼金鑰。Bitwarden 格式是多數密碼管理器都能匯入的格式。Credential Exchange 是 FIDO Alliance 的標準。不含附加的檔案。未加密，請存放在安全的地方。",
+    "vaultExportBitwarden": "Bitwarden（.json）",
+    "vaultExportCxf": "Credential Exchange（.json）",
+    "vaultTransferApp": "轉移到其他應用程式",
+    "vaultAndroidTransferHint": "若要把登入資訊和密碼金鑰搬到這支手機上的其他應用程式，請在這裡開啟「手機自動填入」，然後在那個應用程式中開始匯入並選擇 PrivacyNotes。傳送任何內容之前，你需要用生物辨識或應用程式的 PIN 碼或通行碼解鎖。",
+    "cxfDemotedSshKeys_other": "{{count}} 把 SSH 金鑰在檔案中是以隱藏欄位裡的文字形式存在，而不是金鑰。這個格式只能攜帶沒有密碼短語的私密金鑰，格式須為 PKCS#8 或 OpenSSH Ed25519 金鑰。",
     "placesExportTitle": "地點與軌跡（.geojson）",
     "placesExportDesc": "將每個標記地點的筆記與 GPS 路線匯出為標準 GeoJSON 格式，可直接用於 QGIS、uMap 或任何地圖檢視器。受 PIN 碼保護的項目與垃圾桶內容不會包含在內。",
     "bookmarksOnlyHeading": "僅書籤",
@@ -365,10 +375,8 @@
     "summaryFailed": "{{count}} 個失敗",
     "typesHint": "圖片、文書、音訊、影片、zip。單檔上限 {{limit}} MB。",
     "typesHintSize": "圖片、文書、音訊、影片、zip。每個檔案上限 {{limit}}。",
-    "proPitch": "Pro 將上限提高到單檔 50 MB。",
     "proPitchSize": "Pro 會把上限提高到每個檔案 {{limit}}。",
     "proPitchCta": "升級",
-    "storagePitch": "儲存空間方案可提高到單檔 100 MB。",
     "storagePitchCta": "加購儲存空間",
     "pausedTitle": "上傳已暫停",
     "minimize": "最小化上傳",
@@ -492,5 +500,12 @@
     "notToday": "今天先不要",
     "afterExport": "想要不必費心就自動完成嗎？",
     "afterExportAction": "自動備份"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "在這個 iOS 版本上，密碼金鑰會在不含 PRF 祕密的情況下轉移。少數用它來解鎖加密資料的網站，可能會要求你重新設定密碼金鑰。iOS 26.4 或更新版本會一併帶過去。",
+    "signInToFinish": "另一個應用程式傳送了密碼和密碼金鑰給你。請登入以匯入它們。",
+    "noExporterAndroid": "這支手機上還沒有應用程式提供登入資訊轉移。請從那個應用程式匯出 Credential Exchange 檔案（.json），改為匯入該檔案。",
+    "failed": "轉移沒有完成。請再試一次，或改用 Credential Exchange 檔案搬移項目。",
+    "tooLarge": "這超出了應用程式之間轉移所能承載的量。請改用 Credential Exchange 檔案（.json）搬移項目。"
   }
 }

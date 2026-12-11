@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes AutoFill</string>
     <string name="pn_af_config_body">Verwalte Handy-Autofill, Biometrie und Tastaturvorschläge unter PrivacyNotes &gt; Einstellungen &gt; Handy-Autofill.</string>
     <string name="pn_af_biometric_prompt_reason">Entsperre PrivacyNotes, um deine Zugangsdaten auszufüllen</string>
+    <string name="pn_af_cxp_export_account_sub">Gespeicherte Logins und Passkeys</string>
+    <string name="pn_af_cxp_export_title">Nach {{app}} exportieren?</string>
+    <string name="pn_af_cxp_export_body">Entsperre PrivacyNotes, um deine gespeicherten Logins und Passkeys an {{app}} ({{packageName}}) zu senden.</string>
+    <string name="pn_af_cxp_export_action">Entsperren und exportieren</string>
     <string name="pn_af_wrong_passcode_remaining_one">Falscher Passcode - noch {{count}} Versuch</string>
     <string name="pn_af_wrong_pin_remaining_one">Falsche PIN - noch {{count}} Versuch</string>
     <string name="pn_af_title">PrivacyNotes</string>

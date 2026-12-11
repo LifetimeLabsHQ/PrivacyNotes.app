@@ -1,10 +1,7 @@
 /**
- * The web clipper inside the app: Save as note on a bookmark, and the Clip
- * page window of the + menu. It holds the running clips (one per bookmark),
- * finds the note each bookmark was clipped into, and writes the note (or,
- * when the page cannot be clipped, the bookmark) through the ordinary note
- * path.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 5)
+ * The web clipper inside the app: Save as note on a bookmark, and the Clip page window of
+ * the + menu. It holds the running clips (one per bookmark), finds the note each bookmark was
+ * clipped into, and writes the note (or the bookmark, when the page cannot be clipped).
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@notes/shared';
@@ -131,7 +128,7 @@ export function useClipper({
   }, [jobs, token, writeNote, flashToast]);
 
   /** The window saved a clip: only the note, which names its page in
-   *  `clipSource`; a second bookmark item doubled every clip (issue 703). */
+   *  `clipSource`; a second bookmark item would double every clip. */
   const saveFromWindow = useCallback(async (url: string, saved: SavedClip): Promise<void> => {
     const note = await writeNote(url, saved);
     revealNote(note);

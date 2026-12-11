@@ -197,7 +197,6 @@
     "feedback": "Zpětná vazba",
     "import": "Import",
     "downloads": "Ke stažení",
-    "rate": "Ohodnotit",
     "markdown": "Markdown",
     "markdownTip": "Nešifrované",
     "bookmarks": "Záložky",
@@ -335,6 +334,8 @@
     "aboveList": "Nad seznamem",
     "chipIcon": "Ikona",
     "chipLongPreview": "Dlouhý náhled",
+    "chipCover": "Titulní obrázek",
+    "chipLargeCover": "Velký titulní obrázek",
     "chipSize": "Velikost souboru",
     "chipTags": "Složka a značky",
     "chipStatus": "Ikony stavu",
@@ -1303,7 +1304,8 @@
     "chipJson": "JSON na výstupu",
     "chipMcp": "MCP pro AI aplikace",
     "factAddTitle": "Jen přidávání",
-    "factAddSub": "Příkaz nemůže tvoje poznámky otevřít, změnit ani smazat",
+    "factCloudAddTitle": "Cloudová schránka umí jen přidávat",
+    "factAddSub": "Ke čtení nebo úpravám je potřeba níže zapnout lokální přístup",
     "factEncTitle": "Šifrované na tvém počítači",
     "factEncSub": "Jako každá poznámka v tvém trezoru",
     "tagline": "Z terminálu na každé zařízení",
@@ -1313,7 +1315,12 @@
     "stepSave": "Ulož svou první poznámku",
     "mcpTitle": "Používej ho z AI aplikace",
     "mcpGuide": "Návod k nastavení MCP",
-    "mcpHint": "Přidej tohle do MCP serverů AI aplikace. Pak může ukládat poznámky z jakéhokoli chatu, přes stejné připojení.",
+    "mcpHint": "Přidej tohle do MCP serverů AI aplikace, aby mohla ukládat poznámky, nebo je číst a spravovat, když je zapnutý lokální přístup.",
+    "aiSetupTitle": "Nevíš, kde začít? Nech to nastavit svou AI.",
+    "aiSetupSub": "Zkopíruj tento prompt a vlož ho do své AI aplikace nebo kódovacího agenta. Přečte si naši dokumentaci a provede tě každým krokem - nebo všechno nastaví za tebe.",
+    "aiSetupCopy": "Kopírovat prompt k nastavení",
+    "aiSetupPreview": "Náhled promptu",
+    "aiSetupPrivacy": "Bez ID účtu, názvů složek a osobních cest",
     "statusConnected_one": "{{count}} připojený počítač",
     "statusConnected_few": "{{count}} připojené počítače",
     "statusConnected_other": "{{count}} připojených počítačů",
@@ -1573,6 +1580,10 @@
       },
       "storage": {
         "help": "Kruh tvého šifrovaného úložiště, s přepočítáním"
+      },
+      "vaultScore": {
+        "name": "Skóre trezoru",
+        "help": "Jak silná jsou tvoje uložená hesla, ze 100 bodů"
       }
     },
     "empty": {
@@ -1594,6 +1605,12 @@
       "birthdays": "Žádné narozeniny v příštích 30 dnech",
       "tracker": "Zatím nic zaznamenaného",
       "milestone": "Všechny milníky dosaženy"
+    },
+    "vaultScore": {
+      "empty": "Zatím žádná uložená hesla",
+      "leaked": "Uniklá",
+      "reused": "Opakovaná",
+      "aria": "Skóre trezoru {{score}} ze 100. Otevřít Trezor"
     },
     "headerTasks_one": "{{formatted}} nesplněný úkol",
     "headerTasks_few": "{{formatted}} nesplněné úkoly",

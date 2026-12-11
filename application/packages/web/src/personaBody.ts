@@ -2,7 +2,6 @@
  * The persona's stored body: the JSON a persona-type Vault note keeps, its
  * parser, its serializer, and the helpers that format it. A persona is a
  * made-up person to sign up with; every value here is made up.
- * Spec: docs/contrib/personas.md (section 4.2)
  */
 import { storedVaultKeys } from './vaultBody';
 import { addressLines, familyNameFirst } from './persona/addressFormat';
@@ -44,8 +43,8 @@ export interface PersonaData {
   favoriteColor: string;
   hobby: string;
   bio: string;
-  // Picture: drawn from these two on the device
-  avatar: { style: AvatarStyle; n: number };
+  // Picture: drawn from these on the device (`icon` pins `icons` style across theme additions)
+  avatar: { style: AvatarStyle; n: number; icon?: string };
   notes: string;
 }
 
@@ -74,10 +73,11 @@ export function emptyPersonaData(): PersonaData {
  *  is not a whole number from 0 to AVATAR_N_MAX. */
 function readAvatar(raw: unknown): PersonaData['avatar'] {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_AVATAR };
-  const { style, n } = raw as { style?: unknown; n?: unknown };
+  const { style, n, icon } = raw as { style?: unknown; n?: unknown; icon?: unknown };
   if (typeof style !== 'string' || !(AVATAR_STYLES as readonly string[]).includes(style)) return { ...DEFAULT_AVATAR };
   if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > AVATAR_N_MAX) return { ...DEFAULT_AVATAR };
-  return { style: style as AvatarStyle, n };
+  const pinnedIcon = style === 'icons' && typeof icon === 'string' && /^[a-z0-9]{12}$/.test(icon) ? icon : undefined;
+  return pinnedIcon ? { style: style as AvatarStyle, n, icon: pinnedIcon } : { style: style as AvatarStyle, n };
 }
 
 export function parsePersonaBody(body: string): PersonaData {
@@ -99,11 +99,10 @@ export function parsePersonaBody(body: string): PersonaData {
 }
 
 /**
- * `previous` is the stored body. Only the fields in `data` change: every
- * other stored key and value is kept as it is, a newer version's among them.
- * A value this build reads as a fallback (an avatar style it does not know,
- * a field of another type) is never written back over the stored one.
- * Callers pass the fields they change, never a whole parsed body.
+ * `previous` is the stored body. Only the fields in `data` change; every
+ * other stored key stays, a newer version's among them. A value this build
+ * reads as a fallback (an unknown avatar style) is never written back over
+ * the stored one. Callers pass only the fields they change.
  */
 export function serializePersonaBody(data: Partial<PersonaData>, previous = ''): string {
   return JSON.stringify({

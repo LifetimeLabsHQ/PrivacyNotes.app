@@ -23,8 +23,9 @@ import { cardExpiryDayFromParts, type VaultDayAlert } from './vaultExpiry';
 const CARD_FIELD_TYPES = ['text', 'date', 'hidden'] as const;
 const NO_CARD_FIELDS: LoginField[] = [];
 
-export { parseCardBody, serializeCardBody, detectCardNetwork, type CardData } from './cardBody';
-import { cardExpiryYear, deriveCardTitle, detectCardNetwork, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork, parseCardBody, serializeCardBody, type CardData } from './cardBody';
+export { parseCardBody, serializeCardBody, detectCardNetwork, formatCardNumber, type CardData } from './cardBody';
+import { CardNetworkLabel } from './CardNetworkLabel';
+import { cardExpiryYear, cvvDigitsForNetwork, deriveCardTitle, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork, parseCardBody, serializeCardBody, type CardData } from './cardBody';
 
 /* ────────────────────────────────────────────────────────────────
  * CardForm - the editor replacement for card-type notes.
@@ -249,13 +250,10 @@ export function CardForm({
           </div>
           {data.cardNumber && (() => {
             const digits = data.cardNumber.replace(/\D/g, '');
-            const network = detectCardNetwork(data.cardNumber);
             const tooShort = digits.length > 0 && digits.length < 13;
             return (
               <>
-                <div className="mt-1 text-small text-pn-muted">
-                  {network || t('cardForm.unknownNetwork')}
-                </div>
+                <CardNetworkLabel number={data.cardNumber} unknown={t('cardForm.unknownNetwork')} className="mt-1 text-small text-pn-muted" />
                 {tooShort && (
                   <div className="mt-0.5 text-meta text-warning">
                     {t('cardForm.numberTooShort', { count: digits.length, expected: expectedDigitsForNetwork(digits) })}
@@ -300,7 +298,7 @@ export function CardForm({
               <input
                 type={showCvv ? 'text' : 'password'}
                 value={data.cvv}
-                onChange={(e) => updateBody({ cvv: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                onChange={(e) => updateBody({ cvv: e.target.value.replace(/\D/g, '').slice(0, cvvDigitsForNetwork(data.cardNumber)) })}
                 placeholder={t('cardForm.cvvPlaceholder')}
                 disabled={locked}
                 autoComplete="off"

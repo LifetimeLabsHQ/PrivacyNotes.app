@@ -25,18 +25,10 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /**
- * One custom field in a form: optional drag grip, name, type, optional
- * up/down reorder buttons and remove on the first line, the value under it.
- * `types` is what this form offers; a stored type outside it shows as hidden,
- * the type it is treated as. `copy` adds a copy button (the vault forms have
- * one on every field; the contact form has none). `onGenerate` adds a Generate
- * action on hidden/security-question fields; `generateLabel` names it (default
- * "Generate value") and `generatePro` marks it Pro; `generateKind="roll"` draws it
- * as a die, and `generateRocket={false}` keeps the Pro mark to its tooltip, as a
- * persona's field dice.
- *
- * Split from CustomFields.tsx so the browser extension popup can reuse this
- * editor without pulling detailPane.tsx or the full UI barrel.
+ * One custom field in a form. `types` is what this form offers; a stored type
+ * outside it shows as hidden, the type it is treated as. Split from
+ * CustomFields.tsx so the browser extension popup can reuse this editor
+ * without pulling detailPane.tsx or the full UI barrel.
  */
 function CustomFieldEditor({
   field,
@@ -76,7 +68,7 @@ function CustomFieldEditor({
   locked: boolean;
   onChange: (patch: Partial<LoginField>) => void;
   onRemove: () => void;
-  /** Opens the password/passphrase generator for a hidden or security-question field (#1055). */
+  /** Opens the password/passphrase generator for a hidden or security-question field. */
   onGenerate?: () => void;
   generateLabel?: string;
   generatePro?: boolean;
@@ -88,7 +80,7 @@ function CustomFieldEditor({
   copied?: string | null;
   nameMax?: number;
   valueMax?: number;
-  /** Show DragGrip (click/Enter opens Move up/down) when 2+ editable fields exist (#1128). */
+  /** Show DragGrip (click/Enter opens Move up/down) when 2+ editable fields exist. */
   canReorder?: boolean;
   dragging?: boolean;
   dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
@@ -147,7 +139,7 @@ function CustomFieldEditor({
           value={field.value}
           onChange={(value) => onChange({ value })}
           disabled={locked}
-          ariaLabel={field.label || t('editor:date')}
+          ariaLabel={field.label || t(TYPE_LABEL.date!)}
           dateOrder={dateOrder}
           locale={dateLocaleTag}
           formatDate={formatDate}
@@ -295,7 +287,7 @@ function CustomFieldEditor({
 
 /**
  * Editable list of custom fields with drag-to-reorder (and click/keyboard Move
- * up/down menu on the grip) when two or more fields are present (#1128).
+ * up/down menu on the grip) when two or more fields are present.
  * Shared by Vault forms, Contacts, and the browser extension popup.
  */
 export function CustomFieldList({

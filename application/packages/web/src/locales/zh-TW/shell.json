@@ -192,7 +192,6 @@
     "feedback": "回饋",
     "import": "匯入",
     "downloads": "下載",
-    "rate": "評分",
     "markdown": "Markdown",
     "markdownTip": "未加密",
     "bookmarks": "書籤",
@@ -322,6 +321,8 @@
     "aboveList": "清單上方",
     "chipIcon": "圖示",
     "chipLongPreview": "長預覽",
+    "chipCover": "封面",
+    "chipLargeCover": "大型封面",
     "chipSize": "檔案大小",
     "chipTags": "資料夾與標籤",
     "chipStatus": "狀態圖示",
@@ -1191,7 +1192,8 @@
     "chipJson": "輸出 JSON",
     "chipMcp": "給 AI 應用程式的 MCP",
     "factAddTitle": "只能新增",
-    "factAddSub": "這個指令無法開啟、變更或刪除你的筆記",
+    "factCloudAddTitle": "雲端收件匣只能新增",
+    "factAddSub": "要讀取或編輯，需要開啟下方的本機存取",
     "factEncTitle": "在你的電腦上加密",
     "factEncSub": "和你保險庫中的每則筆記一樣",
     "tagline": "從你的終端機到每台裝置",
@@ -1201,7 +1203,12 @@
     "stepSave": "存下你的第一則筆記",
     "mcpTitle": "從 AI 應用程式使用",
     "mcpGuide": "MCP 設定指南",
-    "mcpHint": "把這段加到 AI 應用程式的 MCP 伺服器中。之後它就能透過同一個連結，從任何聊天存下筆記。",
+    "mcpHint": "把這段加到 AI 應用程式的 MCP 伺服器中，它就能存下筆記；開啟本機存取時，還能讀取和管理筆記。",
+    "aiSetupTitle": "不知道從哪裡開始？讓你的 AI 幫你設定。",
+    "aiSetupSub": "複製這段提示詞，貼到你的 AI 應用程式或程式設計代理程式中。它會讀取我們的說明文件，一步步引導你完成設定，或直接幫你設定好。",
+    "aiSetupCopy": "複製設定提示詞",
+    "aiSetupPreview": "預覽提示詞",
+    "aiSetupPrivacy": "不含帳號 ID、資料夾名稱或個人路徑",
     "statusConnected_other": "已連結 {{count}} 台電腦",
     "statusNone": "尚未連結",
     "whereHeading": "筆記存到哪裡",
@@ -1453,6 +1460,10 @@
       },
       "storage": {
         "help": "你的加密儲存空間圓環，可重新計算"
+      },
+      "vaultScore": {
+        "name": "保險庫分數",
+        "help": "你已儲存的密碼有多強，滿分 100"
       }
     },
     "empty": {
@@ -1474,6 +1485,12 @@
       "birthdays": "接下來 30 天內沒有生日",
       "tracker": "還沒有任何記錄",
       "milestone": "所有里程碑都已達成"
+    },
+    "vaultScore": {
+      "empty": "還沒有儲存任何密碼",
+      "leaked": "已外洩",
+      "reused": "重複使用",
+      "aria": "保險庫分數 {{score}}，滿分 100。開啟保險庫"
     }
   }
 }

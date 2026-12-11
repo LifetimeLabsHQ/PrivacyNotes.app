@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "How do I move my notes in from another app?",
       "a": [
-        "Open Settings > Transfer and pick your source. The list covers the apps people arrive from: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes and Apple Journal. Bitwarden and your browser's saved passwords [land in the Vault](/help/vault), your browser bookmarks [come across as bookmarks](/help/bookmarks), and [a generic Markdown importer](/help/import/markdown) takes any folder of .md files.",
+        "Open Settings > Transfer > Import, search for your app, and pick it. The list holds note apps such as Apple Notes, Evernote, Notion, OneNote and Obsidian, journals such as Day One, task apps such as Todoist, [your browser's bookmarks](/help/bookmarks), and password managers such as Bitwarden and 1Password, whose logins [land in the Vault](/help/vault). Most apps there have a Guide button with the export steps, like the [Notion guide](/help/import/notion). [Word documents](/help/import-documents) and [spreadsheets](/help/import-spreadsheets) have rows of their own, and when your app is not listed, [the Markdown importer](/help/import/markdown) takes any folder of .md files.",
         "Imports run entirely on your device: your exported files are parsed, encrypted, and stored locally, nothing is uploaded for processing. Each imported note is tagged with its source so you can review the batch afterwards, and Google Keep checklists even convert to native task lists."
+      ]
+    },
+    "import-documents": {
+      "q": "Can I import Word (.docx) or Google Docs files?",
+      "a": [
+        "Yes, free on every account. Open Settings > Transfer > Import > \"Document files\" and drop .docx or .odt files, or a .zip of them, from Word, Google Docs, LibreOffice, OpenOffice or Apple Pages, including a Google Drive Takeout archive. Each document becomes a note named after its file, with its headings, formatting, lists, links, tables and images, and the folders inside a .zip come along.",
+        "A Google Doc or a Pages document needs downloading or exporting as .docx first. An old .doc file or a password-protected document will not open: save it as .docx or .odt without a password and import it again. Like [every import](/help/import-from-other-apps), it runs on your device."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Can I import an Excel, Google Sheets or CSV spreadsheet?",
+      "a": [
+        "Yes, free on every account. Open Settings > Transfer > Import > \"Spreadsheets\" and drop .xlsx, .ods, .csv or .tsv files, or a .zip of them, from Excel, Google Sheets, LibreOffice, OpenOffice or Apple Numbers. Each sheet becomes a note with a table. A workbook with several sheets becomes a folder named after the file, with one note per sheet.",
+        "Formulas the editor can work out stay live as [table formulas](/help/table-formulas), and the rest keep the result the sheet last saved, so the numbers match the sheet as you saved it. Cell background colors are matched to the editor's palette. A Google Sheet or a Numbers file needs downloading or exporting as .xlsx or .csv first. An old .xls file or a password-protected sheet will not open: save it as .xlsx or .csv without a password and import it again."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Is the editor Markdown-friendly?",
       "a": [
         "Yes. [Type Markdown and it formats live](/help/markdown-syntax): # headings, **bold**, lists, - [ ] task checkboxes, quotes, and callouts. [Notes export as clean Markdown](/help/export) too, so what you write stays portable.",
-        "You can also connect notes to each other: type [[ and an autocomplete offers your existing notes. A note-link opens its target with one click, and the outline panel plus find-in-note keep long documents navigable."
+        "You can also connect notes to each other: type [[ and an autocomplete offers your existing notes. A note-link opens its target with one click, and the outline panel plus find-in-note keep long documents navigable. Text you copy to another app carries its Markdown, unless you [switch copying to plain text](/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Why does the App Store privacy label say my data is linked to me?",
       "a": [
         "Because Apple asks for one label that covers everything that can reach our server, even when it arrives encrypted and even when only some accounts send it. Linked to you means attached to an account, and the account behind a phrase sign-up is a key, not a name. Nothing is used for tracking, and the app carries no ads, no crash reporting and no analytics of what you write. Each line on the label means one thing:",
-        "- **User Content**: your notes and files, encrypted on your device. [With self-custody](/help/threat-model-levels), the server holds nothing that opens them.\n- **Identifiers**: a public key derived from your recovery phrase, and a device hash computed on your device that only enforces [the free device limit](/help/device-limit).\n- **Contact Info**: an email address, only if you sign in with Google, Apple, or GitHub.\n- **Purchases**: whether your account has Pro. Apple handles the payment, and we never see your card.",
+        "- **User Content**: your notes and files, encrypted on your device. [With self-custody](/help/threat-model-levels), the server holds nothing that opens them.\n- **Identifiers**: a public key derived from your recovery phrase, and a device hash computed on your device that only enforces [the free device limit](/help/device-limit).\n- **Contact Info**: an email address, only if you sign in with Google, Apple, or GitHub.\n- **Purchases**: whether your account has Pro. Apple handles the payment, and we never see your card.\n- **Health & Fitness**: optional, read-only [Apple Health sync](/help/health-sync) into your daily journal trackers. It is off by default and never requested unless you turn it on; anything you sync is encrypted on your device like your notes.\n- **Location**: an optional place you attach to a note, encrypted on your device like your notes. On a phone, GPS is read only when you choose to add your current location or turn on automatic location for new notes.",
         "To keep that list as short as possible for your own account, [sign up with a recovery phrase](/help/signup-options) instead of a Google, Apple, or GitHub login, and keep self-custody. Settings > Account > Key custody shows your current mode. [What PrivacyNotes can see](/help/what-can-you-see) covers the rest."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "Is PrivacyNotes protected against quantum computers (post-quantum)?",
       "a": [
-        "Your notes, files, and Vault items are already protected against harvest-now-decrypt-later attacks. Under [self-custody](/help/threat-model-levels), everything is encrypted on your device with 256-bit symmetric encryption (XChaCha20-Poly1305) derived directly from your recovery phrase, with no public-key wrapping to break later. For full 256-bit root entropy against quantum search, pick a [24-word recovery phrase](/help/twelve-word-phrase) at sign-up or switch in Settings > Security > Phrase.",
+        "Your notes, files, and Vault items are already protected against harvest-now-decrypt-later attacks. Under [self-custody](/help/threat-model-levels), everything is encrypted on your device with 256-bit symmetric encryption (XChaCha20-Poly1305) derived directly from your recovery phrase, with no public-key wrapping to break later. Both phrase lengths are safe against quantum computers. A quantum computer could only speed up guessing your phrase, and even with that speedup a 12-word phrase would take far too long to guess. A [24-word recovery phrase](/help/twelve-word-phrase) adds an extra safety margin; pick it at sign-up or switch in Settings > Security > Phrase.",
         "The public-key signatures that authenticate requests (Ed25519) never encrypt your notes and cannot be reversed to reach your encryption key. Breaking them requires a live quantum computer in real time rather than recorded traffic, so post-quantum signatures can be added later without re-encrypting stored data.",
         "Items sent through the [browser extension](/help/browser-extension-security) or [command line](/help/cli-security) use a separate inbox key while waiting for an app to adopt them. A hybrid post-quantum format (X25519 with ML-KEM-768) is built for that inbox and activates once every client reads it."
       ]
@@ -233,10 +247,10 @@
       "q": "Does PrivacyNotes use AI on my notes?",
       "a": [
         "No AI reads your notes unless you turn it on, and nothing you write ever goes to an AI service. There is no chatbot, no AI on our servers and no training on your content. Ninja and search are plain code on your device. [Your notes are always encrypted, on your device and on the way to the server](/help/what-can-you-see), and a cloud AI would take them out of that encryption, so no note ever goes to one.",
-        "The exceptions are optional plugins in Settings > Downloads > Plugins, and they run only on your device. Smart connections finds notes with the same meaning. Text in pictures reads the text in a picture, scan or PDF. Translate notes translates a note. Voice to text turns a recording into text. You turn each one on yourself. It downloads once, or uses the engine built into your device, and then works without a connection; Remove takes it off the device. A plugin never changes a note by itself: you see its result first and choose to add it. Nothing it works out about a note is saved or sent."
+        "The exceptions are optional plugins in Settings > Downloads > Plugins, and they run only on your device. Smart connections finds notes with the same meaning, Text in pictures reads the words in pictures, scans and PDFs, Translate notes translates a note, Voice to text turns a recording into text, and Remove noise cleans it up. Voice to text is free; the others need Pro. Each downloads once or uses your device's own engine, then works offline. A plugin never changes a note by itself: it runs when you ask, and you see or undo its result. Nothing it works out about a note is saved or sent."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Is PrivacyNotes built by AI or by developers?",
       "a": [
         "By developers. PrivacyNotes is built by people who have written for the web since the late 1990s and have worked in privacy for more than a decade, including at [PrivacyTools.io](https://privacytools.io). They read and approve every line before it ships. AI coding tools help them, as they help most developers today.",
@@ -245,6 +259,13 @@
         "Every change follows the same path. A person reads it and approves it. Then automated checks run: type checks, tests, and gates for the rules we set ourselves, from the words the app uses to how much code loads at start. AI helped write many of those checks, and they hold every change to one standard, whoever wrote it. AI also reads each change a second time and points at the edge cases a tired reviewer can miss. That second read adds to the human review and never replaces it.",
         "Changes to encryption, sync and sign-in get the strictest review, line by line, and must pass the same tests before they ship. The design of that code, and the trade-offs it makes, are written down in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), so you can judge the decisions and not only the code.",
         "You can check all of this yourself. The app's code is [public](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), every release is dated in the [changelog](/changelog), and [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) shows how to check our main security claim in your own browser. Separately, the app never sends your notes to an AI ([details](/help/no-ai)). We get this question often. This page is the answer we stand behind."
+      ]
+    },
+    "app-lock": {
+      "q": "How do I make PrivacyNotes ask for a PIN or fingerprint when it opens?",
+      "a": [
+        "Turn on the app lock. Set a PIN or passcode in Settings > Security > PIN, then open Settings > Security > Lock, turn on \"Lock the app\" and enter your PIN once to confirm. From then on this device asks for it each time PrivacyNotes opens, and again after it sits idle for the time you pick under \"Lock again after\". The app lock is free.",
+        "To open it with your fingerprint or face, choose \"Enable biometric unlock\" in the same tab, where your device supports it; in a browser that [makes a passkey](/help/passkey-unlock). The lock belongs to each device, so turn it on wherever you want it, and choose **Lock app** in the footer to lock at once. It needs \"Trust this device\", which you tick when you sign in. A forgotten PIN [clears with your recovery phrase](/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Add your 2FA backup key to any authenticator app, then enter the code it shows when PrivacyNotes asks for one. The backup key is [the one you saved when you turned on 2FA](/help/enable-2fa), and it works every time you need it.",
         "If you lost both your authenticator app and the backup key, we do not reset 2FA, and our support cannot help with it. The notes already on your devices stay readable.",
-        "To keep them, go to Settings > Backup > Manual on a device that still has them and choose \"Everything, not encrypted (.zip)\": the encrypted backups open only in the account that made them. Then create a new vault and [import the export there](/help/restore-backup)."
+        "To keep them, go to Settings > Backup > Manual on a device that still has them. Choose \"Everything, encrypted (.pnbackupz)\" if you have your recovery phrase, which Settings > Security > Phrase shows on that device, or \"Everything, not encrypted (.zip)\", which needs no phrase. Then create a new vault and [restore the file there](/help/restore-backup): an encrypted one asks for your old recovery phrase."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "What happens after too many wrong PIN or passcode attempts?",
       "a": [
         "Five wrong tries in a row lock PIN or passcode entry for 30 seconds, and each further wrong try doubles the wait up to 1 hour. After 10 wrong tries on the lock screen, the app switches to recovery phrase entry so you do not have to sit through long waits. The counter stays across app restarts and is shared across every PIN prompt on that device, then resets as soon as you enter the right PIN or passcode.",
-        "Wrong tries never sign you out or wipe your notes. You can always get back in or clear the lock with your recovery phrase through [Forgot your PIN?](/help/forgot-pin). If you have set up a duress PIN, it only triggers when you enter that specific duress code and never runs while entry is locked out."
+        "Wrong tries never sign you out or wipe your notes. You can always get back in or clear the lock with your recovery phrase through [Forgot your PIN?](/help/forgot-pin). If you have set up [a duress PIN](/help/duress-pin), it only triggers when you enter that specific duress code and never runs while entry is locked out."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Everything you would expect, and all of it encrypted on your device: notes, tasks, journal entries, [your vault](/help/vault), and the files in it. Your settings follow you too - favorite tags, sort and view preferences, color theme, your PIN (as a salted hash, never the PIN itself), tracker and medication setup, and [trash auto-delete](/help/trash-auto-delete). Set something up once and every device picks it up.",
         "A few things stay deliberately device-local: light or dark mode (each device follows its own system preference), biometric unlock (tied to the hardware of each device), the app lock and how soon the app and your PIN ask again (so a phone can lock sooner than a computer at home), [the space the sidebar shows](/help/spaces), and your unlock state (closing the app always re-locks). Everything that syncs, the server only ever stores encrypted."
+      ]
+    },
+    "sync-status": {
+      "q": "Why does PrivacyNotes say \"Not synced\" or \"Not backed up\"?",
+      "a": [
+        "Because this device and the server do not match yet, and sync catches up by itself once the cause is gone. Click the sync icon in the footer to open Settings > ID & Sync. There, \"Not backed up\" lists each note or file that could not upload, with its reason, and \"Not synced\" means this device has not finished downloading from the server; \"Sync now\" tries again at once.",
+        "- \"Over the 1 MB limit\" beside a note: [split the note](/help/note-size-limit).\n- \"Could not be uploaded\" or \"Doesn't fit in your storage\" beside a file: [why an upload fails](/help/upload-failed).\n- \"Storage full\": [free up space or add storage](/help/over-quota).\n- \"Waiting for wifi\": files wait for wifi, notes still sync ([why](/help/wifi-only)).\n- \"Sync off\" or \"Local only\": [sync is paused](/help/pause-sync), or [the vault stays on this device](/help/local-only).\n- \"Offline\" or \"Update required\": reconnect, or update the app, and sync resumes by itself."
       ]
     },
     "offline": {
@@ -369,56 +397,107 @@
         "To move your notes to another device, or to keep a copy of your own, use **Settings > Backup > Manual** and pick \"Everything, encrypted (.pnbackupz)\". It holds your notes, files and settings (note History and your app lock PIN stay out), it is encrypted with your phrase key, and [it restores with your phrase on any device](/help/restore-backup). [More on backups](/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "How do I get a deleted note back from the trash?",
+      "a": [
+        "Open **Trash** in the sidebar, right-click the item and choose **Restore**, and it goes straight back to its list. On a phone, swipe the row to the left and tap **Restore**. You can also open the item and click **Restore** at the top, or select several items and restore them together from the selection bar. The search field at the top of the Trash list finds an item by its words, and restoring is free.",
+        "Trash keeps an item for 30 days and then [deletes it for good](/help/trash-auto-delete), unless you turn off **Auto-delete after 30 days** in the Trash view. After that, only [a backup you made earlier](/help/restore-backup) can bring it back. To take something out of your lists without that clock, [archive it](/help/archive) instead of deleting it."
+      ]
+    },
     "export": {
       "q": "Can I export my notes, or am I locked in?",
       "a": [
         "You can export everything at any time, generated entirely on your device, with no lock-in. Portable exports live under Settings > Transfer > Export (every file there is unencrypted), and full backups that restore live under Settings > Backup > Manual. What each option includes and leaves out:",
-        "- **Notes only (.zip):** Live notes as Markdown files in their folders, with embedded pictures and attached files. Leaves out tasks, journal entries, events, vault items, bookmarks, contacts, drawings, trash, and app settings; imports back via Markdown files, not Restore.\n- **HTML archive (.zip):** One printable offline HTML page per item (notes, journals, tasks, events, bookmarks, contacts, and vault items in plain text) with embedded images, plus `calendar.ics`. Leaves out drawings, canvases, doodles, templates, and non-image file attachments; for reading or archiving, not restoring.\n- **All text (.json):** All text content, metadata, folders, and tags as plain JSON. Leaves out images, audio, and file attachments.\n- **Vault items (.json):** Live logins (with URLs, 2FA keys, passkeys, and custom fields), cards, identities, SSH keys, and Wi-Fi networks in Bitwarden-compatible JSON, with folders and tags, for Bitwarden, 1Password, or KeePass ([the Vault](/help/vault)). Leaves out attached files, images, non-vault notes, and trash.\n- **Single-type exports:** Bookmarks (`.html`), Contacts (`.vcf`, photos included), Calendar (`.ics`), Drawings (`.zip` of `.excalidraw` files with images), and Places & tracks (`.geojson`) appear once you have those items. Each exports live items of that kind and leaves out trash; Places & tracks also leaves out PIN-protected and vault items.\n- **Full backups:** Under Settings > Backup > Manual, \"Everything, encrypted (.pnbackupz)\" and \"Everything, not encrypted (.zip)\" include every item type, trash, images, audio, files, folders, and setup ([what a full backup includes](/help/trackers-in-backup)), leaving out your app lock PIN, Note history, and device list. \"Text only, encrypted (.pnbackup)\" leaves out images and files.",
-        "Individual notes also export as Markdown, HTML, PDF, or an image from the note menu. Only full backups restore through Settings > Backup > Restore ([how restore works](/help/restore-backup)). Moving in works the same way from Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden, and more ([moving in from another app](/help/import-from-other-apps))."
+        "- **Notes only (.zip):** Live notes as Markdown files in their folders, with embedded pictures and attached files. Leaves out every other kind of item, trash, and app settings; imports back via Markdown files, not Restore.\n- **HTML archive (.zip)** and **Word archive (.zip):** One printable HTML page or editable Word document (.docx) per item, vault items included in plain text, with embedded images, plus `calendar.ics`. Leaves out drawings, canvases, doodles, templates, and non-image files; not for restoring.\n- **All text (.json):** All text content, metadata, folders, and tags as plain JSON. Leaves out images, audio, and file attachments.\n- **Vault items (.json):** Live [Vault](/help/vault) logins (with URLs, 2FA keys, passkeys, and custom fields), cards, identities, personas, SSH keys, and Wi-Fi networks, as \"Bitwarden (.json)\" for most password managers or [\"Credential Exchange (.json)\"](/help/credential-exchange); some iPhones and iPads also offer \"Transfer to another app\". Leaves out attached files and trash.\n- **Single-type exports:** Bookmarks (`.html`), Contacts (`.vcf`, photos included), Calendar (`.ics`), Drawings (`.zip` of `.excalidraw` files with images), and Places & tracks (`.geojson`) appear once you have those items. Each exports live items of that kind and leaves out trash; Places & tracks also leaves out PIN-protected and vault items.\n- **Full backups:** Under Settings > Backup > Manual, \"Everything, encrypted (.pnbackupz)\" and \"Everything, not encrypted (.zip)\" include every item type, trash, images, audio, files, folders, and setup ([what a full backup includes](/help/trackers-in-backup)), leaving out your app lock PIN, Note history, and device list. \"Text only, encrypted (.pnbackup)\" leaves out images and files.",
+        "A single note exports from its Share / Export menu as Markdown, a web page, a picture, a Word doc (.docx), or a PDF through Print. Only full backups restore through Settings > Backup > Restore ([how restore works](/help/restore-backup)). [Moving in](/help/import-from-other-apps) runs on your device too."
       ]
     },
     "attachment-limits": {
       "q": "What files can I attach, and how big can they be?",
       "a": [
         "[Any file type: images](/help/image-quality), PDFs, audio, archives, whatever you drop in. Every file is always encrypted, on your device and on the way to the server, exactly like note text, and the Files view collects all attachments in one place.",
-        "The per-file limit is 5 MB on the free plan and 50 MB on Pro. Files count against your total sync storage (50 MB free, 1 GB on Pro, [expandable to 101 GB with storage add-ons](/help/storage-addons)), and [the storage bar](/help/storage-usage) in Settings > Storage always shows where you stand."
+        "The per-file limit is 5 MB on the free plan, and on Pro up to 5 GB in the desktop and mobile apps or 2 GB in a browser (WebDAV own storage is capped at 100 MB per file). Files count against your total sync storage (50 MB free, 1 GB on Pro, [expandable to 101 GB with storage add-ons](/help/storage-addons)), and [the storage bar](/help/storage-usage) in Settings > Storage always shows where you stand."
       ]
     },
     "vault": {
       "q": "What is the Vault?",
       "a": [
-        "The Vault is a dedicated section for structured secrets: logins with usernames and passwords, credit and debit cards, and SSH keys. Entries get proper fields instead of free text, logins display a site icon, and everything is encrypted on your device like the rest of your data.",
-        "It gives the handful of credentials that otherwise end up scattered across notes a tidy, protected home. [Pair it with the app lock and PIN protection](/help/locked-vs-protected) for a second gate on your most sensitive entries. [A Bitwarden import lands here automatically](/help/import/bitwarden)."
+        "The Vault is the section for structured secrets: logins with their passkeys and 2FA keys, credit and debit cards, identities with your passport and license numbers, SSH keys, Wi-Fi networks, and personas, made-up identities for sign-up forms. Each item has proper fields instead of free text, and everything is encrypted on your device like the rest of your data. The Vault is free; saving a new persona is Pro.",
+        "Your logins fill into websites through the [browser extension](/help/browser-extension) and into apps on your phone through [phone autofill](/help/phone-autofill), and [the generator](/help/password-generator) makes new passwords. For a second gate, [protect the whole Vault with your PIN](/help/protect-section). Coming from another password manager? [Here is how to switch](/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Can the Vault replace my password manager, like Bitwarden?",
       "a": [
-        "Yes. The Vault holds your logins, cards and SSH keys, encrypted on your device. The free browser extension fills a login only on the site it belongs to. [A Bitwarden import](/help/import/bitwarden) moves your passwords over in one step.",
-        "Your [recovery phrase](/help/phrase-vs-password) is the master key, not your PIN. The PIN or passcode locks a device where you are already signed in, like the code on your phone. The extension has its own PIN or passcode, separate from the app's. After 10 wrong tries within 30 days, the extension disconnects that browser.",
-        "For the strongest lock, choose a passcode instead of a 4-digit PIN in Settings > Security > PIN, and choose a passcode for the extension too. Keep your computer's disk encryption and screen lock on. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Yes. The Vault holds your logins with their passkeys and 2FA keys, your cards, identities, SSH keys and Wi-Fi networks, encrypted on your device. The free [browser extension](/help/browser-extension) offers a login only on the site it belongs to, and [phone autofill](/help/phone-autofill) fills passwords and passkeys on iPhone and Android. Bitwarden, 1Password, KeePass and other password managers [move over from their export](/help/import-from-other-apps), and Apple Passwords [with Credential Exchange](/help/credential-exchange).",
+        "Your [recovery phrase](/help/phrase-vs-password) is the master key, not your PIN. The PIN or passcode locks a device where you are already signed in. The extension has its own PIN or passcode, separate from the app's, and 10 wrong tries within 30 days disconnect that browser.",
+        "For the strongest lock, choose a passcode instead of a 4-digit PIN in Settings > Security > PIN, and for the extension too. Keep your computer's disk encryption and screen lock on. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "How do I move my passwords and passkeys from Apple Passwords?",
+      "a": [
+        "On an iPhone with iOS 26 or later, send them straight across with Credential Exchange, the standard password managers use to hand a vault to each other. In the Passwords app, choose to export your data to another app and pick PrivacyNotes. PrivacyNotes opens on a preview of your logins and passkeys, and nothing is saved until you import it. It is free.",
+        "On Android, Settings > Transfer > Import > \"Credential Exchange\" > \"Transfer from another app\" brings them in from Google Password Manager or another app on the phone. On any device, the same row also takes a Credential Exchange file (.json). On a Mac, the Passwords app exports a .csv of your passwords without the passkeys, and the Apple Passwords row in Settings > Transfer > Import takes it ([how](/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "How do I autofill my passwords on my iPhone or Android phone?",
+      "a": [
+        "Turn on phone autofill in the PrivacyNotes app on your phone, and your Vault logins fill into other apps and browsers there: passwords, passkeys and 2FA codes. It is free and works offline, and PIN-protected items stay out. On Android, and on iOS 26.2 or later, it also [offers to save new logins](/help/save-new-logins).",
+        "Open Settings > Phone autofill and turn on \"Autofill with PrivacyNotes\"; it asks you to add a PIN first if you have none. Then choose \"Open iOS Settings\" and turn on PrivacyNotes under General > AutoFill & Passwords, or \"Open Android Settings\" and pick PrivacyNotes as your preferred service. \"Require Face ID\" or \"Require fingerprint\" asks for biometrics before each fill. Chrome on Android needs [one more switch](/help/autofill-chrome-android)."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Why doesn't PrivacyNotes autofill work in Chrome on Android?",
+      "a": [
+        "Chrome on Android blocks other password managers by default, and Brave and Vivaldi do the same. Once you switch that browser to the autofill service you chose in Android, PrivacyNotes fills your logins there like in any other app.",
+        "Open Settings > Phone autofill in the PrivacyNotes app. When a browser blocks it, a notice there names the browser: choose \"Open Chrome autofill settings\" (Brave and Vivaldi get a button of their own) and pick \"Autofill using another service\". If no notice shows, check that \"Autofill with PrivacyNotes\" is on and that PrivacyNotes is your preferred service in Android Settings ([setup](/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Does PrivacyNotes offer to save my password when I sign up somewhere?",
+      "a": [
+        "Yes, for free. In your computer's browser, the [extension](/help/browser-extension) asks \"Save this login?\" after you sign in or sign up with a login it does not know, and \"Update saved password?\" after you change one. Choose \"Never save here\" to stop the offers on one site, or turn off \"Ask to save logins\" or \"Ask to update passwords\" in the extension's settings.",
+        "On your phone, turn on [phone autofill](/help/phone-autofill). Android, and iPhone with iOS 26.2 or later, then offer to save a new or changed password in PrivacyNotes. The login joins your Vault the next time you open the app."
+      ]
+    },
+    "password-generator": {
+      "q": "How do I generate a strong password or passphrase?",
+      "a": [
+        "In the Vault, open New and pick Password or Passphrase under Generator. A password runs from 4 to 128 characters with the letters, digits and symbols you choose, \"Avoid ambiguous\" drops look-alikes such as 0 and O, and the PIN mode uses digits only. A passphrase strings 3 to 20 random words together, with a separator, capitals, a number or a symbol, in the word language you pick.",
+        "The meter under each one shows its strength in bits. Copy the result, or use the generate button beside a login's password field and choose Apply to put a fresh one straight in. The password, username and email alias generators are free; passphrases are Pro. In the [browser extension](/help/browser-extension), Control+Shift+G on Mac or Alt+Shift+G elsewhere generates a password and copies it."
       ]
     },
     "note-size-limit": {
       "q": "How long can a single note be, and what do the size warnings mean?",
       "a": [
-        "Type as much as you like - for normal notes, size never comes up. As a single note grows very large, a small hint appears beneath it and escalates in three steps: around 50,000 words it notes the note is getting long and may lag on slower devices; around 75,000 words it turns amber, meaning editing may start to stutter; and around 100,000 words it suggests splitting the note because you are nearing the sync limit. These are guides, not hard stops, and nothing prevents you from continuing.",
-        "That sync limit is the only real ceiling. A single note can hold up to about 1 MB of text once encrypted - very roughly 120,000 words of typical English, and fewer with a non-Latin script or heavy formatting. A note past that keeps working and stays safe on the device you wrote it on, but that one note will not sync to your other devices (you will see a \"failed to sync\" notice). The rest of your notes are unaffected: one oversized note never blocks anything else.",
-        "The fix is easy: split a very long note into a few smaller ones. The content is identical, it syncs without trouble, and the editor stays fast. A live word count under each note lets you watch the size as you go."
+        "Type as much as you like - for normal notes, size never comes up. As a single note grows very large, a small hint appears beneath it and escalates in three steps: around 50,000 words it notes the note is getting long and may lag on slower devices; around 75,000 words it turns amber, meaning editing may start to stutter; and from about 86,000 words it shows how much of the 1 MB sync limit the note uses and offers **Split note**. These are guides, not hard stops.",
+        "That sync limit is the only real ceiling. A single note can hold up to about 1 MB of text once encrypted - very roughly 120,000 words of typical English, and fewer with a non-Latin script or heavy formatting. A note past that keeps working and stays safe on the device you wrote it on, but that one note will not sync to your other devices. One oversized note never blocks the rest.",
+        "**Split note** cuts it at the nearest heading above the cursor, or at the cursor. The rest becomes a new note in the same folder with the same tags, the first part ends with a \"Continued in\" link to it, and Undo puts both back. The word count under each note shows the size as you go."
       ]
     },
     "shutdown": {
       "q": "What happens to my notes if PrivacyNotes shuts down?",
       "a": [
-        "You keep them. Your notes, tasks, journal entries and vault items live on your device because the app is local-first, and [exporting them to Markdown, JSON, or HTML works offline](/help/export). A picture or file stays on a device once you add or open it there, and one this device never opened is fetched when you open it, so [keep a full backup](/help/backup-strategy): it fetches every picture and file this device lacks, and says so if one cannot be fetched.",
+        "You keep them. Your notes, tasks, journal entries and vault items live on your device because the app is local-first, and [exporting them to Markdown, JSON, or HTML works offline](/help/export). A picture or file stays on a device once you add or open it there, and one this device never opened is fetched when you open it, so [keep a full backup](/help/backup-strategy): it fetches every picture and file this device lacks, and says so if one cannot be fetched. Already-activated devices also keep their local Pro features [offline](/help/pro-offline), though activating Pro on a new install or recovering a custodial login requires our servers.",
         "The encryption code is [open source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) too, so the format stays independently readable even in a world where our servers vanish overnight."
       ]
     },
     "free-vs-pro": {
       "q": "What is free and what is Pro?",
       "a": [
-        "Free is the full product, not a teaser: notes, tasks, journal, and vault, all encrypted on your device, offline use, import and export - [on up to 2 devices](/help/device-limit) with 50 MB of sync storage.",
-        "[Pro is a one-time purchase](/help/one-time-pricing) that adds unlimited devices, [1 GB of sync storage (expandable)](/help/storage-addons), [note version history](/help/note-history), [larger file attachments](/help/attachment-limits), [note locking and PIN protection](/help/locked-vs-protected), [advanced wellness tracking](/help/statistics), [zen mode](/help/zen-mode), and [all color themes](/help/appearance)."
+        "Free is the whole app with no time limit: notes, tasks, journal, calendar, contacts, bookmarks, files and the Vault, encrypted on your device, with offline use, import and export, on [2 devices](/help/device-limit) with 50 MB of sync storage; [Pro, one payment for life](/help/pro-price), adds unlimited devices, [1 GB of storage you can expand](/help/storage-addons), [larger files](/help/attachment-limits) and more synced items.",
+        "Free accounts get tags, folder browsing, the default and holiday themes; Pro adds creating [folders](/help/folders) and [spaces](/help/spaces), folder and tag icons and colors, [read-only and PIN-protected notes](/help/locked-vs-protected), [note history](/help/note-history), [every other color theme](/help/appearance) and [your own](/help/custom-themes), [zen mode](/help/zen-mode) and arranging the toolbar.",
+        "Tasks, calendar, tables, boards and trackers are free; Pro adds [reminders](/help/reminders), the table formula menu, replace in a note, [PDF editing](/help/edit-pdf), more [board columns](/help/kanban) and [templates](/help/templates), [custom trackers](/help/custom-trackers) with [full statistics](/help/statistics), [own storage](/help/own-storage), [the command line](/help/command-line), more browser extensions, a few [Home widgets](/help/home-widgets), Vault extras such as the [leak check](/help/leak-check), and every plugin except the free Voice to text."
+      ]
+    },
+    "pro-price": {
+      "q": "How much does PrivacyNotes Pro cost?",
+      "a": [
+        "Pro is one payment for life, not a subscription: it never renews and never expires. The current price is always in the [price section of our website](https://privacynotes.app/#price) and in the app's Upgrade window, which opens from Settings > Account > \"Upgrade to Pro\". The App Store and Google Play builds show their store's own price.",
+        "The free plan has no time limit, and one Pro payment covers your account on every device and platform: unlimited devices, 1 GB of sync storage, folders, spaces, read-only and PIN-protected notes, note history, every color theme, zen mode and more ([what is free and what is Pro](/help/free-vs-pro)). More storage is the one optional yearly charge ([storage add-ons](/help/storage-addons)).",
+        "Outside the app stores you pay by card, PayPal, Apple Pay or Google Pay, or [with crypto](/help/pay-with-crypto); store builds bill through Apple or Google ([store purchases](/help/store-purchases)). A card payment comes with [a 30-day refund](/help/refunds), and a crypto payment is final."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Can I get a discount, a coupon or a Black Friday deal on Pro?",
       "a": [
-        "No. Pro is fairly priced for everyone, and you pay it once: [Pro is a lifetime purchase](/help/one-time-pricing), not a subscription. We skip Black Friday, Thanksgiving and every other holiday sale, and we hand out no discount codes or coupons, so there is no better day to wait for.",
+        "No. [Pro is fairly priced](/help/pro-price) for everyone, and you pay it once: [Pro is a lifetime purchase](/help/one-time-pricing), not a subscription. We skip Black Friday, Thanksgiving and every other holiday sale, and we hand out no discount codes or coupons, so there is no better day to wait for.",
         "Please do not email us or ask on Reddit, X or anywhere else for a discount: the answer is always this page, and the time those requests take comes out of the time we spend on the app. [The free plan](/help/free-vs-pro) has no time limit, so you can use the whole app on it first and buy Pro on the day you want it. Paying by credit or debit card, or through an app store, comes with [a 30-day refund](/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Yes. Pro is attached to your account, [not to a device, platform, or store](/help/store-purchases). Buy it once, sign in with the same phrase (or the same Google, Apple, or GitHub login) anywhere, and Pro is active there too.",
         "That includes platforms that do not exist yet: when a new app ships, your existing Pro comes along at no extra cost."
+      ]
+    },
+    "pro-offline": {
+      "q": "Do Pro features keep working offline without online checks?",
+      "a": [
+        "Yes. Once Pro is activated on a device, your Pro status is stored locally with no expiration date and no periodic online check. Local Pro features - folders, themes, zen mode, locked and PIN-protected notes, custom trackers, calendar reminders, table formulas, templates, find and replace, and PDF editing - keep working offline and across restarts while the device stays signed in with at least one local note.",
+        "Features that depend on our servers - cloud [note version history](/help/note-history), [cloud storage](/help/storage-addons), and pairing extra browsers or the command line - need a connection. Optional on-device AI plugins need a connection once to download their model files, then run offline.",
+        "An internet connection is only needed once per device to sign in and activate Pro (or again after a sign-out, reinstall, or on a new device). While online, the app checks account status in the background for upgrades and refunds; being offline or unable to reach our servers never revokes Pro."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "I asked for a feature or reported a bug. How long until it ships?",
       "a": [
-        "Often days. Small requests and bug reports usually land in the next release, and releases go out most weeks rather than a few times a year. The [changelog](/changelog) is the record: every entry is dated, written in plain language, and says what changed. Read a month of it and you will know exactly what to expect from us before you commit anything to the app.",
-        "That pace comes from how the work is split. The encryption core, the sync protocol and the sign-in flow were written by people, next to day jobs, long before the app had a name. Once that foundation was solid, in spring 2026, we started using AI coding tools under a fixed protocol ([how we use them](/help/vibe-coded)): first for [translations](/help/translation-quality), then help articles, then interface features and non-critical bug fixes, where they are good at pinning down rare edge cases that would otherwise take weeks, and at writing the test scripts that hold several developers to one standard. That is why a request from one person is worth building instead of waiting behind the top of the list.",
+        "Often days. Small requests and [bug reports](/help/contact-support) usually land in the next release, and releases go out most weeks rather than a few times a year. The [changelog](/changelog) is the record: every entry is dated, written in plain language, and says what changed. Read a month of it and you will know exactly what to expect from us before you commit anything to the app.",
+        "That pace comes from how the work is split. The encryption core, the sync protocol and the sign-in flow were written by people, next to day jobs, long before the app had a name. Once that foundation was solid, in spring 2026, we started using AI coding tools under a fixed protocol ([how we use them](/help/how-we-build)): first for [translations](/help/translation-quality), then help articles, then interface features and non-critical bug fixes, where they are good at pinning down rare edge cases that would otherwise take weeks, and at writing the test scripts that hold several developers to one standard. That is why a request from one person is worth building instead of waiting behind the top of the list.",
         "A person reads and approves every line before it ships, and changes to encryption, sync or sign-in get the strictest review. That code is [public](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) so you can read it instead of trusting us. More on the team and how we work on our [about page](https://lifetimelabs.dev/about).",
-        "The app itself never hands your notes to an AI, and the one AI feature it has runs only on your device, if you turn it on ([details](/help/no-ai)). That promise is separate, and it does not change."
+        "The app itself never hands your notes to an AI, and its optional AI plugins run only on your device, if you turn them on ([details](/help/no-ai)). That promise is separate, and it does not change."
       ]
     },
     "android-updates": {
       "q": "Will the Android app update itself?",
       "a": [
-        "Install it with [Obtainium](/help/obtainium) and yes: it reads our releases and offers each new version as it ships, which is why we recommend that route on Android. [An APK taken straight from our website](/help/play-vs-apk) updates on your say-so instead, because Android auto-updates only apps that came from a store.",
+        "Yes, if it came from Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) or [Obtainium](/help/obtainium): each one keeps it current as new versions ship. Zapstore is the route we recommend, because it checks our signature before every install. [An APK taken straight from our website](/help/play-vs-apk) updates on your say-so.",
         "The website APK tells you instead. The app checks for a newer version and shows an \"Update available\" notice with a \"Download\" button. Tap Download, then open the downloaded file to install it over the old version, with your notes and settings untouched. The check only asks whether a newer version exists, it never touches your notes, which stay encrypted the whole time."
       ]
     },
     "obtainium": {
       "q": "How do I install the Android app with Obtainium?",
       "a": [
-        "Obtainium is a free, open-source Android app that installs other apps straight from their release pages, and it is now the way we recommend installing PrivacyNotes on Android, because it is the only route that keeps itself current. Already have it? Tap the badge and it adds PrivacyNotes for you.",
+        "Obtainium is a free, open-source Android app that installs other apps straight from their release pages and keeps them current. Already have it? Tap the badge and it adds PrivacyNotes for you.",
         "[![Get it on Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "New to it? Install [Obtainium](https://obtainium.imranr.dev/) first, then add an app and paste this in:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium reads our releases, picks the APK, and installs every new version as it ships. No Google account is involved at any point.",
-        "Obtainium is not our app, and Android still asks you to confirm each install, so an update arrives as a notification and one tap, not silently. The APK is the same build our download page serves, [signed with the same key](/help/verify-download), so Obtainium adopts an app you already sideloaded: nothing to uninstall, nothing to sign in to again. Without it, the app can only [tell you in-app](/help/android-updates) that a version is ready."
+        "Obtainium is not our app, and Android still asks you to confirm each install, so an update arrives as a notification and one tap, not silently. The APK is the same build our download page and Zapstore serve, [signed with the same key](/help/verify-download), so Obtainium adopts an app you already sideloaded: nothing to uninstall, nothing to sign in to again. Without Obtainium or [Zapstore](/help/play-vs-apk), the APK can only [tell you in-app](/help/android-updates) that a version is ready."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "You can improve any of them. If a sentence reads oddly in your language, [report the translation](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): your language, the screen it is on, and what it should say instead. Corrections ship in the next release."
       ]
     },
+    "contact-support": {
+      "q": "How do I report a bug or contact PrivacyNotes support?",
+      "a": [
+        "Open Help, the question mark at the bottom of the sidebar, and choose Feedback. \"Report a bug\" opens a GitHub bug report with your app version already filled in, and the GitHub row takes feature requests and translation fixes. Questions belong on [Reddit](https://www.reddit.com/r/PrivacyNotes/). A [security vulnerability](/help/report-vulnerability) goes to the private contact instead, never to a public issue.",
+        "When sync or sign-in misbehaves, add a support report: open Settings > ID & Sync and press \"Support report\" under Account ID. It copies a short text with a shortened Account ID, your device and app version, what is waiting to upload, and recent sync and sign-in events. It holds no note titles, no text and no file names, so it is safe to paste into a public issue. Small fixes [usually land in the next release](/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Which Markdown syntax does the editor understand?",
       "a": [
         "Standard Markdown formats live as you type: headings, emphasis, strikethrough and highlight, bulleted and numbered lists, [task lists](/help/tasks) (Tab and Shift+Tab nest any list, checklists included), quotes, dividers, inline code and code blocks with syntax highlighting, inline and block math (KaTeX), and [note-links between notes](/help/note-links) with autocomplete.",
-        "[The formatting toolbar](/help/format-bar) and its Insert menu add the rest: [tables](/help/table-formulas), callouts that can fold closed, underline, superscript and subscript, text alignment, text and highlight colors, fonts, links, images, and file attachments. Everything round-trips as Markdown: \"Show markdown\" below any note reveals the raw source, and [exports are clean .md files](/help/export), so nothing you write is locked into a proprietary format."
+        "[The formatting toolbar](/help/format-bar) and its Insert menu add the rest: [tables](/help/table-formulas), callouts that can fold closed, underline, superscript and subscript, text alignment, text and highlight colors, fonts, links, [images](/help/image-toolbar), and file attachments. Everything round-trips as Markdown: \"Show markdown\" below any note reveals the raw source, and [exports are clean .md files](/help/export), so nothing you write is locked into a proprietary format."
       ]
     },
     "slash-commands": {
       "q": "Can I use / slash commands to insert blocks?",
       "a": [
-        "Yes. Type `/` at the start of a line or after a space to open the block menu, then type a word like `/table`, `/h2`, `/kanban` or `/warn` and press Enter. Your recent picks stay at the top, and you can also type a [natural date](/help/ninja-dates) such as `/friday` or `/tomorrow`, `/remind` inside a task for a [reminder](/help/reminders), or `/formula` inside a table cell for [table formulas](/help/table-formulas). The slash menu is free; blocks that require Pro show a Pro badge.",
+        "Yes. Type `/` at the start of a line or after a space to open the block menu, then type a word like `/table`, `/h2`, `/kanban` or `/warn` and press Enter. Your recent picks stay at the top, and you can also type a [natural date](/help/ninja-dates) such as `/friday`, the name of a [template](/help/templates), `/remind` inside a task for a [reminder](/help/reminders), or `/formula` inside a table cell for [table formulas](/help/table-formulas). The slash menu is free; blocks that require Pro show a Pro badge.",
         "The menu works alongside [live Markdown](/help/markdown-syntax) and stays available when you hide buttons in [the formatting toolbar](/help/format-bar) or write in [Zen mode](/help/zen-mode). If nothing in the menu matches what you typed, press Enter to hand the search straight to [Ninja](/help/ninja). Typing `/` inside a web address, a date, a fraction, a code block or pasted text stays plain text and never opens the menu; press Escape or a space right after `/` to close it."
+      ]
+    },
+    "templates": {
+      "q": "How do I make a template I can reuse for new notes?",
+      "a": [
+        "Write a note the way every new one should start, then choose **Save as template** in its \"...\" menu. To use it, pick **Template** in the New menu and choose it, or type / and the template's name inside a note to insert it at the cursor. Free accounts keep 3 templates, and Pro has no limit.",
+        "Settings > Templates lists your templates, with quick starters while you have none, and **New template** makes one from scratch. Open a template to choose what it **Creates**: a note, a task, a journal entry or an event. A switch beside it makes the template the default for that type, so every new one starts from it, and **Token** inserts fill-ins such as today's date, or a question it asks you each time you use it."
       ]
     },
     "tasks": {
       "q": "How do tasks work?",
       "a": [
         "Any line you write as - [ ] in any note becomes a task, and the Tasks view in the sidebar collects them all in one place. Checking a task off there updates the note it lives in, and opening a task jumps to that note. There is no separate task database to maintain: tasks are just lines in your notes, encrypted like everything else.",
-        "Individual checkboxes can carry a priority (`P1` High, `P2` Medium, `P3` Low) and a [reminder or repeat](/help/reminders). Hover any checkbox to click its flag or bell icon, use `/priority` or `/remind`, or type `p1 `, `!high `, or `!1 ` right on a checkbox line. Whole task lists can hold a priority too, from their \"...\" menu or from [Ninja](/help/ninja-quick-add), and Tasks lets you filter by priority when prioritized tasks exist.",
-        "The quick-add box at the top of Tasks (and in the Home Tasks widget) appends to a note called Quick Tasks (created for you on first use) and understands both plain words and [popular quick-add shortcuts](/help/ninja-short-syntax), turning dates, times, repeats and priorities into inline reminder and priority chips automatically. The same view offers list and grid layouts, a completed-tasks toggle, and task search, and the + button on the All view can start a task note directly. From anywhere, type `milk, eggs >> groc` in Ninja to [add tasks to a list without opening it](/help/ninja-add-to-list)."
+        "Hover a task and click the flag at the end of its line (Set priority) for `P1` High, `P2` Medium or `P3` Low, or the calendar beside it (Set date) for [a due date, a repeat or an alert](/help/task-due-dates). `/priority`, `/remind`, or typing `p1 `, `!high ` or `!1 ` on a checkbox line work too. Whole task lists can hold a priority from their \"...\" menu or from [Ninja](/help/ninja-quick-add), and Tasks filters by priority and date. For columns of cards, see [Kanban boards](/help/kanban).",
+        "The quick-add box at the top of Tasks (and in the Home Tasks widget) appends to a note called Quick Tasks (created for you on first use) and understands both plain words and [popular quick-add shortcuts](/help/ninja-short-syntax), turning dates, repeats and priorities into chips on the task. The same view offers list and grid layouts, a completed-tasks toggle, and task search. From anywhere, type `milk, eggs >> groc` in Ninja to [add tasks to a list without opening it](/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "How do I set a due date or start date on a task?",
+      "a": [
+        "Hover a task and click the calendar icon at the end of its line (Set date), which stays faintly visible on a touch screen, or type `/remind` inside the task. The Date & reminders menu offers Today, Tomorrow and Next week in one tap, plus Start date, Due date, Alert and Repeat. With a start date, the task spans those days on the [calendar](/help/calendar). The date shows as a chip on the line: click it to change the date or pick Remove date.",
+        "Dates and [repeats](/help/repeating-tasks) are free and stay silent; an alert time that [rings as a reminder](/help/reminders) is part of Pro. You can also type the date with the task, such as `Call dentist friday`, in the quick-add box of Tasks or [in Ninja](/help/ninja-add-to-list). Once tasks carry dates, Tasks filters them by Past due, Today and Upcoming, and Past due offers Move all to today."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "How do repeating or recurring tasks work?",
+      "a": [
+        "Click the calendar icon on a task (Set date) and pick Repeat: Every day, Every weekday (Monday to Friday), Every week, Every month, Every year, or Custom. When you check a repeating task off, it stays in the list as a done copy, and a fresh unchecked copy appears with the next date and its subtasks unchecked. The done copy keeps your history and never repeats again.",
+        "Under Custom, On schedule keeps fixed dates, such as every Monday, and skips ahead past days you missed; After completion counts from the day you check the task off, for a chore like watering plants every 3 days. Repeats are free; an alert time, which carries over to each new copy, is part of Pro. To stop, pick Does not repeat, and clear old copies with [Delete checked items](/help/checklists)."
       ]
     },
     "journal": {
       "q": "How does the journal work, and what can I track?",
       "a": [
-        "Journals is a dedicated view for dated entries: one tap creates today's entry, and the calendar button next to it [backfills a recent day you missed](/help/log-missed-day). An entry is a normal note plus optional trackers: mood on a 1-10 scale with 24 emotion tags, sleep, activity, [medications](/help/add-medication), energy, focus, and more. [\"Configure trackers\" inside any entry toggles the built-ins](/help/choose-trackers), and Pro adds [up to 20 custom trackers](/help/custom-trackers) (scales, numbers, yes/no).",
-        "Statistics (in Settings, or the stats icon in the footer) has three tabs. Overview sums up today and your week; Trackers charts every tracker you log, custom trackers included, over a range you pick, [shows what goes with a better or a worse mood](/help/what-moves-mood) on the same day or the day after, and opens a tracker's own page with a tap; Writing covers your words and notes. A medication opens its adherence calendar. Exports are generated on your device: \"Download JSON\" is free, and Pro adds [a \"Doctor PDF\"](/help/doctor-pdf) to bring to appointments, [a copy-ready AI prompt](/help/ai-prompt) for the chatbot of your choice, the comparisons, and [the week in review](/help/week-in-review). Tracker data lives inside the encrypted entry, so [the server can read none of it](/help/tracker-privacy)."
+        "Journals is a dedicated view for dated entries: one tap creates today's entry, and the calendar button next to it [backfills a recent day you missed](/help/log-missed-day). An entry is a normal note plus optional trackers: mood on a 1-10 scale with 24 emotion tags, sleep, activity, [medications](/help/add-medication), energy, focus, and more. [\"Configure trackers\" inside any entry toggles the built-ins](/help/choose-trackers), and Pro adds [up to 20 custom trackers](/help/custom-trackers) (scales, numbers, yes/no). On iPhone and Android, you can also [sync daily metrics from Apple Health or Health Connect](/help/health-sync).",
+        "Statistics (in Settings, or the stats icon in the footer) has three tabs. Overview sums up today and your week; Trackers charts every tracker you log, custom trackers included, over a range you pick, [shows what goes with a better or a worse mood](/help/what-moves-mood) on the same day or the day after, and opens a tracker's own page with a tap; Writing covers your words and notes. A medication opens its adherence calendar. Exports are generated on your device: \"Download JSON\" is free, and Pro adds [a \"Doctor PDF\"](/help/doctor-pdf) to bring to appointments, [a copy-ready AI prompt](/help/ai-prompt) for the chatbot of your choice, the comparisons, and [the week in review](/help/week-in-review). Tracker data lives inside the encrypted entry, so [with self-custody the server holds nothing that opens it](/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Is there a PrivacyNotes browser extension?",
       "a": [
-        "Yes, for Chromium and Firefox-based browsers on a computer, and it is free. It saves the page you are reading as a note, its main text and pictures, or as a bookmark, it writes a new note of your own, and it can show the logins, cards, SSH keys and bookmarks for the site you are on. Copy a value with one click, or choose Fill (or press Control+Shift+L on Mac, Alt+Shift+L elsewhere) and the extension types the login for that site into the page. It never fills forms by itself.",
+        "Yes, for Chromium and Firefox-based browsers on a computer, and it is free. It saves the page you are reading as a note or a bookmark, writes a new note of your own, and shows the logins, cards, identities, SSH keys and bookmarks for the site you are on. Pick a login from the menu on the sign-in field, copy a value with one click, or choose **Autofill** (Control+Shift+L on Mac, Alt+Shift+L elsewhere). \"Autofill on page load\" in its settings fills as the page opens; it is off by default.",
         "Open Settings > Downloads > Browser extension, add the extension from your browser's store, pick what it may do, then choose Make a code. Copy the one-time code and paste it into the extension. To remove it, choose Remove next to it under Browser extensions on the same page. An extension does not use one of your device slots. A free account connects one browser; Pro connects up to 10. [How it keeps your notes safe](/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Can the browser extension read my notes?",
       "a": [
         "No. The extension never holds the key that opens your notes. It locks each clip before it leaves your browser, and one of your apps turns it into a note at its next sync.",
-        "If you turn on logins, the extension sees your logins and the passkeys saved in them, your cards, the public half of your SSH keys, your bookmarks, and your unlocked tag and folder names (folder names on Pro), never a note's text and never an SSH private key. They are protected by a PIN or passcode you set for the extension, separate from the app's. After 10 wrong tries within 30 days the browser is disconnected, so a copy of your browser cannot be guessed open. Logins lock when the computer has had no keyboard or mouse input for the time you choose in the extension (15 minutes unless you change it), after 7 days at the latest, and always when the browser closes. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "If you turn on logins, the extension sees your logins and passkeys, your cards, your identities with their Social Security, passport and license numbers, the public half of your SSH keys, your bookmarks, and your unlocked tag and folder names (folder names on Pro), never a note's text or an SSH private key. A PIN or passcode you set for the extension, separate from the app's, protects them. After 10 wrong tries within 30 days the browser is disconnected, so a copy of your browser cannot be guessed open. Logins lock when the computer has had no keyboard or mouse input for the time you choose (15 minutes unless you change it), after 7 days at the latest, and always when the browser closes. The details are in our [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,7 +791,7 @@
     "protect-section": {
       "q": "Can I lock only the Vault, or another section, with my PIN?",
       "a": [
-        "Yes, and it is free. Right-click the Vault in the sidebar, or long-press it on a phone, and choose **Protect Vault**. Notes, Tasks, Drawings, Files, Journals, Calendar, Contacts, Bookmarks and Trash work the same way. If you have no PIN yet, the app asks you to set one first. You open the section with your PIN or [biometric unlock](/help/biometric-unlock).",
+        "Yes, and it is free. Right-click the Vault in the sidebar, or long-press it on a phone, and choose **Protect Vault**. Notes, Tasks, [Canvas](/help/canvas), Files, Journals, Calendar, Contacts, Bookmarks and Trash work the same way. If you have no PIN yet, the app asks you to set one first. You open the section with your PIN or [biometric unlock](/help/biometric-unlock).",
         "While a section is locked, its items do not show anywhere else either: not in All, Home, search or Trash. One unlock opens every protected section and [every protected note](/help/locked-vs-protected) for the time you set in Settings > Security > Lock > \"Ask for the PIN again after\". To lock a section sooner, click the open lock beside its name, or choose **Lock now** in its menu.",
         "The [browser extension](/help/browser-extension-security) has its own unlock, so it still fills your logins. Items you delete from a locked section still follow [Trash auto-delete](/help/trash-auto-delete), and **Empty** in the Trash asks for your PIN first."
       ]
@@ -684,8 +799,15 @@
     "lock-reload": {
       "q": "Why does the page reload when PrivacyNotes locks?",
       "a": [
-        "Because the reload is how a locked app lets go of your notes. With the app lock on, locking saves your last edit and then starts the app again behind the lock screen, so the locked app no longer holds your recovery phrase, its keys or the notes you had open. It happens when you choose **Lock app**, and when the app locks by itself after the time you set in Settings > Security > Lock > \"Lock again after\".",
+        "Because the reload is how a locked app lets go of your notes. With [the app lock](/help/app-lock) on, locking saves your last edit and then starts the app again behind the lock screen, so the locked app no longer holds your recovery phrase, its keys or the notes you had open. It happens when you choose **Lock app**, and when the app locks by itself after the time you set in Settings > Security > Lock > \"Lock again after\".",
         "Unlock as usual with your PIN, passcode or [biometric unlock](/help/biometric-unlock), and the note you had open comes back. Nothing you wrote is lost. [Reminders](/help/reminders) still ring while the app is locked, as \"Reminder\" and the time."
+      ]
+    },
+    "duress-pin": {
+      "q": "Can I set a duress PIN that wipes the app if I am forced to unlock it?",
+      "a": [
+        "Yes. A duress PIN is a second PIN that you give instead of your real one. Typed on the lock screen or on a protected note, it silently signs you out and removes the PrivacyNotes data from this device. Your synced notes stay on the server, and they come back when you later sign in with your recovery phrase or your login. It is free, and with a passcode it is a duress passcode.",
+        "Set a PIN or passcode first, then open Settings > Security > PIN and choose \"Set up duress PIN\". It belongs to the device where you set it, and it needs sync turned on, so your notes can come back, and \"Trust this device\" at sign-in. Turn on \"Lock the app\" in Settings > Security > Lock, so [the lock screen](/help/app-lock) asks on every open, and turn off biometric unlock, because a fingerprint or face opens the app without the duress PIN."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "I lost a device. How do I protect my notes?",
       "a": [
         "From any signed-in device, open Settings > Account > \"Registered devices\" and [remove the lost one](/help/remove-device). The next time that device comes online it is signed out and its local data is wiped, within about a minute of its next use. It stays listed under \"Recently removed\" for 72 hours so you can confirm it is gone.",
-        "Set the app lock (PIN or biometric) on anything portable, and keep your OS screen lock on. A device wipes when it next reconnects, so those local gates are what stand between a lost phone and your notes until then. The phrase is the real key: anyone holding it can sign in again, so if you suspect the phrase itself leaked, follow the [phrase leak playbook](/help/phrase-compromised) instead."
+        "Set [the app lock](/help/app-lock) (PIN or biometric) on anything portable, and keep your OS screen lock on. A device wipes when it next reconnects, so those local gates are what stand between a lost phone and your notes until then. The phrase is the real key: anyone holding it can sign in again, so if you suspect the phrase itself leaked, follow the [phrase leak playbook](/help/phrase-compromised) instead."
       ]
     },
     "own-storage-lost-device": {
@@ -761,7 +883,7 @@
       "a": [
         "Turn on automatic backups in Settings > Backup > Automatic. Pick a folder and how often, and PrivacyNotes writes a fresh \"Everything, encrypted (.pnbackupz)\" file there by itself: notes, journals, vault items, tasks, pictures, audio and files. It is free, and [this is how it works](/help/automatic-backups).",
         "Pick a folder that your cloud drive or NAS syncs, and the copy also leaves your device. The file is encrypted with your phrase key, so [it is safe in a cloud folder](/help/backup-cloud-folder). To make one copy by hand, use Settings > Backup > Manual > \"Everything, encrypted (.pnbackupz)\".",
-        "Keep one \"Everything, not encrypted (.zip)\" as well if you ever [move to a new phrase](/help/phrase-compromised): it restores into any vault, so store it somewhere you trust. [Sync is not a backup](/help/sync-not-backup), because it copies a deletion to every device."
+        "A backup made before you [change your phrase](/help/phrase-compromised) still restores after the change, with no extra step. [Sync is not a backup](/help/sync-not-backup), because it copies a deletion to every device."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Can someone open my backup file without my recovery phrase?",
       "a": [
-        "No, not an encrypted one. A \"Everything, encrypted (.pnbackupz)\" or \"Text only, encrypted (.pnbackup)\" file is encrypted with your phrase key, so [it opens only in your account](/help/backup-lost-phrase). Someone who finds the file sees its name, its size and the date, and nothing inside.",
+        "No, not an encrypted one. A \"Everything, encrypted (.pnbackupz)\" or \"Text only, encrypted (.pnbackup)\" file is encrypted with your phrase key, so [it opens only with your recovery phrase](/help/backup-lost-phrase). Someone who finds the file sees its name, its size and the date, and nothing inside.",
         "A \"Everything, not encrypted (.zip)\" from Settings > Backup > Manual is the exception: it opens on any computer, with no phrase. Automatic backups never make that type ([why not](/help/backup-unencrypted))."
       ]
     },
@@ -858,8 +980,8 @@
     "restore-new-device": {
       "q": "How do I restore an automatic backup on a new device?",
       "a": [
-        "Sign in on the new device with the same recovery phrase, or the same Google, Apple or GitHub login, and wait until the footer says \"Synced\". Most of your notes are already back at that point, through sync.",
-        "Then open Settings > Backup > Restore, choose \"Encrypted backup (.pnbackup, .pnbackupz)\", and pick the newest file from [your backup folder](/help/automatic-backups). The restore adds what the account is missing and keeps what is already there ([how a restore works](/help/restore-backup)). An encrypted backup opens only in the account that made it."
+        "Sign in on the new device with the same recovery phrase, or the same Google, Apple or GitHub login, and wait until [the footer says \"Synced\"](/help/sync-status). Most of your notes are already back at that point, through sync.",
+        "Then open Settings > Backup > Restore, choose \"Encrypted backup (.pnbackup, .pnbackupz)\", and pick the newest file from [your backup folder](/help/automatic-backups). The restore adds what the account is missing and keeps what is already there ([how a restore works](/help/restore-backup)). A backup from another account asks for that account's recovery phrase first."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "I lost my recovery phrase. Can my backups still help me?",
       "a": [
         "No, not if nobody can sign you in again. An encrypted backup opens only with your phrase key, so with self-custody and no phrase, nobody can open it, and we cannot either. If you let us store your key when you signed up with Google, Apple or GitHub, sign in with that login, and your backups open as before ([lost phrase](/help/lost-phrase)).",
-        "A \"Everything, not encrypted (.zip)\" made by hand is the one file that restores into a new account, because it needs no phrase. The best fix costs ten seconds: keep your recovery phrase on paper or in a separate password manager today."
+        "A \"Everything, not encrypted (.zip)\" made by hand is the one file that restores without your phrase. The best fix costs ten seconds: keep your recovery phrase on paper or in a separate password manager today."
       ]
     },
     "restore-backup": {
       "q": "How do I restore a backup?",
       "a": [
         "Open Settings > Backup > Restore and pick the format you have. \"Full backup (.zip)\" takes [the complete export](/help/export): notes, journals, vault items, tasks, images, audio, and files. \"Encrypted backup (.pnbackup, .pnbackupz)\" takes either encrypted export. Your file is read and decrypted on your device, and restoring is free on every tier.",
-        "A restore matches notes by id. A note you already have is updated only when the backup's copy is newer, a note in your trash comes back out, a note you lack is added once, and restoring the same file again changes nothing unless you edited a restored note in between, which brings the older copy back beside your edit. A file with no ids of ours, from another app or from a backup made by an older version of this one, adds its notes as new ones every time. Both encrypted formats open only in the account that created them, because they are encrypted with that account's phrase key, while a .zip restores into any vault ([which backup to make](/help/backup-strategy))."
+        "A restore matches notes by id. A note you already have is updated only when the backup's copy is newer, a note in your trash comes back out, a note you lack is added once, and restoring the same file again changes nothing unless you edited a restored note in between, which brings the older copy back beside your edit. A file with no ids of ours, from another app or from a backup made by an older version of this one, adds its notes as new ones every time. An encrypted backup from another account asks for that account's recovery phrase first, while a .zip restores into any vault with no phrase ([which backup to make](/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,7 +1030,7 @@
     "upload-failed": {
       "q": "Why did my file upload fail?",
       "a": [
-        "The error names which ceiling you hit. Per file: 5 MB on Free, 50 MB on Pro, [100 MB with any storage add-on](/help/storage-addons). In total: everything you sync must fit your account's storage (50 MB Free, 1 GB Pro, more with add-ons), so a full quota fails an upload even when the file itself is small. Any file type is accepted.",
+        "The error names which ceiling you hit. Per file: 5 MB on Free, and on Pro up to 5 GB in the desktop and mobile apps or 2 GB in a browser (100 MB on WebDAV own storage). In total: everything you sync must fit your account's storage (50 MB Free, 1 GB Pro, [more with add-ons](/help/storage-addons)), so a full quota fails an upload even when the file itself is small. Any file type is accepted.",
         "Check the storage bar in the Files view or under Settings > Storage, then pick the cheapest fix: [free up space](/help/storage-usage), upgrade, or shrink the file (phone photos are often multi-MB originals; [a compressed JPEG](/help/image-quality) is a fraction of the size). An upload that fails for want of a connection is kept, not lost: the file stays on this device and goes up by itself once you are back online, and Settings > ID & Sync counts it as waiting until then."
       ]
     },
@@ -916,7 +1038,7 @@
       "q": "Why did notes disappear from my trash?",
       "a": [
         "[Trash is not an archive](/help/archive): by default, anything in it is permanently deleted after 30 days. The switch sits in the Trash view itself, labeled \"Auto-delete after 30 days\" - turn it off there if you want trash kept forever, and the setting syncs to all your devices. The cleanup runs on your device when the app opens, because the server cannot see which encrypted notes are trashed.",
-        "Permanently deleted means gone: no device and nobody on our side can bring it back, [only a backup you made earlier](/help/backup-strategy). If you use trash as a someday-maybe pile, disable auto-delete or restore notes before day 30. Until then, trashed notes still count toward [your storage](/help/storage-usage) - \"Empty\" in the same view frees that space immediately."
+        "Permanently deleted means gone: no device and nobody on our side can bring it back, [only a backup you made earlier](/help/backup-strategy). If you use trash as a someday-maybe pile, disable auto-delete or [restore notes](/help/restore-from-trash) before day 30. Until then, trashed notes still count toward [your storage](/help/storage-usage) - \"Empty\" in the same view frees that space immediately."
       ]
     },
     "dead-mans-switch": {
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "How do I leave PrivacyNotes completely?",
       "a": [
-        "[Export first](/help/export), delete second - both self-serve. Two pages cover every exit route. Settings > Backup > Manual has \"Everything, not encrypted (.zip)\" for a complete copy. Settings > Transfer > Export has \"Notes only (.zip)\" in Markdown and the HTML archive for your next notes app, and \"Vault items (.json)\" in Bitwarden-compatible format for your next password manager. Exports are generated on your device.",
+        "[Export first](/help/export), delete second - both self-serve. Two pages cover every exit route. Settings > Backup > Manual has \"Everything, not encrypted (.zip)\" for a complete copy. Settings > Transfer > Export has \"Notes only (.zip)\" in Markdown and the HTML archive for your next notes app, and \"Vault items (.json)\" in Bitwarden or Credential Exchange format for your next password manager. Exports are generated on your device.",
         "Then Settings > Account > \"Delete account & data...\": type DELETE, and your synced notes, files, devices, settings, and the account itself are permanently removed. Records of a storage subscription and a minimal security identifier stay, and backups taken before the deletion expire after seven days, encrypted copies of files after up to 30 days ([details](/help/delete-account)). [An active storage add-on must be canceled first](/help/manage-storage-addon) under Settings > Storage. No dark patterns and no win-back emails - your data is yours, including on the way out."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, the direct APK, or Google Play: which Android download?",
+      "q": "Google Play, Zapstore, Obtainium or APK: which Android download?",
       "a": [
-        "Take Google Play if you want the usual route: it installs and updates the app like any other, and purchases in the app are billed by Google. Take [Obtainium](/help/obtainium) if you want the app to stay current on its own with no Google account, and [the direct APK](/help/android-updates) if you would rather not run a second app for it. Obtainium and the APK hand you the same file signed with the same key, so you can move between those two at any time: Obtainium adopts an APK you already sideloaded, and the website APK installs over an Obtainium one. The Play build is signed with a different key, so moving between Play and either of the other two means uninstalling first.",
+        "We recommend [Zapstore](https://zapstore.dev/apps/app.privacynotes): it keeps the app current with no Google account, and it checks our signature before every install. Take Google Play if you want the usual route, where purchases in the app are billed by Google. [Obtainium](/help/obtainium) also keeps the app current without Google, and [the direct APK](/help/android-updates) suits you if you would rather not run a second app for it. Zapstore, Obtainium and the APK hand you the same file signed with the same key, so you can move between those three at any time. The Play build is signed with a different key, so moving between Play and any of the other three means uninstalling first.",
         "Either route is easy to change your mind about later. Before any switch that means uninstalling first, confirm the app reads \"Synced\" and have your recovery phrase or [a sign-in QR from another device](/help/add-second-device) ready, because uninstalling clears the local copy."
       ]
     },
@@ -1023,7 +1145,7 @@
     "spaces": {
       "q": "How do spaces work?",
       "a": [
-        "Spaces [split your library into separate views](/help/organize). Personal and Work are always ready, and you can add up to four more custom spaces (up to six total) and give each one its own name and icon in **Settings > Lists > Spaces** or from **+ New space** in the sidebar space menu. Picking **All spaces** shows every item, while picking a space filters the lists, calendar, tags and graph to that space. Each device keeps its own active space and optional per-space color theme, and opening a link to an item in another space switches to it. Spaces are a view filter only: every item still syncs to every device and goes into every backup.",
+        "Spaces [split your library into separate views](/help/organize). Personal and Work are always ready, and you can add up to four more custom spaces (up to six total) and give each one its own name and icon in **Settings > Lists > Spaces** or from **+ New space** in the sidebar space menu. Picking **All spaces** shows every item, while picking a space filters the lists, calendar, tags and [graph](/help/graph-view) to that space. Each device keeps its own active space and optional per-space color theme, and opening a link to an item in another space switches to it. Spaces are a view filter only: every item still syncs to every device and goes into every backup.",
         "A top-level folder belongs to one space with everything inside it, and the menu of any folder or item lets you move it to another active space. An item in no folder belongs to Personal (the first default space), and anything created in All spaces lands in Personal as well. You can hide any extra space in Settings without deleting its folders or items (they appear under Personal until you turn that space back on), or switch **Spaces** off in Settings > Lists > Spaces to show everything together again. Spaces need Pro."
       ]
     },
@@ -1034,18 +1156,60 @@
         "Settings > Lists > Sidebar and All holds the same choice as a table, plus a second one. The **Sidebar** column picks the sections the sidebar shows, and the **All** column picks which kinds of items the All list holds, so journal entries can leave All while Journals stays in the sidebar. Both choices follow your account to your other devices, and both are free. To keep Journals but drop the \"How are you today?\" card, hide it from [the check-in options](/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "How do I set up my Home page and its widgets?",
+      "a": [
+        "Click **Home** in the sidebar, then **Add widget** to pick cards from a gallery, such as Open tasks, Coming up, Recently edited, Quick capture, A note or On this day. **Layouts** swaps the whole page for a ready-made set (Everyday, Journal, Planner, Writer or Wellness), and its last row resets it. Every change saves at once, Home holds up to 40 widgets, and your layout follows your account to your other devices.",
+        "Drag a card by the grip on its top edge to move it, and with a mouse, drag its bottom corner to resize it. A click on the grip opens its menu, with sizes, moves and **Remove**, which offers Undo. To put a note, tag or folder on Home from where it lives, choose **Show on Home** in its menu. Home and most widgets are free, and the gallery marks the widgets that need Pro."
+      ]
+    },
+    "search-notes": {
+      "q": "How do I search all my notes for a word or a phrase?",
+      "a": [
+        "Type in the search field at the top of the list, or press / to jump there. Every word you type must appear in an item's title, text, tags or place, in any order, and capital letters and accents do not matter. A word also finds longer words that start with it, so \"garden\" finds \"gardening\". Put words in quotes, such as \"rent increase\", to find that exact phrase. In All the search covers every kind of item, and in a section, folder or tag only that list.",
+        "The best matches come first, and the note you open shows your words in its find bar. Typing a date, such as 2026-10-14, also lists the items dated that day. While a [PIN-protected note](/help/locked-vs-protected) is locked, search finds it by its title and tags only. [Search runs on your device](/help/search-local), even offline, and it is free. To look inside one open note, use [find in note](/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "How do I sort or group my notes list?",
+      "a": [
+        "Click **Sort and view options**, the button beside the search field at the top of the list. Under **Sort by**, pick Date created, Date modified, Title or Size, and the ASC or DESC button beside them flips the order. **Group by** splits the list under headings by Date, First letter or Folder, and some lists add Type or Website. Pinned items always stay at the top, whatever the sort.",
+        "Click a group's heading to fold it, or right-click a heading for **Collapse all groups**. **A row shows** in the same panel picks what each row carries, such as the preview, the date or the cover. Inside a folder or a tag, **Keep for this folder** or **Keep for this tag** gives that one list its own sort, view and layout. Your sort and groups follow your account to your other devices, and all of it is free."
+      ]
+    },
+    "tabs": {
+      "q": "Can I open several notes in tabs?",
+      "a": [
+        "Yes. Right-click an item in a list and choose **Open in tab**, or Option-click it on a Mac, Alt-click it on Windows, or middle-click it. Dragging items onto the tab strip above the open note works too. By default the tab you are on follows whatever you open next, like a browser tab, and **Pin tab** in a tab's right-click menu keeps its item. The same menu has **Close tab**, **Close other tabs** and **Close all tabs**, and pinned tabs follow your account to your other devices.",
+        "To make tabs only on purpose, turn off Settings > Lists > General > \"Opening an item replaces the current tab\". That closes the tabs that are not pinned, and from then on only **Open in tab** makes a new one. On a phone, the tab counter in the bottom bar shows your tabs as cards, with **Find note** and **New tab** to add more. Tabs are free."
+      ]
+    },
     "note-links": {
       "q": "How do I link one note to another?",
       "a": [
         "Type [[ anywhere in a note and start typing a title. Pick a note from the list and it becomes a note-link you can click. If nothing matches, choose \"Create\" and the new note is made and linked in one step. The toolbar button \"Link to another note\" does the same thing. To open a note at one of its sections, type # after the title and pick the heading. The link icon on a heading in the outline panel copies such a link for you.",
-        "Note-links live inside the note, so they export with it and travel with an import: [an Obsidian vault keeps its links](/help/import/obsidian), and [Evernote note links are converted on the way in](/help/import/evernote). To find what points at a note, search its title: every note linking to it carries those words."
+        "Note-links live inside the note, so they export with it and travel with an import: [an Obsidian vault keeps its links](/help/import/obsidian), and [Evernote note links are converted on the way in](/help/import/evernote). To see what points at a note, open **Connections** in its corner, or press Cmd+Shift+X on a Mac or Ctrl+Shift+X on Windows and Linux: **Linked from** [lists every note that links to it](/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "How do I see which notes link to this one (backlinks)?",
+      "a": [
+        "Click **Connections** in the corner of an open note, or press Cmd+Shift+X on a Mac or Ctrl+Shift+X on Windows and Linux; it shows once the note has a link or a suggestion. **Linked from** lists every note that links to this one, and **Links to** lists the notes it links to, including any that are not created yet. A small graph at the top shows the same neighbors one or two hops out, and **Full graph** opens [the whole map](/help/graph-view). Connections is free.",
+        "**Suggested connections** adds notes on the same topic that no link joins yet, and says why. Click in the note where the link belongs, then choose **Link at the cursor** on a suggestion, or **Link as a footnote**; **Not related** stops suggesting that pair. To list links only, turn off **Suggested connections** in Settings > Editor > Behavior. The [Smart connections](/help/no-ai) plugin, part of Pro, also finds notes with the same meaning."
+      ]
+    },
+    "graph-view": {
+      "q": "Is there a graph view of how my notes connect?",
+      "a": [
+        "Yes, and it is free. Click **Graph** in the footer, or press Cmd+Option+G on a Mac or Alt+Shift+G on Windows and Linux. Your items show as dots and your [note-links](/help/note-links) as lines between them: scroll to zoom, double-click a dot to open it, and hold Option or Alt while you drag from one dot to another to link them. **Collapse folders** turns each folder into one dot, and **Suggested** adds likely links you have not made yet.",
+        "**Controls** colors the dots by Looks, Kind or Hubs and picks what to include, **Views** saves a filter and focus to come back to in one tap, and **Replay** plays your graph growing over time. The **Explore** tab lists suggested bridges, missing note-links, unconnected items and your top hubs. Graph and Explore are free, and the **Places** tab beside them, a map of your items with a location, needs Pro. Each open note also shows its own small graph in [Connections](/help/connections)."
       ]
     },
     "appearance": {
       "q": "Can I change how the app looks?",
       "a": [
-        "Yes. Settings > Design holds the look: **Mode** switches between Light, Dark and Auto, which follows your system, and you pick one color theme for light mode and one for dark. Settings > Editor holds how you write: **Text size** has five steps and scales your writing surface only, so the interface around it stays put, **Note font** picks Sans, Serif or Mono, [or a font installed on your computer](/help/note-font), **Nested numbers** decides whether a numbered list inside a numbered list counts 1, 1, 1 or 1.1.1, and **Editor** decides whether notes open Formatted or as plain Markdown. Settings > Lists lays items out as a List or a Grid. In the desktop apps, **App size** in Settings > Design [scales the whole window](/help/window-zoom). The **Design** button in the footer holds the settings you change most, with three favorite themes for each mode.",
-        "Color themes need Pro: the default theme is free and Pro unlocks the rest, in light and dark alike, plus [themes of your own](/help/custom-themes). [Zen mode, which hides everything except your text](/help/zen-mode) (Cmd+Shift+F), is Pro too. Moving the [toolbar](/help/format-bar) to the top or the bottom is free, and arranging its buttons is Pro. Mode, the color themes you pick and your three favorites, text size, note font, List or Grid, and App size stay on the device you set them on. The editor mode, line spacing, nested numbers, note colors and your list settings follow your account to your other devices."
+        "Yes. Settings > Design holds the look: **Mode** switches between Light, Dark and Auto, which follows your system, and you pick one color theme for light mode and one for dark. Settings > Editor holds how you write: **Text size** has five steps and scales only your writing, **Note font** picks Sans, Serif or Mono, [or a font installed on your computer](/help/note-font), **Nested numbers** decides whether a numbered list inside a numbered list counts 1, 1, 1 or 1.1.1, and **Editor** decides whether notes open Formatted or as plain Markdown. Settings > Lists lays items out as a List or a Grid. In the desktop and phone apps, **App size** in Settings > Design [scales the whole app](/help/window-zoom). The **Design** button in the footer holds the settings you change most, with three favorite themes for each mode.",
+        "Default, Christmas Light, Christmas Dark and New Year's Eve are free, and Pro unlocks every other color theme, in light and dark alike, plus [themes of your own](/help/custom-themes). [Zen mode, which hides everything except your text](/help/zen-mode) (Cmd+Shift+F), is Pro too. Moving the [toolbar](/help/format-bar) to the top or the bottom is free, and arranging its buttons is Pro. Mode, the color themes you pick and your three favorites, text size, note font, List or Grid, and App size stay on the device you set them on. The editor mode, line spacing, nested numbers, note colors and your list settings follow your account to your other devices."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Yes. Open Settings > ID & Sync and press \"Pause sync\". That device stops sending anything to the server: notes, settings and files alike. You keep writing exactly as before, everything queues locally, and the moment you resume it all goes up.",
         "The pause belongs to that device alone. It does not travel to your other devices and it never clears itself, because a switch that keeps your notes on this device must not be undone by anything except you. One thing keeps running on purpose: the small heartbeat that lets a removed device learn it was removed, which is how a [lost device](/help/lost-device) still wipes itself.",
-        "A new account starts this way when \"Sync across devices\" stays off at sign-up, the default for an account made with a phrase alone. Until you turn sync on, your notes exist only on that device: if you lose it or clear its browser data, neither your phrase nor your login can bring them back, so export a backup now and then."
+        "A new account starts this way when \"Sync across devices\" stays off at sign-up, the default for an account made with a phrase alone. Until you turn sync on, your notes exist only on that device: if you lose it or clear its browser data, neither your phrase nor your login can bring them back, so export a backup now and then. Manual exports in Settings > Backup > Manual work anytime while paused, and [automatic backups](/help/automatic-backups) keep running offline once a device has completed one initial sync; in-app [backup restore](/help/restore-backup) waits for a sync pull in the current session so it cannot duplicate synced notes (only a [local-only vault](/help/local-only) restores offline permanently)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "What happens if I clear my browser data or cookies?",
       "a": [
         "The web app keeps your notes in your browser's own storage, so clearing site data for PrivacyNotes wipes the local copy and signs you out. Everything that already synced is safe: sign in with your recovery phrase and it comes back. Anything that had not synced yet is gone, because we never had a copy of it.",
-        "So do two things. Check that the footer says \"Synced\" before you clear anything, and keep your phrase on paper or in a separate password manager, because a cleared browser cannot ask you nicely for it. [The desktop and mobile apps](/help/platforms) are not affected at all: [they keep their own storage](/help/data-on-disk), which a browser cleanup never touches."
+        "So do two things. Check that [the footer says \"Synced\"](/help/sync-status) before you clear anything, and keep your phrase on paper or in a separate password manager, because a cleared browser cannot ask you nicely for it. [The desktop and mobile apps](/help/platforms) are not affected at all: [they keep their own storage](/help/data-on-disk), which a browser cleanup never touches."
+      ]
+    },
+    "sign-out": {
+      "q": "What happens to my notes when I sign out?",
+      "a": [
+        "Everything that synced stays on the server and comes back when you sign in again; only the copy on this device goes. Settings > Account > \"Sign out\" first uploads the note changes this device has not sent yet, then removes your notes and files here. Keep [your recovery phrase](/help/lost-phrase) or your login at hand, because you need it to sign back in.",
+        "Pictures and files that have not finished uploading are not sent first: the confirm names them, and signing out deletes them, so choose \"Stay signed in\" and let them finish. If the upload of your notes cannot finish, for example offline, the app asks \"Some changes are not uploaded yet\", and \"Sign out anyway\" loses those changes. A vault that never synced asks \"Delete everything on this device?\", because the server has no copy: choose \"Export backup\" first."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Can I use PrivacyNotes on a shared or public computer?",
       "a": [
         "Yes. Open the web app at https://use.privacynotes.app, sign in with your recovery phrase and clear **Trust this device** before you continue. The browser then keeps the sign-in in that tab only: closing the tab or the window signs you out, and the next visit asks for your full phrase again. There is nothing to install and nothing to carry on a USB drive.",
-        "Your notes are encrypted on the computer, and the phrase that opens them leaves with the tab. App lock and biometric unlock stay off there, because both keep a protected copy of your phrase on the device. The box shows only when you sign in with [your recovery phrase](/help/lost-phrase): a sign-in with Google, Apple or GitHub always trusts the device. When you are done, sign out, which also wipes the encrypted copy of your notes from that browser. On your own devices, leave the box ticked to stay signed in."
+        "Your notes are encrypted on the computer, and the phrase that opens them leaves with the tab. App lock and biometric unlock stay off there, because both keep a protected copy of your phrase on the device. The box shows only when you sign in with [your recovery phrase](/help/lost-phrase): a sign-in with Google, Apple or GitHub always trusts the device. When you are done, [sign out](/help/sign-out), which also wipes the encrypted copy of your notes from that browser. On your own devices, leave the box ticked to stay signed in."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Can I print a note or save it as a PDF?",
       "a": [
-        "Yes. Right-click a note, or open its share menu, and choose \"Print / Save as PDF\". Your system print dialog opens, so you can send it to a printer or save a PDF from there. The page renders clean on white with your formatting intact, whatever theme you use in the app.",
+        "Yes. Right-click a note and choose Export > \"Print / Save as PDF\", or choose **Print** in its share menu. Your system print dialog opens, so you can send it to a printer or save a PDF from there. The page prints in light colors with your formatting intact, whatever theme you use in the app: on white, or on a light version of the note's background color when it has one.",
         "It is generated on your device like every other [export](/help/export), so nothing is uploaded to produce it. For several notes at once, select them and export as HTML: you get one printable page per note. [The \"Doctor PDF\" under Statistics](/help/doctor-pdf) is a separate, purpose-built wellness report and needs Pro."
       ]
     },
     "note-history": {
       "q": "Can I get an older version of a note back?",
       "a": [
-        "Yes, with Pro. Open the note's \"...\" menu and choose \"History\" to browse up to 50 earlier versions, compare one with the current note, and restore it. Restoring loses nothing: the current text is saved as a version first, so you can step back and forth. Versions are encrypted on your device like the note itself.",
+        "Yes, with Pro. Open the note's \"...\" menu and choose \"History\" to browse up to 50 earlier versions, compare one with the current note, and restore it. Restoring loses nothing: the current text is saved as a version first, so you can step back and forth. A vault item's version marks the fields that changed since the one before. The trash next to a version deletes it, and \"Delete all\" deletes the whole history of that item. Versions are encrypted on your device like the note itself.",
         "Each version is the note as it stood before an edit: one is saved at your first edit after a pause of five minutes, one every ten minutes while you keep writing, and one before an edit that removes more than half of a note of 200 characters or more, unless the last version is less than 30 seconds old. Note history is the one Pro feature that runs through the server, which is why [the demo keeps its own local copy](/help/try-before-signup) instead. Every tier has the [trash](/help/trash-auto-delete) as well, which holds a deleted note for 30 days."
       ]
     },
@@ -1261,7 +1432,7 @@
       "q": "Can I make my own color theme?",
       "a": [
         "Yes, with Pro. Open Settings > Design and choose **New theme**. Pick six colors (Background, Sidebar, Border, Text, Muted text and Accent) and the app suggests the rest, while the app behind the panel shows your theme as you go. A contrast check flags any text that is hard to read and offers **Fix all**. Save opens once every check passes.",
-        "The menu on each theme card has **Copy code**, which copies the theme as a short text code you can send to anyone, and **Paste theme code** adds one you received. [You pick one theme for light mode and one for dark](/help/appearance), and **Favorite** in a card's menu puts up to three themes of each mode in the **Design** button in the footer, and the themes you make sync to all your devices. Find more on [the themes page](https://privacynotes.app/themes), where you can also submit your own. Type a theme's name, such as `frost`, in [Ninja](/help/ninja) to switch to it, or `theme` to see them all. The Default theme is free, and every other theme needs Pro."
+        "The menu on each theme card has **Copy code**, a short text code you can send to anyone, and **Paste theme code** adds one you received. [You pick one theme for light mode and one for dark](/help/appearance), and the star on a card puts up to three themes of each mode in the footer's **Design** button, and the themes you make sync to all your devices. Find more on [the themes page](https://privacynotes.app/themes), where you can also submit your own. Type a theme's name, such as `frost`, in [Ninja](/help/ninja) to switch to it, or `theme` to see them all. Default, Christmas Light, Christmas Dark and New Year's Eve are free, and every other theme needs Pro."
       ]
     },
     "note-font": {
@@ -1276,15 +1447,15 @@
     "format-bar": {
       "q": "Can I choose which buttons show in the toolbar?",
       "a": [
-        "Yes. Click the gear at the end of the toolbar, or open Settings > Toolbar. Every button has three homes: **On the bar**, **In the + menu** or **Hidden**. Drag a button to move it, or click it for its options. A hidden button still works through [its keyboard shortcut](/help/keyboard-shortcuts) [and its Markdown](/help/markdown-syntax), so hiding one takes nothing away.",
-        "Moving the bar to the top or the bottom is free on every account. Arranging its buttons is part of Pro: on a free account, Settings > Toolbar works as a preview you can try, and your layout is saved once you have Pro. Your arrangement follows your account to every device, and **Reset to defaults** brings the standard bar back. On a touch screen the bar is a single row that scrolls sideways, on every account, so no button is tucked away behind a second row."
+        "Yes. Click the gear at the end of the toolbar, or open Settings > Toolbar, whose **Typing** and **Drawing** tabs arrange the note toolbar and the drawing toolbar. A button sits **On the bar**, **In the + menu**, **In the attach menu** (picture, file and recording) or **Hidden**. Drag a button to move it, or click it for its options. A hidden button still works through [its keyboard shortcut](/help/keyboard-shortcuts) [and its Markdown](/help/markdown-syntax), so hiding one takes nothing away.",
+        "Moving the bar to the top or the bottom is free on every account. Arranging its buttons is part of Pro: on a free account, Settings > Toolbar works as a preview you can try, and your layout is saved once you have Pro. Your arrangement follows your account to every device, and **Reset to defaults** brings the standard bar back. On a touch screen the bar is one row that scrolls sideways, so no button hides behind a second row."
       ]
     },
     "ninja": {
       "q": "What can I do with Ninja, the Cmd+K box?",
       "a": [
         "Ninja opens any item, adds new ones and runs commands, all from one box. Press Cmd+K on a Mac or Ctrl+K on Windows and Linux, K for Katana (Cmd+P or Ctrl+P works too), or click **Ninja** in the sidebar or the list header. Type part of a title to find notes, tasks, events, journal entries, Vault items, bookmarks, contacts, files, settings, tags and folders. Under the titles, **In the text** shows the line inside a note that holds your words, or the name of its location.",
-        "The first sign you type sets the mode: `+` [adds an item in plain words](/help/ninja-quick-add), `>` runs a command, `#` lists your tags and `/` your folders, and `>>` after some text [adds it to a list you already have](/help/ninja-add-to-list). Press Tab on a row for that item's menu, Option+Enter or Alt+Enter to open it in a tab, and Q anywhere to open the box with `+` typed. [Matching happens on your device](/help/search-local), and Ninja is free."
+        "The first sign you type sets the mode: `+` [adds an item in plain words](/help/ninja-quick-add), `>` runs a command, `#` lists your tags and `/` your folders, and `>>` after some text [adds it to a list you already have](/help/ninja-add-to-list). Press Tab on a row for that item's menu, Option+Enter or Alt+Enter to [open it in a tab](/help/tabs), and Q anywhere to open the box with `+` typed. [Matching happens on your device](/help/search-local), and Ninja is free."
       ]
     },
     "ninja-quick-add": {
@@ -1297,7 +1468,7 @@
     "ninja-dates": {
       "q": "Which dates and times can I type in Ninja?",
       "a": [
-        "Ninja reads dates the way you would say them to a person. Type a date alone, such as `tomorrow` or `oct 31`, and the first row opens the calendar on that day. After `+`, the same words schedule a new item, and before `>>` they [set an inline reminder or repeat on a task](/help/ninja-add-to-list) (at 9:00 AM when you leave out a time):",
+        "Ninja reads dates the way you would say them to a person. Type a date alone, such as `tomorrow` or `oct 31`, and the first row opens the calendar on that day. After `+`, the same words schedule a new item, and before `>>` they [set a date or repeat on a task](/help/ninja-add-to-list):",
         "- Days: `tonight`, `this saturday`, `day after tomorrow`, `in 3 days`, `oct 31`, `2026-12-24`\n- Times and lengths: `noon`, `3pm`, `9-5`, `3pm for 30m`, `for 3 days`\n- Ranges: `fri to sun`, `oct 20-25`\n- Repeats: `every weekday`, `every other friday`, `last friday of every month`, `every friday until dec 20`, `every monday 10 times`\n- Event alerts: `1h before`, `alert 1d and 1h`",
         "A date in digits follows **Date format** in Settings > Calendar > Date & Time, so `12/24` reads month first or day first as you set it. A year stays a year: `oct 31 2027` is never 8:27 PM. The date words follow the app language, and the word `add` works like `+` in English and in yours. Prefer symbol shortcuts from another app? See [supported quick-add syntax](/help/ninja-short-syntax). [Ninja is free](/help/ninja), and [reminders ring with Pro](/help/reminders)."
       ]
@@ -1310,14 +1481,14 @@
         "That line creates a 1:00 PM to 2:00 PM item today, tagged `#friends`, with High priority (`P1`) - and Ninja whispers `No symbols needed: 13:00 for 60m high priority` right below it. Click the whisper to switch to plain words, or click any chip to keep that word in the title instead.",
         "**Supported syntax by app:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (date), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (duration), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` or `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, natural dates\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, natural dates and times\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, natural dates and times\n- **Obsidian Tasks:** `#tag`, priority (`🔺` / `⏫` High, `🔼` Medium, `🔽` Low), dates (`📅` / `🛫` / `⏳ 2026-12-12`), repeats (`🔁 every week`)\n- **todo.txt:** leading `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
-        "Emails (`max@example.com`), uppercase codes (`Fix P1`), file types (`mp3`), and punctuation (`Done!`) stay untouched in your title. Everything runs locally on your device. [Ninja](/help/ninja) and priorities are free, and [task reminders](/help/reminders) are part of Pro."
+        "Emails (`max@example.com`), uppercase codes (`Fix P1`), file types (`mp3`), and punctuation (`Done!`) stay untouched in your title. Everything runs locally on your device. [Ninja](/help/ninja), priorities and dates are free; [alert times](/help/reminders) need Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "How do I add tasks to a list without opening it?",
       "a": [
-        "In Ninja, type the tasks, then `>>` and the list's name, and press Enter: `milk, eggs >> groc` adds two tasks to your Groceries list without leaving your note. A few letters of the name are enough, and a new name makes that list for you. Into a task list, [dates, times, repeats](/help/ninja-dates) and priorities (like `Call dentist tomorrow 9am p1 >> Errands`) preview and save as inline reminder and priority chips (9:00 AM if no time is given). Into a note or a journal entry, the text goes in as a paragraph.",
-        "Commas split the tasks, and quotes keep a comma, so `\"socks, warm\", charger` makes two. A toast confirms what was added, and when that list is open, one Undo takes it back. Ninja never writes into [an item behind your PIN](/help/locked-vs-protected), a read-only item or a Kanban board. [Tasks](/help/tasks), priorities and Ninja are free; [task reminders](/help/reminders) need Pro."
+        "In Ninja, type the tasks, then `>>` and the list's name, and press Enter: `milk, eggs >> groc` adds two tasks to your Groceries list without leaving your note. A few letters of the name are enough, and a new name makes that list for you. Into a task list, [dates, repeats](/help/ninja-dates) and priorities (like `Call dentist tomorrow p1 >> Errands`) preview and save as date and priority chips on the task. Into a note or a journal entry, the text goes in as a paragraph.",
+        "Commas split the tasks, and quotes keep a comma, so `\"socks, warm\", charger` makes two. A toast confirms what was added, and when that list is open, one Undo takes it back. Ninja never writes into [an item behind your PIN](/help/locked-vs-protected), a read-only item or a Kanban board. [Tasks](/help/tasks), priorities, [dates and repeats](/help/task-due-dates) and Ninja are free; a time like `9am` [rings as a reminder](/help/reminders) with Pro and stays plain text without it."
       ]
     },
     "screen-capture": {
@@ -1352,6 +1523,13 @@
         "Click a cell that shows an answer and the formula comes back, ready to change. Your note stores the formula itself, never the result, so an export and any other Markdown app show `=SUM(B2:B10)` exactly as you wrote it."
       ]
     },
+    "canvas": {
+      "q": "How do I make a mind map, a flowchart or a whiteboard?",
+      "a": [
+        "Open **Canvas** in the sidebar and use its New button, or pick **Mind map**, **Freeform**, **Drawing** or **Doodle** in the New menu anywhere in the app. A mind map lays itself out as you add ideas. A Freeform board is a whiteboard: place cards, sticky notes, checklists, pictures and note embeds anywhere, then wire them together. **Drawing** opens an Excalidraw sketch, and **Doodle** is for freehand pen drawing. Canvas is free on every account.",
+        "The New button in Canvas also starts from ready layouts, such as Flowchart, Decision tree, Org chart, Timeline and Moodboard. **Convert to board** turns a mind map into a Freeform board, and Undo switches it back. Press ? on a canvas for its shortcuts. The share menu exports a canvas as a Picture (.png), Vector (.svg) or JSON, and a mind map as Markdown too."
+      ]
+    },
     "gpx-tracks": {
       "q": "Can I add GPS tracks, routes, or GPX files to a note?",
       "a": [
@@ -1363,6 +1541,34 @@
         "Switch between **Metric (km, m, °C)** and **Imperial (mi, ft, °F)** in Settings > Calendar > Date & Time. Tracks are stored inside standard Markdown fences and encrypted on your device with the rest of your note, and you can export any track back to a `.gpx` file at any time."
       ]
     },
+    "image-toolbar": {
+      "q": "How do I resize, align or caption a picture in a note?",
+      "a": [
+        "Click or tap the picture to show its toolbar. The size buttons XS, S, M and L set its width, the field beside them takes any width from 10 to 100 percent of the text column, and you can also drag a corner. The align buttons place the picture left, center or right, and **Caption** adds a line of text under it. The link button makes the picture a link, which Cmd-click on a Mac or Ctrl-click on Windows and Linux opens.",
+        "The same bar copies the picture, opens it full size, downloads it or deletes it. **Text** reads the words in the picture with [Text in pictures](/help/ocr), which is part of Pro, while everything else on the bar is free. On a computer, right-click the picture for the same actions plus **Use as cover**, which makes it the note's cover."
+      ]
+    },
+    "scan-documents": {
+      "q": "Can I scan documents with auto-crop?",
+      "a": [
+        "Yes. PrivacyNotes has a built-in document scanner that runs on your device, and scanning is free. In a note, open the **Attach** menu (paperclip) in the toolbar and choose **Scan / OCR**, or type `/scan`. On iPhone and iPad it uses Apple's document camera to crop and flatten the page; elsewhere PrivacyNotes detects the page edges from your camera or photo, lets you drag a corner to adjust the crop, and flattens it when you choose **Use page**.",
+        "On the preview, turn on **Clean up** to filter out uneven lighting and brighten the paper to white, then choose **Insert as picture** (JPEG), **Insert as PDF** (one-page PDF), or **Insert as text** (Pro, using [Text in pictures](/help/ocr)). With Text in pictures on, **Also add the text** inserts the scan and its words together. Each scan adds one page; you can pin **Scan / OCR** directly to the toolbar in Settings > Toolbar."
+      ]
+    },
+    "ocr": {
+      "q": "Can PrivacyNotes read text from pictures, scans, or PDFs (OCR)?",
+      "a": [
+        "Yes, with the optional **Text in pictures** plugin (Pro). Turn it on in Settings > Downloads > Plugins: the iOS and macOS apps use Apple Vision built into your device with no download, and Windows, Linux, Android, and the web app download the offline OCR model once. Everything runs on your device and works without a connection, so nothing leaves your device ([how plugins work](/help/no-ai)).",
+        "To extract text, click **Text** on any picture or PDF in a note and choose **Copy text** or **Add text to note**, or pick **Insert as text** while [scanning a document](/help/scan-documents). For PDFs, PrivacyNotes reads embedded text first and runs OCR on scanned pages, up to 50 pages per run. You see and edit the recognized text first before choosing **Copy** or **Add text to note**; printed text works best. To rotate, merge or compress a PDF instead, use [Edit PDF](/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Can I merge, split, rotate or compress a PDF?",
+      "a": [
+        "Yes. Reading PDFs is free on every account, and editing them is part of Pro. Click **Edit** on a PDF in a note, **Edit PDF** in the PDF viewer, or right-click a PDF in Files and choose **Edit PDF**. On **Pages**, select pages to rotate, remove or extract to a new PDF, and **Add PDF** merges in the pages of another. **Compress** shrinks the file at Standard, Small or Tiny, and **To images** turns pages into JPEG or PNG pictures.",
+        "To merge several PDFs in one step, select two or more in Files and choose **Merge PDF**. Select two or more pictures instead and **Make PDF** binds them into one PDF. All of it runs on your device. When you are done, download the result, save it as a new copy, or replace the PDF in the note. Compressing saves pages as pictures, so their text can no longer be selected."
+      ]
+    },
     "checklists": {
       "q": "Can I clear, sort or reorder a checklist?",
       "a": [
@@ -1370,18 +1576,46 @@
         "To reorder by hand, drag the grip at the end of an item. Nested items move with it, and Escape cancels the drag. The grip shows when you hover on a computer and stays faintly visible on a touch screen. A checked item moves below the unchecked ones in its list by default; change that to **Keep in place** or **Grouped** (in a single collapsible Completed section at the bottom of the note) under **When checked** in Settings > Tasks. All of it is free."
       ]
     },
+    "kanban": {
+      "q": "How do I make a Kanban board?",
+      "a": [
+        "Pick Kanban in the New menu for a board of its own, or type `/kanban` in any note to add one there. A board starts with To do, In progress and Done columns, and every card is a task line, so it also shows in [Tasks](/help/tasks). Drag a card by its grip into another column, or tap the grip and pick a column under Move to. Click a column name to rename it.",
+        "The board's \"...\" menu switches between 3 columns and 4 columns and turns on Checkboxes; with Move checked to Done on, a card you check moves to the Done column. Each column's \"...\" menu sets its Color and icon, moves it left or right, or deletes it, and its cards join the column beside it. Remove board turns it back into plain lines without losing a card. Boards with 3 or 4 columns are free; Add column, up to 6 columns, is part of Pro."
+      ]
+    },
     "find-in-note": {
       "q": "How do I search for a word inside one note?",
       "a": [
         "Press Cmd+F on a Mac or Ctrl+F on Windows and Linux in an open note, or click the magnifier in the top corner of a long note. Type the word, then press Enter for the next match and Shift+Enter for the previous one, while the bar counts the matches. Press the same keys again, or click the X, to close it. Find works in read-only notes too.",
-        "With Pro you can also replace: press Option+Cmd+F on a Mac or Ctrl+H on Windows and Linux, or choose **Find and replace** in the note's \"...\" menu. Replace one match or **All** of them at once, with **Match case** when you need it. Both bars also work in **Show markdown**, where they reach the raw text, such as a code block's language. To search all your notes instead, use the list search, which the / key focuses. [Every search runs on your device](/help/search-local)."
+        "With Pro you can also replace: press Option+Cmd+F on a Mac or Ctrl+H on Windows and Linux, or choose **Find and replace** in the note's \"...\" menu. Replace one match or **All** of them at once, with **Match case** when you need it. Both bars also work in **Show markdown**, where they reach the raw text, such as a code block's language. To search all your notes instead, use [the list search](/help/search-notes), which the / key focuses. [Every search runs on your device](/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Why does text I copy show ** or - [ ] in other apps?",
+      "a": [
+        "Notes are written in Markdown, so apps that take only plain text get the Markdown behind what you copied: asterisks around bold words and `- [ ]` before a checkbox. Apps that read formatting, such as mail apps and word processors, still get the formatting. To copy just the words, open Settings > Editor > Behavior and set **Copied text** to **Plain text**, or right-click a selection and choose **Copy as plain text** for one copy.",
+        "Pasting has its own switch. **Pasted text** on the same tab decides what a paste from another app keeps: **Formatted** keeps its formatting, and **Plain text** pastes it as lines of plain text. On Windows and Linux, Ctrl+Shift+V pastes plain text once. Both settings are free and apply to the device you set them on."
+      ]
+    },
+    "spell-check": {
+      "q": "How do I turn off spell check, or change its language?",
+      "a": [
+        "Spell check comes from your device: your browser or operating system draws the red underlines and picks their language. To turn them off, open Settings > Language and switch off **Device spell check**. To turn them off in one note only, switch off **Spell check** in that note's \"...\" menu. Both are free and stay on the device you set them on.",
+        "To check another language, add or choose it in the spelling or keyboard settings of your browser or system, because that is where the dictionary lives. The language you pick for the app in Settings > Language changes its menus, not the underlines. If your device keeps checking a language you do not write in, turning spell check off is the quickest fix."
       ]
     },
     "window-zoom": {
-      "q": "Can I make the whole desktop app bigger or smaller?",
+      "q": "Can I make the whole app bigger or smaller?",
       "a": [
-        "Yes, in the desktop apps for Mac, Windows and Linux. Press Cmd and the plus key on a Mac, or Ctrl and the plus key on Windows and Linux, to make the whole window bigger. The minus key makes it smaller, and 0 brings it back to normal. The same control is **App size** in Settings > Design, with steps from 80% to 200%.",
+        "Yes, in the desktop apps for Mac, Windows and Linux and in the iOS and Android apps. Open Settings > Design and pick a step under **App size**: from 80% to 200% on a computer, and from 100% to 150% on a phone or tablet. On a computer the keys work too: Cmd and the plus key on a Mac, or Ctrl and the plus key on Windows and Linux, make it bigger, the minus key makes it smaller, and 0 brings it back to normal.",
         "App size scales everything at once: the sidebar, the list, the menus and your text. [To change only your writing](/help/appearance), use **Text size** in Settings > Editor. App size applies to the device you set it on. In a browser, the browser's own zoom does the same job."
+      ]
+    },
+    "app-icon": {
+      "q": "Can I change the app icon to something discreet?",
+      "a": [
+        "Yes, in the apps for Mac, Windows, Linux, iPhone, iPad and Android. Open Settings > System > App icon and pick one: beside the PrivacyNotes styles, **Discreet and neutral** holds Plain Page, Minimal Fold, Journal, Weather, Utilities and Camera, which look like an ordinary app. The desktop apps add theme icons as well. The icon applies to the device you pick it on, and it is free.",
+        "On a computer the name stays PrivacyNotes in search and on hover. On Android, Journal, Weather, Utilities and Camera also change the name under the icon, while notifications and system settings still say PrivacyNotes. An iPhone or iPad keeps the name under the icon and asks you to confirm each change, so move the app to the dock to show it without a name. To keep notes private on screen as well, [lock the app](/help/app-lock) and [hide it from screen capture](/help/screen-capture)."
       ]
     },
     "share-into-app": {
@@ -1416,7 +1650,7 @@
       "q": "Can I change how dates are shown?",
       "a": [
         "Yes, in Settings > Calendar > Date & Time. **Date format** offers Automatic, Day first, Month first and Year first (ISO), and **Clock** offers Automatic, 24-hour and 12-hour. Automatic follows the app's language and each device's region, and your choice applies on all your devices.",
-        "[Journal entries take their title from the date](/help/journal), and **Journal titles** in the same place offers ready-made formats in your date format, or **Custom pattern** to build your own from tokens such as `YYYY`, `MMMM` and `ddd`, with words in square brackets kept as typed. A new pattern applies to new entries only. To put today's date into any note, press Cmd+; on a Mac or Ctrl+; on Windows and Linux, and add Shift for the time as well. All of it is free."
+        "[Journal entries take their title from the date](/help/journal), and **Date titles** in the same place offers ready-made formats in your date format, or **Custom pattern** to build your own from tokens such as `YYYY`, `MMMM` and `ddd`, with words in square brackets kept as typed. Under **Use for**, turn it on for notes, task lists, drawings, doodles or canvases too: they then start with the date and the time as their title. A change applies to new items only. To put today's date into any note, press Cmd+; on a Mac or Ctrl+; on Windows and Linux, and add Shift for the time as well. All of it is free."
       ]
     },
     "connected-logins": {
@@ -1429,15 +1663,30 @@
     "calendar": {
       "q": "Is there a calendar, and what shows on it?",
       "a": [
-        "Yes. Calendar in the sidebar shows every item with a date in one place: events, [journal entries](/help/journal), notes and task lists with a date, and [the birthdays and other dates of your contacts](/help/contacts). The list beside it is the agenda of the coming days, and the large view switches between Day, Week and Month. Click an empty day, or drag over empty hours, to add an event right on the calendar, click any event to edit it in place, use the Ninja icon for text quick add, or drag an item to another day.",
-        "An event is its own kind of item: a note with a day, an end day, a time and a repeat. Type a whole line into [Ninja](/help/ninja-quick-add) after `+`, for example `+Dentist fri 3pm 1h before`, and he reads the day, the time and [the alert for you](/help/reminders). Type a day alone, such as `oct 31`, to open the calendar there. A note or a task list can carry a day, a time and an end day too, from the Schedule row of its \"...\" menu. The calendar is free."
+        "Yes. Calendar in the sidebar shows every item with a date in one place: events, [journal entries](/help/journal), dated notes, task lists and [single tasks](/help/task-due-dates), and [the birthdays and other dates of your contacts](/help/contacts). The list beside it is the agenda of the coming days, and the large view switches between Day, Week and Month. Click an empty day, or drag over empty hours, to add an event, click any event to edit it in place, use the Ninja icon for text quick add, or drag an item to another day.",
+        "An event is its own kind of item: a note with a day, an end day, a time and a repeat. Type a whole line into [Ninja](/help/ninja-quick-add) after `+`, for example `+Dentist fri 3pm 1h before`, and he reads the day, the time and [the alert for you](/help/reminders). Type a day alone, such as `oct 31`, to open the calendar there. Notes and task lists take a day, time and end day from the Date & reminders row of their \"...\" menu (Entry date on a journal). The calendar is free."
       ]
     },
     "reminders": {
       "q": "Do calendar reminders work when the app is closed?",
       "a": [
         "On a phone, yes: up to 64 alerts, up to 400 days ahead, are handed to the phone itself, so they ring while PrivacyNotes is closed; opening and unlocking the app hands over more. In the desktop app a reminder rings while the app runs, and in a browser while PrivacyNotes is open in a tab. Each device plans its reminders from the items it holds, so no reminder comes from the server, and an item's title, time and day sync only inside the encrypted item.",
-        "Add an alert from the Alert row of an item's Schedule view, up to five per item, and set the defaults under Settings > Calendar. \"Show titles in reminders\" lives there too, with per-type chips so you can pick which alerts show names on your lock screen (Vault items and medications stay hidden by default). [PIN-protected items and locked sections](/help/locked-vs-protected) always ring as \"Reminder\" and the time. Phone notifications sit outside the app lock, so turn \"Show titles in reminders\" off if you want alerts hidden when your app lock is on. Reminders are part of Pro; [the calendar itself is free](/help/calendar)."
+        "Add an alert from the Alert row of an item's Date & reminders view, up to five per item, and set the defaults under Settings > Calendar. \"Show titles in reminders\" lives there too, with per-type chips for which alerts show names on [your lock screen](/help/notification-privacy); [PIN-protected items and locked sections](/help/locked-vs-protected) always ring as \"Reminder\" and the time. Phone notifications sit outside the app lock, so turn titles off if you want alerts hidden when your app lock is on. If one stays silent, see [why a reminder does not ring](/help/reminder-not-ringing). Reminders are part of Pro; [the calendar itself is free](/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Why did my reminder not ring?",
+      "a": [
+        "First check that the item has an alert: a date alone stays silent, and so does a checked task. [Alerts ring with Pro](/help/reminders), while a free account keeps every date and still gets [the daily check-in reminder](/help/daily-check-in). Then open Settings > Calendar > General > Reminders on this device, which says when this device rings: a phone also while PrivacyNotes is closed, the desktop app while it runs, and a browser while PrivacyNotes is open in a tab.",
+        "If that row shows \"Allow notifications\", click it. If it says notifications are blocked, allow them for PrivacyNotes in the settings of your browser or device; on a phone, \"Open settings\" takes you there. Each device plans alerts from the items it holds, so an alert added on another device rings on a phone once PrivacyNotes has opened there and synced. After a trip, see [time zones](/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Are reminder notifications private?",
+      "a": [
+        "PrivacyNotes never sends reminders through a push notification server. Every alert is planned locally on your device from the items it holds, and on a phone it is handed directly to the operating system's local scheduler so [alerts can ring while the app is closed](/help/reminders). By default, notes, events, tasks and birthdays show their titles on the notification, while Vault items and medications stay hidden as a generic reminder.",
+        "Because phone notifications sit outside the app lock and can appear on your lock screen, you can tighten them under Settings > Calendar > Show titles in reminders - either turn the switch off completely, or toggle individual categories. [PIN-protected items and locked sections](/help/locked-vs-protected) always ring as \"Reminder\" and the time regardless of that setting. On desktop and in a browser, alerts fired while the app is locked also show only a generic label and time.",
+        "The server never sees your reminder titles, alert times, or when a notification fires - whether titles are shown or hidden. Everything about a reminder stays inside your encrypted item on your device, and changing your title privacy setting only controls what your own device's local notification scheduler displays."
       ]
     },
     "calendar-time-zones": {
@@ -1450,9 +1699,8 @@
     "calendar-subscribe": {
       "q": "Can I subscribe to a Google, iCloud or Nextcloud calendar?",
       "a": [
-        "Yes. Click the globe at the top of the [calendar](/help/calendar), paste the calendar's address and click Subscribe. Your calendar app gives you the address: in Google Calendar it is \"Secret address in iCal format\", in iCloud you share the calendar as a Public Calendar, and in Nextcloud you copy its subscription link.",
-        "The events show in your calendar with a globe. Each device checks for changes when the app opens, then every hour while it is open. A moved or canceled meeting updates here too. Subscribed events are read-only and have no reminders. To change one, change it in the calendar it comes from. They are not saved as notes, so they take no storage and are not in search or backups. If you want copies you can edit, use Import instead.",
-        "To stop a subscription, click Remove in the same window. Its events disappear from all your devices. You can subscribe to up to 20 calendars, and it is free. Your calendar address is kept in your encrypted settings. In the web app, our server downloads the calendar for you and keeps nothing."
+        "Yes. Open Settings > Calendar > General > Subscribed calendars, paste the calendar's address and click Subscribe. Your calendar app gives you the address: in Google Calendar it is \"Secret address in iCal format\", in iCloud you share the calendar as a Public Calendar, and in Nextcloud you copy its subscription link. The events show in your [calendar](/help/calendar), read-only and with no reminders, and each device checks for changes when the app opens, then every hour while it is open.",
+        "To hide one for a while, turn off its switch (Pause calendar), there or under the Calendars globe at the top of the calendar. To stop it, click the trash beside it and confirm; its events leave all your devices. Subscribed events are not saved as notes, so they take no storage and are not in search or backups; for copies you can edit, use Settings > Transfer > Import > Webcal. You can subscribe to up to 20 calendars, free. Your address is kept in your encrypted settings, and in the web app our server downloads the calendar for you and keeps nothing."
       ]
     },
     "daily-check-in": {
@@ -1467,6 +1715,13 @@
       "a": [
         "Open Settings > Trackers > General. The built-in trackers sit in three groups, Mood & mind, Body & health and Lifestyle, and a tap turns one on or off. **Choose trackers** in [the check-in options](/help/daily-check-in) opens the same switches. A tracker that is on shows as a pill on every journal entry and as a step in the check-in.",
         "Turning a tracker off hides it from new entries; the values you already logged stay on their days. Every built-in tracker is free. Pro adds trackers you define yourself, see [custom trackers](/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Can I sync Apple Health or Health Connect with my journal?",
+      "a": [
+        "Yes. On iPhone and Android, PrivacyNotes can read daily metrics from Apple Health or Health Connect and fill your built-in journal trackers for you, free on every plan. Open Settings > Trackers > General on your phone, turn on \"Sync health data automatically\" and pick the metrics you want: steps, sleep, resting heart rate, HRV, blood pressure, blood oxygen, respiratory rate, blood glucose, weight, body fat, water, caffeine, mindfulness and activity. You can also import up to 3 years of past days from the same section.",
+        "Access is optional, read-only and never requested at launch. Readings are fetched directly on your phone with no third-party health cloud, encrypted on your device inside your journal entries, and synced to your other devices like your notes. PrivacyNotes never writes back to Apple Health or Health Connect, and values you enter or clear by hand are never overwritten. See [who can read tracker data](/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1486,7 +1741,7 @@
     "custom-trackers": {
       "q": "Can I track something the app does not have built in?",
       "a": [
-        "Yes. With Pro you can create up to 20 custom trackers in Settings > Trackers > Custom. Give each one a name of up to 24 characters, an icon, a color and a type: a scale from 0 to 10, a scale from 0 to 5, a score from 0 to 100, a number, or yes or no. A preview shows the pill before you tap **Create**.",
+        "Yes. With Pro you can create up to 20 custom trackers in Settings > Trackers > Custom. Give each one a name of up to 24 characters, an icon, a color and a type: a scale from 0 to 10, a scale from 0 to 5, a score from 0 to 100, a number, two numbers, a counter, a duration, or yes or no. A duration is hours and minutes, like the Sleep pill, for things like reading or practice. A preview shows the pill before you tap **Create**.",
         "A number tracker can turn on **Remember last entry**, which starts each day from your previous value: useful for something that rarely changes, like your weight. You can pause a custom tracker and resume it later, and its history stays. Custom trackers appear [in the check-in](/help/daily-check-in), in statistics and [in the tracker exports](/help/tracker-json-csv) like the built-in ones."
       ]
     },
@@ -1598,7 +1853,7 @@
     "tracker-privacy": {
       "q": "Who can read my tracker and medication data?",
       "a": [
-        "Your tracker values live inside your journal entries, which are encrypted on your device and stay encrypted when they sync. Your medication list and custom trackers live in your settings. They sync encrypted like your notes, and the copy this device keeps is sealed under a key from your phrase, as your notes are. Statistics, [the Doctor PDF](/help/doctor-pdf), [the AI prompt](/help/ai-prompt) and both downloads are computed on your device.",
+        "Your tracker values live inside your journal entries, which are encrypted on your device and stay encrypted when they sync. If you turn on [Apple Health or Health Connect sync](/help/health-sync) on your phone, readings are fetched read-only on your device with no third-party health cloud and saved inside those same encrypted entries. Your medication list and custom trackers live in your settings. They sync encrypted like your notes, and the copy this device keeps is sealed under a key from your phrase, as your notes are. Statistics, [the Doctor PDF](/help/doctor-pdf), [the AI prompt](/help/ai-prompt) and both downloads are computed on your device.",
         "[With self-custody](/help/threat-model-levels), the server holds nothing that opens them. If you signed up with Google, Apple or GitHub and chose \"Keep it simple & convenient\", your phrase is stored on our server under a key of ours; Settings > Account > Key custody shows your mode and lets you switch. More in [what PrivacyNotes can see](/help/what-can-you-see)."
       ]
     },
@@ -1607,6 +1862,20 @@
       "a": [
         "Everything you made: notes, journal entries with every value you logged, tasks, events, vault items, bookmarks, contacts, drawings, pictures, audio and files, also the ones in the trash. It also holds what you set up by hand: folders and their colors, pinned tags, custom themes, your medications, custom trackers, factors and habit questions, the trackers you turned on and their units, subscribed calendars and your Home layout.",
         "It leaves out your app lock PIN, Note history, the list of your devices, and how the app looks, such as the theme and the text size. A [restore](/help/restore-backup) adds what your account is missing and keeps your later edits. A note you moved to the Trash or deleted after the backup comes back. To keep your trackers in a file you can open, use **Download JSON** in Settings > Transfer > Trackers ([tracker files](/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Does the leak check send my password?",
+      "a": [
+        "No. Your device turns the password into a SHA-1 hash and sends only the first 5 characters of it to [Have I Been Pwned](https://haveibeenpwned.com). The service answers with every leaked hash that starts with those characters, padded with decoys, and your device looks for the match itself. Have I Been Pwned sees your IP address and those 5 characters, which thousands of passwords share, never the password or the rest of its hash. PrivacyNotes sees nothing, because the request goes straight from your device to the service.",
+        "Checking for leaks is Pro. Open a login and press **Check for leaks** under Password strength, or check every login at once from the Vault's type filter with **Check all logins for leaks**. Logins behind the PIN are skipped, and the demo never checks. Settings > Editor > \"Ask before a leak check\" brings back the window that asks first."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Does PrivacyNotes clear copied passwords from my clipboard?",
+      "a": [
+        "Yes, in the desktop and phone apps, and it is free. A password, key, card number or 2FA code you copy is cleared after 1 minute if nothing else replaced it, and it is marked sensitive for clipboard managers. Change the time, or turn it off, in Settings > Security > Lock > \"Clear copied secrets after\"; the choice applies to that device only.",
+        "The [browser extension](/help/browser-extension) clears what you copy from it too, after the time set under \"Clear clipboard\" in its settings (1 minute unless you change it). The web app copies like any other web page, so there a secret stays on the clipboard until you copy something else."
       ]
     }
   }

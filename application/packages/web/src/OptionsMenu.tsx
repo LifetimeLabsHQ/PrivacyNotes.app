@@ -1,10 +1,7 @@
 /**
  * The frame and rows of an options menu: the note's "..." menu and a Kanban
- * board's menu draw through here, so both open, move, step back and look
- * the same. The frame is a dropdown at its "..." button that stays on
- * screen, closes on a click outside, steps back from a second view on
- * Escape before it closes, and moves between rows with the arrow keys.
- * Spec: docs/internal/design/ui-patterns.md section 15
+ * board's menu draw through here. A dropdown at its button that stays on
+ * screen, closes on outside click, steps back on Escape, moves with arrow keys.
  */
 
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
@@ -51,8 +48,8 @@ export function OptionsMenu({
   // Dropdown at its anchor. The hook measures the menu (which changes height
   // as items toggle or views switch) and keeps it on-screen, flipping above
   // when there's no room below, placing beside a mid-screen trigger when the
-  // full menu fits in the viewport (GitHub #1047), and shrinking to scroll
-  // when the viewport itself is shorter than the menu (GitHub #707).
+  // full menu fits in the viewport, and shrinking to scroll when the viewport
+  // itself is shorter than the menu.
   const pos = usePopoverPosition(!isPhone, anchorRef, ref, { align, shrink: true, contentKey: view });
 
   // Close on outside pointerdown (desktop popover only; PhoneSheet owns backdrop dismiss on phones).

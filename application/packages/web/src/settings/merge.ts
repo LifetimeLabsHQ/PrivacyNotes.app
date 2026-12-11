@@ -77,11 +77,9 @@ export function unheldAfterPull(local: LocalCache, raw: unknown, pulled: UserSet
 const VIEWS_BASE_KEY = '#protectedViews';
 
 /**
- * The protected sections, merged per section (beta #139 part 6). A section
- * both sides hold stays protected. A section one side holds stays protected
- * unless the base held it too, which means the other side unprotected it and
- * this side left it alone. Without a base nothing tells a protect from an
- * unprotect, and protect wins.
+ * The protected sections, merged per section. A section both sides hold stays
+ * protected. A section one side holds stays protected unless the base held it
+ * too (the other side unprotected it). Without a base protect wins.
  */
 function mergeProtectedViews(local: readonly View[], server: readonly View[], base?: readonly View[]): View[] {
   const out = new Set<View>([...server, ...local]);
@@ -89,7 +87,7 @@ function mergeProtectedViews(local: readonly View[], server: readonly View[], ba
   const was = new Set(base);
   const here = new Set(local);
   const there = new Set(server);
-  for (const v of [...out]) if (was.has(v) && (!here.has(v) || !there.has(v))) out.delete(v);
+  for (const v of out) if (was.has(v) && (!here.has(v) || !there.has(v))) out.delete(v);
   return [...out];
 }
 
@@ -148,18 +146,10 @@ export function syncedKeysOf(s: UserSettings, wrapKnown: boolean, unheld: readon
   return out;
 }
 
-/**
- * The blob a dirty device pushes over the server's: each setting this device
- * changed since its last sync keeps its value, and every other setting takes
- * the server's. A device that was offline while another changed a setting
- * used to push its whole copy, and creating one note counts as a settings
- * write, so the Trash auto-delete or the PIN came back the way they were.
- * Spec: docs/internal/design-decisions.md (Settings merge key by key)
- *
- * The PIN group moves whole. Only one side changed it: that side's. Both:
- * the server's, never the newer one, because a device clock can lie and an
- * offline device would put an old PIN back; the loss is logged. Fields this
- * tab does not know (an untrusted device) are not a change: the server's.
+/** The blob a dirty device pushes over the server's: each setting changed here
+ * since the last sync keeps its value, every other takes the server's. The PIN
+ * group moves whole; if both sides changed it the server's wins, never the
+ * newer, because a device clock can lie. Unknown PIN fields are the server's.
  */
 export function mergePinGroup(
   local: UserSettings,
@@ -176,7 +166,6 @@ export function mergePinGroup(
   if (!serverPin) return pickWrap(local);
   // An upgrade of the same secret this tab saved (a legacy hash or wrap at
   // today's count) is no change the person made: it goes without a notice.
-  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
   if (isOwnPinUpgrade(local)) {
     logAuthEvent('settings:pin-upgrade-dropped');
   } else {
@@ -260,35 +249,19 @@ export function pickHash(s: UserSettings): PinHashFields {
   return { pinSalt: s.pinSalt, pinHash: s.pinHash, pinIterations: s.pinIterations };
 }
 
-/**
- * Union-merge two template arrays by ID with tombstone semantics.
- *
- * Rules:
- * - Every ID present on either side appears in the result.
- * - If both sides have the same ID: tombstoned copy wins (deletion is
- *   permanent). If neither is tombstoned, local copy wins (intentional edit).
- * - Result is never smaller than either input - safe for pull AND push.
- *
- * Medications and custom trackers share this because they share a shape:
- * a template in settings that per-day values in the journal notes point
- * at by id. Dropping one does not merely hide a pill, it orphans every
- * value ever logged against it. Medications got this protection after the
- * first round of loss reports; custom trackers were still taking the
- * wholesale path until they were routed through here too.
+/** Union-merge two template arrays by ID: every ID on either side appears; a
+ * tombstoned copy wins (deletion is permanent), else the local copy (an
+ * intentional edit). Never smaller than either input, so safe for pull and
+ * push. Medications and custom trackers share it: dropping a template orphans
+ * every value the journal logged against it.
  */
 type Template = { id: string; deletedAt?: string; updatedAt?: string };
 
 /**
- * Which side wins when both hold an ACTIVE copy of the same id and
- * neither carries an edit stamp.
- *
- * This is not a preference, it is a fact about the caller. On the PULL
- * the local cache is clean by definition (`remoteWins` requires it), so
- * it cannot be hiding an unpushed edit and the server is simply newer.
- * On a PUSH the local cache is dirty, so it may hold the only copy of an
- * edit that has never left this device. Getting this backwards on the
- * pull is what stopped a dosage corrected on one device from ever
- * reaching the others.
+ * Which side wins when both hold an ACTIVE copy of the same id and neither
+ * carries an edit stamp. On a pull the local cache is clean (`remoteWins`
+ * requires it), so the server is newer; on a push it is dirty and may hold
+ * the only copy of an edit. Backwards on the pull, a dose fix never spreads.
  */
 type Winner = 'local' | 'remote';
 
@@ -321,14 +294,11 @@ function mergeTemplates<T extends Template>(
   return [...map.values()];
 }
 
-/**
- * Medication templates merge like every template, with one more rule: the
- * dose history is a list of events, not a value, so the other side's events
- * survive the stamp. The winning template's list stays as it is, and an event
- * the other side holds more times than the winner (counted by dose and day,
- * since a corrected typo repeats a dose on one day) is added in date order,
- * before the winner's events of the same day, so the last event still
- * matches the current dose.
+/** Medication templates merge like every template, plus one rule: dose history
+ * is a list of events, so the other side's events survive the stamp. An event
+ * it holds more times than the winner (counted by dose and day, as a corrected
+ * typo repeats a dose) is added in date order before the winner's events of
+ * that day, so the last event matches the current dose.
  */
 export function mergeMedications(
   local: MedicationTemplate[],
@@ -365,14 +335,11 @@ function mergeDosageHistory(m: MedicationTemplate, other: MedicationTemplate): M
   return { ...m, dosageHistory: ordered.map((e) => e.h) };
 }
 
-/**
- * The schedule revisions and the refills are events too (section 6.7 of the
- * tracker spec): both union by id, and the schedule fields are then set from
- * the newest revision, so the winner of the stamp above decides the name and
- * the strength but never brings an old schedule back. A winner with no
- * revision at all was written by a client that predates schedules (every
- * newer client writes one); it also keeps the form and color the other side
- * holds, which that client could not know about.
+/** The schedule revisions and refills are events too (tracker spec 6.7): both
+ * union by id, and the schedule fields are set from the newest revision, so the
+ * stamp's winner decides the name and strength but never brings an old schedule
+ * back. A winner with no revision predates schedules; it also keeps the form and
+ * color the other side holds, which that client could not know.
  */
 function mergeMedicationEvents(m: MedicationTemplate, other: MedicationTemplate): MedicationTemplate {
   let next = m;
@@ -422,11 +389,9 @@ type EntryMerged = 'folders' | 'foldersDeleted' | 'itemStyles' | 'spaceSlots' | 
 
 /**
  * The folder tree, the folder and tag looks, the device labels, the custom
- * themes and the format bar, merged together at every sync point that merges any of
- * them. One call, so a field
- * can never be merged at three of the four points and replaced wholesale at
- * the fourth, which is the shape of write that cost two accounts their
- * folders. A new per-entry field goes in here and nowhere else.
+ * themes and the format bar, merged together at every sync point that merges
+ * any of them, so a field is never merged at three points and replaced
+ * wholesale at the fourth. A new per-entry field goes in here and nowhere else.
  */
 export function mergeAtEverySyncPoint(
   local: Pick<UserSettings, EntryMerged>,
@@ -460,11 +425,9 @@ export function mergeAtEverySyncPoint(
 }
 
 /**
- * Merge local and remote settings when a push conflict is detected.
- *
- * General strategy: server wins for scalar prefs (it's newer). For
- * medications: tombstone-aware union by ID so neither side can silently
- * wipe the other's templates, and deletions propagate correctly.
+ * Merge local and remote settings when a push conflict is detected. The server
+ * wins for scalar prefs (it's newer); medications use a tombstone-aware union
+ * by ID, so neither side silently wipes the other's templates.
  */
 export function mergeSettings(
   local: UserSettings,

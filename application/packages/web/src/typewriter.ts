@@ -46,7 +46,7 @@ const RANDOM_EXITS: Exit[] = ['select', 'encrypt', 'words'];
  * One exit per line, by position in the English `loading.lines` and
  * `loading.loadingOnly`, which every language keeps in the same order. A
  * language whose list has another length (an English edit not translated
- * yet) falls back to a random exit. `tests/typewriterPace.test.ts` holds the
+ * yet) falls back to a random exit. A test holds the
  * lengths to the English catalog.
  *   encrypt: encryption, unreadable   hash: keys, math, checking
  *   shred: boring, dull, nothing found   strike: what we refuse (ads,

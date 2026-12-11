@@ -11,13 +11,13 @@
  * Every call site goes through the two dispatchers below, so wiring native IAP
  * later means filling in the stub functions and touching nothing else.
  *
- * Spec: docs/internal/design-decisions.md (native checkout: desktop opens the system
- * browser, iOS/Android use IAP)
+ * Native checkout: desktop opens the system browser, iOS/Android use IAP.
  */
 
 import { detectPlatform, isNativeStoreBuild } from './devices';
 
 export { isNativeStoreBuild };
+import { pinFunctionRegion } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { isBackendNetworkAllowed, isLocalOnly, LocalOnlyNetworkBlockedError } from './localOnly';
 import { PAY_ORIGIN } from './hosts';
@@ -29,12 +29,10 @@ import { openExternal, openExternalAsync } from './openExternal';
 // domain, its own host. Desktop sends users here in their system browser.
 // Builds that shipped with the apex still work: the Worker 301s the apex
 // /checkout here with its query.
-// Spec: docs/internal/design-decisions.md (native checkout), docs/internal/billing-integration.md (checkout host)
 const WEB_CHECKOUT_ORIGIN = PAY_ORIGIN;
 
 // Native store product IDs (App Store + Google Play, mirrored). Pro is a
 // non-consumable one-time unlock; storage tiers are auto-renewable subs.
-// Spec: docs/internal/specs/mobile-release-plan.md (locked product IDs)
 export const PRO_PRODUCT_ID = 'app.privacynotes.pro';
 export const storageProductId = (gb: number): string => `app.privacynotes.storage.${gb}gb`;
 
@@ -68,7 +66,7 @@ async function openWebCheckout(query: string): Promise<void> {
  * Must stay synchronous inside the click handler or a popup blocker eats the
  * tab. Both callers are click-driven, and `noopener` keeps the new tab from
  * reaching back through window.opener.
- * Spec: docs/internal/plans/paddle-origin-split.md (checkout on a separate origin, can't read app's localStorage)
+ * Checkout on a separate origin, can't read app's localStorage.
  */
 function openBrowserCheckout(query: string): void {
   openExternal(`${WEB_CHECKOUT_ORIGIN}/checkout?${query}`, { browser: true });
@@ -180,7 +178,6 @@ export async function startProCheckout(
  * switch is off (`cryptoRelease.ts`), and never on a store build:
  * Apple and Google require their own billing for digital goods. Web, desktop
  * and the direct APK open it like the card checkout.
- * Spec: docs/internal/plans/crypto-payments.md (sections 8 and 11b)
  */
 export function cryptoCheckoutOffered(): boolean {
   return cryptoCheckoutReleased() && !isNativeStoreBuild();
@@ -198,7 +195,6 @@ export function cryptoCheckoutOffered(): boolean {
  *
  * Must stay synchronous on the web, inside the click, or a popup blocker eats
  * the tab.
- * Spec: docs/internal/plans/crypto-payments.md (section 11b)
  */
 export function startCryptoProCheckout(pubkey: string): void {
   if (isDemoMode() || !cryptoCheckoutOffered()) return;
@@ -261,7 +257,7 @@ export async function startStorageCheckout(
  * refresh. The macOS App Store build reuses the `Apple*` functions (MAS routes
  * `desktop + isMasBuild()` to them).
  *
- * Spec: docs/internal/billing-integration.md (validator flips the same entitlement the Paddle webhook sets)
+ * Validator flips the same entitlement the Paddle webhook sets.
  * ────────────────────────────────────────────────────────────────── */
 
 type NativeValidateFn = 'playstore-validate' | 'appstore-validate';
@@ -301,13 +297,13 @@ async function validateNativePurchase(
   // idle connection pool: the raw fetch threw, validation failed, and a
   // completed purchase surfaced as "payment went through but activating
   // it failed" - the single worst place in the app to give up on one dead
-  // socket. Spec: docs/internal/billing-integration.md (retries are safe: validators are idempotent by design)
+  // socket. Retries are safe: validators are idempotent by design.
   if (isLocalOnly() && !isBackendNetworkAllowed()) {
     throw new LocalOnlyNetworkBlockedError();
   }
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${fn}`, {
+      const res = await fetch(pinFunctionRegion(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${fn}`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -320,7 +316,6 @@ async function validateNativePurchase(
       // stop. 5xx is the server having a moment, which is what a retry is
       // for, and so is 429: the validators' per-address limit
       // (`rate_limited`, storeCallerLimit) judged nothing about the purchase.
-      // Spec: docs/contrib/map/billing.md (Edge functions, the per-address limits)
       const retryable = res.status >= 500 || res.status === 429;
       if (!retryable || attempt >= VALIDATE_RETRY_DELAYS_MS.length) {
         console.error(`[billing] ${fn} returned ${res.status}`);
@@ -355,7 +350,7 @@ function isUserCancel(err: unknown): boolean {
 // Play refuses to sell an item the store account already owns
 // (ITEM_ALREADY_OWNED / "You already own this item"). That buyer is exactly
 // the stuck user restore exists for: the store says owned, our server never
-// validated it. Spec: docs/internal/specs/iap-restore-handoff.md (restore recovers purchases the store shows owned but we never validated)
+// validated it. Restore recovers purchases the store shows owned but we never validated.
 function isAlreadyOwned(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err ?? '');
   return /already[ _]?own/i.test(msg);
@@ -409,7 +404,7 @@ async function runNativePurchase(
     // Server validation token: Google's opaque purchaseToken on Android; on
     // iOS/macOS the signed JWS (appstore-validate decodes bundleId,
     // transactionId, and environment from it - the numeric purchaseToken is
-    // rejected as invalid_purchase). Spec: docs/internal/billing-integration.md (iOS validation needs the JWS, not the numeric purchaseToken)
+    // rejected as invalid_purchase). iOS validation needs the JWS, not the numeric purchaseToken.
     const validationToken = isAndroid ? result?.purchaseToken : result?.jwsRepresentation;
     if (!result?.purchaseToken || !validationToken) {
       // A resolved purchase without a token is a store/plugin failure, not a

@@ -26,6 +26,16 @@
     "captionClearAria": "Altyazıyı temizle",
     "captionHint": "Kaydetmek için Enter · İptal için Esc"
   },
+  "cover": {
+    "use": "Kapak olarak kullan",
+    "first": "İlk görseli kullan",
+    "plain": "Normal görsel olarak göster",
+    "change": "Kapağı değiştir",
+    "remove": "Kapağı kaldır",
+    "dragHint": "Konumlandırmak için görseli sürükleyin",
+    "reposition": "Yeniden konumlandır",
+    "savePosition": "Konumu kaydet"
+  },
   "attachment": {
     "fallbackName": "Ek",
     "renamePlaceholder": "Dosya adı",

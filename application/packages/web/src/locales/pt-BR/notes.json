@@ -92,7 +92,7 @@
     "event": "Evento"
   },
   "vaultFilter": {
-    "label": "Filtrar o cofre por tipo",
+    "label": "Filtrar o Cofre por tipo",
     "all": "Todos",
     "logins": "Logins",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Personas",
     "identities": "Identidades",
     "keys": "Chaves",
-    "wifi": "Redes Wi-Fi"
+    "wifi": "Redes Wi-Fi",
+    "weak": "Senhas fracas",
+    "leaked": "Senhas vazadas",
+    "reused": "Senhas reutilizadas"
   },
   "journal": {
     "newEntry": "Nova entrada de diário"
@@ -124,7 +127,9 @@
     "placeholderVault": "Buscar no cofre…",
     "placeholderNotes": "Buscar notas…",
     "placeholderEvents": "Buscar eventos…",
-    "placeholderDrawings": "Buscar telas…"
+    "placeholderDrawings": "Buscar telas…",
+    "resultCount_one": "{{formatted}} resultado",
+    "resultCount_other": "{{formatted}} resultados"
   },
   "selection": {
     "countOf": "{{selected}} de {{total}} selecionados",
@@ -553,6 +558,7 @@
     "statAvgSpeed": "Velocidade média",
     "statMax": "Máx. {{value}}",
     "statAscentDescent": "Subida / Descida",
+    "statHeartRate": "Frequência cardíaca",
     "statPower": "Potência",
     "statPowerCadence": "Potência · Cadência",
     "statCadence": "Cadência",

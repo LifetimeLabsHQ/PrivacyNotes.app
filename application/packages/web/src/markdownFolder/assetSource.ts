@@ -1,25 +1,7 @@
 /**
- * Which desktop asset addresses a picture may load (beta issue 86).
- *
- * The asset protocol serves a file from disk by its path, and the path is the
- * address: `asset://localhost/<path>` on macOS and Linux,
- * `http://asset.localhost/<path>` on Windows and Android. A note, a vault
- * item or a calendar event could spell one, and the app loaded it, a Windows
- * network path (`\\host\share`) included, which connects to that host and
- * hands it the account's NTLM response. So text never chooses an asset
- * address: only `resolveTauriAsset` in `fileAccess.ts` makes one, for a path
- * it checked stays inside the opened Markdown folder, and
- * `resolveLoneTauriAsset` for a picture beside a file opened on its own,
- * which the app checked natively; each records the address it hands out here. The editor's image node (`EncryptedImage.tsx`)
- * and the renderer (`sanitizeImageSrc` for a Markdown picture, `cleanEditorHtml`
- * for every loading attribute of a raw HTML block, both in `markdownRender.ts`)
- * refuse every other one. A style kept in a raw HTML block names no address
- * at all (`CSS_ADDRESS_FN` there).
- * Spec: docs/internal/specs/markdown-folder.md (section 8, media)
- *
- * The same gate keeps a picture off our own icon route (`/favicon?domain=`)
- * while Website icons are off: the note would choose the domain the Worker
- * looks up, which the switch promises not to happen.
+ * Text never chooses an asset address: a Windows network path would make the
+ * app hand the account's NTLM response to that host. Only `resolveTauriAsset`
+ * and `resolveLoneTauriAsset` (`fileAccess.ts`) issue one; renderers refuse the rest.
  */
 
 import { APEX_ORIGIN } from '../hosts';
@@ -28,7 +10,7 @@ import { APEX_ORIGIN } from '../hosts';
  *  `theme.ts` reads storage at load, which crashes every module that reaches
  *  this one outside a browser. Same key and default as `FAVICONS_KEY` and
  *  `getStoredFavicons` in `theme.ts`, which writes it on every change;
- *  `tests/iconRoutePicture.test.ts` flips it through `setFavicons`, so a
+ *  A test flips it through `setFavicons`, so a
  *  renamed key fails there. */
 function faviconsOn(): boolean {
   try {
@@ -81,8 +63,9 @@ function isIconRoute(src: string): boolean {
 }
 
 /** True when a picture may load `src`: anything that is not an asset
- *  address, or an asset address the folder resolver made, and not our icon
- *  route while Website icons are off. */
+ *  address, or an asset address the folder resolver made. Our icon route
+ *  (`/favicon?domain=`) is refused while Website icons are off, because the
+ *  note would choose the domain the Worker looks up. */
 export function allowedImageSource(src: string): boolean {
   if (!faviconsOn() && isIconRoute(src)) return false;
   return !isAssetSource(src) || issued.has(src);

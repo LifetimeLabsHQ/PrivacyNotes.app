@@ -7,7 +7,6 @@ const BASE = 'shrink-0 inline-flex items-center gap-1 text-small font-medium px-
  * @catalog RowChip
  * use: the one-per-note chip in the editor's tag row: the folder the note lives in, the place set on it, or the persona linked to a login. Square corners and a border, against the round pills of the tags, because the note has one of each. `empty` is the dashed "nothing here yet". Without `onClick` it is the read-only text a locked note shows. `icon` before the text, `trailing` after it (a caret, the Pro mark). Pass `onRemove` + `removeLabel` when the chip can be cleared in place (e.g. unlinking a persona).
  * never: a <button> or <span> in the tag row with its own accent border, rounded-md and padding.
- * Spec: docs/internal/design/ui-patterns.md (editor tag row)
  */
 export const RowChip = forwardRef<HTMLButtonElement, {
   icon: ReactNode;

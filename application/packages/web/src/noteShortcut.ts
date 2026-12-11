@@ -2,21 +2,9 @@ import { APP_ORIGIN, isApexHost } from './hosts';
 import { isDemoMode } from './demo';
 
 /**
- * A shortcut is an address that opens one item of the signed-in vault, and
- * optionally one heading in it: `https://use.privacynotes.app/note#<id>` or
- * `.../note#<id>/h-<code>`. The desktop form `privacynotes://note/<id>`
- * carries the same parts as a path.
- *
- * `parseShortcut` is the only guard. Every entry point (the web boot, a
- * native deep link, a click inside a note) goes through it, and the only
- * thing a valid shortcut can do is select an item and scroll. It never
- * creates, changes or deletes anything, and nothing read from the address
- * is ever shown.
- *
- * The id rides in the fragment on the web, which the browser never sends to
- * a server.
- *
- * Spec: docs/internal/specs/note-shortcuts.md
+ * A shortcut opens one vault item, optionally one heading: `.../note#<id>[/h-<code>]`
+ * (the fragment never reaches a server) or `privacynotes://note/<id>`.
+ * `parseShortcut` is the only guard: a valid shortcut can only select and scroll.
  */
 
 import { UUID_PATTERN } from './uuid';
@@ -106,10 +94,10 @@ export function fnv1a(text: string): string {
 }
 
 /**
- * The codes of a note's headings, in order, from their link keys. A heading
- * is named by a hash and not by its words, because the address goes into
- * other apps and the browser history. The item id is in the hash, so one
- * word in two notes gives two codes. A repeated heading takes `-2`, `-3`.
+ * The codes of a note's headings, in order, from their link keys. A hash and
+ * not the words, because the address goes into other apps and the browser
+ * history. The item id is in the hash, so one word in two notes gives two
+ * codes. A repeat takes `-2`, `-3`.
  */
 export function headingCodes(itemId: string, keys: readonly string[]): string[] {
   const seen = new Map<string, number>();
@@ -127,7 +115,7 @@ const OFFER_DISMISSED_KEY = 'privacynotes.ui.desktopOfferDismissed';
 
 /** True in a browser on a computer, where the desktop app may be installed.
  *  A phone that has the app opens the link there itself, and the demo's
- *  items exist in no app. Spec: docs/internal/specs/note-shortcuts.md (6) */
+ *  items exist in no app. */
 export function isComputerBrowser(): boolean {
   if (isNative() || isDemoMode()) return false;
   const ua = navigator.userAgent;
@@ -162,10 +150,9 @@ const PENDING_TTL_MS = 30 * 60 * 1000;
 
 /**
  * Read a shortcut from the address the page loaded with, before the app
- * mounts. A valid target waits in this tab's sessionStorage for the vault
- * to open, through sign-in and the app lock. The address is rewritten to
- * `/` either way, which the web sign-in return requires and which stops a
- * reload from opening the item again.
+ * mounts. A valid target waits in this tab's sessionStorage until the vault
+ * opens, through sign-in and the app lock. The address is rewritten to `/`
+ * either way: the web sign-in return requires it, and a reload would reopen.
  */
 export function captureShortcutFromLocation(): void {
   try {

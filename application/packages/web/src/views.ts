@@ -21,7 +21,7 @@ export type View =
   | 'all'
   | 'home'
   /** Home: a page of widgets, no list of items. GUI name "Home"; the key
-   *  'home' is the All list and stays it. Spec: docs/internal/specs/dashboard.md */
+   *  'home' is the All list and stays it. */
   | 'dashboard'
   | 'journal'
   | 'starred'
@@ -30,37 +30,37 @@ export type View =
   | 'vault'
   | 'files'
   /** Plain-text files on the user's own disk. Never touches the encrypted
-   *  store. Spec: docs/internal/specs/markdown-folder.md (no sync, history, or PIN-protect - vault-only features) */
+   *  store. */
   | 'markdown'
   /** Bookmarks pillar - notes of type 'link'. GUI name "Bookmarks", never
-   *  "Links". Spec: docs/internal/specs/bookmarks-pillar.md (free feature, not gated behind Pro) */
+   *  "Links". */
   | 'bookmarks'
   /** Contacts pillar - notes of type 'contact'. Free and ungated, like
-   *  bookmarks. Spec: docs/internal/specs/contacts-pillar.md (section 4, the View union member) */
+   *  bookmarks. */
   | 'contacts'
   /** Calendar pillar - every dated item on one calendar; it owns notes of
    *  type 'event'. The list pane is the agenda, the editor pane the month,
-   *  week or day. Free. Spec: docs/internal/specs/calendar-pillar-spec.md */
+   *  week or day. Free. */
   | 'calendar'
   /** Drawings - notes of type 'drawing', Excalidraw scenes. Free. Its row
-   *  shows from the start, as every other type's.
-   *  Spec: docs/internal/specs/drawing.md (section 1, decision 4) */
+   *  shows from the start, as every other type's. */
   | 'drawings'
   /** Archive - items kept but out of sight. A state, like 'starred', not a
-   *  type. Spec: docs/internal/issues/archive/0388.md */
+   *  type. */
   | 'archive';
 
 /**
  * The Vault's kind filter, the chips above its list. `passkey` is not a note
  * type: it keeps the logins that hold a site passkey (`matchesVaultFilter` in
- * loginBody.ts). One union here, as `View` above, for the list and the view.
- * Spec: docs/contrib/passkeys.md (section 5.1, Kinds; section 7)
+ * loginBody.ts), `weak` the logins whose password rates Weak and `reused`
+ * those sharing a password with another login (`passwordStrength.ts`),
+ * `leaked` those a leak check found (`passwordLeaks.ts`), and `expired` any
+ * item past its expiration day. One union here, as `View` above, for the list and the view.
  */
-export type VaultFilter = 'all' | 'login' | 'passkey' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona';
+export type VaultFilter = 'all' | 'login' | 'passkey' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona' | 'weak' | 'leaked' | 'reused' | 'expired';
 
 /**
  * Canvas kind filter, the header-right dropdown in the Canvas view.
- * Spec: docs/internal/specs/canvas-xyflow.md (section 2.3)
  */
 export type CanvasFilter = 'all' | CanvasKind | 'drawing' | 'doodle';
 
@@ -84,7 +84,7 @@ export type CanvasFilter = 'all' | CanvasKind | 'drawing' | 'doodle';
  * narrow icon strip (`CollapsedSidebar`) and the pillar dropdown in a list
  * title (`notesView/ListNav`). Platform availability is checked separately, and
  * first: Markdown stays hidden where no filesystem API exists whatever this
- * says. Spec: docs/internal/specs/sidebar-views.md (governs Show in sidebar only, separate from Show in All)
+ * says. Governs Show in sidebar only, separate from Show in All.
  */
 export function isViewShown(view: View, hidden: View[] | undefined, current: View): boolean {
   return view === current || !hidden?.includes(view);
@@ -96,8 +96,8 @@ export function isViewShown(view: View, hidden: View[] | undefined, current: Vie
  * Views absent from this map contribute no types: 'home' is the All list
  * itself, 'starred' and 'trash' are states rather than types, and 'markdown'
  * reads the user's disk and never enters the encrypted store at all.
- * Spec: docs/internal/specs/sidebar-views.md (feeds the Show in All filter, the funnel icon setting)
- * Spec: docs/internal/specs/section-lock.md (the sections a person can protect, and which items each holds)
+ * Feeds the Show in All filter, the funnel icon setting.
+ * The sections a person can protect, and which items each holds.
  */
 export const VIEW_NOTE_TYPES: Partial<Record<View, NoteType[]>> = {
   // 'all' is the Notes pillar, NOT the All list - see the union above, where
@@ -107,7 +107,6 @@ export const VIEW_NOTE_TYPES: Partial<Record<View, NoteType[]>> = {
   journal: ['journal'],
   files: ['file'],
   // A persona is behind the Vault's lock only through this list.
-  // Spec: docs/contrib/personas.md (section 9.4)
   vault: ['login', 'card', 'identity', 'ssh-key', 'wifi', 'persona'],
   bookmarks: ['link'],
   contacts: ['contact'],
@@ -123,8 +122,6 @@ export const VIEW_NOTE_TYPES: Partial<Record<View, NoteType[]>> = {
  * their own surfaces that ignore folder and tag filters, so a filter kept on
  * any of them would sit visibly active while filtering nothing or hiding what
  * the person came to see.
- * Spec: docs/internal/specs/dashboard.md (section 2)
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 6, step 3)
  */
 export function isFilterExclusiveView(view: View): boolean {
   return view === 'trash' || view === 'dashboard' || view === 'calendar' || view === 'starred';

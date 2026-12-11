@@ -3,7 +3,7 @@ id: 7f23
 title: "Zondag: niets gepland"
 ---
 
-![De kruising van Shibuya bij nacht, onder de schermen.](/onboarding/shibuya.webp)
+![De kruising van Shibuya bij nacht, onder de schermen.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Vandaag niets gepland. De beste van de drie dagen.*</span>
 

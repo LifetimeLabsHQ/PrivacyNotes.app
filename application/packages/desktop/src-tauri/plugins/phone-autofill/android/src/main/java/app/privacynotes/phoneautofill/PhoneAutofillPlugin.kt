@@ -6,8 +6,20 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.autofill.AutofillManager
+import android.webkit.WebView
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.providerevents.ProviderEventsManager
+import androidx.credentials.providerevents.exception.ImportCredentialsCancellationException
+import androidx.credentials.providerevents.exception.ImportCredentialsException
+import androidx.credentials.providerevents.exception.ImportCredentialsInvalidJsonException
+import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOptionException
+import androidx.credentials.providerevents.exception.ImportCredentialsProviderConfigurationException
+import androidx.credentials.providerevents.exception.ImportCredentialsUnknownErrorException
+import androidx.credentials.providerevents.transfer.CredentialTypes
+import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
+import androidx.credentials.providerevents.transfer.ProviderImportCredentialsResponse
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -17,6 +29,7 @@ import app.tauri.plugin.Plugin
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @InvokeArg
 class StatusArgs {
@@ -114,6 +127,25 @@ private data class BrowserThirdPartyStatus(
     val blockedBrowserPackage: String?,
 )
 
+/** How a Credential Transfer import that ended without a document answers the
+ *  web app: null for a cancel (`{ cancelled: true }`, no message), else the
+ *  error code. */
+object CxpImportError {
+    fun code(e: ImportCredentialsException): String? = when (e) {
+        is ImportCredentialsCancellationException -> null
+        // providerevents 1.0.0-beta01 cannot read a cancel back out of a result:
+        // `toJetpackGetException` has no branch for the cancellation type and
+        // falls through to UnknownError, so the picker's Cancel, X and Back
+        // (which carry that exception) all arrive as this one.
+        is ImportCredentialsUnknownErrorException -> null
+        // No app on this phone offers an export.
+        is ImportCredentialsNoExportOptionException -> "unavailable"
+        is ImportCredentialsProviderConfigurationException -> "unsupported"
+        is ImportCredentialsInvalidJsonException -> "bad-format"
+        else -> "io"
+    }
+}
+
 /**
  * Android native bridge for Phone Autofill & Passkeys.
  * Reached exclusively from Rust (`src/fill_copy.rs`). Never receives
@@ -128,12 +160,52 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
             "com.brave.browser",
             "com.vivaldi.browser",
         )
+
+        /** What a Credential Exchange import asks the other app for: every
+         *  type the CXF importer reads (section 3.2 of the spec). */
+        private val CXP_IMPORT_TYPES = setOf(
+            CredentialTypes.CREDENTIAL_TYPE_BASIC_AUTH,
+            CredentialTypes.CREDENTIAL_TYPE_PUBLIC_KEY,
+            CredentialTypes.CREDENTIAL_TYPE_TOTP,
+            CredentialTypes.CREDENTIAL_TYPE_GENERATED_PASSWORD,
+            CredentialTypes.CREDENTIAL_TYPE_NOTE,
+            CredentialTypes.CREDENTIAL_TYPE_CUSTOM_FIELDS,
+            CredentialTypes.CREDENTIAL_TYPE_CREDIT_CARD,
+            CredentialTypes.CREDENTIAL_TYPE_SSH_KEY,
+            CredentialTypes.CREDENTIAL_TYPE_WIFI,
+            CredentialTypes.CREDENTIAL_TYPE_API_KEY,
+            CredentialTypes.CREDENTIAL_TYPE_PERSON_NAME,
+            CredentialTypes.CREDENTIAL_TYPE_ADDRESS,
+            CredentialTypes.CREDENTIAL_TYPE_PASSPORT,
+            CredentialTypes.CREDENTIAL_TYPE_DRIVERS_LICENSE,
+            CredentialTypes.CREDENTIAL_TYPE_IDENTITY_DOCUMENT,
+        )
+
+        /** Where `providerevents` puts the incoming document in plain text. */
+        private const val CXP_TRANSFER_DIR = "import_export_temp"
     }
 
     private val worker = Executors.newSingleThreadExecutor()
+    private val cxpImporting = AtomicBoolean(false)
+
+    override fun load(webView: WebView) {
+        super.load(webView)
+        worker.execute {
+            sweepCxpTransferDir()
+            // Upgrades and a reinstall: bring the transfer entry in line with the store.
+            runCatching { CredentialExportRegistry.sync(activity, openStore()) }
+        }
+    }
+
+    /** Deletes whatever an import left in the transfer folder (a crash, a kill). */
+    private fun sweepCxpTransferDir() {
+        runCatching { File(activity.cacheDir, CXP_TRANSFER_DIR).listFiles()?.forEach { it.delete() } }
+    }
+
+    private fun syncCxp(store: FillStore) = CredentialExportRegistry.sync(activity, store)
 
     private fun openStore(): FillStore =
-        FillStore(File(activity.filesDir, "fill"), AndroidFillKeystore())
+        FillStore.forApp(activity)
 
     private fun isSystemAutofillEnabled(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
@@ -362,8 +434,10 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                         wipedByLockout = false,
                         suspendedByPhraseChange = false,
                         inboxPublicB64 = args.inboxPublicB64,
+                        cxpEntryId = FillMeta.newCxpEntryId(),
                     )
                 )
+                syncCxp(store)
                 invoke.resolve(buildStatusObject(store, account))
             } catch (e: Exception) {
                 invoke.reject("io", "io")
@@ -406,8 +480,15 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                         // turning a remote PIN drop (D3) on a non-biometric phone into suspension.
                         suspendedByPhraseChange = suspended,
                         inboxPublicB64 = args.inboxPublicB64 ?: prev.inboxPublicB64,
+                        // A store set up before Credential Exchange gets its entry id here.
+                        cxpEntryId = if (!suspended && !prev.wipedByLockout) {
+                            prev.cxpEntryId ?: FillMeta.newCxpEntryId()
+                        } else {
+                            prev.cxpEntryId
+                        },
                     )
                 )
+                syncCxp(store)
                 invoke.resolve()
             } catch (e: Exception) {
                 invoke.reject("io", "io")
@@ -487,6 +568,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                         suspendedByPhraseChange = prev.suspendedByPhraseChange && !store.copyFile.isFile,
                     )
                 )
+                syncCxp(store)
                 invoke.resolve()
             } catch (e: Exception) {
                 invoke.reject("io", "io")
@@ -517,6 +599,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 var stored = false
                 if (args.enabled) {
                     if (BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+                        syncCxp(store)
                         return@execute invoke.reject("unsupported", "unsupported")
                     }
                     val bioWrap = store.keystore.createBioWrap(fillKey)
@@ -526,6 +609,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 store.readMeta()?.let { meta ->
                     store.writeMeta(meta.copy(biometricEnabled = stored))
                 }
+                syncCxp(store)
                 val ret = JSObject()
                 ret.put("value", stored)
                 invoke.resolve(ret)
@@ -545,6 +629,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 runCatching { store.secretWrapFile.delete() }
                 runCatching { store.counterFile.delete() }
                 store.keystore.deleteCounterKey()
+                syncCxp(store)
                 invoke.resolve()
             } catch (e: Exception) {
                 invoke.reject("io", "io")
@@ -635,6 +720,74 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 openStore().removeOutbox(id, args.clearPending)
                 invoke.resolve()
             } catch (_: Exception) {
+                invoke.reject("io", "io")
+            }
+        }
+    }
+
+    /** Android Credential Transfer: Android 8+ with a Play services build that
+     *  carries it. Exporting is the other app's move (it imports from the entry
+     *  `CredentialExportRegistry` keeps), so this app never starts one. */
+    @Command
+    fun cxpStatus(invoke: Invoke) {
+        worker.execute {
+            val supported = CredentialExportRegistry.isAvailable(activity)
+            val ret = JSObject()
+            ret.put("supported", supported)
+            ret.put("canImport", supported)
+            ret.put("canExport", false)
+            // No system decoder in between: a passkey's PRF secret arrives as sent.
+            ret.put("supportsPrfExtensions", supported)
+            invoke.resolve(ret)
+        }
+    }
+
+    /**
+     * Asks the system to import from another app: its CXF document goes via this
+     * app's cache to the web importer (capped at 8 MiB) and the file is deleted
+     * here whatever happens. A closed picker answers `{ cancelled: true }`.
+     */
+    @Command
+    fun cxpImport(invoke: Invoke) {
+        if (!CredentialExportRegistry.isAvailable(activity)) return invoke.reject("unsupported", "unsupported")
+        // One import at a time; a second tap while the picker is up fails plainly.
+        if (!cxpImporting.compareAndSet(false, true)) return invoke.reject("io", "io")
+        val request = ImportCredentialsRequest(CXP_IMPORT_TYPES, emptySet())
+        val callback = object : CredentialManagerCallback<ProviderImportCredentialsResponse, ImportCredentialsException> {
+            override fun onResult(result: ProviderImportCredentialsResponse) {
+                try {
+                    val json = result.response.responseJson
+                    if (json.toByteArray(StandardCharsets.UTF_8).size > CxfBuilder.MAX_CXF_JSON_BYTES) {
+                        invoke.reject("too-large", "too-large")
+                    } else {
+                        val ret = JSObject()
+                        ret.put("cxfJson", json)
+                        invoke.resolve(ret)
+                    }
+                } catch (_: Exception) {
+                    invoke.reject("io", "io")
+                } finally {
+                    sweepCxpTransferDir()
+                    cxpImporting.set(false)
+                }
+            }
+
+            override fun onError(e: ImportCredentialsException) {
+                try {
+                    val code = CxpImportError.code(e)
+                    if (code == null) invoke.resolve(JSObject().apply { put("cancelled", true) }) else invoke.reject(code, code)
+                } finally {
+                    sweepCxpTransferDir()
+                    cxpImporting.set(false)
+                }
+            }
+        }
+        activity.runOnUiThread {
+            try {
+                ProviderEventsManager.create(activity).importCredentialsAsync(activity, request, null, worker, callback)
+            } catch (_: Exception) {
+                sweepCxpTransferDir()
+                cxpImporting.set(false)
                 invoke.reject("io", "io")
             }
         }

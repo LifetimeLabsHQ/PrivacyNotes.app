@@ -10,17 +10,10 @@ import { useSuggestionsOn } from './pluginState';
 import { SUGGEST_NEIGHBORS, suggestFolder, suggestTags } from './smartSuggest';
 
 /**
- * Tag and folder suggestions in a note's tag row: up to three faint "+ tag"
- * chips and one "Move to <folder>" chip, from the twenty notes nearest in
- * meaning. Nothing changes until a tap. Only with Smart connections on, its
- * index built and the switch on, on a note that is not locked, PIN-guarded
- * or a vault item.
- * Spec: docs/internal/plans/plugins.md (section 6.2)
+ * Tag and folder suggestions in a note's tag row: up to three "+ tag" chips and one
+ * "Move to <folder>" chip, from the twenty nearest notes. Nothing changes until a tap.
  */
-/** Whether suggestion chips can arrive in tag rows at all on this device:
- *  Smart connections on, its index built and the switch on. The editor keeps
- *  the tag row drawn while this holds, so chips that arrive mid-sentence
- *  never push the text down. */
+/** Whether suggestion chips can arrive in tag rows on this device (Smart connections on, index built, switch on): the editor keeps the tag row drawn while it holds, so late chips never push the text down. */
 export function useSuggestChipsOn(): boolean {
   const on = useMeaningState().status === 'on';
   const ready = useMeaningIndexReady();

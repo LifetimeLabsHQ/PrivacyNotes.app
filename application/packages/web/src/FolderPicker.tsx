@@ -27,31 +27,9 @@ import {
 import { Check, DotsThree, Folder, FolderPlus, PencilSimple, Prohibit } from './icons';
 
 /**
- * The shared folder picker (Pro folders feature) - the single "choose a
- * folder" surface. Every filing entry point opens this: the note "..."
- * menu, the note context menu, the folder menu's Move action, and the
- * bulk toolbar.
- *
- * A compact centered modal: search input, the folder tree, an Unfiled row
- * (note mode), and an inline New folder affordance. Returns the chosen
- * folderId - or null for Unfiled / root - via onPick.
- *
- * The tree is `FolderTreeView`, the same component the sidebar renders, so
- * carets, guide lines, indent, the tinted expanded branch, the open/closed
- * state and the sibling sort are one implementation rather than two. Until
- * 2026-08-27 this file drew its own flat, caret-less tree, and the two
- * surfaces disagreed about the same folders.
- *
- * The two MODES used to differ far more than they do now: re-parenting a
- * folder got no New folder button, no row menu and no check on its current
- * parent, for no reason anyone could name. What still differs is only what
- * carries meaning - which rows are refused, and what the "no folder" row
- * says.
- *
- * Right-clicking a row opens the folder's own menu (new subfolder,
- * rename), the picker's answer to the sidebar tree's row menu. The dialog
- * carries `data-no-app-menu` so the global "New note / Sign out" chrome
- * menu - which meant nothing on top of a picker - never appears here
+ * The shared folder picker, drawn with the sidebar's `FolderTreeView`. A
+ * right-click on a row opens the folder's own menu; `data-no-app-menu` on
+ * PickerModal keeps the global chrome menu from ever appearing here
  * again. Spec: issue #208.
  */
 
@@ -92,7 +70,7 @@ export interface FolderPickerProps {
   /** Rename a folder in place, from the row menu. */
   onRenameFolder?: (id: string, name: string) => void;
   /** Note mode while spaces are on: the tree in one section per space, each
-   *  under its name; Unfiled sits in the section flagged for it. Spec: docs/internal/specs/spaces.md */
+   *  under its name; Unfiled sits in the section flagged for it. */
   sections?: { key: string; label: string; icon: ReactNode; folders: FolderDef[]; unfiled?: boolean }[];
   /** The dialog's title; "Move to folder" when absent. */
   title?: string;
@@ -189,13 +167,9 @@ export function FolderPicker({
   }
 
   /**
-   * Creating a folder here used to FILE the note into it and close the
-   * dialog in the same keystroke, on the reasoning that you only make a
-   * folder here because you want this note in it. In use that read as the
-   * save step going missing: the dialog vanished, and the move had already
-   * happened before anyone confirmed it (reported 2026-08-27). It now just
-   * creates the folder and leaves it on screen, selected by a second tap
-   * like any other row.
+   * Creating a folder here does not file the note into it: the move would
+   * happen before anyone confirmed it. The new folder stays on screen,
+   * selected by a second tap like any other row.
    */
   function commitCreate() {
     const name = createDraft.trim();
@@ -242,14 +216,10 @@ export function FolderPicker({
   }
 
   /**
-   * The "no folder" row is an ACTION - take this note out of its folder,
-   * move this folder up to the root - not a destination, so it renders
-   * only when picking it would change something. An already-unfiled note
-   * used to get a checked "Unfiled" row that did nothing when clicked: a
-   * state readout wearing a button's clothes, and the one entry here that
-   * isn't a folder. It stays the only way to un-file, which is why it
-   * can't simply be dropped. undefined (a multi-select spanning several
-   * folders) counts as "would change something" - some of them are filed.
+   * The "no folder" row is an ACTION (un-file the note, move the folder to
+   * the root), so it renders only when picking it would change something.
+   * It is the picker's only way to un-file, so it cannot simply be dropped.
+   * undefined (a multi-select spanning folders) counts as a change.
    */
   const clearWouldChange =
     mode === 'note'

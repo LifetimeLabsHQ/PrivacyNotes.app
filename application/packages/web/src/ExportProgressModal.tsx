@@ -1,12 +1,7 @@
 /**
- * Export progress modal - shows status during full backup export.
- *
- * Mirrors the visual style of UploadProgressModal (same width, backdrop,
- * borders, progress bar treatment) but simpler: export is a sequential
- * pipeline, so one line names the step and its count, one bar fills for a
- * step that counts, and a row of steps shows what is done and what is next.
- *
- * Spec: docs/internal/design/patterns/151-160.md section 156
+ * Export progress modal, in UploadProgressModal's style but simpler: export is
+ * a sequential pipeline, so one line names the step and its count, one bar
+ * fills for a step that counts, and a row of steps shows what is done and next.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -20,7 +15,7 @@ import { detectPlatform } from './devices';
 // The running export's step, outside React state. The HTML archive reports
 // once per note, and as NotesView state every report rendered the whole app
 // twice; in the Linux app such an export ended in React's "Maximum update
-// depth exceeded" (#683). Only this window reads the step, so a report
+// depth exceeded". Only this window reads the step, so a report
 // renders the window and nothing else (the syncingStore.ts pattern).
 let runningStep: ExportStep | undefined;
 const stepListeners = new Set<() => void>();

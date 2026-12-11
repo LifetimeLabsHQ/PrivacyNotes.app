@@ -3,7 +3,7 @@ id: 9110
 title: La mudanza
 ---
 
-![Una calle tranquila de noche. Un local iluminado, con un farolillo de papel junto a la puerta.](/onboarding/moving-in.webp)
+![Una calle tranquila de noche. Un local iluminado, con un farolillo de papel junto a la puerta.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Puedes traer cuatro tipos de cosas: notas, entradas de diario, marcadores y contraseñas.
 

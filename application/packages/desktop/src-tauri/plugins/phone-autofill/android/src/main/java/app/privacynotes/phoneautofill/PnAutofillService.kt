@@ -27,15 +27,12 @@ import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
-import java.io.File
 import java.util.regex.Pattern
 
 /**
- * Android AutofillService providing locked inline keyboard chips (API 30+) and
- * dropdown suggestions (API 26-29) backed strictly by the local encrypted fill
- * copy. Makes zero network calls and never places credentials in Autofill
- * datasets until the user authenticates in UnlockActivity.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3)
+ * Android AutofillService: locked inline chips (API 30+) and dropdown
+ * suggestions (API 26-29) from the local encrypted fill copy. No network calls;
+ * no credentials in a dataset until the user authenticates in UnlockActivity.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class PnAutofillService : AutofillService() {
@@ -110,7 +107,7 @@ class PnAutofillService : AutofillService() {
     ) {
         if (cancellationSignal.isCanceled) return
 
-        val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        val store = FillStore.forApp(this)
         val meta = store.readMeta()
         val ready = meta != null &&
             store.copyFile.isFile &&
@@ -276,7 +273,7 @@ class PnAutofillService : AutofillService() {
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+        val store = FillStore.forApp(this)
         val meta = store.readMeta()
         if (meta == null || meta.wipedByLockout || meta.suspendedByPhraseChange || meta.inboxPublicB64.isNullOrBlank()) {
             callback.onSuccess()

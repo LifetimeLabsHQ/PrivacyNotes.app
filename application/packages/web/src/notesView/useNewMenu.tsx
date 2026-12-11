@@ -49,7 +49,6 @@ export function useNewMenu(args: {
   // Order MUST match the sidebar pillar nav (TagsRail.tsx) and the right-click
   // menu (contextMenus.tsx buildGlobalMenu): Note, Task, Kanban board, Drawing,
   // Login, File, Journal, Event, Contact, Bookmark.
-  // Spec: docs/internal/design/ui-patterns.md section 45 (New-menu order invariant)
   const createFromAllMenu = (target: View, vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', template?: 'kanban') => {
     const staysInView = view === 'home' || view === 'starred' || view === 'dashboard' || view === target;
     if (!staysInView && !shutViews.has(target)) void handleSelectView(target);
@@ -108,7 +107,7 @@ export function useNewMenu(args: {
   ];
   // New lives in the sidebar wherever a sidebar is on screen: from lg up,
   // outside zen. On a phone it lives in the bottom bar; in between it stays
-  // in the list header. Spec: docs/internal/design/ui-patterns.md section 215
+  // in the list header.
   const sideNew = !hasPhoneBar && !isMobile && !chromeHidden ? (sidebarCollapsed ? 'rail' as const : 'wide' as const) : null;
   const newButtonDock = { docked: hasPhoneBar, slot: hasPhoneBar ? newSlot : sideNew ? sideNewSlot : null, side: sideNew, allOptions: allNewOptions };
   // The sidebar's own New, drawn in place while the open view sends none over.

@@ -1,4 +1,3 @@
-/// <reference path="./gfm.d.ts" />
 /**
  * Cleaned page markup to note Markdown.
  *

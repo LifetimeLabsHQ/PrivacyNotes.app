@@ -1,7 +1,6 @@
 /**
  * The word lists, compiled once when the script loads: our own words, the
  * wider set, and the Chromium block for the three roles it has.
- * Spec: docs/internal/plans/click-to-fill-words.md (sections 2 and 3c)
  */
 import { compile } from './text';
 import {

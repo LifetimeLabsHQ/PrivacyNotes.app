@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">Preenchimento automático do PrivacyNotes</string>
     <string name="pn_af_config_body">Gere o Preenchimento automático no telemóvel, a biometria e as sugestões do teclado em PrivacyNotes &gt; Definições &gt; Preenchimento automático no telemóvel.</string>
     <string name="pn_af_biometric_prompt_reason">Desbloqueia o PrivacyNotes para preencheres as tuas credenciais</string>
+    <string name="pn_af_cxp_export_account_sub">Logins e passkeys guardados</string>
+    <string name="pn_af_cxp_export_title">Exportar para {{app}}?</string>
+    <string name="pn_af_cxp_export_body">Desbloqueia o PrivacyNotes para enviares os teus logins e passkeys guardados para {{app}} ({{packageName}}).</string>
+    <string name="pn_af_cxp_export_action">Desbloquear e exportar</string>
     <string name="pn_af_wrong_passcode_remaining_one">Código de acesso incorreto - resta {{count}} tentativa</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN incorreto - resta {{count}} tentativa</string>
     <string name="pn_af_title">PrivacyNotes</string>

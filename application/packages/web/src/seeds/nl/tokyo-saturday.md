@@ -3,9 +3,9 @@ id: 7f22
 title: "Zaterdag: de Fuji"
 ---
 
-Om vijf uur het hotel uit. Twee uur in de trein, en de stad was gewoon weg.
+![De Fuji met sneeuw op de top, omlijst door kersenbloesem.](/onboarding/fuji.webp){width=100 cover=50}
 
-![De Fuji met sneeuw op de top, omlijst door kersenbloesem.](/onboarding/fuji.webp)
+Om vijf uur het hotel uit. Twee uur in de trein, en de stad was gewoon weg.
 
 ```map
 35.3606, 138.7274

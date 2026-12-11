@@ -9,47 +9,17 @@ import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
 
 /**
- * Dashlane import, from the real export the lab made in Dashlane's web vault
- * (2026-11-12, a trial account seeded through Dashlane's Bitwarden CSV
- * import, then Settings > Export > CSV):
- *
- *   dashlane-credential-export.zip, five CSV files, CRLF rows, LF inside a
- *   quoted note:
- *     credentials.csv   username,username2,username3,title,password,note,url,
- *                       category,otpUrl   (category is the folder, "/" nests)
- *     securenotes.csv   title,note,category
- *     payments.csv      type,account_name,account_holder,cc_number,code,
- *                       expiration_month,expiration_year,routing_number,
- *                       account_number,country,issuing_bank,note,name
- *     ids.csv           type,number,name,issue_date,expiration_date,
- *                       place_of_issue,state
- *     personalInfo.csv  type,title,first_name,middle_name,last_name,login,
- *                       date_of_birth,place_of_birth,email,email_type,
- *                       item_name,phone_number,address,country,state,city,
- *                       zip,address_recipient,address_building,
- *                       address_apartment,address_floor,address_door_code,
- *                       job_title,url
- *   Only one website per login. Columns Dashlane did not know on import
- *   ("fields: ...", "favorite: 1") stay in the note as it wrote them.
- *   A card made in Dashlane (a second export, items added by hand): type
- *   "payment_card", the cardholder in `account_name` (not account_holder),
- *   `name` empty, `country` "UNIVERSAL". A personal-info row of type "name"
- *   is a person (title, first, middle and last name, login, birth date and
- *   place), `item_name` empty. An ID card is ids.csv type "card", dates as
- *   "2030-1-1". Other personal-info types (email, phone, address) and bank
- *   accounts are not seen on real rows yet: they become notes.
- *   A ".dash" export is encrypted and refused with a way out.
- *
- * Spec: docs/internal/plans/password-manager-importers.md (section 4)
+ * Dashlane import: a zip of five CSVs (credentials, securenotes, payments, ids, personalInfo) or
+ * one CSV. Dashlane keeps one website per login; columns it did not know on import ("fields: ...")
+ * stay in the note. A ".dash" export is encrypted and refused with a way out.
  */
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:dashlane.${key}`, options);
 
 type Table = Awaited<ReturnType<typeof readCsvTable>>;
 
-/** The tables a Dashlane zip holds, by name (above). Only these are parsed,
- *  each once, so a crafted zip of other large tables costs nothing (beta
- *  #155 part 2). */
+/** The tables a Dashlane zip holds, by name. Only these are parsed, each once, so a crafted zip of
+ *  other large tables costs nothing. */
 const TABLE_NAMES = new Set(['credentials.csv', 'securenotes.csv', 'payments.csv', 'ids.csv', 'personalinfo.csv']);
 
 const dashlaneImporterBase: Importer = {

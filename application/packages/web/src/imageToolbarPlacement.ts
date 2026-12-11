@@ -30,21 +30,10 @@ export function effectiveImageAlign(textAlign: string | null | undefined, rtl: b
 }
 
 /**
- * Compute where the floating image toolbar sits relative to the editor root
- * (when `position === 'absolute'`) or viewport (when `position === 'fixed'`).
- *
- * Placement order:
- * 1. Hidden once the image (and its caption) scroll completely out of `viewBox`.
- * 2. Docked below `anchorBottom` (below the caption if one is visible, else
- *    below the photo frame) with a small gap so the bar never covers the photo.
- * 3. Flipped above `frameRect.top` when there is no room below (e.g. near the
- *    bottom of the viewport or the last block in a note).
- * 4. Pinned near the bottom of `viewBox` (`position: 'fixed'`) for tall
- *    portrait images where neither below nor above fits on screen.
- *
- * Horizontally, the bar aligns to the image's active side (`left`, `center`,
- * or `right`) and clamps strictly inside `viewBox` so right-aligned images,
- * narrow columns, split panes, and phones never clip the toolbar.
+ * Where the floating image toolbar sits, relative to the editor root
+ * ('absolute') or the viewport ('fixed'). Hidden once the image scrolls out
+ * of `viewBox`; else below `anchorBottom`, above `frameRect.top` when there
+ * is no room below, or pinned near the bottom of `viewBox` for tall images.
  */
 export function computeImageToolbarPlacement(args: {
   frameRect: RectBox & { width: number; height: number };

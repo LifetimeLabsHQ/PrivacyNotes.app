@@ -14,30 +14,10 @@ import { openZip } from './zipOpen';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:diaro.${key}`, options);
 
 /**
- * Diaro importer.
- *
- * Reads Diaro's unencrypted backup archive (.zip from Settings > Data >
- * Backup & restore > + > Create backup file, containing `DiaroBackup.xml` and
- * `media/photo/<filename>`) or a bare `DiaroBackup.xml` / `.drxml` file.
- * Encrypted backups (`DiaroBackup.denc` inside a .zip or a bare `.denc` file)
- * are detected and refused with instructions to export unencrypted.
- *
- * Format facts come from real backups made in the importer lab on Diaro
- * Android 4.30.1 (`skills/importer-lab/apps/diaro.md`):
- *
- *   <data version="2"> holding <table name="..."> with <r> rows:
- *     diaro_entries     -> uid, date (epoch ms), tz_offset (±HH:MM), title,
- *                          text (plain text), folder_uid, location_uid,
- *                          tags (",uid1,uid2,"), primary_photo_uid,
- *                          weather_temperature ("null" when unset, "0" valid),
- *                          weather_icon, weather_description, mood ("0" unset)
- *     diaro_folders     -> uid, title (flat folders -> PrivacyNotes folders)
- *     diaro_tags        -> uid, title (normalized note tags)
- *     diaro_moods       -> uid, title, weight (5 Awesome .. 1 Awful -> 10,7,5,3,1)
- *     diaro_locations   -> uid, title, address, lat, lng -> trackers.location
- *                          (name-only or 0,0 locations stay in the top info line)
- *     diaro_attachments -> uid, entry_uid, type, filename, position (1-based)
- *                          resolved under media/<type>/<filename>
+ * Diaro importer: the unencrypted backup archive (`DiaroBackup.xml` plus `media/photo/<filename>`,
+ * or a bare `DiaroBackup.xml` / `.drxml`). Encrypted `.denc` backups are refused. Entries carry
+ * epoch-ms `date` plus `tz_offset`, a plain-text body and tags as ",uid1,uid2,"; a location with
+ * only a name, or at 0,0, stays in the top info line; the string "null" means unset.
  */
 
 const MAX_XML_BYTES = 64 * 1024 * 1024;

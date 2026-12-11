@@ -12,6 +12,7 @@ const PLAIN_LETTERS: Record<string, string> = { 'ł': 'l', 'ß': 'ss', 'ı': 'i'
 // Every character the accent pass can change: the Latin, Greek and Cyrillic
 // blocks with the combining marks between them, and Latin and Greek Extended.
 const MAY_CARRY_ACCENT = /[\u00c0-\u04ff\u1e00-\u1fff]/;
+// eslint-disable-next-line no-control-regex -- ASCII-only fast-path check
 export const ASCII_ONLY = /^[\x00-\x7f]*$/;
 
 // One character without its accent marks, taken from NFD itself so the two
@@ -59,20 +60,9 @@ function withoutAccents(word: string): string {
 }
 
 /**
- * The one fold for text the search compares: the notes index, the query, the
- * list's phrase check and every short-list matcher (`textMatch.ts`) read
- * through it, so a word matches however it was typed. NFKC turns full-width
- * letters from a Japanese keyboard ("ＰＩＮ") and other compatibility forms
- * into plain ones. `toLowerCase`, never the locale form, which turns "PIN"
- * into "pın" under Turkish. The Arabic fold runs before the accents come off:
- * an NFD split turns أ into ا and a hamza mark that foldArabic does not strip.
- * Then each accented letter becomes its NFD base, any combining mark left
- * over goes (the dot that lowercasing gives the Turkish İ), and the letters
- * with no mark to strip map by hand. Katakana becomes hiragana, after NFKC
- * has made half-width katakana full width. NFKC has already composed the
- * text, so a Hangul syllable or a voiced kana stays whole. Pure ASCII takes
- * the short path, which gives the same result.
- * Spec: docs/internal/design-decisions.md (search folding)
+ * The one fold for search text. NFKC turns full-width "ＰＩＮ" into plain
+ * letters. `toLowerCase`, never the locale form ("PIN" gives "pın" in Turkish).
+ * The Arabic fold runs before NFD, which turns أ into ا plus a hamza mark it misses.
  */
 export function foldText(text: string): string {
   if (ASCII_ONLY.test(text)) return text.toLowerCase();

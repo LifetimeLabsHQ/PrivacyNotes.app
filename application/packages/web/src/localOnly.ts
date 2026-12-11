@@ -5,25 +5,18 @@ import { readFlag } from './localStore';
 import { isSyncPaused, setSyncPaused, useSyncPaused } from './syncPause';
 
 /**
- * Local-only mode for offline installs (GitHub #862).
- *
- * Two orthogonal flags keep the unregistered transport gate separate from
- * "local state is complete truth" (spec section 3):
- *   - `localOnly`: this vault has never registered on our backend. The
- *     transport gate in `accountOAuthFetch` blocks all Supabase traffic until
- *     an intentional online action opens it (`withBackendNetworkAllowed`).
- *   - `neverSynced`: this vault was born locally and has never synced to our
- *     servers. Keeps backup restore, automatic backups, trash auto-purge and
- *     local blob GC working even if the user buys Pro while keeping Sync off.
- *
- * Both flags have Dexie `db.kv` mirrors written alongside `PUBKEY_OWNER_KEY`,
- * so a `localStorage` eviction never misclassifies a local-only vault on cold
- * start. Kept as a tiny boot-path leaf module (imports only `demo`,
- * `listeners`, `localStore` and `syncPause`; lazy-imports `db`).
- * Spec: docs/internal/specs/local-only-862.md (sections 3, 4)
+ * Local-only mode for offline installs: two orthogonal flags, each mirrored in
+ * Dexie `db.kv`, so a `localStorage` eviction never misclassifies a vault on
+ * cold start. Boot-path leaf: only demo, listeners, localStore, syncPause.
  */
 
+// `localOnly`: this vault has never registered on our backend. The transport
+// gate in `accountOAuthFetch` blocks all Supabase traffic until an intentional
+// online action opens it (`withBackendNetworkAllowed`).
 const LOCAL_ONLY_KEY = 'privacynotes.localOnly';
+// `neverSynced`: born locally, never synced. Keeps backup restore, automatic
+// backups, trash auto-purge and local blob GC working even after buying Pro
+// with Sync off.
 const NEVER_SYNCED_KEY = 'privacynotes.neverSynced';
 export const LOCAL_ONLY_OWNER_KEY = 'localOnlyOwner';
 export const NEVER_SYNCED_OWNER_KEY = 'neverSyncedOwner';
@@ -93,8 +86,7 @@ export function isNeverSyncedPausedVault(): boolean {
 /** True when this vault operates strictly as a local-only vault in UI and
  *  network policy: either unregistered (`localOnly`), or locally created,
  *  never synced, and still paused (`neverSynced && isSyncPaused()`, such as
- *  after registering for Pro checkout with Sync kept off).
- *  Spec: docs/internal/specs/local-only-862.md (D2, D3, D5) */
+ *  after registering for Pro checkout with Sync kept off). */
 export function isUnsyncedLocalVault(): boolean {
   return (
     !isDemoMode() &&
@@ -165,8 +157,12 @@ export async function clearNeverSynced(): Promise<void> {
 }
 
 /** Clear both localStorage flags synchronously (used on sign-out and wipes;
- *  the Dexie mirrors are removed with ACCOUNT_KV_KEYS in clearLocalDatabase). */
+ *  the Dexie mirrors are removed with ACCOUNT_KV_KEYS in clearLocalDatabase).
+ *  The flags are not bucketed by demo mode, so the demo never clears them: a
+ *  demo wipe in one tab must not lift a real local-only vault's network block
+ *  on the same origin. */
 export function clearLocalOnlyFlagsSync(): void {
+  if (isDemoMode()) return;
   setLocalOnlyFlags({ localOnly: false, neverSynced: false });
 }
 

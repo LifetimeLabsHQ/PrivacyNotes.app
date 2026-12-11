@@ -18,7 +18,6 @@
 //! the `tauri` protocol once for each web view. `pnpm desktop:dev` loads the
 //! Vite server, so check this in a release build (`custom-protocol`).
 //!
-//! Spec: docs/internal/specs/plugins-research.md (section 2.1)
 
 use std::borrow::Cow;
 use tauri::http::{header, HeaderValue, Request, Response};
@@ -40,7 +39,6 @@ const PDF_WORKER: &str = "default-src 'none'; script-src 'self'; worker-src 'non
 /// from starting a worker of its own, which would run under the default policy
 /// below and so with the page's `connect-src`. The same policy as its rule in
 /// `packages/web/public/_headers`.
-/// Spec: docs/internal/plans/plugins.md (section 4, Tauri header)
 const PLUGIN_WORKER: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'";
 
 /// Workers that get a narrower policy than the default, by the start of the

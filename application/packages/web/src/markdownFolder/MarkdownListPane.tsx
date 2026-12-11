@@ -1,23 +1,21 @@
 /**
- * List column for the Markdown folder pillar: scanned files or the entry state.
- *
- * Owns its chrome rather than reusing the encrypted sidebar so isolation holds
- * by construction: nothing reachable here reads or writes the encrypted store.
- *
- * Spec: docs/internal/specs/markdown-folder.md (note-links never cross the boundary; a title must not leak)
+ * List column for the Markdown folder pillar: scanned files or the entry state. Owns its
+ * chrome rather than reusing the encrypted sidebar, so nothing reachable here reads or
+ * writes the encrypted store.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { ListNav } from '../notesView/ListNav';
 import { ListPrefsPopover } from '../ListPrefsPopover';
+import { SearchCountStrip } from '../ListFilterChips';
 import MarkdownItem from './MarkdownItem';
 import { formatBytes } from '../formatBytes';
 import { useProgressiveReveal } from '../useProgressiveReveal';
 import { itemGridClass, routeItemClick, useScrollRestore } from '../itemList';
 import { compareNotes } from '../notesViewUtils';
 import { keyText } from '../shortcutMatch';
-import { HoverLabel, IconButton, ListSearchInput, SelectionCountStrip } from '../ui';
+import { HoverLabel, IconButton, ListSearchInput, SelectionCountStrip, Spinner } from '../ui';
 import { X, CheckSquare, FileMd, FileTxt, Folder, Question, Trash, FunnelSimple, Lock, Copy, ArrowsClockwise, PILLAR_GLYPHS } from '../icons';
 import { NewButton } from '../NewButton';
 import type { ListPrefs, ListPrefsStore } from '../listPrefs';
@@ -97,7 +95,7 @@ export function MarkdownListPane({
   onOpened: (file: OpenedMarkdownFile | null) => void;
   /** List or grid layout from the shell setting. */
   viewMode: 'list' | 'grid';
-  /** Opens the explainer modal rendered by the shell. Spec: docs/internal/specs/markdown-folder.md (12) */
+  /** Opens the explainer modal rendered by the shell. */
   onExplain: () => void;
   /** Remembered folder awaiting a click to re-grant permission or desktop scope. */
   reopenName: string | null;
@@ -117,7 +115,7 @@ export function MarkdownListPane({
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState(initialFilter ?? '');
   const reveal = useProgressiveReveal();
-  // Preserves scroll position across pane hide/show (#186); resets when folder or filters change.
+  // Preserves scroll position across pane hide/show; resets when folder or filters change.
   const scroll = useScrollRestore([dir, filter, dirFilter, tagFilter]);
   const gridMode = viewMode === 'grid';
   const [showListPrefs, setShowListPrefs] = useState(false);
@@ -166,7 +164,6 @@ export function MarkdownListPane({
    * Opens the OS directory picker directly; `MarkdownEmptyState` displays
    * `MarkdownPitch` inline above the picker, and the `?` toolbar button opens
    * the full reference card once a folder is loaded.
-   * Spec: docs/internal/specs/markdown-folder.md (section 12)
    */
   async function handleOpenFolder() {
     setError(null);
@@ -530,12 +527,15 @@ export function MarkdownListPane({
               onClick={() => void handleRescan()}
               className="group border border-divider bg-surface-2 hover:border-accent hover:!text-accent"
             >
-              {/* Hover rotates half a turn; `busy` runs `animate-spin` exclusively
-                  so `transform` and `rotate` never compose. */}
-              <ArrowsClockwise
-                aria-hidden="true"
-                className={busy ? 'animate-spin' : 'transition-transform duration-300 group-hover:rotate-180'}
-              />
+              {/* Hover rotates half a turn; busy shows the shared Spinner. */}
+              {busy ? (
+                <Spinner />
+              ) : (
+                <ArrowsClockwise
+                  aria-hidden="true"
+                  className="transition-transform duration-300 group-hover:rotate-180"
+                />
+              )}
             </IconButton>
             {/* Calls `forgetFolder` so the folder is not reopened on next launch. */}
             <IconButton
@@ -550,8 +550,7 @@ export function MarkdownListPane({
             {/* Desktop-only default-app trigger, grouped with `?` after the spacer
                 so both feature controls wrap together on narrow columns. Shown only
                 while PrivacyNotes does not own the `.md` association, styled with
-                theme `success` tokens while actionable.
-                Spec: docs/internal/specs/markdown-folder.md (section 11) */}
+                theme `success` tokens while actionable. */}
             {defaultApp && defaultApp.owner !== 'ours' && (
               <IconButton
                 ref={defaultAppButtonRef}
@@ -623,6 +622,8 @@ export function MarkdownListPane({
         </div>
       )}
 
+      {dir && <SearchCountStrip search={filter} count={matches.length} />}
+
       {selectionMode && selected.size > 0 && (
         <SelectionCountStrip
           selectedCount={selected.size}
@@ -660,7 +661,7 @@ export function MarkdownListPane({
                   note={note}
                   isOpen={opened?.ref.location === entry.ref.location}
                   // Suppress preview and date until the background scan populates them.
-                  listPrefs={{ ...listPrefs, showPreview: listPrefs.showPreview && tagsScanned, showDate: listPrefs.showDate && tagsScanned }}
+                  listPrefs={{ ...listPrefs, showPreview: listPrefs.showPreview && tagsScanned, showDate: listPrefs.showDate && tagsScanned, showTime: listPrefs.showTime && tagsScanned }}
                   isNoteLocked={DISK_FILE_LOCKED}
                   // Cmd/Ctrl-click enters selection mode on pointer devices alongside touch long-press.
                   onClick={(e) => {

@@ -6,25 +6,10 @@ declare global {
 }
 
 /**
- * Whether an app store installed this build and therefore keeps it updated.
- *
- * The direct APK is one artifact, byte for byte, however it reaches a phone.
- * A store that carries it (Zapstore, Obtainium) has its own updater, checks
- * for new releases in the background and applies them in place, because every
- * release is signed with the same certificate. A raw sideload - a browser
- * download, `adb install` - has nothing of the kind, which is the whole
- * reason AndroidUpdateToast exists.
- *
- * Android's installing package name is the only thing that separates the two,
- * and it reaches the frontend through MainActivity.kt's __pnInstaller bridge,
- * the same shape as the bar-color and print bridges beside it.
- *
- * KNOWN_STORES is an allowlist, not a denylist, and the asymmetry is the
- * point. An unrecognised installer counts as a sideload, so its user still
- * gets the update prompt: one redundant toast is the cost of being wrong.
- * Inverted, a store nobody listed here would strand its users on an old build
- * with nothing on screen to explain the silence. Add an entry when a new
- * store starts carrying the APK.
+ * Whether an app store installed this build and so keeps it updated; a raw
+ * sideload has no updater, hence AndroidUpdateToast. KNOWN_STORES is an
+ * allowlist: an unlisted installer costs one redundant toast, where a
+ * denylist would leave a store's users on an old build with no prompt.
  */
 const KNOWN_STORES = new Set([
   // https://zapstore.dev

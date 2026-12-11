@@ -1,54 +1,7 @@
 /**
- * vCard importer - the .vcf address-book export that Apple (iOS, macOS,
- * iCloud), Google Contacts and the AOSP Android contacts app all write, in
- * versions 2.1, 3.0 and 4.0. One hand-written parser, because no JavaScript
- * library reads 2.1 with quoted-printable, and because every trap below is
- * application knowledge rather than syntax.
- *
- * Every claim here was measured against the fixtures in tests/fixtures/vcard,
- * which are real device output rather than synthesized samples. The order of
- * the first three steps is the whole difficulty of the format:
- *
- *   1. Quoted-printable soft breaks are joined FIRST, on raw lines. Android
- *      ends a QP value with a bare `=` and continues at column one with no
- *      leading space, so the whitespace unfold below cannot see it.
- *   2. Then the whitespace unfold: a line starting with a space or tab
- *      continues the previous one. Everything else, including base64 photo
- *      walls, only exists after this step.
- *   3. Then `NAME[;params]:value`, split at the first colon outside quotes.
- *      A line with no colon, or a name that is not a property name, is
- *      counted and skipped. The parser never throws on a line; it throws
- *      only when the file holds no BEGIN:VCARD at all.
- *
- * Labels come in two dialects that share one mechanism. Apple carries a
- * label as a second line in an `itemN.` group (`item4.TEL` paired with
- * `item4.X-ABLabel`) and wraps its built-in names as `_$!<Mobile>!$_`.
- * Google writes the same groups and wrappers AND its own bare machine
- * constants (`GRAND_CENTRAL`, `DOMESTIC_PARTNER`), so "bare" does not mean
- * "the user typed this": the wrapper is unwrapped, an all-caps constant is
- * lowered with its underscores turned to spaces, and only what is left is
- * user text, kept verbatim. Where no label line exists, the TYPE parameters
- * supply one (CELL is mobile, HOME and WORK are themselves, FAX, PAGER and
- * the rest keep their word); VOICE, PREF and INTERNET are not labels.
- *
- * What lands where is the mapping table in the pillar mockup, section 7.
- * The decisions this file makes on top of it:
- *   - A photo is decoded per card and handed to the blob map under a key
- *     that is unique AND prefix-free (`contactphoto:7.jpg`, never a bare
- *     `contactphoto:7`), because the post-apply rewrite swaps the key by
- *     substring and a bare `contactphoto:1` would also match inside
- *     `contactphoto:10`. A photo that is a URL is never fetched: the line
- *     stays in `extras` and the warning counts it.
- *   - A single-valued property that appears twice keeps its first value;
- *     the surplus line goes to `extras` so its bytes survive the export.
- *     FN, N, UID and REV are the exception and never reach `extras`.
- *   - `X-ABADR` (the country whose postal layout Apple draws an address in)
- *     is consumed with its address and not stored: the country field
- *     already carries it and an ungrouped copy on export would say nothing.
- *   - `PRODID` is dropped. Writing it back would claim another app wrote
- *     our file.
- *
- * Spec: docs/internal/specs/contacts-pillar.md (section 7)
+ * vCard importer for the .vcf export of Apple, Google and Android contacts
+ * (2.1, 3.0, 4.0). Order matters: quoted-printable soft breaks are joined
+ * FIRST on raw lines (Android ends a QP value with a bare `=` the unfold misses).
  */
 
 import { base64ToBytes } from '@notes/shared';
@@ -187,11 +140,10 @@ function unescapeText(s: string): string {
 }
 
 /**
- * The file as a string with ONE character per byte. Every value keeps its
- * bytes this way until its own line says which charset they are in: a
- * Japanese 2.1 export writes raw Shift_JIS into N and SOUND, a Chinese one
- * GBK, and reading the file as UTF-8 up front would turn both into mojibake
- * before any parameter could be read.
+ * The file as a string with ONE character per byte, so every value keeps its
+ * bytes until its own line names the charset: a Japanese 2.1 export writes
+ * raw Shift_JIS into N and SOUND, a Chinese one GBK, and a UTF-8 read up
+ * front would turn both into mojibake.
  */
 function binaryString(bytes: Uint8Array): string {
   let s = '';
@@ -528,6 +480,8 @@ function readCard(lines: Line[], sink: PhotoSink): Card {
       sink.failed++;
       return true;
     }
+    // Prefix-free key: the post-apply rewrite swaps keys by substring, so a
+    // bare `contactphoto:1` would also match inside `contactphoto:10`.
     const key = `contactphoto:${++sink.decoded}.${decoded.ext}`;
     sink.blobs.set(key, {
       data: decoded.data,
@@ -545,6 +499,8 @@ function readCard(lines: Line[], sink: PhotoSink): Card {
       case 'BEGIN':
       case 'END':
       case 'VERSION':
+      // Dropped: PRODID would claim another app wrote our file, and the
+      // country field already carries X-ABADR.
       case 'PRODID':
       case 'X-ABADR':
         return true;

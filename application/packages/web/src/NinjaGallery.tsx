@@ -1,11 +1,7 @@
-// The Ninja tile's screenshots button (LandingPage.tsx), beside the demo
-// button. It is a plain link to the first picture, so without JS a click
-// opens it. With JS it opens the viewer /changelog and /themes use, on the
-// first shot, stepping through every shot in NINJA_SHOTS: the first click
-// loads /static-pages.js and the viewer's CSS, both on demand, so neither is
-// on the boot path. A shot's caption is its catalog line, at the headline
-// size of /themes.
-// Spec: docs/internal/design/patterns/145-150.md section 145
+// The Ninja tile's screenshots button (LandingPage.tsx). A plain link to the
+// first picture, so without JS a click opens it. With JS it opens the viewer
+// /changelog and /themes use, stepping through NINJA_SHOTS: the first click loads
+// /static-pages.js and the viewer's CSS on demand, so neither is on the boot path.
 import { useTranslation } from 'react-i18next';
 import { Image as ImageIcon } from './icons';
 import { NINJA_SHOTS } from './ninjaShots';

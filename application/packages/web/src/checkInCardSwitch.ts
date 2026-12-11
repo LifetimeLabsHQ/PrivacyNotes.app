@@ -1,12 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Whether the daily check-in card heads Journals and All on this device. On
- * by default and device-local, like the calendar card's switch under it in
- * the list options (Show daily check-in, Show calendar). The key holds '0'
- * while it is off. The medication card under it (GitHub #649) has a switch
- * of its own, the same way.
- * Spec: docs/internal/issues/0439.md (Spec)
+ * Whether the daily check-in card heads Journals and All on this device. On by
+ * default and device-local, like the calendar card's switch. The key holds '0'
+ * while it is off; the medication card has a switch of its own, the same way.
  */
 const CHECK_IN_KEY = 'privacynotes.checkInCardShown';
 const MEDICATION_KEY = 'privacynotes.medicationCardShown';

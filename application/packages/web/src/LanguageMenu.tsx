@@ -59,7 +59,7 @@ export function LanguageMenu({ dropUp = false, dark = false, navigate = false, i
     if (navigate) {
       // Always land on a locale slug, never the bare apex: '/' is the smart
       // entry, so a signed-in visitor picking a language would be dropped into
-      // their notes instead of staying on the marketing page (issue #203).
+      // their notes instead of staying on the marketing page.
       // 'system' resolves through the same table the app itself uses, so the
       // slug and the language that renders there agree.
       const target = value === 'system' ? preferredLocale() : value;

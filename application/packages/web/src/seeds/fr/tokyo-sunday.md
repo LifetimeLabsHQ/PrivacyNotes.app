@@ -3,7 +3,7 @@ id: 7f23
 title: "Dimanche : rien de prévu"
 ---
 
-![Le carrefour de Shibuya la nuit, sous les écrans.](/onboarding/shibuya.webp)
+![Le carrefour de Shibuya la nuit, sous les écrans.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Rien de prévu aujourd'hui. Le meilleur des trois jours.*</span>
 

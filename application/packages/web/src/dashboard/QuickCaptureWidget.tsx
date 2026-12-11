@@ -1,9 +1,7 @@
 /**
- * Home Quick capture widget: append a thought or task straight into today's
- * journal, Quick Tasks, or a new note, or record a quick encrypted voice note
- * in one tap. Reuses the AudioRecorder format strategy (MP4/AAC, OGG/Opus
- * fallback) and Ninja's safe append path.
- * Spec: docs/internal/specs/dashboard.md (section 5)
+ * Home Quick capture widget: append a thought or task into today's journal,
+ * Quick Tasks, or a new note, or record an encrypted voice note in one tap.
+ * Reuses the AudioRecorder format strategy and Ninja's safe append path.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -1,12 +1,7 @@
 /**
- * Keep running in the tray (GitHub #667), the web half. The switch is a
- * device setting and never syncs: a tray belongs to one computer. This module
- * pushes it to `tray.rs` (with the menu labels, which only the web view can
- * translate) and passes the window's trips to the tray on to the idle re-lock,
- * which does not count them (`setInTray` in appReLock.ts). The tray menu's
- * Settings item arrives as `pn-tray-settings` and goes on to NotesView as the
- * window event `TRAY_SETTINGS_EVENT`.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (section 8); docs/contrib/biometric-unlock.md (section 3.3)
+ * Keep running in the tray, web half; a device setting, never synced. It is pushed
+ * to `tray.rs` with the menu labels (only the web view can translate them), and trips
+ * to the tray reach the idle re-lock, which does not count them (`setInTray`, appReLock.ts).
  */
 
 import { useSyncExternalStore } from 'react';
@@ -51,7 +46,7 @@ async function push(enabled: boolean): Promise<void> {
   } catch {
     // No icon could be made, so tray mode is off (tray.rs brings the window
     // back): the switch says so for this session. The stored choice stays,
-    // so the next start tries again (beta issue 200, item 6).
+    // so the next start tries again.
     if (enabled && mine === pushes && on) {
       on = false;
       notify();

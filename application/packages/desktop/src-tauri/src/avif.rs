@@ -1,14 +1,8 @@
-//! AVIF pictures for the Linux app.
-//!
-//! WebKitGTK is built without an AVIF decoder on Ubuntu, Linux Mint and
-//! Debian, and the AppImage bundles the Ubuntu build, so an AVIF picture that
-//! draws on every other platform is a broken image on Linux (GitHub #687).
-//! The page hands the bytes here and draws the PNG that comes back. dav1d is
-//! built from source and linked statically (`.cargo/config.toml`), so neither
-//! the AppImage nor the .deb needs a library on the user's system. Other
-//! platforms draw AVIF themselves and never call this.
-//!
-//! Spec: docs/contrib/gotchas.md (AppImage AVIF)
+//! AVIF pictures for the Linux app. WebKitGTK on Ubuntu, Linux Mint and Debian
+//! (and the AppImage bundling it) has no AVIF decoder, so the page hands the
+//! bytes here and draws the PNG that comes back. dav1d is linked statically
+//! (`.cargo/config.toml`), so no package needs a system library. Other
+//! platforms never call this.
 
 /// Guards against a hostile file, not product limits: a stored picture is far
 /// smaller, and a side of 16,384 px is already 1 GB of pixels. The side limit

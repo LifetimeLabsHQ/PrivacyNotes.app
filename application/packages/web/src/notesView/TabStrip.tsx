@@ -6,7 +6,7 @@ import { ArrowsInLineHorizontal, CaretDown, Columns, PushPin, X, XSquare } from 
 import { LooksContext, PathGlyph, useNoteIconPaths } from '../looks/LookGlyph';
 import { resolveNoteLook, type NoteLook } from '../itemStyles';
 import { noteFaviconDomain, typeGlyph } from '../NoteRow';
-import { Favicon } from '../VaultItem';
+import { Favicon } from '../vaultItem/Favicon';
 import { OverflowTip } from '../OverflowTip';
 import { HoverLabel } from '../HoverLabel';
 import { isItemDrag, readItemDrag } from '../itemDrag';
@@ -17,14 +17,9 @@ import { DRAG_SOURCE, DragPreview, DropLine, halfOf, nearestRow, usePointerReord
 const PINNED_WIDTH = 40;
 
 /**
- * The tabs above the editor. It owns no state: the list of tabs comes from
- * `useOpenTabs`, and the active tab is whichever one holds the open item, so
- * an item opened from the list leaves every tab unmarked. A pinned tab is its
- * icon alone. When the tabs do not fit, a count at the end names how many are
- * out of view and opens a list of them. In zen mode the strip is quiet
- * (titles only, on the editor surface, the active tab marked by its text and a
- * thin underline), with the same widths, count and list: only the look changes.
- * Spec: docs/internal/specs/note-tabs.md (section 3)
+ * The tabs above the editor; no state of its own: tabs come from `useOpenTabs`,
+ * the active one holds the open item (an item opened from the list marks none).
+ * Pinned tabs show an icon only; overflow becomes a count that opens a list.
  */
 export default function TabStrip({
   tabs,
@@ -55,13 +50,12 @@ export default function TabStrip({
   onCloseAll: () => void;
   onTogglePin: (id: string) => void;
   /** Opens the tab's item beside the open one; absent where it cannot be
-   *  offered, and `offers` is false for an item already on screen.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 2) */
+   *  offered, and `offers` is false for an item already on screen. */
   sideBySide?: { offers: (id: string) => boolean; open: (id: string) => void };
   onMove: (id: string, beforeId: string | null) => void;
   /** List items dropped on the strip: each opens as a tab before `beforeId`
    *  (null: at the end). The trackpad's way to open a tab where Alt-click is
-   *  taken (#625), as a link dragged onto a browser's tab bar. */
+   *  taken, as a link dragged onto a browser's tab bar. */
   onOpenItems: (ids: string[], beforeId: string | null) => void;
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   /** The zen look: no icons, pin marks, dividers, tints or raised card. */

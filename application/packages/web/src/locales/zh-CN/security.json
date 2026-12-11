@@ -644,6 +644,8 @@
     "appLockOff": "“锁定 App”已关闭，在<tab>“锁定”标签页</tab>中开启它，以便打开时显示锁定屏幕。",
     "biometricWarningTitle": "停用生物识别解锁以获得真正的胁迫保护",
     "biometricWarningTitlePasscode": "停用生物识别解锁以获得真正的胁迫解锁密码保护",
+    "biometricEnableTitle": "生物识别解锁会绕过你的胁迫 PIN 码",
+    "biometricEnableTitlePasscode": "生物识别解锁会绕过你的胁迫解锁密码",
     "biometricWarning": "开启生物识别解锁时，他人可以将设备对准你的脸或按下你的手指来解锁 PrivacyNotes，完全不会触及你的胁迫 PIN 码。",
     "biometricWarningPasscode": "开启生物识别解锁时，他人可以将设备对准你的脸或按下你的手指来解锁 PrivacyNotes，完全不会触及你的胁迫解锁密码。",
     "disableBiometrics": "停用生物识别",

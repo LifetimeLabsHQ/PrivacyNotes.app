@@ -3,7 +3,7 @@ id: 1e1c
 title: Bem-vindo ao PrivacyNotes
 ---
 
-![Balões de ar quente sobre um vale largo na luz da manhã.](/onboarding/welcome.webp)
+![Balões de ar quente sobre um vale largo na luz da manhã.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Este é o seu espaço privado</span></h1>
 

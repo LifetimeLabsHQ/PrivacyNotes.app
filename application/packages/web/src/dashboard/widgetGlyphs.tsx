@@ -1,7 +1,6 @@
-/** The glyph of each Home widget: its card head, the catalog row, the menus.
- *  Spec: docs/internal/specs/dashboard.md (section 3) */
+/** The glyph of each Home widget: its card head, the catalog row, the menus. */
 import {
-  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash,
+  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash, ShieldCheck,
   Lightning, ListBullets, MapPin, NotePencil, PenNib, Pill, Pulse, PushPin, Smiley, Sparkle, SquaresFour, Tag, PILLAR_GLYPHS, type Icon,
 } from '../icons';
 import type { WidgetGroup, WidgetKind } from './dashboardLayout';
@@ -37,6 +36,7 @@ export const WIDGET_GLYPH: Record<WidgetKind, Icon> = {
   bookmarks: PILLAR_GLYPHS.bookmarks,
   birthdays: Cake,
   storage: HardDrives,
+  vaultScore: ShieldCheck,
 };
 
 /** The key of each widget's name. A widget named as a view or a Statistics

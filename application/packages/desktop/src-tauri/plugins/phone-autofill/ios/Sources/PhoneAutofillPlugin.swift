@@ -1,4 +1,5 @@
 import AuthenticationServices
+import CxpHook
 import Foundation
 import LocalAuthentication
 import PhoneAutofillCore
@@ -699,5 +700,7 @@ class PhoneAutofillPlugin: Plugin {
 
 @_cdecl("init_plugin_phone_autofill")
 func initPlugin() -> Plugin {
+  // Also from `+load`; calling it here keeps the hook's object file linked.
+  pn_cxp_install_hook()
   return PhoneAutofillPlugin()
 }

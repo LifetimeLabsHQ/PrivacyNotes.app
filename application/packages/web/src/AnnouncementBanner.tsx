@@ -10,26 +10,9 @@ type Props = {
 };
 
 /**
- * The general announcement banner (backlog #175): one bar, two surfaces,
- * copy per announcement from the landing catalog. Renders the first
- * registry entry for its surface that is not dismissed, or nothing.
- *
- * Both surfaces wear the DemoBanner emerald design: green reads as good
- * news in both themes, where an amber bar read as a warning in dark mode.
- * In the app it is a sibling in NotesView's h-dvh flex column, exactly
- * like DemoBanner - in-flow chrome cannot occlude editor controls.
- * Spec: docs/internal/design/ui-patterns.md section 39 (persistent chrome sits in the flow)
- *
- * On the site it is the first strip of the landing page. It reads its
- * dismissal synchronously from localStorage state in LandingPage, so it
- * never appears after paint and never shifts layout except on the user's
- * own dismiss click.
- *
- * The narrow copy takes over below the md line (768), a canonical tier
- * (ui-patterns section 40). Measured in Chrome: the wide English text
- * needs 415px beside a ~136px CTA, which truncates at a 640px viewport
- * and fits from 768 with room for longer locales. Below md the text may
- * wrap to a second line instead of truncating, so no copy is ever cut.
+ * Wears the DemoBanner green: green reads as good news in both themes, where
+ * amber reads as a warning in dark mode. In-flow in the app so it cannot
+ * occlude editor controls; LandingPage reads its dismissal before paint.
  */
 export function AnnouncementBanner({ surface, dismissedIds, onDismiss }: Props) {
   const { t } = useTranslation('landing');
@@ -40,6 +23,8 @@ export function AnnouncementBanner({ surface, dismissedIds, onDismiss }: Props) 
   );
   if (!active) return null;
 
+  // Below md (768) the narrow copy takes over and may wrap, so no copy is cut;
+  // from md the wide copy fits on one line.
   const text = (
     <>
       <span className="hidden md:inline">{t(active.textKey)}</span>

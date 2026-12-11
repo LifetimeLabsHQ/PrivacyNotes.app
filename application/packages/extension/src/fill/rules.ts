@@ -1,9 +1,7 @@
 /**
  * Which field of a page is the username, which the current password and
  * which the 2FA code. Rules and words only: `autocomplete` first, then what
- * the field is called, then where it stands. Pure over what `read.ts` read;
- * it touches nothing.
- * Spec: docs/internal/plans/click-to-fill.md (section 4)
+ * the field is called, then where it stands. Pure over what `read.ts` read.
  */
 import { contextOf, headingsOf, isUsable, isVisible, readPage, type Field, type Group, type Page } from './read';
 import { has, without, type Prepared, type WordList } from './text';
@@ -11,14 +9,11 @@ import type { FillStep } from './types';
 import { VOCAB } from './vocab';
 import { SEARCH_EXCEPT } from './words';
 
-// Spec: docs/internal/plans/click-to-fill.md (section 4.3, step 6)
 const MAX_PASSWORDS = 5;
-// Spec: docs/internal/plans/click-to-fill.md (section 4.4)
 const CODE_MIN_WIDTH = 60;
 const BOX_MAX_WIDTH = 100;
 const BOXES_MIN = 4;
 const BOXES_MAX = 8;
-// Spec: docs/internal/plans/click-to-fill.md (section 4.2, step 5)
 const IDENTITY_MIN = 3;
 const IDENTITY_MAX = 100;
 
@@ -433,7 +428,6 @@ export function analyze(page: Page, active: Element | null): Plan {
 // ── Inline autofill field classification ──────────────────────────────
 // Single source of truth with `analyze` so click-to-fill, keyboard fill,
 // and the in-field autofill menu always agree on every input.
-// Spec: docs/internal/specs/inline-autofill-menu.md (section 4)
 
 const INLINE_INPUT_TYPES = new Set(['text', 'email', 'tel', 'number', 'url', 'password']);
 const INLINE_MIN_HEIGHT = 12;

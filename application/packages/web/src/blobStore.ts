@@ -15,8 +15,6 @@
  * the store's own message, and the store's error as `cause` for the callers
  * that read its code. `tools/sinks.mjs` (`storage.from`, `filesWorkerFetch`)
  * keeps this the only caller of either store.
- * Spec: docs/contrib/own-storage.md (section 7, PR 1)
- * Spec: docs/internal/plans/r2-migration-spec.md (section 6)
  */
 
 import type { SupabaseClient } from '@notes/shared';
@@ -183,7 +181,7 @@ function supabaseBackend(supabase: SupabaseClient, pubkey: string): BlobBackend 
     async overwrite(uuid, sealed) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
-      // The one upload that may overwrite; tests/reencryptMigration.test.ts
+      // The one upload that may overwrite;
       // reads the source for any other.
       const name = path(uuid);
       const { error } = await supabase.storage
@@ -331,8 +329,7 @@ const WORKER_IO: WorkerIo = {
  *  refused call waits this long, every call of the account waits with it,
  *  and after RATE_TRIES refusals (a whole minute of the Worker's window) the
  *  call ends as `rate_limited`, which the stores take for transient: the next
- *  pass asks again. Never a loop.
- *  Spec: docs/internal/plans/r2-migration-spec.md (section 4.2, the answers table) */
+ *  pass asks again. Never a loop. */
 const RATE_WAIT_MS = 30_000;
 const RATE_TRIES = 3;
 
@@ -395,7 +392,6 @@ const NO_ANSWER = (err: unknown): WorkerRefusal => ({ status: 0, error: 'unavail
  * list ask the database (`blob_exists`, `blob_list`), which answer for both
  * stores. The Worker decides the store; the app sends the same request
  * whether the file ends up in Storage or in R2.
- * Spec: docs/internal/plans/r2-migration-spec.md (section 6)
  */
 export function workerBackend(supabase: SupabaseClient, pubkey: string, io: WorkerIo = WORKER_IO): BlobBackend {
   /**
@@ -680,7 +676,6 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
  * It works while the database still takes uploads into Storage
  * (`blob_rollout.supabase_insert`) and Storage holds the files, so until
  * Phase C. Removed with `supabaseBackend` in Phase E.
- * Spec: docs/internal/plans/r2-migration-spec.md (section 6)
  */
 const STORAGE_DIRECT = false;
 
@@ -695,8 +690,7 @@ export function ourBlobBackend(supabase: SupabaseClient, pubkey: string): BlobBa
 
 /** The store this account's blobs live in: ours, or with own storage (a
  *  developer build only, decision 8) the account's bucket once its key record
- *  is active, and no store while the record cannot be read (ownStorageUse.ts;
- *  docs/contrib/own-storage.md, PR 2b, T3 and T4). */
+ *  is active, and no store while the record cannot be read. */
 export function blobBackend(supabase: SupabaseClient, pubkey: string): BlobBackend {
   const ours = ourBlobBackend(supabase, pubkey);
   return ownStorageBackend(pubkey, ours);

@@ -1,20 +1,7 @@
 /**
- * The callout menu at the caret (#680).
- *
- * Typing `[!` at the start of an empty line opens the toolbar's callout grid
- * there, filtered as the person keeps typing: `[!wa` leaves Warning first.
- * Enter or a click turns the line into that callout. Typing the whole
- * `[!warning] ` still works as before (the input rule in Callout.tsx): the
- * menu goes away at the `]`.
- *
- * The desktop apps' Mod+Shift+C (`insertCallout`) types the `[!` for the
- * person. One menu, two ways in, as the table formula menu does with `=`.
- *
- * A near-twin of NoteLinkSuggestion.tsx and FormulaSuggestion.tsx on purpose:
- * see the note at the top of FormulaSuggestion.tsx for why the shape is
- * copied rather than rediscovered.
- *
- * Spec: docs/contrib/callouts.md
+ * The callout menu at the caret: `[!` at the start of an empty line opens the
+ * callout grid, filtered as the person types. A near-twin of
+ * FormulaSuggestion.tsx on purpose; the note at the top of that file says why.
  */
 
 import { ReactRenderer } from '@tiptap/react';
@@ -256,10 +243,9 @@ const GRID_MAX = 420;
 
 /**
  * Below the caret when the whole grid fits there, else on the side with more
- * room. Above the caret, the popup hangs from its bottom edge: the grid
- * shrinks as the filter narrows it, and a top edge measured before React drew
- * the smaller grid left it over the line being typed. `--room` caps the
- * grid's height to the space on its side.
+ * room. Above the caret the popup hangs from its bottom edge: the grid shrinks
+ * as the filter narrows it, and a top edge measured before React drew the
+ * smaller grid would sit over the line being typed.
  */
 function updatePosition(popup: HTMLDivElement, clientRect?: (() => DOMRect | null) | null) {
   if (!clientRect) return;

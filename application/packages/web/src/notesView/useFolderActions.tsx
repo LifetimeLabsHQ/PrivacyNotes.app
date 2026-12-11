@@ -79,7 +79,6 @@ export function useFolderActions({
 }) {
   // Every folder edit goes through here, so a folder that becomes a root
   // keeps its space and a new root lands in the active one.
-  // Spec: docs/internal/specs/spaces.md (section 3)
   const spaceRef = useRef(activeSpace);
   spaceRef.current = activeSpace;
   // `space` overrides the active space for a caller that decided it earlier.
@@ -168,7 +167,7 @@ export function useFolderActions({
   // (removeImportedFolders in folders.ts). Against the tree the updater is
   // handed, so a pull that landed during the import is kept. The failed
   // write filed no note, so a note in one of them is one the person put
-  // there meanwhile, and that folder stays. Spec: docs/internal/backlog.md (217)
+  // there meanwhile, and that folder stays.
   function undoImportedFolders(ids: readonly string[]) {
     if (ids.length === 0) return;
     const created = new Set(ids);
@@ -199,8 +198,6 @@ export function useFolderActions({
     // (Trash, Home, Calendar and disk-backed Markdown) bounce to All items,
     // the same landing handleSelectTag uses. handleSelectView clears both
     // filters in the other direction.
-    // Spec: docs/internal/specs/dashboard.md (section 2)
-    // Spec: docs/internal/specs/calendar-pillar-spec.md (section 6, step 3)
     const nextView: View = viewForFilterPick(view, id !== null);
     if (nextView !== view) setView(nextView);
     setDrawerOpen(false);
@@ -365,7 +362,6 @@ export function useFolderActions({
    * Only live notes move, and only into a folder that still exists: a sync
    * can delete one during the drag. The move then takes the Move dialog's
    * path, so a free account gets the same upgrade window.
-   * Spec: docs/internal/specs/drag-to-folder-and-tag.md (section 6)
    */
   function handleDropOnFolder(ids: string[], folderId: string | null) {
     const live = liveItemIds(ids, activeNotes);
@@ -393,7 +389,6 @@ export function useFolderActions({
     // chip stays ACCENT like everything else in the row - only the folder
     // GLYPH is amber, which is the app's mark for a folder in the tree and the
     // picker too. Unfiled is RowChip's dashed "nothing here yet".
-    // Spec: docs/internal/design/ui-patterns.md (editor tag row)
     // The sidebar's folder mark, unchanged: same amber, same default weight.
     // One folder looks like a folder everywhere, and the chip is not the place
     // to fork that.

@@ -1,11 +1,11 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Archive,
   ArrowsClockwise,
   CaretDown,
   Check,
-  CircleNotch,
   CloudArrowUp,
   CloudCheck,
   Clock,
@@ -46,7 +46,7 @@ import { buildSupportReport } from './supportReport';
 import { deriveDisplayTitle } from './notesViewUtils';
 import { useVerifyStamp } from './verifyStamp';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_BTN_PRIMARY } from './settingsUI';
-import { Button, ButtonRow, Callout, FeedbackButton, Spinner } from './ui';
+import { Button, ButtonRow, Callout, FeedbackButton, Snackbar, Spinner } from './ui';
 import { Switch } from './Switch';
 import { VERSION } from './version';
 import { SwissFlag } from './SwissFlag';
@@ -55,22 +55,17 @@ import { formatUnsyncedFileLabel, useUnsyncedFiles } from './neverBackedUp';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
 
 /**
- * The redesigned sync readout: one status word with its age, the recent
- * pass bars, the pause and wifi switches, the device and data-path
- * cards, and the activity list. Replaces the old five-row table
- * (SyncStatusRows). Shared by the Sync tab and ID & Sync; `pubkey` adds
- * the compact Account ID row.
- *
- * State precedence mirrors SyncStatus.tsx exactly - the pill sends
- * people here, so this panel must never answer a different question
- * than the thing they clicked.
+ * The sync readout, shared by the Sync tab and ID & Sync (`pubkey` adds the
+ * compact Account ID row). State precedence mirrors SyncStatus.tsx exactly:
+ * the pill sends people here, so this panel must never answer a different
+ * question than the thing they clicked.
  */
 const FLOW_NODE = 'rounded-md border border-divider bg-track px-2 py-1 whitespace-nowrap';
 
 /**
  * Settings > ID & Sync, "Where your notes go": this device, encrypted, the
  * server in Switzerland. For an account whose files are in its own storage
- * (docs/contrib/own-storage.md, fig 8) the line is "Notes", and a second one
+ * the line is "Notes", and a second one
  * says "Files" go to "Your storage". Exported for its test.
  */
 export function WhereYourNotesGo({ ownFiles, ownNotes = false }: { ownFiles: boolean; ownNotes?: boolean }) {
@@ -153,7 +148,7 @@ export function SyncPanel({
   /** Enables the Verify button - the read-only local-vs-server compare. */
   supabase?: SupabaseClient;
   /** Run the verify on mount - set when the footer pill's click IS the
-   *  question (was SyncVerifyBlock's autoRun). */
+   *  question. */
   autoVerify?: boolean;
   /** Opens a note from the not-backed-up list. Absent where there is no
    *  editor to open it in. */
@@ -274,7 +269,7 @@ export function SyncPanel({
     return () => { cancelled = true; };
   }, [syncing, paused, showLocalOnlyView]);
 
-  // ── Verify (moved in from the deleted SyncVerifyBlock) ──────────
+  // ── Verify ──────────
   // Exists because the pill and hero only know whether a pass RAN, not
   // whether this device holds what the server holds. See syncVerify.ts.
   const [verifyBusy, setVerifyBusy] = useState(false);
@@ -320,7 +315,7 @@ export function SyncPanel({
   const demo = isDemoMode();
 
   // Local-only mode (and registered-but-never-synced vaults with sync still
-  // off, e.g. after upgrading to Pro without sync, GitHub #862): calm neutral
+  // off, e.g. after upgrading to Pro without sync): calm neutral
   // status card, live local counts, backup callout, explicit "Turn on sync"
   // button, device card, and Account ID row. No amber warnings, no sync
   // switches, no server pass bars or activity table.
@@ -411,7 +406,8 @@ export function SyncPanel({
     : !online ? 'offline'
     : syncing ? 'syncing'
     : failures.size > 0 || halt ? 'notBackedUp'
-    : standing !== 'ok' ? 'notSynced'
+    // With the notes in its own storage, a closed or silent storage is why the pull cannot finish: say that (#1273).
+    : standing !== 'ok' && !(own && ownNotes) ? 'notSynced'
     : own ? 'own'
     : pending.count > 0 && wifi.held ? 'wifiHold'
     : pending.count > 0 && pending.blocked >= pending.count ? 'storageFull'
@@ -902,6 +898,8 @@ function AccountIdRow({
         mode,
         storage,
         ownStorage: filesInOwnStorage(pubkey),
+        ownNotes: notesInStorageNow(pubkey),
+        ownHere: ownStorageStanding(pubkey, pendingCount, readSyncFaults()),
         unsynced,
         pendingUploads: pendingCount,
         refusedUploads: refusedCount,
@@ -973,6 +971,7 @@ function AccountIdRow({
         />
       </div>
       {hint && <p className="mt-2 text-small text-pn-muted">{hint}</p>}
+      {copied === 'report' && createPortal(<Snackbar icon={<Check weight="bold" />}>{t('accountId.reportCopied')}</Snackbar>, document.body)}
     </div>
   );
 }

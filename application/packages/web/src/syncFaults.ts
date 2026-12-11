@@ -16,7 +16,7 @@ import { isDemoMode } from './demo';
 type SyncFaultStep =
   | 'pull' | 'push' | 'settings'
   | 'file-up' | 'file-down' | 'file-delete'
-  | 'bucket' // a person's own storage (docs/contrib/own-storage.md, section 6): never its address
+  | 'bucket' // a person's own storage: never its address
   | 'device'; // registration and heartbeat
 
 export type SyncFault = {
@@ -33,7 +33,6 @@ export type SyncFault = {
   n?: number;
 };
 
-// Spec: docs/internal/specs/sync-diagnostics.md (the fault record)
 const STORAGE_KEY = 'privacynotes.syncFaults';
 const MAX_ENTRIES = 20;
 const CODE_MAX = 40;

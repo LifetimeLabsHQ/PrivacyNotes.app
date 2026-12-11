@@ -13,7 +13,7 @@
  * stack: <DT><H3 ...>name</H3> opens a folder, <DT><A ...>name</A> is a
  * bookmark, </DL> closes the current folder.
  *
- * Mapping (decided 2026-08-22, docs/internal/specs/bookmarks-pillar.md):
+ * Mapping:
  *   - The folder tree imports as REAL folders under one "Bookmarks" root.
  *   - Container roots are dropped and their children merge one level up.
  *     Detection is ATTRIBUTE-based (PERSONAL_TOOLBAR_FOLDER,
@@ -48,6 +48,7 @@ import { buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';
 import { normalizeTag } from '../notesRepo';
 import i18n from '../i18n';
 import { buildFolderTree } from './folderImport';
+import { epochMs } from './importHelpers';
 import { readArchiveEntry } from './safariArchive';
 import type { ImportedNote, ParsedImport } from './types';
 
@@ -103,14 +104,12 @@ function attr(attrs: string, name: string): string | null {
   return raw !== null ? decodeEntities(raw) : null;
 }
 
-/** ADD_DATE is unix seconds; tolerate exports that emit ms or us. */
+/** ADD_DATE is unix seconds; tolerate exports that emit another unit. */
 function toIso(raw: string | null): string | null {
   if (!raw) return null;
-  let n = Number(raw);
+  const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return null;
-  if (n > 1e14) n = Math.floor(n / 1e6);
-  else if (n > 1e11) n = Math.floor(n / 1e3);
-  const d = new Date(n * 1000);
+  const d = new Date(epochMs(n));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
@@ -119,7 +118,6 @@ function toIso(raw: string | null): string | null {
  * its address-bar keyword, normalized and de-duplicated into one list.
  * Kept transient on the note - `withBrowserTags` decides whether they
  * become real tags, so the preview checkbox can flip without re-parsing.
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 9)
  */
 function browserTagsOf(attrs: string): string[] {
   const out: string[] = [];

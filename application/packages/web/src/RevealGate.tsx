@@ -2,18 +2,10 @@ import type { Icon } from './icons';
 import { Button, IconTile } from './ui';
 
 /**
- * The ask-before-you-see banner: a dashed card carrying an icon, a
- * heading, one body line, a reveal button and a footnote.
- *
- * Two callers, two tones:
- *  - BurnNote (`danger`): revealing deletes the note from the server.
- *  - PhraseView (`warning`): the words open every device, so the
- *    settings tab keeps them covered until asked. Nothing is destroyed
- *    here, and red would say otherwise.
- *
- * `compact` is the settings-modal size. The burn page is a wide card on
- * an otherwise empty page; the phrase gate sits inside a max-w-md modal
- * where p-8 and a 48px glyph leave no room for the words underneath.
+ * Ask-before-you-see banner. Tones: BurnNote `danger` (revealing deletes the
+ * note from the server), PhraseView `warning` (the words open every device;
+ * nothing is destroyed, and red would say otherwise). `compact` is the
+ * settings-modal size: p-8 and a 48px glyph leave no room in a max-w-md modal.
  */
 
 const TONES = {

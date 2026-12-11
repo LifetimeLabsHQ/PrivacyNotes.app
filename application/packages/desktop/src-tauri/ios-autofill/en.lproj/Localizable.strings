@@ -44,6 +44,10 @@
 "configTitle" = "PrivacyNotes AutoFill";
 "configBody" = "Manage Phone autofill, biometrics, and keyboard suggestions inside PrivacyNotes > Settings > Phone autofill.";
 "biometricPromptReason" = "Unlock PrivacyNotes to fill your credentials";
+"cxpExportAccountSub" = "Saved logins and passkeys";
+"cxpExportTitle" = "Export to {{app}}?";
+"cxpExportBody" = "Unlock PrivacyNotes to send your saved logins and passkeys to {{app}} ({{packageName}}).";
+"cxpExportAction" = "Unlock and export";
 "title" = "PrivacyNotes";
 "cancel" = "Cancel";
 "done" = "Done";

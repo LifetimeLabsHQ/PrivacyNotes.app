@@ -15,11 +15,8 @@ export interface TemplateTokenPopoverProps {
 }
 
 /**
- * Categorized `+ Token` browser in the Template Editor banner.
- * Displays live resolved previews for date/offset/calendar tokens and safe
- * static labels for `{{clipboard}}` and fill-in prompts so opening the popover
- * never reads the OS clipboard.
- * Spec: docs/internal/specs/templates.md (sections 4.1, 5.3)
+ * `+ Token` browser in the Template Editor banner. Clipboard and fill-in
+ * prompts show static labels, so opening the popover never reads the clipboard.
  */
 export function TemplateTokenPopover({ onInsertToken }: TemplateTokenPopoverProps) {
   const { t } = useTranslation('notes');

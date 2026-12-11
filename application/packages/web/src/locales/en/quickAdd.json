@@ -48,6 +48,9 @@
     "biweekly": "biweekly, fortnightly",
     "quarterly": "quarterly",
     "halfPast": "half past",
+    "priorityHigh": "high priority",
+    "priorityMedium": "medium priority, med priority",
+    "priorityLow": "low priority",
     "numbers": "one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve",
     "a": "a, an"
   }

@@ -3,13 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Check, Copy } from './icons';
 
 /**
- * Rounded mono command block with a copy button glued to its right edge. The single way
- * the homepage presents a shell command: /download (DebCmd, PkgCmd, the Obtainium source)
- * and the command-line examples in LandingCli.tsx all render through it, so a styling or
- * behaviour change lands on every command at once. The command wraps between words,
- * never truncates.
- * The button copies the unwrapped one-line command, and flips to a check for a moment as
- * feedback. `tone="dark"` is the terminal look of the command-line cards.
+ * Rounded mono command block with a copy button on its right edge. Every shell
+ * command on the homepage and /download renders through it, so a style change lands
+ * on all at once. The command wraps between words, never truncates; the button copies
+ * the unwrapped one-line command. `tone="dark"` is the terminal look of the CLI cards.
  */
 export function CmdBlock({ cmd, className, tone = 'light' }: { cmd: string; className?: string; tone?: 'light' | 'dark' }) {
   const { t } = useTranslation('landing');

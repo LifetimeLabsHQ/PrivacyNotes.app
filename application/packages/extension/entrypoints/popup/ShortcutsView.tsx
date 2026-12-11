@@ -1,9 +1,7 @@
 /**
  * The keyboard shortcuts, explained: the commands with the keys this
  * browser has for them now, the `pn` address-bar keyword, and a button to
- * the browser's own page where the keys change. `useShortcuts` feeds the
- * same keys to the popup's tooltips and hints.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.5)
+ * the browser's own page where the keys change.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

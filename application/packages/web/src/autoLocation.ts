@@ -1,16 +1,7 @@
 /**
- * "Automatically add my location": a new note or journal entry made on this
- * phone gets the place the phone reads once, a few seconds after it opens
- * (owner, 2026-11-11). One switch per type, kept on this device only, off by
- * default. Phones only (`canReadPosition`): a desktop has no reading, and a
- * browser's reading goes through its vendor (currentPosition.ts).
- *
- * `createNote` starts it for the person's own writing only (`counted`), so an
- * import, a share from another app or a copy never gets a place this way. The
- * place goes through the writer NotesView registers (`handleTrackersPatch`),
- * so the chip shows at once, and never over a place set in the meantime. The
- * name is the nearest listed town within 25 km, read on the device.
- * Spec: docs/internal/specs/note-location.md (section 3c)
+ * "Automatically add my location": a note or journal entry the person writes
+ * (`counted`, never an import or share) gets the place the phone reads once.
+ * Per-type switch, this device only, off by default, phones only.
  */
 import { useSyncExternalStore } from 'react';
 import { canReadPosition } from './currentPosition';

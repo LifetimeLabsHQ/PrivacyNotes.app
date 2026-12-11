@@ -654,6 +654,8 @@
     "appLockOff": "Blocca l'app è disattivato - attivalo nella <tab>scheda Blocco</tab> così la schermata di blocco compare all'apertura.",
     "biometricWarningTitle": "Disattiva lo sblocco biometrico per una vera protezione di emergenza",
     "biometricWarningTitlePasscode": "Disattiva lo sblocco biometrico per una vera protezione con codice di sblocco di emergenza",
+    "biometricEnableTitle": "Lo sblocco biometrico aggira il tuo PIN di emergenza",
+    "biometricEnableTitlePasscode": "Lo sblocco biometrico aggira il tuo codice di sblocco di emergenza",
     "biometricWarning": "Con lo sblocco biometrico attivo, qualcuno può puntare il dispositivo verso il tuo viso o appoggiare il tuo dito per sbloccare PrivacyNotes senza mai arrivare al tuo PIN di emergenza.",
     "biometricWarningPasscode": "Con lo sblocco biometrico attivo, qualcuno può puntare il dispositivo verso il tuo viso o appoggiare il tuo dito per sbloccare PrivacyNotes senza mai arrivare al tuo codice di sblocco di emergenza.",
     "disableBiometrics": "Disattiva biometria",

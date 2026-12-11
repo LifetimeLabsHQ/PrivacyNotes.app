@@ -1,9 +1,7 @@
 /**
- * Pure vector SVG renderer for Canvas documents (`mindmap` + all 11 spatial/diagram kinds).
- * Zero `@xyflow/react` and zero `@zumer/snapdom` imports so `exportCanvas.ts` and
- * read-only `CanvasVersion` previews share one deterministic pure-TS implementation.
- *
- * Spec: docs/internal/specs/canvas-xyflow.md (section 3.1 / 5.2)
+ * Pure vector SVG renderer for Canvas documents. Zero `@xyflow/react` and
+ * `@zumer/snapdom` imports, so `exportCanvas.ts` and read-only `CanvasVersion`
+ * previews share one deterministic pure-TS implementation.
  */
 import { NOTE_LIGHT_BG, type LookColor } from '../itemStyles';
 import { noteLinkDisplayText, splitNoteLinkSegments } from '../noteLinks';

@@ -2,7 +2,6 @@
  * A persona's form: a made-up person to sign up with. The form says the details
  * are made up. Its read view is PersonaView.tsx, its field row PersonaFields.tsx;
  * all three load lazily with VaultItem's persona branch, like IdentityForm.
- * Spec: docs/contrib/personas.md (sections 4, 8)
  */
 import { VaultFormActions } from './ui/VaultFormActions';
 import { Callout } from './ui/feedback';
@@ -429,11 +428,11 @@ export function PersonaForm({
                   onClick={() => setPickerOpen(true)}
                   className="shrink-0 rounded-xl transition hover:opacity-90 hover:ring-2 hover:ring-accent focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  <PersonaAvatar style={data.avatar.style} n={data.avatar.n} name={personaFullName(data) || data.displayName} size={64} decorative />
+                  <PersonaAvatar style={data.avatar.style} n={data.avatar.n} icon={data.avatar.icon} name={personaFullName(data) || data.displayName} size={64} decorative />
                 </button>
               </HoverLabel>
             ) : (
-              <PersonaAvatar style={data.avatar.style} n={data.avatar.n} name={personaFullName(data) || data.displayName} size={64} />
+              <PersonaAvatar style={data.avatar.style} n={data.avatar.n} icon={data.avatar.icon} name={personaFullName(data) || data.displayName} size={64} />
             )}
             <div className="flex-1 min-w-0 space-y-1.5">
               <div className="flex items-center gap-1.5 text-meta text-pn-muted">
@@ -480,6 +479,7 @@ export function PersonaForm({
           <PersonaAvatarPicker
             style={data.avatar.style}
             n={data.avatar.n}
+            icon={data.avatar.icon}
             name={personaFullName(data) || data.displayName}
             onChange={(avatar) => applyRoll({ avatar })}
             onNewPicture={() => rollOne('avatar')}

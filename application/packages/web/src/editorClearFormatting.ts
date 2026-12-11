@@ -368,13 +368,9 @@ function clearRangeInTr(
 
 /**
  * Strip all formatting from the selection down to plain text in one undoable
- * transaction: marks (including links), inline atoms (note-links and inline
- * math become their plain text; footnote markers are dropped), block
- * formatting (headings, quotes, lists, alignment, code blocks, callouts,
- * columns, footnotes), whole selected tables, and dividers. Media and
- * embedded blocks (images, files, doodles, maps) stay untouched. With only a
- * caret, clears stored marks and resets the current block without wiping
- * unselected text. (#973)
+ * transaction: marks (including links), inline atoms (note-links and inline math
+ * become plain text; footnote markers go), block formatting, selected tables and
+ * dividers. Media and embedded blocks stay. A caret alone resets the block.
  */
 export function clearFormatting(ed: Editor): boolean {
   if (ed.isDestroyed || !ed.isEditable) return false;

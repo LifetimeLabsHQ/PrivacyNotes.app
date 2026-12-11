@@ -7,7 +7,7 @@ import { setDeviceLabel } from '../deviceLabels';
 import { noteColorChoice, applyNoteColorChoice } from '../itemStyles';
 import { endExpiredPinWindow } from '../pin';
 import { UpgradeModal } from '../UpgradeModal';
-import { proUnlocked } from '../demo';
+import { isDemoMode, proUnlocked } from '../demo';
 import { isFreeTheme, paintedSlot, type Theme, type ThemeChoice } from '../theme';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
@@ -313,7 +313,9 @@ export function renderSettingsShell(args: {
       initialCategory={settingsCategory}
       initialSetting={settingsRow}
       defaultCategory="stats"
-      footer={
+      // The demo has no account to sign out of: the button would only close
+      // Settings.
+      footer={isDemoMode() ? undefined : (
         <Button
           icon={iconSignOut()}
           className="w-full justify-center"
@@ -321,7 +323,7 @@ export function renderSettingsShell(args: {
         >
           {t('settings:account.signOut')}
         </Button>
-      }
+      )}
       categories={buildSettingsCategories({
         t,
         notes,

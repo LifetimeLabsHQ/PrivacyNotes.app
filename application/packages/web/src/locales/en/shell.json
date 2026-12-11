@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Import",
     "downloads": "Downloads",
-    "rate": "Rate",
     "markdown": "Markdown",
     "markdownTip": "Unencrypted",
     "bookmarks": "Bookmarks",
@@ -327,6 +326,8 @@
     "aboveList": "Above the list",
     "chipIcon": "Icon",
     "chipLongPreview": "Long preview",
+    "chipCover": "Cover",
+    "chipLargeCover": "Large cover",
     "chipSize": "File size",
     "chipTags": "Folder & tags",
     "chipStatus": "Status icons",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON out",
     "chipMcp": "MCP for AI apps",
     "factAddTitle": "Add only",
-    "factAddSub": "The command cannot open, change or delete your notes",
+    "factCloudAddTitle": "Cloud inbox is add-only",
+    "factAddSub": "Reading or editing needs Local access turned on below",
     "factEncTitle": "Encrypted on your computer",
     "factEncSub": "Like every note in your vault",
     "tagline": "From your terminal to every device",
@@ -1253,7 +1255,12 @@
     "stepSave": "Save your first note",
     "mcpTitle": "Use it from an AI app",
     "mcpGuide": "MCP setup guide",
-    "mcpHint": "Add this to the MCP servers of an AI app. It can then save notes from any chat, through the same connection.",
+    "mcpHint": "Add this to the MCP servers of an AI app so it can save notes, or read and manage them when Local access is on.",
+    "aiSetupTitle": "Not sure where to start? Let your AI set this up.",
+    "aiSetupSub": "Copy this prompt and paste it into your AI app or coding agent. It reads our docs and walks you through every step - or configures it for you.",
+    "aiSetupCopy": "Copy setup prompt",
+    "aiSetupPreview": "Preview prompt",
+    "aiSetupPrivacy": "No account ID, folder names, or personal paths included",
     "statusConnected_one": "{{count}} computer connected",
     "statusConnected_other": "{{count}} computers connected",
     "statusNone": "Not connected yet",
@@ -1511,6 +1518,10 @@
       },
       "storage": {
         "help": "Your encrypted storage ring, with recount"
+      },
+      "vaultScore": {
+        "name": "Vault score",
+        "help": "How strong your saved passwords are, out of 100"
       }
     },
     "empty": {
@@ -1532,6 +1543,12 @@
       "birthdays": "No birthdays in the next 30 days",
       "tracker": "Nothing logged yet",
       "milestone": "Every milestone reached"
+    },
+    "vaultScore": {
+      "empty": "No passwords saved yet",
+      "leaked": "Leaked",
+      "reused": "Reused",
+      "aria": "Vault score {{score}} out of 100. Open the Vault"
     }
   }
 }

@@ -1,9 +1,7 @@
 /**
  * The clipboard, from the background: Chrome's offscreen document or
- * Firefox's background page. A copied secret is cleared after 30 seconds,
- * only when the clipboard still holds it; the check keeps a hash of the value
- * in session storage, never the value.
- * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 5)
+ * Firefox's background page. A copied secret is cleared after 30 seconds, only
+ * if the clipboard still holds it; session storage keeps a hash, never the value.
  */
 import { browser } from 'wxt/browser';
 import { hashHex } from '@notes/shared/extension';
@@ -15,17 +13,25 @@ const CLEAR_KEY = 'clipboardHash';
 
 const hasDom = () => typeof document !== 'undefined' && typeof DOMParser === 'function';
 
+let offscreenPending: Promise<void> | null = null;
+
 async function ensureOffscreen(): Promise<void> {
   const chromeApi = (globalThis as { chrome?: typeof browser & { offscreen?: { createDocument: (o: unknown) => Promise<void> }; runtime: { getContexts?: (f: unknown) => Promise<unknown[]> } } }).chrome;
   if (!chromeApi?.offscreen) return;
-  const url = browser.runtime.getURL('/offscreen.html');
-  const open = (await chromeApi.runtime.getContexts?.({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [url] })) ?? [];
-  if (open.length) return;
-  await chromeApi.offscreen.createDocument({
-    url,
-    reasons: ['DOM_PARSER', 'CLIPBOARD'],
-    justification: 'Turn a page the person clips into a note, and copy or clear a value they asked to copy.',
-  }).catch(() => undefined);
+  if (offscreenPending) return offscreenPending;
+  offscreenPending = (async () => {
+    const url = browser.runtime.getURL('/offscreen.html');
+    const open = (await chromeApi.runtime.getContexts?.({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [url] })) ?? [];
+    if (open.length) return;
+    await chromeApi.offscreen!.createDocument({
+      url,
+      reasons: ['DOM_PARSER', 'CLIPBOARD'],
+      justification: 'Turn a page the person clips into a note, and copy or clear a value they asked to copy.',
+    }).catch(() => undefined);
+  })().finally(() => {
+    offscreenPending = null;
+  });
+  return offscreenPending;
 }
 
 export function offscreen<T>(msg: OffscreenMessage): Promise<T> {
@@ -41,7 +47,11 @@ export async function writeClipboard(text: string): Promise<boolean> {
       return false;
     }
   }
-  return offscreen<boolean>({ target: 'offscreen', type: 'copy', text });
+  try {
+    return Boolean(await offscreen<boolean>({ target: 'offscreen', type: 'copy', text }));
+  } catch {
+    return false;
+  }
 }
 
 async function readClipboard(): Promise<string | null> {

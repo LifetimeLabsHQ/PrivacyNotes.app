@@ -80,7 +80,7 @@ function packAttachment(meta: AttachmentMeta, data: Uint8Array): Uint8Array {
 }
 
 /** The header an object holds: the metadata, and its id when the id is a
- *  bound one. Spec: docs/internal/plans/payload-row-binding.md (section 6) */
+ *  bound one. */
 function headerOf(meta: AttachmentMeta, uuid: string): AttachmentMeta & { id?: string } {
   const { name, mime, size } = meta;
   return isBoundBlobId(uuid) ? { name, mime, size, id: uuid.toLowerCase() } : { name, mime, size };

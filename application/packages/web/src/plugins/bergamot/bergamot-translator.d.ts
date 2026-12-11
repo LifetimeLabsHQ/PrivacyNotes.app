@@ -2,7 +2,6 @@
  * The parts of Firefox's Bergamot glue that the plugin worker uses. The glue
  * is a classic script; the build adds this default export
  * (`pn-bergamot-glue` in vite.config.ts).
- * Spec: docs/internal/specs/plugins-files.md (section 1.3)
  */
 type Deletable = { delete(): void };
 

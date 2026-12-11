@@ -37,14 +37,6 @@ export function useItemLooks(args: {
     calendar, templates,
   } = args;
   const { selectedFolder, selectedTag, view } = shell;
-  // Trash view header renders as a red trash icon (no word) - see the
-  // notesList block below. All other views use a plain text label.
-  // The active folder is NOT part of the label: it renders as a
-  // dismissable chip under the title row (NotesList), so the view name
-  // and a long folder name never compete for one truncating line.
-  // Folder id -> name for the chip each row and tile draws beside its tags.
-  // Memoized on the folder array so a keystroke in the search box does not
-  // hand every visible chip a new context value.
   // A click on a row's folder or tag chip filters like the sidebar does.
   // Stable through a ref so the memoized rows keep their props; null in
   // selection mode, where a chip click selects the row. Spec: issue #333.
@@ -59,7 +51,7 @@ export function useItemLooks(args: {
   const { weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit } = userSettings.trackerSettings;
   const checkInUnits = useMemo(() => ({ weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit }), [weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit]);
   // The Subfolders switch beside the folder chip, offered only while the open
-  // folder has a subfolder to include. Spec: docs/internal/specs/folder-subfolders.md (D3)
+  // folder has a subfolder to include.
   const subfoldersSwitch = useMemo(
     () => (selectedFolder && userSettings.folders.some((f) => f.parentId === selectedFolder)
       ? {
@@ -71,7 +63,6 @@ export function useItemLooks(args: {
   );
   // Every folder and tag glyph reads its look from here, deep inside
   // components that never see the settings.
-  // Spec: docs/internal/specs/folder-tag-icons.md (section 7)
   // The list's filter lends its color to every note in it (resolveItemColor).
   const colorFilter = useMemo(
     () => ({
@@ -105,7 +96,6 @@ export function useItemLooks(args: {
   // The open note's background takes its color when the switch is on: its
   // first colored tag, else its folder. A layer over the pane's own surface,
   // never a replacement for it, so the theme still shows through.
-  // Spec: docs/internal/specs/folder-tag-icons.md (sections 4.4 and 4.6)
   // An import's tag colors (Google Keep). Pro, like every look, and never
   // over a color the person already picked for that tag.
   const applyImportedTagColors = useCallback(

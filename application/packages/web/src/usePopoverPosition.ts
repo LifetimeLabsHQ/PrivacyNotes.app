@@ -133,8 +133,7 @@ export function placeAtCaret(popup: HTMLElement, rect: DOMRect): void {
  *
  * Returns null until the first measurement. Render the popover while `open` is
  * true and give it `visibility: pos ? 'visible' : 'hidden'` so it never flashes
- * at a stale position before it is placed. Spec: docs/internal/design/ui-patterns.md
- * (scroll listener uses capture phase to catch scrollable ancestors, not just window)
+ * at a stale position before it is placed. Scroll listener uses capture phase to catch scrollable ancestors, not just window.
  */
 export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>(
   open: boolean,
@@ -301,8 +300,7 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
  * `point` is the desired top-left corner in viewport coordinates (pass null
  * when the menu is closed). Returns null until measured; render the menu and
  * set `visibility: pos ? 'visible' : 'hidden'` to avoid a flash at the raw,
- * pre-clamp point. Spec: docs/internal/design/ui-patterns.md section 15 (measure the real
- * menu rather than a hardcoded height/width guess)
+ * pre-clamp point. Measure the real menu rather than a hardcoded height/width guess.
  */
 export function usePointMenuPosition<P extends HTMLElement>(
   point: { x: number; y: number } | null,

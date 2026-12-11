@@ -2,22 +2,22 @@
  * A persona avatar as a PNG, drawn into a canvas on the device from the
  * standalone SVG (`avatarSvgString` for procedural styles, or the lazy theme
  * SVG mark for `icons`). Rejects when the picture cannot be drawn; callers
- * show that. Spec: docs/contrib/personas.md (section 7.3)
+ * show that.
  */
 import type { AvatarStyle } from '../personaBody';
 import { loadThemeLogo } from '../themeLogoResolver';
 import { serializeThemeLogoSvg } from '../themeLogoSvg';
 import { avatarSvgString, drawAvatar } from './avatars';
-import { personaThemeIconId } from './themeAvatars';
+import { resolvePersonaThemeIconId } from './themeAvatars';
 
 /** The PNG size a site's profile photo gets. */
 const AVATAR_PNG_SIZE = 512;
 
-export async function avatarPng(style: AvatarStyle, n: number, name: string, size = AVATAR_PNG_SIZE): Promise<Blob> {
+export async function avatarPng(style: AvatarStyle, n: number, name: string, size = AVATAR_PNG_SIZE, icon?: string): Promise<Blob> {
   // Full-bleed square: external sites apply their own circle or rounded mask.
   let svg: string;
   if (style === 'icons') {
-    const Comp = await loadThemeLogo(personaThemeIconId(n));
+    const Comp = await loadThemeLogo(resolvePersonaThemeIconId(n, icon));
     if (!Comp) throw new Error('avatar icon');
     svg = serializeThemeLogoSvg(Comp, { size, fullBleed: true });
   } else {

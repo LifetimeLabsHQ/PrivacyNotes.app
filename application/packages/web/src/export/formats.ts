@@ -83,11 +83,9 @@ export async function exportSingleMarkdown(
 }
 
 /**
- * JSON text backup (v3). All note metadata, no image/attachment blobs.
- *
- * Body text keeps raw pn:img/ and pn:file/ references as-is so the
- * file is small and fast to generate regardless of account size.
- * For a full backup with blobs, use exportAllMarkdownZip.
+ * JSON text backup (v3). All note metadata, no blobs: body text keeps raw
+ * pn:img/ and pn:file/ references so the file stays small and fast whatever the
+ * account size. For a backup with blobs, use exportAllMarkdownZip.
  */
 export async function exportAllJson(
   notes: LocalNote[],
@@ -99,11 +97,9 @@ export async function exportAllJson(
   customIcons: CustomIcons = {},
   spaceSlots: RegisterMap = {},
 ): Promise<void> {
-  // Same payload builder as the encrypted .pnbackup, folders included since
-  // 2026-08-26. It used to pass none, which meant every note carried a
-  // `folderId` pointing at a folder the file did not contain: a restore had
-  // the membership and no tree to hang it on. The field is additive, so an
-  // older reader ignores it.
+  // Same payload builder as the encrypted .pnbackup. Folders must go in: a
+  // note's `folderId` would otherwise point at a folder the file lacks, and a
+  // restore would have the membership and no tree. An older reader ignores it.
   const payload = buildBackupPayload(notes, folders, undefined, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
@@ -113,10 +109,9 @@ export async function exportAllJson(
 }
 
 /**
- * Bookmarks as a Netscape bookmark file - the one format Chrome, Firefox,
- * Safari and Edge all import. Writes the folder tree with them, minus the
- * importer's own "Bookmarks" root, so an export and a re-import land the
- * same shape they started in. See ./bookmarksNetscape for the format.
+ * Bookmarks as a Netscape bookmark file, which Chrome, Firefox, Safari and Edge
+ * all import. The folder tree goes along, minus the importer's own "Bookmarks"
+ * root, so a re-import lands the same shape. Format: ./bookmarksNetscape.
  */
 export async function exportBookmarksHtml(
   notes: LocalNote[],
@@ -125,9 +120,8 @@ export async function exportBookmarksHtml(
   const bookmarks = notes.filter(
     (n) => n.type === 'link' && n.deleted !== 1 && n.trashed !== 1
   );
-  // Loaded on demand, the way jszip is above: the writer is only ever
-  // reached by a click on the export row, and export.ts sits on the boot
-  // path, where the chunk budget is measured.
+  // Loaded on demand: export.ts sits on the boot path, where the chunk budget
+  // is measured, and the writer runs only on a click.
   const { buildBookmarksHtml } = await import('../bookmarksNetscape');
   const report = { skipped: 0 };
   const html = buildBookmarksHtml(bookmarks, folders, report);
@@ -138,16 +132,14 @@ export async function exportBookmarksHtml(
   );
   if (cancelled) return undefined;
   // An address other than http or https stays out of a file made for a
-  // browser (beta #157 part 3); the returned line says how many.
+  // browser; the returned line says how many.
   return report.skipped > 0 ? i18n.t('importExport:exportProgress.bookmarksSkipped', { count: report.skipped }) : undefined;
 }
 
 /**
- * Contacts as a vCard 3.0 file, the format every phone and address book
- * reads. Labels go back out in Apple's dialect and every unmodelled line
- * is written back verbatim, which is what makes the file readable by the
- * phone it came from. Loaded on demand like the bookmarks writer.
- * Spec: docs/internal/specs/contacts-pillar.md (section 8)
+ * Contacts as a vCard 3.0 file. Labels go back out in Apple's dialect and every
+ * unmodelled line is written back verbatim, so the phone it came from reads it.
+ * Loaded on demand like the bookmarks writer.
  */
 export async function exportContactsVcf(notes: LocalNote[]): Promise<void> {
   const contacts = notes.filter(
@@ -190,7 +182,6 @@ export async function exportContactsVcf(notes: LocalNote[]): Promise<void> {
  * The calendar as an .ics file for Google Calendar, Apple Calendar or
  * Outlook. Past Google's 1 MB import limit the file is cut into parts of
  * whole events and saved as one .zip. Loaded on demand like the vCard writer.
- * Spec: docs/internal/specs/google-calendar-import.md (section 5)
  */
 export async function exportCalendarIcs(notes: LocalNote[]): Promise<void> {
   const { buildCalendarFiles } = await import('../calendarIcs');
@@ -208,11 +199,9 @@ export async function exportCalendarIcs(notes: LocalNote[]): Promise<void> {
 }
 
 /**
- * Every live drawing as its own `.excalidraw` file, which excalidraw.com and
- * Obsidian open, in one .zip. Each picture gets its bytes back as a data URL
- * (`toExcalidrawFile`); one that cannot be read is left out of its file and
- * reported, like every bulk export. The trash stays home, as for contacts.
- * Spec: docs/internal/specs/drawing.md (section 0, Exports)
+ * Every live drawing as its own `.excalidraw` file in one .zip. Each picture
+ * gets its bytes back as a data URL (`toExcalidrawFile`); one that cannot be
+ * read is left out of its file and reported. The trash stays home.
  */
 export async function exportDrawingsZip(
   notes: LocalNote[],

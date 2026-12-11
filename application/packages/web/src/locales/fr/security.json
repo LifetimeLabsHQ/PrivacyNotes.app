@@ -654,6 +654,8 @@
     "appLockOff": "Verrouiller l'app est désactivé - active-le dans l'<tab>onglet Verrou</tab> pour que l'écran de verrouillage apparaisse à l'ouverture.",
     "biometricWarningTitle": "Désactive le déverrouillage biométrique pour une vraie protection sous contrainte",
     "biometricWarningTitlePasscode": "Désactive le déverrouillage biométrique pour une vraie protection par code d'accès sous contrainte",
+    "biometricEnableTitle": "Le déverrouillage biométrique contourne ton PIN sous contrainte",
+    "biometricEnableTitlePasscode": "Le déverrouillage biométrique contourne ton code d'accès sous contrainte",
     "biometricWarning": "Avec le déverrouillage biométrique activé, quelqu'un peut pointer ton appareil vers ton visage ou appuyer ton doigt pour déverrouiller PrivacyNotes sans jamais atteindre ton PIN sous contrainte.",
     "biometricWarningPasscode": "Avec le déverrouillage biométrique activé, quelqu'un peut pointer ton appareil vers ton visage ou appuyer ton doigt pour déverrouiller PrivacyNotes sans jamais atteindre ton code d'accès sous contrainte.",
     "disableBiometrics": "Désactiver la biométrie",

@@ -19,7 +19,6 @@
  * Local and synchronous: zero network requests, zero browsing telemetry, and
  * rejects bare public/private suffixes (never multi-tenant hosts like github.io).
  * A match here fills only from the window, whose row names the saved site.
- * Spec: docs/internal/plans/click-to-fill.md (section 3.10)
  */
 import { getDomain } from 'tldts';
 import appleSharedCredentials from './appleSharedCredentials.json';
@@ -30,7 +29,7 @@ export type AppleRule =
   | { from: readonly string[]; to: readonly string[]; fromDomainsAreObsoleted?: boolean };
 
 /** Our own groups, each of one company's sites that share one account.
- *  Never a domain Apple's list names (tests/extensionSharedLogins.test.ts). */
+ *  Never a domain Apple's list names. */
 export const SUPPLEMENTAL_EQUIVALENT_GROUPS: readonly (readonly string[])[] = [
   ['apple.com', 'icloud.com', 'me.com', 'mac.com'],
   [
@@ -133,7 +132,6 @@ export interface Equivalence {
 
 /**
  * The three lists as one matcher, built once.
- * Spec: docs/internal/plans/click-to-fill.md (section 3.10)
  */
 export function buildEquivalence({ apple, supplemental, declared }: EquivalenceSources): Equivalence {
   // A page's scope key (its host, then each parent down to its registrable

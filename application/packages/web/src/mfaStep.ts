@@ -29,7 +29,7 @@ const unavailable: MfaStatus = {
 };
 
 /** Only a missing named RPC permits the pre-migration rollout. Malformed
- * responses and outages never authorize data reads. tests/mfaStep.test.ts. */
+ * responses and outages never authorize data reads. */
 export async function fetchMfaStatus(client: SupabaseClient): Promise<MfaStatus> {
   if (isDemoMode()) return { ...unavailable };
   let result;
@@ -52,7 +52,7 @@ export async function fetchMfaStatus(client: SupabaseClient): Promise<MfaStatus>
 }
 
 /** Called for each operation, without an access-token cache: another device
- * can enroll while this token stays unchanged. tests/mfaStep.test.ts. */
+ * can enroll while this token stays unchanged. */
 export async function assertMfaAccess(client: SupabaseClient): Promise<MfaStatus> {
   const status = await fetchMfaStatus(client);
   if (!status.satisfied) throw new MfaRequiredError(status);

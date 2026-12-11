@@ -1,21 +1,8 @@
 /**
- * Turns the object graph of OneNote revision store files into a neutral tree
- * of sections, pages and blocks, with no Markdown in it yet.
- *
- * Format facts are from [MS-ONE] (OneNote File Format); the section of each
- * structure is named where it is read. A section file's root object space
- * holds a jcidSectionNode, whose page series name the object spaces of their
- * pages (ChildGraphSpaceElementNodes). A page object space has a page
- * manifest (content root) and page metadata (metadata root: cached title,
- * page level, creation time). The page holds a title and outlines; an
- * outline holds outline elements, nested by their own child lists; an
- * outline element holds one content node: rich text, a table, an image or an
- * embedded file, plus its list marker and note tags.
- *
- * A `.onepkg` is a cabinet of a notebook folder: one `.one` per section,
- * section groups as subfolders, the table of contents `.onetoc2`, and the
- * notebook's recycle bin as `OneNote_RecycleBin/`. Sections come back in the
- * order the cabinet lists them, each with its folder path.
+ * Turns the object graph of OneNote revision store files ([MS-ONE]) into a neutral tree of sections,
+ * pages and blocks, with no Markdown in it yet. A `.onepkg` is a cabinet of a notebook folder: one
+ * `.one` per section, section groups as subfolders, `.onetoc2`, and the notebook's recycle bin as
+ * `OneNote_RecycleBin/`. Sections come back in the order the cabinet lists them, with their folder path.
  */
 
 import { readCab, isCabinet, OneNoteError, type CabFile, type OneNoteErrorCode } from './oneNoteCab';
@@ -108,9 +95,7 @@ export type OneNoteBlock = OneNoteParagraph | OneNoteTable | OneNoteImage | OneN
 export interface OneNotePage {
   /**
    * The page id OneNote puts in a page link (`onenote:...&page-id={...}`):
-   * NotebookManagementEntityGuid on the page metadata ([MS-ONE] 2.2.58), as
-   * `{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}`. Checked against the links of the
-   * lab export of 2026-11-19.
+   * `{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}`. Checked against the links of a real export.
    */
   id: string | null;
   /** The title text, else OneNote's cached name for the page (its first line when the title is empty). */
@@ -756,7 +741,7 @@ const RECYCLE_BIN = 'OneNote_RecycleBin';
  * The order of the children of one notebook folder, from its `.onetoc2`:
  * child file or folder name (lowercase) to NotebookElementOrderingID. The
  * three property IDs are not in the [MS-ONE] property table; they were read
- * from the lab export of 2026-11-19, whose order they reproduce.
+ * from a real export, whose order they reproduce.
  */
 const TOC_ENTRIES = 0x1cf6;
 const TOC_CHILD_NAME = 0x1d6b;

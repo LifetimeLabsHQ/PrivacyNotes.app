@@ -3,9 +3,9 @@ id: 7f21
 title: "Cuma: indim"
 ---
 
-Üç saatlik uykuyla öğlen indim.
+![Gece Tokyo'da dar bir sokak, kırmızı kâğıt fenerlerle donatılmış.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Gece Tokyo'da dar bir sokak, kırmızı kâğıt fenerlerle donatılmış.](/onboarding/tokyo-night.webp)
+Üç saatlik uykuyla öğlen indim.
 
 Şehre giden tren beni ilk şaşırtan şey oldu. Kimse konuşmuyordu. Saniyesi saniyesine geldi. Peronda kutuda sıcak kahve satan bir makine vardı.
 

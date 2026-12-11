@@ -1,16 +1,7 @@
 /**
- * Home: the grid of widgets in the list pane, arranged in place.
- *
- * There is no edit mode: every change is saved at once, like any setting.
- * The header always holds Add widget and Layouts (Reset is the last row of
- * Layouts). Each card carries a grip tab on its top edge: a tap opens its
- * menu (the sizes, the moves, the choice, Remove with Undo), a drag moves
- * it; with a mouse the tab and the resize corner show while the card is
- * hovered or focused, on touch the tab always shows and the menu resizes.
- * Each widget has a width in columns and a height in rows, and the packer
- * (packBoxes) places them for the pane's column count. The check-in and
- * calendar cards are their own grid items, placed and given the same tools.
- * Spec: docs/internal/specs/dashboard.md (sections 3 to 6)
+ * Home: the grid of widgets in the list pane, arranged in place. There is no
+ * edit mode: every change is saved at once. Each card's grip tab opens its
+ * menu on tap and moves it on drag; packBoxes places the cards for the pane.
  */
 import { cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,9 +39,10 @@ import { historyDaysOf, medicationRowsOn, takenOfRows } from '../medicationDoses
 import { useTrackerHistory } from '../trackerLastLogged';
 import { trackerName } from '../stats/wellnessModel';
 import {
-  HOME_GAP_PX, HOME_ROW_PX, LAYOUT_IDS, WIDGETS, addWidget, columnsFor, drawBoxes, fitSize, fitsDashboard, isWidgetKind, layoutWidgets, moveWidget,
-  parseItemTypes, removeWidget, resizeWidget, retargetWidget, rowsAt, syncTargetWidgets, type Box, type HomeSpace, type LayoutId, type Widget, type WidgetKind,
+  GROWS, HOME_GAP_PX, HOME_ROW_PX, LAYOUT_IDS, WIDGETS, addWidget, drawBoxes, fitSize, fitsDashboard, isWidgetKind, layoutWidgets, moveWidget,
+  parseItemTypes, removeWidget, resizeWidget, retargetWidget, sizeWidgets, syncTargetWidgets, type Box, type HomeSpace, type LayoutId, type Widget, type WidgetKind,
 } from './dashboardLayout';
+import { VaultScoreWidget } from './VaultScoreWidget';
 import { useDashboardEnv, type QuickCaptureMode } from './env';
 import {
   BirthdaysWidget, BookmarksWidget, CheckInStreakWidget, FilesWidget, FolderWidget, GraphWidgetSlot, InteractiveCounterWidget, MilestoneWidget,
@@ -65,28 +57,18 @@ const fmt = (n: number) => n.toLocaleString(intlLocale());
 
 /** The widgets that are one number: a tile with its own label, no head. */
 const NUMBERS: ReadonlySet<string> = new Set<WidgetKind>(['streak', 'checkInStreak', 'milestone']);
-/** The numbers short enough for half a phone's width: two of them share a
- *  row there. The milestone's "3,129 of 5,000" is not. */
-const PAIRS: ReadonlySet<string> = new Set<WidgetKind>(['streak', 'checkInStreak']);
 /** The widgets of a fixed height (a number, a recap): centred in a box made
  *  taller, where a list would start at the top. */
 const CENTRED: ReadonlySet<string> = new Set<WidgetKind>([...NUMBERS as Set<WidgetKind>, 'weekRecap']);
-/** The cards whose content opens in place and can outgrow their rows:
- *  the check-in card's pass, the medication card's doses, the month card's day. */
-const GROWS: ReadonlySet<string> = new Set<WidgetKind>(['checkIn', 'medication', 'calendar']);
 
 /**
  * The rows the content of each of these cards needs right now, measured from
- * the card. The check-in card opens its guided pass inside itself and the
- * month card its day, as they do on Journals; a cell of only the saved
- * height would let the pass or the day draw over the header and the
- * neighbours. Measured, because the content is the
- * card's own: Home only draws the box. Observed, so a pass that opens or
- * closes re-packs at once. Never under the saved height: the caller takes
- * the larger.
+ * the card, plus the ids of calendar cards currently folded to one week
+ * (`data-cal-weeks="1"`). Observed so an open pass, day panel, or week fold
+ * re-packs at once.
  */
-function useContentRows(grid: HTMLElement | null, ids: readonly string[]): Record<string, number> {
-  const [rows, setRows] = useState<Record<string, number>>({});
+function useContentRows(grid: HTMLElement | null, ids: readonly string[]): { rows: Record<string, number>; compact: ReadonlySet<string> } {
+  const [state, setState] = useState<{ rows: Record<string, number>; compact: ReadonlySet<string> }>(() => ({ rows: {}, compact: new Set() }));
   const key = ids.join(',');
   useLayoutEffect(() => {
     if (!grid || !ids.length) return;
@@ -98,9 +80,12 @@ function useContentRows(grid: HTMLElement | null, ids: readonly string[]): Recor
       // scroll place by the difference.
       if (grid.clientHeight === 0) return;
       const next: Record<string, number> = {};
+      const nextCompact = new Set<string>();
       for (const li of cards()) {
+        const id = li.dataset.reorderId!;
+        if (li.dataset.calWeeks === '1') nextCompact.add(id);
         const cs = getComputedStyle(li);
-        const frame = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+        const frame = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
         let content = 0;
         // The content stacks; the grip, the corner and the drop line sit over it.
         // Box-filling children (the Home month calendar when no day panel is
@@ -111,12 +96,14 @@ function useContentRows(grid: HTMLElement | null, ids: readonly string[]): Recor
           content += (child as HTMLElement).offsetHeight;
         }
         if (content > 0) {
-          next[li.dataset.reorderId!] = Math.ceil((content + frame + HOME_GAP_PX) / (HOME_ROW_PX + HOME_GAP_PX));
+          next[id] = Math.ceil((content + frame + HOME_GAP_PX) / (HOME_ROW_PX + HOME_GAP_PX));
         }
       }
-      setRows((prev) => {
+      setState((prev) => {
         const keys = Object.keys(next);
-        return keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k]) ? prev : next;
+        const sameRows = keys.length === Object.keys(prev.rows).length && keys.every((k) => prev.rows[k] === next[k]);
+        const sameCompact = nextCompact.size === prev.compact.size && [...nextCompact].every((k) => prev.compact.has(k));
+        return sameRows && sameCompact ? prev : { rows: next, compact: nextCompact };
       });
     };
     const ro = new ResizeObserver(measure);
@@ -126,41 +113,13 @@ function useContentRows(grid: HTMLElement | null, ids: readonly string[]): Recor
     };
     watch();
     measure();
-    // A pass or a day opens as new children: watch them too.
+    // A pass, a day, or a calendar fold mutates children or attributes: watch them too.
     const mo = new MutationObserver(() => { watch(); measure(); });
-    mo.observe(grid, { childList: true, subtree: true });
+    mo.observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-cal-weeks', 'data-fill-box'] });
     return () => { ro.disconnect(); mo.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names the ids
   }, [grid, key]);
-  return rows;
-}
-
-/**
- * The size each widget shows at a grid width, before packing: held to the
- * column count; on a phone the whole row except two numbers side by side (a
- * number with no number beside it takes the row too); as tall as its width
- * asks (`heightAt`), and as tall as its open content measures (`grown`, the
- * two cards in GROWS).
- */
-function sizeWidgets(widgets: readonly Widget[], width: number, resizing: { id: string; w: number; h: number } | null, grown: Record<string, number> = {}) {
-  const { cols, narrow } = columnsFor(width);
-  // One column and its gap, in pixels.
-  const colStep = (width - (cols - 1) * HOME_GAP_PX) / cols + HOME_GAP_PX;
-  const shown = widgets.filter((w) => isWidgetKind(w.k));
-  const items = shown.map((w, n) => {
-    const live = resizing?.id === w.i ? resizing : w;
-    const paired = PAIRS.has(w.k) && (PAIRS.has(shown[n - 1]?.k ?? '') || PAIRS.has(shown[n + 1]?.k ?? ''));
-    const wide = narrow ? (paired ? 1 : cols) : Math.min(live.w, cols);
-    let high = Math.max(live.h, rowsAt(w.k, wide * colStep - HOME_GAP_PX));
-    if (GROWS.has(w.k)) high = Math.max(high, grown[w.i] ?? 0);
-    // On a phone nothing sits beside the check-in card, so it is as tall as
-    // what it shows: one row for its folded line, where two left the line
-    // in the middle of an empty tile (the question at rest fills its box
-    // and measures nothing, so it keeps the saved rows).
-    if (narrow && w.k === 'checkIn' && grown[w.i]) high = grown[w.i]!;
-    return { id: w.i, w: wide, h: high };
-  });
-  return { cols, narrow, items };
+  return state;
 }
 
 const sizeKey = (s: ReturnType<typeof sizeWidgets>) => `${s.cols}${s.narrow ? 'n' : ''}:${s.items.map((b) => `${b.w}.${b.h}`).join(',')}`;
@@ -172,8 +131,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   /** Saves a list; null is the stock layout (Reset). */
   onWrite: (next: Widget[] | null) => void;
   /** Only while a space is open (not All): whether it has its own Home, and
-   *  the switch (a list turns it on with that list, null turns it off).
-   *  Spec: docs/internal/specs/dashboard.md (section 6) */
+   *  the switch (a list turns it on with that list, null turns it off). */
   ownHome?: { space: HomeSpace; spaceName: string; on: boolean; set: (list: Widget[] | null) => void };
 }) {
   // Every namespace a key below names, so each is loaded before Home draws.
@@ -218,10 +176,10 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     return mood ? month.entries.some((e) => typeof e.data.mood === 'number') : false;
   }, [month]);
   // The rows the check-in card and the month card need for what is open in them.
-  const grown = useContentRows(gridEl, widgets.filter((w) => GROWS.has(w.k)).map((w) => w.i));
+  const { rows: grown, compact: compactCards } = useContentRows(gridEl, widgets.filter((w) => GROWS.has(w.k)).map((w) => w.i));
   // Home draws again only when a width step changes what it shows: the
   // columns, or the size of a card.
-  const sizeAt = (width: number) => sizeWidgets(widgets, width, resizing, grown);
+  const sizeAt = (width: number) => sizeWidgets(widgets, width, resizing, grown, compactCards);
   const [gridWidth, liveWidth] = useSteppedWidth(gridEl, (width) => sizeKey(sizeAt(width)));
   const sized = sizeAt(gridWidth);
   const { cols, narrow } = sized;
@@ -372,6 +330,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     // Respect any effective height floor (from heightAt or open content) so
     // Taller/Shorter never appear to do nothing when w.h sits below it.
     const askedH = askedOf.get(w.i)?.h ?? w.h;
+    const lockedH = compactCards.has(w.i);
     const minH = def.heightAt || GROWS.has(kind) ? Math.max(def.h[0], askedH > w.h ? askedH : def.h[0]) : def.h[0];
     const currentH = Math.max(w.h, askedH);
     const items: ContextMenuItem[] = [];
@@ -400,8 +359,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       );
     }
     items.push(
-      { label: t('dashboard.taller'), icon: <ArrowDown />, disabled: currentH >= def.h[2], onSelect: () => resizeTo(w.w, currentH + 1) },
-      { label: t('dashboard.shorter'), icon: <ArrowUp />, disabled: currentH <= minH, onSelect: () => resizeTo(w.w, currentH - 1) },
+      { label: t('dashboard.taller'), icon: <ArrowDown />, disabled: lockedH || currentH >= def.h[2], onSelect: () => resizeTo(w.w, currentH + 1) },
+      { label: t('dashboard.shorter'), icon: <ArrowUp />, disabled: lockedH || currentH <= minH, onSelect: () => resizeTo(w.w, currentH - 1) },
       { type: 'separator' },
       { label: t('dashboard.moveEarlier'), icon: <ArrowLeft className="rtl:-scale-x-100" />, disabled: at === 0, onSelect: () => stepTo(at - 1) },
       { label: t('dashboard.moveLater'), icon: <ArrowRight className="rtl:-scale-x-100" />, disabled: at === shownList.length - 1, onSelect: () => stepTo(at + 1) },
@@ -744,6 +703,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'bookmarks': return <BookmarksWidget />;
       case 'birthdays': return <BirthdaysWidget />;
       case 'storage': return <StorageWidget />;
+      case 'vaultScore': return <VaultScoreWidget />;
       case 'checkIn':
       case 'medication':
       case 'calendar':
@@ -772,6 +732,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'graph': return { label: t('contacts.open'), onClick: () => env.openGraph('graph') };
       case 'places': return { label: t('contacts.open'), onClick: () => env.openGraph('places') };
       case 'storage': return { label: t('contextMenu.settings'), onClick: env.openStorage };
+      case 'vaultScore': return { label: t('tagsRail.vault'), onClick: () => env.goTo('vault') };
       case 'week':
       case 'rhythm':
       case 'yearPixels':
@@ -786,11 +747,11 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   // other card parts cleanly around the dragged card's dashed landing zone.
   const displayWidgets = drag?.target ? orderFor(drag.id, drag.target) : widgets;
   const shown = displayWidgets.filter((w) => isWidgetKind(w.k));
-  const displaySized = drag?.target ? sizeWidgets(displayWidgets, gridWidth, resizing, grown) : sized;
+  const displaySized = drag?.target ? sizeWidgets(displayWidgets, gridWidth, resizing, grown, compactCards) : sized;
   // The cards grow into the holes beside them within their own max bounds
   // (`drawBoxes`). A resize starts from the size before that growth.
   const byId = new Map(shown.map((w) => [w.i, w]));
-  const { packed, boxes } = drawBoxes(displaySized.items, (id) => byId.get(id)?.k, cols);
+  const { packed, boxes } = drawBoxes(displaySized.items, (id) => byId.get(id)?.k, cols, compactCards);
   const askedOf = new Map(packed.map((b) => [b.id, b]));
 
   /** Drag the corner: the size follows the pointer in whole cells, the other
@@ -807,12 +768,14 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     const rtl = getComputedStyle(handle).direction === 'rtl';
     const x0 = e.clientX;
     const y0 = e.clientY;
+    const lockedH = compactCards.has(w.i);
     let last = { w: box.w, h: box.h };
     const move = (ev: globalThis.PointerEvent) => {
       const dx = (ev.clientX - x0) * (rtl ? -1 : 1);
       const wide = narrow ? box.w : Math.min(cols, Math.round(box.w + dx / colStep));
       const next = fitSize(w.k, wide, Math.round(box.h + (ev.clientY - y0) / rowStep));
       if (narrow) next.w = box.w;
+      if (lockedH) next.h = box.h;
       if (next.w === last.w && next.h === last.h) return;
       last = next;
       setResizing({ id: w.i, ...next });
@@ -821,8 +784,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     // the loss of the capture is not a release. The cards are drawn in packed
     // order, so a size that moves this card to another row or column moves
     // its node in the DOM; the browser then drops the capture and fires
-    // lostpointercapture while the button is still down. The window still
-    // gets every move and the release, captured or not. A release the window
+    // lostpointercapture while the button is still down. A release the window
     // cannot see (the window loses focus mid-drag) ends it too.
     const events = ['pointerup', 'pointercancel', 'blur'] as const;
     const end = () => {
@@ -831,7 +793,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       setResizing(null);
       // A width held to a narrower pane is kept as it was saved.
       const wide = last.w === box.w ? w.w : last.w;
-      if (wide !== w.w || last.h !== w.h) onWrite(resizeWidget(widgets, w.i, wide, last.h));
+      const high = lockedH ? w.h : last.h;
+      if (wide !== w.w || high !== w.h) onWrite(resizeWidget(widgets, w.i, wide, high));
     };
     window.addEventListener('pointermove', move);
     for (const type of events) window.addEventListener(type, end);
@@ -847,7 +810,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     if (!d) return;
     e.preventDefault();
     const wide = narrow || d[0] === 0 ? w.w : Math.min(cols, box.w + d[0]);
-    const next = fitSize(w.k, wide, w.h + d[1]);
+    const high = compactCards.has(w.i) ? w.h : w.h + d[1];
+    const next = fitSize(w.k, wide, high);
     if (next.w === w.w && next.h === w.h) return;
     focusAfter.current = { resize: w.i };
     onWrite(resizeWidget(widgets, w.i, next.w, next.h));

@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: Eintrag oder Einstellung finden, alles hinzufügen, Befehl ausführen",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja zu Diensten: ein Titel, + zum Hinzufügen, > für Befehle",
+    "placeholder": "Frag den Ninja: suchen, + hinzufügen, > ausführen",
     "placeholderCompact": "Suchen, + hinzufügen, > Befehle",
     "recent": "Zuletzt",
     "empty": "Kein Eintrag und keine Einstellung mit diesem Namen",
@@ -197,6 +197,7 @@
     "goToFolder": "Zu einem Ordner springen",
     "searchHelp": "Hilfe durchsuchen",
     "searchHelpFor": "Hilfe durchsuchen: „{{query}}“",
+    "searchWebFor": "Im Web suchen: „{{query}}“",
     "openHelpCenter": "Hilfe-Center öffnen",
     "createTag": "Tag #{{name}} erstellen",
     "createFolder": "Ordner „{{name}}“ erstellen",

@@ -31,6 +31,8 @@
     "droppedAlign": "Alignement retiré des blocs que l'éditeur ne sait pas aligner, le texte est conservé.",
     "lostPasskeys_one": "{{count}} passkey enregistrée avec un identifiant laissée de côté. Garde-la dans ton ancienne app, ou ajoute une nouvelle passkey sur ce site.",
     "lostPasskeys_other": "{{count}} passkeys enregistrées avec des identifiants laissées de côté. Garde-les dans ton ancienne app, ou ajoute de nouvelles passkeys sur ces sites.",
+    "passkeysOverLimit_one": "{{count}} passkey laissée de côté au-delà des 10 000 qu'un import vérifie. Importe le reste depuis un second fichier.",
+    "passkeysOverLimit_other": "{{count}} passkeys laissées de côté au-delà des 10 000 qu'un import vérifie. Importe le reste depuis un second fichier.",
     "foldersFromNotebooks_one": "{{count}} dossier recréé à partir de tes carnets ({{filed}}).",
     "foldersFromNotebooks_other": "{{count}} dossiers recréés à partir de tes carnets ({{filed}}).",
     "parsingJson": "Analyse du JSON…",
@@ -324,6 +326,22 @@
     "unsupportedFiles_one": "{{count}} fichier lié est d'un type qu'un import Markdown ne peut pas transporter, comme un fichier .txt. Son nom est conservé. L'export SiYuan .sy.zip l'importe aussi.",
     "unsupportedFiles_other": "{{count}} fichiers liés sont d'un type qu'un import Markdown ne peut pas transporter, comme les fichiers .txt. Leurs noms sont conservés. L'export SiYuan .sy.zip les importe aussi.",
     "tooDeep": "Certains blocs étaient imbriqués trop profondément pour être lus et ont été laissés de côté."
+  },
+  "cxf": {
+    "notCxf": "Ce fichier n'est pas un fichier Credential Exchange. Dans ton gestionnaire de mots de passe, exporte un fichier .json au format Credential Exchange (CXF).",
+    "tooLarge": "Ce fichier dépasse 16 Mo, le maximum qu'un import Credential Exchange lit.",
+    "truncatedItems_one": "{{count}} élément laissé de côté au-delà des 10 000 qu'un import accepte.",
+    "truncatedItems_other": "{{count}} éléments laissés de côté au-delà des 10 000 qu'un import accepte.",
+    "truncatedCollections_one": "{{count}} collection est imbriquée sur plus de 32 niveaux et n'est pas devenue un dossier.",
+    "truncatedCollections_other": "{{count}} collections sont imbriquées sur plus de 32 niveaux et ne sont pas devenues des dossiers.",
+    "skippedDuplicatePasskeys_one": "{{count}} passkey présente deux fois dans le fichier laissée de côté. Sa première copie a été importée.",
+    "skippedDuplicatePasskeys_other": "{{count}} passkeys présentes deux fois dans le fichier laissées de côté. Leurs premières copies ont été importées.",
+    "skippedUncertifiedApps_one": "{{count}} lien d'app Android sans certificat de signature laissé de côté : impossible de distinguer l'app d'une copie.",
+    "skippedUncertifiedApps_other": "{{count}} liens d'apps Android sans certificat de signature laissés de côté : impossible de distinguer ces apps de leurs copies.",
+    "skippedSshKeys_one": "{{count}} clé SSH laissée de côté : sa clé privée est dans un format que cette app ne lit pas.",
+    "skippedSshKeys_other": "{{count}} clés SSH laissées de côté : leurs clés privées sont dans un format que cette app ne lit pas.",
+    "unknownTypes_one": "{{count}} entrée d'un type inconnu de cette app ignorée.",
+    "unknownTypes_other": "{{count}} entrées d'un type inconnu de cette app ignorées."
   },
   "bitwarden": {
     "convertingItems": "Conversion des éléments…",

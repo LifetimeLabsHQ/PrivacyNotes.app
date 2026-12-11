@@ -26,11 +26,9 @@ import { paragraphWithTaskDone } from './editorTaskDone';
 import { taskDoneNow, type TaskDone } from './taskDoneSyntax';
 
 /**
- * Inline TipTap atom node for per-checkbox reminders: `:remind[YYYY-MM-DD HH:MM ...]`.
- *
- * Sibling of `InlineIcon` (`editorIcon.tsx`): round-trips cleanly through
- * `tiptap-markdown`, travels with the task on drag, indent, copy/paste, sync,
- * and Markdown export, and renders as a clickable reminder pill inside the task.
+ * Inline atom for per-checkbox reminders: `:remind[YYYY-MM-DD HH:MM ...]`. It
+ * round-trips through `tiptap-markdown`, travels with the task on drag, indent,
+ * copy/paste, sync and Markdown export, and renders as a clickable reminder pill.
  */
 
 interface ReminderParseState {
@@ -317,12 +315,10 @@ function replaceReminderInParagraph(para: ProseMirrorNode, nextSpec: string): Pr
 }
 
 /**
- * Complete a repeating `taskItem` at `pos` inside transaction `tr`:
- *   - Replaces it with a fresh unchecked copy carrying the next reminder date
- *     (and nested subtasks unchecked) plus the completed `[x]` copy with its
- *     reminder stripped and `done` stamped on it (`:done[...]`).
- * Returns the position of the completed `[x]` copy (for optional sinking/animation),
- * or null if the item at `pos` is not a repeating task.
+ * Complete a repeating `taskItem` at `pos` inside `tr`: replace it with a fresh
+ * unchecked copy (next reminder date, nested subtasks unchecked) plus the
+ * completed `[x]` copy with its reminder stripped and `done` stamped on it.
+ * Returns the position of the completed copy, or null if it is not repeating.
  */
 export function completeRepeatingTaskItem(
   tr: Transaction,

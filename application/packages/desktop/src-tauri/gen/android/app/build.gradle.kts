@@ -18,7 +18,6 @@ val tauriProperties = Properties().apply {
 // drives BOTH the JS build flavor and the signing key, so they can never mismatch.
 // The direct channel has no Play App Signing safety net: its key must stay the same
 // forever or sideloaded users cannot update in place.
-// Spec: docs/internal/android-setup.md (dual keystore: Play upload vs direct channel)
 val isDirectBuild = System.getenv("VITE_ANDROID_DIST") == "direct"
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file(if (isDirectBuild) "keystore.direct.properties" else "keystore.properties")
@@ -33,7 +32,6 @@ val keystoreProperties = Properties().apply {
 android {
     // Android 17 is API 37.1: a minor SDK level, platform folder android-37.1.
     // targetSdk stays 36 until Android 17's behavior changes are tested on a phone.
-    // Spec: docs/internal/android-setup.md (toolchain versions)
     compileSdk = 37
     compileSdkMinor = 1
     // AGP 9.5 defaults to Build-Tools 36.0.0 and downloads it when it is missing.
@@ -50,7 +48,6 @@ android {
         // Cargo, so the build passes it twice: ORG_GRADLE_PROJECT_ownStorage=true). The patched
         // notification plugin reads it (no reply box) and the biometric-key plugin's secret sheet
         // refuses to open without it, so a build with only the Cargo feature fails closed.
-        // Spec: docs/contrib/own-storage.md (PR 4, decision 8)
         resValue("bool", "privacynotes_own_storage", (project.findProperty("ownStorage") != "false").toString())
     }
     signingConfigs {

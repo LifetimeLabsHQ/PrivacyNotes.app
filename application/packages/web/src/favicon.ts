@@ -1,13 +1,7 @@
 /**
- * Favicon utilities for vault items.
- *
- * Proxied through our own Cloudflare Worker at /favicon?domain=X so the
- * user's browser never contacts a third party. The Worker fetches from
- * DuckDuckGo or Google (hash-based per-domain, with fallback) and
- * caches at the edge for 90 days.
- *
- * Client-side concurrency is throttled by faviconQueue.ts (max 5
- * concurrent fetches, offline guard). See backlog #69.
+ * Favicon utilities for vault items, proxied through our own Worker at
+ * /favicon?domain=X so the browser never contacts a third party; the Worker
+ * caches at the edge for 90 days. faviconQueue.ts throttles the client side.
  */
 
 import { detectPlatform } from './devices';
@@ -15,14 +9,10 @@ import { isDemoMode } from './demo';
 import { APEX_ORIGIN, usesOfficialServer } from './hosts';
 
 /**
- * On the web the app is served by the same Worker that answers /favicon, so
- * a root-relative path resolves straight to the proxy. Native builds (Tauri
- * desktop + mobile) are served from tauri://localhost with no Worker, so a
- * relative /favicon 404s - they must call the hosted proxy by absolute URL.
- * A native build that syncs with another server gets no icons: the lookup
- * would send us the domain of every link and login it holds.
+ * Web: the same Worker answers /favicon. Native (Tauri, tauri://localhost) has
+ * no Worker, so it calls the hosted proxy by absolute URL, and on another
+ * server gets no icons: the lookup would send us every link's domain.
  */
-// Spec: docs/contrib/gotchas.md (native builds have no local /favicon Worker; use the hosted proxy)
 const PROXY_ORIGIN = APEX_ORIGIN;
 
 /**
@@ -52,13 +42,10 @@ function isPrivateHost(host: string): boolean {
 }
 
 /**
- * Return a favicon URL for the given domain (proxied through our Worker),
- * or '' when there is no point asking. Callers must treat '' as "no icon"
- * and fall back to their placeholder.
- *
- * The demo always gets '': it promises its visitor that nothing leaves the
- * browser, and a lookup would send the domain of every link and login in it
- * to our Worker and on to the icon source.
+ * A favicon URL for the domain (proxied through our Worker), or '' when there
+ * is no point asking; callers treat '' as "no icon". The demo always gets '':
+ * it promises that nothing leaves the browser, and a lookup would send every
+ * link and login domain to our Worker and on to the icon source.
  */
 export function faviconUrl(domain: string): string {
   if (isDemoMode()) return '';

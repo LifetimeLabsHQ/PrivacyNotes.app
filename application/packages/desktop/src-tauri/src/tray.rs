@@ -15,7 +15,6 @@
 //! still ring. `pn-tray` tells it when the window goes and comes back: the
 //! idle re-lock in `appReLock.ts` does not count time spent in the tray, so an
 //! app in the tray stays unlocked (the owner's choice, 2026-11-03).
-//! Spec: docs/internal/specs/calendar-pillar-spec.md (section 8); docs/contrib/biometric-unlock.md (section 3.3)
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -280,7 +279,6 @@ static STARTED: Mutex<Started> = Mutex::new(Started { shown: false, login_decide
 /// Show the main window for `ask`, or not, as `decide` says. Nothing moves
 /// while the prompt for a storage secret is open (gate.rs): a second launch
 /// and `set_tray_mode(false)` both come here.
-/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
 pub fn show<R: Runtime>(app: &AppHandle<R>, ask: Ask) {
     if crate::gate::is_open() {
         return;

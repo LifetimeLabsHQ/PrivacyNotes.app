@@ -1,11 +1,7 @@
 /**
  * Note-link body and live-editor mutations for Graph, Explore, and Suggested
- * connections (#177, #852).
- *
- * Kept in its own lazy-loaded module so `NotesView.tsx` and `NoteEditorPane.tsx`
- * load it on click rather than on the boot path.
- *
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
+ * connections. Its own lazy-loaded module, so `NotesView.tsx` and
+ * `NoteEditorPane.tsx` load it on click, not on the boot path.
  */
 
 import type { Editor as TipTapEditor } from '@tiptap/core';
@@ -77,11 +73,9 @@ export function appendInlineNoteLink(
 }
 
 /**
- * Append a footnote marker `[^N]` at the end of the last non-footnote prose
- * line and `[^N]: [[TargetTitle]]` in the footnote section, matching
- * `footnotes.ts` (`isLinkOnlyDefinition`). Returns `body` unchanged when it
- * already links to `targetTitle`.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
+ * Append a footnote marker `[^N]` to the last non-footnote prose line and
+ * `[^N]: [[TargetTitle]]` in the footnote section (`isLinkOnlyDefinition`
+ * in `footnotes.ts`). Returns `body` unchanged if it already links there.
  */
 export function appendFootnoteNoteLink(
   body: string,
@@ -110,7 +104,7 @@ export function appendFootnoteNoteLink(
 
   const lines = normalized.split('\n');
   // Identify lines belonging to footnote definitions (outside fenced code blocks).
-  const isFootnoteLine = new Array<boolean>(lines.length).fill(false);
+  const isFootnoteLine = Array.from({ length: lines.length }, () => false);
   let fence: Fence | null = null;
   let inFootnote = false;
 
@@ -219,12 +213,9 @@ function splitInlineCode(line: string): { text: string; code: boolean }[] {
 }
 
 /**
- * Remove every note-link pointing to `targetTitle` from `body` (outside fenced
- * and inline code spans, leaving `![[embed]]` embeds untouched). When a
- * single-line footnote definition held only that note-link (such as links added
- * by `appendFootnoteNoteLink`), the definition and its inline `[^label]`
- * references are both removed cleanly.
- * Spec: docs/internal/specs/graph-view.md (section 4.1)
+ * Remove every note-link to `targetTitle` from `body` (outside code, leaving
+ * `![[embed]]` untouched). A single-line footnote definition holding only
+ * that link is removed with its inline `[^label]` references.
  */
 export function removeNoteLink(body: string, targetTitle: string): string {
   const sanitized = noteLinkTarget(targetTitle);
@@ -234,7 +225,7 @@ export function removeNoteLink(body: string, targetTitle: string): string {
   const normalized = body.replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
   const removedFootnotes = new Set<string>();
-  const dropped = new Array<boolean>(lines.length).fill(false);
+  const dropped = Array.from({ length: lines.length }, () => false);
 
   const escapedSuggested = SUGGESTED_LINK_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const targetPartRe = '(?![\\]\\n|])[^\\[\\]|\\n]*(?:\\[(?!\\[)[^\\[\\]|\\n]*)*';
@@ -353,7 +344,7 @@ export function removeNoteLink(body: string, targetTitle: string): string {
           }
           if (ch === '[' && text[pos + 1] === '^' && removedFootnotes.size > 0) {
             let labelEnd = pos + 2;
-            while (labelEnd < len && !/[\[\]\s]/.test(text[labelEnd]!)) {
+            while (labelEnd < len && !/[[\]\s]/.test(text[labelEnd]!)) {
               labelEnd += 1;
             }
             if (labelEnd > pos + 2 && text[labelEnd] === ']' && text[labelEnd + 1] !== ':') {

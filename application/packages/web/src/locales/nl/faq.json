@@ -94,8 +94,22 @@
     "import-from-other-apps": {
       "q": "Hoe haal ik mijn notities uit een andere app hierheen?",
       "a": [
-        "Open Instellingen > Overzetten en kies je bron. De lijst dekt de apps waar mensen vandaan komen: Apple Notes, Bear, Obsidian, Evernote, Standard Notes, Joplin, Notesnook, UpNote, Google Keep, Simplenote, Samsung Notes en Apple Journal. Bitwarden en de opgeslagen wachtwoorden van je browser [belanden in de Kluis](/nl/help/vault), je browserbladwijzers [komen binnen als bladwijzers](/nl/help/bookmarks), en [een generieke Markdown-importer](/nl/help/import/markdown) neemt elke map met .md-bestanden.",
+        "Open Instellingen > Overzetten > Importeren, zoek je app en kies hem. De lijst bevat notitie-apps zoals Apple Notes, Evernote, Notion, OneNote en Obsidian, dagboeken zoals Day One, taken-apps zoals Todoist, [de bladwijzers van je browser](/nl/help/bookmarks) en wachtwoordmanagers zoals Bitwarden en 1Password, waarvan de logins [in de Kluis belanden](/nl/help/vault). Bij de meeste apps staat een knop Gids met de exportstappen, zoals de [Notion-gids](/nl/help/import/notion). [Word-documenten](/nl/help/import-documents) en [spreadsheets](/nl/help/import-spreadsheets) hebben eigen rijen, en staat je app er niet bij, dan neemt [de Markdown-importer](/nl/help/import/markdown) elke map met .md-bestanden.",
         "Importeren gebeurt volledig op je apparaat: je geëxporteerde bestanden worden gelezen, versleuteld en lokaal opgeslagen, er wordt niets geüpload om te verwerken. Elke geïmporteerde notitie krijgt een tag van zijn bron zodat je de batch achteraf kunt nakijken, en checklists uit Google Keep worden zelfs echte takenlijsten."
+      ]
+    },
+    "import-documents": {
+      "q": "Kan ik Word-bestanden (.docx) of Google Docs importeren?",
+      "a": [
+        "Ja, gratis op elk account. Open Instellingen > Overzetten > Importeren > \"Documentbestanden\" en sleep .docx- of .odt-bestanden erheen, of een .zip ervan, uit Word, Google Docs, LibreOffice, OpenOffice of Apple Pages, ook een Google Drive Takeout-archief. Elk document wordt een notitie met de naam van het bestand, met zijn koppen, opmaak, lijsten, links, tabellen en afbeeldingen, en de mappen in een .zip komen mee.",
+        "Een Google Doc of een Pages-document moet je eerst downloaden of exporteren als .docx. Een oud .doc-bestand of een document met een wachtwoord gaat niet open: sla het zonder wachtwoord op als .docx of .odt en importeer het opnieuw. Net als [elke import](/nl/help/import-from-other-apps) gebeurt dit op je apparaat."
+      ]
+    },
+    "import-spreadsheets": {
+      "q": "Kan ik een spreadsheet uit Excel, Google Sheets of een CSV-bestand importeren?",
+      "a": [
+        "Ja, gratis op elk account. Open Instellingen > Overzetten > Importeren > \"Spreadsheets\" en sleep .xlsx-, .ods-, .csv- of .tsv-bestanden erheen, of een .zip ervan, uit Excel, Google Sheets, LibreOffice, OpenOffice of Apple Numbers. Elk blad wordt een notitie met een tabel. Een werkmap met meerdere bladen wordt een map met de naam van het bestand, met een notitie per blad.",
+        "Formules die de editor kan uitrekenen blijven live als [tabelformules](/nl/help/table-formulas), en de rest behoudt het resultaat dat het blad het laatst opsloeg, zodat de getallen kloppen met het blad zoals je het opsloeg. Achtergrondkleuren van cellen worden afgestemd op het palet van de editor. Een Google Sheet of een Numbers-bestand moet je eerst downloaden of exporteren als .xlsx of .csv. Een oud .xls-bestand of een blad met een wachtwoord gaat niet open: sla het zonder wachtwoord op als .xlsx of .csv en importeer het opnieuw."
       ]
     },
     "import-bear": {
@@ -116,7 +130,7 @@
       "q": "Is de editor Markdown-vriendelijk?",
       "a": [
         "Ja. [Typ Markdown en het wordt live opgemaakt](/nl/help/markdown-syntax): # koppen, **vet**, lijsten, - [ ] selectievakjes voor taken, citaten en aandachtsblokken. [Notities exporteren ook als nette Markdown](/nl/help/export), dus wat je schrijft blijft overdraagbaar.",
-        "Je kunt notities ook aan elkaar knopen: typ [[ en een autocomplete biedt je bestaande notities aan. Een notitielink opent zijn doel met één klik, en het overzichtspaneel plus zoeken-in-notitie houden lange documenten navigeerbaar."
+        "Je kunt notities ook aan elkaar knopen: typ [[ en een autocomplete biedt je bestaande notities aan. Een notitielink opent zijn doel met één klik, en het overzichtspaneel plus zoeken-in-notitie houden lange documenten navigeerbaar. Tekst die je naar een andere app kopieert, neemt zijn Markdown mee, tenzij je [het kopiëren omzet naar platte tekst](/nl/help/copy-paste-format)."
       ]
     },
     "what-can-you-see": {
@@ -138,7 +152,7 @@
       "q": "Waarom staat er op het privacylabel in de App Store dat mijn gegevens aan mij gekoppeld zijn?",
       "a": [
         "Omdat Apple één label vraagt dat alles dekt wat onze server kan bereiken, ook als het versleuteld aankomt en ook als maar een deel van de accounts het verstuurt. Aan jou gekoppeld betekent: aan een account verbonden, en het account achter een registratie met een herstelzin is een sleutel, geen naam. Niets wordt gebruikt om je te volgen, en de app bevat geen advertenties, geen crashrapporten en geen analyse van wat je schrijft. Elke regel op het label betekent één ding:",
-        "- **Gebruikersinhoud**: je notities en bestanden, versleuteld op je apparaat. [Bij eigen beheer](/nl/help/threat-model-levels) bewaart de server niets waarmee ze te openen zijn.\n- **ID’s**: een publieke sleutel die is afgeleid van je herstelzin, en een apparaathash die je apparaat zelf berekent en die alleen [de apparaatlimiet van de gratis versie](/nl/help/device-limit) handhaaft.\n- **Contactgegevens**: een e-mailadres, alleen als je aanmeldt met Google, Apple of GitHub.\n- **Aankopen**: of je account Pro heeft. Apple handelt de betaling af, en wij zien je kaart nooit.",
+        "- **Gebruikersinhoud**: je notities en bestanden, versleuteld op je apparaat. [Bij eigen beheer](/nl/help/threat-model-levels) bewaart de server niets waarmee ze te openen zijn.\n- **ID’s**: een publieke sleutel die is afgeleid van je herstelzin, en een apparaathash die je apparaat zelf berekent en die alleen [de apparaatlimiet van de gratis versie](/nl/help/device-limit) handhaaft.\n- **Contactgegevens**: een e-mailadres, alleen als je aanmeldt met Google, Apple of GitHub.\n- **Aankopen**: of je account Pro heeft. Apple handelt de betaling af, en wij zien je kaart nooit.\n- **Gezondheid en fitness**: optionele, alleen-lezen [synchronisatie met Apple Health](/nl/help/health-sync) naar je dagelijkse dagboektrackers. Staat standaard uit en wordt nooit gevraagd tenzij je het aanzet; alles wat je synchroniseert, is op je apparaat versleuteld, net als je notities.\n- **Locatie**: een optionele plaats die je aan een notitie koppelt, op je apparaat versleuteld net als je notities. Op een telefoon wordt gps alleen gelezen als je ervoor kiest je huidige locatie toe te voegen of automatische locatie voor nieuwe notities aanzet.",
         "Wil je die lijst voor je eigen account zo kort mogelijk houden, [registreer je dan met een herstelzin](/nl/help/signup-options) in plaats van met een Google-, Apple- of GitHub-login, en houd eigen beheer aan. Instellingen > Account > Sleutelbeheer toont je huidige modus. [Wat PrivacyNotes kan zien](/nl/help/what-can-you-see) legt de rest uit."
       ]
     },
@@ -210,7 +224,7 @@
     "post-quantum": {
       "q": "Is PrivacyNotes beschermd tegen quantumcomputers (post-quantum)?",
       "a": [
-        "Je notities, bestanden en kluisitems zijn al beschermd tegen harvest-now-decrypt-later-aanvallen (nu opslaan, later ontsleutelen). Bij [eigen beheer](/nl/help/threat-model-levels) wordt alles op je apparaat versleuteld met symmetrische 256-bits versleuteling (XChaCha20-Poly1305), rechtstreeks afgeleid van je herstelzin, zonder public-key-verpakking die later gekraakt kan worden. Wil je volledige 256-bits root-entropie tegen quantumzoeken, kies dan bij het registreren een [herstelzin van 24 woorden](/nl/help/twelve-word-phrase) of schakel over via Instellingen > Beveiliging > Herstelzin.",
+        "Je notities, bestanden en kluisitems zijn al beschermd tegen harvest-now-decrypt-later-aanvallen (nu opslaan, later ontsleutelen). Bij [eigen beheer](/nl/help/threat-model-levels) wordt alles op je apparaat versleuteld met symmetrische 256-bits versleuteling (XChaCha20-Poly1305), rechtstreeks afgeleid van je herstelzin, zonder public-key-verpakking die later gekraakt kan worden. Beide lengtes van de herstelzin zijn veilig tegen quantumcomputers. Een quantumcomputer kan het raden van je herstelzin alleen versnellen, en zelfs met die versnelling zou het raden van een zin van 12 woorden veel te lang duren. Een [herstelzin van 24 woorden](/nl/help/twelve-word-phrase) geeft een extra veiligheidsmarge; kies hem bij het registreren of schakel over via Instellingen > Beveiliging > Herstelzin.",
         "De public-key-handtekeningen die verzoeken authenticeren (Ed25519) versleutelen je notities nooit en kunnen niet worden teruggedraaid om bij je versleutelingssleutel te komen. Om ze te breken is een live quantumcomputer nodig die in realtime werkt, geen opgenomen verkeer, dus post-quantum-handtekeningen kunnen later worden toegevoegd zonder opgeslagen gegevens opnieuw te versleutelen.",
         "Items die je via de [browserextensie](/nl/help/browser-extension-security) of de [opdrachtregel](/nl/help/cli-security) verstuurt, gebruiken een aparte inboxsleutel terwijl ze wachten tot een app ze overneemt. Voor die inbox is een hybride post-quantum-formaat (X25519 met ML-KEM-768) gebouwd, dat actief wordt zodra elke client het kan lezen."
       ]
@@ -233,10 +247,10 @@
       "q": "Gebruikt PrivacyNotes AI op mijn notities?",
       "a": [
         "Geen enkele AI leest je notities tenzij je dat aanzet, en wat je schrijft gaat nooit naar een AI-dienst. Er is geen chatbot, geen AI op onze servers en geen training op je inhoud. Ninja en zoeken zijn gewone code op je apparaat. [Je notities zijn altijd versleuteld, op je apparaat en onderweg naar de server](/nl/help/what-can-you-see), en een AI in de cloud zou ze uit die versleuteling halen, dus er gaat nooit een notitie naartoe.",
-        "De uitzonderingen zijn optionele plug-ins in Instellingen > Downloads > Plug-ins, en die draaien alleen op je apparaat. Slimme verbanden vindt notities met dezelfde betekenis. Tekst in afbeeldingen leest de tekst in een afbeelding, scan of pdf. Notities vertalen vertaalt een notitie. Spraak naar tekst zet een opname om in tekst. Je zet elke plug-in zelf aan. Hij wordt één keer gedownload, of gebruikt de engine die in je apparaat zit, en werkt daarna zonder verbinding; Verwijderen haalt hem van het apparaat. Een plug-in verandert nooit uit zichzelf een notitie: je ziet eerst het resultaat en kiest zelf of je het toevoegt. Niets wat hij over een notitie uitrekent wordt opgeslagen of verstuurd."
+        "De uitzonderingen zijn optionele plug-ins in Instellingen > Downloads > Plug-ins, en die draaien alleen op je apparaat. Slimme verbanden vindt notities met dezelfde betekenis, Tekst in afbeeldingen leest de woorden in afbeeldingen, scans en pdf's, Notities vertalen vertaalt een notitie, Spraak naar tekst zet een opname om in tekst en Ruis verwijderen ruimt die op. Spraak naar tekst is gratis; de andere vereisen Pro. Elke plug-in wordt één keer gedownload of gebruikt de eigen engine van je apparaat, en werkt daarna offline. Een plug-in verandert nooit uit zichzelf een notitie: hij draait als jij erom vraagt, en je ziet het resultaat of maakt het ongedaan. Niets wat hij over een notitie uitrekent wordt opgeslagen of verstuurd."
       ]
     },
-    "vibe-coded": {
+    "how-we-build": {
       "q": "Is PrivacyNotes gebouwd door AI of door ontwikkelaars?",
       "a": [
         "Door ontwikkelaars. PrivacyNotes is gebouwd door mensen die sinds eind jaren negentig voor het web schrijven en al meer dan tien jaar met privacy werken, onder meer bij [PrivacyTools.io](https://privacytools.io). Zij lezen en keuren elke regel goed voordat die live gaat. AI-codeertools helpen hen daarbij, zoals ze de meeste ontwikkelaars tegenwoordig helpen.",
@@ -245,6 +259,13 @@
         "Elke wijziging volgt hetzelfde pad. Een persoon leest haar en keurt haar goed. Daarna draaien geautomatiseerde controles: typecontroles, tests en poorten voor de regels die we zelf hebben gesteld, van de woorden die de app gebruikt tot hoeveel code er bij het opstarten wordt geladen. AI heeft geholpen veel van die controles te schrijven, en ze leggen elke wijziging dezelfde norm op, wie haar ook schreef. AI leest elke wijziging ook een tweede keer en wijst op randgevallen die een vermoeide controleur kan missen. Die tweede lezing komt bovenop de menselijke controle en vervangt die nooit.",
         "Wijzigingen aan versleuteling, synchronisatie en aanmelden krijgen de strengste controle, regel voor regel, en moeten dezelfde tests halen voordat ze live gaan. Het ontwerp van die code en de afwegingen die erin zijn gemaakt, staan beschreven in ons [dreigingsmodel](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md), zodat je de keuzes kunt beoordelen en niet alleen de code.",
         "Dit alles kun je zelf controleren. De code van de app is [openbaar](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), elke versie heeft een datum in de [changelog](/changelog), en [VERIFY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md) laat zien hoe je onze belangrijkste beveiligingsclaim in je eigen browser controleert. Los daarvan stuurt de app je notities nooit naar een AI ([details](/nl/help/no-ai)). We krijgen deze vraag vaak. Deze pagina is het antwoord waar we achter staan."
+      ]
+    },
+    "app-lock": {
+      "q": "Hoe laat ik PrivacyNotes om een PIN of vingerafdruk vragen als het opent?",
+      "a": [
+        "Zet de app-vergrendeling aan. Stel een PIN of toegangscode in bij Instellingen > Beveiliging > PIN, open dan Instellingen > Beveiliging > Slot, zet \"App vergrendelen\" aan en voer je PIN één keer in ter bevestiging. Vanaf dan vraagt dit apparaat er elke keer om als PrivacyNotes opent, en opnieuw nadat het stilstaat gedurende de tijd die je kiest bij \"Opnieuw vergrendelen na\". De app-vergrendeling is gratis.",
+        "Om te openen met je vingerafdruk of gezicht kies je \"Biometrisch ontgrendelen inschakelen\" op hetzelfde tabblad, waar je apparaat dat ondersteunt; in een browser [maakt dat een passkey](/nl/help/passkey-unlock). De vergrendeling hoort bij elk apparaat apart, dus zet hem aan waar je hem wilt hebben, en kies **App vergrendelen** in de voettekst om meteen te vergrendelen. Hij vereist \"Dit apparaat vertrouwen\", dat je aanvinkt als je je aanmeldt. Een vergeten PIN [wis je met je herstelzin](/nl/help/forgot-pin)."
       ]
     },
     "burn-notes": {
@@ -282,7 +303,7 @@
       "a": [
         "Voeg je 2FA-reservesleutel toe aan een willekeurige authenticator-app en voer de code in die hij toont wanneer PrivacyNotes erom vraagt. De reservesleutel is [de sleutel die je opsloeg toen je 2FA aanzette](/nl/help/enable-2fa), en hij werkt elke keer dat je hem nodig hebt.",
         "Ben je zowel je authenticator-app als de reservesleutel kwijt, dan resetten we 2FA niet, en onze support kan daar niet bij helpen. De notities die al op je apparaten staan, blijven leesbaar.",
-        "Om ze te bewaren, ga je op een apparaat dat ze nog heeft naar Instellingen > Back-up > Handmatig en kies je \"Alles, niet versleuteld (.zip)\": de versleutelde back-ups openen alleen in het account dat ze heeft gemaakt. Maak daarna een nieuwe kluis aan en [importeer de export daar](/nl/help/restore-backup)."
+        "Om ze te bewaren, ga je op een apparaat dat ze nog heeft naar Instellingen > Back-up > Handmatig. Kies \"Alles, versleuteld (.pnbackupz)\" als je je herstelzin hebt, die Instellingen > Beveiliging > Herstelzin op dat apparaat toont, of \"Alles, niet versleuteld (.zip)\", waarvoor je geen herstelzin nodig hebt. Maak daarna een nieuwe kluis aan en [herstel het bestand daar](/nl/help/restore-backup): een versleuteld bestand vraagt om je oude herstelzin."
       ]
     },
     "oauth-recovery": {
@@ -303,7 +324,7 @@
       "q": "Wat gebeurt er na te veel foute pogingen met je PIN of toegangscode?",
       "a": [
         "Vijf foute pogingen achter elkaar blokkeren het invoeren van je PIN of toegangscode voor 30 seconden, en elke volgende foute poging verdubbelt de wachttijd, tot maximaal 1 uur. Na 10 foute pogingen op het vergrendelscherm schakelt de app over op het invoeren van je herstelzin, zodat je niet lang hoeft te wachten. De teller blijft behouden na het opnieuw starten van de app, wordt gedeeld door elke vraag om je PIN op dat apparaat en wordt gereset zodra je de juiste PIN of toegangscode invoert.",
-        "Foute pogingen melden je nooit af en wissen je notities niet. Je kunt altijd weer binnenkomen of de blokkade opheffen met je herstelzin via [PIN vergeten?](/nl/help/forgot-pin). Als je een Nood-PIN hebt ingesteld, gaat die alleen af wanneer je precies die noodcode invoert, en hij draait nooit zolang het invoeren geblokkeerd is."
+        "Foute pogingen melden je nooit af en wissen je notities niet. Je kunt altijd weer binnenkomen of de blokkade opheffen met je herstelzin via [PIN vergeten?](/nl/help/forgot-pin). Als je [een Nood-PIN](/nl/help/duress-pin) hebt ingesteld, gaat die alleen af wanneer je precies die noodcode invoert, en hij draait nooit zolang het invoeren geblokkeerd is."
       ]
     },
     "delete-account": {
@@ -319,6 +340,13 @@
       "a": [
         "Alles wat je zou verwachten, en dat allemaal versleuteld op je apparaat: notities, taken, dagboeknotities, [je kluis](/nl/help/vault) en de bestanden erin. Je instellingen reizen mee - favoriete tags, sorteer- en weergavevoorkeuren, kleurenthema, je PIN (als gezouten hash, nooit de PIN zelf), de opzet van je trackers en medicatie, en [het automatisch legen van de prullenbak](/nl/help/trash-auto-delete). Stel het één keer in en elk apparaat pikt het op.",
         "Een paar dingen blijven bewust op het apparaat zelf: lichte of donkere modus (elk apparaat volgt zijn eigen systeemvoorkeur), biometrisch ontgrendelen (gekoppeld aan de hardware van elk apparaat), de app-vergrendeling en hoe snel de app en je PIN opnieuw vragen (zodat een telefoon eerder kan vergrendelen dan een computer thuis), [de ruimte die de zijbalk toont](/nl/help/spaces), en of je ontgrendeld bent (de app sluiten vergrendelt altijd opnieuw). Alles wat synchroniseert, bewaart de server uitsluitend versleuteld."
+      ]
+    },
+    "sync-status": {
+      "q": "Waarom zegt PrivacyNotes \"Niet gesynchroniseerd\" of \"Geen back-up\"?",
+      "a": [
+        "Omdat dit apparaat en de server nog niet overeenkomen, en de synchronisatie haalt het vanzelf in zodra de oorzaak weg is. Klik op het synchronisatiepictogram in de voettekst om Instellingen > ID & Sync te openen. Daar toont \"Geen back-up\" elke notitie of elk bestand dat niet kon worden geüpload, met de reden, en \"Niet gesynchroniseerd\" betekent dat dit apparaat nog niet klaar is met downloaden van de server; \"Nu synchroniseren\" probeert het meteen opnieuw.",
+        "- \"Boven de limiet van 1 MB\" bij een notitie: [splits de notitie](/nl/help/note-size-limit).\n- \"Kon niet worden geüpload\" of \"Past niet in je opslag\" bij een bestand: [waarom een upload mislukt](/nl/help/upload-failed).\n- \"Opslag vol\": [maak ruimte vrij of voeg opslag toe](/nl/help/over-quota).\n- \"Wacht op wifi\": bestanden wachten op wifi, notities synchroniseren gewoon ([waarom](/nl/help/wifi-only)).\n- \"Synchronisatie uit\" of \"Alleen lokaal\": [de synchronisatie is gepauzeerd](/nl/help/pause-sync), of [de kluis blijft op dit apparaat](/nl/help/local-only).\n- \"Offline\" of \"Update vereist\": maak weer verbinding of werk de app bij, en de synchronisatie gaat vanzelf verder."
       ]
     },
     "offline": {
@@ -369,48 +397,90 @@
         "Wil je je notities naar een ander apparaat halen of zelf een kopie bewaren, gebruik dan **Instellingen > Back-up > Handmatig** en kies \"Alles, versleuteld (.pnbackupz)\". Hij bevat je notities, bestanden en instellingen (notitiegeschiedenis en de PIN van je app-vergrendeling blijven erbuiten), is versleuteld met de sleutel van je herstelzin en [herstelt met je herstelzin op elk apparaat](/nl/help/restore-backup). [Meer over back-ups](/nl/help/backup-strategy)."
       ]
     },
+    "restore-from-trash": {
+      "q": "Hoe krijg ik een verwijderde notitie terug uit de prullenbak?",
+      "a": [
+        "Open **Prullenbak** in de zijbalk, klik met de rechtermuisknop op het item en kies **Herstellen**, en het gaat direct terug naar zijn lijst. Veeg op een telefoon de rij naar links en tik op **Herstellen**. Je kunt het item ook openen en bovenaan op **Herstellen** klikken, of meerdere items selecteren en samen herstellen via de selectiebalk. Het zoekveld boven aan de Prullenbak-lijst vindt een item op zijn woorden, en herstellen is gratis.",
+        "De Prullenbak bewaart een item 30 dagen en [verwijdert het daarna definitief](/nl/help/trash-auto-delete), tenzij je **Na 30 dagen automatisch verwijderen** uitzet in de Prullenbak-weergave. Daarna kan alleen [een back-up die je eerder maakte](/nl/help/restore-backup) het nog terugbrengen. Wil je iets uit je lijsten halen zonder die klok, [archiveer het](/nl/help/archive) dan in plaats van het te verwijderen."
+      ]
+    },
     "export": {
       "q": "Kan ik mijn notities exporteren, of zit ik vast?",
       "a": [
         "Je kunt op elk moment alles exporteren, volledig op je eigen apparaat gemaakt en zonder lock-in. Overdraagbare exports staan onder Instellingen > Overzetten > Exporteren (elk bestand daar is onversleuteld), en volledige back-ups die je kunt herstellen staan onder Instellingen > Back-up > Handmatig. Wat elke optie wel en niet bevat:",
-        "- **Alleen notities (.zip):** Actieve notities als Markdown-bestanden in hun mappen, met ingesloten afbeeldingen en bijgevoegde bestanden. Laat taken, dagboeknotities, afspraken, kluisitems, bladwijzers, contacten, tekeningen, de prullenbak en app-instellingen weg; importeer je terug via Markdown-bestanden, niet via Herstellen.\n- **HTML-archief (.zip):** Eén printbare offline HTML-pagina per item (notities, dagboeken, taken, afspraken, bladwijzers, contacten en kluisitems in platte tekst) met ingesloten afbeeldingen, plus `calendar.ics`. Laat tekeningen, canvassen, krabbels, sjablonen en bestandsbijlagen die geen afbeelding zijn weg; om te lezen of te archiveren, niet om te herstellen.\n- **Alle tekst (.json):** Alle tekstinhoud, metagegevens, mappen en tags als gewone JSON. Laat afbeeldingen, audio en bestandsbijlagen weg.\n- **Kluisitems (.json):** Actieve logins (met URL's, 2FA-sleutels, passkeys en eigen velden), kaarten, identiteiten, SSH-sleutels en wifi-netwerken in Bitwarden-compatibele JSON, met mappen en tags, voor Bitwarden, 1Password of KeePass ([de Kluis](/nl/help/vault)). Laat bijgevoegde bestanden, afbeeldingen, notities buiten de kluis en de prullenbak weg.\n- **Exports per type:** Bladwijzers (`.html`), Contacten (`.vcf`, inclusief foto's), Agenda (`.ics`), Tekeningen (`.zip` met `.excalidraw`-bestanden en hun afbeeldingen) en Plaatsen en tracks (`.geojson`) verschijnen zodra je zulke items hebt. Elk exporteert de actieve items van die soort en laat de prullenbak weg; Plaatsen en tracks laat ook items met PIN-beveiliging en kluisitems weg.\n- **Volledige back-ups:** Onder Instellingen > Back-up > Handmatig nemen \"Alles, versleuteld (.pnbackupz)\" en \"Alles, niet versleuteld (.zip)\" elk itemtype, de prullenbak, afbeeldingen, audio, bestanden, mappen en instellingen mee ([wat een volledige back-up bevat](/nl/help/trackers-in-backup)), maar laten ze de PIN van je app-vergrendeling, de Geschiedenis van notities en de lijst met apparaten weg. \"Alleen tekst, versleuteld (.pnbackup)\" laat afbeeldingen en bestanden weg.",
-        "Losse notities exporteer je ook als Markdown, HTML, PDF of afbeelding via het notitiemenu. Alleen volledige back-ups herstel je via Instellingen > Back-up > Herstellen ([hoe herstellen werkt](/nl/help/restore-backup)). Overstappen vanuit Obsidian, Evernote, Apple Notes, Standard Notes, Bitwarden en meer gaat op dezelfde manier ([overstappen vanuit een andere app](/nl/help/import-from-other-apps))."
+        "- **Alleen notities (.zip):** Actieve notities als Markdown-bestanden in hun mappen, met ingesloten afbeeldingen en bijgevoegde bestanden. Laat elk ander soort item, de prullenbak en app-instellingen weg; importeer je terug via Markdown-bestanden, niet via Herstellen.\n- **HTML-archief (.zip)** en **Word-archief (.zip):** Eén printbare HTML-pagina of bewerkbaar Word-document (.docx) per item, kluisitems in platte tekst inbegrepen, met ingesloten afbeeldingen, plus `calendar.ics`. Laat tekeningen, canvassen, krabbels, sjablonen en bestanden die geen afbeelding zijn weg; niet om te herstellen.\n- **Alle tekst (.json):** Alle tekstinhoud, metagegevens, mappen en tags als gewone JSON. Laat afbeeldingen, audio en bestandsbijlagen weg.\n- **Kluisitems (.json):** Actieve logins in de [Kluis](/nl/help/vault) (met URL's, 2FA-sleutels, passkeys en eigen velden), kaarten, identiteiten, persona's, SSH-sleutels en wifinetwerken, als \"Bitwarden (.json)\" voor de meeste wachtwoordmanagers of als [\"Credential Exchange (.json)\"](/nl/help/credential-exchange); sommige iPhones en iPads bieden ook \"Overzetten naar een andere app\". Laat bijgevoegde bestanden en de prullenbak weg.\n- **Exports per type:** Bladwijzers (`.html`), Contacten (`.vcf`, inclusief foto's), Agenda (`.ics`), Tekeningen (`.zip` met `.excalidraw`-bestanden en hun afbeeldingen) en Plaatsen en tracks (`.geojson`) verschijnen zodra je zulke items hebt. Elk exporteert de actieve items van die soort en laat de prullenbak weg; Plaatsen en tracks laat ook items met PIN-beveiliging en kluisitems weg.\n- **Volledige back-ups:** Onder Instellingen > Back-up > Handmatig nemen \"Alles, versleuteld (.pnbackupz)\" en \"Alles, niet versleuteld (.zip)\" elk itemtype, de prullenbak, afbeeldingen, audio, bestanden, mappen en instellingen mee ([wat een volledige back-up bevat](/nl/help/trackers-in-backup)), maar laten ze de PIN van je app-vergrendeling, de Geschiedenis van notities en de lijst met apparaten weg. \"Alleen tekst, versleuteld (.pnbackup)\" laat afbeeldingen en bestanden weg.",
+        "Een losse notitie exporteer je via het menu Delen / Exporteren als Markdown, webpagina, afbeelding, Word-document (.docx) of, via Afdrukken, als PDF. Alleen volledige back-ups herstel je via Instellingen > Back-up > Herstellen ([hoe herstellen werkt](/nl/help/restore-backup)). [Overstappen](/nl/help/import-from-other-apps) gebeurt ook op je apparaat."
       ]
     },
     "attachment-limits": {
       "q": "Welke bestanden kan ik bijvoegen, en hoe groot mogen ze zijn?",
       "a": [
         "[Elk bestandstype: afbeeldingen](/nl/help/image-quality), pdf's, audio, archieven, wat je er ook in sleept. Elk bestand is altijd versleuteld, op je apparaat en onderweg naar de server, net als notitietekst, en de weergave Bestanden verzamelt alle bijlagen op één plek.",
-        "De limiet per bestand is 5 MB op het gratis plan en 50 MB op Pro. Bestanden tellen mee voor je totale syncopslag (50 MB gratis, 1 GB op Pro, [uit te breiden tot 101 GB met opslaguitbreidingen](/nl/help/storage-addons)), en [de opslagbalk](/nl/help/storage-usage) bij Instellingen > Opslag laat altijd zien hoe je ervoor staat."
+        "De limiet per bestand is 5 MB op het gratis plan, en op Pro tot 5 GB in de desktop- en mobiele apps of 2 GB in een browser (eigen opslag via WebDAV is beperkt tot 100 MB per bestand). Bestanden tellen mee voor je totale syncopslag (50 MB gratis, 1 GB op Pro, [uit te breiden tot 101 GB met opslaguitbreidingen](/nl/help/storage-addons)), en [de opslagbalk](/nl/help/storage-usage) bij Instellingen > Opslag laat altijd zien hoe je ervoor staat."
       ]
     },
     "vault": {
       "q": "Wat is de Kluis?",
       "a": [
-        "De Kluis is een apart onderdeel voor gestructureerde geheimen: logins met gebruikersnamen en wachtwoorden, creditcards en betaalpassen, en SSH-sleutels. Items krijgen echte velden in plaats van vrije tekst, logins tonen een icoontje van de site, en alles is versleuteld op je apparaat, net als de rest van je gegevens.",
-        "Het geeft die handvol inloggegevens die anders verspreid over je notities belanden een nette, beschermde plek. [Combineer het met de app-vergrendeling en PIN-beveiliging](/nl/help/locked-vs-protected) voor een dubbele beveiliging van je gevoeligste items. [Een Bitwarden-import belandt hier automatisch](/nl/help/import/bitwarden)."
+        "De Kluis is de sectie voor gestructureerde geheimen: logins met hun passkeys en 2FA-sleutels, creditcards en betaalpassen, identiteiten met je paspoort- en rijbewijsnummers, SSH-sleutels, wifinetwerken en persona's, verzonnen identiteiten voor aanmeldformulieren. Elk item heeft echte velden in plaats van vrije tekst, en alles is versleuteld op je apparaat, net als de rest van je gegevens. De Kluis is gratis; een nieuwe persona opslaan is Pro.",
+        "Je logins worden ingevuld op websites via de [browserextensie](/nl/help/browser-extension) en in apps op je telefoon via [automatisch invullen op telefoon](/nl/help/phone-autofill), en [de generator](/nl/help/password-generator) maakt nieuwe wachtwoorden. Voor een tweede slot [beveilig je de hele Kluis met je PIN](/nl/help/protect-section). Kom je van een andere wachtwoordmanager? [Zo stap je over](/nl/help/replace-password-manager)."
       ]
     },
     "replace-password-manager": {
       "q": "Kan de Kluis mijn wachtwoordmanager vervangen, zoals Bitwarden?",
       "a": [
-        "Ja. De Kluis bewaart je logins, kaarten en SSH-sleutels, versleuteld op je apparaat. De gratis browserextensie vult een login alleen in op de site waar die bij hoort. [Een Bitwarden-import](/nl/help/import/bitwarden) zet je wachtwoorden in één stap over.",
+        "Ja. De Kluis bewaart je logins met hun passkeys en 2FA-sleutels, je kaarten, identiteiten, SSH-sleutels en wifinetwerken, versleuteld op je apparaat. De gratis [browserextensie](/nl/help/browser-extension) biedt een login alleen aan op de site waar die bij hoort, en [automatisch invullen op telefoon](/nl/help/phone-autofill) vult wachtwoorden en passkeys in op iPhone en Android. Bitwarden, 1Password, KeePass en andere wachtwoordmanagers [zet je over vanuit hun export](/nl/help/import-from-other-apps), en Apple Passwords [met Credential Exchange](/nl/help/credential-exchange).",
         "Je [herstelzin](/nl/help/phrase-vs-password) is de hoofdsleutel, niet je PIN. De PIN of toegangscode vergrendelt een apparaat waarop je al bent aangemeld, zoals de code van je telefoon. De extensie heeft een eigen PIN of toegangscode, los van die van de app. Na 10 foute pogingen binnen 30 dagen koppelt de extensie die browser los.",
         "Kies voor het sterkste slot een toegangscode in plaats van een PIN van 4 cijfers in Instellingen > Beveiliging > PIN, en kies ook voor de extensie een toegangscode. Houd de schijfversleuteling en schermvergrendeling van je computer aan. De details staan in ons [dreigingsmodel](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+      ]
+    },
+    "credential-exchange": {
+      "q": "Hoe zet ik mijn wachtwoorden en passkeys over uit Apple Wachtwoorden?",
+      "a": [
+        "Op een iPhone met iOS 26 of later stuur je ze rechtstreeks over met Credential Exchange, de standaard waarmee wachtwoordmanagers een kluis aan elkaar overdragen. Kies in de app Wachtwoorden om je gegevens naar een andere app te exporteren en kies PrivacyNotes. PrivacyNotes opent met een voorbeeld van je logins en passkeys, en er wordt niets opgeslagen totdat je importeert. Het is gratis.",
+        "Op Android haalt Instellingen > Overzetten > Importeren > \"Credential Exchange\" > \"Overzetten vanuit een andere app\" ze binnen uit Google Wachtwoordmanager of een andere app op de telefoon. Op elk apparaat neemt dezelfde rij ook een Credential Exchange-bestand (.json). Op een Mac exporteert de app Wachtwoorden een .csv van je wachtwoorden zonder de passkeys, en de rij Apple Passwords in Instellingen > Overzetten > Importeren neemt die op ([hoe](/nl/help/import/browser-passwords))."
+      ]
+    },
+    "phone-autofill": {
+      "q": "Hoe vul ik mijn wachtwoorden automatisch in op mijn iPhone of Android-telefoon?",
+      "a": [
+        "Zet automatisch invullen op telefoon aan in de PrivacyNotes-app op je telefoon, en je logins uit de Kluis worden daar in andere apps en browsers ingevuld: wachtwoorden, passkeys en 2FA-codes. Het is gratis, werkt offline, en items met een PIN blijven erbuiten. Op Android, en op iOS 26.2 of later, [biedt het ook aan nieuwe logins op te slaan](/nl/help/save-new-logins).",
+        "Open Instellingen > Automatisch invullen op telefoon en zet \"Automatisch invullen met PrivacyNotes\" aan; het vraagt je eerst een PIN toe te voegen als je er geen hebt. Kies dan \"iOS-instellingen openen\" en zet PrivacyNotes aan onder Algemeen > Vul automatisch in en wachtwoorden, of \"Android-instellingen openen\" en kies PrivacyNotes als voorkeursdienst. \"Face ID vereisen\" of \"Vingerafdruk vereisen\" vraagt om biometrie voor elke invulling. Chrome op Android heeft [nog één schakelaar](/nl/help/autofill-chrome-android) nodig."
+      ]
+    },
+    "autofill-chrome-android": {
+      "q": "Waarom werkt automatisch invullen van PrivacyNotes niet in Chrome op Android?",
+      "a": [
+        "Chrome op Android blokkeert standaard andere wachtwoordmanagers, en Brave en Vivaldi doen hetzelfde. Zodra je die browser omzet naar de invuldienst die je in Android koos, vult PrivacyNotes daar je logins in zoals in elke andere app.",
+        "Open Instellingen > Automatisch invullen op telefoon in de PrivacyNotes-app. Als een browser het blokkeert, noemt een melding daar de browser: kies \"Instellingen voor automatisch aanvullen in Chrome openen\" (Brave en Vivaldi krijgen een eigen knop) en kies \"Automatisch aanvullen via een andere service\". Als er geen melding staat, controleer dan of \"Automatisch invullen met PrivacyNotes\" aanstaat en of PrivacyNotes je voorkeursdienst is in de Android-instellingen ([instellen](/nl/help/phone-autofill))."
+      ]
+    },
+    "save-new-logins": {
+      "q": "Biedt PrivacyNotes aan mijn wachtwoord op te slaan als ik me ergens registreer?",
+      "a": [
+        "Ja, gratis. In de browser op je computer vraagt de [extensie](/nl/help/browser-extension) \"Deze login opslaan?\" nadat je je aanmeldt of registreert met een login die hij niet kent, en \"Opgeslagen wachtwoord bijwerken?\" nadat je er een wijzigt. Kies \"Hier nooit opslaan\" om de aanbiedingen op één site te stoppen, of zet \"Vragen om logins op te slaan\" of \"Vragen om wachtwoorden bij te werken\" uit in de instellingen van de extensie.",
+        "Zet op je telefoon [automatisch invullen op telefoon](/nl/help/phone-autofill) aan. Android, en iPhone met iOS 26.2 of later, bieden dan aan een nieuw of gewijzigd wachtwoord op te slaan in PrivacyNotes. De login komt in je Kluis de volgende keer dat je de app opent."
+      ]
+    },
+    "password-generator": {
+      "q": "Hoe genereer ik een sterk wachtwoord of een wachtwoordzin?",
+      "a": [
+        "Open in de Kluis Nieuw en kies Wachtwoord of Wachtwoordzin onder Generator. Een wachtwoord is 4 tot 128 tekens lang met de letters, cijfers en symbolen die je kiest, \"Verwarrende tekens vermijden\" laat tekens weg die op elkaar lijken, zoals 0 en O, en de PIN-modus gebruikt alleen cijfers. Een wachtwoordzin rijgt 3 tot 20 willekeurige woorden aaneen, met een scheidingsteken, hoofdletters, een getal of een symbool, in de woordtaal die je kiest.",
+        "De meter onder elk daarvan toont de sterkte in bits. Kopieer het resultaat, of gebruik de genereerknop naast het wachtwoordveld van een login en kies Toepassen om meteen een nieuw wachtwoord in te vullen. De generators voor wachtwoorden, gebruikersnamen en e-mailaliassen zijn gratis; wachtwoordzinnen zijn Pro. In de [browserextensie](/nl/help/browser-extension) genereert Control+Shift+G op een Mac of Alt+Shift+G elders een wachtwoord en kopieert het."
       ]
     },
     "note-size-limit": {
       "q": "Hoe lang mag één notitie zijn, en wat betekenen de waarschuwingen over de grootte?",
       "a": [
-        "Typ zoveel je wilt - bij normale notities komt de grootte nooit ter sprake. Wordt één notitie heel groot, dan verschijnt er een kleine hint eronder die in drie stappen oploopt: rond 50.000 woorden meldt hij dat de notitie lang wordt en op tragere apparaten kan haperen; rond 75.000 woorden kleurt hij amber, wat betekent dat het bewerken kan gaan stotteren; en rond 100.000 woorden stelt hij voor de notitie te splitsen omdat je de synclimiet nadert. Het zijn richtlijnen, geen harde grenzen, en niets houdt je tegen om door te gaan.",
-        "Die synclimiet is het enige echte plafond. Eén notitie kan zo'n 1 MB tekst bevatten zodra hij versleuteld is - heel grofweg 120.000 woorden aan gewone Engelse tekst, en minder bij een niet-Latijns schrift of zware opmaak. Een notitie daarboven blijft werken en blijft veilig op het apparaat waarop je hem schreef, maar die ene notitie synchroniseert niet naar je andere apparaten (je ziet dan een melding \"synchroniseren mislukt\"). De rest van je notities heeft er geen last van: één te grote notitie blokkeert nooit iets anders.",
-        "De oplossing is eenvoudig: splits een heel lange notitie in een paar kleinere. De inhoud is identiek, hij synchroniseert zonder problemen, en de editor blijft snel. Een live woordenteller onder elke notitie laat je de grootte volgen terwijl je schrijft."
+        "Typ zoveel je wilt - bij normale notities komt de grootte nooit ter sprake. Wordt één notitie heel groot, dan verschijnt er een kleine hint eronder die in drie stappen oploopt: rond 50.000 woorden meldt hij dat de notitie lang wordt en op tragere apparaten kan haperen; rond 75.000 woorden kleurt hij amber, wat betekent dat het bewerken kan gaan stotteren; en vanaf ongeveer 86.000 woorden toont hij hoeveel van de synclimiet van 1 MB de notitie gebruikt en biedt hij **Notitie splitsen** aan. Het zijn richtlijnen, geen harde grenzen.",
+        "Die synclimiet is het enige echte plafond. Eén notitie kan zo'n 1 MB tekst bevatten zodra hij versleuteld is - heel grofweg 120.000 woorden aan gewone Engelse tekst, en minder bij een niet-Latijns schrift of zware opmaak. Een notitie daarboven blijft werken en blijft veilig op het apparaat waarop je hem schreef, maar die ene notitie synchroniseert niet naar je andere apparaten. Eén te grote notitie blokkeert nooit de rest.",
+        "**Notitie splitsen** knipt de notitie bij de dichtstbijzijnde kop boven de cursor, of bij de cursor. De rest wordt een nieuwe notitie in dezelfde map met dezelfde tags, het eerste deel eindigt met een link \"Verder in\" ernaartoe, en Ongedaan maken zet beide terug. De woordenteller onder elke notitie toont de grootte terwijl je schrijft."
       ]
     },
     "shutdown": {
       "q": "Wat gebeurt er met mijn notities als PrivacyNotes ermee stopt?",
       "a": [
-        "Je houdt ze. Je notities, taken, dagboeknotities en kluisitems staan op je apparaat omdat de app local-first is, en [ze exporteren naar Markdown, JSON of HTML werkt offline](/nl/help/export). Een afbeelding of bestand blijft op een apparaat zodra je het daar toevoegt of opent, en een bestand dat dit apparaat nooit heeft geopend, wordt opgehaald als je het opent. [Maak daarom een volledige back-up](/nl/help/backup-strategy): die haalt elke afbeelding en elk bestand op dat dit apparaat mist, en meldt het als er een niet opgehaald kan worden.",
+        "Je houdt ze. Je notities, taken, dagboeknotities en kluisitems staan op je apparaat omdat de app local-first is, en [ze exporteren naar Markdown, JSON of HTML werkt offline](/nl/help/export). Een afbeelding of bestand blijft op een apparaat zodra je het daar toevoegt of opent, en een bestand dat dit apparaat nooit heeft geopend, wordt opgehaald als je het opent. [Maak daarom een volledige back-up](/nl/help/backup-strategy): die haalt elke afbeelding en elk bestand op dat dit apparaat mist, en meldt het als er een niet opgehaald kan worden. Apparaten waarop Pro al is geactiveerd houden hun lokale Pro-functies ook [offline](/nl/help/pro-offline), al vraagt het activeren van Pro op een nieuwe installatie of het herstellen van een login waarvan wij de herstelzin bewaren onze servers.",
         "De versleutelingscode is bovendien [open source](https://github.com/LifetimeLabsHQ/PrivacyNotes.app), dus het formaat blijft onafhankelijk leesbaar, zelfs in een wereld waarin onze servers van de ene op de andere dag verdwijnen."
       ]
     },
@@ -418,7 +488,16 @@
       "q": "Wat is gratis en wat is Pro?",
       "a": [
         "Gratis is het volledige product, geen voorproefje: notities, taken, dagboek en kluis, allemaal versleuteld op je apparaat, offline gebruik, importeren en exporteren - [op maximaal 2 apparaten](/nl/help/device-limit) met 50 MB syncopslag.",
-        "[Pro is een eenmalige aankoop](/nl/help/one-time-pricing) die daar een onbeperkt aantal apparaten aan toevoegt, plus [1 GB syncopslag (uit te breiden)](/nl/help/storage-addons), [versiegeschiedenis van notities](/nl/help/note-history), [grotere bijlagen](/nl/help/attachment-limits), [notities vergrendelen en met een PIN beveiligen](/nl/help/locked-vs-protected), [uitgebreide welzijnsanalyse](/nl/help/statistics), [zen-modus](/nl/help/zen-mode) en [alle kleurenthema's](/nl/help/appearance)."
+        "[Pro is een eenmalige aankoop](/nl/help/one-time-pricing) die daar een onbeperkt aantal apparaten aan toevoegt, plus [1 GB syncopslag (uit te breiden)](/nl/help/storage-addons), [versiegeschiedenis van notities](/nl/help/note-history), [grotere bijlagen](/nl/help/attachment-limits), [notities vergrendelen en met een PIN beveiligen](/nl/help/locked-vs-protected), [uitgebreide welzijnsanalyse](/nl/help/statistics), [zen-modus](/nl/help/zen-mode) en [alle kleurenthema's](/nl/help/appearance).",
+        "Taken, agenda, tabellen, borden en trackers zijn gratis; Pro voegt [herinneringen](/nl/help/reminders) toe, het formulemenu voor tabellen, vervangen in een notitie, [PDF bewerken](/nl/help/edit-pdf), meer [bordkolommen](/nl/help/kanban) en [sjablonen](/nl/help/templates), [eigen trackers](/nl/help/custom-trackers) met [volledige statistieken](/nl/help/statistics), [eigen opslag](/nl/help/own-storage), [de opdrachtregel](/nl/help/command-line), meer browserextensies, een paar [Home-widgets](/nl/help/home-widgets), extra's in de Kluis zoals de [lekcontrole](/nl/help/leak-check), en elke plug-in behalve het gratis Spraak naar tekst."
+      ]
+    },
+    "pro-price": {
+      "q": "Wat kost PrivacyNotes Pro?",
+      "a": [
+        "Pro is één betaling voor het leven, geen abonnement: het wordt nooit verlengd en verloopt nooit. De huidige prijs staat altijd in de [prijssectie van onze website](https://privacynotes.app/#price) en in het Upgrade-venster van de app, dat opent via Instellingen > Account > \"Upgrade naar Pro\". De builds uit de App Store en Google Play tonen de eigen prijs van hun winkel.",
+        "Het gratis plan heeft geen tijdslimiet, en één Pro-betaling dekt je account op elk apparaat en elk platform: onbeperkt aantal apparaten, 1 GB syncopslag, mappen, ruimtes, notities met alleen-lezen en PIN, notitiegeschiedenis, elk kleurenthema, zen-modus en meer ([wat gratis is en wat Pro](/nl/help/free-vs-pro)). Meer opslag is de enige optionele jaarlijkse kost ([opslaguitbreidingen](/nl/help/storage-addons)).",
+        "Buiten de app-winkels betaal je met kaart, PayPal, Apple Pay of Google Pay, of [met crypto](/nl/help/pay-with-crypto); winkelbuilds factureren via Apple of Google ([aankopen in de winkel](/nl/help/store-purchases)). Bij een kaartbetaling hoort [30 dagen geld terug](/nl/help/refunds), en een cryptobetaling is definitief."
       ]
     },
     "one-time-pricing": {
@@ -431,7 +510,7 @@
     "discounts": {
       "q": "Kan ik korting, een coupon of een Black Friday-deal krijgen op Pro?",
       "a": [
-        "Nee. Pro heeft voor iedereen een eerlijke prijs, en je betaalt één keer: [Pro is een levenslange aankoop](/nl/help/one-time-pricing), geen abonnement. We doen niet mee aan Black Friday, Thanksgiving en elke andere feestdagenactie, en we geven geen kortingscodes of coupons uit, dus er is geen betere dag om op te wachten.",
+        "Nee. [Pro heeft voor iedereen een eerlijke prijs](/nl/help/pro-price), en je betaalt één keer: [Pro is een levenslange aankoop](/nl/help/one-time-pricing), geen abonnement. We doen niet mee aan Black Friday, Thanksgiving en elke andere feestdagenactie, en we geven geen kortingscodes of coupons uit, dus er is geen betere dag om op te wachten.",
         "Mail ons alsjeblieft niet en vraag niet op Reddit, X of ergens anders om korting: het antwoord is altijd deze pagina, en de tijd die zulke verzoeken kosten gaat af van de tijd die we aan de app besteden. [Het gratis plan](/nl/help/free-vs-pro) heeft geen tijdslimiet, dus je kunt eerst de hele app erop gebruiken en Pro kopen op de dag dat je het wilt. Betaal je met een creditcard of betaalkaart, of via een appstore, dan geldt [een terugbetaling binnen 30 dagen](/nl/help/refunds)."
       ]
     },
@@ -440,6 +519,14 @@
       "a": [
         "Ja. Pro hangt aan je account, [niet aan een apparaat, platform of store](/nl/help/store-purchases). Koop het één keer, meld je overal aan met dezelfde herstelzin (of dezelfde Google-, Apple- of GitHub-login), en Pro is daar ook actief.",
         "Dat geldt ook voor platforms die nog niet bestaan: komt er een nieuwe app uit, dan gaat je bestaande Pro zonder extra kosten mee."
+      ]
+    },
+    "pro-offline": {
+      "q": "Blijven Pro-functies offline werken zonder online controles?",
+      "a": [
+        "Ja. Zodra Pro op een apparaat is geactiveerd, wordt je Pro-status lokaal bewaard, zonder vervaldatum en zonder periodieke online controle. Lokale Pro-functies - mappen, thema's, Zen-modus, vergrendelde en met PIN beveiligde notities, eigen trackers, agendaherinneringen, tabelformules, sjablonen, zoeken en vervangen en pdf-bewerking - blijven offline en na herstarts werken zolang het apparaat aangemeld blijft met minstens één lokale notitie.",
+        "Functies die van onze servers afhangen - [notitiegeschiedenis](/nl/help/note-history) in de cloud, [cloudopslag](/nl/help/storage-addons) en het koppelen van extra browsers of de opdrachtregel - hebben een verbinding nodig. Optionele AI-plug-ins op je apparaat hebben één keer een verbinding nodig om hun modelbestanden te downloaden en werken daarna offline.",
+        "Een internetverbinding is maar één keer per apparaat nodig om aan te melden en Pro te activeren (of opnieuw na afmelden, herinstalleren of op een nieuw apparaat). Terwijl je online bent, controleert de app op de achtergrond de accountstatus op upgrades en terugbetalingen; offline zijn of onze servers niet kunnen bereiken, trekt Pro nooit in."
       ]
     },
     "storage-addons": {
@@ -490,28 +577,28 @@
     "feature-requests": {
       "q": "Ik heb een functie gevraagd of een bug gemeld. Hoe lang duurt het voordat het er is?",
       "a": [
-        "Vaak een paar dagen. Kleine verzoeken en bugmeldingen komen meestal in de volgende versie terecht, en we brengen bijna elke week een versie uit in plaats van een paar keer per jaar. De [changelog](/changelog) is het bewijs: elk item heeft een datum, staat in gewone taal en zegt wat er is veranderd. Lees een maand terug en je weet precies wat je van ons kunt verwachten voordat je de app iets toevertrouwt.",
-        "Dat tempo komt door hoe het werk verdeeld is. De versleutelingskern, het synchronisatieprotocol en het aanmeldproces zijn door mensen geschreven, naast hun baan, lang voordat de app een naam had. Toen dat fundament stond, in het voorjaar van 2026, zijn we AI-codeertools gaan gebruiken volgens een vast protocol ([zo gebruiken we ze](/nl/help/vibe-coded)): eerst voor [vertalingen](/nl/help/translation-quality), daarna hulpartikelen, daarna interfacefuncties en niet-kritieke bugfixes, waar ze goed zijn in het opsporen van zeldzame randgevallen die anders weken zouden kosten, en in het schrijven van de testscripts die meerdere ontwikkelaars aan één standaard houden. Daarom is ook een verzoek van één persoon de moeite waard om uit te voeren, in plaats van het te laten wachten tot de populairste verzoeken zijn afgehandeld.",
+        "Vaak een paar dagen. Kleine verzoeken en [bugmeldingen](/nl/help/contact-support) komen meestal in de volgende versie terecht, en we brengen bijna elke week een versie uit in plaats van een paar keer per jaar. De [Changelog](/changelog) houdt het bij: elk item heeft een datum, staat in gewone taal en zegt wat er is veranderd. Lees een maand terug en je weet precies wat je van ons kunt verwachten voordat je de app iets toevertrouwt.",
+        "Dat tempo komt door hoe het werk verdeeld is. De versleutelingskern, het synchronisatieprotocol en het aanmeldproces zijn door mensen geschreven, naast hun baan, lang voordat de app een naam had. Toen dat fundament stond, in het voorjaar van 2026, zijn we AI-codeertools gaan gebruiken volgens een vast protocol ([zo gebruiken we ze](/nl/help/how-we-build)): eerst voor [vertalingen](/nl/help/translation-quality), daarna hulpartikelen, daarna interfacefuncties en niet-kritieke bugfixes, waar ze goed zijn in het opsporen van zeldzame randgevallen die anders weken zouden kosten, en in het schrijven van de testscripts die meerdere ontwikkelaars aan één standaard houden. Daarom is ook een verzoek van één persoon de moeite waard om uit te voeren, in plaats van het te laten wachten tot de populairste verzoeken zijn afgehandeld.",
         "Een persoon leest en keurt elke regel goed voordat die live gaat, en wijzigingen aan versleuteling, synchronisatie of aanmelden krijgen de strengste controle. Die code is [openbaar](https://github.com/LifetimeLabsHQ/PrivacyNotes.app) zodat je hem kunt lezen in plaats van ons te geloven. Meer over het team en hoe we werken staat op onze [over-ons-pagina](https://lifetimelabs.dev/about).",
-        "De app zelf geeft je notities nooit aan een AI, en de ene AI-functie die hij heeft draait alleen op je apparaat, als je die aanzet ([details](/nl/help/no-ai)). Die belofte staat op zichzelf, en verandert niet."
+        "De app zelf geeft je notities nooit aan een AI, en de optionele AI-plug-ins draaien alleen op je apparaat, als je ze aanzet ([details](/nl/help/no-ai)). Die belofte staat op zichzelf, en verandert niet."
       ]
     },
     "android-updates": {
       "q": "Werkt de Android-app zichzelf bij?",
       "a": [
-        "Installeer hem met [Obtainium](/nl/help/obtainium) en ja: het leest onze releases en biedt elke nieuwe versie aan zodra die uitkomt, en juist daarom raden we die route op Android aan. [Een APK die je rechtstreeks van onze website haalt](/nl/help/play-vs-apk), werkt op jouw teken bij, want Android werkt alleen apps uit een store automatisch bij.",
+        "Ja, als hij uit Google Play, [Zapstore](https://zapstore.dev/apps/app.privacynotes) of [Obtainium](/nl/help/obtainium) komt: elk van die houdt hem actueel zodra er nieuwe versies uitkomen. Zapstore is de route die we aanraden, omdat het onze handtekening controleert voor elke installatie. [Een APK rechtstreeks van onze website](/nl/help/play-vs-apk) werkt op jouw teken bij.",
         "De APK van de website zegt het je in plaats daarvan. De app kijkt of er een nieuwere versie is en toont de melding \"Update beschikbaar\" met een knop \"Downloaden\". Tik op Downloaden en open daarna het gedownloade bestand om het over de oude versie te installeren, je notities en instellingen blijven onaangeroerd. De controle vraagt alleen of er een nieuwere versie bestaat, hij raakt je notities nooit aan, die de hele tijd versleuteld blijven."
       ]
     },
     "obtainium": {
       "q": "Hoe installeer ik de Android-app met Obtainium?",
       "a": [
-        "Obtainium is een gratis, open source Android-app die andere apps rechtstreeks vanaf hun release-pagina's installeert. Het is vanaf nu de manier die wij aanraden om PrivacyNotes op Android te installeren, want het is de enige route die zichzelf actueel houdt. Heb je het al? Tik op de badge en het voegt PrivacyNotes voor je toe.",
+        "Obtainium is een gratis, open source Android-app die andere apps rechtstreeks vanaf hun release-pagina's installeert en actueel houdt. Heb je het al? Tik op de badge en het voegt PrivacyNotes voor je toe.",
         "[![Downloaden via Obtainium](/marketing/badge-obtainium.webp)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.privacynotes%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%22%2C%22author%22%3A%22LifetimeLabsDev%22%2C%22name%22%3A%22PrivacyNotes%22%7D)",
         "Nog niet? Installeer eerst [Obtainium](https://obtainium.imranr.dev/), voeg een app toe en plak dit erin:",
         "`https://github.com/LifetimeLabsHQ/PrivacyNotes.app`",
         "Obtainium leest onze releases, kiest de APK en installeert elke nieuwe versie zodra die uitkomt. Er komt op geen enkel moment een Google-account aan te pas.",
-        "Obtainium is niet onze app, en Android vraagt je nog steeds elke installatie te bevestigen, dus een update komt binnen als melding en één tik, niet stilletjes. De APK is dezelfde build die onze downloadpagina serveert, [met dezelfde sleutel ondertekend](/nl/help/verify-download), dus Obtainium neemt een app over die je al hebt gesideload: niets te verwijderen, niet opnieuw aanmelden. Zonder Obtainium kan de app je alleen [in de app laten weten](/nl/help/android-updates) dat er een versie klaarstaat."
+        "Obtainium is niet onze app, en Android vraagt je nog steeds elke installatie te bevestigen, dus een update komt binnen als melding en één tik, niet stilletjes. De APK is dezelfde build die onze downloadpagina en Zapstore serveren, [met dezelfde sleutel ondertekend](/nl/help/verify-download), dus Obtainium neemt een app over die je al hebt gesideload: niets te verwijderen, niet opnieuw aanmelden. Zonder Obtainium of [Zapstore](/nl/help/play-vs-apk) kan de APK je alleen [in de app laten weten](/nl/help/android-updates) dat er een versie klaarstaat."
       ]
     },
     "languages": {
@@ -528,33 +615,61 @@
         "Je kunt ze allemaal verbeteren. Klinkt een zin scheef in jouw taal, [meld de vertaling](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new?template=translation.yml): jouw taal, het scherm waar hij staat, en wat er zou moeten staan. Correcties komen in de volgende versie."
       ]
     },
+    "contact-support": {
+      "q": "Hoe meld ik een bug of neem ik contact op met de support van PrivacyNotes?",
+      "a": [
+        "Open Help, het vraagteken onderaan de zijbalk, en kies Feedback. \"Bug melden\" opent een bugmelding op GitHub waarin je appversie al is ingevuld, en de rij GitHub neemt functieverzoeken en vertaalcorrecties aan. Vragen horen op [Reddit](https://www.reddit.com/r/PrivacyNotes/). Een [beveiligingslek](/nl/help/report-vulnerability) gaat in plaats daarvan naar het privécontact, nooit naar een openbare issue.",
+        "Als synchronisatie of aanmelden stroef loopt, voeg dan een supportrapport toe: open Instellingen > ID & Sync en druk onder Account-ID op \"Supportrapport\". Het kopieert een korte tekst met een ingekorte Account-ID, je apparaat en appversie, wat er op upload wacht, en recente synchronisatie- en aanmeldgebeurtenissen. Er staan geen notitietitels, geen tekst en geen bestandsnamen in, dus het is veilig om in een openbare issue te plakken. Kleine fixes [komen meestal in de volgende release](/nl/help/feature-requests)."
+      ]
+    },
     "markdown-syntax": {
       "q": "Welke Markdown-syntaxis begrijpt de editor?",
       "a": [
         "Standaard Markdown-opmaak verschijnt terwijl je typt: koppen, nadruk, doorhalen en markeren, opsommings- en genummerde lijsten, [takenlijsten](/nl/help/tasks) (Tab en Shift+Tab nesten elke lijst, ook takenlijsten), citaten, scheidingslijnen, inline code en codeblokken met syntaxiskleuring, wiskunde inline en als blok (KaTeX), en [notitielinks tussen notities](/nl/help/note-links) met autoaanvulling.",
-        "[De opmaakwerkbalk](/nl/help/format-bar) en het bijbehorende Invoegen-menu voegen de rest toe: [tabellen](/nl/help/table-formulas), aandachtsblokken die je kunt dichtklappen, onderstrepen, superscript en subscript, tekstuitlijning, tekst- en markeerkleuren, lettertypen, links, afbeeldingen en bijlagen. Alles gaat heen en weer als Markdown: \"Markdown tonen\" onder elke notitie laat de ruwe bron zien, en [exports zijn nette .md-bestanden](/nl/help/export), dus niets van wat je schrijft zit vast in een eigen formaat."
+        "[De opmaakwerkbalk](/nl/help/format-bar) en het bijbehorende Invoegen-menu voegen de rest toe: [tabellen](/nl/help/table-formulas), aandachtsblokken die je kunt dichtklappen, onderstrepen, superscript en subscript, tekstuitlijning, tekst- en markeerkleuren, lettertypen, links, [afbeeldingen](/nl/help/image-toolbar) en bijlagen. Alles gaat heen en weer als Markdown: \"Markdown tonen\" onder elke notitie laat de ruwe bron zien, en [exports zijn nette .md-bestanden](/nl/help/export), dus niets van wat je schrijft zit vast in een eigen formaat."
       ]
     },
     "slash-commands": {
       "q": "Kan ik / slash-opdrachten gebruiken om blokken in te voegen?",
       "a": [
-        "Ja. Typ `/` aan het begin van een regel of na een spatie om het blokkenmenu te openen, typ daarna een woord zoals `/tabel`, `/h2`, `/kanban` of `/warn` en druk op Enter. Je recente keuzes blijven bovenaan staan, en je kunt ook een [natuurlijke datum](/nl/help/ninja-dates) typen zoals `/friday` of `/tomorrow`, `/remind` in een taak voor een [herinnering](/nl/help/reminders), of `/formula` in een tabelcel voor [tabelformules](/nl/help/table-formulas). Het slashmenu is gratis; blokken waarvoor Pro nodig is tonen een Pro-badge.",
+        "Ja. Typ `/` aan het begin van een regel of na een spatie om het blokkenmenu te openen, typ daarna een woord zoals `/tabel`, `/h2`, `/kanban` of `/warn` en druk op Enter. Je recente keuzes blijven bovenaan staan, en je kunt ook een [natuurlijke datum](/nl/help/ninja-dates) typen zoals `/friday`, de naam van een [sjabloon](/nl/help/templates), `/remind` in een taak voor een [herinnering](/nl/help/reminders), of `/formula` in een tabelcel voor [tabelformules](/nl/help/table-formulas). Het slashmenu is gratis; blokken waarvoor Pro nodig is tonen een Pro-badge.",
         "Het menu werkt naast [live Markdown](/nl/help/markdown-syntax) en blijft beschikbaar wanneer je knoppen verbergt in [de opmaakbalk](/nl/help/format-bar) of schrijft in [de zen-modus](/nl/help/zen-mode). Als niets in het menu overeenkomt met wat je typte, druk je op Enter om de zoekopdracht rechtstreeks door te geven aan [Ninja](/nl/help/ninja). Typ je `/` in een webadres, een datum, een breuk, een codeblok of geplakte tekst, dan blijft dat gewone tekst en opent het menu nooit; druk op Escape of typ direct na `/` een spatie om het te sluiten."
+      ]
+    },
+    "templates": {
+      "q": "Hoe maak ik een sjabloon dat ik voor nieuwe notities kan hergebruiken?",
+      "a": [
+        "Schrijf een notitie zoals elke nieuwe zou moeten beginnen en kies dan **Opslaan als sjabloon** in het menu \"...\" ervan. Om het te gebruiken kies je **Sjabloon** in het menu Nieuw en kies je het sjabloon, of typ je / en de naam van het sjabloon in een notitie om het bij de cursor in te voegen. Gratis accounts houden 3 sjablonen, en Pro heeft geen limiet.",
+        "Instellingen > Sjablonen toont je sjablonen, met snelle starters zolang je er geen hebt, en **Nieuw sjabloon** maakt er een helemaal opnieuw. Open een sjabloon om te kiezen wat het **Maakt**: een notitie, een taak, een dagboeknotitie of een afspraak. Een schakelaar ernaast maakt het sjabloon de standaard voor dat type, zodat elke nieuwe ermee begint, en **Token** voegt invulplekken in, zoals de datum van vandaag, of een vraag die het je telkens stelt als je het sjabloon gebruikt."
       ]
     },
     "tasks": {
       "q": "Hoe werken taken?",
       "a": [
         "Elke regel die je als - [ ] schrijft, in welke notitie dan ook, wordt een taak, en de weergave Taken in de zijbalk verzamelt ze allemaal op één plek. Een taak daar afvinken werkt de notitie bij waarin hij staat, en een taak openen springt naar die notitie. Er is geen aparte takendatabase om bij te houden: taken zijn gewoon regels in je notities, versleuteld net als al het andere.",
-        "Losse selectievakjes kunnen een prioriteit krijgen (`P1` Hoog, `P2` Gemiddeld, `P3` Laag) en een [herinnering of herhaling](/nl/help/reminders). Beweeg over een selectievakje om op het vlag- of belpictogram te klikken, gebruik `/priority` of `/remind`, of typ `p1 `, `!high ` of `!1 ` direct op de regel van een selectievakje. Ook hele takenlijsten kunnen een prioriteit krijgen via hun \"...\"-menu of via [Ninja](/nl/help/ninja-quick-add), en in Taken kun je op prioriteit filteren zodra er taken met een prioriteit zijn.",
-        "Het snelinvoervak bovenaan Taken (en in de Taken-widget op Home) voegt toe aan een notitie die Quick Tasks heet (bij het eerste gebruik voor je aangemaakt) en begrijpt zowel gewone woorden als [bekende korte notaties voor snel toevoegen](/nl/help/ninja-short-syntax), waarbij datums, tijden, herhalingen en prioriteiten automatisch inline chips voor herinneringen en prioriteiten worden. Diezelfde weergave biedt lijst- en rasterindelingen, een schakelaar voor afgeronde taken en zoeken in taken, en de knop + in de weergave Alles kan meteen een takennotitie starten. Typ vanaf elke plek `melk, eieren >> boodsch` in Ninja om [taken aan een lijst toe te voegen zonder die te openen](/nl/help/ninja-add-to-list)."
+        "Beweeg over een taak en klik op de vlag aan het eind van de regel (Prioriteit instellen) voor `P1` Hoog, `P2` Gemiddeld of `P3` Laag, of op de agenda ernaast (Datum instellen) voor [een vervaldatum, een herhaling of een melding](/nl/help/task-due-dates). `/priority`, `/remind`, of `p1 `, `!high ` of `!1 ` typen op een regel met een selectievakje werkt ook. Hele takenlijsten kunnen een prioriteit krijgen via hun \"...\"-menu of via [Ninja](/nl/help/ninja-quick-add), en Taken filtert op prioriteit en datum. Voor kolommen met kaarten zie [Kanbanborden](/nl/help/kanban).",
+        "Het snelinvoervak bovenaan Taken (en in de Taken-widget op Home) voegt toe aan een notitie die Quick Tasks heet (bij het eerste gebruik voor je aangemaakt) en begrijpt zowel gewone woorden als [bekende korte notaties voor snel toevoegen](/nl/help/ninja-short-syntax), waarbij datums, herhalingen en prioriteiten chips op de taak worden. Dezelfde weergave biedt lijst- en rasterindelingen, een schakelaar voor afgeronde taken en zoeken in taken. Typ vanaf elke plek `melk, eieren >> boodsch` in Ninja om [taken aan een lijst toe te voegen zonder die te openen](/nl/help/ninja-add-to-list)."
+      ]
+    },
+    "task-due-dates": {
+      "q": "Hoe stel ik een vervaldatum of startdatum in op een taak?",
+      "a": [
+        "Beweeg over een taak en klik op het agendapictogram aan het eind van de regel (Datum instellen), dat op een touchscreen zwak zichtbaar blijft, of typ `/remind` in de taak. Het menu Datum & herinneringen biedt Vandaag, Morgen en Volgende week met één tik, plus Startdatum, Vervaldatum, Melding en Herhalen. Met een startdatum beslaat de taak die dagen in de [agenda](/nl/help/calendar). De datum verschijnt als chip op de regel: klik erop om de datum te wijzigen of kies Datum verwijderen.",
+        "Datums en [herhalingen](/nl/help/repeating-tasks) zijn gratis en blijven stil; een meldingstijd die [als herinnering overgaat](/nl/help/reminders) hoort bij Pro. Je kunt de datum ook bij de taak typen, zoals `Tandarts bellen vrijdag`, in het vak Snel toevoegen van Taken of [in Ninja](/nl/help/ninja-add-to-list). Zodra taken datums hebben, filtert Taken ze op Verlopen, Vandaag en Binnenkort, en Verlopen biedt Alles naar vandaag verplaatsen."
+      ]
+    },
+    "repeating-tasks": {
+      "q": "Hoe werken herhalende taken?",
+      "a": [
+        "Klik op het agendapictogram bij een taak (Datum instellen) en kies Herhalen: Elke dag, Elke werkdag (maandag tot en met vrijdag), Elke week, Elke maand, Elk jaar of Aangepast. Als je een herhalende taak afvinkt, blijft hij als afgeronde kopie in de lijst staan, en verschijnt er een nieuwe, niet afgevinkte kopie met de volgende datum en zijn subtaken niet afgevinkt. De afgeronde kopie bewaart je geschiedenis en herhaalt nooit meer.",
+        "Onder Aangepast houdt Volgens schema vaste datums aan, zoals elke maandag, en springt vooruit voorbij dagen die je miste; Na afronding telt vanaf de dag dat je de taak afvinkt, voor een klus als planten water geven om de 3 dagen. Herhalingen zijn gratis; een meldingstijd, die naar elke nieuwe kopie meegaat, hoort bij Pro. Om te stoppen kies je Niet herhalen, en oude kopieën ruim je op met [Afgevinkte items verwijderen](/nl/help/checklists)."
       ]
     },
     "journal": {
       "q": "Hoe werkt het dagboek, en wat kan ik bijhouden?",
       "a": [
-        "Dagboeken is een aparte weergave voor gedateerde notities: met één tik maak je de notitie van vandaag, en met de kalenderknop ernaast [vul je een recente dag aan die je gemist hebt](/nl/help/log-missed-day). Een dagboeknotitie is een gewone notitie plus optionele trackers: stemming op een schaal van 1-10 met 24 emotielabels, slaap, activiteit, [medicatie](/nl/help/add-medication), energie, focus, en meer. [\"Trackers instellen\" in een notitie schakelt de standaardtrackers in of uit](/nl/help/choose-trackers), en Pro voegt [tot 20 eigen trackers](/nl/help/custom-trackers) toe (schalen, getallen, ja/nee).",
-        "Statistieken (in Instellingen, of het statistiekicoon onderaan het scherm) heeft drie tabbladen. Overzicht vat vandaag en je week samen; Trackers zet elke tracker die je vastlegt in een grafiek, eigen trackers inbegrepen, over een periode die je zelf kiest, [laat zien wat samengaat met een betere of slechtere stemming](/nl/help/what-moves-mood) op dezelfde dag of de dag erna, en opent met een tik de eigen pagina van een tracker; Schrijven gaat over je woorden en notities. Een medicijn opent zijn kalender voor medicatietrouw. Exports worden op je apparaat gemaakt: \"JSON downloaden\" is gratis, en Pro voegt [een \"PDF voor je arts\"](/nl/help/doctor-pdf) toe om mee te nemen naar een afspraak, [een kant-en-klare AI-prompt](/nl/help/ai-prompt) voor de chatbot van je keuze, de vergelijkingen, en [een wekelijkse terugblik](/nl/help/week-in-review). Trackergegevens zitten in de versleutelde dagboeknotitie, [dus de server kan er niets van lezen](/nl/help/tracker-privacy)."
+        "Dagboeken is een aparte weergave voor gedateerde notities: met één tik maak je de notitie van vandaag, en met de kalenderknop ernaast [vul je een recente dag aan die je gemist hebt](/nl/help/log-missed-day). Een dagboeknotitie is een gewone notitie plus optionele trackers: stemming op een schaal van 1-10 met 24 emotielabels, slaap, activiteit, [medicatie](/nl/help/add-medication), energie, focus, en meer. [\"Trackers instellen\" in een notitie schakelt de standaardtrackers in of uit](/nl/help/choose-trackers), en Pro voegt [tot 20 eigen trackers](/nl/help/custom-trackers) toe (schalen, getallen, ja/nee). Op iPhone en Android kun je ook [dagelijkse gegevens synchroniseren vanuit Apple Health of Health Connect](/nl/help/health-sync).",
+        "Statistieken (in Instellingen, of het statistiekicoon onderaan het scherm) heeft drie tabbladen. Overzicht vat vandaag en je week samen; Trackers zet elke tracker die je vastlegt in een grafiek, eigen trackers inbegrepen, over een periode die je zelf kiest, [laat zien wat samengaat met een betere of slechtere stemming](/nl/help/what-moves-mood) op dezelfde dag of de dag erna, en opent met een tik de eigen pagina van een tracker; Schrijven gaat over je woorden en notities. Een medicijn opent zijn kalender voor medicatietrouw. Exports worden op je apparaat gemaakt: \"JSON downloaden\" is gratis, en Pro voegt [een \"PDF voor je arts\"](/nl/help/doctor-pdf) toe om mee te nemen naar een afspraak, [een kant-en-klare AI-prompt](/nl/help/ai-prompt) voor de chatbot van je keuze, de vergelijkingen, en [een wekelijkse terugblik](/nl/help/week-in-review). Trackergegevens zitten in de versleutelde dagboeknotitie, [dus bij eigen beheer bewaart de server niets waarmee het te openen is](/nl/help/tracker-privacy)."
       ]
     },
     "bookmarks": {
@@ -610,7 +725,7 @@
     "browser-extension": {
       "q": "Is er een browserextensie voor PrivacyNotes?",
       "a": [
-        "Ja, voor op Chromium en Firefox gebaseerde browsers op een computer, en ze is gratis. Ze slaat de pagina die je leest op als notitie, met de hoofdtekst en de afbeeldingen, of als bladwijzer, ze schrijft een nieuwe notitie van jezelf, en ze kan de logins, kaarten, SSH-sleutels en bladwijzers van de site waarop je zit tonen. Kopieer een waarde met één klik, of kies Invullen (of druk op Control+Shift+L op een Mac, Alt+Shift+L elders) en de extensie typt de login voor die site in de pagina. Ze vult nooit zelf formulieren in.",
+        "Ja, voor op Chromium en Firefox gebaseerde browsers op een computer, en ze is gratis. Ze slaat de pagina die je leest op als notitie of als bladwijzer, schrijft een nieuwe notitie van jezelf en toont de logins, kaarten, identiteiten, SSH-sleutels en bladwijzers van de site waarop je zit. Kies een login in het menu op het aanmeldveld, kopieer een waarde met één klik, of kies **Automatisch invullen** (Control+Shift+L op een Mac, Alt+Shift+L elders). \"Automatisch invullen bij laden van pagina\" in de instellingen vult in terwijl de pagina opent; het staat standaard uit.",
         "Open Instellingen > Downloads > Browserextensie, voeg de extensie toe vanuit de winkel van je browser, kies wat ze mag doen en kies dan Code maken. Kopieer de eenmalige code en plak hem in de extensie. Om haar te verwijderen, kies je Verwijderen naast de extensie onder Browserextensies op dezelfde pagina. Een extensie gebruikt geen apparaatplek. Een gratis account verbindt één browser; Pro verbindt er tot 10. [Hoe ze je notities veilig houdt](/nl/help/browser-extension-security)."
       ]
     },
@@ -626,7 +741,7 @@
       "q": "Kan de browserextensie mijn notities lezen?",
       "a": [
         "Nee. De extensie heeft nooit de sleutel die je notities opent. Ze vergrendelt elke clip voordat die je browser verlaat, en een van je apps maakt er bij de volgende synchronisatie een notitie van.",
-        "Als je logins aanzet, ziet de extensie je logins en de passkeys die erin zijn opgeslagen, je kaarten, de openbare helft van je SSH-sleutels, je bladwijzers en je ontgrendelde tag- en mapnamen (mapnamen met Pro), nooit de tekst van een notitie en nooit een SSH-privésleutel. Ze worden beschermd door een PIN of toegangscode die je voor de extensie instelt, los van die van de app. Na 10 foute pogingen binnen 30 dagen wordt de browser losgekoppeld, zodat een kopie van je browser niet open te raden is. Logins worden vergrendeld als de computer gedurende de tijd die je in de extensie kiest geen toetsenbord- of muisinvoer heeft gehad (15 minuten, tenzij je dat aanpast), uiterlijk na 7 dagen, en altijd als de browser sluit. De details staan in ons [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Als je logins aanzet, ziet de extensie je logins en passkeys, je kaarten, je identiteiten met hun Burgerservicenummer, paspoortnummer en rijbewijsnummer, de openbare helft van je SSH-sleutels, je bladwijzers en je ontgrendelde tag- en mapnamen (mapnamen met Pro), nooit de tekst van een notitie of een privésleutel van SSH. Ze worden beschermd door een PIN of toegangscode die je voor de extensie instelt, los van die van de app. Na 10 foute pogingen binnen 30 dagen wordt de browser losgekoppeld, zodat een kopie van je browser niet open te raden is. Logins worden vergrendeld als de computer gedurende de tijd die je kiest (15 minuten, tenzij je dat aanpast) geen toetsenbord- of muisinvoer heeft gehad, uiterlijk na 7 dagen, en altijd als de browser sluit. De details staan in ons [threat model](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "contacts": {
@@ -676,7 +791,7 @@
     "protect-section": {
       "q": "Kan ik alleen de Kluis, of een andere sectie, met mijn PIN vergrendelen?",
       "a": [
-        "Ja, en het is gratis. Klik met de rechtermuisknop op de Kluis in de zijbalk, of houd hem ingedrukt op een telefoon, en kies **Kluis beveiligen**. Notities, Taken, Tekeningen, Bestanden, Dagboeken, Agenda, Contacten, Bladwijzers en Prullenbak werken op dezelfde manier. Heb je nog geen PIN, dan vraagt de app je eerst er een in te stellen. Je opent de sectie met je PIN of met [biometrisch ontgrendelen](/nl/help/biometric-unlock).",
+        "Ja, en het is gratis. Klik met de rechtermuisknop op de Kluis in de zijbalk, of houd hem ingedrukt op een telefoon, en kies **Kluis beveiligen**. Notities, Taken, [Canvas](/nl/help/canvas), Bestanden, Dagboeken, Agenda, Contacten, Bladwijzers en Prullenbak werken op dezelfde manier. Heb je nog geen PIN, dan vraagt de app je eerst er een in te stellen. Je opent de sectie met je PIN of met [biometrisch ontgrendelen](/nl/help/biometric-unlock).",
         "Zolang een sectie vergrendeld is, verschijnen de items ervan ook nergens anders: niet in Alles, Home, zoeken of de Prullenbak. Eén keer ontgrendelen opent alle beveiligde secties en [alle beveiligde notities](/nl/help/locked-vs-protected) voor de tijd die je hebt ingesteld bij Instellingen > Beveiliging > Slot > \"Opnieuw om de PIN vragen na\". Wil je een sectie eerder vergrendelen, klik dan op het open slotje naast de naam, of kies **Nu vergrendelen** in het menu ervan.",
         "De [browserextensie](/nl/help/browser-extension-security) heeft een eigen ontgrendeling, dus die vult je logins gewoon in. Items die je uit een vergrendelde sectie verwijdert, volgen nog steeds het [automatisch verwijderen uit de prullenbak](/nl/help/trash-auto-delete), en **Legen** in de Prullenbak vraagt eerst om je PIN."
       ]
@@ -684,8 +799,15 @@
     "lock-reload": {
       "q": "Waarom wordt de pagina herladen als PrivacyNotes vergrendelt?",
       "a": [
-        "Omdat een vergrendelde app via het herladen je notities loslaat. Met app-vergrendeling aan slaat het vergrendelen je laatste bewerking op en start daarna de app opnieuw op achter het vergrendelscherm, zodat de vergrendelde app je herstelzin, de sleutels en de notities die je open had niet meer vasthoudt. Het gebeurt als je **App vergrendelen** kiest, en als de app vanzelf vergrendelt na de tijd die je instelt bij Instellingen > Beveiliging > Slot > \"Opnieuw vergrendelen na\".",
-        "Ontgrendel zoals gewoonlijk met je PIN, toegangscode of [biometrisch ontgrendelen](/nl/help/biometric-unlock), en de notitie die je open had komt terug. Er gaat niets verloren van wat je schreef. [Herinneringen](/nl/help/reminders) gaan ook af terwijl de app vergrendeld is, als \"Herinnering\" met de tijd."
+        "Omdat een vergrendelde app je notities loslaat door opnieuw te laden. Met [de app-vergrendeling](/nl/help/app-lock) aan slaat het vergrendelen je laatste bewerking op en start daarna de app opnieuw op achter het vergrendelscherm, zodat de vergrendelde app je herstelzin, de sleutels en de notities die je open had niet meer vasthoudt. Het gebeurt als je **App vergrendelen** kiest, en als de app vanzelf vergrendelt na de tijd die je instelt bij Instellingen > Beveiliging > Slot > \"Opnieuw vergrendelen na\".",
+        "Ontgrendel zoals altijd met je PIN, toegangscode of [biometrisch ontgrendelen](/nl/help/biometric-unlock), en de notitie die je open had komt terug. Er gaat niets verloren van wat je schreef. [Herinneringen](/nl/help/reminders) gaan ook af terwijl de app vergrendeld is, als \"Herinnering\" met de tijd."
+      ]
+    },
+    "duress-pin": {
+      "q": "Kan ik een Nood-PIN instellen die de app wist als ik gedwongen word hem te ontgrendelen?",
+      "a": [
+        "Ja. Een Nood-PIN is een tweede PIN die je geeft in plaats van je echte. Als je hem typt op het vergrendelscherm of op een beveiligde notitie, meld je je stilletjes af en worden de PrivacyNotes-gegevens van dit apparaat verwijderd. Je gesynchroniseerde notities blijven op de server staan, en ze komen terug als je je later weer aanmeldt met je herstelzin of je login. Het is gratis, en met een toegangscode heet het een Noodtoegangscode.",
+        "Stel eerst een PIN of toegangscode in, open dan Instellingen > Beveiliging > PIN en kies \"Nood-PIN instellen\". Hij hoort bij het apparaat waar je hem instelt, en vereist dat de synchronisatie aanstaat, zodat je notities terug kunnen komen, en \"Dit apparaat vertrouwen\" bij het aanmelden. Zet \"App vergrendelen\" aan in Instellingen > Beveiliging > Slot, zodat [het vergrendelscherm](/nl/help/app-lock) bij elke opening vraagt, en zet biometrisch ontgrendelen uit, want een vingerafdruk of gezicht opent de app zonder de Nood-PIN."
       ]
     },
     "passkey-unlock": {
@@ -732,7 +854,7 @@
       "q": "Ik ben een apparaat kwijt. Hoe bescherm ik mijn notities?",
       "a": [
         "Open vanaf een aangemeld apparaat Instellingen > Account > \"Geregistreerde apparaten\" en [verwijder het verloren apparaat](/nl/help/remove-device). Zodra dat apparaat de volgende keer online komt, wordt het afgemeld en worden de lokale gegevens gewist, binnen ongeveer een minuut na het volgende gebruik. Het blijft 72 uur zichtbaar onder \"Onlangs verwijderd\" zodat je kunt bevestigen dat het echt weg is.",
-        "Zet de app-vergrendeling (PIN of biometrie) aan op alles wat draagbaar is, en laat het schermslot van je besturingssysteem aan staan. Een apparaat wist zichzelf zodra het opnieuw verbindt, dus tot dat moment staan die lokale drempels tussen een verloren telefoon en je notities. De echte sleutel is de herstelzin: wie die heeft, kan zich opnieuw aanmelden. Vermoed je dat de herstelzin zelf gelekt is, volg dan liever het [draaiboek bij een gelekte herstelzin](/nl/help/phrase-compromised)."
+        "Zet [de app-vergrendeling](/nl/help/app-lock) (PIN of biometrie) aan op alles wat draagbaar is, en laat het schermslot van je besturingssysteem aan staan. Een apparaat wist zichzelf zodra het opnieuw verbindt, dus tot dat moment staan die lokale drempels tussen een verloren telefoon en je notities. De echte sleutel is de herstelzin: wie die heeft, kan zich opnieuw aanmelden. Vermoed je dat de herstelzin zelf gelekt is, volg dan liever het [draaiboek bij een gelekte herstelzin](/nl/help/phrase-compromised)."
       ]
     },
     "own-storage-lost-device": {
@@ -761,7 +883,7 @@
       "a": [
         "Zet automatische back-ups aan onder Instellingen > Back-up > Automatisch. Kies een map en hoe vaak, en PrivacyNotes schrijft er zelf steeds een nieuw bestand \"Alles, versleuteld (.pnbackupz)\" in: notities, dagboeken, kluisitems, taken, afbeeldingen, audio en bestanden. Het is gratis, en [zo werkt het](/nl/help/automatic-backups).",
         "Kies een map die je cloudschijf of NAS synchroniseert, en de kopie verlaat ook je apparaat. Het bestand is versleuteld met de sleutel van je herstelzin, dus [het is veilig in een cloudmap](/nl/help/backup-cloud-folder). Maak je één kopie met de hand, gebruik dan Instellingen > Back-up > Handmatig > \"Alles, versleuteld (.pnbackupz)\".",
-        "Bewaar ook één \"Alles, niet versleuteld (.zip)\" als je ooit [overstapt naar een nieuwe herstelzin](/nl/help/phrase-compromised): hij herstelt in elke kluis, dus bewaar hem op een plek die je vertrouwt. [Synchronisatie is geen back-up](/nl/help/sync-not-backup), want ze kopieert een verwijdering naar elk apparaat."
+        "Een back-up die je maakte voordat je [je herstelzin wijzigt](/nl/help/phrase-compromised) herstelt ook na de wijziging nog, zonder extra stap. [Synchronisatie is geen back-up](/nl/help/sync-not-backup), want ze kopieert een verwijdering naar elk apparaat."
       ]
     },
     "automatic-backups": {
@@ -809,7 +931,7 @@
     "backup-without-phrase": {
       "q": "Kan iemand mijn back-upbestand openen zonder mijn herstelzin?",
       "a": [
-        "Nee, een versleuteld bestand niet. Een bestand \"Alles, versleuteld (.pnbackupz)\" of \"Alleen tekst, versleuteld (.pnbackup)\" is versleuteld met de sleutel van je herstelzin, dus [het opent alleen in jouw account](/nl/help/backup-lost-phrase). Wie het bestand vindt, ziet de naam, de grootte en de datum, en niets van de inhoud.",
+        "Nee, een versleuteld bestand niet. Een bestand \"Alles, versleuteld (.pnbackupz)\" of \"Alleen tekst, versleuteld (.pnbackup)\" is versleuteld met de sleutel van je herstelzin, dus [het opent alleen met je herstelzin](/nl/help/backup-lost-phrase). Wie het bestand vindt, ziet de naam, de grootte en de datum, en niets van de inhoud.",
         "Een \"Alles, niet versleuteld (.zip)\" uit Instellingen > Back-up > Handmatig is de uitzondering: hij opent op elke computer, zonder herstelzin. Automatische back-ups maken dat type nooit ([waarom niet](/nl/help/backup-unencrypted))."
       ]
     },
@@ -859,7 +981,7 @@
       "q": "Hoe herstel ik een automatische back-up op een nieuw apparaat?",
       "a": [
         "Meld je op het nieuwe apparaat aan met dezelfde herstelzin, of dezelfde Google-, Apple- of GitHub-login, en wacht tot de voettekst \"Gesynchroniseerd\" zegt. De meeste van je notities zijn dan al terug, via synchronisatie.",
-        "Open daarna Instellingen > Back-up > Herstellen, kies \"Versleutelde back-up (.pnbackup, .pnbackupz)\" en kies het nieuwste bestand uit [je back-upmap](/nl/help/automatic-backups). Het herstel voegt toe wat het account mist en laat staan wat er al is ([hoe een herstel werkt](/nl/help/restore-backup)). Een versleutelde back-up opent alleen in het account dat hem heeft gemaakt."
+        "Open daarna Instellingen > Back-up > Herstellen, kies \"Versleutelde back-up (.pnbackup, .pnbackupz)\" en kies het nieuwste bestand uit [je back-upmap](/nl/help/automatic-backups). Het herstel voegt toe wat het account mist en laat staan wat er al is ([hoe een herstel werkt](/nl/help/restore-backup)). Een back-up van een ander account vraagt eerst om de herstelzin van dat account."
       ]
     },
     "restore-own-storage": {
@@ -874,14 +996,14 @@
       "q": "Ik ben mijn herstelzin kwijt. Kunnen mijn back-ups me nog helpen?",
       "a": [
         "Nee, niet als niemand je opnieuw kan aanmelden. Een versleutelde back-up opent alleen met de sleutel van je herstelzin, dus met eigen beheer en zonder herstelzin kan niemand hem openen, wij ook niet. Heb je ons je sleutel laten bewaren toen je je aanmeldde met Google, Apple of GitHub, meld je dan aan met die login, en je back-ups openen weer zoals eerst ([herstelzin kwijt](/nl/help/lost-phrase)).",
-        "Een met de hand gemaakte \"Alles, niet versleuteld (.zip)\" is het enige bestand dat in een nieuw account herstelt, omdat hij geen herstelzin nodig heeft. De beste oplossing kost tien seconden: bewaar je herstelzin vandaag op papier of in een aparte wachtwoordmanager."
+        "Een met de hand gemaakte \"Alles, niet versleuteld (.zip)\" is het enige bestand dat zonder je herstelzin herstelt. De beste oplossing kost tien seconden: bewaar je herstelzin vandaag op papier of in een aparte wachtwoordmanager."
       ]
     },
     "restore-backup": {
       "q": "Hoe herstel ik een back-up?",
       "a": [
         "Open Instellingen > Back-up > Herstellen en kies het formaat dat je hebt. \"Volledige back-up (.zip)\" accepteert [de hele export](/nl/help/export): notities, dagboeken, kluisitems, taken, afbeeldingen, audio en bestanden. \"Versleutelde back-up (.pnbackup, .pnbackupz)\" accepteert beide versleutelde exports. Je bestand wordt op je apparaat gelezen en ontsleuteld, en herstellen is gratis in elk plan.",
-        "Een herstel koppelt notities op id. Een notitie die je al hebt wordt alleen bijgewerkt als de versie in de back-up nieuwer is, een notitie in je prullenbak komt er weer uit, een notitie die je mist wordt één keer toegevoegd, en hetzelfde bestand opnieuw herstellen verandert niets, tenzij je tussendoor een herstelde notitie hebt bewerkt: dan komt de oudere versie terug naast je bewerking. Een bestand zonder id's van ons, uit een andere app of uit een back-up van een oudere versie van deze app, voegt zijn notities elke keer als nieuwe toe. Beide versleutelde formaten gaan alleen open in het account dat ze maakte, omdat ze versleuteld zijn met de sleutel van de herstelzin van dat account; een .zip kun je in elke kluis herstellen ([welke back-up je maakt](/nl/help/backup-strategy))."
+        "Een herstel koppelt notities op id. Een notitie die je al hebt wordt alleen bijgewerkt als de versie in de back-up nieuwer is, een notitie in je prullenbak komt er weer uit, een notitie die je mist wordt één keer toegevoegd, en hetzelfde bestand opnieuw herstellen verandert niets, tenzij je tussendoor een herstelde notitie hebt bewerkt: dan komt de oudere versie terug naast je bewerking. Een bestand zonder id's van ons, uit een andere app of uit een back-up van een oudere versie van deze app, voegt zijn notities elke keer als nieuwe toe. Een versleutelde back-up van een ander account vraagt eerst om de herstelzin van dat account, terwijl een .zip zonder herstelzin in elke kluis herstelt ([welke back-up je maakt](/nl/help/backup-strategy))."
       ]
     },
     "image-quality": {
@@ -908,14 +1030,14 @@
     "upload-failed": {
       "q": "Waarom is het uploaden van mijn bestand mislukt?",
       "a": [
-        "De foutmelding noemt welk plafond je raakte. Per bestand: 5 MB op het gratis plan, 50 MB op Pro, [100 MB met een opslaguitbreiding](/nl/help/storage-addons). In totaal: alles wat je synchroniseert moet in de opslag van je account passen (50 MB gratis, 1 GB op Pro, meer met uitbreidingen), dus een vol quotum laat een upload mislukken, zelfs als het bestand klein is. Elk bestandstype is toegestaan.",
+        "De foutmelding noemt welk plafond je raakte. Per bestand: 5 MB op het gratis plan, en op Pro tot 5 GB in de desktop- en mobiele apps of 2 GB in een browser (100 MB bij eigen opslag via WebDAV). In totaal: alles wat je synchroniseert moet in de opslag van je account passen (50 MB gratis, 1 GB op Pro, [meer met uitbreidingen](/nl/help/storage-addons)), dus een vol quotum laat een upload mislukken, zelfs als het bestand klein is. Elk bestandstype is toegestaan.",
         "Bekijk de opslagbalk in de weergave Bestanden of onder Instellingen > Opslag, en kies dan de goedkoopste oplossing: [maak ruimte vrij](/nl/help/storage-usage), upgrade, of verklein het bestand (telefoonfoto's zijn vaak originelen van meerdere MB; [een gecomprimeerde JPEG](/nl/help/image-quality) is een fractie van de grootte). Een upload die mislukt doordat er geen verbinding is, blijft bewaard en gaat niet verloren: het bestand blijft op dit apparaat en gaat vanzelf omhoog zodra je weer online bent, en tot die tijd telt Instellingen > ID & Sync het als wachtend."
       ]
     },
     "trash-auto-delete": {
       "q": "Waarom zijn er notities uit mijn prullenbak verdwenen?",
       "a": [
-        "[De prullenbak is geen archief](/nl/help/archive): standaard wordt alles erin na 30 dagen definitief verwijderd. De schakelaar zit in de weergave Prullenbak zelf, met het label \"Na 30 dagen automatisch verwijderen\" - zet hem daar uit als je de prullenbak voor altijd wilt bewaren, en de instelling synchroniseert naar al je apparaten. Het opschonen draait op je apparaat wanneer de app opent, omdat de server niet kan zien welke versleutelde notities in de prullenbak zitten.",
+        "[De prullenbak is geen archief](/nl/help/archive): standaard wordt alles erin na 30 dagen definitief verwijderd. De schakelaar staat in de weergave Prullenbak zelf, met het label \"Na 30 dagen automatisch verwijderen\" - zet hem daar uit als je de prullenbak voor altijd wilt bewaren, en de instelling synchroniseert naar al je apparaten. Het opschonen draait op je apparaat wanneer de app opent, omdat de server niet kan zien welke versleutelde notities in de prullenbak zitten.",
         "Definitief verwijderd betekent weg: geen apparaat en niemand aan onze kant kan het terughalen, [alleen een back-up die je eerder hebt gemaakt](/nl/help/backup-strategy). Gebruik je de prullenbak als een ooit-misschien-stapel, zet dan automatisch verwijderen uit of herstel notities vóór dag 30. Tot die tijd tellen notities in de prullenbak nog mee voor [je opslag](/nl/help/storage-usage) - \"Legen\" in dezelfde weergave maakt die ruimte meteen vrij."
       ]
     },
@@ -937,7 +1059,7 @@
     "leaving": {
       "q": "Hoe verlaat ik PrivacyNotes volledig?",
       "a": [
-        "[Eerst exporteren](/nl/help/export), dan verwijderen - beide doe je zelf. Twee pagina's dekken elke uitweg. Instellingen > Back-up > Handmatig heeft \"Alles, niet versleuteld (.zip)\" voor een volledige kopie. Instellingen > Overzetten > Exporteren heeft \"Alleen notities (.zip)\" in Markdown en het HTML-archief voor je volgende notitie-app, en \"Kluisitems (.json)\" in een Bitwarden-compatibel formaat voor je volgende wachtwoordmanager. Exports worden op je apparaat gemaakt.",
+        "[Eerst exporteren](/nl/help/export), dan verwijderen - beide doe je zelf. Twee pagina's dekken elke uitweg. Instellingen > Back-up > Handmatig heeft \"Alles, niet versleuteld (.zip)\" voor een volledige kopie. Instellingen > Overzetten > Exporteren heeft \"Alleen notities (.zip)\" in Markdown en het HTML-archief voor je volgende notitie-app, en \"Kluisitems (.json)\" in het formaat van Bitwarden of Credential Exchange voor je volgende wachtwoordmanager. Exports worden op je apparaat gemaakt.",
         "Dan Instellingen > Account > \"Account & gegevens verwijderen...\": typ DELETE, en je gesynchroniseerde notities, bestanden, apparaten, instellingen en het account zelf worden definitief verwijderd. De gegevens van een opslagabonnement en een minimale beveiligingsidentificator blijven bewaard, back-ups van vóór het verwijderen verlopen na zeven dagen, versleutelde kopieën van bestanden na hoogstens 30 dagen ([details](/nl/help/delete-account)). [Een lopende opslaguitbreiding moet eerst worden opgezegd](/nl/help/manage-storage-addon) onder Instellingen > Opslag. Geen duistere trucs en geen e-mails om je terug te winnen - je gegevens zijn van jou, ook op weg naar buiten."
       ]
     },
@@ -979,9 +1101,9 @@
       ]
     },
     "play-vs-apk": {
-      "q": "Obtainium, directe APK of Google Play: welke Android-download?",
+      "q": "Google Play, Zapstore, Obtainium of APK: welke Android-download?",
       "a": [
-        "Neem Google Play als je de gewone route wilt: het installeert en werkt de app bij zoals elke andere, en aankopen in de app worden door Google gefactureerd. Neem [Obtainium](/nl/help/obtainium) als je wilt dat de app zichzelf actueel houdt zonder Google-account, en [de directe APK](/nl/help/android-updates) als je daar liever geen tweede app voor draait. Obtainium en de APK geven je hetzelfde bestand, met dezelfde sleutel ondertekend, dus tussen die twee kun je op elk moment wisselen: Obtainium neemt een APK over die je al gesideload hebt, en de APK van de website installeert over een van Obtainium heen. De Play-build is met een andere sleutel ondertekend, dus wisselen tussen Play en een van de andere twee betekent dat je de app eerst verwijdert.",
+        "We raden [Zapstore](https://zapstore.dev/apps/app.privacynotes) aan: het houdt de app actueel zonder Google-account en controleert onze handtekening voor elke installatie. Neem Google Play als je de gewone route wilt, waar aankopen in de app door Google worden gefactureerd. [Obtainium](/nl/help/obtainium) houdt de app ook actueel zonder Google, en [de directe APK](/nl/help/android-updates) past bij je als je daar liever geen tweede app voor draait. Zapstore, Obtainium en de APK geven je hetzelfde bestand met dezelfde sleutel ondertekend, dus tussen die drie kun je op elk moment wisselen. De Play-build is met een andere sleutel ondertekend, dus wisselen tussen Play en een van de andere drie betekent dat je de app eerst verwijdert.",
         "Je kunt later zonder gedoe van gedachten veranderen. Vóór elke overstap waarvoor je eerst moet verwijderen, controleer je dat de app \"Gesynchroniseerd\" toont en houd je je herstelzin of [een aanmeld-QR van een ander apparaat](/nl/help/add-second-device) bij de hand, want verwijderen wist de lokale kopie."
       ]
     },
@@ -1023,8 +1145,8 @@
     "spaces": {
       "q": "Hoe werken ruimtes?",
       "a": [
-        "Ruimtes [splitsen je bibliotheek in aparte weergaven](/nl/help/organize). Persoonlijk en Werk zijn altijd beschikbaar, en je kunt tot vier eigen ruimtes toevoegen (maximaal zes in totaal) en elk een eigen naam en pictogram geven bij **Instellingen > Lijsten > Ruimtes** of via **+ Nieuwe ruimte** in het ruimtemenu van de zijbalk. Kies je **Alle ruimtes**, dan zie je elk item; kies je één ruimte, dan filteren de lijsten, de agenda, de tags en de graaf op die ruimte. Elk apparaat onthoudt zijn eigen actieve ruimte en het optionele kleurenthema per ruimte, en een link naar een item in een andere ruimte opent die ruimte. Ruimtes zijn alleen een weergavefilter: elk item synchroniseert nog steeds naar elk apparaat en komt in elke back-up.",
-        "Een map op het hoogste niveau hoort bij één ruimte, met alles erin, en via het menu van elke map of elk item verplaats je hem naar een andere actieve ruimte. Een item zonder map hoort bij Persoonlijk (de eerste standaardruimte), en alles wat je maakt in Alle ruimtes komt ook in Persoonlijk terecht. Je kunt elke extra ruimte in Instellingen verbergen zonder de mappen of items te verwijderen (ze verschijnen onder Persoonlijk tot je die ruimte weer aanzet), of **Ruimtes** uitzetten bij Instellingen > Lijsten > Ruimtes om alles weer samen te tonen. Ruimtes vragen Pro."
+        "Ruimtes [splitsen je bibliotheek in aparte weergaven](/nl/help/organize). Persoonlijk en Werk zijn altijd beschikbaar, en je kunt tot vier eigen ruimtes toevoegen (maximaal zes in totaal) en elk een eigen naam en pictogram geven bij **Instellingen > Lijsten > Ruimtes** of via **+ Nieuwe ruimte** in het ruimtemenu van de zijbalk. Kies je **Alle ruimtes**, dan zie je elk item; kies je één ruimte, dan filteren de lijsten, de agenda, de tags en de [graaf](/nl/help/graph-view) op die ruimte. Elk apparaat onthoudt zijn eigen actieve ruimte en het optionele kleurenthema per ruimte, en een link naar een item in een andere ruimte opent die ruimte. Ruimtes zijn alleen een weergavefilter: elk item synchroniseert nog steeds naar elk apparaat en komt in elke back-up.",
+        "Een map op het hoogste niveau hoort bij één ruimte, met alles erin, en via het menu van elke map of elk item verplaats je hem naar een andere actieve ruimte. Een item zonder map hoort bij Persoonlijk (de eerste standaardruimte), en alles wat je maakt in Alle ruimtes komt ook in Persoonlijk terecht. Je kunt elke extra ruimte in Instellingen verbergen zonder de mappen of items te verwijderen (ze verschijnen onder Persoonlijk tot je die ruimte weer aanzet), of **Ruimtes** uitzetten bij Instellingen > Lijsten > Ruimtes om alles weer samen te tonen. Ruimtes vereisen Pro."
       ]
     },
     "hide-sections": {
@@ -1034,18 +1156,60 @@
         "Instellingen > Lijsten > Zijbalk en Alles bevat dezelfde keuze als tabel, plus een tweede. De kolom **Zijbalk** bepaalt welke secties de zijbalk toont, en de kolom **Alles** bepaalt welke soorten items de lijst Alles bevat, zodat dagboeknotities uit Alles kunnen verdwijnen terwijl Dagboeken in de zijbalk blijft. Beide keuzes volgen je account naar je andere apparaten, en beide zijn gratis. Wil je Dagboeken houden maar de kaart \"Hoe gaat het vandaag?\" kwijt, verberg die dan via [de check-in-opties](/nl/help/daily-check-in)."
       ]
     },
+    "home-widgets": {
+      "q": "Hoe stel ik mijn Home-pagina en de widgets ervan in?",
+      "a": [
+        "Klik op **Home** in de zijbalk en dan op **Widget toevoegen** om kaarten uit een galerij te kiezen, zoals Open taken, Binnenkort, Onlangs bewerkt, Snel vastleggen, Een notitie of Op deze dag. **Indelingen** vervangt de hele pagina door een kant-en-klare set (Dagelijks, Dagboek, Planner, Schrijver of Welzijn), en de laatste rij zet hem terug. Elke wijziging wordt meteen opgeslagen, Home bevat maximaal 40 widgets, en je indeling volgt je account naar je andere apparaten.",
+        "Sleep een kaart aan het handvat op de bovenrand om hem te verplaatsen, en sleep met een muis de benedenhoek om het formaat te wijzigen. Een klik op het handvat opent het menu, met formaten, verplaatsen en **Verwijderen**, dat Ongedaan maken biedt. Om een notitie, tag of map op Home te zetten vanaf waar hij staat, kies je **Tonen op Home** in zijn menu. Home en de meeste widgets zijn gratis, en de galerij markeert de widgets waarvoor Pro nodig is."
+      ]
+    },
+    "search-notes": {
+      "q": "Hoe doorzoek ik al mijn notities op een woord of zin?",
+      "a": [
+        "Typ in het zoekveld boven aan de lijst, of druk op / om er te komen. Elk woord dat je typt moet voorkomen in de titel, tekst, tags of plaats van een item, in willekeurige volgorde, en hoofdletters en accenten maken niet uit. Een woord vindt ook langere woorden die ermee beginnen, dus \"tuin\" vindt \"tuinieren\". Zet woorden tussen aanhalingstekens, zoals \"huurverhoging\", om precies die zin te vinden. In Alles doorzoekt het elk soort item, en in een sectie, map of tag alleen die lijst.",
+        "De beste treffers komen eerst, en de notitie die je opent toont je woorden in de zoekbalk ervan. Een datum typen, zoals 2026-10-14, toont ook de items van die dag. Zolang een [notitie met PIN](/nl/help/locked-vs-protected) vergrendeld is, vindt zoeken hem alleen op titel en tags. [Zoeken gebeurt op je apparaat](/nl/help/search-local), ook offline, en het is gratis. Om binnen één geopende notitie te zoeken gebruik je [zoeken in notitie](/nl/help/find-in-note)."
+      ]
+    },
+    "sort-and-group": {
+      "q": "Hoe sorteer of groepeer ik mijn notitielijst?",
+      "a": [
+        "Klik op **Sorteer- en weergaveopties**, de knop naast het zoekveld boven aan de lijst. Kies onder **Sorteren op** Aanmaakdatum, Wijzigingsdatum, Titel of Grootte, en de knop ASC of DESC ernaast draait de volgorde om. **Groeperen op** verdeelt de lijst onder kopjes op Datum, Beginletter of Map, en sommige lijsten voegen Type of Website toe. Vastgezette items blijven altijd bovenaan, welke sortering ook.",
+        "Klik op de kop van een groep om hem in te klappen, of klik met de rechtermuisknop op een kop voor **Alle groepen inklappen**. **Een rij toont** in hetzelfde paneel bepaalt wat elke rij draagt, zoals het voorbeeld, de datum of de omslag. In een map of tag geeft **Bewaren voor deze map** of **Bewaren voor deze tag** die ene lijst een eigen sortering, weergave en indeling. Je sortering en groepen volgen je account naar je andere apparaten, en het is allemaal gratis."
+      ]
+    },
+    "tabs": {
+      "q": "Kan ik meerdere notities in tabbladen openen?",
+      "a": [
+        "Ja. Klik met de rechtermuisknop op een item in een lijst en kies **Openen in tabblad**, of klik er met Option op op een Mac, met Alt op Windows, of met de middelste muisknop. Items naar de tabbalk boven de geopende notitie slepen werkt ook. Standaard volgt het tabblad waar je op zit wat je daarna opent, zoals een browsertabblad, en **Tabblad vastzetten** in het rechtsklikmenu van een tabblad houdt zijn item vast. Hetzelfde menu heeft **Tabblad sluiten**, **Andere tabbladen sluiten** en **Alle tabbladen sluiten**, en vastgezette tabbladen volgen je account naar je andere apparaten.",
+        "Om alleen met opzet tabbladen te maken, zet je Instellingen > Lijsten > Algemeen > \"Een item openen vervangt het huidige tabblad\" uit. Dat sluit de tabbladen die niet zijn vastgezet, en vanaf dan maakt alleen **Openen in tabblad** een nieuw tabblad. Op een telefoon toont de tabteller in de onderbalk je tabbladen als kaarten, met **Notitie zoeken** en **Nieuw tabblad** om er meer toe te voegen. Tabbladen zijn gratis."
+      ]
+    },
     "note-links": {
       "q": "Hoe koppel ik de ene notitie aan de andere?",
       "a": [
         "Typ [[ ergens in een notitie en begin een titel te typen. Kies een notitie uit de lijst en het wordt een aanklikbare notitielink. Past er niets, kies dan \"Aanmaken\": de nieuwe notitie wordt in één stap gemaakt en gekoppeld. De knop \"Naar een andere notitie linken\" in de werkbalk doet hetzelfde. Wil je een notitie bij een van haar onderdelen openen, typ dan # na de titel en kies de kop. Het linkpictogram bij een kop in het overzicht kopieert zo'n link voor je.",
-        "Notitielinks zitten in de notitie zelf, dus ze exporteren mee en overleven een import: [een Obsidian-vault houdt zijn links](/nl/help/import/obsidian) en [Evernote-notitielinks worden onderweg omgezet](/nl/help/import/evernote). Wil je vinden wat naar een notitie verwijst, zoek dan op de titel: elke notitie die ernaartoe linkt bevat die woorden."
+        "Notitielinks zitten in de notitie zelf, dus ze exporteren mee en reizen mee met een import: [een Obsidian-vault houdt zijn links](/nl/help/import/obsidian) en [Evernote-notitielinks worden onderweg omgezet](/nl/help/import/evernote). Om te zien wat naar een notitie verwijst, open je **Verbanden** in de hoek ervan, of druk je op Cmd+Shift+X op een Mac of Ctrl+Shift+X op Windows en Linux: **Gelinkt vanuit** [toont elke notitie die ernaar linkt](/nl/help/connections)."
+      ]
+    },
+    "connections": {
+      "q": "Hoe zie ik welke notities naar deze notitie linken (backlinks)?",
+      "a": [
+        "Klik op **Verbanden** in de hoek van een geopende notitie, of druk op Cmd+Shift+X op een Mac of Ctrl+Shift+X op Windows en Linux; het verschijnt zodra de notitie een link of suggestie heeft. **Gelinkt vanuit** toont elke notitie die naar deze linkt, en **Linkt naar** toont de notities waarnaar hij linkt, ook die nog niet zijn aangemaakt. Een kleine graaf bovenaan toont dezelfde buren een of twee stappen ver, en **Volledige graaf** opent [de hele kaart](/nl/help/graph-view). Verbanden is gratis.",
+        "**Voorgestelde verbanden** voegt notities over hetzelfde onderwerp toe die nog niet door een link zijn verbonden, en zegt waarom. Klik in de notitie waar de link hoort en kies **Linken bij de cursor** bij een suggestie, of **Linken als voetnoot**; **Niet gerelateerd** stopt het voorstellen van dat paar. Om alleen links te tonen zet je **Voorgestelde verbanden** uit in Instellingen > Editor > Gedrag. De plug-in [Slimme verbanden](/nl/help/no-ai), onderdeel van Pro, vindt ook notities met dezelfde betekenis."
+      ]
+    },
+    "graph-view": {
+      "q": "Is er een graafweergave van hoe mijn notities samenhangen?",
+      "a": [
+        "Ja, en het is gratis. Klik op **Graaf** in de voettekst, of druk op Cmd+Option+G op een Mac of Alt+Shift+G op Windows en Linux. Je items verschijnen als stippen en je [notitielinks](/nl/help/note-links) als lijnen ertussen: scroll om te zoomen, dubbelklik op een stip om hem te openen, en houd Option of Alt ingedrukt terwijl je van de ene stip naar de andere sleept om ze te linken. **Mappen inklappen** maakt van elke map één stip, en **Voorgesteld** voegt waarschijnlijke links toe die je nog niet hebt gemaakt.",
+        "**Bediening** kleurt de stippen op Uiterlijk, Type of Hubs en kiest wat erbij hoort, **Weergaven** slaat een filter en focus op om met één tik naar terug te keren, en **Opnieuw afspelen** speelt af hoe je graaf in de loop van de tijd groeit. Het tabblad **Verkennen** toont voorgestelde bruggen, ontbrekende notitielinks, niet-verbonden items en je belangrijkste hubs. Graaf en Verkennen zijn gratis, en het tabblad **Plaatsen** ernaast, een kaart van je items met een locatie, vereist Pro. Elke geopende notitie toont ook zijn eigen kleine graaf in [Verbanden](/nl/help/connections)."
       ]
     },
     "appearance": {
       "q": "Kan ik veranderen hoe de app eruitziet?",
       "a": [
-        "Ja. Instellingen > Weergave bepaalt hoe het eruitziet: **Modus** schakelt tussen Licht, Donker en Auto, dat je systeem volgt, en je kiest één kleurthema voor de lichte modus en één voor de donkere. Instellingen > Editor bepaalt hoe je schrijft: **Tekstgrootte** heeft vijf stappen en schaalt alleen je schrijfvlak, zodat de interface eromheen blijft staan, **Lettertype van notities** kiest Sans, Serif of Mono, [of een lettertype dat op je computer staat](/nl/help/note-font), **Geneste nummering** bepaalt of een genummerde lijst in een genummerde lijst telt als 1, 1, 1 of 1.1.1, en **Editor** bepaalt of notities Opgemaakt of als kale Markdown openen. Instellingen > Lijsten toont items als Lijst of Raster. In de desktop-apps schaalt **Appgrootte** bij Instellingen > Weergave [het hele venster](/nl/help/window-zoom). De knop **Weergave** in de voettekst bevat de instellingen die je het vaakst wijzigt, met drie favoriete thema's per modus.",
-        "Voor kleurthema's heb je Pro nodig: het standaardthema is gratis en Pro ontgrendelt de rest, licht en donker, plus [eigen thema's](/nl/help/custom-themes). [De zen-modus, die alles behalve je tekst verbergt](/nl/help/zen-mode) (Cmd+Shift+F), is ook Pro. De [opmaakbalk](/nl/help/format-bar) bovenaan of onderaan zetten is gratis, en de knoppen ervan indelen is Pro. Modus, de kleurthema's die je kiest en je drie favorieten, tekstgrootte, lettertype van notities, Lijst of Raster en appgrootte blijven op het apparaat waarop je ze instelt. De editormodus, regelafstand, geneste nummering, notitiekleuren en je lijstinstellingen volgen je account naar je andere apparaten."
+        "Ja. Instellingen > Weergave bepaalt hoe het eruitziet: **Modus** schakelt tussen Licht, Donker en Auto, dat je systeem volgt, en je kiest één kleurthema voor de lichte modus en één voor de donkere. Instellingen > Editor bepaalt hoe je schrijft: **Tekstgrootte** heeft vijf stappen en schaalt alleen je schrijfvlak, **Lettertype van notities** kiest Sans, Serif of Mono, [of een lettertype dat op je computer staat](/nl/help/note-font), **Geneste nummering** bepaalt of een genummerde lijst in een genummerde lijst telt als 1, 1, 1 of 1.1.1, en **Editor** bepaalt of notities Opgemaakt of als kale Markdown openen. Instellingen > Lijsten toont items als Lijst of Raster. In de desktop- en telefoon-apps schaalt **Appgrootte** bij Instellingen > Weergave [de hele app](/nl/help/window-zoom). De knop **Weergave** in de voettekst bevat de instellingen die je het vaakst wijzigt, met drie favoriete thema's per modus.",
+        "Default, Christmas Light, Christmas Dark en New Year's Eve zijn gratis, en Pro ontgrendelt elk ander kleurthema, licht en donker, plus [eigen thema's](/nl/help/custom-themes). [De zen-modus, die alles behalve je tekst verbergt](/nl/help/zen-mode) (Cmd+Shift+F), is ook Pro. De [opmaakbalk](/nl/help/format-bar) bovenaan of onderaan zetten is gratis, en de knoppen ervan indelen is Pro. Modus, de kleurthema's die je kiest en je drie favorieten, tekstgrootte, lettertype van notities, Lijst of Raster en appgrootte blijven op het apparaat waarop je ze instelt. De editormodus, regelafstand, geneste nummering, notitiekleuren en je lijstinstellingen volgen je account naar je andere apparaten."
       ]
     },
     "share-with-someone": {
@@ -1067,7 +1231,7 @@
       "a": [
         "Ja. Open Instellingen > ID & Sync en druk op \"Synchronisatie pauzeren\". Dat apparaat stuurt dan niets meer naar de server: geen notities, geen instellingen, geen bestanden. Je schrijft precies zoals eerst, alles stapelt zich lokaal op, en zodra je hervat gaat het in één keer omhoog.",
         "De pauze hoort alleen bij dat apparaat. Hij reist niet naar je andere apparaten en heft zichzelf nooit op, want een schakelaar die je notities op dit apparaat houdt, mag door niets anders dan jou worden teruggezet. Eén ding loopt met opzet door: het kleine hartslagsignaal waardoor een verwijderd apparaat leert dat het verwijderd is. Zo wist een [verloren apparaat](/nl/help/lost-device) zichzelf toch.",
-        "Een nieuw account begint zo wanneer \"Synchroniseren tussen apparaten\" bij het aanmelden uit blijft staan, de standaard voor een account dat alleen met een herstelzin is gemaakt. Zolang je de synchronisatie niet aanzet, bestaan je notities alleen op dat apparaat: raak je het kwijt of wis je de browsergegevens ervan, dan kunnen noch je herstelzin noch je login ze terugbrengen, dus exporteer af en toe een back-up."
+        "Een nieuw account begint zo wanneer \"Synchroniseren tussen apparaten\" bij het aanmelden uit blijft staan, de standaard voor een account dat alleen met een herstelzin is gemaakt. Zolang je de synchronisatie niet aanzet, bestaan je notities alleen op dat apparaat: raak je het kwijt of wis je de browsergegevens ervan, dan kunnen noch je herstelzin noch je login ze terugbrengen, dus exporteer af en toe een back-up. Handmatige exports bij Instellingen > Back-up > Handmatig werken altijd terwijl je gepauzeerd bent, en [automatische back-ups](/nl/help/automatic-backups) blijven offline draaien zodra een apparaat één eerste synchronisatie heeft voltooid; het [herstellen van een back-up](/nl/help/restore-backup) in de app wacht op het ophalen van synchronisatiegegevens in de huidige sessie, zodat het geen gesynchroniseerde notities kan dupliceren (alleen een [kluis die alleen lokaal is](/nl/help/local-only) herstelt permanent offline)."
       ]
     },
     "wifi-only": {
@@ -1081,7 +1245,14 @@
       "q": "Wat gebeurt er als ik mijn browsergegevens of cookies wis?",
       "a": [
         "De web-app bewaart je notities in de opslag van je browser, dus sitegegevens voor PrivacyNotes wissen veegt de lokale kopie weg en meldt je af. Alles wat al gesynchroniseerd was, is veilig: meld je aan met je herstelzin en het komt terug. Wat nog niet gesynchroniseerd was, is weg, omdat wij er nooit een kopie van hadden.",
-        "Doe daarom twee dingen. Controleer of de voettekst \"Gesynchroniseerd\" zegt voordat je iets wist, en bewaar je herstelzin op papier of in een aparte wachtwoordmanager, want een geleegde browser kan er niet netjes om vragen. [De desktop- en mobiele apps](/nl/help/platforms) hebben er niets mee te maken: [die hebben hun eigen opslag](/nl/help/data-on-disk), waar een browseropruiming nooit aankomt."
+        "Doe daarom twee dingen. Controleer of [de voettekst \"Gesynchroniseerd\" zegt](/nl/help/sync-status) voordat je iets wist, en bewaar je herstelzin op papier of in een aparte wachtwoordmanager, want een geleegde browser kan er niet netjes om vragen. [De desktop- en mobiele apps](/nl/help/platforms) hebben er niets mee te maken: [die hebben hun eigen opslag](/nl/help/data-on-disk), waar een browseropruiming nooit aankomt."
+      ]
+    },
+    "sign-out": {
+      "q": "Wat gebeurt er met mijn notities als ik me afmeld?",
+      "a": [
+        "Alles wat is gesynchroniseerd blijft op de server staan en komt terug als je je weer aanmeldt; alleen de kopie op dit apparaat verdwijnt. Instellingen > Account > \"Afmelden\" uploadt eerst de notitiewijzigingen die dit apparaat nog niet heeft verstuurd, en verwijdert dan je notities en bestanden hier. Houd [je herstelzin](/nl/help/lost-phrase) of je login bij de hand, want je hebt die nodig om je weer aan te melden.",
+        "Afbeeldingen en bestanden die nog niet klaar zijn met uploaden worden niet eerst verstuurd: de bevestiging noemt ze, en afmelden verwijdert ze, dus kies \"Aangemeld blijven\" en laat ze afronden. Als het uploaden van je notities niet kan afronden, bijvoorbeeld offline, vraagt de app \"Sommige wijzigingen zijn nog niet geüpload\", en \"Toch afmelden\" verliest die wijzigingen. Een kluis die nooit is gesynchroniseerd vraagt \"Alles op dit apparaat verwijderen?\", omdat de server geen kopie heeft: kies eerst \"Back-up exporteren\"."
       ]
     },
     "phrase-not-saved": {
@@ -1095,7 +1266,7 @@
       "q": "Kan ik PrivacyNotes gebruiken op een gedeelde of openbare computer?",
       "a": [
         "Ja. Open de webapp op https://use.privacynotes.app, meld je aan met je herstelzin en vink **Dit apparaat vertrouwen** uit voordat je verdergaat. De browser bewaart de aanmelding dan alleen in dat tabblad: als je het tabblad of het venster sluit, word je afgemeld, en bij het volgende bezoek wordt weer om je volledige herstelzin gevraagd. Er hoeft niets geïnstalleerd te worden en je hoeft niets mee te nemen op een USB-stick.",
-        "Je notities zijn op de computer versleuteld, en de herstelzin die ze opent verdwijnt met het tabblad. App-vergrendeling en biometrisch ontgrendelen blijven daar uit, omdat beide een beschermde kopie van je herstelzin op het apparaat bewaren. Het vakje verschijnt alleen als je je aanmeldt met [je herstelzin](/nl/help/lost-phrase): aanmelden met Google, Apple of GitHub vertrouwt het apparaat altijd. Als je klaar bent, meld je je af, en dat wist ook de versleutelde kopie van je notities uit die browser. Laat het vakje op je eigen apparaten aangevinkt om aangemeld te blijven."
+        "Je notities zijn op de computer versleuteld, en de herstelzin die ze opent verdwijnt met het tabblad. App-vergrendeling en biometrisch ontgrendelen blijven daar uit, omdat beide een beschermde kopie van je herstelzin op het apparaat bewaren. Het vakje verschijnt alleen als je je aanmeldt met [je herstelzin](/nl/help/lost-phrase): aanmelden met Google, Apple of GitHub vertrouwt het apparaat altijd. Als je klaar bent, [meld je je af](/nl/help/sign-out), en dat wist ook de versleutelde kopie van je notities uit die browser. Laat het vakje op je eigen apparaten aangevinkt om aangemeld te blijven."
       ]
     },
     "android-backup": {
@@ -1116,14 +1287,14 @@
     "print": {
       "q": "Kan ik een notitie afdrukken of als PDF opslaan?",
       "a": [
-        "Ja. Klik met rechts op een notitie, of open haar deelmenu, en kies \"Afdrukken / opslaan als PDF\". Het afdrukvenster van je systeem opent, dus je stuurt hem naar een printer of slaat er een PDF op. De pagina wordt netjes op wit gezet met je opmaak intact, welk thema je in de app ook gebruikt.",
+        "Ja. Klik met de rechtermuisknop op een notitie en kies Exporteren > \"Afdrukken / opslaan als PDF\", of kies **Afdrukken** in het deelmenu ervan. Het afdrukvenster van je systeem opent, dus je kunt het naar een printer sturen of er een PDF van opslaan. De pagina wordt in lichte kleuren afgedrukt met je opmaak intact, welk thema je in de app ook gebruikt: op wit, of op een lichte versie van de achtergrondkleur van de notitie als die er een heeft.",
         "Hij ontstaat op je apparaat zoals elke andere [export](/nl/help/export), dus er wordt niets geüpload om hem te maken. Voor meerdere notities tegelijk: selecteer ze en exporteer als HTML, dan krijg je één afdrukbare pagina per notitie. [De \"PDF voor je arts\" onder Statistieken](/nl/help/doctor-pdf) is een apart welzijnsrapport dat daarvoor gebouwd is en Pro vraagt."
       ]
     },
     "note-history": {
       "q": "Kan ik een oudere versie van een notitie terughalen?",
       "a": [
-        "Ja, met Pro. Open het \"...\"-menu van de notitie en kies \"Geschiedenis\" om tot 50 eerdere versies te doorlopen, een versie te vergelijken met de huidige notitie en te herstellen. Bij het herstellen gaat niets verloren: de huidige tekst wordt eerst als versie bewaard, dus je kunt heen en weer stappen. Versies worden op je apparaat versleuteld, net als de notitie zelf.",
+        "Ja, met Pro. Open het \"...\"-menu van de notitie en kies \"Geschiedenis\" om tot 50 eerdere versies te doorlopen, een versie te vergelijken met de huidige notitie en te herstellen. Bij het herstellen gaat niets verloren: de huidige tekst wordt eerst als versie bewaard, dus je kunt heen en weer stappen. De versie van een kluisitem markeert de velden die zijn gewijzigd sinds de vorige. De prullenbak naast een versie verwijdert die, en \"Alles verwijderen\" verwijdert de hele geschiedenis van dat item. Versies worden op je apparaat versleuteld, net als de notitie zelf.",
         "Elke versie is de notitie zoals die vóór een bewerking was: er wordt er een bewaard bij je eerste bewerking na een pauze van vijf minuten, een elke tien minuten terwijl je doorschrijft, en een vóór een bewerking die meer dan de helft van een notitie van 200 tekens of meer weghaalt, tenzij de laatste versie minder dan 30 seconden oud is. De geschiedenis is de enige Pro-functie die via de server loopt, en daarom [houdt de demo in plaats daarvan een eigen lokale kopie bij](/nl/help/try-before-signup). Elk plan heeft daarnaast de [prullenbak](/nl/help/trash-auto-delete), die een verwijderde notitie 30 dagen bewaart."
       ]
     },
@@ -1261,6 +1432,13 @@
         "Klik op een cel die een antwoord toont en de formule komt terug, klaar om te wijzigen. Je notitie bewaart de formule zelf, nooit het resultaat, dus een export en elke andere Markdown-app tonen `=SUM(B2:B10)` precies zoals je het schreef."
       ]
     },
+    "canvas": {
+      "q": "Hoe maak ik een mindmap, een stroomdiagram of een whiteboard?",
+      "a": [
+        "Open **Canvas** in de zijbalk en gebruik de knop Nieuw, of kies overal in de app **Mindmap**, **Vrij**, **Tekening** of **Krabbel** in het menu Nieuw. Een mindmap legt zichzelf uit terwijl je ideeën toevoegt. Een Vrij bord is een whiteboard: plaats kaarten, plaknotities, checklists, afbeeldingen en notitie-insluitingen overal, en verbind ze dan met elkaar. **Tekening** opent een Excalidraw-schets, en **Krabbel** is voor tekenen met de pen uit de losse hand. Canvas is gratis op elk account.",
+        "De knop Nieuw in Canvas begint ook vanuit kant-en-klare indelingen, zoals Stroomdiagram, Beslisboom, Organogram, Tijdlijn en Moodboard. **Omzetten naar bord** maakt van een mindmap een Vrij bord, en Ongedaan maken zet hem terug. Druk op ? op een canvas voor de sneltoetsen. Het deelmenu exporteert een canvas als Afbeelding (.png), Vector (.svg) of JSON, en een mindmap ook als Markdown."
+      ]
+    },
     "gpx-tracks": {
       "q": "Kan ik GPS-tracks, routes of GPX-bestanden aan een notitie toevoegen?",
       "a": [
@@ -1270,6 +1448,34 @@
         "PrivacyNotes tekent de route op een zelf gehoste kaart (`maps.privacynotes.app`) en toont alleen de statistieken en grafieken die in je bestand staan:",
         "- Afstand, bewogen en verstreken tijd, gemiddeld en maximaal tempo of snelheid, en stijging en daling\n- Interactieve grafieken waar je overheen kunt bewegen of slepen om een live stip langs de route te verplaatsen: Hoogte, Tempo / Snelheid, Hartslag en Vermogen\n- Tussentijden per kilometer of per mijl die elk deel op de kaart markeren als je erop klikt\n- Cadans, omgevingstemperatuur, calorieën en benoemde waypoint-chips wanneer die in het bestand staan",
         "Wissel tussen **Metrisch (km, m, °C)** en **Imperiaal (mi, ft, °F)** bij Instellingen > Agenda > Datum en tijd. Tracks worden opgeslagen in standaard Markdown-codeblokken en op je apparaat versleuteld samen met de rest van je notitie, en je kunt elke track op elk moment weer exporteren naar een `.gpx`-bestand."
+      ]
+    },
+    "image-toolbar": {
+      "q": "Hoe wijzig ik het formaat van een afbeelding in een notitie, lijn ik hem uit of geef ik hem een bijschrift?",
+      "a": [
+        "Klik of tik op de afbeelding om de werkbalk te tonen. De formaatknoppen XS, S, M en L bepalen de breedte, het veld ernaast accepteert elke breedte van 10 tot 100 procent van de tekstkolom, en je kunt ook aan een hoek slepen. De uitlijnknoppen plaatsen de afbeelding links, gecentreerd of rechts, en **Bijschrift** voegt een regel tekst eronder toe. De linkknop maakt van de afbeelding een link, die je opent met Cmd-klik op een Mac of Ctrl-klik op Windows en Linux.",
+        "Dezelfde balk kopieert de afbeelding, opent hem op volledige grootte, downloadt hem of verwijdert hem. **Tekst** leest de woorden in de afbeelding met [Tekst in afbeeldingen](/nl/help/ocr), wat bij Pro hoort, terwijl al het andere op de balk gratis is. Klik op een computer met de rechtermuisknop op de afbeelding voor dezelfde acties plus **Als omslag gebruiken**, waarmee hij de omslag van de notitie wordt."
+      ]
+    },
+    "scan-documents": {
+      "q": "Kan ik documenten scannen met automatisch bijsnijden?",
+      "a": [
+        "Ja. PrivacyNotes heeft een ingebouwde documentscanner die op je apparaat draait, en scannen is gratis. Open in een notitie het menu **Bijvoegen** (paperclip) in de opmaakbalk en kies **Scannen / OCR**, of typ `/scan`. Op iPhone en iPad gebruikt het de documentcamera van Apple om de pagina bij te snijden en recht te trekken; elders detecteert PrivacyNotes de randen van de pagina via je camera of foto, laat je een hoek slepen om het bijsnijden bij te stellen, en trekt de pagina recht als je **Pagina gebruiken** kiest.",
+        "Zet in het voorbeeld **Opschonen** aan om ongelijkmatig licht weg te filteren en het papier wit te maken, en kies dan **Invoegen als afbeelding** (JPEG), **Invoegen als PDF** (pdf van één pagina) of **Invoegen als tekst** (Pro, met [Tekst in afbeeldingen](/nl/help/ocr)). Met Tekst in afbeeldingen aan voegt **Ook de tekst toevoegen** de scan en de woorden samen in. Elke scan voegt één pagina toe; je kunt **Scannen / OCR** direct op de opmaakbalk vastzetten bij Instellingen > Opmaakbalk."
+      ]
+    },
+    "ocr": {
+      "q": "Kan PrivacyNotes tekst lezen uit afbeeldingen, scans of pdf's (OCR)?",
+      "a": [
+        "Ja, met de optionele plug-in **Tekst in afbeeldingen** (Pro). Zet hem aan bij Instellingen > Downloads > Plug-ins: de iOS- en macOS-apps gebruiken Apple Vision, dat in je apparaat is ingebouwd en niets hoeft te downloaden, en Windows, Linux, Android en de webapp downloaden het offline OCR-model één keer. Alles draait op je apparaat en werkt zonder verbinding, dus er verlaat niets je apparaat ([hoe plug-ins werken](/nl/help/no-ai)).",
+        "Om tekst op te halen klik je op **Tekst** bij een afbeelding of pdf in een notitie en kies je **Tekst kopiëren** of **Tekst aan notitie toevoegen**, of kies je **Invoegen als tekst** tijdens het [scannen van een document](/nl/help/scan-documents). Bij pdf's leest PrivacyNotes eerst de ingesloten tekst en draait OCR op gescande pagina's, tot 50 pagina's per keer. Je ziet en bewerkt de herkende tekst eerst voordat je **Kopiëren** of **Tekst aan notitie toevoegen** kiest; gedrukte tekst werkt het best. Wil je een pdf in plaats daarvan draaien, samenvoegen of comprimeren, gebruik dan [PDF bewerken](/nl/help/edit-pdf)."
+      ]
+    },
+    "edit-pdf": {
+      "q": "Kan ik een PDF samenvoegen, splitsen, draaien of comprimeren?",
+      "a": [
+        "Ja. PDF's lezen is gratis op elk account, en ze bewerken hoort bij Pro. Klik op **Bewerken** bij een PDF in een notitie, op **PDF bewerken** in de PDF-viewer, of klik met de rechtermuisknop op een PDF in Bestanden en kies **PDF bewerken**. Selecteer bij **Pagina's** pagina's om te draaien, te verwijderen of te extraheren naar een nieuwe PDF, en **PDF toevoegen** voegt de pagina's van een andere samen. **Comprimeren** verkleint het bestand op Standaard, Klein of Zeer klein, en **Naar afbeeldingen** zet pagina's om in JPEG- of PNG-afbeeldingen.",
+        "Om meerdere PDF's in één keer samen te voegen selecteer je er twee of meer in Bestanden en kies je **PDF samenvoegen**. Selecteer in plaats daarvan twee of meer afbeeldingen en **PDF maken** bindt ze samen tot één PDF. Het draait allemaal op je apparaat. Als je klaar bent, download je het resultaat, sla je het op als nieuwe kopie, of vervang je de PDF in de notitie. Comprimeren slaat pagina's op als afbeeldingen, dus hun tekst is daarna niet meer te selecteren."
       ]
     },
     "statistics": {
@@ -1290,7 +1496,7 @@
       "q": "Kan ik mijn eigen kleurthema maken?",
       "a": [
         "Ja, met Pro. Open Instellingen > Weergave en kies **Nieuw thema**. Kies zes kleuren (Achtergrond, Zijbalk, Rand, Tekst, Gedempte tekst en Accentkleur) en de app stelt de rest voor, terwijl de app achter het paneel je thema meteen laat zien. Een contrastcontrole markeert tekst die slecht leesbaar is en biedt **Alles corrigeren** aan. Opslaan kan zodra elke controle slaagt.",
-        "Het menu op elke themakaart heeft **Code kopiëren**, dat het thema kopieert als een korte tekstcode die je naar iedereen kunt sturen, en met **Themacode plakken** voeg je een code toe die je hebt gekregen. [Je kiest één thema voor de lichte modus en één voor de donkere](/nl/help/appearance), met **Favoriet** in het menu van een themakaart zet je tot drie thema's per modus in de knop **Weergave** in de voettekst, en de thema's die je maakt synchroniseren naar al je apparaten. Meer vind je op [de themapagina](https://privacynotes.app/themes), waar je ook je eigen thema kunt insturen. Typ de naam van een thema, zoals `frost`, in [Ninja](/nl/help/ninja) om ernaar over te schakelen, of `thema` om ze allemaal te zien. Het thema Default is gratis, en voor elk ander thema heb je Pro nodig."
+        "Het menu op elke themakaart heeft **Code kopiëren**, een korte tekstcode die je naar iedereen kunt sturen, en met **Themacode plakken** voeg je een code toe die je hebt gekregen. [Je kiest één thema voor de lichte modus en één voor de donkere](/nl/help/appearance), met de ster op een kaart zet je tot drie thema's per modus in de knop **Weergave** in de voettekst, en de thema's die je maakt synchroniseren naar al je apparaten. Meer vind je op [de themapagina](https://privacynotes.app/themes), waar je ook je eigen thema kunt insturen. Typ de naam van een thema, zoals `frost`, in [Ninja](/nl/help/ninja) om ernaar over te schakelen, of `thema` om ze allemaal te zien. Default, Christmas Light, Christmas Dark en New Year's Eve zijn gratis, en elk ander thema vereist Pro."
       ]
     },
     "note-font": {
@@ -1305,15 +1511,15 @@
     "format-bar": {
       "q": "Kan ik kiezen welke knoppen in de opmaakbalk staan?",
       "a": [
-        "Ja. Klik op het tandwiel aan het eind van de opmaakbalk, of open Instellingen > Opmaakbalk. Elke knop heeft drie plekken: **Op de balk**, **In het +-menu** of **Verborgen**. Sleep een knop om hem te verplaatsen, of klik erop voor de opties. Een verborgen knop werkt nog steeds via [zijn sneltoets](/nl/help/keyboard-shortcuts) [en zijn Markdown](/nl/help/markdown-syntax), dus verbergen neemt niets weg.",
-        "De balk bovenaan of onderaan zetten is gratis op elk account. De knoppen indelen hoort bij Pro: op een gratis account werkt Instellingen > Opmaakbalk als voorbeeld dat je kunt uitproberen, en je indeling wordt opgeslagen zodra je Pro hebt. Je indeling volgt je account naar elk apparaat, en **Standaardwaarden herstellen** zet de standaardbalk terug. Op een touchscreen is de balk één rij die zijwaarts scrolt, op elk account, zodat geen enkele knop achter een tweede rij verstopt zit."
+        "Ja. Klik op het tandwiel aan het eind van de opmaakbalk, of open Instellingen > Opmaakbalk, waarvan de tabbladen **Typen** en **Tekening** de notitiewerkbalk en de tekenwerkbalk indelen. Een knop staat **Op de balk**, **In het +-menu**, **In het menu Bijvoegen** (afbeelding, bestand en opname) of **Verborgen**. Sleep een knop om hem te verplaatsen, of klik erop voor de opties. Een verborgen knop werkt nog steeds via [zijn sneltoets](/nl/help/keyboard-shortcuts) [en zijn Markdown](/nl/help/markdown-syntax), dus verbergen neemt niets weg.",
+        "De balk bovenaan of onderaan zetten is gratis op elk account. De knoppen indelen hoort bij Pro: op een gratis account werkt Instellingen > Opmaakbalk als voorbeeld dat je kunt uitproberen, en je indeling wordt opgeslagen zodra je Pro hebt. Je indeling volgt je account naar elk apparaat, en **Standaardwaarden herstellen** zet de standaardbalk terug. Op een touchscreen is de balk één rij die zijwaarts scrolt, zodat geen enkele knop achter een tweede rij verstopt zit."
       ]
     },
     "ninja": {
       "q": "Wat kan ik met Ninja, het Cmd+K-vak?",
       "a": [
         "Ninja opent elk item, voegt nieuwe toe en voert opdrachten uit, allemaal vanuit één vak. Druk op Cmd+K op een Mac of Ctrl+K op Windows en Linux, op K van Katana (Cmd+P of Ctrl+P werkt ook), of klik op **Ninja** in de zijbalk of de lijstkop. Typ een deel van een titel om notities, taken, afspraken, dagboeknotities, items in de Kluis, bladwijzers, contacten, bestanden, instellingen, tags en mappen te vinden. Onder de titels toont **In de tekst** de regel in een notitie waarin je woorden staan, of de naam van de locatie ervan.",
-        "Het eerste teken dat je typt bepaalt de modus: `+` [voegt een item toe in gewone woorden](/nl/help/ninja-quick-add), `>` voert een opdracht uit, `#` toont je tags en `/` je mappen, en `>>` na wat tekst [voegt die toe aan een lijst die je al hebt](/nl/help/ninja-add-to-list). Druk op Tab bij een rij voor het menu van dat item, op Option+Enter of Alt+Enter om het in een tabblad te openen, en op Q om overal het vak te openen met `+` al getypt. [Het vergelijken gebeurt op je apparaat](/nl/help/search-local), en Ninja is gratis."
+        "Het eerste teken dat je typt bepaalt de modus: `+` [voegt een item toe in gewone woorden](/nl/help/ninja-quick-add), `>` voert een opdracht uit, `#` toont je tags en `/` je mappen, en `>>` na wat tekst [voegt die toe aan een lijst die je al hebt](/nl/help/ninja-add-to-list). Druk op Tab bij een rij voor het menu van dat item, op Option+Enter of Alt+Enter om het [in een tabblad te openen](/nl/help/tabs), en op Q om overal het vak te openen met `+` al getypt. [Het vergelijken gebeurt op je apparaat](/nl/help/search-local), en Ninja is gratis."
       ]
     },
     "ninja-quick-add": {
@@ -1326,7 +1532,7 @@
     "ninja-dates": {
       "q": "Welke datums en tijden kan ik in Ninja typen?",
       "a": [
-        "Ninja leest datums zoals je ze tegen een mens zou zeggen. Typ alleen een datum, zoals `morgen` of `31 okt`, en de eerste rij opent de agenda op die dag. Na `+` plannen dezelfde woorden een nieuw item in, en vóór `>>` [stellen ze een inline herinnering of herhaling op een taak in](/nl/help/ninja-add-to-list) (om 09:00 als je geen tijd invult):",
+        "Ninja leest datums zoals je ze tegen een mens zou zeggen. Typ alleen een datum, zoals `morgen` of `31 okt`, en de eerste rij opent de agenda op die dag. Na `+` plannen dezelfde woorden een nieuw item in, en vóór `>>` [stellen ze een datum of herhaling op een taak in](/nl/help/ninja-add-to-list):",
         "- Dagen: `vanavond`, `deze zaterdag`, `overmorgen`, `over 3 dagen`, `31 okt`, `2026-12-24`\n- Tijden en duur: `12 uur`, `15:00`, `9-17`, `15:00 gedurende 30 min`, `gedurende 3 dagen`\n- Perioden: `vr tot zo`, `20-25 okt`\n- Herhalingen: `elke werkdag`, `elke andere vrijdag`, `laatste vrijdag van elke maand`, `elke vrijdag tot 20 dec`, `elke maandag 10 keer`\n- Afspraakmeldingen: `1 uur vooraf`, `melding 1 dag en 1 uur`",
         "Een datum in cijfers volgt de **Datumnotatie** in Instellingen > Agenda > Datum en tijd, dus `12/24` leest eerst de maand of eerst de dag, zoals jij het instelt. Een jaar blijft een jaar: `31 okt 2027` is nooit 20:27. De datumwoorden volgen de taal van de app, en het woord `add` werkt als `+`, in het Engels en in je eigen taal. Gebruik je liever symboolnotaties uit een andere app? Zie [ondersteunde syntaxis voor snel toevoegen](/nl/help/ninja-short-syntax). [Ninja is gratis](/nl/help/ninja), en [herinneringen gaan af met Pro](/nl/help/reminders)."
       ]
@@ -1339,21 +1545,28 @@
         "Die regel maakt vandaag een item aan van 13:00 tot 14:00, met de tag `#vrienden` en prioriteit Hoog (`P1`) - en Ninja fluistert er direct onder `Geen symbolen nodig: 13:00 gedurende 60m hoge prioriteit`. Klik op die tip om over te schakelen naar gewone woorden, of klik op een chip om dat woord toch in de titel te houden.",
         "**Ondersteunde syntaxis per app:**",
         "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (duur), `+Map`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` of `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Map`, `#tag`, natuurlijke datums\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, natuurlijke datums en tijden\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Map`, natuurlijke datums en tijden\n- **Obsidian Tasks:** `#tag`, prioriteit (`🔺` / `⏫` Hoog, `🔼` Gemiddeld, `🔽` Laag), datums (`📅` / `🛫` / `⏳ 2026-12-12`), herhalingen (`🔁 every week`)\n- **todo.txt:** vooraan `(A)` / `(B)` / `(C)`, `+Map`, `due:2026-12-12`, `t:2026-12-12`",
-        "E-mailadressen (`max@example.com`), codes met hoofdletters (`Fix P1`), bestandstypen (`mp3`) en leestekens (`Klaar!`) blijven ongemoeid in je titel staan. Alles draait lokaal op je apparaat. [Ninja](/nl/help/ninja) en prioriteiten zijn gratis, en [taakherinneringen](/nl/help/reminders) zijn onderdeel van Pro."
+        "E-mailadressen (`max@example.com`), codes met hoofdletters (`Fix P1`), bestandstypen (`mp3`) en leestekens (`Klaar!`) blijven ongemoeid in je titel staan. Alles draait lokaal op je apparaat. [Ninja](/nl/help/ninja), prioriteiten en datums zijn gratis; [meldingstijden](/nl/help/reminders) vereisen Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Hoe voeg ik taken aan een lijst toe zonder haar te openen?",
       "a": [
-        "Typ in Ninja de taken, dan `>>` en de naam van de lijst, en druk op Enter: `melk, eieren >> boodsch` voegt twee taken toe aan je lijst Boodschappen zonder je notitie te verlaten. Een paar letters van de naam zijn genoeg, en een nieuwe naam maakt die lijst voor je aan. In een takenlijst worden [datums, tijden, herhalingen](/nl/help/ninja-dates) en prioriteiten (zoals `Tandarts bellen morgen 9:00 p1 >> Klusjes`) voorvertoond en opgeslagen als inline chips voor herinneringen en prioriteiten (09:00 als je geen tijd opgeeft). In een notitie of dagboeknotitie komt de tekst als alinea terecht.",
-        "Komma's splitsen de taken, en aanhalingstekens houden een komma vast, dus `\"sokken, warme\", oplader` maakt er twee. Een melding bevestigt wat is toegevoegd, en als die lijst open is, haalt één keer Ongedaan maken het terug. Ninja schrijft nooit in [een item achter je PIN](/nl/help/locked-vs-protected), een alleen-lezen item of een Kanbanbord. [Taken](/nl/help/tasks), prioriteiten en Ninja zijn gratis; voor [taakherinneringen](/nl/help/reminders) heb je Pro nodig."
+        "Typ in Ninja de taken, dan `>>` en de naam van de lijst, en druk op Enter: `melk, eieren >> boodsch` voegt twee taken toe aan je lijst Boodschappen zonder je notitie te verlaten. Een paar letters van de naam zijn genoeg, en een nieuwe naam maakt die lijst voor je aan. In een takenlijst worden [datums, herhalingen](/nl/help/ninja-dates) en prioriteiten (zoals `Tandarts bellen morgen p1 >> Klusjes`) voorvertoond en opgeslagen als datum- en prioriteitschips op de taak. In een notitie of dagboeknotitie komt de tekst als alinea terecht.",
+        "Komma's splitsen de taken, en aanhalingstekens houden een komma vast, dus `\"sokken, warme\", oplader` maakt er twee. Een melding bevestigt wat is toegevoegd, en als die lijst open is, haalt één keer Ongedaan maken het terug. Ninja schrijft nooit in [een item achter je PIN](/nl/help/locked-vs-protected), een alleen-lezen item of een Kanbanbord. [Taken](/nl/help/tasks), prioriteiten, [datums en herhalingen](/nl/help/task-due-dates) en Ninja zijn gratis; een tijd zoals `9:00` [gaat met Pro af als herinnering](/nl/help/reminders) en blijft zonder Pro gewone tekst."
       ]
     },
     "window-zoom": {
-      "q": "Kan ik de hele desktop-app groter of kleiner maken?",
+      "q": "Kan ik de hele app groter of kleiner maken?",
       "a": [
-        "Ja, in de desktop-apps voor Mac, Windows en Linux. Druk op een Mac op Cmd en de plustoets, of op Windows en Linux op Ctrl en de plustoets, om het hele venster groter te maken. De mintoets maakt het kleiner, en 0 zet het terug naar normaal. Dezelfde instelling heet **Appgrootte** bij Instellingen > Weergave, met stappen van 80% tot 200%.",
+        "Ja, in de desktop-apps voor Mac, Windows en Linux en in de iOS- en Android-apps. Open Instellingen > Weergave en kies een stap onder **Appgrootte**: van 80% tot 200% op een computer, en van 100% tot 150% op een telefoon of tablet. Op een computer werken ook de toetsen: Cmd en de plustoets op een Mac, of Ctrl en de plustoets op Windows en Linux, maken het groter, de mintoets maakt het kleiner en 0 zet het terug naar normaal.",
         "Appgrootte schaalt alles tegelijk: de zijbalk, de lijst, de menu's en je tekst. [Wil je alleen je eigen tekst groter of kleiner maken](/nl/help/appearance), gebruik dan **Tekstgrootte** bij Instellingen > Editor. Appgrootte geldt voor het apparaat waarop je het instelt. In een browser doet de zoomfunctie van de browser hetzelfde."
+      ]
+    },
+    "app-icon": {
+      "q": "Kan ik het app-pictogram wijzigen in iets discreets?",
+      "a": [
+        "Ja, in de apps voor Mac, Windows, Linux, iPhone, iPad en Android. Open Instellingen > Systeem > App-pictogram en kies er een: naast de PrivacyNotes-stijlen bevat **Discreet en neutraal** Lege pagina, Minimale hoek, Dagboek, Weer, Hulpprogramma's en Camera, die op een gewone app lijken. De desktop-apps voegen ook themapictogrammen toe. Het pictogram geldt voor het apparaat waarop je het kiest, en het is gratis.",
+        "Op een computer blijft de naam PrivacyNotes bij zoeken en bij aanwijzen. Op Android veranderen Dagboek, Weer, Hulpprogramma's en Camera ook de naam onder het pictogram, terwijl meldingen en systeeminstellingen nog steeds PrivacyNotes zeggen. Een iPhone of iPad houdt de naam onder het pictogram en vraagt je elke wijziging te bevestigen, dus zet de app in het dock om hem zonder naam te tonen. Om notities ook op het scherm privé te houden [vergrendel je de app](/nl/help/app-lock) en [verberg je hem voor schermopnames](/nl/help/screen-capture)."
       ]
     },
     "zen-mode": {
@@ -1367,7 +1580,7 @@
       "q": "Kan ik de datumnotatie aanpassen?",
       "a": [
         "Ja, bij Instellingen > Agenda > Datum en tijd. **Datumnotatie** biedt Automatisch, Dag eerst, Maand eerst en Jaar eerst (ISO), en **Tijdnotatie** biedt Automatisch, 24 uur en 12 uur. Automatisch volgt de taal van de app en de regio van elk apparaat, en je keuze geldt op al je apparaten.",
-        "[Dagboeknotities krijgen hun titel van de datum](/nl/help/journal), en **Dagboektitels** op dezelfde plek biedt kant-en-klare notaties in jouw datumnotatie, of **Eigen patroon** om er zelf een te bouwen uit tokens zoals `YYYY`, `MMMM` en `ddd`, waarbij woorden tussen vierkante haken blijven zoals je ze typt. Een nieuw patroon geldt alleen voor nieuwe notities. Om de datum van vandaag in een notitie te zetten, druk je op Cmd+; op een Mac of Ctrl+; op Windows en Linux, en met Shift erbij komt ook de tijd erin. Dit is allemaal gratis."
+        "[Dagboeknotities krijgen hun titel van de datum](/nl/help/journal), en **Datumtitels** op dezelfde plek biedt kant-en-klare notaties in jouw datumnotatie, of **Eigen patroon** om er zelf een te bouwen uit tokens zoals `YYYY`, `MMMM` en `ddd`, waarbij woorden tussen vierkante haken blijven zoals je ze typt. Zet het onder **Gebruiken voor** ook aan voor notities, takenlijsten, tekeningen, krabbels of canvassen: die beginnen dan met de datum en de tijd als titel. Een wijziging geldt alleen voor nieuwe items. Om de datum van vandaag in een notitie te zetten, druk je op Cmd+; op een Mac of Ctrl+; op Windows en Linux, en met Shift erbij komt ook de tijd erin. Dit is allemaal gratis."
       ]
     },
     "checklists": {
@@ -1377,11 +1590,32 @@
         "Om zelf de volgorde te bepalen, sleep je de greep aan het eind van een item. Ingesprongen items gaan mee, en Escape annuleert het slepen. De greep verschijnt op een computer als je eroverheen beweegt, en blijft op een touchscreen licht zichtbaar. Een afgevinkt item schuift standaard onder de niet-afgevinkte items in zijn lijst; wijzig dat naar **Op zijn plek houden** of **Gegroepeerd** (in één inklapbare sectie Voltooid onderaan de notitie) onder **Bij afvinken** bij Instellingen > Taken. Dit is allemaal gratis."
       ]
     },
+    "kanban": {
+      "q": "Hoe maak ik een Kanbanbord?",
+      "a": [
+        "Kies Kanban in het menu Nieuw voor een eigen bord, of typ `/kanban` in een notitie om er daar een toe te voegen. Een bord begint met de kolommen Te doen, Bezig en Klaar, en elke kaart is een taakregel, dus hij verschijnt ook in [Taken](/nl/help/tasks). Sleep een kaart aan zijn handvat naar een andere kolom, of tik op het handvat en kies een kolom onder Verplaatsen naar. Klik op een kolomnaam om hem te hernoemen.",
+        "Het menu \"...\" van het bord schakelt tussen 3 kolommen en 4 kolommen en zet Selectievakjes aan; met Afgevinkte naar Klaar verplaatsen aan gaat een kaart die je afvinkt naar de kolom Klaar. Het menu \"...\" van elke kolom stelt zijn Kleur en pictogram in, verplaatst hem naar links of rechts, of verwijdert hem, en zijn kaarten gaan naar de kolom ernaast. Bord verwijderen maakt er weer gewone regels van zonder een kaart te verliezen. Borden met 3 of 4 kolommen zijn gratis; Kolom toevoegen, tot 6 kolommen, hoort bij Pro."
+      ]
+    },
     "find-in-note": {
       "q": "Hoe zoek ik een woord in één notitie?",
       "a": [
         "Druk in een open notitie op Cmd+F op een Mac of Ctrl+F op Windows en Linux, of klik in een lange notitie op het vergrootglas in de hoek bovenaan. Typ het woord en druk op Enter voor de volgende treffer en op Shift+Enter voor de vorige, terwijl de balk de treffers telt. Druk nogmaals op dezelfde toetsen, of klik op het kruisje, om hem te sluiten. Zoeken werkt ook in alleen-lezen notities.",
-        "Met Pro kun je ook vervangen: druk op Option+Cmd+F op een Mac of Ctrl+H op Windows en Linux, of kies **Zoeken en vervangen** in het \"...\"-menu van de notitie. Vervang één treffer of met **Alles** alle treffers tegelijk, met **Hoofdlettergevoelig** als je dat nodig hebt. Beide balken werken ook in **Markdown tonen**, waar ze de ruwe tekst bereiken, zoals de taal van een codeblok. Om in al je notities te zoeken, gebruik je het zoekveld van de lijst, dat je met de toets / activeert. [Elke zoekopdracht draait op je apparaat](/nl/help/search-local)."
+        "Met Pro kun je ook vervangen: druk op Option+Cmd+F op een Mac of Ctrl+H op Windows en Linux, of kies **Zoeken en vervangen** in het \"...\"-menu van de notitie. Vervang één treffer of met **Alles** alle treffers tegelijk, met **Hoofdlettergevoelig** als je dat nodig hebt. Beide balken werken ook in **Markdown tonen**, waar ze de ruwe tekst bereiken, zoals de taal van een codeblok. Om in plaats daarvan al je notities te doorzoeken, gebruik je [het zoeken in de lijst](/nl/help/search-notes), dat je met de toets / activeert. [Elke zoekopdracht draait op je apparaat](/nl/help/search-local)."
+      ]
+    },
+    "copy-paste-format": {
+      "q": "Waarom toont tekst die ik kopieer ** of - [ ] in andere apps?",
+      "a": [
+        "Notities worden in Markdown geschreven, dus apps die alleen platte tekst aannemen, krijgen de Markdown achter wat je kopieerde: sterretjes rond vette woorden en `- [ ]` voor een selectievakje. Apps die opmaak lezen, zoals mailapps en tekstverwerkers, krijgen de opmaak nog steeds. Om alleen de woorden te kopiëren open je Instellingen > Editor > Gedrag en zet je **Gekopieerde tekst** op **Platte tekst**, of klik je met de rechtermuisknop op een selectie en kies je **Kopiëren als platte tekst** voor één kopie.",
+        "Plakken heeft een eigen schakelaar. **Geplakte tekst** op hetzelfde tabblad bepaalt wat een plak uit een andere app behoudt: **Opgemaakt** behoudt de opmaak, en **Platte tekst** plakt het als regels platte tekst. Op Windows en Linux plakt Ctrl+Shift+V één keer platte tekst. Beide instellingen zijn gratis en gelden voor het apparaat waarop je ze instelt."
+      ]
+    },
+    "spell-check": {
+      "q": "Hoe zet ik de spellingcontrole uit, of wijzig ik de taal ervan?",
+      "a": [
+        "De spellingcontrole komt van je apparaat: je browser of besturingssysteem tekent de rode onderstrepingen en kiest hun taal. Om ze uit te zetten open je Instellingen > Taal en zet je **Spellingcontrole van je apparaat** uit. Om ze alleen in één notitie uit te zetten zet je **Spellingcontrole** uit in het menu \"...\" van die notitie. Beide zijn gratis en blijven op het apparaat waarop je ze instelt.",
+        "Om een andere taal te controleren voeg je die toe of kies je die in de spelling- of toetsenbordinstellingen van je browser of systeem, want daar staat het woordenboek. De taal die je voor de app kiest in Instellingen > Taal wijzigt de menu's, niet de onderstrepingen. Als je apparaat een taal blijft controleren die je niet schrijft, is de spellingcontrole uitzetten de snelste oplossing."
       ]
     },
     "screen-capture": {
@@ -1401,15 +1635,30 @@
     "calendar": {
       "q": "Is er een agenda, en wat staat erin?",
       "a": [
-        "Ja. Agenda in de zijbalk toont elk item met een datum op één plek: afspraken, [dagboeknotities](/nl/help/journal), notities en takenlijsten met een datum, en [de verjaardagen en andere datums van je contacten](/nl/help/contacts). De agendalijst ernaast toont de komende dagen, en de grote weergave schakelt tussen Dag, Week en Maand. Klik op een lege dag, of sleep over lege uren, om meteen in de agenda een afspraak toe te voegen, klik op een afspraak om hem ter plekke te bewerken, gebruik het Ninja-pictogram om snel met tekst toe te voegen, of sleep een item naar een andere dag.",
-        "Een afspraak is een eigen soort item: een notitie met een dag, een einddag, een tijd en een herhaling. Typ een hele regel in [Ninja](/nl/help/ninja-quick-add) na `+`, bijvoorbeeld `+Tandarts vr 15:00 1 uur vooraf`, en hij leest de dag, de tijd en [de melding voor je](/nl/help/reminders). Typ alleen een dag, zoals `31 okt`, om de agenda daar te openen. Ook een notitie of een takenlijst kan een dag, een tijd en een einddag hebben, via de rij Datum & herinneringen in het menu \"...\". De agenda is gratis."
+        "Ja. Agenda in de zijbalk toont elk item met een datum op één plek: afspraken, [dagboeknotities](/nl/help/journal), notities met een datum, takenlijsten en [losse taken](/nl/help/task-due-dates), en [de verjaardagen en andere datums van je contacten](/nl/help/contacts). De agendalijst ernaast toont de komende dagen, en de grote weergave schakelt tussen Dag, Week en Maand. Klik op een lege dag, of sleep over lege uren, om een afspraak toe te voegen, klik op een afspraak om hem ter plekke te bewerken, gebruik het Ninja-pictogram om snel met tekst toe te voegen, of sleep een item naar een andere dag.",
+        "Een afspraak is een eigen soort item: een notitie met een dag, een einddag, een tijd en een herhaling. Typ een hele regel in [Ninja](/nl/help/ninja-quick-add) na `+`, bijvoorbeeld `+Tandarts vr 15:00 1 uur vooraf`, en hij leest de dag, de tijd en [de melding voor je](/nl/help/reminders). Typ alleen een dag, zoals `31 okt`, om de agenda daar te openen. Notities en takenlijsten krijgen een dag, een tijd en een einddag via de rij Datum & herinneringen in hun menu \"...\" (Dagboekdatum bij een dagboek). De agenda is gratis."
       ]
     },
     "reminders": {
       "q": "Werken herinneringen uit de agenda als de app gesloten is?",
       "a": [
         "Op een telefoon wel: tot 64 meldingen, tot 400 dagen vooruit, worden aan de telefoon zelf doorgegeven, dus ze gaan af terwijl PrivacyNotes gesloten is; als je de app opent en ontgrendelt, worden er meer doorgegeven. In de desktop-app gaat een herinnering af zolang de app draait, en in een browser zolang PrivacyNotes in een tabblad open is. Elk apparaat plant zijn herinneringen op basis van de items die het bewaart, dus er komt geen herinnering van de server, en de titel, tijd en dag van een item synchroniseren alleen binnen het versleutelde item.",
-        "Voeg een melding toe via de rij Melding in de weergave Datum & herinneringen van een item, tot vijf per item, en stel de standaarden in onder Instellingen > Agenda. Ook \"Titels tonen in herinneringen\" staat daar, met chips per type zodat je kunt kiezen welke meldingen namen op je vergrendelscherm tonen (Kluisitems en medicijnen blijven standaard verborgen). [Items met PIN-beveiliging en vergrendelde secties](/nl/help/locked-vs-protected) gaan altijd af als \"Herinnering\" met de tijd. Meldingen op de telefoon vallen buiten de app-vergrendeling, dus zet \"Titels tonen in herinneringen\" uit als je wilt dat meldingen verborgen blijven wanneer je app-vergrendeling aan staat. Herinneringen horen bij Pro; [de agenda zelf is gratis](/nl/help/calendar)."
+        "Voeg een melding toe via de rij Melding in de weergave Datum & herinneringen van een item, tot vijf per item, en stel de standaarden in onder Instellingen > Agenda. Ook \"Titels tonen in herinneringen\" staat daar, met chips per type voor welke meldingen namen tonen op [je vergrendelscherm](/nl/help/notification-privacy); [items met PIN-beveiliging en vergrendelde secties](/nl/help/locked-vs-protected) gaan altijd af als \"Herinnering\" met de tijd. Meldingen op de telefoon vallen buiten de app-vergrendeling, dus zet titels uit als je wilt dat meldingen verborgen blijven wanneer je app-vergrendeling aan staat. Blijft er een stil, zie dan [waarom een herinnering niet afgaat](/nl/help/reminder-not-ringing). Herinneringen horen bij Pro; [de agenda zelf is gratis](/nl/help/calendar)."
+      ]
+    },
+    "reminder-not-ringing": {
+      "q": "Waarom ging mijn herinnering niet af?",
+      "a": [
+        "Controleer eerst of het item een melding heeft: een datum alleen blijft stil, en een afgevinkte taak ook. [Meldingen gaan af met Pro](/nl/help/reminders), terwijl een gratis account elke datum behoudt en nog wel [de dagelijkse check-inherinnering](/nl/help/daily-check-in) krijgt. Open dan Instellingen > Agenda > Algemeen > Herinneringen op dit apparaat, waar staat wanneer dit apparaat afgaat: een telefoon ook als PrivacyNotes gesloten is, de desktop-app zolang hij draait, en een browser zolang PrivacyNotes open is in een tabblad.",
+        "Als die rij \"Meldingen toestaan\" toont, klik er dan op. Als er staat dat meldingen zijn geblokkeerd, sta ze dan toe voor PrivacyNotes in de instellingen van je browser of apparaat; op een telefoon brengt \"Instellingen openen\" je erheen. Elk apparaat plant meldingen vanuit de items die het heeft, dus een melding die je op een ander apparaat toevoegde, gaat op een telefoon af zodra PrivacyNotes daar is geopend en gesynchroniseerd. Zie na een reis [tijdzones](/nl/help/calendar-time-zones)."
+      ]
+    },
+    "notification-privacy": {
+      "q": "Zijn herinneringsmeldingen privé?",
+      "a": [
+        "PrivacyNotes verstuurt herinneringen nooit via een pushmeldingsserver. Elke melding wordt lokaal op je apparaat ingepland op basis van de items die het bevat, en op een telefoon wordt hij rechtstreeks aan de lokale planner van het besturingssysteem overgedragen, zodat [meldingen kunnen afgaan terwijl de app gesloten is](/nl/help/reminders). Standaard tonen notities, afspraken, taken en verjaardagen hun titel in de melding, terwijl kluisitems en medicijnen verborgen blijven achter een algemene herinnering.",
+        "Omdat meldingen op een telefoon buiten de app-vergrendeling vallen en op je vergrendelscherm kunnen verschijnen, kun je ze aanscherpen bij Instellingen > Agenda > Titels tonen in herinneringen - zet de schakelaar helemaal uit, of schakel afzonderlijke categorieën in of uit. [Met PIN beveiligde items en vergrendelde secties](/nl/help/locked-vs-protected) gaan altijd af als \"Herinnering\" met de tijd, wat deze instelling ook is. Op desktop en in een browser tonen meldingen die afgaan terwijl de app vergrendeld is eveneens alleen een algemeen label en de tijd.",
+        "De server ziet nooit je herinneringstitels, meldingstijden of wanneer een melding afgaat - of titels nu getoond of verborgen worden. Alles over een herinnering blijft in je versleutelde item op je apparaat, en je instelling voor titelprivacy bepaalt alleen wat de lokale meldingsplanner van je eigen apparaat toont."
       ]
     },
     "calendar-time-zones": {
@@ -1422,8 +1671,8 @@
     "calendar-subscribe": {
       "q": "Kan ik me abonneren op een Google-, iCloud- of Nextcloud-agenda?",
       "a": [
-        "Ja. Klik bovenaan de [agenda](/nl/help/calendar) op de wereldbol, plak het adres van de agenda en klik op Abonneren. Je agenda-app geeft je het adres: in Google Calendar is dat \"Secret address in iCal format\", in iCloud deel je de agenda als Public Calendar, en in Nextcloud kopieer je de abonnementslink.",
-        "De afspraken verschijnen in je agenda met een wereldbol. Elk apparaat zoekt naar wijzigingen als de app opent en daarna elk uur zolang de app open is. Een verplaatste of geannuleerde afspraak wordt hier ook bijgewerkt. Afspraken van een abonnement zijn alleen-lezen en hebben geen herinneringen. Wil je er een wijzigen, doe dat dan in de agenda waar hij vandaan komt. Ze worden niet als notities opgeslagen, dus ze gebruiken geen opslag en staan niet in zoekresultaten of back-ups. Wil je kopieën die je kunt bewerken, gebruik dan Importeren.",
+        "Ja. Open Instellingen > Agenda > Algemeen > Geabonneerde agenda's, plak het adres van de agenda en klik op Abonneren. Je agenda-app geeft je het adres: in Google Calendar is dat \"Secret address in iCal format\", in iCloud deel je de agenda als Public Calendar, en in Nextcloud kopieer je de abonnementslink. De afspraken verschijnen in je [agenda](/nl/help/calendar), alleen-lezen en zonder herinneringen, en elk apparaat zoekt naar wijzigingen als de app opent, daarna elk uur zolang hij open is.",
+        "Om er een tijdelijk te verbergen zet je de schakelaar ervan uit (Agenda pauzeren), daar of onder de wereldbol Agenda's bovenaan de agenda. Om te stoppen klik je op de prullenbak ernaast en bevestig je; de afspraken verdwijnen van al je apparaten. Afspraken van een abonnement worden niet als notities opgeslagen, dus ze gebruiken geen opslag en staan niet in zoeken of back-ups; voor kopieën die je kunt bewerken gebruik je Instellingen > Overzetten > Importeren > Webcal. Je kunt je gratis op maximaal 20 agenda's abonneren. Je adres wordt bewaard in je versleutelde instellingen, en in de webapp downloadt onze server de agenda voor je en bewaart niets.",
         "Om een abonnement te stoppen, klik je in hetzelfde venster op Verwijderen. De afspraken verdwijnen dan van al je apparaten. Je kunt je op maximaal 20 agenda's abonneren, en het is gratis. Het adres van je agenda wordt bewaard in je versleutelde instellingen. In de webapp downloadt onze server de agenda voor je en bewaart er niets van."
       ]
     },
@@ -1439,6 +1688,13 @@
       "a": [
         "Open Instellingen > Trackers > Algemeen. De ingebouwde trackers staan in drie groepen, Stemming & geest, Lichaam & gezondheid en Leefstijl, en met een tik zet je er een aan of uit. **Trackers kiezen** in [de opties voor check-in](/nl/help/daily-check-in) opent dezelfde schakelaars. Een tracker die aanstaat verschijnt als knop in elke dagboeknotitie en als stap in de check-in.",
         "Een tracker uitzetten verbergt hem in nieuwe notities; de waarden die je al hebt vastgelegd blijven op hun dagen staan. Elke ingebouwde tracker is gratis. Met Pro voeg je trackers toe die je zelf bepaalt, zie [eigen trackers](/nl/help/custom-trackers)."
+      ]
+    },
+    "health-sync": {
+      "q": "Kan ik Apple Health of Health Connect synchroniseren met mijn dagboek?",
+      "a": [
+        "Ja. Op iPhone en Android kan PrivacyNotes dagelijkse gegevens uit Apple Health of Health Connect lezen en je ingebouwde dagboektrackers voor je invullen, gratis op elk plan. Open Instellingen > Trackers > Algemeen op je telefoon, zet \"Gezondheidsgegevens automatisch synchroniseren\" aan en kies de gegevens die je wilt: stappen, slaap, hartslag in rust, HRV, bloeddruk, bloedzuurstof, ademhalingsfrequentie, bloedglucose, gewicht, lichaamsvet, water, cafeïne, mindfulness en activiteit. Je kunt ook tot 3 jaar aan eerdere dagen importeren vanuit hetzelfde onderdeel.",
+        "Toegang is optioneel, alleen-lezen en wordt nooit bij het opstarten gevraagd. Metingen worden rechtstreeks op je telefoon opgehaald, zonder gezondheidscloud van derden, op je apparaat versleuteld in je dagboeknotities en met je andere apparaten gesynchroniseerd zoals je notities. PrivacyNotes schrijft nooit terug naar Apple Health of Health Connect, en waarden die je met de hand invoert of wist worden nooit overschreven. Zie [wie trackergegevens kan lezen](/nl/help/tracker-privacy)."
       ]
     },
     "habits": {
@@ -1458,7 +1714,7 @@
     "custom-trackers": {
       "q": "Kan ik iets bijhouden dat niet standaard in de app zit?",
       "a": [
-        "Ja. Met Pro maak je bij Instellingen > Trackers > Eigen tot 20 eigen trackers. Geef elk een naam van maximaal 24 tekens, een icoon, een kleur en een type: een schaal van 0 tot 10, een schaal van 0 tot 5, een score van 0 tot 100, een getal, of ja of nee. Een voorbeeld toont de knop voordat je op **Aanmaken** tikt.",
+        "Ja. Met Pro maak je bij Instellingen > Trackers > Eigen tot 20 eigen trackers. Geef elk een naam van maximaal 24 tekens, een icoon, een kleur en een type: een schaal van 0 tot 10, een schaal van 0 tot 5, een score van 0 tot 100, een getal, twee getallen, een teller, een duur of ja of nee. Een duur is uren en minuten, zoals de knop Slaap, voor zaken als lezen of oefenen. Een voorbeeld toont de knop voordat je op **Aanmaken** tikt.",
         "Een getaltracker kan **Laatste invoer onthouden** aanzetten, waarmee elke dag begint met je vorige waarde: handig voor iets dat zelden verandert, zoals je gewicht. Je kunt een eigen tracker pauzeren en later hervatten, en zijn geschiedenis blijft bestaan. Eigen trackers verschijnen net als de ingebouwde [in de check-in](/nl/help/daily-check-in), in de statistieken en [in de trackerexports](/nl/help/tracker-json-csv)."
       ]
     },
@@ -1570,7 +1826,7 @@
     "tracker-privacy": {
       "q": "Wie kan mijn tracker- en medicatiegegevens lezen?",
       "a": [
-        "Je trackerwaarden staan in je dagboeknotities, die op je apparaat versleuteld zijn en versleuteld blijven als ze synchroniseren. Je medicijnlijst en aangepaste trackers staan in je instellingen. Ze synchroniseren versleuteld, net als je notities, en de kopie die dit apparaat bewaart is verzegeld onder een sleutel uit je herstelzin, net als je notities. De statistieken, [de PDF voor je arts](/nl/help/doctor-pdf), [de AI-prompt](/nl/help/ai-prompt) en beide downloads worden op je apparaat berekend.",
+        "Je trackerwaarden staan in je dagboeknotities, die op je apparaat versleuteld zijn en versleuteld blijven als ze synchroniseren. Als je op je telefoon [synchronisatie met Apple Health of Health Connect](/nl/help/health-sync) aanzet, worden metingen alleen-lezen op je apparaat opgehaald, zonder gezondheidscloud van derden, en opgeslagen in diezelfde versleutelde notities. Je medicijnlijst en eigen trackers staan in je instellingen. Ze synchroniseren versleuteld, net als je notities, en de kopie die dit apparaat bewaart is verzegeld onder een sleutel uit je herstelzin, net als je notities. De statistieken, [de PDF voor je arts](/nl/help/doctor-pdf), [de AI-prompt](/nl/help/ai-prompt) en beide downloads worden op je apparaat berekend.",
         "[Bij eigen beheer](/nl/help/threat-model-levels) bewaart de server niets waarmee ze te openen zijn. Als je je hebt aangemeld met Google, Apple of GitHub en \"Houd het simpel & gemakkelijk\" hebt gekozen, staat je herstelzin op onze server onder een sleutel van ons; Instellingen > Account > Sleutelbeheer toont je modus en laat je wisselen. Meer in [wat PrivacyNotes kan zien](/nl/help/what-can-you-see)."
       ]
     },
@@ -1579,6 +1835,20 @@
       "a": [
         "Alles wat je hebt gemaakt: notities, dagboeknotities met elke waarde die je hebt vastgelegd, taken, afspraken, kluisitems, bladwijzers, contacten, tekeningen, afbeeldingen, audio en bestanden, ook die in de prullenbak. Ook wat je met de hand hebt ingesteld zit erin: mappen en hun kleuren, vastgezette tags, eigen thema's, je medicijnen, eigen trackers, factoren en vragen over gewoonten, de trackers die je hebt aangezet en hun eenheden, geabonneerde agenda's en je Home-indeling.",
         "Niet inbegrepen zijn je PIN voor de app-vergrendeling, de notitiegeschiedenis, de lijst met je apparaten en hoe de app eruitziet, zoals het thema en de tekstgrootte. Een [herstel](/nl/help/restore-backup) voegt toe wat je account mist en behoudt je latere wijzigingen. Een notitie die je na de back-up naar de Prullenbak hebt verplaatst of hebt verwijderd, komt terug. Wil je je trackers bewaren in een bestand dat je kunt openen, gebruik dan **JSON downloaden** in Instellingen > Overzetten > Trackers ([trackerbestanden](/nl/help/tracker-json-csv))."
+      ]
+    },
+    "leak-check": {
+      "q": "Verstuurt de lekcontrole mijn wachtwoord?",
+      "a": [
+        "Nee. Je apparaat zet het wachtwoord om in een SHA-1-hash en stuurt alleen de eerste 5 tekens ervan naar [Have I Been Pwned](https://haveibeenpwned.com). De dienst antwoordt met elke gelekte hash die met die tekens begint, aangevuld met nepresultaten, en je apparaat zoekt zelf naar de overeenkomst. Have I Been Pwned ziet je IP-adres en die 5 tekens, die duizenden wachtwoorden delen, nooit het wachtwoord of de rest van de hash. PrivacyNotes ziet niets, omdat het verzoek rechtstreeks van je apparaat naar de dienst gaat.",
+        "Controleren op lekken is Pro. Open een login en druk onder Wachtwoordsterkte op **Controleren op lekken**, of controleer alle logins tegelijk via het typefilter van de Kluis met **Alle logins controleren op lekken**. Logins achter de PIN worden overgeslagen, en de demo controleert nooit. Met Instellingen > Editor > \"Vragen voor een lekcontrole\" krijg je het venster terug dat eerst vraagt."
+      ]
+    },
+    "clear-clipboard": {
+      "q": "Wist PrivacyNotes gekopieerde wachtwoorden van mijn klembord?",
+      "a": [
+        "Ja, in de desktop- en telefoon-apps, en het is gratis. Een wachtwoord, sleutel, kaartnummer of 2FA-code die je kopieert, wordt na 1 minuut gewist als niets anders het verving, en is voor klembordmanagers als gevoelig gemarkeerd. Wijzig de tijd, of zet het uit, in Instellingen > Beveiliging > Slot > \"Gekopieerde geheimen wissen na\"; de keuze geldt alleen voor dat apparaat.",
+        "De [browserextensie](/nl/help/browser-extension) wist ook wat je ervandaan kopieert, na de tijd die is ingesteld onder \"Klembord wissen\" in de instellingen ervan (1 minuut tenzij je het wijzigt). De webapp kopieert zoals elke andere webpagina, dus daar blijft een geheim op het klembord staan totdat je iets anders kopieert."
       ]
     },
     "session-expired": {

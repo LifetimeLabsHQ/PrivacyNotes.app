@@ -1,18 +1,8 @@
-//! The Windows title bar in the app's own colors.
-//!
-//! The main window keeps the native title bar on Windows, so its buttons,
-//! snap layouts and drag behave like every other window. Windows paints that
-//! bar from the system theme, which leaves a light bar over a dark app theme
-//! (and the reverse). The frontend pushes the color of the app shell and its
-//! text on every theme change, and this paints the bar with them.
-//!
-//! Two layers, because Windows 10 ignores the color attributes. The window
-//! theme makes the bar dark or light everywhere and also picks the color of
-//! the caption buttons; the caption and text colors then give Windows 11 the
-//! exact theme color. `dark: None` hands the theme back to the system: the
-//! window theme also sets `prefers-color-scheme` in the web view, so pinning it
-//! while the app follows the system would freeze the app on the pinned mode.
-//! Spec: docs/contrib/color-themes.md (section 1, the Windows title bar)
+//! The Windows title bar in the app's own colors: the frontend pushes the shell
+//! and text colors on every theme change. The window theme sets dark or light
+//! (Windows 10 ignores the color attributes); the caption and text colors give
+//! Windows 11 the exact color. `dark: None` hands the theme back to the system,
+//! as pinning it would freeze the web view's `prefers-color-scheme`.
 
 #[cfg(target_os = "windows")]
 pub fn paint(window: &tauri::WebviewWindow, caption: [u8; 3], text: [u8; 3], dark: Option<bool>) {
@@ -23,6 +13,10 @@ pub fn paint(window: &tauri::WebviewWindow, caption: [u8; 3], text: [u8; 3], dar
     };
 
     let _ = window.set_theme(dark.map(|d| if d { Theme::Dark } else { Theme::Light }));
+    // The window and WebView2 background too: a window revealed from the
+    // tray after a long hide shows it until the page draws again.
+    let [r, g, b] = caption;
+    let _ = window.set_background_color(Some(tauri::window::Color(r, g, b, 0xFF)));
     let Ok(handle) = window.hwnd() else {
         return;
     };

@@ -3,9 +3,9 @@ id: 7f21
 title: "Pátek: přistání"
 ---
 
-Přistál jsem v poledne po třech hodinách spánku.
+![Úzká tokijská ulička v noci, ověšená červenými papírovými lucernami.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Úzká tokijská ulička v noci, ověšená červenými papírovými lucernami.](/onboarding/tokyo-night.webp)
+Přistál jsem v poledne po třech hodinách spánku.
 
 Vlak do města byla první věc, která mě překvapila. Nikdo nemluvil. Přijel na vteřinu přesně. Na nástupišti stál automat, který prodával horkou kávu v plechovce.
 

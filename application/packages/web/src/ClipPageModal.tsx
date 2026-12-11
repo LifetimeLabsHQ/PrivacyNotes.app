@@ -22,13 +22,9 @@ import { clipLabels, noticeFor, readClipPictures, writeClipPictures, type ClipNo
 const PREVIEW_CHARS = 900;
 
 /**
- * Web clipper, from the + menu: an address, a preview of the note once the
- * page is downloaded, whether to keep its pictures, and Save. The clip is the
- * page's main text; a bookmark is only the fallback when the page cannot be
- * clipped, and the window saves it then and says so. The preview renders the
- * clip's Markdown through the app's sanitizing renderer with its pictures
- * left out, never the page's own HTML.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 5.2, D11)
+ * Web clipper, from the + menu. A bookmark is only the fallback when the page
+ * cannot be clipped, and the window says so. The preview renders the clip's
+ * Markdown through the app's sanitizing renderer, never the page's own HTML.
  */
 export default function ClipPageModal({
   token,

@@ -7,7 +7,7 @@ starred: true
 order: 0
 ---
 
-![Hot-air balloons over a wide valley in the morning light.](/onboarding/welcome.webp)
+![Hot-air balloons over a wide valley in the morning light.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">This is your private workspace</span></h1>
 

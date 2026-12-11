@@ -7,7 +7,6 @@
  * string id and validated at build time. Price mentions use {price},
  * {earlyPrice}, {proPrice} tokens - never literal dollar amounts.
  * Editable by hand or via the local builder: pnpm landing:builder.
- * Spec: docs/internal/plans/marketing-pages.md (these landing pages are English only, permanently)
  */
 export default {
   kind: 'feature',

@@ -36,7 +36,6 @@ import {
  * The group headers of a notes list: the hook every pane calls, the header
  * row, and the fold state behind it. A pane hands its sorted notes in and
  * renders the entries it gets back, so no pane holds a copy of the rules.
- * Spec: docs/internal/specs/list-groups.md
  */
 
 // Device-local, like the layout. The demo gets its own key, because `?demo=1`
@@ -63,7 +62,10 @@ function useGroupFold(scope: string) {
     (fn: (prev: Set<string>) => Set<string>) => {
       setAll((prev) => {
         const next = fn(new Set(Array.isArray(prev[scope]) ? prev[scope] : []));
-        const out = { ...prev, [scope]: [...next] };
+        // The other scopes come from storage, not from this copy: one pane can
+        // hold two stores (Tasks: its groups and its sections), and a stale
+        // copy would put back a fold the other one just changed.
+        const out = { ...readFolds(), [scope]: [...next] };
         if (next.size === 0) delete out[scope];
         try {
           localStorage.setItem(foldKey(), JSON.stringify(out));
@@ -76,6 +78,14 @@ function useGroupFold(scope: string) {
     [scope],
   );
   return { folded, update };
+}
+
+/** `prev` with `key` flipped: a folded key opens, an open one folds. */
+function toggled(prev: ReadonlySet<string>, key: string): Set<string> {
+  const next = new Set(prev);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
 }
 
 const TYPE_LABEL_KEYS: Record<string, string> = {
@@ -158,9 +168,7 @@ const ListGroupHeader = memo(function ListGroupHeader({
       // padding, so in the grid the header reaches up through it (-top-4 with
       // pt-4): tiles never show above it. -mt-3 takes back the grid's gap-3
       // and no more, so the header's box never covers the tile above it.
-      // In list view, non-first groups get a subtle top hairline + extra top
-      // breathing room so Pinned / Other / date groups read as distinct bands
-      // while individual rows stay line-free.
+      // In list view, non-first groups get a hairline and extra top room.
       className={`pn-list-group sticky z-10 bg-surface-1 ${
         grid
           ? 'col-span-full -top-4 -mt-3 pt-4'
@@ -200,7 +208,7 @@ export type ListEntry =
   | { kind: 'header'; group: ListGroup; collapsed: boolean }
   | { kind: 'note'; note: LocalNote }
   /** The days between two entries while a tracker is in focus in Journals;
-   *  `longest` marks the widest gap of the list. Spec: docs/internal/specs/tracker-focus-771.md (section 4) */
+   *  `longest` marks the widest gap of the list. */
   | { kind: 'gap'; days: number; longest: boolean; key: string };
 
 /** The collator `compareNotes` sorts titles with, so a letter group never cuts a run in two. */
@@ -208,12 +216,9 @@ const titleCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeri
 
 /** Today's local date, renewed at local midnight, when the window comes
  *  back (a sleeping machine fires no timer on time), and once a minute, so a
- *  list left open overnight moves its "Today" items to "Yesterday". The
- *  minute check is for Android: its WebView freezes timers in the background
- *  and its timer clock stops in deep sleep, so the midnight timer can fire
- *  hours late and the check-in and medication cards keep the day before
- *  (the likely cause of GitHub #781, not reproduced on a phone). The same
- *  string keeps the render where it is. */
+ *  list left open overnight moves "Today" items to "Yesterday". The minute
+ *  check is for Android: its WebView freezes background timers and the timer
+ *  clock stops in deep sleep, so the midnight timer can fire hours late. */
 export function useToday(): string {
   const [today, setToday] = useState(() => toLocalIso(new Date()));
   useEffect(() => {
@@ -238,8 +243,7 @@ export function useToday(): string {
  * The grouped form of any sorted item list, or null entries when it needs no
  * headers: during a search, or when `showGroups` is off / sorting by size and
  * the list does not mix pinned and unpinned items. Selection mode ignores the
- * fold, so "Select all", a Shift range and a bulk action never reach an item
- * that is not on screen.
+ * fold, so a bulk action never reaches an item that is not on screen.
  */
 export function useItemGroups<T>({
   items,
@@ -377,10 +381,7 @@ export function useItemGroups<T>({
             if (e.altKey && groupKeys.length > 1) {
               return prev.has(group.key) ? new Set() : new Set(groupKeys);
             }
-            const next = new Set(prev);
-            if (next.has(group.key)) next.delete(group.key);
-            else next.add(group.key);
-            return next;
+            return toggled(prev, group.key);
           })
         }
         onContextMenu={
@@ -400,6 +401,29 @@ export function useItemGroups<T>({
   // pin on the row would only repeat the header (ui-patterns.md section 224).
   const pinnedGroup = groups?.some((g) => g.key === PINNED_KEY) ?? false;
   return { entries, header, pinnedGroup };
+}
+
+/**
+ * The top-level sections of a list, above its groups (Tasks in list view).
+ * Each heading folds like a group header, in the same store under its own
+ * scope, so "Collapse all groups" never folds a section.
+ */
+export function useSectionFold(scope: string, selectionMode: boolean) {
+  const fold = useGroupFold(scope);
+  const isFolded = (key: string) => !selectionMode && fold.folded.has(key);
+  const header = (key: string, label: string, count: number, first: boolean) => (
+    <ListGroupHeader
+      label={label}
+      count={count}
+      collapsed={isFolded(key)}
+      foldable={!selectionMode}
+      grid={false}
+      first={first}
+      as="div"
+      onToggle={() => fold.update((prev) => toggled(prev, key))}
+    />
+  );
+  return { isFolded, header };
 }
 
 /**

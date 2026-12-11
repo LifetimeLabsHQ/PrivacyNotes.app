@@ -28,9 +28,8 @@ export function writeToolbarPref(visible: boolean) {
 
 // Where the format bar sits: at the bottom (above the keyboard) by default on
 // Android and iOS phones and tablets so Android's floating Cut/Copy/Paste bar
-// never covers a top toolbar on line 1 (GitHub #1146), and at the top on
+// never covers a top toolbar on line 1, and at the top on
 // desktop. Per device; an explicit user pick in Settings > Toolbar always wins.
-// Spec: docs/internal/specs/format-bar.md (section 7)
 const BAR_POSITION_KEY = 'privacynotes.editor.barPosition';
 export type BarPosition = 'top' | 'bottom';
 
@@ -75,8 +74,6 @@ export function clearBarPositionPref() {
   }
 }
 
-// Spec: docs/internal/design/ui-patterns.md (outline panel) - remember the outline open/closed
-// choice across notes and sessions, like the toolbar visibility pref.
 const OUTLINE_PREF_KEY = 'privacynotes.editor.outlineOpen';
 
 export function readOutlinePref(): boolean {
@@ -96,12 +93,9 @@ export function writeOutlinePref(open: boolean) {
 }
 
 /**
- * Line numbers (GitHub #727 follow-up): the Markdown view numbers each line
- * of the text, and the formatted view and the split view's preview show the
- * number of the line each block starts on. Device-local and off by default,
- * like the outline; it names no note, so a sign-out keeps it. A store, so
- * every view that draws numbers turns them on together.
- * Spec: docs/internal/specs/editor-mode-toggle.md (Line numbers)
+ * Line numbers: the Markdown view numbers each line, the formatted view and the
+ * split preview show the line each block starts on. Device-local, off by default,
+ * names no note, so a sign-out keeps it. A store, so every view turns them on together.
  */
 const LINE_NUMBERS_KEY = 'privacynotes.editor.lineNumbers';
 let lineNumbersOn = readFlag(LINE_NUMBERS_KEY);
@@ -127,11 +121,10 @@ export function useLineNumbersPref(): boolean {
 }
 
 /**
- * How Vault item Notes render in view mode (and remembered when toggled in
- * NotesField): `'formatted'` or `'markdown'`, or `null` when the user has not
- * flipped the Vault Notes toggle on this device yet (falls back to the app's
- * default `editorMode`). Device-local; names no note, so sign-out keeps it.
- * GitHub #1128.
+ * How Vault item Notes render in view mode (remembered when toggled in
+ * NotesField): `'formatted'` or `'markdown'`, or `null` before the toggle is
+ * flipped on this device (falls back to the app's `editorMode`). Device-local;
+ * names no note, so sign-out keeps it.
  */
 export type VaultNotesMode = 'formatted' | 'markdown';
 const VAULT_NOTES_MODE_KEY = 'privacynotes.editor.vaultNotesMode';
@@ -162,11 +155,9 @@ export function useVaultNotesMode(): VaultNotesMode | null {
 }
 
 /**
- * Quiet top hairline separating a note's body from its bottom counts row
- * (GitHub #1031). Device-local and off by default: a layout taste for this
- * screen, kept across sign-out like line numbers. A store, so the menu,
- * side-by-side panes and Markdown folder panes stay in sync.
- * Spec: docs/internal/design/ui-patterns.md section 217
+ * Quiet top hairline separating a note's body from its bottom counts row.
+ * Device-local, off by default, kept across sign-out like line numbers. A
+ * store, so the menu, side-by-side panes and folder panes stay in sync.
  */
 const FOOTER_DIVIDER_KEY = 'privacynotes.editor.footerDivider';
 let footerDividerOn = readFlag(FOOTER_DIVIDER_KEY);
@@ -193,10 +184,8 @@ export function useFooterDividerPref(): boolean {
 
 /**
  * Whether the note status bar (counts and mode link) stays pinned under the
- * scrolling column on screens with the desktop footer. Device-local, like
- * the divider hairline: a layout choice for this screen, kept in a store so
- * side-by-side panes stay in sync.
- * Spec: docs/internal/design/ui-patterns.md section 217
+ * scrolling column on screens with the desktop footer. Device-local, in a
+ * store so side-by-side panes stay in sync.
  */
 const FOOTER_PINNED_KEY = 'privacynotes.footerPinned';
 let footerPinnedOn = readFlag(FOOTER_PINNED_KEY);
@@ -247,12 +236,9 @@ export function useCharCountPref(): boolean {
 }
 
 /**
- * The formatted preview beside the Markdown view (SourcePreviewPane.tsx), on
- * a pane wide enough for two columns. Device-local like the outline: how
- * this screen lays the view out. Never a value of the synced `editorMode`,
- * which an older client would read as its default and sync back. It names
- * no note, so a sign-out keeps it.
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2, decision 1)
+ * The formatted preview beside the Markdown view (SourcePreviewPane.tsx), on a
+ * wide pane. Device-local, and never a value of the synced `editorMode`, which an
+ * older client would read as its default and sync back. Names no note.
  */
 const SOURCE_PREVIEW_KEY = 'privacynotes.editor.sourcePreview';
 
@@ -272,9 +258,8 @@ export function writeSourcePreviewPref(on: boolean) {
   }
 }
 
-// Which side the preview takes: the start (the default, the left in a
-// left-to-right language: the note as it reads, then its Markdown; owner,
-// 2026-11-20) or the end. Device-local like the pref above.
+// Which side the preview takes: the start (the default; the left in a
+// left-to-right language) or the end. Device-local like the pref above.
 const SOURCE_PREVIEW_FIRST_KEY = 'privacynotes.editor.sourcePreviewFirst';
 
 export function readSourcePreviewFirst(): boolean {
@@ -294,19 +279,10 @@ export function writeSourcePreviewFirst(first: boolean) {
 }
 
 /**
- * The swatch last picked from each of the editor's two colour popovers, so
- * the toolbar button can apply it again in one press. GitHub #248.
- *
- * Stored as the swatch NAME, never its value. The highlight palette's
- * default entry carries no colour at all - it serializes as `==text==` -
- * so a stored value cannot express it, and a name still resolves if the
- * palette values are ever re-tuned.
- *
- * Device-local, like the two prefs above. The settings blob takes the
- * remote copy for every scalar field, so a value that changes on each pick
- * would let two devices in one sitting overwrite each other's colour for
- * no gain: a fresh device trains itself on the first swatch its owner
- * picks. Spec: docs/internal/design-decisions.md (remembered editor colours)
+ * The swatch last picked from each color popover, so the toolbar button can repeat it.
+ * Stored as the NAME: the default highlight has no color value, and a name survives re-tuning.
+ * Device-local, so devices do not clash: a fresh device trains itself on the first swatch its owner
+ * picks.
  */
 export type ColorPrefKind = 'text' | 'highlight';
 
@@ -332,12 +308,9 @@ export function writeColorPref(kind: ColorPrefKind, name: string) {
 }
 
 /**
- * The Kanban board a new insert starts from: the number of columns (3 or 4)
- * and each column's color, taken from the last board inserted or changed on
- * this device. The column names are not remembered: a new board always
- * starts from the default names in the reader's language. Device-local, for
- * the reason the colour picks above are.
- * Spec: docs/internal/issues/0270.md (Spec, remember)
+ * The Kanban board a new insert starts from: the column count (3 or 4) and each
+ * column's color, from the last board inserted or changed on this device. Names
+ * are not remembered: a new board uses the default names in the reader's language.
  */
 export interface KanbanPref {
   count: 3 | 4;
@@ -380,7 +353,7 @@ export function writeKanbanPref(pref: KanbanPref) {
 }
 
 // The Connections panel shares the outline's corner and remembers its
-// open/closed choice the same way. Spec: docs/internal/issues/0351.md (Spec)
+// open/closed choice the same way.
 const CONNECTIONS_PREF_KEY = 'privacynotes.editor.connectionsOpen';
 
 export function readConnectionsPref(): boolean {
@@ -400,14 +373,9 @@ export function writeConnectionsPref(open: boolean) {
 }
 
 /**
- * The sections folded in each note (heading and list folds, editorFolds.ts),
- * as fold keys. Device-local and never synced: a fold is how this screen
- * shows the note, not a change to it. Bounded by itself to the notes folded
- * most recently, so nothing grows without end. It names note ids, so a
- * sign-out removes it (clearAccountScopedUiState in authStorage.ts), and only
- * a live sign-in on a trusted device outside the demo reads or writes it on
- * disk.
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Where the fold state lives)
+ * The sections folded in each note (editorFolds.ts), as fold keys. Device-local,
+ * never synced. It names note ids, so a sign-out removes it (`clearAccountScopedUiState`
+ * in authStorage.ts); only a live sign-in on a trusted device, not the demo, touches disk.
  */
 const FOLDS_KEY = 'privacynotes.editor.folds';
 const FOLDS_MAX_NOTES = 500;
@@ -439,8 +407,8 @@ function readFoldMap(): Record<string, FoldRecord> {
     const raw = JSON.parse(localStorage.getItem(FOLDS_KEY) ?? 'null') as unknown;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const map = raw as Record<string, FoldRecord>;
-    // Scrub any legacy plaintext fold keys (heading/task words) left from
-    // before fold keys were hashed, so no note words stay on disk.
+    // Scrub legacy plaintext fold keys (heading/task words) so no note words
+    // stay on disk.
     let scrubbed = false;
     for (const id of Object.keys(map)) {
       const rec = map[id];

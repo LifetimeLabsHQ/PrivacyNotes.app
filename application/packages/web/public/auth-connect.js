@@ -1,7 +1,7 @@
 // This page has no app bundle and no auth client. It hands a one-time PKCE
 // code only to its exact same-origin opener, or to an explicit local copy,
 // which a phone browser never gets (auth-phone.js).
-// tests/accountConnection.test.ts covers refusal and URL scrubbing.
+// A test covers refusal and URL scrubbing.
 (function () {
   'use strict';
   function role(name) { return document.querySelector('[data-role="' + name + '"]'); }

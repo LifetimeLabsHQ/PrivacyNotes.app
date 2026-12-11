@@ -11,18 +11,15 @@ import type { useShellState } from './useShellState';
 
 // A sibling of the editor that mounts only while open, never above it, so its
 // Suspense boundary cannot disconnect the editor (see the Markdown imports).
-// The chunk loads a moment after sign-in and is then rendered directly: a lazy
-// component suspends on its first render even with its chunk in, and React
-// holds the reveal that follows for its 300 ms throttle.
-// A chunk that cannot load (offline, before it was ever fetched) closes the
-// switcher and loads again on the next open, never the crash screen.
+// Rendered directly once its chunk is in: a lazy component suspends on its first
+// render even then, and React holds the reveal for its 300 ms throttle.
+// A chunk that cannot load (offline) closes the switcher and retries on the next open.
 const loadQuickSwitcher = () => import('../QuickSwitcher');
 const QuickSwitcherLazy = lazyModal(() => loadQuickSwitcher().then((m) => m.default));
 // The Calendar pillar's two panes load on first open, so the boot chunk
 // carries neither, and are fetched a moment after sign-in, so a Calendar
 // first opened offline (or from Ninja) still opens. A pane that cannot load
 // leaves its place empty until the next open.
-// Spec: docs/internal/specs/calendar-pillar-spec.md (step 1)
 const loadCalendarPane = () => import('../CalendarPane');
 const loadCalendarAgenda = () => import('../CalendarAgenda');
 let QuickSwitcherLoaded: typeof import('../QuickSwitcher').default | null = null;
@@ -51,7 +48,6 @@ export function useQuickSwitcher(args: {
   const [quickSwitcherMount, setQuickSwitcherMount] = useState(0);
   // Set while the switcher runs for the Ninja box above another app: it is
   // invisible here, and the box draws it (ninjaHost.ts).
-  // Spec: docs/internal/plans/ninja-anywhere-694.md (section 3)
   const [quickSwitcherRemote, setQuickSwitcherRemote] = useState(false);
   useEffect(() => {
     registerNinjaHelpOpener((articleId) => {
@@ -81,7 +77,6 @@ export function useQuickSwitcher(args: {
       setQuickSwitcherMount((n) => n + 1);
     },
     // A note from the box's note mode, while this window is unlocked.
-    // Spec: docs/internal/specs/quick-note-694.md (section 5.2 step 4)
     saveNote: async (input) => {
       const answer = await import('../quickNoteQueue').then((q) => q.saveQuickNote(input, hasLiveSignIn));
       if (answer === 'saved') await refresh();

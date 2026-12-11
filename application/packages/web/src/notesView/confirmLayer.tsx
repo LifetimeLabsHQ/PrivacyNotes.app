@@ -139,7 +139,7 @@ export function renderCalendarQuestion(args: {
     const del = q.kind === 'delete';
     return (
       <ConfirmModal
-        // Above the item's "..." menu, where the Schedule view asks it (#696).
+        // Above the item's "..." menu, where the Schedule view asks it.
         layer="z-[60]"
         title={t(del ? 'shell:repeat.deleteTitle' : 'shell:repeat.changeTitle')}
         confirmLabel=""
@@ -199,7 +199,7 @@ export function renderBulkTrash(args: {
   mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
   executeBulkTrash: () => Promise<void>;
   dismissBulkTrash: () => void;
-  /** The personas among the items that logins use: a line each. Spec: docs/contrib/personas.md (section 6.4) */
+  /** The personas among the items that logins use: a line each. */
   personaLines: { id: string; name: string; logins: number; gatedLogins: number; gated: boolean; titles: string[]; more: number }[];
 }) {
   const {
@@ -218,7 +218,7 @@ export function renderBulkTrash(args: {
       extra={{
         label: t('shell:contextMenu.deleteForever'),
         // "Don't ask again" is about the Trash step, so this answer
-        // leaves the setting as it is (#630).
+        // leaves the setting as it is.
         onSelect: () => { setSkipTrashConfirm(false); void executeBulkDeleteForever(); },
       }}
       footnote={personaTrashAsk(personaLines.length > 0).keyHint && (
@@ -231,7 +231,7 @@ export function renderBulkTrash(args: {
       )}
       onConfirm={() => {
         // "Don't ask again" turns the question off on every device; the
-        // Editor settings turn it back on (#603).
+        // Editor settings turn it back on.
         if (skipTrashConfirm) mutateSettings((prev) => ({ ...prev, confirmTrash: false }));
         setSkipTrashConfirm(false);
         void executeBulkTrash();
@@ -283,7 +283,7 @@ export function renderArchiveConfirm(args: {
       enterConfirms
       onConfirm={() => {
         // "Don't ask again" turns the question off on every device; the
-        // Editor settings turn it back on (#713).
+        // Editor settings turn it back on.
         if (skipArchiveConfirm) mutateSettings((prev) => ({ ...prev, confirmArchive: false }));
         setSkipArchiveConfirm(false);
         void archivePending.run();
@@ -379,7 +379,7 @@ export function renderTagConfirm(args: {
   tagConfirm: { type: 'merge' | 'delete' | 'delete-with-notes'; tag: string; targetTag?: string; count: number; skipped?: number; onConfirm: () => void; } | null;
   t: TFunction<"notes", undefined>;
   setTagConfirm: ReturnType<typeof useTagActions>['setTagConfirm'];
-  /** The personas among the tag's notes that logins use: a line each. Spec: docs/contrib/personas.md (section 6.4) */
+  /** The personas among the tag's notes that logins use: a line each. */
   personaLines: { id: string; name: string; logins: number; gatedLogins: number; gated: boolean; titles: string[]; more: number }[];
 }) {
   const { tagConfirm, t, setTagConfirm, personaLines } = args;

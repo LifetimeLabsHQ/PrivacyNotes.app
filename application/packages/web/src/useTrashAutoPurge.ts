@@ -6,18 +6,10 @@ import { purgeExpiredTrash, trashPurgeMayRun } from './trashPurge';
 import { loadLocalSettings } from './userSettings';
 
 /**
- * Runs the trash auto-purge once per app open, at the first render where it
- * may: after a sync pass in this session has pulled the notes and read the
- * settings from the server (`ready`, useSyncOrchestrator's trashPurgeReady),
- * or at once in demo mode, which has no sync. trashPurge.ts says why it may
- * never decide earlier.
- *
- * The day count comes from the settings cache, which that pass read from the
- * server. React state can lag it: a settings change made during the pass keeps
- * the pass from writing its result into state. `dayCount` is here only so a
- * change to the setting re-runs the check.
- *
- * The blob GC runs after the write, over the rows it tombstoned.
+ * Runs the trash auto-purge once per app open, once `ready` (a sync pass has
+ * pulled notes and settings) or in demo mode; trashPurge.ts says why never
+ * earlier. The days come from the settings cache, which state can lag, so
+ * `dayCount` only re-runs the check.
  */
 export function useTrashAutoPurge({
   ready,

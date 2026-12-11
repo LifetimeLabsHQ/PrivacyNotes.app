@@ -1,35 +1,7 @@
 /**
- * Which sign-in is live in this tab, and whether a sign-out has begun since
- * a piece of work started.
- *
- * A sign-out removes the phrase, the PIN wrap, the PIN cache and the
- * settings cache, and work that began before it can end after it. A sync
- * pass whose settings step finds no phrase and no lock puts the phrase back
- * for what it takes to be a device with no door, and puts back the PIN wrap
- * of an account that has one. A sign-in whose own phrase write is still
- * waiting on IndexedDB lands after the wipe. A revalidation, or a sign-in
- * still in its first awaits, turns the signed-out screen back into the open
- * vault. Another tab of the same account never hears of the sign-out at all
- * and writes the phrase back on its next pass. Each one leaves this device
- * signed in behind a screen that says it is not, and the phrase on disk lets
- * the next start, or one click on the offer to carry on, sign in with nobody
- * typing anything.
- *
- * So the writes ask, not the paths that reach them. Work takes a stamp as it
- * starts, and a write it makes later lands only when no sign-out began in
- * between, in this tab or in another one; it asks again once written and
- * undoes itself, because another tab's sign-out can fall between the check
- * and the write. The phrase write also needs the phrase to be the live
- * sign-in's. An authentication goes live only with the stamp of its own
- * start. A sign-out ends the live sign-in here before its first await, and
- * announces itself and removes the credentials at both its start and its
- * end: the notice alone refuses every other tab's older work, and those
- * tabs leave the vault.
- *
- * Imports only demo.ts and oauthPending.ts, which import nothing, so every
- * writer can read it without a cycle. The demo keeps its own announcement key, so a demo tab
- * never signs out a real account on the same origin.
- * Pinned by tests/phraseAtRest.test.ts and tests/authInvariants.test.ts.
+ * Which sign-in is live in this tab, and whether a sign-out began since work
+ * started: a late write lands only if none did, here or in another tab, and
+ * undoes itself if one fell between; else the phrase on disk signs in unprompted.
  */
 import { credentialKey, isDemoMode } from './demo';
 import { dropOAuthPending } from './oauthPending';
@@ -38,6 +10,8 @@ import { dropOAuthPending } from './oauthPending';
  *  seen, and the last sign-out announced by any tab. */
 export type SignInStamp = { readonly count: number; readonly announced: string | null };
 
+// This module imports only demo.ts and oauthPending.ts, which import nothing, so
+// every writer can read it without a cycle.
 let signOutsBegun = 0;
 let live: { phrase: string; stamp: SignInStamp } | null = null;
 let finishSettled: Promise<void> = Promise.resolve();
@@ -66,6 +40,7 @@ let channel: BroadcastChannel | null | undefined;
 // Duress PIN).
 let wipeToken: string | null = null;
 
+// credentialKey gives the demo its own key, so a demo tab never signs out a real account.
 function announcementKey(): string {
   return credentialKey('privacynotes.signedOut');
 }
@@ -136,12 +111,11 @@ export function endLiveSignIn(): void {
   live = null;
 }
 
-/** Tells every other tab of this browser that this one signed out. Only a
- *  tab that owns the shared storage may say it, because the others act on
- *  it. Storage events skip the tab that writes, and fire only on a change,
- *  so each sign-out writes a value of its own. A wipe opens with `'wipe'`
- *  and closes with `'wipeEnd'`: the closing notice reuses the opening one's
- *  token without the suffix, so the notice that stays in storage looks like a
+/** Tells every other tab of this browser that this one signed out; only a tab
+ *  that owns the shared storage may say it, because the others act on it. Each
+ *  sign-out writes a value of its own (storage events fire only on a change). A
+ *  wipe opens with `'wipe'` and closes with `'wipeEnd'`, which reuses the
+ *  token without the suffix, so the notice left in storage looks like a
  *  sign-out's. */
 export function announceSignOut(kind?: 'wipe' | 'wipeEnd'): void {
   // Later than anything this tab has seen, even within one millisecond.
@@ -203,13 +177,11 @@ export function adoptLiveSignIn(phrase: string, since: SignInStamp): boolean {
   return true;
 }
 
-// The record that a sign-out or a wipe began on this browser, written with
-// its first removal and removed as its last step. A start that finds it
-// finishes the job before anything reads a session (signOutFinish.ts), so a
-// page that ends in between (a closed tab, a quit, a reload) leaves no
-// session, phrase or wrap behind (beta.privacynotes.app #211). Its value is
-// the one sign-out's own token, so a sign-out can ask whether a sign-in went
-// live since it began (beta #213 item 4): that sign-in removed the mark.
+// The record that a sign-out or wipe began, written with its first removal and
+// removed as its last step. A start that finds it finishes the job before
+// anything reads a session (signOutFinish.ts), so a page that ends in between
+// leaves no session, phrase or wrap behind. Its value is the sign-out's own
+// token, so it can ask whether a sign-in went live since: that sign-in removed it.
 function markKey(): string {
   return credentialKey('privacynotes.signOutBegun');
 }

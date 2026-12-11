@@ -38,10 +38,9 @@ export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
 }) {
   /**
    * Bring the node at the position `find` returns into view and flash it.
-   * Shared by the jump to a file from the Files pillar, the rename that
-   * pillar asks for, and a note-link to a heading. Best effort by nature: it
-   * runs on animation frames, which a hidden or throttled tab never
-   * delivers, so no caller may depend on it having finished.
+   * Shared by the Files pillar's jump and rename and by a note-link to a
+   * heading. Best effort: it runs on animation frames, which a hidden or
+   * throttled tab never delivers, so no caller may depend on it finishing.
    */
   const revealNode = useCallback((
     find: () => number,

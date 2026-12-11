@@ -1,16 +1,14 @@
 /**
- * The passkey request and its answer as they travel: page script, relay,
- * background, popup, and back. Every binary value is unpadded base64url, so
- * each hop is plain JSON. No import: the page script runs on every https
- * page and stays small.
- * Spec: docs/contrib/passkeys.md (section 5.4)
+ * The passkey request and its answer between page script, relay,
+ * background and popup; binary values are unpadded base64url JSON. No
+ * import: the page script runs on every https page and stays small.
  */
 
 export type PasskeyKind = 'create' | 'get';
 
 export interface WirePrf {
   eval?: { first: string; second?: string };
-  /** Credential id to its inputs; it wins over `eval` (review 21). */
+  /** Credential id to its inputs; it wins over `eval`. */
   evalByCredential?: Record<string, { first: string; second?: string }>;
 }
 
@@ -28,7 +26,7 @@ export interface WireCreateOptions {
 export interface WireGetOptions {
   rpId?: string;
   challenge: string;
-  allowCredentials: { id: string; type: string }[];
+  allowCredentials: { id: string; type: string; transports?: string[] }[];
   userVerification?: string;
   timeout?: number;
   extensions?: { prf?: WirePrf };
@@ -64,7 +62,7 @@ export interface WireCredential {
  *  DOMException name. */
 export type PasskeyResult =
   | { kind: 'credential'; credential: WireCredential }
-  | { kind: 'fallback' }
+  | { kind: 'fallback'; waitFocus?: boolean }
   | { kind: 'error'; name: string }
   /** To `isUserVerifyingPlatformAuthenticatorAvailable`: PrivacyNotes can answer. */
   | { kind: 'available' };
@@ -73,7 +71,7 @@ export type PasskeyResult =
 
 export type PageMessage =
   | { pn: 'passkey-request'; id: string; kind: PasskeyKind; options: WireOptions }
-  /** `isUserVerifyingPlatformAuthenticatorAvailable()` (review 18). */
+  /** `isUserVerifyingPlatformAuthenticatorAvailable()`. */
   | { pn: 'passkey-uvpa'; id: string }
   | { pn: 'passkey-abort'; id: string }
   | { pn: 'passkey-ack'; id: string }
@@ -88,9 +86,23 @@ export interface PasskeyRequestMessage {
   options: WireOptions;
   /** The page had a user action when it asked, as the relay read it. */
   active: boolean;
+  /** The page had a user action earlier in its lifetime (`userActivation.hasBeenActive`). */
+  hasBeenActive?: boolean;
+  /** The document was visible (`visibilityState === 'visible'`) when it asked. */
+  visible: boolean;
+  /** The document had focus (`document.hasFocus()`) when it asked. */
+  focused: boolean;
+  /** False when any ancestor frame has a different origin from this document. */
+  sameOriginWithAncestors?: boolean;
 }
 export interface PasskeyAbortMessage {
   type: 'passkey-abort';
+  id: string;
+}
+/** The asking document unloaded (`pagehide`): drop the pending request cleanly
+ *  without counting it as a page-script `AbortController` strike. */
+export interface PasskeyUnloadMessage {
+  type: 'passkey-unload';
   id: string;
 }
 /** The popup to the tab, with `tabs.sendMessage`. */
@@ -107,13 +119,12 @@ export type DoorReply = { kind: 'prompt' } | { kind: 'fallback' };
 // The two scripts' pages. No port in a pattern: Firefox does not take one,
 // so the scripts and the door leave the app's development ports out by
 // `isOurOrigin` instead.
-// Spec: docs/contrib/passkeys.md (section 5.4, two content scripts, P4)
 export const PASSKEY_MATCHES = ['https://*/*', 'http://localhost/*'];
 export const PASSKEY_EXCLUDES = ['https://privacynotes.app/*', 'https://*.privacynotes.app/*'];
 
 /** A message or port from one of the extension's own pages (the popup, as
  *  a popup or as a small window), by its address: a popup window carries
- *  `sender.tab`, and Firefox sets it on `tabs.sendMessage` too (review 4). */
+ *  `sender.tab`, and Firefox sets it on `tabs.sendMessage` too. */
 export function fromOwnPage(sender: { id?: string; url?: string } | undefined, extensionId: string | undefined, extensionUrl: string): boolean {
   return !!sender && !!extensionId && sender.id === extensionId && !!sender.url?.startsWith(extensionUrl);
 }
@@ -133,18 +144,22 @@ export function isOurOrigin(origin: string): boolean {
 /** The ES256 COSE algorithm, the only one the provider makes. */
 export const ES256 = -7;
 
-/** The relay's ack must come this fast, or the page script calls the browser.
- *  Spec: docs/contrib/passkeys.md (section 5.4, review 7) */
+/** The relay's ack must come this fast, or the page script calls the browser. */
 export const ACK_MS = 250;
-/** After a fallback the page script waits for its focus at most this long. */
+/** After a fallback from our popup, the page script waits for focus at most this long. */
 export const FOCUS_WAIT_MS = 10_000;
+/** After an immediate fallback (no popup opened), cap any focus wait so a
+ *  redirecting or unfocused document never stalls for 10 seconds. */
+export const IMMEDIATE_FALLBACK_FOCUS_MS = 500;
+/** Diagnostic trace key in `storage.session` (host + reason only, never secrets). */
+export const PASSKEY_TRACE_KEY = 'passkeyTrace';
 /** A request is forgotten after this long. */
 export const REQUEST_MAX_MS = 180_000;
 /** The most a request's options may take as JSON, in characters: the door
  *  keeps them in session storage, which every request and the unlock share. */
 export const REQUEST_MAX_CHARS = 65_536;
 /** The page script's own deadline after the ack: the relay may be gone
- *  (Firefox removes it on unload) and never answer (review 12). */
+ *  (Firefox removes it on unload) and never answer. */
 export const ANSWER_MAX_MS = REQUEST_MAX_MS + 5_000;
 /** No prompt for an origin this long after the person dismissed one. */
 export const COOLDOWN_MS = 60_000;

@@ -2,7 +2,6 @@
  * The browser extension's store listings, by browser name as the Add button
  * shows it. Null until the store has published the listing; Settings >
  * Extension shows Coming soon for those.
- * Spec: docs/internal/plans/browser-extension-build.md (section 9.5, store listing)
  */
 type ExtensionBrowser = 'Chrome' | 'Firefox' | 'Edge';
 

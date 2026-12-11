@@ -89,7 +89,7 @@
     "event": "日程"
   },
   "vaultFilter": {
-    "label": "按类型筛选保险库",
+    "label": "按类型筛选保险库项目",
     "all": "全部",
     "logins": "登录信息",
     "passkeys": "通行密钥",
@@ -97,7 +97,10 @@
     "personas": "虚拟身份",
     "identities": "身份信息",
     "keys": "密钥",
-    "wifi": "Wi-Fi 网络"
+    "wifi": "Wi-Fi 网络",
+    "weak": "弱密码",
+    "leaked": "已泄露的密码",
+    "reused": "重复使用的密码"
   },
   "journal": {
     "newEntry": "新建日记"
@@ -121,7 +124,8 @@
     "placeholderVault": "搜索保险库…",
     "placeholderNotes": "搜索笔记…",
     "placeholderEvents": "搜索日程…",
-    "placeholderDrawings": "搜索画布…"
+    "placeholderDrawings": "搜索画布…",
+    "resultCount_other": "{{formatted}} 个结果"
   },
   "selection": {
     "countOf": "已选择 {{selected}}/{{total}} 项",
@@ -522,6 +526,7 @@
     "statAvgSpeed": "平均速度",
     "statMax": "最高 {{value}}",
     "statAscentDescent": "爬升 / 下降",
+    "statHeartRate": "心率",
     "statPower": "功率",
     "statPowerCadence": "功率 · 步频/踏频",
     "statCadence": "步频/踏频",

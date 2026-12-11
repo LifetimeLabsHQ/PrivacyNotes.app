@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from '@phosphor-icons/react';
 import { useCommitOnCollapse } from './PillShell';
 import { NO_TEXT_ASSIST } from '../formFields';
 
 /**
- * The one language of every tracker panel, in the check-in card and in the
- * journal entry: a question, then one input. A single-value input (a tile, a
- * choice) commits on the tap and the pass moves on; a many-value or a typed
- * input (chips, a number) commits as it changes and the pass moves on with
- * Next. The scale tiles live in `MoodScale.tsx` (`ScaleTiles`).
- * Spec: docs/internal/design/ui-patterns.md section 141
+ * The one language of every tracker panel: a question, then one input. A
+ * single-value input commits on the tap and the pass moves on; a
+ * many-value or typed input commits as it changes and moves on with Next.
  */
 
 /** A chip in a many-value panel (emotions, factors): the tag chip's shape at
@@ -131,7 +129,6 @@ function snap(n: number, min: number | undefined, step: number): number {
  * The two inputs of one reading (a blood pressure, a Two numbers tracker):
  * stacked and as wide as one panel, side by side once the panel has room
  * for both, so the two questions read as one row.
- * Spec: docs/internal/design/ui-patterns.md section 196
  */
 export function ReadingPair({ children }: { children: ReactNode }) {
   return (
@@ -142,12 +139,10 @@ export function ReadingPair({ children }: { children: ReactNode }) {
 }
 
 /**
- * A number, big enough to read across the room: minus and plus step it, a
- * row of quick picks sets the usual values with one tap, and a tap on the
- * number itself opens the keyboard. Minus, plus and a quick pick save at
- * once; a typed number saves on Enter, on blur and when the panel closes,
- * so nothing typed is lost to a tap elsewhere. With `onClear`, an emptied
- * field and a tap on the chosen quick pick remove the value (GitHub #733).
+ * A number with minus, plus and quick picks; a tap on the number opens the
+ * keyboard. Minus, plus and a quick pick save at once; a typed number
+ * saves on Enter, on blur and when the panel closes. With `onClear`, an
+ * emptied field and a tap on the chosen quick pick remove the value.
  */
 export function NumberStepper({ value, onChange, onClear, min, max, step = 1, unit, unitKey, quick, placeholder, label, start, expanded, autoFocus, freeDecimals = false }: {
   value: number | null | undefined;
@@ -274,4 +269,65 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
       )}
     </div>
   );
+}
+
+/** The quick picks of the minutes of a length of time. */
+const QUICK_MINUTES = [0, 15, 30, 45] as const;
+
+/** Hours and minutes as two whole numbers, 0 to 24 and 0 to 59. */
+export type HoursMinutes = { h: number; m: number };
+
+/**
+ * A length of time as two steppers, hours (0 to 24) and minutes (0 to 59 in
+ * steps of 5, held at 0 at 24 hours). Side by side from 16rem, stacked
+ * under it so neither number runs under a button. `onPart` hands back the
+ * field that changed; the caller joins it through `joinTimePart`.
+ */
+export function HoursMinutesSteppers({ value, onPart, quickHours, startHours, hoursPlaceholder, expanded }: {
+  value: HoursMinutes | null;
+  onPart: (part: Partial<HoursMinutes>) => void;
+  quickHours: readonly number[];
+  /** The hours of the last value logged, where an empty field starts. */
+  startHours?: number;
+  hoursPlaceholder?: string;
+  expanded: boolean;
+}) {
+  const { t } = useTranslation('trackers');
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-1 @[16rem]:grid-cols-2 gap-2">
+        <NumberStepper
+          value={value?.h ?? null}
+          onChange={(h) => onPart({ h })}
+          min={0}
+          max={24}
+          step={1}
+          unit={t('units.hoursSuffix')}
+          quick={quickHours}
+          start={startHours}
+          placeholder={hoursPlaceholder}
+          expanded={expanded}
+        />
+        <NumberStepper
+          value={value?.m ?? null}
+          onChange={(m) => onPart({ m })}
+          min={0}
+          max={value?.h === 24 ? 0 : 59}
+          step={5}
+          unit={t('units.minutesSuffix')}
+          quick={QUICK_MINUTES}
+          start={0}
+          expanded={expanded}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The field that changed joined with the time held, inside 0 to 24 hours:
+ *  the minutes go to 0 at 24 hours. */
+export function joinTimePart(part: Partial<HoursMinutes>, held: HoursMinutes): HoursMinutes {
+  const h = Math.min(24, Math.max(0, part.h ?? held.h));
+  const m = h >= 24 ? 0 : Math.min(59, Math.max(0, part.m ?? held.m));
+  return { h, m };
 }

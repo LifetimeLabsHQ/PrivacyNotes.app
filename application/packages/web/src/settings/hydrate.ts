@@ -5,7 +5,7 @@ import { readCustomHabits } from '../habitList';
 import { hydrateScopedListPrefs, hydrateListPrefsStore } from '../listPrefs';
 import { BLOOD_GLUCOSE_UNITS, CAFFEINE_UNITS, defaultTrackerSettings, readFactors, readHabits, WATER_UNITS, type BloodGlucoseUnit, type CaffeineUnit, WEIGHT_UNITS, type WaterUnit, type TrackerSettings, type WeightUnit } from '../trackerTypes';
 import { isCheckedTaskStyle, isColorTheme, isLineSpacing, isNestedNumbers } from '../theme';
-import { isJournalTitleFormat, JOURNAL_SUFFIX_MAX } from '../notesViewUtils';
+import { isJournalTitleFormat, JOURNAL_SUFFIX_MAX, type DateTitleType } from '../notesViewUtils';
 import { isClock, isDateOrder, isMeasurementUnits, isWeekStart } from '../intlFormat';
 import type { View } from '../views';
 import { isFolderSortField, TOMBSTONE_RETENTION_MS, validateFolders, validateFolderTombstones } from '../folders';
@@ -21,7 +21,7 @@ import { validateDashboardSetting } from '../dashboard/dashboardLayout';
 import { validatePinnedTabs } from '../pinnedTabs';
 import { validateDefaultTemplates } from '../templates/defaultTemplates';
 import { validateSpaceSlots } from '../spaces';
-import { defaultCalendarSettings, defaultCheckInSettings, defaultSettings, type CalendarSettings, type CheckInSettings, type UserSettings } from '../userSettingsShape';
+import { defaultCalendarSettings, defaultCheckInSettings, defaultSettings, type CalendarSettings, type CheckInSettings, type LeakResults, type UserSettings } from '../userSettingsShape';
 import { isTime, type Alert } from '../schedule';
 import { isValidVaultAlert } from '../vaultExpiry';
 import { readPwGen } from '../passwordGen';
@@ -138,6 +138,10 @@ export function hydrate(raw: unknown): UserSettings {
   if (typeof obj.confirmArchive === 'boolean') {
     base.confirmArchive = obj.confirmArchive;
   }
+  if (typeof obj.confirmLeakCheck === 'boolean') {
+    base.confirmLeakCheck = obj.confirmLeakCheck;
+  }
+  base.leakResults = parseLeakResults(obj.leakResults) ?? base.leakResults;
   // Own storage step 3, S10 (a developer build only): the dead man's switch armed for the storage.
   if (typeof obj.dmsWipesStorage === 'boolean') {
     base.dmsWipesStorage = obj.dmsWipesStorage;
@@ -267,6 +271,10 @@ export function hydrate(raw: unknown): UserSettings {
   if (isMeasurementUnits(obj.measurementUnits)) base.measurementUnits = obj.measurementUnits;
   if (typeof obj.journalTitlePattern === 'string') {
     base.journalTitlePattern = obj.journalTitlePattern.slice(0, JOURNAL_SUFFIX_MAX);
+  }
+  // Unknown members are kept, as in viewOrder: an older client must not drop a newer type.
+  if (Array.isArray(obj.dateTitleTypes)) {
+    base.dateTitleTypes = obj.dateTitleTypes.filter((v) => typeof v === 'string') as DateTitleType[];
   }
   if (obj.folders !== undefined) {
     base.folders = validateFolders(obj.folders);
@@ -449,9 +457,8 @@ export function alertDefaults(s: Pick<UserSettings, 'calendar'>): { timed: Alert
  * path does (`dismissedSuggestions`, `protectedViews`): a clean pull takes
  * the blob as it is, so without an entry a blob without the key dropped
  * every section lock on each device that pulled.
- * Spec: docs/internal/specs/section-lock.md
  */
-export const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'agentFolder', 'typedSymbols', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'spaces', 'dateOrder', 'clock', 'weekStart', 'measurementUnits', 'viewOrder', 'journalTitlePattern', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel', 'imagePhotoLocation', 'personaCountry'] as const;
+export const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'agentFolder', 'typedSymbols', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'leakResults', 'spaces', 'dateOrder', 'clock', 'weekStart', 'measurementUnits', 'viewOrder', 'journalTitlePattern', 'dateTitleTypes', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel', 'imagePhotoLocation', 'personaCountry'] as const;
 
 /**
  * Whether the blob lacks a newer scalar this device holds at a value of its
@@ -519,7 +526,6 @@ export function unheldOf(base: Record<string, string> | undefined): NewerScalar[
  * clear. Its time is the auth server's (`serverClockOf`, the token's signed
  * `iat`), so no device clock decides it where the session has a token; a
  * mark time later than that clock is carried on as that clock.
- * Spec: docs/internal/specs/section-lock.md
  */
 export const MERGED_LISTS = ['dismissedSuggestions', 'protectedViews'] as const;
 export type MergedList = (typeof MERGED_LISTS)[number];
@@ -691,7 +697,7 @@ export function olderStamp(a: string | null, b: string | null): string | null {
  * and a push carries the server's, so the account row keeps the value it held
  * before this shipped. A device that has never pulled takes the account's
  * values with its first pull, which is how each device copied its own at the
- * first start after the update. Spec: docs/contrib/biometric-unlock.md (section 5)
+ * first start after the update.
  */
 export const DEVICE_SETTINGS = ['appLockEnabled', 'appLockTimeoutMinutes', 'pinTimeoutMinutes'] as const;
 
@@ -728,3 +734,19 @@ export const OWN_RULE_KEYS = new Set<string>([
 ]);
 
 export const SETTINGS_OBJECT_MARK = '#settingsObject';
+
+/** A stored `leakResults`, or null when it is missing or malformed. At most
+ *  5,000 leaked logins are kept, each a number at or above 1. */
+function parseLeakResults(v: unknown): LeakResults | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.at !== 'string' || typeof r.checked !== 'number' || typeof r.failed !== 'number' || !r.leaked || typeof r.leaked !== 'object') return null;
+  const leaked: LeakResults['leaked'] = {};
+  for (const [id, e] of Object.entries(r.leaked as Record<string, unknown>).slice(0, 5000)) {
+    const x = e as { at?: unknown; count?: unknown; on?: unknown } | null;
+    if (x && typeof x.at === 'string' && typeof x.count === 'number' && x.count >= 1) {
+      leaked[id] = { at: x.at, count: Math.floor(x.count), ...(typeof x.on === 'string' ? { on: x.on } : {}) };
+    }
+  }
+  return { at: r.at, checked: Math.max(0, Math.floor(r.checked)), failed: Math.max(0, Math.floor(r.failed)), leaked };
+}

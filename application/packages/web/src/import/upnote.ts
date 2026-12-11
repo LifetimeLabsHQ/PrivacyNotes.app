@@ -1,7 +1,6 @@
 import type JSZip from 'jszip';
 import { gunzipText, ImportBudget, ImportTooLargeError, mediaTooLargeWarning, zipEntryBytes, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
-import type { FolderDef } from '../folders';
 import { normalizeTag } from '../notesRepo';
 import { extractInlineTags } from '../inlineTags';
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from '../editorColors';
@@ -19,53 +18,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:upnote.${key}`, options);
 
 /**
- * UpNote importer.
- *
- * Reads the backup folder UpNote writes via Settings > Backup > "Backup
- * now", zipped whole. This is the one export route UpNote offers without
- * a Premium purchase, and it is also the richest: the folder carries
- *
- *   data/<epoch-ms>.upnx   - one gzipped NDJSON snapshot per backup run:
- *                            a `version:2` header line, then one JSON
- *                            record per line (user, notebooks, lists,
- *                            tags, files, notes). The NEWEST parseable
- *                            snapshot is the source of truth - it holds
- *                            every note's title, full rich-text HTML,
- *                            timestamps, tags, pin/trash flags, notebook
- *                            membership, and note links by target id.
- *   files/<id>.<ext>       - attachment and image bytes, referenced from
- *                            the HTML via localhost URLs and data-file-id.
- *   Markdown/...           - UpNote's own markdown rendering of each note.
- *                            Deliberately IGNORED: it silently flattens
- *                            underline, colors, highlights, collapsible
- *                            sections, sub/superscript and alignment, and
- *                            double-escapes math. The HTML in the snapshot
- *                            keeps all of it.
- *   revisions/...          - UpNote's automatic version history. Ignored.
- *
- * The snapshot HTML is converted to the markdown our editor stores,
- * targeting what the editor can actually represent today:
- *   <b>/<i>/<strike>                 -> ** * ~~
- *   <u>, <sub>, <sup>                -> HTML passthrough marks
- *   <span class="shine-highlight*">  -> ==highlight==, or a colored
- *                                       <mark> when UpNote named a color
- *                                       we have in HIGHLIGHT_COLORS
- *   <span class="shine-text-COLOR">  -> <span style="color: #hex"> mapped
- *                                       onto the editor's own palette
- *   <span data-upnote-formula>       -> $latex$ ($$latex$$ when alone in
- *                                       its block)
- *   .shine-collapsible-section       -> > [!fold]+ callout (- when the
- *                                       section was collapsed)
- *   <li data-checked>                -> - [ ] / - [x]
- *   text-align on simple blocks      -> <p style="text-align: ...;"> HTML
- *   <a data-note-id>                 -> [[target title]] note-links
- *   <a data-upnote-tag>              -> the literal #tag text
- *   <img>/<a data-file-id>           -> blob placeholders the shared blob
- *                                       pipeline rewrites to pn:img/file
- *
- * SECOND FORMAT: the per-note export (HTML preferred, Markdown accepted),
- * the only route UpNote's phone apps offer. See the "Per-note export"
- * section below.
+ * UpNote importer for the zipped "Backup now" folder. The NEWEST parseable
+ * `data/*.upnx` (gzipped NDJSON) is the source of truth, `files/` holds the
+ * attachment bytes, and `Markdown/` is IGNORED: it flattens underline,
+ * colors, highlights, folds and alignment and double-escapes math.
  */
 
 /* ------------------------------------------------------------------ */
@@ -254,11 +210,9 @@ function inlineOnly(text: string): string {
 
 /**
  * Wrap an inline run in markers, expelling boundary whitespace OUTSIDE
- * them. UpNote keeps the space separating two runs INSIDE the first run's
- * tag (`<i>velit est </i><u>sint...`), so trimming and wrapping would glue
- * the words together, and markdown emphasis is broken by inner boundary
- * whitespace anyway. Same rule prosemirror-markdown calls
- * expelEnclosingWhitespace.
+ * them. UpNote keeps the space between two runs INSIDE the first run's tag
+ * (`<i>velit est </i><u>sint...`) and markdown emphasis breaks on inner
+ * boundary whitespace, so trimming and wrapping would glue the words.
  */
 function wrapMark(inner: string, open: string, close: string): string {
   const m = inner.match(/^(\s*)([\s\S]*?)(\s*)$/)!;
@@ -315,12 +269,9 @@ function isLocalRef(el: Element): boolean {
 
 /**
  * Can this aligned block be emitted as an aligned HTML block? Only simple
- * inline content qualifies: markdown inside an HTML block is not parsed,
- * so anything that must become markdown syntax (note-links, tags, images,
- * attachments, math) forces the plain path and the alignment is dropped.
- * A bare URL or email anywhere in the text disqualifies too: the
- * mandatory linkify pass would wrap it in `<...>`, which inside an HTML
- * block reads as a broken tag and eats the address.
+ * inline content: markdown inside an HTML block is not parsed, so anything
+ * that must become markdown (note-links, tags, images, math) or a bare URL
+ * or email (linkify's `<...>` would eat it there) drops the alignment.
  */
 function isSimpleAlignable(el: Element): boolean {
   if (BARE_LINKABLE_RE.test(el.textContent ?? '')) return false;
@@ -413,12 +364,10 @@ function shineColor(el: Element): string | null {
 }
 
 /**
- * UpNote names its highlight colors in the class itself
- * (`shine-highlight-yellow`), from the same small vocabulary as its text
- * colors, so they map onto HIGHLIGHT_COLORS by name exactly as
- * SHINE_TEXT_COLOR maps the text ones. Yellow is our default highlight and
- * carries no stored color, which is why the map's values are nullable and
- * lookups test membership rather than truthiness.
+ * UpNote names highlight colors in the class (`shine-highlight-yellow`), so
+ * they map onto HIGHLIGHT_COLORS by name like SHINE_TEXT_COLOR does. Yellow
+ * is our default and carries no stored color, so values are nullable and
+ * lookups test membership, not truthiness.
  */
 const SHINE_HIGHLIGHT_COLOR: Record<string, string | null> = Object.fromEntries(
   HIGHLIGHT_COLORS.map((c) => [c.name.toLowerCase(), c.value])
@@ -426,10 +375,9 @@ const SHINE_HIGHLIGHT_COLOR: Record<string, string | null> = Object.fromEntries(
 
 /**
  * The highlight a `shine-highlight*` class asks for, or null when the
- * element is not a highlight at all. `{ color: null }` is a highlight in
- * our DEFAULT color - both the unsuffixed `shine-highlight` and any color
- * name UpNote has and we do not, which degrades to a plain highlight
- * rather than dropping the emphasis.
+ * element is not a highlight. `{ color: null }` is our DEFAULT color: the
+ * unsuffixed class, or a color name we lack, which degrades to a plain
+ * highlight rather than dropping the emphasis.
  */
 function shineHighlight(el: Element): { color: string | null } | null {
   const cls = el.getAttribute('class') ?? '';
@@ -717,11 +665,10 @@ function renderList(el: Element, ctx: ConvCtx, indent: string): string {
 }
 
 /**
- * UpNote has no header-cell semantics (every cell is a <td>), but its
- * convention for a header row is unmistakable: every non-empty cell of
- * the first row is wrapped whole in <b>. Promote that row to the real
- * header - leaving it as a body row under a synthesized blank header
- * renders an empty first row and a "header" that looks like data.
+ * UpNote has no header-cell semantics (every cell is a <td>); its header
+ * row convention is every non-empty cell of the first row wrapped whole in
+ * <b>. Promote that row to the real header, else it renders an empty first
+ * row under a synthesized blank header.
  */
 function isAllBoldRow(tr: Element): boolean {
   let sawText = false;
@@ -778,12 +725,12 @@ function renderTable(el: Element, ctx: ConvCtx): string {
   // becomes the real header row. Otherwise a blank header is synthesized
   // (GFM requires one) so every row survives as data.
   const firstIsHeader = rows[0]!.querySelector('th') !== null || isAllBoldRow(rows[0]!);
-  const header = firstIsHeader ? pad(grid[0]!) : new Array(width).fill(' ');
+  const header = firstIsHeader ? pad(grid[0]!) : Array.from({ length: width }, () => ' ');
   const bodyRows = (firstIsHeader ? grid.slice(1) : grid).map(pad);
 
   const lines = [
     `| ${header.join(' | ')} |`,
-    `| ${new Array(width).fill('---').join(' | ')} |`,
+    `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
     ...bodyRows.map((r) => `| ${r.join(' | ')} |`),
   ];
   return `\n${lines.join('\n')}\n\n`;
@@ -1018,27 +965,10 @@ function stripLeadingTitle(body: Element, title: string): void {
 /* ------------------------------------------------------------------ */
 
 /**
- * UpNote's iOS and Android apps cannot write a backup folder - they only
- * export one note at a time (Export behind the note's three-dot menu).
- * Both flavors are a title-named file (truncated, "/" replaced by "_"),
- * zipped together with the note's media flat beside it under the
- * ORIGINAL filenames, referenced by bare basename. Several such export
- * zips can themselves be zipped together (Files app > select > Compress)
- * and import in one go.
- *
- * "Export to HTML" is the one to prefer and the one the guide steers to:
- * it is the SAME rich shine-* markup the backup snapshot carries, so the
- * existing HTML walker converts it with nothing lost.
- *
- * "Export to Markdown" is UpNote's own flavor and needs repairs before
- * it reads cleanly in the editor:
- *   - the first line repeats the title (a heading, or bare text)
- *   - standalone `<br>` lines pad the spacing, and empty headings are
- *     written as `#### <br>`
- *   - every backslash in math is doubled (`$$\\frac{a}{b}$$`)
- *   - `==highlight==`, `[[note links]]`, and inline #tags pass through
- *     natively; callouts, colors, alignment, and sub/superscript were
- *     already flattened by UpNote before the file was written
+ * UpNote's phone apps export one note at a time: a title-named file zipped
+ * with its media beside it by original basename (several such zips may be
+ * zipped together). The Markdown flavor needs repairs: repeated title line,
+ * `<br>` padding lines and `#### <br>` headings, doubled math backslashes.
  */
 
 /** Basename shape of the BACKUP's Markdown folder files (internal ids).
@@ -1072,10 +1002,9 @@ function rowCells(line: string): string[] | null {
 
 /**
  * UpNote's markdown export writes a table's header row as BLANK cells and
- * puts the real headers, fully bolded, in the first body row (its editor
- * has no header-cell semantics, only the all-bold convention). Promote
- * that row into the header slot - the same call renderTable makes on the
- * backup path - so the imported table does not open with an empty row.
+ * puts the real bolded headers in the first body row. Promote that row into
+ * the header slot, as renderTable does on the backup path, so the table
+ * does not open with an empty row.
  */
 function promoteTableHeaders(text: string): string {
   const lines = text.split('\n');
@@ -1104,11 +1033,10 @@ interface SingleConv {
 }
 
 /**
- * The first line of a per-note export is the note's title (UpNote's
- * first-line-is-title model): a heading when the title line was
- * heading-styled, bare text otherwise. A first line that is STRUCTURE
- * (list, quote, table, fence, HTML block, math, image) stays in the body
- * and the filename covers the title.
+ * The first line of a per-note export is the note's title: a heading when
+ * title-styled, bare text otherwise. A first line that is STRUCTURE (list,
+ * quote, table, fence, HTML block, math, image) stays in the body and the
+ * filename covers the title.
  */
 function takeTitleFromFirstLine(
   text: string,
@@ -1191,22 +1119,18 @@ function convertSingleMarkdown(
   body = outsideFences(body, promoteTableHeaders);
   body = body.replace(/\n{3,}/g, '\n\n').trim();
   // Shared Markdown inline-tag grammar (same as markdown.ts / obsidian.ts):
-  // skips ambiguous numeric tokens (#123, #2024) and hex colors (#fff), which
-  // only the HTML export disambiguates via `data-upnote-tag`.
+  // skips ambiguous numeric tokens and hex colors (#fff), which only the
+  // HTML export disambiguates via `data-upnote-tag`.
   const tags = extractInlineTags(body);
 
   return { title, body, tags };
 }
 
 /**
- * One per-note HTML export ("Export to HTML" on the phone) to a clean
- * note. Unlike the Markdown flavor this is the SAME rich shine-* markup
- * the backup snapshot carries - colors, highlights, collapsible sections,
- * alignment, sub/superscript, clean math - wrapped in a standalone
- * document and referencing its media by bare relative basename, which
- * localFileBasename resolves against the zip. The existing HTML walker
- * does all the work; only the title is unknown up front, so it is taken
- * from the first line of the produced markdown afterwards.
+ * One per-note HTML export (phone) to a clean note. It is the same shine-*
+ * markup as the backup snapshot, so the HTML walker does the work; media
+ * are bare basenames that localFileBasename resolves against the zip, and
+ * the title comes from the first line of the produced markdown.
  */
 function convertSingleHtml(
   raw: string,
@@ -1763,7 +1687,7 @@ export async function parseUpNote(
   let blobBytes = 0;
   let imageCount = 0;
   let attachmentCount = 0;
-  for (const [token, blob] of [...blobs]) {
+  for (const [token, blob] of blobs) {
     if (!out.some((n) => n.body.includes(token))) {
       blobs.delete(token);
       continue;

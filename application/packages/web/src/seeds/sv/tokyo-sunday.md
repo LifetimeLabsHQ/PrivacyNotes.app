@@ -3,7 +3,7 @@ id: 7f23
 title: "Söndag: inget inbokat"
 ---
 
-![Shibuyakorsningen på natten, under skärmarna.](/onboarding/shibuya.webp)
+![Shibuyakorsningen på natten, under skärmarna.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Inget inbokat idag. Bäst av de tre dagarna.*</span>
 

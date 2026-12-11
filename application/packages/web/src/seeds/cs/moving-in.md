@@ -3,7 +3,7 @@ id: 9110
 title: Stěhování
 ---
 
-![Tichá ulice v noci. Jeden osvětlený výklad, u dveří papírová lucerna.](/onboarding/moving-in.webp)
+![Tichá ulice v noci. Jeden osvětlený výklad, u dveří papírová lucerna.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Přenést sem můžeš čtyři druhy věcí: poznámky, deníkové zápisy, záložky a hesla.
 

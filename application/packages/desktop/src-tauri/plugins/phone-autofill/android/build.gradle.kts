@@ -7,7 +7,6 @@ plugins {
 
 // AutofillService and CredentialProviderService are enabled by default;
 // set PN_ENABLE_PHONE_AUTOFILL=0 to disable them in the merged manifest.
-// Spec: docs/internal/plans/mobile-password-manager.md (decision D12)
 val enablePhoneAutofill = System.getenv("PN_ENABLE_PHONE_AUTOFILL") != "0"
 
 android {
@@ -46,7 +45,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.autofill:autofill:1.3.0")
-    implementation("androidx.credentials:credentials:1.5.0")
+    // providerevents 1.0.0-beta01 (Android Credential Transfer) needs credentials 1.6.0.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials.providerevents:providerevents:1.0.0-beta01")
+    implementation("androidx.credentials.providerevents:providerevents-play-services:1.0.0-beta01")
     implementation("com.google.crypto.tink:tink-android:1.15.0")
     implementation(project(":tauri-android"))
 

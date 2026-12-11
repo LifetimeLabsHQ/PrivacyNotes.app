@@ -2,40 +2,23 @@ import { detectPlatform } from './devices';
 import { parseShortcut } from './noteShortcut';
 
 /**
- * The one listener of the deep-link plugin on a native build.
- *
- * The plugin emits every address the operating system opens the app with,
- * whoever it is for. Four handlers want some of them: inbound 2FA setup QR
- * codes (`useTotpDeepLinks`), the sign-in return (`useOAuthFlows` in
- * authOAuth.ts), the account connection on Android (`beginAccountConnection`
- * in accountConnection.ts) and the note shortcuts (`useShortcutDeepLinks`).
- * This module registers the plugin once, while at least one handler listens,
- * and hands each address to the one handler it belongs to (`deepLinkOwner`).
- * An address whose handler is not listening is dropped. In one delivery each
- * handler gets at most one address: the first that is its own.
- *
- * Three ways in: `launch` is the address the app was started with, read once
- * for each handler that asks for it when it starts listening; `open` is an
- * address delivered to the running app; `resume` is the current address read
- * when the app comes back to the front, because Android delivers a return to
- * a running app without the `open` event. `getCurrent()` keeps answering the
- * same address, so a `launch` or a `resume` can be one the handler already
- * had; each handler decides that itself.
- *
- * Spec: docs/internal/plans/deep-link-callback-hardening.md (sections 2.2 and 3)
- * Test: tests/deepLinks.test.ts, tests/deepLinkRouting.test.ts.
+ * The one listener of the deep-link plugin: hands each address the OS opens to
+ * its handler (`deepLinkOwner`), dropped if that handler is not listening.
  */
 export type DeepLinkOwner = 'totp' | 'shortcut' | 'connection' | 'signIn';
+/**
+ * `launch`: the start address, read once per handler that asks. `open`: delivered
+ * to the running app. `resume`: read when the app returns to the front, because
+ * Android skips `open`. `getCurrent()` repeats, so a handler may see one twice.
+ */
 export type DeepLinkWay = 'launch' | 'open' | 'resume';
 export type DeepLinkTaker = (url: string, way: DeepLinkWay) => void;
 
 /**
- * The handler an address belongs to. Inbound `otpauth://` URLs go to `'totp'`
- * first so they can never reach the OAuth sign-in or connection handlers; then
- * a note shortcut (`parseShortcut` is its only guard); then a connection
- * return, which carries `pn_connect` and must never reach the sign-in handler;
- * everything else is the sign-in handler's, which refuses what is not its own
- * callback before it spends anything.
+ * The handler an address belongs to. `otpauth://` goes to `'totp'` first so it
+ * never reaches the OAuth or connection handlers, then a note shortcut
+ * (`parseShortcut` is its only guard), then a connection return (`pn_connect`,
+ * never for sign-in); the rest is sign-in's, which refuses a foreign callback.
  */
 export function deepLinkOwner(url: string): DeepLinkOwner {
   if (/^otpauth(?:-migration)?:\/\//i.test(url.trim())) return 'totp';
@@ -135,11 +118,10 @@ function stopWhenEmpty(): void {
 }
 
 /**
- * Start handing `owner`'s addresses to `take`. With `launch`, the address the
- * app was started with comes first, if it is `owner`'s. `ready` settles once
- * the plugin listens (it rejects when the plugin cannot), so a caller that
- * opens a browser can wait for it first. `stop` ends this handler's turn;
- * the last one to stop unregisters the plugin.
+ * Start handing `owner`'s addresses to `take`; with `launch`, the start address
+ * comes first if it is `owner`'s. `ready` settles once the plugin listens (it
+ * rejects when it cannot). `stop` ends this handler's turn; the last to stop
+ * unregisters the plugin.
  */
 export function takeDeepLinks(
   owner: DeepLinkOwner,

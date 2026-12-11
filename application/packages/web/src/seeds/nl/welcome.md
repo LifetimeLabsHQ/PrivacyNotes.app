@@ -3,7 +3,7 @@ id: 1e1c
 title: Welkom bij PrivacyNotes
 ---
 
-![Luchtballonnen boven een weids dal in het ochtendlicht.](/onboarding/welcome.webp)
+![Luchtballonnen boven een weids dal in het ochtendlicht.](/onboarding/welcome.webp){width=100 cover=50}
 
 <h1 style="text-align: center;"><span style="font-family: ui-serif, Georgia, Cambria, serif; font-size: 1.25em;">Dit is jouw privéwerkplek</span></h1>
 

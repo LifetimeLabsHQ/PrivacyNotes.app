@@ -1,17 +1,7 @@
 /**
- * Zero-dependency 2D spatial-grid force simulation for the Graph canvas and
- * local mini-graph (#177).
- *
- * Invariants:
- * - `sync()` reheats only on topology changes (node IDs or edge keys). Attribute
- *   updates preserve positions, velocities, pinned flags, and current alpha.
- * - Spatial-cell grid repulsion (`cellSize = 180`) evaluates exact pairs inside
- *   the 3x3 neighborhood and cell centroids for distant cells, keeping frames
- *   near O(N) on multi-thousand-node vaults.
- * - `step()` returns false once `alpha < 0.005` and no node is dragged so the
- *   caller's animation loop sleeps at 0% CPU.
- *
- * Spec: docs/internal/specs/graph-view.md (section 4.2)
+ * 2D spatial-grid force simulation for the Graph canvas and mini-graph.
+ * `sync()` reheats only on topology changes, not attribute updates; `step()`
+ * returns false once `alpha < 0.005` and nothing is dragged, so the loop sleeps.
  */
 
 import { fnv1a } from '../noteShortcut';
@@ -73,7 +63,6 @@ export interface ForceSimulation {
   getAlpha(): number;
 }
 
-// Spec: docs/internal/specs/graph-view.md (section 4.2)
 const DEFAULT_CELL_SIZE = 180;
 const DEFAULT_DAMPING = 0.82;
 const DEFAULT_REPEL = 4200;
@@ -159,7 +148,6 @@ function applyPairRepulsion(a: SimPosition, b: SimPosition, repelAlpha: number):
 
 /**
  * Create a standalone 2D force simulation instance.
- * Spec: docs/internal/specs/graph-view.md (section 4.2)
  */
 export function createForceSimulation(options: ForceSimulationOptions = {}): ForceSimulation {
   let repelStrength = options.repelStrength ?? DEFAULT_REPEL;
@@ -241,7 +229,7 @@ export function createForceSimulation(options: ForceSimulationOptions = {}): For
     const isInitial = !initialized;
 
     // Drop removed nodes.
-    for (const id of [...bodies.keys()]) {
+    for (const id of bodies.keys()) {
       if (!incomingNodeIds.has(id)) {
         bodies.delete(id);
         if (draggedId === id) draggedId = null;

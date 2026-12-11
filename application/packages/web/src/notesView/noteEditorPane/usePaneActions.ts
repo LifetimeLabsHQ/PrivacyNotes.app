@@ -56,12 +56,9 @@ export function usePaneActions(args: Pick<NoteEditorPaneProps,
     return () => { live = false; };
   }, [selected?.id, selected?.updatedAt]);
   /**
-   * Give this item another of the note-like types, then follow it to the
-   * pillar that lists it. Only `type` changes, and no field is removed: a
-   * journal entry that becomes a task keeps its date and tracker values, so
-   * converting it back restores the entry unchanged.
-   *
-   * Spec: docs/internal/specs/convert-type.md
+   * Give this item another note-like type, then follow it to its pillar. Only
+   * `type` changes and no field is removed, so converting back restores the
+   * entry unchanged.
    */
   const convertNoteType = async (target: ConvertTarget) => {
     if (target === selected.type) return;
@@ -106,7 +103,7 @@ export function usePaneActions(args: Pick<NoteEditorPaneProps,
       setFolderPicker({ mode: 'note', noteIds: [selected.id], currentFolderId: selected.folderId ?? null });
     },
   };
-  // The notice row's actions (#723): Turn off runs the menu switch's own Pro
+  // The notice row's actions: Turn off runs the menu switch's own Pro
   // check; Unarchive is the menu's action.
   const turnOffReadOnly = deviceReadOnly ? () => setEditingId(selected.id) : () => noteActionGuards(noteGuards).toggleLock();
   /** Unarchive keeps this note open: it follows the note to the pillar that

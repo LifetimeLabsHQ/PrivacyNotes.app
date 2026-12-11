@@ -32,11 +32,8 @@ export function weekRecapMonday(day: string): string {
 
 /**
  * The weekly recap: one calendar week, Monday to Sunday, with the earlier
- * weeks a step away. The mood of each day on its square, the best and the
- * hardest day in one sentence, the biggest changes against the week before
- * as pills, the week's other numbers, and the reflection: editable for this
- * week, read back for an earlier one.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
+ * weeks a step away. The reflection is editable for this week and read back
+ * for an earlier one.
  */
 export function WeekRecap({ model, notes, reflection, onReflectionChange, bare = false, back: controlledBack, hideHeader = false }: {
   model: WellnessModel;

@@ -1,28 +1,7 @@
 /**
- * The link favicon chip, applied only once the icon is actually in hand.
- *
- * The chip itself is CSS: `--fav` carries the image and a ::before paints it
- * on a light tile (index.css). The tile is drawn whether or not the image
- * loads, so setting `--fav` from the Link mark's renderHTML - which cannot
- * know whether a domain HAS an icon - left an empty white box sitting in the
- * middle of a sentence for every domain the proxy misses. That is not a rare
- * case: example.com is one, DuckDuckGo answering 200 with zero bytes and
- * Google 404ing, and any word ending in a real TLD that autolink turned into
- * a link is another.
- *
- * So the property is applied here instead, as an inline decoration, and only
- * for a URL `ensureFavicon` has already resolved. A miss paints nothing at
- * all - no box, no gap, no repeat request - and an icon that arrives later
- * repaints through the plugin's own meta transaction.
- *
- * The decoration covers the link's FIRST CHARACTER rather than its whole
- * range on purpose. prosemirror-view renders an inline decoration as a span
- * INSIDE the mark, one per text node it spans, so a whole-link decoration
- * would repeat the chip on every link the document happens to split - bold
- * inside a link, or an invisible-characters widget at a space, which is the
- * shape of GitHub #205. One character is always one span.
- *
- * Spec: docs/internal/design-decisions.md (Website icons toggle)
+ * The link favicon chip, applied only once the icon is in hand: the tile in
+ * index.css draws even when the image never loads, so setting `--fav` from
+ * renderHTML would leave an empty box for every domain the proxy misses.
  */
 
 import { Extension } from '@tiptap/core';
@@ -39,7 +18,7 @@ const faviconKey = new PluginKey<DecorationSet>('pnFavicons');
 
 /** Collect link favicon decorations inside `node` (at document position `base`). */
 function collectInNode(node: PMNode, base: number, onResolved: () => void, out: Decoration[]): void {
-  // A single link can span several text nodes (bold or coloured runs inside
+  // A single link can span several text nodes (bold or colored runs inside
   // it). Only the first of a run gets a chip.
   let prevEnd = -1;
   let prevHref = '';
@@ -64,6 +43,9 @@ function collectInNode(node: PMNode, base: number, onResolved: () => void, out: 
     if (!url) return;
 
     const icon = ensureFavicon(url, onResolved);
+    // One character, not the whole link: an inline decoration renders as a span
+    // inside the mark per text node, so a whole-link range would repeat the chip
+    // wherever the link splits (bold inside it, an invisible-characters widget).
     if (icon) out.push(Decoration.inline(pos, pos + 1, { style: `--fav:url(${icon})` }));
   });
 }

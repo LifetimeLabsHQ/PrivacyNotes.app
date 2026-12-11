@@ -1,8 +1,6 @@
 /**
  * Files view - aggregated view of all images and file attachments
- * across all notes. Shows a storage bar, type filter, and a list of
- * file items with parent note context.
- *
+ * across all notes.
  * Clicking a file opens the parent note in the editor.
  * "Upload files" creates a new note with the uploaded file attached.
  */
@@ -12,7 +10,6 @@ import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem } from './ContextMenu';
 import type { LocalNote } from './db';
-import type { ListPrefs, ListPrefsStore } from './listPrefs';
 import { resolveGroupBy, resolvePrefs, setPillarPrefs } from './listPrefs';
 import {
   FILE_TYPE_ORDER,
@@ -32,8 +29,8 @@ import { formatInstant, useDateFormatKey } from './intlFormat';
 import { CardGlyph, TagChips, fileGlyph } from './NoteRow';
 import { ItemFlags, ItemRow, ItemTile, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
 import { itemLookDraw, useNoteLook } from './looks/LookGlyph';
-import { itemGridClass, routeItemClick, useContextTarget, useItemList } from './itemList';
-import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, SlidersHorizontal, Upload, FunnelSimple, Files, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed, HardDrives } from './icons';
+import { itemGridClass, routeItemClick, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, SlidersHorizontal, Upload, FunnelSimple, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed, HardDrives } from './icons';
 import { Button, EmptyState, IconUpgrade, KindPicker, SelectionCountStrip, type KindChip } from './ui';
 import { NewButton } from './NewButton';
 import { HoverLabel } from './HoverLabel';
@@ -44,8 +41,7 @@ import { loadStoredImageBytes } from './EncryptedImage';
 import { IMAGE_FORMAT_MIME, sniffImageFormat } from './imageMetadata';
 import { suppressShiftTextSelection } from './useMultiSelect';
 import { ListSearchInput } from './ListSearchInput';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
-import type { View } from './views';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { ListNav } from './notesView/ListNav';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import { ListPrefsPopover } from './ListPrefsPopover';
@@ -63,7 +59,7 @@ import { isUuid } from './uuid';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
-/** A type tab, or `unused`: the files no note uses (#852). */
+/** A type tab, or `unused`: the files no note uses. */
 export type FileType = 'all' | 'image' | 'audio' | 'document' | 'unused';
 
 export interface FileItem {
@@ -73,7 +69,7 @@ export interface FileItem {
   /** Original filename (attachments) or 'Image' (images) */
   name: string;
   /** What the row shows, sorts and searches by: the note's title when the
-   *  note is one file and nothing else (GitHub #610), so renaming either
+   *  note is one file and nothing else, so renaming either
    *  name renames the row; otherwise `name`. Type labels and downloads keep
    *  reading `name`, which carries the extension. */
   label: string;
@@ -196,9 +192,8 @@ export function extractFileItems(notes: LocalNote[]): FileItem[] {
 /**
  * The Files rows of notes the PIN guards right now: one per note, named by the
  * note's title and carrying nothing its body says about the files in it - no
- * file name, size, type or picture, and no count of them. The title stays
- * visible here as it does in every other list, and a click opens the gate.
- * Tested in tests/lockGateLists.test.ts.
+ * file name, size, type or picture, and no count of them. A click opens the
+ * gate.
  */
 function listedWhileGated(items: FileItem[], gated: ReadonlySet<string>): FileItem[] {
   if (gated.size === 0) return items;
@@ -231,7 +226,7 @@ export function visibleFileItems(
 
 /** Whether a file row is pinned in Files: only a standalone file item
  *  (`type === 'file'`) pins here. Pinning a content note does not pin every
- *  embedded image or attachment inside it to the top of Files (GitHub #875). */
+ *  embedded image or attachment inside it to the top of Files. */
 export function isFilePinned(item: Pick<FileItem, 'standalone' | 'starred'>): boolean {
   return item.standalone && item.starred;
 }
@@ -282,22 +277,9 @@ export function fileItemMediaRef(item: FileItem): MediaRef {
 
 // ── Component ──────────────────────────────────────────────────────────
 
-interface FilesListProps {
-  /** The view and space this list draws, so a return lands where it was;
-   *  null under a search. Spec: docs/internal/specs/keep-my-place.md */
-  place?: string | null;
+interface FilesListProps extends PillarListProps {
   fileItems: FileItem[];
   filesCount: number;
-  /** Pro folders: active folder filter, rendered as a dismissable chip
-   *  under the title row. Null when no folder is selected. */
-  activeFolderName: string | null;
-  /** Pillar switcher + drawer button, folded into this pane's title row. */
-  onSelectView: (next: View) => void;
-  /** Passed straight to ListNav; see userSettings.hiddenViews. */
-  hiddenViews?: import('./views').View[] | undefined;
-  onOpenDrawer: () => void;
-  onClearFolder: () => void;
-  onClearTag: () => void;
   /** Active tag filter - the chip beside the folder one. */
   activeTag: string | null;
   /** Currently open note - file rows whose parent matches highlight as active. */
@@ -315,16 +297,11 @@ interface FilesListProps {
   /** Copy the shortcut to a standalone file item. */
   onCopyShortcut: (noteId: string) => void;
   onUploadFiles: () => void;
-  /** Called when the user drops OS files directly onto the Files pane (#1088). */
+  /** Called when the user drops OS files directly onto the Files pane. */
   onDropFiles?: (files: File[]) => void;
-  mobileTabIndex?: number;
   quotaUsedBytes: number;
   quotaMaxBytes: number;
   onRefreshStorage: () => Promise<void> | void;
-  /** Search string - controlled by parent (same search bar state as notes). */
-  search: string;
-  setSearch: (v: string) => void;
-  searchInputRef: React.RefObject<HTMLInputElement | null>;
   /** Pro status - drives size limit shown in empty state. */
   isPro: boolean;
   /** Opens the upgrade modal (for file-size upsell). */
@@ -334,38 +311,12 @@ interface FilesListProps {
   /** Opens the storage management modal (SyncOptions storage tab). */
   onManageStorage: () => void;
   /**
-   * The account's files are in its own storage (docs/contrib/own-storage.md,
-   * fig 8): the bar of our plan gives way to the size there, when counted,
+   * The account's files are in its own storage
+   * : the bar of our plan gives way to the size there, when counted,
    * and the line opens Settings > Storage > Your own storage.
    */
   ownStorage?: { bytes: number | null; onOpen: () => void };
-  /** Shared list preferences (sort field/dir). */
-  listPrefs: ListPrefs;
-  /** Global layout: narrow rows ('list') or full-width tiles ('grid'). */
-  viewMode: 'list' | 'grid';
-  listPrefsStore: ListPrefsStore;
-  onListPrefsChange: (next: ListPrefsStore) => void;
-  /** Multi-select */
-  selectionMode: boolean;
-  selectedIds: Set<string>;
-  selectionAllStarred: boolean;
-  selectionAllArchived: boolean;
-  onRowClick: (e: React.MouseEvent, noteId: string) => void;
-  onToggleSelected: (id: string) => void;
-  onRangeSelect: (id: string) => void;
-  onLongPressStart: (id: string) => void;
-  onLongPressEnd: () => void;
-  onClearSelection: () => void;
   onDeselectAll: () => void;
-  onSelectAllVisible: () => void;
-  onBulkFavorite: () => void;
-  onBulkArchive: () => void;
-  onBulkExport: () => void;
-  onBulkMoveToFolder: () => void;
-  foldersUnlocked: boolean;
-  onBulkTrash: () => void;
-  /** Open the bulk tag picker for all selected notes. */
-  onBulkTag: () => void;
   /** Right-click on a file row - opens the per-file context menu. */
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   /** Per-file actions for the context menu. */
@@ -400,7 +351,7 @@ function getFileTypeLabel(item: FileItem): string {
 
 // Free-vs-Pro comparison shown to free users in the Files view, under the
 // storage gauge: each limit as "5 MB -> 50 MB", the Pro value in the accent,
-// so no heading row is needed. Spec: docs/internal/pro-features.md (free vs Pro limits).
+// so no heading row is needed.
 function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgrade: () => void; perFileOnly?: boolean; className?: string }) {
   const { t } = useTranslation('shell');
   // Files in the person's own storage use none of our room: only the per-file cap applies (fig 8, O2).
@@ -428,7 +379,6 @@ function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgra
 export function FilesList({
   place = null,
   fileItems,
-  filesCount,
   activeFolderName,
   onSelectView,
   hiddenViews,
@@ -461,14 +411,8 @@ export function FilesList({
   selectedIds,
   selectionAllStarred,
   selectionAllArchived,
-  onRowClick,
   onToggleSelected,
-  onRangeSelect,
-  onLongPressStart,
-  onLongPressEnd,
   onClearSelection,
-  onDeselectAll,
-  onSelectAllVisible,
   onBulkFavorite,
   onBulkArchive,
   onBulkExport,
@@ -493,7 +437,7 @@ export function FilesList({
   useDateFormatKey();
   const showNote = listPrefs.showAttachedNotes;
   /** Blobs kept local because they do not fit the storage quota - the
-   *  rows wear the same amber chip as the attachment card (#151). */
+   *  rows wear the same amber chip as the attachment card. */
   const quotaBlockedUuids = useQuotaBlockedUuids();
   const setShowNote = (v: boolean | ((prev: boolean) => boolean)) => {
     const next = typeof v === 'function' ? v(showNote) : v;
@@ -536,25 +480,23 @@ export function FilesList({
   const sortDir = listPrefs.sortDir;
   /** Composite key for a file row: "noteId:uuid". Content-hash dedup
    *  means identical files across different notes share the same uuid,
-   *  so bare uuid isn't unique in the list (#50). */
+   *  so bare uuid isn't unique in the list. */
   const fileKey = (f: FileItem) => `${f.noteId}:${f.uuid}`;
-  const fileKeyFromIds = (noteId: string, uuid: string) => `${noteId}:${uuid}`;
 
   /** Composite key of the file row that was right-clicked - highlighted
    *  while the context menu is open. */
   const [contextTargetId, setContextTargetId] = useContextTarget();
   /** Composite key of the last-clicked file - only this file highlights,
-   *  not all siblings from the same parent note (#67) or same-content
-   *  files across notes (#50). */
+   *  not all siblings from the same parent note or same-content
+   *  files across notes. */
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
 
   // ── File-level selection (by composite key, not bare uuid) ──────
   // The parent's useMultiSelect tracks note IDs. Files view needs
   // per-file granularity so selecting one image from a two-image note
-  // doesn't highlight both. We keep a local composite-key set for
-  // visual state. The parent's selectedIds (noteIds), which is what the
-  // bulk actions read, is re-derived from it on every change - see
-  // applyFileSelection. Spec: docs/internal/design/ui-patterns.md section 61.
+  // doesn't highlight both. The parent's selectedIds (noteIds), which the
+  // bulk actions read, is re-derived from the local set on every change - see
+  // applyFileSelection.
   const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
   /** Anchor for shift-click range select - the last file toggled on its
    *  own. Mirrors `lastSelectedId` in useMultiSelect, in file-key space. */
@@ -581,18 +523,11 @@ export function FilesList({
   }, [currentNoteId]);
 
   /** Commit a file-key selection and mirror it onto the parent's note-ID
-   *  selection, which is what every bulk action actually reads. A note is
-   *  selected iff at least one of its files is, so the parent set is
-   *  re-derived from `next` and diffed both ways rather than patched.
-   *
-   *  Both halves run OUTSIDE any setState updater. The old version called
-   *  `onToggleSelected` from inside the `setSelectedFileIds` updater, which
-   *  is a parent setState during this component's render ("Cannot update a
-   *  component (AuthenticatedView) while rendering a different component
-   *  (FilesList)") - and because StrictMode invokes updaters twice, every
-   *  note ID was toggled on and straight back off. The parent selection
-   *  came back empty, selection mode never latched, and the whole Files
-   *  multi-select did nothing. */
+   *  selection. A note is selected iff at least one of its files is, so the
+   *  parent set is re-derived from `next` and diffed both ways.
+   *  Both halves run OUTSIDE any setState updater: a parent setState there
+   *  runs during this component's render, and StrictMode invokes updaters
+   *  twice, which toggles every note ID on and straight back off. */
   function applyFileSelection(next: Set<string>, anchor: string | null) {
     setSelectedFileIds(next);
     setLastFileKey(anchor);
@@ -720,7 +655,7 @@ export function FilesList({
       { type: 'separator' },
       // ── Per-file actions ─────────────────────────────────────────
       // Only a standalone file pins here: pinning an embedded file would pin
-      // its whole host note, which is a note action, not a file action (#875).
+      // its whole host note, which is a note action, not a file action.
       ...(item.standalone
         ? [{
             label: starred ? t('shell:contextMenu.unpin') : t('shell:contextMenu.pin'),
@@ -850,7 +785,6 @@ export function FilesList({
   }, [visibleItems, filter, isUnused, search, sortField, sortDir, listPrefs, folderNames, today]);
   // Group headers (decoupled Group by dropdown + foldable Pinned band whenever
   // pinned standalone files sit above unpinned ones).
-  // Spec: docs/internal/specs/list-groups.md
   const grouping = useItemGroups<FileItem>({
     items: filtered,
     idOf: fileKey,
@@ -876,12 +810,9 @@ export function FilesList({
   const pull = usePullToSync(list.ref, true);
 
   /**
-   * A standalone file drags its note onto a sidebar folder or tag: the file
-   * IS that note. A picture or attachment inside a note does not drag, since
-   * the drop would move or tag the whole host note. In selection mode a
-   * selected standalone file drags every selected standalone file the list
-   * shows. Ids only, so a drop into an editor makes nothing.
-   * Spec: docs/internal/specs/drag-to-folder-and-tag.md (section 13)
+   * A standalone file drags its note onto a sidebar folder or tag. A picture
+   * or attachment inside a note does not drag, since the drop would move or
+   * tag the whole host note. Ids only, so a drop into an editor makes nothing.
    */
   const fileDragProps = (item: FileItem) => {
     const ids = () => fileDragIds(item, filtered, (f) => selectedFileIds.has(fileKey(f)), selectedFileIds.size > 0);
@@ -912,12 +843,9 @@ export function FilesList({
     (activeFolderName !== null || activeTag !== null) && selectedFileIds.size === 0 && list.reveal.visible >= revealTotal;
 
   /**
-   * A click on a picture or a PDF opens its note, as every file click does,
-   * and the viewer over it. The viewer moves through this list as it stands,
-   * sorted, filtered and searched, and on close the pane follows it to the
-   * note of the file that was on screen. A file in a note the PIN still
-   * guards opens the gate instead, and never joins the list.
-   * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
+   * A click on a picture or a PDF opens its note and the viewer, which moves
+   * through this list as it stands. A file in a note the PIN still guards
+   * opens the gate instead, and never joins the list.
    */
   function openViewerAt(item: FileItem) {
     if (!isViewableFileItem(item)) return;
@@ -1110,15 +1038,14 @@ export function FilesList({
           />
         )}
       </div>
-
+      <SearchCountStrip search={search} count={filtered.length} />
       {/* ── Type filter picker: below the search row, matching Vault & Canvas ── */}
       <KindPicker label={t('filesList.filterLabel')} kinds={kindChips} value={filter} onChange={setFilter} tabIndex={mobileTabIndex} />
 
       {/* ── Storage, folded behind one row like the Today row of the note
           lists: the gauge that opens Settings > Storage, and under it the
           Free-vs-Pro comparison for a free account. The add-ons live in
-          Settings only, where somebody goes to look.
-          Spec: docs/internal/design/ui-patterns.md section 204 ── */}
+          Settings only, where somebody goes to look. */}
       {own ? (
         <>
           <div className="shrink-0 px-4 pt-2 pb-1">
@@ -1233,11 +1160,10 @@ export function FilesList({
               const isOpen = activeFileId === fk;
               // React key must be unique per row. fileKey (noteId:uuid) is NOT
               // unique when the same content is embedded more than once in one
-              // note - content-hash dedup gives identical files a shared uuid
-              // (#50), so two copies collide on noteId:uuid. Duplicate keys
-              // corrupt list reconciliation and strand stale rows when the type
-              // filter changes (#92). Suffix the array index to guarantee
-              // uniqueness; fk still drives selection/highlight state.
+              // note - content-hash dedup gives identical files a shared uuid.
+              // Duplicate keys corrupt list reconciliation and strand stale rows
+              // when the type filter changes. Suffix the array index to
+              // guarantee uniqueness; fk still drives selection/highlight state.
               const rowKey = `${fk}::${idx}`;
               // Picture thumbnails only in grid mode; list view keeps the
               // compact icon row (previews were too heavy/odd inline). An
@@ -1246,7 +1172,7 @@ export function FilesList({
               // still guards shows neither, the way the note list hides its
               // preview: its tiles keep the file icon, like any other file.
               const isImageBg = viewMode === 'grid' && !gatedNow.has(item.noteId) && hasCoverFileItem(item);
-              // Same amber chip as the attachment card's meta line (#151): the
+              // Same amber chip as the attachment card's meta line: the
               // blob is kept local because it does not fit the quota.
               const localOnly = quotaBlockedUuids.has(item.uuid);
               const flags: ItemFlag[] = [];
@@ -1289,8 +1215,8 @@ export function FilesList({
                   preview: listPrefs.showPreview && !gated
                     ? { text: item.standalone ? mimeToLabel(item.mime) : item.noteTitle, long: false, dir: 'auto' }
                     : null,
-                  date: listPrefs.showDate
-                    ? { label: t('noteRow.modified', { ns: 'notes' }), row: formatInstant(item.editedAt, 'row'), tile: formatInstant(item.editedAt, 'tile') }
+                  date: listPrefs.showDate || listPrefs.showTime
+                    ? { label: t('noteRow.modified', { ns: 'notes' }), row: formatInstant(item.editedAt, 'row'), tile: formatInstant(item.editedAt, listPrefs.showDate && listPrefs.showTime ? 'tileTime' : listPrefs.showDate ? 'tile' : 'time'), long: listPrefs.showDate && listPrefs.showTime }
                     : null,
                   // One switch governs the size on every row and tile.
                   size: listPrefs.showSize && item.size > 0 ? formatBytes(item.size) : null,
@@ -1399,7 +1325,6 @@ export function FilesList({
 /**
  * A file as a list row or a grid tile: the item the Files pane builds, with
  * the color of the parent note's tags or folder, which a file shares with it.
- * Spec: docs/internal/plans/list-grid-parity.md (section 5)
  */
 function FileEntry({ item, file, grid, state, rootProps, onToggleSelect }: {
   item: Omit<ListItem, 'look'>;

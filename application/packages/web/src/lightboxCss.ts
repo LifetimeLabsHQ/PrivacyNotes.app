@@ -1,12 +1,14 @@
-// The full-screen screenshot viewer shared by /changelog, /themes and the
-// homepage's Ninja gallery (LandingPage.tsx loads it on the first click, with
-// /static-pages.js). The static pages inline it through static-page-chrome.ts;
-// the homepage imports this module on demand so the string stays off the boot
-// path. Plain data: no imports, so a Node build can read it too.
-export const LIGHTBOX_CSS = `.cl-lb{position:fixed;inset:0;z-index:100;background:rgba(8,10,14,.88);display:flex;align-items:safe center;justify-content:center;padding:20px 76px;overflow-y:auto}
+// The full-screen screenshot viewer of /changelog, /themes and the homepage's
+// Ninja gallery, all driven by /static-pages.js. Static pages inline it; the
+// homepage imports it on demand to keep it off the boot path. Plain data, so a
+// Node build can read it. The picture's width comes from its shape (--lb-ar,
+// --lb-nw from the script): shrunk by the height limit alone, it left the
+// figure, and the dock under it, at the picture's full width.
+export const LIGHTBOX_CSS = `.cl-lb{--lb-h:max(200px,calc(100dvh - 40px - var(--lb-dock,70px)));--lb-w:min(calc(100vw - 152px),1600px);position:fixed;inset:0;z-index:100;background:rgba(8,10,14,.88);display:flex;align-items:safe center;justify-content:center;padding:20px 76px;overflow-y:auto}
 .cl-lb[hidden]{display:none}
 .cl-lb .lb-fig{display:flex;flex-direction:column;max-width:100%}
-.cl-lb img{display:block;max-width:min(100%,1600px);max-height:max(200px,calc(100dvh - 40px - var(--lb-dock,70px)));width:auto;height:auto;border-radius:10px 10px 0 0;background:var(--bg)}
+.cl-lb img{display:block;max-width:min(100%,1600px);max-height:var(--lb-h);width:auto;height:auto;border-radius:10px 10px 0 0;background:var(--bg)}
+.cl-lb[style*="--lb-ar"]:not(.lb-zoom) .lb-fig>img{width:min(var(--lb-w),var(--lb-nw),calc(var(--lb-h) * var(--lb-ar)));max-width:none}
 .cl-lb .lb-dock{width:0;min-width:100%;container-type:inline-size;padding:12px 12px 12px 16px;border-radius:0 0 10px 10px;background:#161a20;border-top:1px solid rgba(255,255,255,.08);color:#e7e9ec;text-align:left}
 .cl-lb .lb-in{display:flex;align-items:center;gap:10px 20px}
 .cl-lb .lb-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
@@ -44,5 +46,5 @@ export const LIGHTBOX_CSS = `.cl-lb{position:fixed;inset:0;z-index:100;backgroun
 .cl-lb.lb-zoom img{max-width:none;max-height:none;border-radius:0;cursor:zoom-out}
 .cl-lb.lb-zoom .lb-dock,.cl-lb.lb-zoom .lb-p,.cl-lb.lb-zoom .lb-n{display:none}
 .cl-lb.lb-zoom .lb-x{position:fixed}
-@media(max-height:520px) and (min-width:641px){.cl-lb .lb-fig{flex-direction:row;align-items:center;gap:8px}.cl-lb img{max-height:calc(100dvh - 40px);max-width:calc(100vw - 440px);border-radius:10px}.cl-lb .lb-dock{width:280px;min-width:0;max-height:calc(100dvh - 40px);overflow-y:auto;border-radius:10px;border-top:0}.cl-lb .lb-in{width:100%}}
-@media(max-width:640px){.cl-lb{padding:68px 8px 76px}.cl-lb img{max-height:max(160px,calc(100dvh - 144px - var(--lb-dock,70px)))}.cl-lb .lb-p,.cl-lb .lb-n{top:auto;bottom:16px;margin:0}}`;
+@media(max-height:520px) and (min-width:641px){.cl-lb{--lb-h:calc(100dvh - 40px);--lb-w:calc(100vw - 440px)}.cl-lb .lb-fig{flex-direction:row;align-items:center;gap:8px}.cl-lb img{max-height:calc(100dvh - 40px);max-width:calc(100vw - 440px);border-radius:10px}.cl-lb .lb-dock{width:280px;min-width:0;max-height:calc(100dvh - 40px);overflow-y:auto;border-radius:10px;border-top:0}.cl-lb .lb-in{width:100%}}
+@media(max-width:640px){.cl-lb{--lb-h:max(160px,calc(100dvh - 144px - var(--lb-dock,70px)));--lb-w:calc(100vw - 16px);padding:68px 8px 76px}.cl-lb .lb-p,.cl-lb .lb-n{top:auto;bottom:16px;margin:0}}`;

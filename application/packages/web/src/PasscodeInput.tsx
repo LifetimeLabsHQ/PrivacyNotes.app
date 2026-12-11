@@ -26,7 +26,7 @@ type Props = {
  * The same mask as the PIN boxes (PinInput.tsx, issue #254): the field never
  * paints a character, so the Android reveal of the last key typed is drawn in
  * a transparent colour, and the bullets over it are ours. Inline for the same
- * reason as there; `tests/passcode.test.ts` reads the file for it.
+ * reason as there; A test reads the file for it.
  */
 const HIDDEN_TEXT = { color: 'transparent', caretColor: 'transparent' } as const;
 

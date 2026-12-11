@@ -20,6 +20,7 @@ import { proUnlocked } from './demo';
 import { FormatBarContext } from './formatBarContext';
 import { SLOT_PILL_HEIGHT, SLOT_PILL_WIDTH } from './EditorSlotPill';
 import { stepEditorFontSize } from './editorToolbarParts';
+import { detectPlatform } from './devices';
 
 /** First non-empty text position inside `container`, falling back to the start of `container`. */
 function firstTextPoint(container: HTMLElement): [Node, number] {
@@ -107,6 +108,91 @@ export function clampReadOnlySelection(
   sel.removeAllRanges();
   sel.addRange(clamped);
   return true;
+}
+
+/** True on Android (native app or Android browser), where Blink's native
+ *  "Select all" ignores `select-none` for handle bounds and disabled
+ *  `<textarea>` highlights whenever the selection has no editing host (#901). */
+export function isAndroidSelectionHostNeeded(): boolean {
+  if (detectPlatform() === 'android') return true;
+  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+}
+
+/**
+ * Temporarily gives Android Blink a read-only editing host on `.ProseMirror`
+ * while a non-collapsed text selection sits inside a read-only note (#901).
+ *
+ * Without an editing host (`contenteditable="false"`), Android's native
+ * ActionMode "Select all" selects all of `document.body`, highlighting the
+ * disabled title `<textarea>` and dropping the end handle onto the bottom bar
+ * while hiding those leaked endpoints from `window.getSelection()`. Promoting
+ * `.ProseMirror` only after a non-collapsed selection starts keeps normal taps
+ * non-editable (no caret, teardrop handle, or keyboard), while scoping native
+ * "Select all" cleanly inside `.ProseMirror` with both handles and the
+ * floating Copy toolbar intact. `inputmode="none"` keeps the soft keyboard
+ * closed, `data-pn-ro-select="1"` keeps edit-only CSS chrome hidden, and
+ * capture-phase edit guards keep the note strictly read-only.
+ */
+export function createReadOnlySelectHost(
+  pm: HTMLElement,
+  canEdit: () => boolean,
+): { sync: (active: boolean) => void; dispose: () => void } {
+  let promoted = false;
+  let prevSpellcheck: string | null = null;
+
+  const blockEdit = (e: Event) => {
+    if (!promoted) return;
+    e.preventDefault();
+  };
+  const blockEditKey = (e: KeyboardEvent) => {
+    if (!promoted) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter' || e.key.length === 1) {
+      e.preventDefault();
+    }
+  };
+
+  pm.addEventListener('beforeinput', blockEdit, true);
+  pm.addEventListener('cut', blockEdit, true);
+  pm.addEventListener('paste', blockEdit, true);
+  pm.addEventListener('drop', blockEdit, true);
+  pm.addEventListener('keydown', blockEditKey, true);
+
+  const release = () => {
+    if (!promoted) return;
+    promoted = false;
+    pm.removeAttribute('data-pn-ro-select');
+    pm.removeAttribute('inputmode');
+    if (prevSpellcheck === null) pm.removeAttribute('spellcheck');
+    else pm.setAttribute('spellcheck', prevSpellcheck);
+    prevSpellcheck = null;
+    pm.setAttribute('contenteditable', canEdit() ? 'true' : 'false');
+  };
+
+  const sync = (active: boolean) => {
+    if (active) {
+      if (promoted) return;
+      promoted = true;
+      prevSpellcheck = pm.getAttribute('spellcheck');
+      pm.setAttribute('data-pn-ro-select', '1');
+      pm.setAttribute('inputmode', 'none');
+      pm.setAttribute('spellcheck', 'false');
+      pm.setAttribute('contenteditable', 'true');
+    } else {
+      release();
+    }
+  };
+
+  const dispose = () => {
+    release();
+    pm.removeEventListener('beforeinput', blockEdit, true);
+    pm.removeEventListener('cut', blockEdit, true);
+    pm.removeEventListener('paste', blockEdit, true);
+    pm.removeEventListener('drop', blockEdit, true);
+    pm.removeEventListener('keydown', blockEditKey, true);
+  };
+
+  return { sync, dispose };
 }
 
 /** The note body's top padding (`.ProseMirror` in index.css). The corner
@@ -200,8 +286,7 @@ export function useEditorPanels({
   /** Opens the upgrade modal when a free account asks for replace. */
   onOpenUpgrade?: (trigger: 'replace') => void;
   /** The other side of two items side by side: its bars stay, but it takes
-   *  no keys and registers no commands, so they reach the focused side only.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
+   *  no keys and registers no commands, so they reach the focused side only. */
   idle?: boolean;
 }) {
   // The find bar (Cmd/Ctrl+F) and the replace bar (Option/Alt+Cmd/Ctrl+F).
@@ -325,7 +410,6 @@ export function useEditorPanels({
    * the same upgrade pitch from either. `proUnlocked`, so the public demo
    * hands the feature out like every other client-side gate. A read-only
    * note refuses before the pitch: it cannot take the action at all.
-   * Spec: docs/internal/pro-features.md (Find and replace)
    */
   const openReplace = useCallback((term = '') => {
     if (readOnly) return;
@@ -541,6 +625,9 @@ export function useEditorPanels({
   useEffect(() => {
     if (!readOnly || !editor || editor.isDestroyed) return;
     const pm = editor.view.dom;
+    const selectHost = isAndroidSelectionHostNeeded()
+      ? createReadOnlySelectHost(pm, () => !editor.isDestroyed && editor.isEditable)
+      : null;
     let wasInside = false;
     const onPointerDown = (e: Event) => {
       const target = e.target;
@@ -552,6 +639,7 @@ export function useEditorPanels({
         && target.closest('.ProseMirror, input, textarea, [contenteditable="true"], [role="dialog"], [aria-modal="true"]')
       ) {
         wasInside = false;
+        selectHost?.sync(false);
       }
     };
     const onSelectionChange = () => {
@@ -559,6 +647,7 @@ export function useEditorPanels({
       const inOverlay = !!pm.closest('[role="dialog"], [aria-modal="true"]');
       if (hasOpenOverlay() && !inOverlay) {
         wasInside = false;
+        selectHost?.sync(false);
         return;
       }
       const sel = window.getSelection();
@@ -567,14 +656,19 @@ export function useEditorPanels({
       // menu before expanding to the full document. Keep `wasInside` across
       // that empty gap so the clamp still runs; only a real selection outside
       // `pm` clears it (#901).
-      if (!sel || sel.rangeCount === 0) return;
+      if (!sel || sel.rangeCount === 0) {
+        selectHost?.sync(false);
+        return;
+      }
       wasInside = clampReadOnlySelection(sel, pm, wasInside);
+      selectHost?.sync(wasInside && !sel.isCollapsed);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('selectionchange', onSelectionChange);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('selectionchange', onSelectionChange);
+      selectHost?.dispose();
     };
   }, [readOnly, editor]);
 

@@ -16,7 +16,6 @@ import type { CleanupResult } from './cleanupEngine';
  * the recording for the cleaned one and offers Undo; the original stays on
  * the device and the server until the orphan sweep takes it a day later, and
  * the note's history keeps the version that pointed at it.
- * Spec: docs/internal/specs/plugins-speech-enhancement.md (SE3, section 8)
  */
 
 /** What a finished job hands the chip. */

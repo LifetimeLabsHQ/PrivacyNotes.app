@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Importa",
     "downloads": "Download",
-    "rate": "Valuta",
     "markdown": "Markdown",
     "markdownTip": "Non cifrato",
     "bookmarks": "Segnalibri",
@@ -327,6 +326,8 @@
     "aboveList": "Sopra l'elenco",
     "chipIcon": "Icona",
     "chipLongPreview": "Anteprima lunga",
+    "chipCover": "Copertina",
+    "chipLargeCover": "Copertina grande",
     "chipSize": "Dimensione del file",
     "chipTags": "Cartella e tag",
     "chipStatus": "Icone di stato",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON in uscita",
     "chipMcp": "MCP per le app di IA",
     "factAddTitle": "Solo aggiunta",
-    "factAddSub": "Il comando non può aprire, modificare o eliminare le tue note",
+    "factCloudAddTitle": "La casella in entrata cloud è di sola aggiunta",
+    "factAddSub": "Per leggere o modificare devi attivare l'accesso locale qui sotto",
     "factEncTitle": "Cifrate sul tuo computer",
     "factEncSub": "Come ogni nota della tua cassaforte",
     "tagline": "Dal tuo terminale a ogni dispositivo",
@@ -1253,7 +1255,12 @@
     "stepSave": "Salva la tua prima nota",
     "mcpTitle": "Usalo da un'app di IA",
     "mcpGuide": "Guida alla configurazione MCP",
-    "mcpHint": "Aggiungi questo ai server MCP di un'app di IA. Potrà così salvare note da qualsiasi chat, tramite lo stesso collegamento.",
+    "mcpHint": "Aggiungi questo ai server MCP di un'app di IA, così potrà salvare note, oppure leggerle e gestirle quando l'accesso locale è attivo.",
+    "aiSetupTitle": "Non sai da dove iniziare? Lascia che sia la tua IA a configurarlo.",
+    "aiSetupSub": "Copia questo prompt e incollalo nella tua app di IA o nel tuo agente di programmazione. Legge la nostra documentazione e ti guida in ogni passaggio, oppure configura tutto per te.",
+    "aiSetupCopy": "Copia il prompt di configurazione",
+    "aiSetupPreview": "Anteprima del prompt",
+    "aiSetupPrivacy": "Nessun ID account, nome di cartella o percorso personale incluso",
     "statusConnected_one": "{{count}} computer collegato",
     "statusConnected_other": "{{count}} computer collegati",
     "statusNone": "Non ancora collegato",
@@ -1509,6 +1516,10 @@
       },
       "storage": {
         "help": "Il tuo anello dello spazio cifrato, con ricalcolo"
+      },
+      "vaultScore": {
+        "name": "Punteggio della Cassaforte",
+        "help": "Quanto sono robuste le tue password salvate, su 100"
       }
     },
     "empty": {
@@ -1530,6 +1541,12 @@
       "birthdays": "Nessun compleanno nei prossimi 30 giorni",
       "tracker": "Ancora niente registrato",
       "milestone": "Tutti i traguardi raggiunti"
+    },
+    "vaultScore": {
+      "empty": "Ancora nessuna password salvata",
+      "leaked": "Trapelate",
+      "reused": "Riutilizzate",
+      "aria": "Punteggio della Cassaforte {{score}} su 100. Apri la Cassaforte"
     },
     "headerTasks_one": "{{formatted}} attività da fare",
     "headerEvents_one": "{{formatted}} evento oggi"

@@ -1,15 +1,7 @@
 /**
  * What the extension reads from a page: injected into the tab in front when
- * the popup opens on the Clip tab, for its page card and counts, and when the
- * person clips from the menu or the keyboard (scripting.executeScript); never
- * declared for every page. It
- * returns strings and leaves nothing behind: no listener, no attribute, no
- * change to the page.
- *
- * The HTML is taken from a clone with the hidden elements and every form
- * field removed, so what a clip can hold is what the page shows, and never a
- * value someone typed into a field.
- * Spec: docs/internal/plans/browser-extension-build.md (decision E7); docs/internal/plans/web-clipper.md (section 20, H5)
+ * the popup opens on the Clip tab or the person clips, never declared for every
+ * page. Its HTML clone drops hidden elements and form fields: no typed value.
  */
 export interface CapturedPage {
   url: string;

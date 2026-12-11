@@ -1,10 +1,8 @@
 /**
- * Floating toolbar glued below the active Columns block (#647).
- *
- * Mirrors TableControls.tsx: always mounted while editable, hidden via display:none
- * when the caret is outside a columns block (or inside a table nested in one, so
- * TableControls owns that slot). Preset switches, reordering, equal reset, unwrap,
- * and column delete all run as single undoable transactions in columns.ts.
+ * Floating toolbar below the active Columns block. Mirrors TableControls.tsx:
+ * always mounted while editable, hidden via display:none when the caret is
+ * outside a columns block (or inside a table nested in one, so TableControls
+ * owns that slot). Its actions run as single undoable transactions in columns.ts.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

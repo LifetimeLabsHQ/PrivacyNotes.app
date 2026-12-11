@@ -32,8 +32,7 @@ function topItem(root: HTMLElement): Element | null {
  * its own scroll anchor: the top item is noted before the swap and held in
  * place after it. The browser's anchoring is off, because WebKit moved the
  * pane back down on each swap above the view, and a person scrolling up
- * met the same rows again and again (GitHub #825).
- * Spec: docs/internal/specs/keep-my-place.md (windowed items) */
+ * met the same rows again and again. */
 function holdAnchor(el: Element) {
   const root = scrollRoot(el);
   const window = windows.get(root);
@@ -74,7 +73,6 @@ function watch(el: Element, update: (entry: IntersectionObserverEntry) => void) 
 
 /** Keep the row's space and keyboard destination while its contents unmount.
  * Grid placement remains CSS-owned, including mixed-width calendar cards.
- * Spec: docs/internal/specs/keep-my-place.md (windowed items)
  */
 function WindowedNoteItem({ grid, ...props }: NoteRowProps & { grid: boolean }) {
   const key = `${grid}:${JSON.stringify(props.listPrefs)}:${props.isNoteLocked}:${!!props.selectionMode}`;

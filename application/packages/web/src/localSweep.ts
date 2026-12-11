@@ -28,17 +28,14 @@
  *     a note that never had the PIN asks too). The note row is looked up
  *     again by key inside the write, so a row that came back meanwhile keeps
  *     its copies as they are. The mark only goes on (owner card 19). Spec:
- *     docs/contrib/sync-protocol.md (section 3, replaced copies)
  *     Steps 1 and 5 also move the row type into the blob of a sealed row
  *     while the move is on (localSeal.ts `sealPending`, `lateFields`); a row
  *     that does not open is passed by with a breadcrumb, never the pass.
- *     Spec: docs/internal/specs/row-type-seal.md (3.4)
  *  6. After a phrase change only (key epoch above 1): every sealed row,
  *     the kept stash slots and the sealed settings cache whose envelope a
  *     key of an earlier epoch sealed are sealed again under the current
  *     key, plain fields untouched. A read that opens such an envelope
  *     starts a pass soon (lazy on read, localSeal.ts onStaleSealRead).
- *     Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
  *
  * Failure policy: ANY page failure ends the pass (after step 5's copies
  * pages, which still run after a notes page failed) - one raw-connection
@@ -51,7 +48,6 @@
  * Module-scoped on purpose: a re-lock unmounts the UI but keys stay in
  * memory by the existing app-lock design, and the sweep keeps going.
  *
- * Spec: docs/internal/specs/local-at-rest.md (section 5.3)
  */
 import { db, openRawDb } from './db';
 import type { LocalNote } from './db';

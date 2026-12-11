@@ -19,6 +19,7 @@ import { writeLastNotesSyncMode } from './ownStorageVersionListState';
 import { SessionExpiredError } from './sync/errors';
 import { EPOCH_CURSOR, formatCursor, parseCursor, type NoteConflict, type PushHalt, type SyncResult } from './sync/types';
 import {
+  adoptKeptSent,
   BASE_HEAL_KEY,
   CLAIM_GATE_GRACE_MS,
   CURSOR_EPOCH_KEY,
@@ -54,6 +55,7 @@ export type { NoteConflict, PushHalt, SyncResult } from './sync/types';
 export {
   clientBindColumn,
   isClientBindMissing,
+  keepSentForReload,
   resumeSync,
   setDeletingAccount,
   setRemintBlocked,
@@ -97,8 +99,7 @@ export async function sync(
   deviceId: string,
   /** Called after each pull batch is written to IndexedDB. The caller
    * typically triggers a UI refresh here so notes appear progressively. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onBatch?: () => any,
+  onBatch?: () => unknown,
   /** Called once per note that failed to push for non-quota / non-auth
    * reasons. The note stays dirty=1 and retries next sync, but the
    * caller should surface a banner so silent stuck rows aren't invisible.
@@ -130,8 +131,7 @@ export async function sync(
   // the sign-out rescue flush (flushOnly) is blocked too, because a bulk push
   // of old-protocol rows at sign-out is the worst-case write, and the
   // sign-out confirm already warns with the unsynced count. Heartbeat is NOT
-  // gated (it is the revocation channel). Spec: docs/internal/android-update-check.md
-  // (also the planned channel for a future server-side floor check)
+  // gated (it is the revocation channel). Also the planned channel for a future server-side floor check.
   // A dead man's switch hold belongs to one account; another one's passes
   // must not stop at it (dms.ts).
   dropForeignDmsHold(pubkey);
@@ -144,6 +144,8 @@ export async function sync(
   // Mutex guard - if a sync is already running, skip silently.
   if (syncState.syncInFlight) return { ran: false, pullOk: false, changed: false };
   syncState.syncInFlight = true;
+  // The pushes a lock's reload cut off, before any conflict read (sync/state.ts).
+  adoptKeptSent();
   // Private copy of the key for this pass: signOut zeroes the caller's
   // Uint8Array in place once its flush budget expires, and a pass still
   // in flight at that moment used to encrypt the remaining dirty notes
@@ -176,8 +178,7 @@ async function syncInner(
   pubkey: string,
   encryptionKey: Uint8Array,
   deviceId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onBatch?: () => any,
+  onBatch?: () => unknown,
   onPushError?: (noteId: string, message: string) => void,
   onConflict?: (conflict: NoteConflict) => void,
   opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean; mayMergeBody?: (noteId: string) => boolean; onBodyMerged?: (noteId: string) => void },
@@ -255,7 +256,6 @@ async function syncInner(
   // since this device last looked. A tombstone pull would delete the local
   // notes without asking, so a wipe holds every server write until the
   // person answers (dms.ts). A flush pulls nothing and needs no answer.
-  // Spec: docs/internal/specs/dead-mans-switch.md (section 6)
   if (!flushOnly) {
     const gate = await dmsGate(supabase, pubkey);
     // A refused token ends the pass as a skip does, and goes to the session
@@ -267,7 +267,6 @@ async function syncInner(
   // so a pass learns of a missing factor from its first real read or write,
   // and an empty answer means no matching row. The sign-out rescue flush
   // skips the pull and the heartbeat, so it asks before it writes.
-  // tests/sync/scenarios-mfa.test.ts.
   if (flushOnly) await assertMfaAccess(supabase);
 
   let lastSync =

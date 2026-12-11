@@ -1,13 +1,8 @@
 /**
- * The doodle block's strokes (issue #736). `getStroke` from the
- * `perfect-freehand` package draws every stroke; the rest of this file is
- * the demo app of the same repository (`packages/dev`, MIT), carried over
- * as it is: its fill-and-outline render and its erase test. Its settings
- * live in doodleStyle.ts. Keep both in step with that demo on an update
- * (docs/contrib/map/editor.md, doodle).
- *
- * As in the demo, the fill and outline colours belong to each stroke, and
- * every other setting applies to all strokes of the block.
+ * The doodle block's strokes. `getStroke` from `perfect-freehand` draws them;
+ * the rest is that repository's demo app (`packages/dev`, MIT): its render and
+ * erase test. Keep it and doodleStyle.ts in step.
+ * Fill and outline colors belong to each stroke, other settings to all.
  */
 import { getStroke } from 'perfect-freehand';
 import { EASINGS, type DoodleStroke, type DoodleStyle } from './doodleStyle';

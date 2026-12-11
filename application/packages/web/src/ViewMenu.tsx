@@ -8,27 +8,9 @@ import type { ViewRow } from './viewRows';
 import type { View } from './views';
 
 /**
- * The dropdown behind every "pick one view" control: the below-lg pillar
- * switcher hanging off a list title, and the Start in row in Appearance.
- *
- * Only the MENU is shared. Each caller keeps its own trigger, because the two
- * are genuinely different controls - one is a page heading with a caret, the
- * other a settings pill - and a variant prop would branch the whole button for
- * nothing gained.
- *
- * Position is `fixed`, from usePopoverPosition. Both hosts clip: the list
- * title sits in a row with its own overflow, and the settings pane scrolls.
- *
- * The glyphs are accent on every row, chosen and unchosen alike, which is the
- * rule the sidebar rows and the option menus already follow: blue means this
- * is structure. The chosen row is told apart by its tinted band and its accent
- * LABEL, so the icon is free to stay one colour.
- *
- * The sibling of this component is SidebarOptionsPopover, which shares the
- * skeleton and answers a different question - which of these do I want, many
- * at a time. They stay apart on purpose: merging them means a mode prop that
- * branches at every row and at the ARIA.
- * Spec: docs/internal/specs/start-view.md (one menu, two triggers)
+ * The dropdown behind every "pick one view" control. Only the menu is shared:
+ * each caller keeps its own trigger, as a variant prop would branch the whole
+ * button. Position is `fixed` because both hosts clip (row overflow, scrolling pane).
  */
 export function ViewMenu({
   rows,

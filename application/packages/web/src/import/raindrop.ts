@@ -17,7 +17,6 @@
  * importer uses. The note (Markdown, as typed), the excerpt and the
  * highlights become the bookmark's notes. A favorite is starred. Covers are
  * left out with a warning: the app shows each site's icon instead.
- * Spec: docs/internal/specs/bookmarks-pillar.md (section 10)
  */
 
 import { buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';

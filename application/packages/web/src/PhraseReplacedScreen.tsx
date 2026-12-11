@@ -13,26 +13,9 @@ import { Button, ButtonRow, Callout, Divider, FieldLabel, Modal, PhraseInput, Ro
 import { loadLocalSettings } from './userSettings';
 
 /**
- * The screen of a phrase the account replaced (`auth.status ===
- * 'phrase_replaced'`): the recovery phrase was changed on another device,
- * and this device holds an earlier one. Sync is stopped and nothing is
- * wiped. The ways on, in the order the spec gives them:
- * - enter the new phrase, or scan its QR. It must be the current phrase of
- *   the account whose notes are here; a phrase of another account gets
- *   today's account-switch question first;
- * - a custodial account signs in with its provider and gets the new phrase
- *   from custody;
- * - export the notes on this device: the encrypted full backup, sealed under
- *   the replaced phrase's sync key, which a restore opens with the new phrase
- *   through the key ring. Encrypted on purpose: like every encrypted backup it
- *   passes the note gate, because nobody reads it without a phrase. It holds
- *   the notes, the folders and the pictures and files this device keeps; the
- *   account's other settings stay with the account. The blobs come from the
- *   device's own cache, so no blob store (and none of the notes view) loads
- *   with this screen;
- * - sign out, which keeps the unsynced changes for a later sign-in here.
- * Unreachable until an account can change its phrase (step 5).
- * Spec: docs/internal/plans/phrase-change.md (2.4, section 7)
+ * A phrase the account replaced (`auth.status === 'phrase_replaced'`): sync is
+ * stopped, nothing wiped. Export is the encrypted full backup under the replaced
+ * phrase's sync key, so it passes the note gate; blobs come from the device cache.
  */
 export function PhraseReplacedScreen() {
   const { t } = useTranslation(['auth', 'settings']);

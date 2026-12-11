@@ -2,27 +2,18 @@ import type { SupabaseClient } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { db } from './db';
 import { isMfaRefusal, MfaRequiredError } from './mfaStep';
+import { isSessionUnboundRefusal, SessionUnboundError } from './sessionUnbound';
 import { recordSyncFault } from './syncFaults';
 import { setDmsHold } from './syncPause';
 import { createListeners } from './listeners';
 
 /**
- * The dead man's switch, client side: the device gate that runs before a
- * pull, the hold it sets, and the two account calls (dms_check, dms_set).
- *
- * The server tombstones an inactive armed account's notes. A tombstone makes
- * a device delete its local copy on the next pull without asking, so before
- * a pull this device asks the server whether a wipe happened since it last
- * looked (wipe_gen). If one did, every server write stops (setDmsHold, read
- * by isServerWriteBlocked) and the person chooses: download a backup, or
- * delete the notes on this device.
- *
- * An account that never armed the switch makes one cheap call a day here and
- * nothing else changes.
- * Spec: docs/internal/specs/dead-mans-switch.md (section 6)
+ * The dead man's switch, client side. A tombstone makes a device delete its local
+ * copy on the next pull, so the gate asks first whether a wipe happened (wipe_gen);
+ * if so, every server write stops (setDmsHold) until the person backs up or deletes.
  */
 
-/** The periods the server accepts. Spec: docs/internal/specs/dead-mans-switch.md (3.2) */
+/** The periods the server accepts. */
 export const DMS_PERIODS = [1, 2, 3, 6, 9, 12, 24, 36, 48, 60] as const;
 export type DmsPeriod = typeof DMS_PERIODS[number];
 
@@ -39,13 +30,11 @@ export type DmsStatus = {
 export type DmsWipe = { pubkey: string; wipeGen: number; wipedAt: string | null };
 
 const STORAGE_KEY = 'privacynotes.dms';
-// Spec: docs/internal/specs/dead-mans-switch.md (section 6, once a day when not armed)
 const UNARMED_CHECK_MS = 24 * 60 * 60 * 1000;
 // A wipe needs at least 1 month (the shortest period, 28 days at the least)
 // without activity. A device whose last answer is younger than this cannot
 // have missed one, so a failed check may let its pass run; an older or absent
 // answer may not. Two weeks under the shortest month, for clock skew.
-// Spec: docs/internal/specs/dead-mans-switch.md (section 13, a failed check)
 const RECENT_ANSWER_MS = 14 * 24 * 60 * 60 * 1000;
 
 type LocalState = { pubkey: string; armed: boolean; dmsGen: number; checkedAt: number };
@@ -106,11 +95,10 @@ function parseStatus(data: unknown): DmsStatus | null {
 }
 
 /**
- * The one place an answer from the server is taken in: a newer wipe than this
- * device has seen either holds every write or, on a device with nothing to
- * lose, is accepted. Every caller of dms_check goes through it, so no path
- * (the settings tab, a toggle while sync is paused) can store a fresh answer
- * over a wipe that was never asked about.
+ * The one place a server answer is taken in: a newer wipe than this device has
+ * seen holds every write or, on a device with nothing to lose, is accepted.
+ * Every dms_check caller goes through it, so no path (the settings tab, a toggle
+ * while sync is paused) can store a fresh answer over an unasked wipe.
  */
 async function takeAnswer(pubkey: string, answer: DmsStatus): Promise<'run' | 'held'> {
   const local = readLocal(pubkey);
@@ -125,18 +113,10 @@ async function takeAnswer(pubkey: string, answer: DmsStatus): Promise<'run' | 'h
 }
 
 /**
- * Own storage step 3, S10 (own-storage.md 8.2; PR 7a, D6): whether the switch
- * fired for this account since this device last took an answer in: a wipe it
- * holds for the person's answer, or one a fresh read of the status finds
- * newer than the one this device knows. Throws when that read fails: the
- * caller then keeps what it holds and asks again. Our server's word, which
- * is why the caller also asks for the flag the person's own arming sealed.
- *
- * A device that never took an answer for this account (no local state of it:
- * a first start, a state another account's replaced) answers false: it
- * cannot tell a wipe from before its time from a new one, and an old one
- * must never empty a storage set up since. So does a device that already
- * went past the wipe (one with nothing to lose takes it in at once).
+ * Whether the switch fired for this account since this device last took an answer
+ * in: a held wipe, or a newer one on a fresh read (throws if it fails). Our server's
+ * word alone, so the caller also asks for the flag the arming sealed. No state for
+ * this account answers false: an old wipe must never empty a storage set up since.
  */
 export async function dmsFiredHere(supabase: SupabaseClient, pubkey: string): Promise<boolean> {
   const local = readLocal(pubkey);
@@ -171,13 +151,10 @@ function isMissingFunction(error: { code?: string } | null, status: number): boo
 }
 
 /**
- * The gate, awaited in a sync pass after the session claim is proven and
- * before any pull. 'run' lets the pass go on; 'skip' ends this pass quietly
- * (the next pass asks again); 'held' means a wipe waits for the person;
- * 'refused' means the server refused the token (401), which ends the pass
- * like 'skip' and sends it to the session check, whose forced refresh is
- * the only thing that can repair it. A quiet skip on every pass never got
- * there.
+ * The gate, awaited in a sync pass after the session claim is proven, before any
+ * pull. 'run' goes on; 'skip' ends the pass quietly (the next asks again); 'held'
+ * means a wipe waits for the person; 'refused' (401) ends it and sends it to the
+ * session check, whose forced refresh is the only repair (a skip never gets there).
  */
 export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise<'run' | 'skip' | 'held' | 'refused'> {
   if (isDemoMode()) return 'run';
@@ -190,6 +167,9 @@ export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise
   const answer = error ? null : parseStatus(data);
   if (!answer) {
     if (error && isMfaRefusal(error)) throw new MfaRequiredError();
+    // Asked before the heartbeat, so a quiet skip here would hide the refusal
+    // from every pass: the pass stops and its catch registers again.
+    if (error && isSessionUnboundRefusal(error)) throw new SessionUnboundError();
     recordSyncFault({ step: 'device', status, code: 'dms_check' });
     if (status === 401) return 'refused';
     if (isMissingFunction(error, status)) {

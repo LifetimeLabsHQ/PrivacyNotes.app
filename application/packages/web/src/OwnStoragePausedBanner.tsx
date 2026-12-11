@@ -1,13 +1,7 @@
 /**
- * Own storage step 3 (docs/contrib/own-storage.md 8.4; fig 16 of the
- * screens): the banner of an account whose notes are in its own storage
- * while that storage does not answer. In step 2 only the files waited; with
- * the notes there the whole sync of the account pauses, so it stands where
- * the "Not saved" banner stands. Nothing is lost: what is written stays on
- * this device and goes up when the storage is back. `notesSyncPaused` in
- * ownStorageUse.ts says when.
- *
- * Loaded only in a developer build (NotesView reads the literal, decision 8).
+ * The banner for an account whose own storage does not answer
+ * The whole sync pauses, in the "Not saved" banner's place. Nothing is lost:
+ * writes stay on this device and go up when the storage is back.
  */
 import { useTranslation } from 'react-i18next';
 import { ArrowsClockwise } from './icons';

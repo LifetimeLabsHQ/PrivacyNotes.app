@@ -8,8 +8,6 @@
 # banned so OAuth returns stay bound to verified https Universal Links).
 # The only scheme registered is `otpauth` (inbound-only 2FA QR handoff from
 # the iOS Camera), routed exclusively to useTotpDeepLinks.
-# Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 13),
-# docs/internal/specs/totp-qr-scanning.md (section 5)
 #
 # Run from packages/desktop:
 #   bash scripts/apply-ios-appearance-icons.sh
@@ -70,7 +68,6 @@ SPEC_CHANGED=0
 # Backup exclusion for Library/WebKit and the app group's ShareInbox. A fresh
 # `tauri ios init` wipes privacynotes_iOS/, so keep the canonical source beside
 # this script and copy it back before xcodegen scans the target folder.
-# Spec: docs/internal/specs/share-into-app.md
 mkdir -p "$GEN/privacynotes_iOS"
 if [ ! -f "$GEN/privacynotes_iOS/BackupExclusion.m" ] || \
    { [ -f "$GEN/privacynotes.xcodeproj/project.pbxproj" ] && ! grep -q "BackupExclusion.m" "$GEN/privacynotes.xcodeproj/project.pbxproj"; }; then
@@ -103,7 +100,7 @@ fi
 # init never sees that, because the wipe empties the folder; every later
 # xcodegen run does. `buildPhase: none` keeps the folder in the navigator
 # and out of every build phase; the library is linked through
-# LIBRARY_SEARCH_PATHS. tests/desktopCapabilities.test.ts pins the line.
+# LIBRARY_SEARCH_PATHS.
 if ! grep -q "buildPhase: none" "$GEN/project.yml"; then
   python3 - "$GEN/project.yml" <<'PYEOF'
 import sys
@@ -125,7 +122,6 @@ fi
 # The share extension target, and the app's dependency on it, which is what
 # embeds the extension in the app. Tauri's template knows neither, so a fresh
 # init drops both; the sources stay in src-tauri/ios-share, outside gen/.
-# Spec: docs/internal/specs/share-into-app.md
 if ! grep -q "privacynotes_Share:" "$GEN/project.yml"; then
   python3 - "$GEN/project.yml" "$HERE/src-tauri/ios-share/target.yml" <<'PYEOF'
 import sys
@@ -149,7 +145,6 @@ fi
 # The AutoFill Credential Provider extension (iOS passwords, 2FA, passkeys).
 # Enabled by default; set PN_ENABLE_PHONE_AUTOFILL=0 to strip the extension
 # target and entitlements.
-# Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
 if [ "${PN_ENABLE_PHONE_AUTOFILL:-1}" = "1" ]; then
   if ! grep -q "privacynotes_AutoFill:" "$GEN/project.yml"; then
     python3 - "$GEN/project.yml" "$HERE/src-tauri/ios-autofill/target.yml" <<'PYEOF'
@@ -297,7 +292,6 @@ PYEOF
 
   # Phone Health Sync (HealthKit) entitlement: enabled by default; set
   # PN_ENABLE_HEALTH_SYNC=0 to strip.
-  # Spec: docs/internal/plans/health-sync.md (section 5.1)
   python3 - "$ENT" "${PN_ENABLE_HEALTH_SYNC:-1}" <<'PYEOF'
 import plistlib, sys
 p, flag = sys.argv[1], sys.argv[2]
@@ -327,14 +321,23 @@ with open(p, "rb") as f:
     d = plistlib.load(f)
 key = "PNKeychainFillGroup"
 val = "$(AppIdentifierPrefix)app.privacynotes.fill"
+# iOS 26 Credential Exchange import arrives as a user activity (build.rs mirror).
+activity_key = "NSUserActivityTypes"
+activity_val = ["ASCredentialExchangeActivity", "ASCredentialExchangeActivityType"]
 changed = False
 if flag == "1":
     if d.get(key) != val:
         d[key] = val
         changed = True
+    if d.get(activity_key) != activity_val:
+        d[activity_key] = activity_val
+        changed = True
 else:
     if key in d:
         del d[key]
+        changed = True
+    if activity_key in d:
+        del d[activity_key]
         changed = True
 if changed:
     with open(p, "wb") as f:

@@ -2,7 +2,6 @@
  * Home Graph widget: live miniature constellation of linked notes in the open
  * space. Lazy-loaded from widgets.tsx so graph physics and canvas code stay
  * off the boot path.
- * Spec: docs/internal/specs/dashboard.md (section 5)
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

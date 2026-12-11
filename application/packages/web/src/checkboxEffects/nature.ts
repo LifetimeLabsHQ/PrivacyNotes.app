@@ -10,7 +10,7 @@ import {
 } from './engine';
 
 export function playNatureEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, opts, rowWidth, light, accent } = ctx;
+  const { x, y, opts, rowWidth, light } = ctx;
 
   // UPGRADED TREE SPROUT: storybook blossoming tree growing from a grassy soil mound with bark shading & pink cherry petals!
   if (id === 'sprout') {

@@ -26,6 +26,16 @@
     "captionClearAria": "Borrar pie de foto",
     "captionHint": "Intro para guardar · Esc para cancelar"
   },
+  "cover": {
+    "use": "Usar como portada",
+    "first": "Usar la primera imagen",
+    "plain": "Mostrar como imagen normal",
+    "change": "Cambiar portada",
+    "remove": "Quitar portada",
+    "dragHint": "Arrastra la imagen para colocarla",
+    "reposition": "Recolocar",
+    "savePosition": "Guardar posición"
+  },
   "attachment": {
     "fallbackName": "Adjunto",
     "renamePlaceholder": "Nombre del archivo",

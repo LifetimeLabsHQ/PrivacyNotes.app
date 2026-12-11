@@ -4,15 +4,9 @@ import { foldForMatch } from './textMatch';
 import { HABIT_IDS, WATCH_HABITS, type HabitAnswers } from './trackerTypes';
 
 /**
- * The person's own habit questions, beside the built-in ones of `HABIT_IDS`:
- * "Did you journal before bed?" A custom habit is a yes or no question like a
- * built-in one; its answers sit in the same `trackers.habits` record, it is
- * switched on in the same `trackerSettings.habits` list, and the statistics
- * read it the same way. The list itself is a top-level settings field merged
- * by id with tombstones, like the factors, because an older app keeps an
- * unknown top-level key and drops an unknown key inside `trackerSettings`.
- * Ids carry the `c-` prefix, so they never meet a built-in id.
- * Spec: docs/internal/issues/0439.md (Spec)
+ * The person's own habit questions (`c-` ids), beside the built-in `HABIT_IDS`.
+ * The list is a top-level settings field merged by id with tombstones: an older
+ * app keeps an unknown top-level key but drops one inside `trackerSettings`.
  */
 
 export type HabitKind = 'build' | 'watch';

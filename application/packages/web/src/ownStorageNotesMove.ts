@@ -1,18 +1,8 @@
 /**
- * Stateless, resumable Move In and Move Back for Step 3 notes, note history,
- * and split user settings (docs/contrib/own-storage.md, 4.5, 8.7, 8.8, S1, S8).
- *
- * Strict ownership rule: `moveNotesInRun` and `moveNotesBackRun` NEVER read or
- * write `own_storage_records` and NEVER call `resetOwnStorage`. Record state
- * transitions belong strictly to the caller (`MovePanel`, PR 7 S1 upgrade UI).
- *
- * Imported by lazy/DEV-gated cleanup and loaded dynamically from sync/settings;
- * never in the release bundle (decision 8).
- *
- * A row this device cannot open stops the move in (PR 7a, D8): the move back
- * refuses such a row, so taking it in would leave an account that can move in
- * and never come back. `unopenableForMoveIn` counts them before the first
- * put, and the copy checks each row again, for one written meanwhile.
+ * Resumable Move In and Move Back for Step 3 notes, history and settings
+ * `moveNotesInRun` and
+ * `moveNotesBackRun` NEVER read or write `own_storage_records` or call
+ * `resetOwnStorage`: record state is the caller's.
  */
 import {
   base64ToBytes,
@@ -188,11 +178,10 @@ function versionRowOpens(row: VerMoveRow, encryptionKey: Uint8Array): Uint8Array
 export type Unopenable = { count: number; settings: boolean };
 
 /**
- * D8 (PR 7a): what a move in would take that this device cannot open: live
- * notes and history versions still on our server (`count`), and the settings
- * row (`settings`, said apart so the screen names it as the settings). Reads
- * only, in pages of 200; a fault names each row. Null when our server did not
- * answer or the count was stopped: no count, so no move.
+ * What a move in would take that this device cannot open: notes and history
+ * versions on our server (`count`), and the settings row (`settings`). A move
+ * back refuses such a row, so taking it in would strand the account. Null when
+ * our server did not answer or the count was stopped: no count, no move.
  */
 export async function unopenableForMoveIn(deps: Pick<NotesMoveDeps, 'supabase' | 'pubkey' | 'encryptionKey' | 'stopped'>): Promise<Unopenable | null> {
   const { supabase, pubkey, encryptionKey, stopped = () => false } = deps;
@@ -252,12 +241,10 @@ export async function unopenableForMoveIn(deps: Pick<NotesMoveDeps, 'supabase' |
 }
 
 /**
- * D2 (PR 7a): the week our copies stay (S8) starts at the switch. Called
- * right after the save that adds `notes: 'storage'`, with that save's nonce:
- * this device's reconcile then counts from here, in our server's time, and
- * not from its own first sight of the record. With no time from our server
- * nothing is written, and the reconcile starts the week at its first sight,
- * which is later, never earlier.
+ * The week our copies stay (S8) starts at the switch: called right after the
+ * save that adds `notes: 'storage'`, so the reconcile counts in our server's
+ * time. With no server time nothing is written and the reconcile starts the
+ * week at its first sight, which is later, never earlier.
  */
 export async function startNotesCopyWeek(supabase: SupabaseClient, pubkey: string, recordNonce: string): Promise<void> {
   try {

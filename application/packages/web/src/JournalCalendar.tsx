@@ -22,20 +22,9 @@ import { SelectBox, itemStateClass } from './listItem';
 import { useToday } from './ListGroupHeader';
 
 /**
- * Everything the calendar of dated items does, in one module: the pick rule,
- * the two device settings, the popover (Journals New button, footer button)
- * and the card at the top of the Journals, Notes, Tasks and All lists. Every
- * host reads one index of journal entries, notes, task lists and birthdays;
- * what differs is the type its first create button makes. How a
- * calendar looks lives in MonthGrid, and nothing here styles the grid itself.
- * The Entry date view of the entry menu is the one other host, because a pick
- * there moves an entry.
- *
  * Today has its own callback because it is not a backfill: the ordinary
  * new-entry path inherits the open folder, the active tag and the pinned
- * state of the list the user is standing in, and a dated entry deliberately
- * inherits none of that.
- * Spec: docs/internal/specs/journal-calendar.md, docs/internal/specs/note-date.md (section 4)
+ * state of the list, and a dated entry deliberately inherits none of that.
  */
 type Props = {
   /** Every dated item, by day. */
@@ -66,20 +55,16 @@ type Props = {
 type DayHandlers = Pick<Props, 'entries' | 'onOpen' | 'onPick' | 'onToday' | 'creates' | 'onEvent'>;
 
 /** What the host's create button does on a day: today is the host's
- *  ordinary new item, any other day a dated one.
- *  Spec: docs/internal/specs/note-date.md (section 4), docs/internal/issues/0552.md (Spec) */
+ *  ordinary new item, any other day a dated one. */
 export function createOnDay(day: string, { onPick, onToday }: Pick<DayHandlers, 'onPick' | 'onToday'>): void {
   if (day === toLocalIso(new Date())) onToday();
   else onPick(day);
 }
 
 /**
- * What a pick on any calendar day unfolds under the grid: the day, a button
- * for the host's own type and one for an event, then the day's items. Every
- * day can take a new item, whatever it already holds. Each button wears its
- * type's icon and color. The first button takes
- * the focus, so Enter creates; Escape folds the panel.
- * Spec: docs/internal/issues/0552.md (Spec)
+ * What a pick on any calendar day unfolds under the grid. Every day can take
+ * a new item, whatever it already holds. The first button takes the focus,
+ * so Enter creates; Escape folds the panel.
  */
 export type DayWellnessInfo = { mood: number | null; text: string; entryId: string };
 
@@ -185,18 +170,14 @@ function entryWhen(entry: DayEntry, day: string, t: (...args: [key: string] | [k
 }
 
 /**
- * One item of a day, the one row every calendar list draws: the unfolded day
- * under a grid, the "+N more" popover and the agenda. Its type's icon and
- * color (a birthday wears a gift, because the user icon names a space), the
- * stored title only, so an item behind a PIN shows nothing from inside it,
- * then its time, a bell for alerts, the repeat glyph, and on a day that mixes
- * the spaces its space's icon.
- * Spec: docs/internal/specs/note-date.md (section 4), docs/internal/specs/calendar-pillar-spec.md (section 5)
+ * One item of a day, the row every calendar list draws. A birthday wears a
+ * gift because the user icon names a space. Only the stored title shows, so
+ * an item behind a PIN shows nothing from inside it.
  */
 const NO_TAGS: readonly string[] = [];
 
 /** A calendar item's look (useItemLook), from the tags and folder the entry
- *  carries; an event of a subscribed calendar wears its calendar's (#811). */
+ *  carries; an event of a subscribed calendar wears its calendar's. */
 export function useEntryLook(entry: DayEntry) {
   const item = useItemLook(entry.id, entry.tags ?? NO_TAGS, entry.folderId ?? null);
   const feed = useFeedLook(entry.feed ? feedIdOf(entry.id) : null);
@@ -224,7 +205,6 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
   const { spaceName } = useSpaces();
   const { Icon: TypeGlyph } = typeGlyph(entry.kind);
   const color = dayKindColor(entry.kind);
-  // An event of a subscribed calendar wears a globe (#619).
   const Glyph = entry.feed ? Globe : entry.kind === 'contact' ? Gift : TypeGlyph;
   // The item's own color and icon, as its list row shows them: the icon
   // takes the color, and a background look also tints the row under its hover.
@@ -263,13 +243,10 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
     >
       {select && <SelectBox selected={select.selected} onToggle={select.onToggle} layout="row" />}
       {size === 'agenda' ? (
-        // The agenda reads like a timetable: the start time (and the end
-        // under it) in a column of its own, a bar in the type's color, then
-        // the icon, the title and its marks on one line. Only a multi-day
-        // item adds a line, "day 2 of 3", under the title text. Below 270 px
-        // of agenda (a narrow pane, window or sidebar beside it) the time
-        // column would leave the title no room, so the title takes the line
-        // and the time and the marks move to a small line under it.
+        // The agenda reads like a timetable, the start time in a column of its
+        // own. Below 270 px of agenda (a narrow pane, window or sidebar beside
+        // it) that column would leave the title no room, so the time and the
+        // marks move to a small line under the title.
         <>
           <span className="hidden @min-[270px]/agenda:flex w-[4.25rem] shrink-0 flex-col text-start tabular-nums leading-5">
             {/* A time stays on one line. "All day" wraps instead: Tutto il giorno
@@ -334,11 +311,8 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
 }
 
 /**
- * A day's items, unfolded under the grid: one `CalendarItemRow` per item, the
- * open space first, the first row focused. A long day scrolls inside its own
- * band, so the card never pushes the list away. Up and Down move, Enter opens,
- * Escape folds it back.
- * Spec: docs/internal/specs/note-date.md (section 4), docs/internal/specs/spaces.md (section 9)
+ * A day's items, unfolded under the grid, the open space first. A long day
+ * scrolls inside its own band, so the card never pushes the list away.
  */
 export function DayChooser({ day, entries, onOpen, onFold, bare = false, inline = false }: { day: string; entries: DayIndex; onOpen: (entry: DayEntry) => void; onFold: () => void; bare?: boolean; inline?: boolean }) {
   const { t } = useTranslation(['shell', 'common']);
@@ -408,7 +382,7 @@ export const [useJournalCalendarShown, setJournalCalendarShown, getJournalCalend
 
 /** Whether the Journals calendar shows moods instead of dots. Off by default,
  *  device-local like the calendar switch above it; nothing turns it on by
- *  itself. The key holds '1' while it is on. Spec: docs/internal/issues/0439.md (Spec) */
+ *  itself. The key holds '1' while it is on. */
 const moodLook = (() => {
   const key = 'privacynotes.journalCalendarMood';
   const listeners = new Set<() => void>();
@@ -451,11 +425,10 @@ function readSize(): 1 | 6 {
 
 /** Whether the month fits beside an open check-in card in the same grid row.
  *  The room is the card's own content height, not the row's, so the
- *  calendar's own height and span never feed back into the answer. On Home
- *  (`boxed`) the layout sets the tile's height, so the room is the tile
- *  itself. The month's height is the week's content plus five more rows,
- *  until the month has been shown once and its real height is known. */
-function useRoomForMonth(on: boolean, boxed: boolean): { ref: (el: HTMLLIElement | null) => void; fits: boolean } {
+ *  calendar's own height and span never feed back into the answer. The month's
+ *  height is the week's content plus five more rows, until the month has been
+ *  shown once and its real height is known. */
+function useRoomForMonth(on: boolean): { ref: (el: HTMLLIElement | null) => void; fits: boolean } {
   const [el, setEl] = useState<HTMLLIElement | null>(null);
   const [fits, setFits] = useState(false);
   const monthNeed = useRef(0);
@@ -471,33 +444,19 @@ function useRoomForMonth(on: boolean, boxed: boolean): { ref: (el: HTMLLIElement
       const days = content?.querySelector('[role="group"]');
       if (!content || !days) return;
       const top = el.getBoundingClientRect().top;
-      // On Home the content is centred in the tile, so its offset is not the
-      // frame: the padding and border are.
-      const cs = getComputedStyle(el);
-      const frame = boxed
-        ? parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth) + frameOf(el)
-        : content.getBoundingClientRect().top - top + frameOf(el);
+      const frame = content.getBoundingClientRect().top - top + frameOf(el);
       if (days.children.length > 14) {
-        if (boxed && content.hasAttribute('data-fill-box')) {
-          const headH = (content.firstElementChild as HTMLElement | null)?.offsetHeight ?? 36;
-          const weekdayH = (days.firstElementChild as HTMLElement | null)?.offsetHeight ?? 24;
-          const touch = typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches;
-          monthNeed.current = headH + 4 + weekdayH + 6 * ((touch ? 44 : 40) + 2) + frame;
-        } else {
-          monthNeed.current = content.offsetHeight + frame;
-        }
+        monthNeed.current = content.offsetHeight + frame;
       } else {
         const row = (days.lastElementChild as HTMLElement | null)?.offsetHeight ?? 0;
         monthNeed.current = Math.max(monthNeed.current, content.offsetHeight + frame + 5 * (row + 2));
       }
-      const card = boxed ? null : list.querySelector<HTMLElement>(':scope > [data-checkin-card]');
+      const card = list.querySelector<HTMLElement>(':scope > [data-checkin-card]');
       const last = card?.lastElementChild;
       const cardTop = card?.getBoundingClientRect().top;
-      const room = boxed
-        ? el.getBoundingClientRect().height
-        : card && last && Math.abs((cardTop ?? 0) - top) < 1
-          ? last.getBoundingClientRect().bottom - (cardTop ?? 0) + frameOf(card)
-          : 0;
+      const room = card && last && Math.abs((cardTop ?? 0) - top) < 1
+        ? last.getBoundingClientRect().bottom - (cardTop ?? 0) + frameOf(card)
+        : 0;
       setFits(room >= monthNeed.current);
     };
     measure();
@@ -506,16 +465,12 @@ function useRoomForMonth(on: boolean, boxed: boolean): { ref: (el: HTMLLIElement
     const mo = new MutationObserver(measure);
     mo.observe(list, { childList: true, subtree: true });
     return () => { ro.disconnect(); mo.disconnect(); };
-  }, [el, on, boxed]);
+  }, [el, on]);
   return { ref: setEl, fits: on && fits };
 }
 
-/**
- * The calendar at the top of the Journals, Notes, Tasks and All lists. In the list it is a flat
- * first row; in the grid it is the first tile, one cell wide, and the month spans
- * two rows. On a phone it is the one way to the calendar, because the footer
- * there has no room for its button.
- * Spec: docs/internal/specs/journal-calendar.md (section 4b)
+/** The calendar card at the top of the lists. On a phone it is the one way
+ * to the calendar, because the footer there has no room for its button.
  */
 /** What a card offers beyond its days: the expand button that opens the
  *  Calendar pillar at the card's month, and a list row dropped on a day. */
@@ -559,18 +514,21 @@ export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNu
     setMonthToday(today);
     if (month === monthToday) setMonth(today);
   }
-  // Beside an open check-in card the month shows without a click, in one
-  // row; a click on the title folds it to the week until the card closes.
-  // Elsewhere the month is a choice that spans two rows.
-  const roomy = useRoomForMonth(grid, home);
+  // On Home the card starts on the whole month and folds to one week on
+  // demand without depending on its own box height (which shrinks to one
+  // week when folded, and would otherwise feed back into `roomy.fits`).
+  // Beside an open check-in card in a list grid the month shows without a
+  // click in one row; a click folds it to the week until the card closes.
+  // Elsewhere the month is a device-local choice that spans two rows.
+  const roomy = useRoomForMonth(grid && !home);
   const [keepWeek, setKeepWeek] = useState(false);
-  useEffect(() => { if (!roomy.fits) setKeepWeek(false); }, [roomy.fits]);
-  const shown = roomy.fits ? (keepWeek ? 1 : 6) : weeks;
+  useEffect(() => { if (!home && !roomy.fits) setKeepWeek(false); }, [home, roomy.fits]);
+  const shown: 1 | 6 = home || roomy.fits ? (keepWeek ? 1 : 6) : weeks;
   function pick(day: string) {
     setChoosing(day === choosing ? null : day);
   }
   function toggle() {
-    if (roomy.fits) {
+    if (home || roomy.fits) {
       setKeepWeek((k) => !k);
       return;
     }
@@ -586,12 +544,17 @@ export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNu
   // in the card's background, with the rows' padding and a divider.
   return (
     <li
-      ref={roomy.ref}
+      ref={home ? undefined : roomy.ref}
       style={style}
       data-reorder-id={reorderId}
+      data-cal-weeks={home ? shown : undefined}
       className={
         grid
-          ? `pn-grid-cal rounded-xl border border-divider bg-surface-2 ${home ? 'relative flex flex-col p-3' : `p-2 ${weeks === 6 && !roomy.fits ? 'row-span-2' : ''}`} ${className ?? ''}`
+          ? `pn-grid-cal rounded-xl border border-divider bg-surface-2 ${
+              home
+                ? `relative flex flex-col ${shown === 1 ? `p-3 [@media(hover:none)]:py-2${choosing ? '' : ' justify-center'}` : 'p-3'}`
+                : `p-2 ${weeks === 6 && !roomy.fits ? 'row-span-2' : ''}`
+            } ${className ?? ''}`
           : 'px-4 pt-1 pb-1.5 md:pt-2 md:pb-3 bg-surface-2 border-b border-divider'
       }
     >

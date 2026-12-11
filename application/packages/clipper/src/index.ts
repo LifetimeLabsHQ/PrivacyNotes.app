@@ -5,7 +5,6 @@
  * stranger's HTML, so it parses with `DOMParser` only (inert, no script, no
  * loads) and never renders the page. Load it with a dynamic `import()`: it
  * is not part of the app's boot path.
- * Spec: docs/internal/specs/web-clipper-stage1.md (section 3.2)
  */
 import { Readability } from '@mozilla/readability';
 import { baseOf, cleanPage, httpAddress, parsePage } from './clean';
@@ -116,8 +115,7 @@ export function clipFits(markdown: string, images: readonly ClipImage[]): boolea
 
 /** Below this much text, a clip is often a sign-in, cookie or check page
  *  rather than the page itself, and the app suggests a bookmark. It is a
- *  suggestion only: a short post is a real page too.
- *  Spec: docs/internal/specs/web-clipper-stage1.md (D14) */
+ *  suggestion only: a short post is a real page too. */
 export const CLIP_SHORT_TEXT = 300;
 
 /** Whether a clip holds less text than a reader would expect of a page.
@@ -148,7 +146,6 @@ export function isShortText(markdown: string): boolean {
  * in parseClipPage). Escaping makes plain text longer, so when that does not
  * fit the note keeps its text as one code block, which needs no escaping:
  * a note `inboxNoteFits` accepts is never refused here.
- * Spec: docs/internal/plans/agent-cli.md (section 3.4)
  */
 export function inboxNoteBody(markdown: string): string | null {
   if (isSafeInboxMarkdown(markdown)) return bodyFits(markdown) ? markdown : null;

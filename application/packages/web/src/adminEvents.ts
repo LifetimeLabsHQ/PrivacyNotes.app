@@ -67,12 +67,10 @@ export function recordAdminEvent(
     .then(
       ({ error }) => {
         if (error) {
-          // eslint-disable-next-line no-console
           console.warn('[admin_events] insert failed:', error.message);
         }
       },
       (err: unknown) => {
-        // eslint-disable-next-line no-console
         console.warn('[admin_events] insert threw:', err);
       },
     );

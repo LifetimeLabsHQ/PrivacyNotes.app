@@ -1,7 +1,6 @@
 /**
  * The persona picture for parts on the boot path (the login form and view):
  * its drawing code loads only when a picture shows, as in list rows.
- * Spec: docs/contrib/personas.md (section 7.3)
  */
 import { lazy, Suspense, type ComponentProps } from 'react';
 

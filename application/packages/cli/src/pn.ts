@@ -1,18 +1,10 @@
 /**
- * `privacynotes`: the process side. Reads stdin, files and the config file, draws each
- * result as a card (ui.ts), and exits with the codes of `core.ts`. The code
- * for `privacynotes login` is read from a prompt or a pipe, never from the arguments,
- * so it stays out of the shell history. The config file holds a token that
- * can only add notes; it is written with mode 0600.
- *
- * Local commands (`ls`, `search`, `cat`, `folders`, `tags`, `mv`, `tag`, `edit`,
- * `rm`, `restore`, `status`, `mcp`, and local-first `save`) talk to the running,
- * unlocked desktop app over the local bridge (`bridge.ts`) and work without `cli.json`.
- *
- * Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/specs/cli-local-access.md (section 3)
+ * `privacynotes`, the process side. The login code comes from a prompt or a pipe, never the
+ * arguments, so it stays out of shell history; the config file holds an add-only token, mode 0600.
+ * Local commands talk to the unlocked desktop app over `bridge.ts` and work without `cli.json`.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants as fsConstants, existsSync, fchmodSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants as fsConstants, fchmodSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -355,7 +347,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
             err.title,
             `Note saved (${res.id}), but attaching ${img.filename} failed: ${err.detail}`,
             err.fix ?? `retry with: privacynotes attach ${res.id} ${img.filename}`,
-            { ...(err.extra ?? {}), noteId: res.id, attached },
+            { ...err.extra, noteId: res.id, attached },
           );
         }
         throw err;
@@ -764,8 +756,7 @@ async function saveCloudNote(c: Connection, input: { markdown: string; title?: s
 }
 
 /** `privacynotes mcp`: one JSON-RPC message a line, answered in order, until stdin
- *  closes. Only answers reach stdout.
- *  Spec: docs/internal/plans/agent-cli.md (section 3.9); docs/internal/specs/cli-local-access.md (section 3.4) */
+ *  closes. Only answers reach stdout. */
 async function serveMcp(): Promise<void> {
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const deps = {
@@ -797,7 +788,7 @@ main(process.argv.slice(2), json).then(
     if (process.env.PN_DEBUG && !(err instanceof CliError)) process.stderr.write(`${err instanceof Error ? err.stack : String(err)}\n`);
     const e = err instanceof CliError ? err : new CliError(EXIT.refused, 'internal', 'SOMETHING WENT WRONG', 'privacynotes stopped on an error it did not expect.');
     if (json.on) {
-      process.stderr.write(`${JSON.stringify({ error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}), ...(e.extra ?? {}) })}\n`);
+      process.stderr.write(`${JSON.stringify({ error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}), ...e.extra })}\n`);
     } else {
       const s = style(process.stderr, false);
       const card: Card = {

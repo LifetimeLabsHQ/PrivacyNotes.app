@@ -3,7 +3,7 @@ id: 7f23
 title: "Diumenge: sense plans"
 ---
 
-![El creuament de Shibuya de nit, sota les pantalles.](/onboarding/shibuya.webp)
+![El creuament de Shibuya de nit, sota les pantalles.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Avui sense plans. El millor dels tres dies.*</span>
 

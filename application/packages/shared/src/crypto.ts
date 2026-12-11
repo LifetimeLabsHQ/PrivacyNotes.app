@@ -1,14 +1,7 @@
 /**
- * Crypto core. From a BIP-39 phrase (12 or 24 words), HKDF branches are
- * derived, each under its own domain-separation info string:
- *   - ed25519 signing keypair - public key is the user ID.
- *   - xchacha20poly1305 symmetric key - encrypts note contents for sync.
- *   - local-data key - seals note content at rest on the device.
- *   - fingerprint pepper - see "Device fingerprint hashing" below.
- *   - auth password - see "Auth credential" below.
- *
- * Server stores only: user_pubkey (identity), ciphertext, nonce.
- * Seed and private keys never leave the device.
+ * Crypto core. A BIP-39 phrase (12 or 24 words) gives HKDF branches, each under its own info string: the ed25519
+ * signing key (its public key is the user ID), the sync key, the local-data key, the fingerprint pepper and the
+ * auth password. The server stores only user_pubkey, ciphertext and nonce; seed and private keys never leave the device.
  */
 
 import { readBind, type NoteBind } from './noteBind.js';
@@ -21,8 +14,8 @@ import {
 } from '@scure/bip39';
 // @noble/@scure v2+ require the explicit `.js` on subpath imports, and sha256 folded into
 // sha2. Dropping the suffix, or reaching for '@noble/hashes/sha256', is a build error, not a
-// silent fallback. Verified 2026-07-16: these paths produce byte-identical keys to the v1
-// ones (see tools/crypto-kat.mjs). Spec: docs/internal/dependency-migration.md (run `pnpm test:crypto` to verify)
+// silent fallback. These paths derive byte-identical keys to the v1
+// ones (see tools/crypto-kat.mjs).
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { hmac } from '@noble/hashes/hmac.js';
@@ -44,7 +37,6 @@ const utf8Decoder = new TextDecoder();
 // Spec: THREAT_MODEL.md (BIP-39 12-word phrase, client-generated, never touches server)
 // 24 words carry 256 bits. Every other function here takes any valid BIP-39
 // length, so a phrase of either length derives its keys the same way.
-// Spec: docs/internal/plans/phrase-change.md (section 3, the 12 or 24 word choice)
 export function generatePhrase(words: 12 | 24 = 12): string {
   return generateMnemonic(wordlist, words === 24 ? 256 : 128);
 }
@@ -101,12 +93,8 @@ export function deriveEncryptionKey(seed: Uint8Array): Uint8Array {
 }
 
 /**
- * Derive the local-data key: seals note content at rest in the device's
- * own storage (IndexedDB rows, caches, the flush stash). Disjoint from
- * the sync encryption branch so a local ciphertext can never pass as a
- * server row or the reverse. Never stored and never transmitted - it is
- * re-derived from the phrase on every unlock.
- * Spec: docs/internal/specs/local-at-rest.md (HKDF branch, section 3.1)
+ * The local-data key seals note content at rest on the device. Disjoint from the sync branch, so a local
+ * ciphertext can never pass as a server row or the reverse. Never stored or sent; re-derived on every unlock.
  */
 export function deriveLocalDataKey(seed: Uint8Array): Uint8Array {
   return hkdf(
@@ -119,11 +107,9 @@ export function deriveLocalDataKey(seed: Uint8Array): Uint8Array {
 }
 
 /**
- * The key that seals the stored sign-in session while the app lock is armed
- * (web `sessionSeal.ts`). From the phrase's BIP-39 entropy, not the seed, so
- * it is ready before the seed's PBKDF2 at an unlock: every door of the lock
- * gives the phrase, and only the phrase gives this key. Never stored.
- * Spec: docs/internal/specs/session-under-app-lock.md (section 2.1)
+ * Seals the stored sign-in session while the app lock is armed (web `sessionSeal.ts`). From the phrase's
+ * entropy, not the seed, so it is ready before the seed's PBKDF2 at an unlock: every door of the lock gives the
+ * phrase, and only the phrase gives this key. Never stored.
  */
 export function deriveSessionSealKey(phrase: string): Uint8Array {
   return hkdf(sha256, phraseToEntropy(phrase), undefined, utf8.encode('privacynotes-session-seal-v1'), 32);
@@ -132,12 +118,9 @@ export function deriveSessionSealKey(phrase: string): Uint8Array {
 // Challenge signing - proves pubkey ownership to link-pubkey edge function.
 
 /**
- * A stamp from an edge function: the server's time and its HMAC, digits, one
- * dot and 64 lower-case hex characters. A stamped text ends in
- * `:<digest>:<stamp>`, and the server takes it for two minutes. Every
- * part is checked before anything is signed, so a server can never have the
- * key sign another text.
- * Spec: docs/internal/plans/challenge-expiry.md (section 3.3)
+ * A stamp from an edge function: the server's time, a dot and its HMAC in hex. A stamped text ends in
+ * `:<digest>:<stamp>` and lives two minutes. Every part is checked before signing, so a server can never have
+ * the key sign another text.
  */
 const STAMP_SHAPE = /^\d{1,12}\.[0-9a-f]{64}$/;
 
@@ -148,7 +131,6 @@ type StampedChallenge = 'link' | 'register-device' | 'manage-storage-sub';
  * SHA-256 hex of `["<purpose>-v2", <value>]`: the body fields a stamped
  * challenge signs besides its old text. The same array as `challengeDigest`
  * in packages/supabase/functions/_shared/challengeStamp.ts;
- * tests/challengeExpiry.test.ts runs both.
  */
 function challengeDigest(purpose: StampedChallenge, value: string | boolean | null): string {
   return bytesToHex(sha256(utf8.encode(JSON.stringify([`${purpose}-v2`, value]))));
@@ -162,13 +144,10 @@ function stampSuffix(purpose: StampedChallenge, stamped: { stamp: string; value:
 }
 
 /**
- * Sign `link:<authUid>:<digest>:<stamp>` with the ed25519 private key, the
- * stamp from link-pubkey `link-stamp` and the digest over the credential the
- * link attaches (null for none). Binding authUid prevents replay across
- * different users; the stamp ends a signature's use after two minutes.
- * Without `stamped` it signs the old `link:<authUid>`, which the server takes
- * only while LEGACY_UNSTAMPED_SIGNATURE_ACCEPTED is on: kept for the tests of
- * that path.
+ * Sign `link:<authUid>:<digest>:<stamp>`, the stamp from link-pubkey `link-stamp`, the digest over the credential
+ * the link attaches (null for none). authUid stops replay across users; the stamp ends use after two minutes.
+ * Without `stamped` it signs the old `link:<authUid>`, which the server takes only while
+ * LEGACY_UNSTAMPED_SIGNATURE_ACCEPTED is on; kept for the tests of that path.
  */
 export async function signLinkChallenge(
   privateKey: Uint8Array,
@@ -198,11 +177,9 @@ export const HEX32_KEY = /^[0-9a-f]{64}$/;
 export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Sign `resolve:<signingPubkey>:<nonce>` for link-pubkey `resolve`, which
- * answers which account a signing key belongs to after a phrase change. The
- * text is built here from a nonce of digits, a dot and hex, so a server can
- * never have this key sign another function's challenge.
- * Spec: docs/internal/plans/phrase-change.md (4.3)
+ * Sign `resolve:<signingPubkey>:<nonce>` for link-pubkey `resolve`: which account a signing key belongs to
+ * after a phrase change. The nonce must be digits, a dot and hex, so a server can never have this key sign
+ * another function's challenge.
  */
 export async function signResolveChallenge(
   privateKey: Uint8Array,
@@ -217,9 +194,8 @@ export async function signResolveChallenge(
 
 /**
  * Sign `bind-session:<nonceId>:<authUid>:<sessionId>:<account>` for
- * link-pubkey `bind-session`: this session proves the account's current
- * signing key, and the key-epoch write gate lets it write.
- * Spec: docs/internal/plans/phrase-change.md (4.4)
+ * link-pubkey `bind-session`: this session proves the account's current signing key, and the
+ * key-epoch write gate lets it write. Built from checked parts.
  */
 export async function signBindSessionChallenge(privateKey: Uint8Array, challenge: {
   nonceId: string; authUid: string; sessionId: string; account: string;
@@ -233,10 +209,9 @@ export async function signBindSessionChallenge(privateKey: Uint8Array, challenge
 
 /**
  * Sign `rotate-phrase:<nonceId>:<authUid>:<sessionId>:<account>:<epoch>:<newSigningPubkey>:<bodyDigest>`
- * for the edge function `rotate-phrase`. The change signs it twice, with the
- * account's current key and with the new phrase's key. The text is built here
- * from checked parts, so a server can never have either key sign another
- * function's challenge. Spec: docs/internal/plans/phrase-change.md (section 5)
+ * for `rotate-phrase`. The change signs it twice, with the account's current key and with the new
+ * phrase's key. Built from checked parts, so a server can never have either key sign another
+ * function's challenge.
  */
 export async function signRotatePhraseChallenge(privateKey: Uint8Array, challenge: {
   nonceId: string; authUid: string; sessionId: string; account: string;
@@ -252,11 +227,9 @@ export async function signRotatePhraseChallenge(privateKey: Uint8Array, challeng
 
 /**
  * Sign `passkey-slot:<nonceId>:<authUid>:<sessionId>:<account>:<operation>:<bodyDigest>`
- * for the edge function `passkey-slot`, which adds or removes a sign-in
- * passkey's slot only under the account's signing key, over a server nonce,
- * this session and a digest of the whole request body. The text is built here
- * from checked parts, so a server can never have the key sign another
- * function's challenge. Spec: docs/contrib/passkeys.md (P19, section 4.2)
+ * for `passkey-slot`, which changes a sign-in passkey's slot only under the account's signing key, over a server
+ * nonce, this session and a digest of the whole body. Built from checked parts, so a server can never have the key sign another
+ * function's challenge.
  */
 export async function signPasskeySlotChallenge(privateKey: Uint8Array, challenge: {
   nonceId: string; authUid: string; sessionId: string; account: string;
@@ -277,7 +250,7 @@ export type CustodyAction = 'custody-store' | 'custody-delete';
  * The digest a custody nonce is bound to and the request signs: SHA-256 over
  * `["<action>-v1", <phrase or null>]`, the phrase trimmed as the server
  * stores it. The same array as `custodyBodyDigest` in
- * packages/supabase/functions/_shared/custodyProof.ts; tests/review181Server.test.ts runs both.
+ * packages/supabase/functions/_shared/custodyProof.ts.
  */
 export async function custodyBodyDigest(action: CustodyAction, phrase: string | null): Promise<string> {
   const text = JSON.stringify([`${action}-v1`, action === 'custody-store' ? (phrase ?? '').trim() : null]);
@@ -285,13 +258,9 @@ export async function custodyBodyDigest(action: CustodyAction, phrase: string | 
 }
 
 /**
- * Sign `<action>:<nonceId>:<authUid>:<sessionId>:<account>:<bodyDigest>` for
- * `store-custodial-phrase` (`custody-store`) or `delete-custodial-phrase`
- * (`custody-delete`). The nonce is one use (account_consume_nonce), so a saved
- * request cannot be sent again later; the session and the digest bind it to
- * this sign-in and this phrase. The text is built here from checked parts, so
- * a server can never have the key sign another function's challenge.
- * Spec: docs/contrib/custodial-key-spec.md (One use: the custody nonce)
+ * Sign `<action>:<nonceId>:<authUid>:<sessionId>:<account>:<bodyDigest>` for `store-` or `delete-custodial-phrase`.
+ * The one-use nonce (account_consume_nonce) stops a saved request being sent again; session and digest bind it to
+ * this sign-in and phrase. Built from checked parts, so a server can never have the key sign another challenge.
  */
 export async function signCustodyChallenge(privateKey: Uint8Array, challenge: {
   action: CustodyAction; nonceId: string; authUid: string; sessionId: string; account: string; bodyDigest: string;
@@ -304,14 +273,13 @@ export async function signCustodyChallenge(privateKey: Uint8Array, challenge: {
   return ed.signAsync(utf8.encode(`${action}:${nonceId}:${authUid}:${sessionId}:${account}:${bodyDigest}`), privateKey);
 }
 
-/** `delete-account` and `revoke-device` over a one-use nonce (beta.privacynotes.app #227 item 10). */
+/** `delete-account` and `revoke-device` over a one-use nonce. */
 export type AccountAction = 'account-delete' | 'device-revoke';
 
 /**
  * The digest an account action's nonce is bound to: SHA-256 over
  * `["<action>-v1", <target device or null>]`. The same array as
  * `accountActionDigest` in packages/supabase/functions/_shared/custodyProof.ts;
- * tests/review0152to0153Server.test.ts runs both.
  */
 export function accountActionDigest(action: AccountAction, targetDeviceId: string | null): string {
   const text = JSON.stringify([`${action}-v1`, action === 'device-revoke' ? targetDeviceId : null]);
@@ -319,13 +287,9 @@ export function accountActionDigest(action: AccountAction, targetDeviceId: strin
 }
 
 /**
- * Sign `<action>:<nonceId>:<authUid>:<sessionId>:<account>:<bodyDigest>` for
- * `delete-account` (`account-delete`) or `revoke-device` (`device-revoke`).
- * The nonce is one use, so a captured request cannot delete the account or
- * remove a device again later; the session and the digest bind it to this
- * sign-in and, for a removal, the device. Built here from checked parts, as
- * signCustodyChallenge is.
- * Spec: docs/contrib/custodial-key-spec.md (One use: the custody nonce)
+ * Sign `<action>:<nonceId>:<authUid>:<sessionId>:<account>:<bodyDigest>` for `delete-account` or `revoke-device`.
+ * The one-use nonce stops a captured request deleting the account or removing a device again; the session and
+ * digest bind it to this sign-in and, for a removal, the device. Built from checked parts, as signCustodyChallenge is.
  */
 export async function signAccountActionChallenge(privateKey: Uint8Array, challenge: {
   action: AccountAction; nonceId: string; authUid: string; sessionId: string; account: string; bodyDigest: string;
@@ -339,20 +303,10 @@ export async function signAccountActionChallenge(privateKey: Uint8Array, challen
 }
 
 // ------------------------------------------------------------------
-// Device identity
+// Device identity: deviceId is HKDF(deviceSecret, info=pubkey), so one install gives
+// different ids per phrase and accounts sharing a machine stay apart. The secret sits in
+// localStorage to outlive a tab; losing it only makes the install look new.
 // ------------------------------------------------------------------
-//
-// Each install generates a random 32-byte deviceSecret, stored locally
-// (localStorage). The public deviceId is HKDF(deviceSecret, info=pubkey)
-// truncated to 16 bytes (32 hex chars). Including the pubkey in `info`
-// means the same local deviceSecret produces different deviceIds across
-// different phrases - accounts stay isolated if two users share a
-// machine.
-//
-// The deviceSecret is not a cryptographic secret per se (losing it just
-// means the install looks like a new device, which is the intended
-// reset behaviour on "clear site data"). But we store it in plain
-// localStorage rather than session storage so it survives tab close.
 
 /** 32 random bytes - generate once per install, keep forever. */
 export function generateDeviceSecret(): Uint8Array {
@@ -363,7 +317,6 @@ export function generateDeviceSecret(): Uint8Array {
  * Derive a stable 32-hex-char deviceId from (pubkey, deviceSecret). Idempotent on server.
  * `pubkey` is the ACCOUNT ID, never the signing key: after a phrase change the
  * two differ, and a signing key here would give every device a new id.
- * Spec: docs/internal/plans/phrase-change.md (4.6)
  */
 export function deriveDeviceId(
   pubkey: string,
@@ -375,13 +328,9 @@ export function deriveDeviceId(
 }
 
 /**
- * Sign the device-registration challenge,
- * `register-device:<authUid>:<deviceId>:<digest>:<stamp>`, the stamp from
- * register-device `stamp` and the digest over the `reactivate` the body
- * sends (null when it sends none). The stamp ends a signature's use after two
- * minutes, and the digest keeps an automatic start from being sent on as a
- * sign-in by hand, so a copy cannot bring a removed device back. Without
- * `stamped` it signs the old text, as signLinkChallenge does.
+ * Sign `register-device:<authUid>:<deviceId>:<digest>:<stamp>`, the digest over the body's `reactivate` (null for
+ * none). The stamp ends use after two minutes; the digest stops an automatic start being sent on as a sign-in by
+ * hand, so a copy cannot bring a removed device back. Without `stamped` it signs the old text, as signLinkChallenge does.
  */
 export async function signDeviceRegisterChallenge(
   privateKey: Uint8Array,
@@ -426,16 +375,9 @@ export async function signDeleteAccountChallenge(
 }
 
 /**
- * Sign the custodial-release challenge (custodial -> self-custody).
- * Proves the caller holds the master key, so a stolen session token
- * alone cannot flip someone out of custodial mode. This challenge is
- * possible where the retrieval one is not: by the time a user can ask
- * to leave custodial mode they are signed in and hold the key.
- *
- * The old message: it names only the user, so it can be sent again. The app
- * signs `signCustodyChallenge` now; the server takes this one only until the
- * release floor (LEGACY_CUSTODY_SIGNATURE_ACCEPTED). Kept for the tests of
- * that path.
+ * The old custodial-release challenge: proves the caller holds the master key, so a stolen session token alone
+ * cannot flip someone out of custodial mode. It names only the user, so it can be sent again; the server takes it
+ * only until the release floor (LEGACY_CUSTODY_SIGNATURE_ACCEPTED). The app signs `signCustodyChallenge`; kept for tests.
  */
 export async function signCustodialReleaseChallenge(
   privateKey: Uint8Array,
@@ -446,11 +388,8 @@ export async function signCustodialReleaseChallenge(
 }
 
 /**
- * Sign a device's answer to a new sign-in that asks for the account's
- * custodial phrase (custodial-release-decide, migration 0175). The text names
- * the request, the answer, this login and this session, so the signature
- * answers that one request from this device only.
- * Spec: docs/internal/plans/custodial-release-hardening.md (section 13.2)
+ * Sign a device's answer to a new sign-in that asks for the custodial phrase (custodial-release-decide). The text
+ * names the request, the answer, this login and this session, so it answers that one request from this device only.
  */
 export async function signCustodialDecideChallenge(privateKey: Uint8Array, challenge: {
   requestId: string; allow: boolean; authUid: string; sessionId: string; account: string;
@@ -460,20 +399,9 @@ export async function signCustodialDecideChallenge(privateKey: Uint8Array, chall
 }
 
 /**
- * Sign the custodial-adopt challenge (storing a phrase server-side).
- *
- * Without this, store-custodial-phrase authorizes on the session token
- * alone, and a stolen token lets an attacker plant a phrase THEY
- * generated as the victim's custodial phrase. The victim's next
- * new-device sign-in then retrieves the attacker's phrase and lands in
- * the attacker's vault, so everything written afterwards is readable
- * by them. Binding the call to the account's signing key closes that:
- * the phrase can only be stored by someone who already holds it.
- *
- * Usable on both callers, because link-pubkey runs before the store in
- * the signup flow, so the signing key exists by then.
- *
- * The old message, accepted only until the release floor, as above.
+ * The old custodial-adopt challenge, accepted only until the release floor, as above. Without a signature a
+ * stolen token could plant the attacker's phrase as the victim's custodial phrase, and the victim's next
+ * new-device sign-in would land in the attacker's vault. Signup runs link-pubkey first, so the key exists by then.
  */
 export async function signCustodialAdoptChallenge(
   privateKey: Uint8Array,
@@ -484,14 +412,10 @@ export async function signCustodialAdoptChallenge(
 }
 
 /**
- * Sign the storage-subscription management challenge,
- * `manage-storage-sub:<authUid>:<subscriptionId>:<action>:<priceId>:<digest>:<stamp>`,
- * the stamp from manage-storage-sub `stamp` and the digest over the quote the
- * body sends (null for none). Binds the action and (for a switch) the target
- * price so a signature cannot be replayed against a different subscription,
- * action, or package; the stamp ends its use after two minutes, and the
- * digest keeps the quote's price check in the request. priceId is empty for
- * cancel. Without `stamped` it signs the old text, as signLinkChallenge does.
+ * Sign `manage-storage-sub:<authUid>:<subscriptionId>:<action>:<priceId>:<digest>:<stamp>`, the digest over the
+ * body's quote (null for none). Binding action and target price stops replay against another subscription,
+ * action or package; the stamp ends use after two minutes, and the digest keeps the quote's price check in the
+ * request. Without `stamped` it signs the old text, as signLinkChallenge does.
  */
 export async function signStorageManageChallenge(
   privateKey: Uint8Array,
@@ -513,23 +437,10 @@ export async function signStorageManageChallenge(
 }
 
 // ------------------------------------------------------------------
-// Device fingerprint hashing (per-user peppered)
-// ------------------------------------------------------------------
-//
-// The server stores hashes of (platform, gpu, cores, language) rather
-// than the raw values. The pepper is derived from the user's BIP-39
-// seed via HKDF with a domain-separated info string, so:
-//
-//   - The server never sees raw fingerprint values.
-//   - Different pubkeys produce different hashes on the same machine,
-//     so cross-user fingerprint correlation is impossible.
-//   - The same pubkey on the same hardware produces consistent hashes,
-//     so per-user device dedup still works.
-//
-// Spec: docs/internal/specs/device-fingerprint-hash.md
+// Device fingerprint hashing: the server stores per-user peppered hashes, never raw values, so
+// two accounts on one machine cannot be correlated while one account still dedups its devices.
 
 /** Per-user fingerprint pepper. Same seed → same pepper, forever. */
-// Spec: docs/internal/specs/device-fingerprint-hash.md (HKDF info "privacynotes-fp-pepper-v1")
 export function deriveFpPepper(seed: Uint8Array): Uint8Array {
   return hkdf(
     sha256,
@@ -541,31 +452,10 @@ export function deriveFpPepper(seed: Uint8Array): Uint8Array {
 }
 
 // ------------------------------------------------------------------
-// Auth credential (returning-user session re-mint)
-// ------------------------------------------------------------------
-//
-// A returning user's Supabase session is re-minted by signing in to
-// their EXISTING auth user with a credential derived from the phrase,
-// instead of creating a brand-new anonymous auth user on every re-mint.
-// Anonymous sign-ins are rate-limited per IP per hour and every one of
-// them leaves an orphaned auth.users row behind, so the anonymous path
-// is reserved for the FIRST sign-in of a pubkey; link-pubkey attaches
-// this credential to that auth user, and every later re-mint is a
-// plain password grant against it.
-//
-//   - The password is a full HKDF branch off the seed, disjoint from
-//     the signing, encryption and pepper branches. Holding it grants
-//     nothing beyond a session for this pubkey's account - which the
-//     phrase holder could already mint - and it cannot be reversed to
-//     the seed. The server stores only GoTrue's bcrypt of it.
-//   - The email is not an address, it is an identifier in email
-//     shape: the pubkey at a domain we control that no OAuth provider
-//     can ever assert and that receives no mail. The server derives it
-//     from the signature-verified pubkey itself (never from client
-//     input), which is what keeps the THREAT_MODEL invariant intact:
-//     nothing here can present an attacker-chosen email as confirmed.
-//
-// Spec: docs/internal/design-decisions.md (phrase-derived auth credential)
+// Auth credential: a returning user signs in to their existing auth user with a phrase-derived
+// password, since anonymous sign-ins are rate-limited and each leaves an orphaned auth.users row.
+// The password grants only a session the phrase holder could mint anyway. The server derives the
+// email from the signature-verified pubkey, never client input, so no attacker-chosen email passes as confirmed.
 
 /** Domain part of the derived auth email. Not a mail domain: no MX,
  * never receives anything, exists so GoTrue has a unique, deterministic
@@ -700,31 +590,23 @@ export function base64urlToBytesStrict(text: unknown, maxChars: number): Uint8Ar
 // ------------------------------------------------------------------
 
 /**
- * Encrypt the plaintext fields of a note. Returns an opaque blob the
- * server can store but can't read.
- *
- * `trashed`, `starred`, `locked`, and `pinProtected` are included
- * inside the ciphertext (not plaintext columns) so even per-note
- * metadata stays private to the user.
- *
- * `locked` and `pinProtected` were added later and are optional for
- * backward compatibility: older clients may omit them when writing,
- * and older ciphertexts may lack them when decrypted.
+ * The note fields sealed in the ciphertext. Per-note flags such as `trashed` and `locked` live inside it, not in
+ * plaintext columns, so even that metadata stays private. Older ciphertexts may lack the later fields.
  */
 export type EncryptedPayload = Pick<
   DecryptedNote,
   'title' | 'body' | 'tags' | 'trashed' | 'starred' | 'locked' | 'pinProtected' | 'type' | 'trackers' | 'folderId' | 'archived' | 'editedAt'
 >;
 
+/** A decrypted payload: its fields, and the binding it carries
+ *  (`undefined` when it carries none). */
+export type DecryptedPayload = EncryptedPayload & { bind: unknown };
+
 /**
  * The bytes encryptNote seals: one JSON document. The ciphertext is these
  * bytes plus the 16-byte Poly1305 tag, so a caller can size a note's stored
  * row exactly without encrypting it.
  */
-/** A decrypted payload: its fields, and the binding it carries
- *  (`undefined` when it carries none). Spec: docs/internal/plans/payload-row-binding.md (section 4) */
-export type DecryptedPayload = EncryptedPayload & { bind: unknown };
-
 export function notePlaintext(note: EncryptedPayload, bind: NoteBind): Uint8Array {
   return utf8.encode(
     JSON.stringify({
@@ -747,7 +629,6 @@ export function notePlaintext(note: EncryptedPayload, bind: NoteBind): Uint8Arra
       // The row this payload is written for. Required by the type, so every
       // writer names it; a caller outside the type check (an old writer in a
       // test) that passes none writes a payload as before the binding.
-      // Spec: docs/internal/plans/payload-row-binding.md (section 2)
       ...(bind ? { bind: { id: bind.id.toLowerCase(), kind: bind.kind, ...(bind.at !== undefined ? { at: bind.at } : {}) } } : {}),
     })
   );
@@ -766,13 +647,8 @@ export function encryptNote(
 }
 
 /**
- * Inverse of encryptNote. Throws if the ciphertext or key is wrong
- * (Poly1305 authentication failure).
- *
- * Backward-compatible: ciphertexts written by older clients (before
- * v0.4.0) don't have `trashed`/`starred` fields, and ciphertexts
- * from before the Pro features shipped don't have
- * `locked`/`pinProtected`; we default all of them to `false`.
+ * Inverse of encryptNote. Throws if the ciphertext or key is wrong (Poly1305 authentication failure).
+ * Older ciphertexts may lack `trashed`, `starred`, `locked` or `pinProtected`; each defaults to `false`.
  */
 export function decryptNote(
   ciphertext: Uint8Array,
@@ -819,12 +695,8 @@ function isoInstant(value: unknown): string | undefined {
 }
 
 // ------------------------------------------------------------------
-// Generic JSON blob encryption - used for anything that isn't a note
-// but still needs to be end-to-end encrypted with the user's key.
-// Current caller: synced user settings (favorite tags, etc).
-//
-// Uses the same xchacha20poly1305 primitive as notes so there is
-// exactly one encryption path in the codebase.
+// Generic JSON encryption for anything that is not a note (synced settings), with the same
+// xchacha20poly1305 as notes so there is exactly one encryption path.
 // ------------------------------------------------------------------
 
 export function encryptJson(
@@ -849,11 +721,8 @@ export function decryptJson<T = unknown>(
 }
 
 // ------------------------------------------------------------------
-// AAD variants - same primitive, with associated data bound into the
-// authentication tag. Used by the local at-rest seal, where the AAD
-// carries the table and row id so a ciphertext moved onto another row
-// or table fails authentication instead of decrypting.
-// Spec: docs/internal/specs/local-at-rest.md (seal format, section 3.2)
+// AAD variants for the local at-rest seal: the AAD carries the table and row id, so a
+// ciphertext moved onto another row or table fails authentication instead of decrypting.
 // ------------------------------------------------------------------
 
 /** Encrypt raw bytes with associated data. Fresh 24-byte nonce per call. */

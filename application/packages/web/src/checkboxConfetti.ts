@@ -6,22 +6,10 @@ import {
 } from './checkboxEffectsCatalog';
 
 /**
- * Plays a special effect from a task checkbox when it is ticked, in the editor
- * and in the Tasks list alike (both use `.pn-task-checkbox`). An untick plays
- * nothing, and neither does a tick with Settings > Tasks
- * "Special effects when checked" off (`taskConfetti` and `taskCheckboxEffects`
- * in the synced settings, handed over from `NotesView`). The Canvas renderer
- * (`checkboxEffects.ts`) loads lazily on the first tick, keeping the boot path
- * free of effect code.
- *
- * One `click` listener on the document, in the capture phase. A checkbox
- * already holds its new state when its click is dispatched, and the document
- * hears it before anything else: before React, which puts a controlled box
- * (the Tasks list) back to its old state during the click, so a later `change`
- * reads a tick as an untick; and before the editor moves a ticked task to the
- * bottom of its list. A keyboard toggle is a click too. A read-only editor
- * puts the box back, so it plays nothing. Checkboxes inside Settings carry
- * `data-pn-effect-preview` so they play their own specific effect directly.
+ * Plays a special effect from a task checkbox when it is ticked. One
+ * capture-phase `click` listener on the document, which hears the click before
+ * React puts a controlled box back (a later `change` would read a tick as an
+ * untick). Editor tasks and Settings previews play their own effect instead.
  */
 
 /** On until the settings say otherwise, so a tick before they load plays. */
@@ -131,13 +119,10 @@ const TASK_META_SELECTOR = [
 ].join(', ');
 
 /**
- * Measure the horizontal distance (in CSS pixels) from the checkbox center to:
- * - `textOffset`: the exact visual start of the rendered text beside the box
- * - `rowWidth`: right after the end of the rendered task text on the checkbox's line
- * along the reading direction (rightward in LTR, leftward in RTL/Arabic).
- * Shared by live task rows (`checkboxConfetti.ts`) and Settings previews
- * (`CheckboxEffectsPicker.tsx`) so row sweeps stay aligned to the actual label
- * instead of shooting across empty row space or trailing metadata chips.
+ * Horizontal distance (CSS px) from the checkbox center to `textOffset`, the
+ * start of the text beside the box, and `rowWidth`, just past the end of the
+ * task text, along the reading direction (leftward in RTL). Shared with the
+ * Settings previews so row sweeps stay on the label, not across empty space.
  */
 export function measureCheckboxTextMetrics(
   rowEl: HTMLElement | null,
@@ -224,19 +209,18 @@ function measureRow(
 }
 
 /**
- * Play the user's active checkbox effect anchored to `anchor` (or a lazy
- * resolver `() => HTMLElement | null` when the target DOM mounts or slides
- * into place after a document move). Called directly by `editorTasks.ts` so
- * "Move to bottom" and "Grouped" fire at the landed item or Completed fold
- * rather than being orphaned at the old row.
+ * Play the user's active checkbox effect at the anchor element, or at a lazy
+ * resolver's result when the target mounts or slides into place after a
+ * document move. Called directly by `editorTasks.ts` so "Move to bottom" and
+ * "Grouped" fire at the landed item or Completed fold, not the old row.
  */
 export function triggerCheckboxEffectAt(
   resolveAnchor: HTMLElement | (() => HTMLElement | null),
   opts: { rowEl?: HTMLElement | null | (() => HTMLElement | null); delayMs?: number; waitFrames?: number } = {},
-): void {
-  if (!enabled) return;
+): boolean {
+  if (!enabled) return false;
   const chosen = pickCheckboxEffect(activeEffects, lastPlayed);
-  if (!chosen) return;
+  if (!chosen) return false;
   lastPlayed = chosen;
   const settle = beginEffectRun();
 
@@ -280,6 +264,7 @@ export function triggerCheckboxEffectAt(
   } else {
     fire(0);
   }
+  return true;
 }
 
 function onClick(e: Event): void {

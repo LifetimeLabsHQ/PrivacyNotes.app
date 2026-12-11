@@ -12,7 +12,6 @@
  * as a native MapLibre GeoJSON layer, renders start/finish and waypoint markers,
  * and moves a live scrubber marker whenever `scrubPoint` changes.
  *
- * Spec: docs/internal/specs/note-location.md (section 5)
  */
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';

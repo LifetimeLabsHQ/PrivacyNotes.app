@@ -95,8 +95,8 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
 
   /**
    * Whether this account's files are in its own storage, where our cap does
-   * not reach: our quota calls skip it (docs/contrib/own-storage.md, section
-   * 5; PR 2b). A developer build only (decision 8).
+   * not reach: our quota calls skip it.
+   * A developer build only (decision 8).
    */
   inOwnStorage(): Promise<boolean> {
     return usesOwnStorage(this.pubkey);
@@ -256,7 +256,6 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
    * False when nothing was written (a sign-out in progress, a store that
    * holds an earlier phrase's key, a refused or failed write): the caller
    * leaves the row pending, and the next sweep comes back here.
-   * Spec: docs/internal/plans/phrase-change.md (6.4)
    */
   private async _rewriteUnderCurrentKey(uuid: string, cached: Cached): Promise<boolean> {
     if (this.ownershipLost()) return false;

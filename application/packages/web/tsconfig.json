@@ -6,9 +6,8 @@
     "types": ["vite/client"],
     "noEmit": true,
     // src/marketingMeta.ts imports ./localeRoutes.ts with the extension so
-    // Vite's native config loader can resolve it. Spec: docs/contrib/gotchas.md
-    // (Vite native config loader)
+    // Vite's native config loader can resolve it.
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "../clipper/src/gfm.d.ts"]
 }

@@ -16,41 +16,10 @@ import { LOCATION_KEY, importedLocation } from '../noteLocation';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:joplin.${key}`, options);
 
 /**
- * Joplin importer.
- *
- * Reads the JEX export (File > Export all > "JEX - Joplin Export File"), which is an uncompressed
- * tar of Joplin's raw item files, and the same files as a zipped "RAW -
- * Joplin Export Directory". Joplin writes both through its raw exporter
- * (`InteropService_Exporter_Raw.ts` in the Joplin repository): one
- * `<id>.md` per item and every attachment as `resources/<id>.<ext>`.
- *
- * An item file is `BaseItem.serialize` output:
- *
- *   Title line
- *
- *   Body, for notes only, any number of lines
- *
- *   id: 32 hex
- *   parent_id: ...
- *   type_: 1
- *
- * The properties are the lines after the LAST blank line. `type_` says what
- * the item is: 1 note, 2 notebook, 4 resource, 5 tag, 6 note-tag link.
- * Property values escape newlines as `\n`; bodies are written raw.
- *
- * Mapping:
- *   notebooks            -> folders, nested, depth-capped like every import
- *   note-tag links       -> tags
- *   `:/<id>` links       -> note-links for a note, imported files for a resource
- *   `<img src=":/<id>">` -> an image (Joplin writes this when a picture is resized)
- *   `<a href=":/<id>">`  -> the same as a Markdown link to that id
- *   `:/<id>#<slug>`      -> a note-link to the heading whose slug matches
- *   `<ins>`, `++text++`  -> underline (the Rich Text editor writes `<ins>`)
- *   is_todo              -> a checkbox line in front of the body
- *   markup_language 2    -> an HTML note, through the Notesnook converter
- *   latitude, longitude  -> the note's place (0, 0 is none)
- *   deleted_time         -> trashed
- *   user_*_time          -> the dates the user sees, over the sync dates
+ * Joplin importer for a JEX export (an uncompressed tar) or the zipped "RAW -
+ * Joplin Export Directory": one `<id>.md` per item, attachments in `resources/`.
+ * An item is a title, a body (notes only), then `key: value` properties after
+ * the LAST blank line. `type_`: 1 note, 2 notebook, 4 resource, 5 tag, 6 note-tag link.
  */
 
 const TYPE_NOTE = 1;
@@ -418,7 +387,6 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
     const createdAt = isoOr(p.user_created_time, isoOr(p.created_time, now));
     const parent = p.parent_id ?? '';
     // Joplin's phone apps record where a note was made (0 when they could not).
-    // Spec: docs/internal/specs/note-location.md (section 6)
     const place = importedLocation(p.latitude, p.longitude);
     if (place) placeCount++;
     notes.push({
@@ -436,7 +404,7 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
   }
 
   // A resource no note points at is quota spent on nothing, as notesnook.ts found.
-  for (const [key] of [...blobs]) {
+  for (const [key] of blobs) {
     if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
   }
 

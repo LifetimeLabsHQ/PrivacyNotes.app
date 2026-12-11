@@ -5,15 +5,9 @@ import { isSameOriginPath } from '../sameOriginPath';
 
 // ─── Same-origin image inlining ────────────────────────────────────────
 //
-// Exports / burn payloads that embed markdown images with absolute paths
-// like `/onboarding/japan.jpg` work fine when viewed on privacynotes.app
-// but break when the .html file is opened from disk (file:// has no
-// way to resolve a root-relative path). Pre-walking the body and
-// replacing same-origin paths with data URIs makes the output
-// self-contained.
-//
-// We skip `pn:img/<uuid>` (those have their own resolver pipeline) and
-// anything that isn't same-origin (leave the URL; user chose it).
+// A root-relative path such as `/onboarding/japan.jpg` breaks when an exported
+// .html is opened from disk (file:// cannot resolve it), so same-origin paths
+// become data URIs. `pn:img/<uuid>` has its own resolver; other origins stay.
 
 function isSameOriginSrc(src: string): boolean {
   if (src.startsWith('data:')) return false;
@@ -40,13 +34,10 @@ function blobToDataUri(blob: Blob): Promise<string> {
 }
 
 /**
- * Fetch every same-origin `![alt](src)` image and replace with a data
- * URI. Anything that fails to fetch or isn't same-origin is left
- * untouched.
- *
- * @param maxTotalBytes optional cap - if inlining would push the body
- *   past this many bytes, skip the remaining images and leave them as
- *   URL refs. Useful for the burn payload's 32KB limit.
+ * Fetch every same-origin `![alt](src)` image and replace it with a data URI;
+ * anything that fails to fetch or is not same-origin stays untouched.
+ * @param maxTotalBytes optional cap: past it, the remaining images stay URL
+ *   refs (the burn payload's 32KB limit).
  */
 export async function inlineSameOriginImages(
   body: string,
@@ -97,7 +88,7 @@ export async function inlineSameOriginImages(
   });
 }
 
-// Spec: packages/web/worker.ts (RASTER_TYPES, the types the icon route serves)
+// Spec: packages/web/worker/imageProxies.ts (RASTER_TYPES, the types the icon route serves)
 const INLINE_ICON_URI = /^data:image\/(?:x-icon|vnd\.microsoft\.icon|png|jpeg|gif|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
 
 /** The domain an icon address names, or null when its escape is malformed:

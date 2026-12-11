@@ -1,10 +1,8 @@
 /**
- * Custom smart wire edge for PrivacyNotes Canvas (`type: 'smart'`).
- * Supports Curved (Bezier), Stepped (SmoothStep), Straight, Dashed, Animated
- * Flow, optional Closed Arrowhead, and clickable inline label editing.
- *
- * Imports ONLY types from `@xyflow/react`; runtime components and path math
- * come through `CanvasCallbacksContext`.
+ * Custom smart wire edge for PrivacyNotes Canvas (`type: 'smart'`): curved,
+ * stepped, straight, dashed, animated, optional closed arrowhead, inline label
+ * editing. Imports only types from `@xyflow/react`; runtime components and
+ * path math come through `CanvasCallbacksContext`.
  */
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';

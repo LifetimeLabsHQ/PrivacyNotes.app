@@ -3,7 +3,7 @@ id: 7f23
 title: 日曜日：予定なし
 ---
 
-![夜の渋谷スクランブル交差点、スクリーンの下で。](/onboarding/shibuya.webp)
+![夜の渋谷スクランブル交差点、スクリーンの下で。](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*今日は予定なし。3日でいちばんよい日でした。*</span>
 

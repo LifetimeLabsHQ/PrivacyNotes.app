@@ -26,6 +26,16 @@
     "captionClearAria": "清除图片说明",
     "captionHint": "Enter 保存 · Esc 取消"
   },
+  "cover": {
+    "use": "用作封面",
+    "first": "使用第一张图片",
+    "plain": "显示为普通图片",
+    "change": "更换封面",
+    "remove": "移除封面",
+    "dragHint": "拖动图片以调整位置",
+    "reposition": "调整位置",
+    "savePosition": "保存位置"
+  },
   "attachment": {
     "fallbackName": "附件",
     "renamePlaceholder": "文件名",

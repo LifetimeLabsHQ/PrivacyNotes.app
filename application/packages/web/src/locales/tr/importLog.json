@@ -20,6 +20,8 @@
     "droppedAlign": "Düzenleyicinin hizalayamadığı bloklardaki hizalama kaldırıldı, metin korundu.",
     "lostPasskeys_one": "Bir giriş bilgisiyle kaydedilmiş {{count}} geçiş anahtarı dışarıda bırakıldı. Onu eski uygulamanızda tutun veya o sitede yeni bir geçiş anahtarı ekleyin.",
     "lostPasskeys_other": "Giriş bilgileriyle kaydedilmiş {{count}} geçiş anahtarı dışarıda bırakıldı. Onları eski uygulamanızda tutun veya bu sitelerde yeni geçiş anahtarları ekleyin.",
+    "passkeysOverLimit_other": "Bir içe aktarmanın kontrol ettiği 10.000 sınırını aşan {{count}} geçiş anahtarı dışarıda bırakıldı. Kalanları ikinci bir dosyadan içe aktarın.",
+    "passkeysOverLimit_one": "Bir içe aktarmanın kontrol ettiği 10.000 sınırını aşan {{count}} geçiş anahtarı dışarıda bırakıldı. Kalanları ikinci bir dosyadan içe aktarın.",
     "foldersFromNotebooks_other": "Not defterlerinizden {{count}} klasör yeniden oluşturuldu ({{filed}}).",
     "parsingJson": "JSON ayrıştırılıyor…",
     "buildingNotes": "Notlar oluşturuluyor…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "{{count}} not defteri veya üst belge klasör olarak yeniden oluşturuldu.",
     "damagedDocs_one": "Okunamayan {{count}} belge atlandı.",
     "encryptedDocs_one": "{{count}} şifreli belge atlandı. Not defterinin kilidini SiYuan'da açın ve .sy.zip olarak dışa aktarın."
+  },
+  "cxf": {
+    "notCxf": "Bu dosya bir Credential Exchange dosyası değil. Parola yöneticinizde Credential Exchange (CXF) biçiminde bir .json dosyası dışa aktarın.",
+    "tooLarge": "Bu dosya, bir Credential Exchange içe aktarmasının okuyabileceği en büyük boyut olan 16 MB'tan büyük.",
+    "truncatedItems_other": "Bir içe aktarmanın aldığı 10.000 sınırını aşan {{count}} öğe dışarıda bırakıldı.",
+    "truncatedCollections_other": "{{count}} koleksiyon 32 düzeyden daha derin iç içe olduğu için klasöre dönüşmedi.",
+    "skippedDuplicatePasskeys_other": "Dosyada iki kez bulunan {{count}} geçiş anahtarı dışarıda bırakıldı. İlk kopyaları içe aktarıldı.",
+    "skippedUncertifiedApps_other": "İmzalama sertifikası belirtmeyen {{count}} Android uygulama bağlantısı dışarıda bırakıldı; bu uygulamalar kopyalarından ayırt edilemez.",
+    "skippedSshKeys_other": "Özel anahtarları bu uygulamanın okuyabildiği bir biçimde olmayan {{count}} SSH anahtarı dışarıda bırakıldı.",
+    "unknownTypes_other": "Bu uygulamanın tanımadığı türde {{count}} kayıt atlandı.",
+    "unknownTypes_one": "Bu uygulamanın tanımadığı türde {{count}} kayıt atlandı.",
+    "skippedSshKeys_one": "Özel anahtarı bu uygulamanın okuyabildiği bir biçimde olmayan {{count}} SSH anahtarı dışarıda bırakıldı.",
+    "skippedUncertifiedApps_one": "İmzalama sertifikası belirtmeyen {{count}} Android uygulama bağlantısı dışarıda bırakıldı; bu uygulama bir kopyasından ayırt edilemez.",
+    "skippedDuplicatePasskeys_one": "Dosyada iki kez bulunan {{count}} geçiş anahtarı dışarıda bırakıldı. İlk kopyası içe aktarıldı.",
+    "truncatedCollections_one": "{{count}} koleksiyon 32 düzeyden daha derin iç içe olduğu için klasöre dönüşmedi.",
+    "truncatedItems_one": "Bir içe aktarmanın aldığı 10.000 sınırını aşan {{count}} öğe dışarıda bırakıldı."
   },
   "bitwarden": {
     "convertingItems": "Öğeler dönüştürülüyor…",

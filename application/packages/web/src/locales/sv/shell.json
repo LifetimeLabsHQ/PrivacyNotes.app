@@ -194,7 +194,6 @@
     "feedback": "Feedback",
     "import": "Importera",
     "downloads": "Nedladdningar",
-    "rate": "Betygsätt",
     "markdown": "Markdown",
     "markdownTip": "Okrypterad",
     "bookmarks": "Bokmärken",
@@ -327,6 +326,8 @@
     "aboveList": "Ovanför listan",
     "chipIcon": "Ikon",
     "chipLongPreview": "Lång förhandsvisning",
+    "chipCover": "Omslag",
+    "chipLargeCover": "Stort omslag",
     "chipSize": "Filstorlek",
     "chipTags": "Mapp och taggar",
     "chipStatus": "Statusikoner",
@@ -1243,7 +1244,8 @@
     "chipJson": "JSON ut",
     "chipMcp": "MCP för AI-appar",
     "factAddTitle": "Bara tillägg",
-    "factAddSub": "Kommandot kan inte öppna, ändra eller radera dina anteckningar",
+    "factCloudAddTitle": "Molninkorgen tar bara emot tillägg",
+    "factAddSub": "För att läsa eller ändra behöver lokal åtkomst vara på här nedanför",
     "factEncTitle": "Krypterad på din dator",
     "factEncSub": "Som varje anteckning i ditt valv",
     "tagline": "Från din terminal till alla enheter",
@@ -1253,7 +1255,12 @@
     "stepSave": "Spara din första anteckning",
     "mcpTitle": "Använd det från en AI-app",
     "mcpGuide": "Guide för MCP-inställning",
-    "mcpHint": "Lägg till detta bland MCP-servrarna i en AI-app. Den kan sedan spara anteckningar från vilken chatt som helst, via samma anslutning.",
+    "mcpHint": "Lägg till detta bland MCP-servrarna i en AI-app så att den kan spara anteckningar, eller läsa och hantera dem när lokal åtkomst är på.",
+    "aiSetupTitle": "Osäker på var du ska börja? Låt din AI ställa in det här.",
+    "aiSetupSub": "Kopiera den här prompten och klistra in den i din AI-app eller kodagent. Den läser vår dokumentation och guidar dig genom varje steg - eller ställer in allt åt dig.",
+    "aiSetupCopy": "Kopiera inställningsprompt",
+    "aiSetupPreview": "Förhandsgranska prompt",
+    "aiSetupPrivacy": "Inget konto-ID, inga mappnamn och inga personliga sökvägar ingår",
     "statusConnected_other": "{{count}} datorer anslutna",
     "statusNone": "Inte ansluten än",
     "whereHeading": "Vart anteckningarna hamnar",
@@ -1511,6 +1518,10 @@
       },
       "storage": {
         "help": "Din krypterade lagringsring, med omräkning"
+      },
+      "vaultScore": {
+        "name": "Valvpoäng",
+        "help": "Hur starka dina sparade lösenord är, av 100"
       }
     },
     "empty": {
@@ -1532,6 +1543,12 @@
       "birthdays": "Inga födelsedagar de kommande 30 dagarna",
       "tracker": "Inget loggat än",
       "milestone": "Alla milstolpar är nådda"
+    },
+    "vaultScore": {
+      "empty": "Inga lösenord sparade än",
+      "leaked": "Läckta",
+      "reused": "Återanvända",
+      "aria": "Valvpoäng {{score}} av 100. Öppna Valv"
     }
   }
 }

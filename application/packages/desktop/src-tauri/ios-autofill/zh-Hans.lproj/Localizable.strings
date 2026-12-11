@@ -42,6 +42,10 @@
 "configTitle" = "PrivacyNotes 自动填充";
 "configBody" = "在“PrivacyNotes > 设置 > 手机自动填充”中管理手机自动填充、生物识别和键盘建议。";
 "biometricPromptReason" = "解锁 PrivacyNotes 以填充你的凭据";
+"cxpExportAccountSub" = "已保存的登录信息和通行密钥";
+"cxpExportTitle" = "导出到 {{app}}？";
+"cxpExportBody" = "解锁 PrivacyNotes，将你已保存的登录信息和通行密钥发送到 {{app}}（{{packageName}}）。";
+"cxpExportAction" = "解锁并导出";
 "wrongPinRemaining_one" = "PIN 码错误，还可尝试 {{count}} 次";
 "wrongPasscodeRemaining_one" = "解锁密码错误，还可尝试 {{count}} 次";
 "title" = "PrivacyNotes";

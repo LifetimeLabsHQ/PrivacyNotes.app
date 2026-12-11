@@ -15,13 +15,9 @@ import { Callout, HotkeyField, TerminalBlock } from './ui';
 const DESC = KEY_OS === 'mac' ? 'appearance.ninjaKeyDescMac' : detectDeviceOs() === 'Linux' ? 'appearance.ninjaKeyDescLinux' : 'appearance.ninjaKeyDescWindows';
 
 /**
- * Settings > System: the Ninja hotkey (GitHub #694). The switch
- * turns it on and off; the field takes the next key pressed in it, and the
- * old key lets go while it listens. A key the system refuses, and the
- * command a Linux Wayland session binds instead, show under it. With the
- * tray off, a line says the key stops when the window closes; with Open at
- * login off, a line says it stops after a restart.
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 2)
+ * Settings > System: the Ninja hotkey. The field takes the next key pressed in
+ * it; the old key lets go while it listens. A refused key, the Wayland command
+ * and the tray-off or Open-at-login-off stop notes show under it.
  */
 export function NinjaKeyRow() {
   const { t } = useTranslation('settings');

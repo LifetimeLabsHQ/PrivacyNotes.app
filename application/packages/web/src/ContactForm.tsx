@@ -1,4 +1,5 @@
 import { Button, ButtonRow, Callout, DeleteButton, Disclosure, PinProtectToggle, Spinner } from './ui';
+import { useSaveHotkey } from './useSaveHotkey';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
@@ -26,25 +27,9 @@ import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST } from './formFie
 import { isImeComposing } from './imeComposing';
 
 /**
- * The contact form: the edit state of ContactItem, seated beside
- * LoginForm / CardForm / SshKeyForm and inheriting its width from the
- * wrapper like those three.
- *
- * Three tiers, one form. Name, phone and email are always on screen. The
- * rest of the modelled fields appear only once the contact carries them,
- * or once "Add field" adds them, so a contact with a name and a number is
- * four rows. Everything the file carried that the app does not model is
- * listed read-only under "Also in this file" and written back on export.
- * The owner's own sections (#757) come after the note: a name, then fields
- * in the login custom-field editor, with a blank field dropped on save.
- *
- * Each repeating group keeps one blank row at the end, so a second number
- * is typing rather than clicking Add first; the blank row is dropped on
- * save (buildContactBody skips rows without a value). The label control is
- * one component for every row kind: a button that opens the shared
- * ContextMenu with the suggested vocabulary plus a custom entry.
- *
- * Spec: docs/internal/specs/contacts-pillar.md (section 6) + contacts-mockups.html (sections 4 and 5)
+ * The contact form, the edit state of ContactItem. Fields the app does not
+ * model are shown read-only and written back on export. Each repeating group
+ * keeps a blank row at the end, so a second number needs no Add; save drops it.
  */
 
 type RowKind = 'phones' | 'emails' | 'urls' | 'profiles' | 'dates' | 'related';
@@ -73,13 +58,9 @@ const VOCABULARY: Record<RowKind | 'addresses', readonly string[]> = {
 };
 
 /**
- * What one field may hold. A length cap and nothing else: a phone number is not
- * a number in every country, a postcode is not digits everywhere, and a name is
- * not letters in every language, so a format rule here refuses real data. The
- * one thing worth refusing is a runaway paste, because a note over 1 MB is one
- * the server will not take, and it then sits unsynced behind a pill the owner
- * has to notice.
- * Spec: docs/internal/design-decisions.md (contact field caps)
+ * A length cap only: phone numbers, postcodes and names differ by country and
+ * language, so a format rule refuses real data. The cap stops a runaway paste:
+ * the server will not take a note over 1 MB, and it then sits unsynced.
  */
 const VALUE_MAX = 200;
 const LABEL_MAX = 40;
@@ -139,6 +120,7 @@ export function ContactForm({
   // can appear or vanish while the toggle below is on screen, and
   // localStorage fires nothing that would refresh a frozen value.
   const pinConfigured = hasPin();
+  const saveKeys = useSaveHotkey(!locked, onSave);
   const [menu, setMenu] = useState<ContextMenuState>(null);
   /** Singles the user added this session, so an empty field stays on screen. */
   const [added, setAdded] = useState<Set<string>>(() => new Set());
@@ -605,7 +587,7 @@ export function ContactForm({
           {!isNew && (
             <Button action="cancel" onClick={onCancel} />
           )}
-          <Button action="save" onClick={onSave} disabled={locked} />
+          <Button action="save" onClick={onSave} disabled={locked} keys={saveKeys} />
         </ButtonRow>
       </div>
       <ContextMenu state={menu} onClose={() => setMenu(null)} />

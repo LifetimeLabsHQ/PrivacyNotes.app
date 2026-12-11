@@ -1,22 +1,18 @@
 /**
- * Settings > CLI: the `privacynotes` command for scripts and AI agents. Off, it shows
- * the pitch (`FeaturePitch`, the Markdown folder's shape) with Turn on (Pro),
- * which makes the Agent folder with the robot icon, and a link to the help
- * page. On, a banner, then three numbered steps (install, connect, save a
- * first note; a step turns green once it is done), the Agent folder, the
- * connected computers with Remove, and Turn off, which disconnects every
- * computer and leaves the folder as a normal folder. A folder that no longer
- * exists reads as off.
- * Spec: docs/internal/plans/agent-cli.md (sections 3.2 and 3.6)
+ * Settings > CLI: the `privacynotes` command for scripts and AI agents. Turn
+ * off disconnects every computer and leaves the folder as a normal folder. A
+ * folder that no longer exists reads as off.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { BracketsCurly, Check, Download, Plugs, Laptop, Link, LockSimple, MarkdownLogo, Power, Robot, ShieldCheck, Sparkle, Tag, TerminalWindow, UserPlus } from './icons';
-import { Badge, Button, ButtonRow, Callout, DeleteButton, FeaturePitch, IconTile, ProMark, SETTINGS_BTN, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch, TerminalBlock } from './ui';
+import { BracketsCurly, Check, Copy, Download, Plugs, Laptop, Link, LockSimple, MarkdownLogo, Power, Robot, ShieldCheck, Sparkle, Tag, TerminalWindow, UserPlus } from './icons';
+import { Badge, Button, ButtonRow, Callout, DeleteButton, Disclosure, FeaturePitch, IconTile, ProMark, SETTINGS_BTN, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch, TerminalBlock } from './ui';
+import { Step } from './ui/Step';
 import { ConfirmModal } from './ConfirmModal';
 import { useProGate } from './ui/proGate';
 import { SectionEyebrow } from './settingsUI';
 import { useAuth } from './auth';
+import { useCopyToClipboard } from './clipboard';
 import { isDemoMode, DEMO_APP_URL, proUnlocked } from './demo';
 import { useUnsyncedLocalVault } from './localOnly';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
@@ -24,6 +20,7 @@ import { ExtensionCallError, loadExtensionState, removeExtension, type Extension
 import { forgetSenderOf, PairingCodeBox, pushSettingsNow, useCodeWatch, type ExtensionAccess } from './BrowserPane';
 import { formatRelative } from './intlFormat';
 import { CLI_EXAMPLES, cliExampleBody, cliExampleTitle } from './cliExamples';
+import { buildCliSetupPrompt, detectDesktopOs } from './cliSetupPrompt';
 import { folderLookKey, setItemLook } from './itemStyles';
 import { activeLocale } from './i18n';
 import { helpPath } from './localeRoutes';
@@ -77,16 +74,16 @@ export interface CommandLinePaneProps {
 
 /** The examples from the homepage, one list (cliExamples.ts) in the app's
  *  look: a tile, the title, one line, the command with Copy. Shown in the
- *  pitch while off and at the end once on (owner, 2026-11-09). */
+ *  pitch while off and at the end once on. */
 function CliExampleCards() {
   const { t } = useTranslation('shell');
   return (
-    <div className="grid gap-2.5 @lg:grid-cols-2">
+    <div className="grid min-w-0 gap-2.5 @xl:grid-cols-2">
       {CLI_EXAMPLES.map(({ key, icon: Glyph, command }) => (
-        <div key={key} className="space-y-2 rounded-xl border border-divider bg-surface-1 p-3 text-start">
+        <div key={key} className="min-w-0 space-y-2 rounded-xl border border-divider bg-surface-2 p-3 text-start">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent" aria-hidden="true"><Glyph /></span>
-            <p className="text-body font-medium text-pn">{t(cliExampleTitle(key))}</p>
+            <p className="min-w-0 text-body font-medium text-pn">{t(cliExampleTitle(key))}</p>
           </div>
           <p className={SETTINGS_HELP}>{t(cliExampleBody(key))}</p>
           <TerminalBlock value={command} prompt={command.startsWith('privacynotes ') || command.includes(' | ')} copyLabel={t('common:actions.copy')} />
@@ -96,7 +93,79 @@ function CliExampleCards() {
   );
 }
 
-import { Step } from './ui/Step';
+/** Copy-paste AI setup prompt card: gives non-technical users one click to let
+ *  their AI read the official docs and guide or run the setup for them. */
+function AiSetupPromptCard({ prompt }: { prompt: string }) {
+  const { t } = useTranslation('shell');
+  const { copy, copied } = useCopyToClipboard();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewId = useId();
+  return (
+    <section className="min-w-0 space-y-3 rounded-xl border border-accent/30 bg-accent/10 p-4 text-start">
+      <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <IconTile><Sparkle /></IconTile>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-body font-semibold text-pn">{t('cli.aiSetupTitle')}</p>
+            <p className={SETTINGS_HELP}>{t('cli.aiSetupSub')}</p>
+            <p className="text-meta text-pn-muted">{t('cli.aiSetupPrivacy')}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @xl:shrink-0 @xl:flex-col @xl:items-end @xl:gap-1">
+          <Button
+            variant={copied ? 'secondary' : 'primary'}
+            icon={copied ? <Check weight="bold" aria-hidden="true" className="text-success" /> : <Copy aria-hidden="true" />}
+            onClick={() => copy(prompt, 'setup-prompt')}
+          >
+            {copied ? t('security:twoFactor.copied') : t('cli.aiSetupCopy')}
+          </Button>
+          <Disclosure
+            label={t('cli.aiSetupPreview')}
+            open={previewOpen}
+            onOpenChange={setPreviewOpen}
+            controlsId={previewId}
+          />
+        </div>
+      </div>
+      {previewOpen && (
+        <pre
+          id={previewId}
+          dir="ltr"
+          className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border border-divider bg-surface-2 p-3 font-mono text-small text-pn-soft select-all"
+        >
+          {prompt}
+        </pre>
+      )}
+    </section>
+  );
+}
+
+/** MCP server snippet card, shown whenever either Cloud inbox or Local access is on. */
+function McpSection({ mcpHref }: { mcpHref: string }) {
+  const { t } = useTranslation('shell');
+  return (
+    <section className="min-w-0 space-y-2.5 rounded-xl border border-divider bg-surface-2 p-4 text-start">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Plugs aria-hidden="true" className="shrink-0 text-accent" />
+        <p className="text-body font-medium text-pn">{t('cli.mcpTitle')}</p>
+        <Badge tone="info">MCP</Badge>
+        <a
+          href={mcpHref}
+          data-pn-ninja-help="mcp"
+          onClick={(e) => handleNinjaHelpClick(e, 'mcp')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ms-auto inline-flex items-center gap-1.5 text-small text-accent hover:underline"
+        >
+          <NinjaIcon size={14} tone="real" />
+          {t('cli.mcpGuide')}
+        </a>
+      </div>
+      <p className={SETTINGS_HELP}>{t('cli.mcpHint')}</p>
+      <TerminalBlock value={MCP_ENTRY} copyLabel={t('common:actions.copy')} />
+    </section>
+  );
+}
 
 export function CommandLinePane({
   extensionKeys,
@@ -141,6 +210,7 @@ export function CommandLinePane({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askOff, setAskOff] = useState(false);
+  const [localOn, setLocalOn] = useState(false);
 
   const turnOn = async () => {
     // Reuse local access's `home` folder when it names an existing folder so
@@ -231,7 +301,7 @@ export function CommandLinePane({
         { icon: <Robot />, label: t('cli.folderHeading') },
       ]}
       facts={[
-        { icon: <LockSimple className="text-success" />, title: t('cli.factAddTitle'), sub: t('cli.factAddSub') },
+        { icon: <LockSimple className="text-success" />, title: t('cli.factCloudAddTitle'), sub: t('cli.factAddSub') },
         { icon: <ShieldCheck className="text-success" />, title: t('cli.factEncTitle'), sub: t('cli.factEncSub') },
       ]}
       tagline={{ icon: <Sparkle />, label: t('cli.tagline') }}
@@ -240,11 +310,22 @@ export function CommandLinePane({
 
   const localAccount = account ?? (auth.status === 'authenticated' ? auth.pubkey : '');
   const showLocalCard = localAccessShown() && !isDemoMode() && Boolean(localAccount);
+  const cloudOn = Boolean(access && folder);
+  const setupPrompt = useMemo(
+    () => buildCliSetupPrompt({
+      os: detectDesktopOs(),
+      installed: cli.status ? cli.status.installed : null,
+      localAccessOn: showLocalCard && localOn,
+      cloudInboxOn: cloudOn,
+    }),
+    [cli.status, showLocalCard, localOn, cloudOn],
+  );
 
   return (
-    <div className="@container flex-1 min-h-0 overflow-y-auto p-6 space-y-6 text-pn">
+    <div className="@container flex-1 min-h-0 overflow-y-auto p-4 @xl:p-6 space-y-5 @xl:space-y-6 text-pn">
       {!access || !folder ? (
-        <section className="mx-auto max-w-3xl space-y-4">
+        <section className="mx-auto min-w-0 max-w-3xl space-y-4">
+          <AiSetupPromptCard prompt={setupPrompt} />
           {pitch}
           {localOnly ? (
             <LocalOnlyNotice feature="commandLine" onOpenSync={onOpenSync} />
@@ -288,8 +369,10 @@ export function CommandLinePane({
               bridgeState={bridgeState}
               cli={cli}
               onOpenSystem={onOpenSystem}
+              onEnabledChange={setLocalOn}
             />
           )}
+          {showLocalCard && localOn && <McpSection mcpHref={mcpHref} />}
           <div className="space-y-2 pt-2">
             <SectionEyebrow icon={Sparkle}>{t('landing:cli.useHeading')}</SectionEyebrow>
             <CliExampleCards />
@@ -297,18 +380,20 @@ export function CommandLinePane({
         </section>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-3.5 rounded-xl border border-accent/30 bg-accent/10 p-4">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent-fill text-surface-2 [&>svg]:size-6" aria-hidden="true">
-              <TerminalWindow />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-title font-semibold leading-snug text-pn">{t('cli.pitchTitle')}</p>
-              <p className="text-small leading-snug text-pn-muted">{t('cli.pitchSub')}</p>
-              <Badge tone={rows.length ? 'success' : 'neutral'} icon={<span className="size-1.5 rounded-full bg-current" />}>
-                {rows.length ? t('cli.statusConnected', { count: rows.length }) : t('cli.statusNone')}
-              </Badge>
+          <div className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 p-4 @xl:flex-row @xl:items-center">
+            <div className="flex min-w-0 flex-1 items-start gap-3.5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent-fill text-surface-2 [&>svg]:size-6" aria-hidden="true">
+                <TerminalWindow />
+              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-title font-semibold leading-snug text-pn">{t('cli.pitchTitle')}</p>
+                <p className="text-small leading-snug text-pn-muted">{t('cli.pitchSub')}</p>
+                <Badge tone={rows.length ? 'success' : 'neutral'} icon={<span className="size-1.5 rounded-full bg-current" />}>
+                  {rows.length ? t('cli.statusConnected', { count: rows.length }) : t('cli.statusNone')}
+                </Badge>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 @xl:shrink-0 @xl:flex-col @xl:items-end">
               {/* The state in plain sight: a switch, never an icon that could
                   read as either. Off asks first (pattern 169). */}
               <Switch label={t('cli.railLabel')} checked onChange={(on) => { if (!on) setAskOff(true); }} />
@@ -326,7 +411,9 @@ export function CommandLinePane({
             </div>
           </div>
 
-          <ol className="rounded-xl border border-divider p-4">
+          <AiSetupPromptCard prompt={setupPrompt} />
+
+          <ol className="min-w-0 rounded-xl border border-divider p-4">
             <Step
               n={1}
               done={!!cli.status?.installed || rows.length > 0}
@@ -373,26 +460,7 @@ export function CommandLinePane({
             </Step>
           </ol>
 
-          <section className="space-y-2.5 rounded-xl border border-divider p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Plugs aria-hidden="true" className="text-accent" />
-              <p className="text-body font-medium text-pn">{t('cli.mcpTitle')}</p>
-              <Badge tone="info">MCP</Badge>
-              <a
-                href={mcpHref}
-                data-pn-ninja-help="mcp"
-                onClick={(e) => handleNinjaHelpClick(e, 'mcp')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ms-auto inline-flex items-center gap-1.5 text-small text-accent hover:underline"
-              >
-                <NinjaIcon size={14} tone="real" />
-                {t('cli.mcpGuide')}
-              </a>
-            </div>
-            <p className={SETTINGS_HELP}>{t('cli.mcpHint')}</p>
-            <TerminalBlock value={MCP_ENTRY} copyLabel={t('common:actions.copy')} />
-          </section>
+          <McpSection mcpHref={mcpHref} />
 
           {/* The limit in plain sight: one folder, add only (owner 2026-11-09). */}
           <section className="space-y-2">
@@ -412,9 +480,9 @@ export function CommandLinePane({
           <section className="space-y-2">
             <SectionEyebrow icon={Laptop}>{t('cli.connectedHeading')}</SectionEyebrow>
             <p className={SETTINGS_HELP}>{rows.length ? t('cli.connectedHelp') : t('cli.connectedNone')}</p>
-            <div className="grid gap-2.5 @lg:grid-cols-2">
+            <div className="grid min-w-0 gap-2.5 @xl:grid-cols-2">
               {rows.map((r) => (
-                <div key={r.id} className="flex items-center gap-3 rounded-xl border border-divider p-3">
+                <div key={r.id} className="min-w-0 flex items-center gap-3 rounded-xl border border-divider p-3">
                   <IconTile><Laptop /></IconTile>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-body font-medium text-pn">{r.label}</p>
@@ -440,6 +508,7 @@ export function CommandLinePane({
               bridgeState={bridgeState}
               cli={cli}
               onOpenSystem={onOpenSystem}
+              onEnabledChange={setLocalOn}
             />
           )}
 

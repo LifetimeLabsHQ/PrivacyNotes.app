@@ -1,34 +1,8 @@
 /**
- * TipTap block node for Obsidian-style callouts.
- *
- * A callout is a colored, collapsible box with a rich title and block body:
- *
- *   > [!warning]+ Heads up
- *   > This can't be undone.
- *
- * The marker after the type sets the fold state on serialize: `+` expanded,
- * `-` folded, none = expanded. Every callout is foldable in the editor: its
- * type icon is the fold control. We always write `+`/`-`. This is
- * Obsidian-native, so notes import and export 1:1 (see docs/contrib/callouts.md).
- *
- * Obsidian's metadata after a bar (`[!note|wide]`) is kept as written in
- * `meta`. A Kanban column reads its color from it (`[!column|green]`); see
- * kanban.ts for the board.
- *
- * The keyword is kept as the file wrote it (`keyword`), so `[!NOTE]`, an
- * alias such as `[!caution]` or a type this build does not know saves back
- * unchanged; `type` only drives the look.
- *
- * Structure: a `callout` node holds a `calloutTitle` (inline) followed by the
- * body (`block+`). The title is real editor content, so bold/links/note-links
- * work in it and round-trip through markdown.
- *
- * Parse: a markdown-it block rule (registered via tiptap-markdown's
- * parse.setup) turns `> [!type] ...` blockquotes into
- * `<div data-callout><div data-callout-title>..</div>..body..</div>` HTML,
- * which parseHTML rebuilds. Registering at the markdown-it level means load,
- * import, AND paste all go through it. Non-callout blockquotes fall through to
- * StarterKit's blockquote untouched.
+ * TipTap block node for Obsidian-style callouts (`> [!warning]+ Heads up`).
+ * We always write `+`/`-`; the keyword and the
+ * `|meta` save back as the file wrote them. A markdown-it block rule parses
+ * them, so load, import, AND paste all go through it.
  */
 
 import { useEffect, useState } from 'react';
@@ -37,7 +11,7 @@ import { ReactNodeViewRenderer, NodeViewWrapper, NodeViewContent, type NodeViewP
 import { Fragment, Slice, type Node as ProseMirrorNode, type NodeType } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { GapCursor } from '@tiptap/pm/gapcursor';
+import { caretAtGap } from './editorGapCaret';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, CaretRight } from './icons';
 import { CALLOUT_BY_TYPE, canonicalCalloutType, type CalloutType } from './calloutTypes';
@@ -68,11 +42,8 @@ declare module '@tiptap/core' {
 /* ------------------------------------------------------------------ */
 
 /**
- * Place a gap cursor just before a callout so content can be added above it,
- * even when the callout is the first node in the document (the classic
- * leading-block trap where there is no line to click into). This is the
- * tiptap-native fix: nothing permanent is added to the document. It only falls
- * back to inserting an empty paragraph if a gap cursor is not valid there.
+ * Place a gap cursor just before a callout, even when it is the first node in
+ * the document; insert an empty paragraph only if a gap cursor is not valid there.
  * `requireStart` limits ArrowLeft to the very start of the title; ArrowUp fires
  * from anywhere on the title's top visual line.
  */
@@ -89,26 +60,7 @@ function escapeAboveCallout(state: EditorState, view: EditorView, requireStart: 
   const nodeBefore = state.doc.resolve(before).nodeBefore;
   // If a normal typeable block sits above, let the default arrow move into it.
   if (nodeBefore && nodeBefore.isTextblock) return false;
-  const $pos = state.doc.resolve(before);
-  const parent = $pos.parent;
-  const deflt = parent.contentMatchAt($pos.index()).defaultType;
-  // A gap cursor is valid here when the parent can hold a textblock at this
-  // index (mirrors prosemirror-gapcursor's own check, which is not exported).
-  const gapCursorOk =
-    !parent.isTextblock &&
-    parent.type.spec.allowGapCursor !== false &&
-    !!deflt &&
-    deflt.isTextblock;
-  if (gapCursorOk) {
-    view.dispatch(state.tr.setSelection(new GapCursor($pos)).scrollIntoView());
-    return true;
-  }
-  const paragraph = state.schema.nodes.paragraph?.createAndFill();
-  if (!paragraph) return false;
-  const tr = state.tr.insert(before, paragraph);
-  tr.setSelection(TextSelection.create(tr.doc, before + 1));
-  view.dispatch(tr.scrollIntoView());
-  return true;
+  return caretAtGap(view, before);
 }
 
 /** An empty paragraph, or one holding only the no-break space a saved blank line reloads as. */
@@ -121,18 +73,12 @@ function isBlankParagraph(node: ProseMirrorNode): boolean {
   return blank;
 }
 
-// Spec: docs/contrib/callouts.md (With text selected, `insertCallout` WRAPS it)
 const SELECTION_TITLE_MAX = 80;
 
 /**
  * A selection that becomes a callout gives its first line to the title and the
- * rest to the body (#740), when the first line looks like a title: a heading,
- * or a line of at most SELECTION_TITLE_MAX characters, with more after it. The
- * first line is the first paragraph or heading up to its first line break;
- * blank lines before it are skipped. Anything else (one paragraph, a long first
- * line, a selection that starts in a list, a table, a code block or another
- * box) keeps the old rule: all of it is the body.
- * Spec: docs/contrib/callouts.md (With text selected, `insertCallout` WRAPS it)
+ * rest to the body, when the first line is a heading or at most
+ * SELECTION_TITLE_MAX characters, with more after it. Else all of it is the body.
  */
 function splitSelectionTitle(slice: Slice, titleType: NodeType): { title: Fragment; body: Slice } | null {
   let content = slice.content;
@@ -157,11 +103,9 @@ function splitSelectionTitle(slice: Slice, titleType: NodeType): { title: Fragme
 
 /**
  * Enter on a blank last line of a callout or a quote. The box ends on the third
- * Enter, the code block rule, so one blank line between paragraphs stays inside:
- * a blank line under text gets another line below it, and a second blank line in
- * a row removes both and puts the caret in a new paragraph after the box. The
- * box always keeps one body block. Everything else falls through to the default
- * Enter. Spec: docs/contrib/callouts.md (Enter leaves a callout or a quote on the third press)
+ * Enter, the code block rule, so one blank line between paragraphs stays inside.
+ * The box always keeps one body block. Everything else falls through to the default
+ * Enter. Enter leaves a callout or a quote on the third press.
  */
 function enterAtEndOfBox(state: EditorState, view: EditorView): boolean {
   const { $from, empty } = state.selection;
@@ -355,7 +299,7 @@ function calloutBlockRule(state: MdBlockState, startLine: number, endLine: numbe
   const folded = m[3] === '-';
   const title = m[4] ?? '';
 
-  // Side-by-side borderless columns (#647): parsed as dedicated columnsBlock /
+  // Side-by-side borderless columns: parsed as dedicated columnsBlock /
   // columnsCol nodes so there is no phantom calloutTitle for the caret to enter.
   if (rawType === 'columns' || rawType === 'col') {
     const isWrap = rawType === 'columns';
@@ -533,29 +477,12 @@ export const Callout = Node.create<KanbanOptions>({
 
   addNodeView() {
     return ReactNodeViewRenderer(CalloutView as never, {
-      // Android froze the app the moment a callout was inserted. Three
-      // behaviours upstream of us combine into a runaway loop:
-      //
-      //   1. React renders this node view through a portal, so the callout's
-      //      own DOM appears AFTER ProseMirror's write window - which means
-      //      ProseMirror's DOMObserver sees it as a foreign mutation instead
-      //      of one of its own.
-      //   2. tiptap's default ignoreMutation has an Android carve-out that
-      //      reports such a mutation whenever every added node is
-      //      contentEditable - exactly what React mounting the content div is.
-      //   3. prosemirror-view's readDOMChange treats a foreign mutation that
-      //      added a block element as the user having pressed Enter, and
-      //      synthesizes the keydown for it.
-      //
-      // So inserting a callout looked like Enter, the resulting block split
-      // re-rendered the node view, that looked like Enter again, and the
-      // document grew forever at 100% CPU with the UI wedged.
-      //
-      // ignoreMutation is only consulted for mutations whose nearest view desc
-      // is this node view - the wrapper and the content container, both of
-      // which are React's to write. Text inside the title and body belongs to
-      // their own descs, so reading real edits (and IME input) is untouched.
-      // Spec: docs/contrib/callouts.md (any future React node view with editable content needs this too)
+      // On Android, React mounting this node view's contentEditable DOM is a
+      // foreign mutation that readDOMChange takes for Enter: the split
+      // re-renders the view and the document grows forever. Only consulted for
+      // the wrapper and the content container; the title and body text has
+      // its own descs, so real edits (and IME input) are still read.
+      // Any future React node view with editable content needs this too.
       ignoreMutation: ({ mutation }) => mutation.type !== 'selection',
     });
   },
@@ -571,7 +498,7 @@ export const Callout = Node.create<KanbanOptions>({
           if (!titleType || !paragraph) return false;
           // Selected text goes into the callout instead of being thrown away -
           // dropping an EMPTY box over the selection would read as data loss.
-          // A first line that looks like a title becomes the title (#740).
+          // A first line that looks like a title becomes the title.
           // Grabbed from `state` because the transaction below deletes the
           // selection before we can use it.
           const selected = state.selection.empty ? null : unwrapUntitledCallout(state.selection.content());
@@ -676,7 +603,7 @@ export const Callout = Node.create<KanbanOptions>({
     return [
       new Plugin({ key: new PluginKey('calloutCopy'), props: { transformCopied: unwrapUntitledCallout } }),
       kanbanNormalizePlugin(),
-      // `[!` at the start of an empty line opens the type grid (#680).
+      // `[!` at the start of an empty line opens the type grid.
       calloutSuggestion(this.editor),
     ];
   },
@@ -744,7 +671,7 @@ export const Callout = Node.create<KanbanOptions>({
       },
       // Backspace at the very start of the title removes the callout, unwrapping
       // its content back to plain blocks - the natural "get rid of it" gesture
-      // (there is also a Remove button in the toolbar picker). Spec: docs/contrib/callouts.md (two removal paths by design, the toolbar one requested in GitHub #170)
+      // (there is also a Remove button in the toolbar picker). Two removal paths by design, the toolbar one requested in GitHub #170.
       Backspace: ({ editor }) => {
         const { $from, empty } = editor.state.selection;
         if (!empty) return false;
@@ -758,9 +685,21 @@ export const Callout = Node.create<KanbanOptions>({
       },
       // Escape above a leading callout: ArrowUp from the title's top line, or
       // ArrowLeft from its very start, drops a gap cursor before the callout so
-      // content can be added in front of it. Spec: docs/contrib/callouts.md (uses tiptap's gap cursor, only falls back to a paragraph if invalid)
+      // content can be added in front of it. Uses tiptap's gap cursor, only falls back to a paragraph if invalid.
       ArrowUp: ({ editor }) => escapeAboveCallout(editor.state, editor.view, false),
       ArrowLeft: ({ editor }) => escapeAboveCallout(editor.state, editor.view, true),
+      // Select all in a title (a callout's, or a Kanban column's) selects the
+      // title first and the note on a second press, as in a code block
+      // (editorCodeBlock.ts): one press and a keystroke must not replace the
+      // whole note. An empty title falls through to the stock select-all.
+      'Mod-a': ({ editor }) => {
+        const { $from, $to, from, to } = editor.state.selection;
+        if ($from.parent.type.name !== 'calloutTitle' || !$from.sameParent($to)) return false;
+        const start = $from.start();
+        const end = $from.end();
+        if (start === end || (from === start && to === end)) return false;
+        return editor.commands.setTextSelection({ from: start, to: end });
+      },
     };
   },
 
@@ -811,11 +750,9 @@ export const Callout = Node.create<KanbanOptions>({
 });
 
 /**
- * Toolbar picker action (#1084): on a callout's title line (or a selection
- * starting in a title and staying inside that callout), change its type;
+ * Toolbar picker action: on a callout's title line, change its type;
  * anywhere else (outside a callout, or inside its body), insert a new callout
  * so the toolbar nests callouts just like `[!` and `/callout`.
- * Spec: docs/contrib/callouts.md (toolbar picker nesting)
  */
 export function applyToolbarCallout(editor: Editor, type: CalloutType): boolean {
   const { $from, $to } = editor.state.selection;
@@ -840,11 +777,9 @@ export function applyToolbarCallout(editor: Editor, type: CalloutType): boolean 
 
 /**
  * A copy keeps every parent of the selection, so lines copied from a callout's
- * body arrive inside a callout. When the title is not in the copy, the reader
- * selected text and not the box: the copy is the body blocks alone, in both
- * clipboard flavours, and a paste never makes a callout with an empty title.
- * Only the open start of a copy can cut a title off, so only that edge is
- * walked.
+ * body arrive inside a callout. When the title is not in the copy, the copy is
+ * the body blocks alone, so a paste never makes a callout with an empty title.
+ * Only the open start can cut a title off, so only that edge is walked.
  */
 function unwrapUntitledCallout(slice: Slice): Slice {
   let cur = slice;

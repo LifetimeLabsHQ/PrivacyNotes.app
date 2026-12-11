@@ -120,7 +120,7 @@ export function formatOrderedIsoDay(iso: string, order: NumericDateOrder): strin
 export function parseOrderedDayInput(raw: string, order: NumericDateOrder): string | null {
   const s = raw.trim();
   if (!s) return null;
-  const parts = s.split(/[\/.\-\s]+/);
+  const parts = s.split(/[/.\-\s]+/);
   if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
   let yStr: string;
   let mStr: string;

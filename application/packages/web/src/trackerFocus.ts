@@ -20,12 +20,9 @@ export function readRange(): RangeId {
 }
 
 /**
- * One tracker in focus, read from the same registry, merge and tone rule as
- * Statistics: which journal entries hold it, the value each one shows, the
- * days with it and the days between them, and the values a Calendar day
- * shows for the trackers switched on there. Loaded on demand, like
- * Statistics, so the boot chunk does not carry the wellness engine.
- * Spec: docs/internal/specs/tracker-focus-771.md (section 3)
+ * One tracker in focus, read from the same registry, merge and tone rule as Statistics: which journal entries hold
+ * it, the value each one shows, the days with it and the days between them, and the values a Calendar day shows for
+ * the trackers switched on there. Loaded on demand, so the boot chunk does not carry the wellness engine.
  */
 
 /** Whether a logged value answers the focus: any value of a number or a
@@ -155,7 +152,7 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
   // The journal days newest first, as the counter math reads them.
   const history: JournalTrackerData[] = model.entries.map((e) => ({ ...e.data, journalDate: e.date })).reverse();
 
-  // The value as the entry's own pill writes it (GitHub #856).
+  // The value as the entry's own pill writes it.
   const text = (d: TrackerDescriptor, v: TrackerValue, data: JournalTrackerData, day: string, focus?: TrackerFocus): string => {
     const pair = partnerOf(d.id);
     const other = pair ? byId(pair.other) : undefined;

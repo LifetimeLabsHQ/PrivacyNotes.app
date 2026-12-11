@@ -1,11 +1,8 @@
 /**
- * The bare-link pass: once, after an importer's parse, every note whose body
- * is Markdown goes through `linkifyMarkdown` (linkify.ts, which holds the
- * rules and why each importer needs them), and the import says how many
- * notes it changed, in one message, only when it changed one. An importer
- * wraps its exported parse in `withBareLinks`; `tests/importerBareLinks.test.ts`
- * fails for a registry entry that neither runs the pass nor is named there as
- * exempt with its reason.
+ * The bare-link pass: once, after an importer's parse, every Markdown note
+ * goes through `linkifyMarkdown` (linkify.ts holds the rules). An importer
+ * wraps its parse in `withBareLinks`; A test fails
+ * for a registry entry that neither runs the pass nor is exempt with a reason.
  */
 import i18n from '../i18n';
 import type { NoteType } from '@notes/shared';

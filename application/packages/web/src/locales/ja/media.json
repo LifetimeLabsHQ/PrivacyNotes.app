@@ -26,6 +26,16 @@
     "captionClearAria": "キャプションをクリア",
     "captionHint": "Enter で保存 · Esc でキャンセル"
   },
+  "cover": {
+    "use": "カバーにする",
+    "first": "最初の画像を使う",
+    "plain": "通常の画像として表示",
+    "change": "カバーを変更",
+    "remove": "カバーを削除",
+    "dragHint": "画像をドラッグして位置を調整",
+    "reposition": "位置を調整",
+    "savePosition": "位置を保存"
+  },
   "attachment": {
     "fallbackName": "添付ファイル",
     "renamePlaceholder": "ファイル名",

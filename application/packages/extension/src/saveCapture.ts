@@ -1,10 +1,7 @@
 /**
- * Credential capture heuristics for post-submit Save / Update prompts.
- *
- * Runs pure DOM inspection on a form or page container reusing `readPage`,
- * `readGroup`, and `passwordRoles` from `fill/rules.ts`, enforcing value-keyed
- * trusted-input provenance so page scripts cannot inject fake submissions.
- * Spec: docs/internal/specs/save-login-parity.md (section 1.3)
+ * Credential capture heuristics for post-submit Save / Update prompts: pure
+ * DOM inspection of a form or page container. Value-keyed trusted-input
+ * provenance keeps page scripts from injecting fake submissions.
  */
 import { isUsable, isVisible, readPage, type Field, type Group } from './fill/read';
 import { passwordRoles, readGroup } from './fill/rules';

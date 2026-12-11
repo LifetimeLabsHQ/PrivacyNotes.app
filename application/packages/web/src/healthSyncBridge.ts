@@ -1,9 +1,7 @@
 /**
- * Native bridge for Phone Health Sync (Apple Health & Health Connect).
- *
- * Calls the four `main`-window-only Rust app commands in `src/health_sync.rs`.
- * Strictly blocked in demo mode and never imported from boot / Ninja / About.
- * Spec: docs/internal/plans/health-sync.md (section 5.2)
+ * Native bridge for Phone Health Sync: the four `main`-window-only Rust
+ * commands in `src/health_sync.rs`. Blocked in demo mode, never imported from
+ * boot / Ninja / About.
  */
 import { isDemoMode } from './demo';
 import { canUseHealthSync } from './healthSyncRelease';

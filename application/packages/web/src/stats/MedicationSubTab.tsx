@@ -62,7 +62,6 @@ function MedTimeline({ medications }: { medications: MedicationTemplate[] }) {
   );
 }
 
-/** Spec: docs/internal/specs/wellness-statistics.md (section 10) */
 export function MedicationSubTab({ model, stats, medications, unlocked, isPro, onOpenUpgrade, onOpenDay }: {
   model: WellnessModel;
   stats: TrackerStats;

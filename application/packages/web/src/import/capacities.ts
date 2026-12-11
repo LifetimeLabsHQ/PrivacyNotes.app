@@ -73,6 +73,7 @@ function scalar(raw: string[] | undefined): string {
 function formatFrontMatterUrl(raw: string): string {
   const clean = raw.replace(/[\r\n]+/g, ' ').trim();
   if (!clean || isUnsafeUrl(clean)) return '';
+  // eslint-disable-next-line no-control-regex -- reject control characters in autolink URL
   if (/^https?:\/\/[^\s<>`\x00-\x1f\x7f]+$/i.test(clean)) return `<${clean}>`;
   return guardMarkdownLineStart(escapeMarkdownText(clean));
 }
@@ -273,7 +274,7 @@ async function readCapacities(file: File, onProgress?: (msg: string) => void): P
   const notes = kept.map((k) => k.note);
 
   const { blobs, tooLarge } = await readKeyedFiles(keys, entries, notes);
-  for (const key of [...blobs.keys()]) if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
+  for (const key of blobs.keys()) if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
   counts.collections = [...entries.keys()].filter((p) => /\.csv$/i.test(p)).length;
 
   const transforms: string[] = [];

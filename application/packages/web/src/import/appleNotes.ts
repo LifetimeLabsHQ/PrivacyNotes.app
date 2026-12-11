@@ -5,7 +5,6 @@ import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { withBareLinks } from './bareLinks';
 import { mapOutsideCode } from './codeSegments';
-import { importBlobs } from './blobImport';
 import { FileKeys, fileResolver, keyFileRefs, readKeyedFiles } from './fileRefs';
 import { isUntitledStem } from '../exportNames';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
@@ -14,23 +13,10 @@ import { isJunkEntry } from './importHelpers';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:appleNotes.${key}`, options);
 
 /**
- * Apple Notes importer.
- *
- * Supports two export formats:
- *
- * 1. macOS "Exporter" app - single zip with account/folder nesting:
- *      account/Folder/Note Title.md
- *      account/Folder/images/image-file.jpg
- *
- * 2. iOS share-sheet - per-note zip:
- *      Note Title/Note Title.md
- *      Note Title/Attachments/UUID.jpeg
- *      Note Title/Attachments/UUID.m4a
- *
- * Each .md file has a `# Title` heading followed by the note body.
- * Tables are GFM pipe tables. Checklists use `- [ ]` / `- [x]`.
- * Images and attachments are imported into encrypted storage and
- * references rewritten to pn:img/ and pn:file/ URIs.
+ * Apple Notes importer. Two export shapes: the macOS "Exporter" zip
+ * (account/Folder/Note Title.md, images/ beside it) and the iOS share-sheet
+ * zip (Note Title/Note Title.md, Attachments/UUID.ext). Each .md starts with
+ * a `# Title` heading.
  */
 
 /* ------------------------------------------------------------------ */
@@ -43,20 +29,10 @@ function looksLikeAccount(segment: string): boolean {
 }
 
 /**
- * How many leading segments of the post-prefix paths are the ACCOUNT rather
- * than a folder. Decided once per zip, never per path, because the answer
- * depends on what the user selected when zipping:
- *
- *  - the prefix strip in `parseZip` already ate one shared level, so if THAT
- *    level was the account there is nothing left here to drop;
- *  - otherwise the account, if the export has one, is the level every note
- *    shares, since the Exporter app nests everything under it;
- *  - a level the notes do NOT share is a folder, and so is the single level
- *    of an iOS share-sheet zip.
- *
- * One shape structure alone cannot answer: an account root holding exactly
- * one folder, where `Recipes/Cake.md` and `iCloud/Cake.md` are the same
- * shape. The name test above breaks that tie.
+ * How many leading segments are the ACCOUNT rather than a folder. Decided
+ * once per zip, never per path, because it depends on how deep the user
+ * zipped: if the prefix strip in `parseZip` already ate the account level,
+ * nothing is left to drop; otherwise a level every note shares is the account.
  */
 function accountSegmentsToDrop(prefix: string, relPaths: string[]): number {
   if (looksLikeAccount(prefix.replace(/\/$/, ''))) return 0;
@@ -72,19 +48,9 @@ function accountSegmentsToDrop(prefix: string, relPaths: string[]): number {
 
 /**
  * Convert folder segments to tags. `dropLeading` comes from
- * `accountSegmentsToDrop` and this function never re-derives it - that split
- * is the whole point. The account used to be dropped BOTH here and, whenever
- * it happened to be the zip root, again by the prefix strip in `parseZip`, so
- * the same export imported with or without its folder tags depending only on
- * how many levels the user happened to select when zipping.
- *
- * Example: "user@example.com/Recipes/Cake.md", dropLeading 1 -> ["Recipes"]
- *          "Recipes/Cake.md",                  dropLeading 0 -> ["Recipes"]
- *          "Weekend plan.md",                  dropLeading 0 -> []
- *
- * Case is preserved: `normalizeTag` strips delimiters and collapses
- * whitespace but does not lower-case. (This comment claimed it did until
- * `tests/importAppleNotes.test.ts` asserted the real output.)
+ * `accountSegmentsToDrop`; dropping the account again here would make the
+ * tags depend on how many levels the user zipped. Case is preserved.
+ * "user@example.com/Recipes/Cake.md", 1 -> ["Recipes"]; "Cake.md", 0 -> []
  */
 function tagsFromPath(relativePath: string, dropLeading: number): string[] {
   const parts = relativePath.split('/');
@@ -263,7 +229,7 @@ async function parseZip(
 
   // Only the files a note names, each resolved from the note's own folder
   // under a fixed-width key: `Recipes/images/a.jpg` and `iCloud/images/a.jpg`
-  // stay two pictures (beta #152).
+  // stay two pictures.
   const files = new Map(blobFiles);
   const resolve = fileResolver(files.keys());
   const keys = new FileKeys('anfile');

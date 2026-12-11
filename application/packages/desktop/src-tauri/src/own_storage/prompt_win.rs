@@ -208,6 +208,7 @@ fn gdiplus() -> bool {
     *STARTED.get_or_init(|| {
         let input = GdiplusStartupInput { GdiplusVersion: 1, ..Default::default() };
         let mut token = 0usize;
+        // SAFETY: input specifies GDI+ v1, token is a valid out-pointer, and startup runs once via OnceLock.
         unsafe { GdiplusStartup(&mut token, &input, std::ptr::null_mut()) }.0 == 0
     })
 }
@@ -217,6 +218,7 @@ fn rounded(hdc: HDC, r: RECT, radius: f32, fill: Option<u32>, line: Option<(u32,
     if !gdiplus() {
         return;
     }
+    // SAFETY: hdc is a valid paint DC and GDI+ is initialized; every created GDI+ handle is deleted before returning.
     unsafe {
         let mut g: *mut GpGraphics = std::ptr::null_mut();
         if GdipCreateFromHDC(hdc, &mut g).0 != 0 {
@@ -256,6 +258,7 @@ fn cross(hdc: HDC, r: RECT, color: u32, width: f32) {
     if !gdiplus() {
         return;
     }
+    // SAFETY: hdc is a valid paint DC and GDI+ is initialized; pen and graphics handles are deleted before returning.
     unsafe {
         let mut g: *mut GpGraphics = std::ptr::null_mut();
         if GdipCreateFromHDC(hdc, &mut g).0 != 0 {
@@ -274,6 +277,7 @@ fn cross(hdc: HDC, r: RECT, color: u32, width: f32) {
 
 fn text(hdc: HDC, words: &str, font: HFONT, color: u32, mut r: RECT, format: DRAW_TEXT_FORMAT) {
     let mut units: Vec<u16> = words.encode_utf16().collect();
+    // SAFETY: hdc and font are valid GDI handles, units is a live UTF-16 buffer, and the prior font is restored.
     unsafe {
         let old = SelectObject(hdc, HGDIOBJ(font.0));
         SetBkMode(hdc, TRANSPARENT);
@@ -287,6 +291,7 @@ fn text(hdc: HDC, words: &str, font: HFONT, color: u32, mut r: RECT, format: DRA
 fn measure(hdc: HDC, words: &str, font: HFONT, width: i32) -> i32 {
     let mut units: Vec<u16> = words.encode_utf16().collect();
     let mut r = RECT { left: 0, top: 0, right: width, bottom: 0 };
+    // SAFETY: hdc and font are valid GDI handles, units is a live UTF-16 buffer, and the prior font is restored.
     unsafe {
         let old = SelectObject(hdc, HGDIOBJ(font.0));
         DrawTextW(hdc, &mut units, &mut r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX | DT_LEFT);
@@ -296,6 +301,7 @@ fn measure(hdc: HDC, words: &str, font: HFONT, width: i32) -> i32 {
 }
 
 fn font(px: f32, weight: i32, face: PCWSTR) -> HFONT {
+    // SAFETY: face is a static NUL-terminated wide font name and CreateFontW takes value parameters only.
     unsafe {
         CreateFontW(
             -(px.round() as i32),
@@ -319,6 +325,7 @@ fn font(px: f32, weight: i32, face: PCWSTR) -> HFONT {
 fn class() -> PCWSTR {
     static REGISTERED: OnceLock<bool> = OnceLock::new();
     let name = w!("PrivacyNotesStoragePrompt");
+    // SAFETY: WNDCLASSEXW has cbSize set, proc_ is a valid window procedure, and registration runs once via OnceLock.
     REGISTERED.get_or_init(|| unsafe {
         let instance: HINSTANCE = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).unwrap_or_default();
         let wc = WNDCLASSEXW {
@@ -342,6 +349,7 @@ struct Names(Option<IAccPropServices>, Vec<HWND>);
 impl Names {
     fn new() -> Self {
         // Any apartment will do: the thread may have joined one before.
+        // SAFETY: Initializes STA COM on this modal thread and creates CAccPropServices in-process.
         let services = unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             CoCreateInstance(&CAccPropServices, None, CLSCTX_INPROC_SERVER).ok()
@@ -352,6 +360,7 @@ impl Names {
     fn name(&mut self, control: HWND, name: &str) {
         let Some(services) = &self.0 else { return };
         let name = wide(name);
+        // SAFETY: services is a live IAccPropServices COM proxy, control is a live child HWND, and name is NUL-terminated UTF-16.
         if unsafe { services.SetHwndPropStr(control, OBJID_CLIENT.0 as u32, CHILDID_SELF, PROPID_ACC_NAME, PCWSTR(name.as_ptr())) }.is_ok() {
             self.1.push(control);
         }
@@ -360,6 +369,7 @@ impl Names {
     fn clear(&self) {
         let Some(services) = &self.0 else { return };
         for &control in &self.1 {
+            // SAFETY: services is live and each control HWND is still alive because clear runs before DestroyWindow.
             let _ = unsafe { services.ClearHwndProps(control, OBJID_CLIENT.0 as u32, CHILDID_SELF, &[PROPID_ACC_NAME]) };
         }
     }
@@ -374,6 +384,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     // Before this thread has a window, so the wait answers no message main sends it.
     let mut guard = Guard::install(owner, on_main)?;
     let palette = if dark { DARK } else { LIGHT };
+    // SAFETY: GetDpiForWindow safely returns 0 if owner is invalid, which the fallback handles.
     let dpi = unsafe { GetDpiForWindow(owner) };
     let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
     let px = |v: f32| (v * scale).round() as i32;
@@ -392,18 +403,22 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     let pad = px(22.0);
     let inner = width - 2 * pad;
 
+    // SAFETY: GetModuleHandleW(None) queries the current executable module handle with no pointer arguments.
     let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }.map(|m| HINSTANCE(m.0)).unwrap_or_default();
     // Its name for a screen reader is the heading; the app's own name is in the header.
     let caption = wide(if ask.heading.is_empty() { TITLE } else { ask.heading });
+    // SAFETY: class() is registered, caption is NUL-terminated UTF-16, and owner/instance are valid handles.
     let hwnd = unsafe {
         CreateWindowExW(WINDOW_EX_STYLE(0), class(), PCWSTR(caption.as_ptr()), WS_POPUP, 0, 0, width, px(300.0), Some(owner), None, Some(instance), None)
     }
     .map_err(|_| "failed")?;
     guard.arm(hwnd);
     let corner = DWMWCP_ROUND;
+    // SAFETY: hwnd is live and &corner points to a stack DWM_WINDOW_CORNER_PREFERENCE with matching byte size.
     let _ = unsafe {
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, std::ptr::from_ref(&corner).cast::<c_void>(), std::mem::size_of_val(&corner) as u32)
     };
+    // SAFETY: hwnd and instance are live and class is a static NUL-terminated wide control class name.
     let child = |class: PCWSTR, style: u32, id: usize| unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
@@ -421,11 +436,13 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
         )
         .map_err(|_| "failed")
     };
+    // SAFETY: h is a live child HWND, f is a live HFONT, and words is NUL-terminated UTF-16 for SetWindowTextW.
     let put = |h: HWND, words: &str, f: HFONT| unsafe {
         SendMessageW(h, WM_SETFONT, Some(WPARAM(f.0 as usize)), Some(LPARAM(1)));
         let words = wide(words);
         let _ = SetWindowTextW(h, PCWSTR(words.as_ptr()));
     };
+    // SAFETY: h is a live child HWND owned by this thread.
     let place = |h: HWND, r: RECT| unsafe {
         let _ = SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
     };
@@ -458,6 +475,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
         let l = words_control(ID_LABEL, ask.field, fonts.label)?;
         let f = child(w!("EDIT"), WS_TABSTOP.0 | (ES_PASSWORD | ES_AUTOHSCROLL) as u32, ID_FIELD)?;
         put(f, "", fonts.body);
+        // SAFETY: f is a live EDIT control HWND created on this thread.
         unsafe { SendMessageW(f, EM_SETMARGINS, Some(WPARAM(3)), Some(LPARAM(0))) };
         names.name(f, ask.field);
         let n = words_control(ID_NOTE, ask.note.unwrap_or(NOTE), fonts.small)?;
@@ -470,9 +488,11 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     put(cancel_hwnd, "Cancel", fonts.label);
     put(ok_hwnd, ask.action, fonts.label);
     // An empty field answers nothing.
+    // SAFETY: ok_hwnd is a live child BUTTON HWND created on this thread.
     let _ = unsafe { EnableWindow(ok_hwnd, !secret) };
 
     // The layout, measured with the fonts it is drawn in.
+    // SAFETY: hwnd is a live window on this thread and the returned DC is paired with ReleaseDC below.
     let dc = unsafe { GetDC(Some(hwnd)) };
     let line_body = measure(dc, "Ag", fonts.value, 100);
     let mut y = pad;
@@ -506,6 +526,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
         }
         let top = y + px(8.0);
         place(*v, RECT { left: value_left, top, right: value_left + value_w, bottom: top + line_body });
+        // SAFETY: *v is a live multiline EDIT HWND created on this thread.
         let lines = unsafe { SendMessageW(*v, EM_GETLINECOUNT, None, None) }.0.max(1) as i32;
         let value_h = lines * line_body;
         place(*v, RECT { left: value_left, top, right: value_left + value_w, bottom: top + value_h });
@@ -530,6 +551,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     } else {
         RECT::default()
     };
+    // SAFETY: dc was obtained from GetDC(Some(hwnd)) above and is released once here.
     unsafe { ReleaseDC(Some(hwnd), dc) };
     let button_h = px(34.0);
     let top = y + px(18.0);
@@ -542,8 +564,11 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     let height = ok_r.bottom + pad;
 
     let layout = Layout { width, height, header, close, warn: warn_rect, card, dividers, field };
+    // SAFETY: CreateSolidBrush takes a COLORREF value and the returned brush is deleted on exit.
     let brush_bg = unsafe { CreateSolidBrush(gdi(palette.bg)) };
+    // SAFETY: CreateSolidBrush takes a COLORREF value and the returned brush is deleted on exit.
     let brush_card = unsafe { CreateSolidBrush(gdi(palette.card)) };
+    // SAFETY: CreateSolidBrush takes a COLORREF value and the returned brush is deleted on exit.
     let brush_warn = unsafe { CreateSolidBrush(gdi(blend(palette.warn, palette.bg, 30))) };
     STATE.with(|s| {
         *s.borrow_mut() = Some(State {
@@ -565,6 +590,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
 
     // Centred over the main window, which takes no input while this is open.
     let mut o = RECT::default();
+    // SAFETY: hwnd, owner, field_hwnd, and ok_hwnd are live handles on this modal session and o is a stack RECT.
     unsafe {
         let _ = GetWindowRect(owner, &mut o);
         let x = o.left + ((o.right - o.left) - width) / 2;
@@ -579,10 +605,12 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
 
     let mut msg = MSG::default();
     while with(|s| s.done.is_none()).unwrap_or(false) {
+        // SAFETY: msg is a valid stack MSG out-pointer on this thread's message loop.
         let got = unsafe { GetMessageW(&mut msg, None, 0, 0) };
         if got.0 <= 0 {
             break;
         }
+        // SAFETY: hwnd is live and msg was populated by GetMessageW above.
         unsafe {
             if !IsDialogMessageW(hwnd, &msg).as_bool() {
                 let _ = TranslateMessage(&msg);
@@ -593,6 +621,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
     }
 
     let state = STATE.with(|s| s.borrow_mut().take());
+    // SAFETY: field_hwnd and hwnd are still live until drop(guard) destroys hwnd after KillTimer.
     unsafe {
         if secret {
             let _ = SetWindowTextW(field_hwnd, w!(""));
@@ -604,6 +633,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Re
         let _ = SetForegroundWindow(owner);
     }
     let Some(state) = state else { return Err("failed") };
+    // SAFETY: hwnd is already destroyed so none of these owned fonts or brushes remain selected in any DC.
     unsafe {
         let f = &state.fonts;
         for font in [f.small, f.body, f.value, f.mono, f.label, f.title, f.logo] {
@@ -643,6 +673,7 @@ impl<'a> Guard<'a> {
         let (tx, rx) = channel();
         let main = owner.0 as isize;
         let queued = on_main(Box::new(move || {
+            // SAFETY: Runs on main's UI thread via on_main; main_proc is a valid SUBCLASSPROC with unique id MAIN_SUBCLASS.
             let on = unsafe { SetWindowSubclass(HWND(main as *mut c_void), Some(main_proc), MAIN_SUBCLASS, 0) }.as_bool();
             let _ = tx.send(on);
         }));
@@ -658,6 +689,7 @@ impl<'a> Guard<'a> {
                 // A message another thread sends to this one is answered here.
                 Err(RecvTimeoutError::Timeout) => {
                     let mut msg = MSG::default();
+                    // SAFETY: msg is a valid stack MSG out-pointer polled with PM_NOREMOVE on this thread.
                     let _ = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
                 }
             }
@@ -674,6 +706,7 @@ impl<'a> Guard<'a> {
 impl Drop for Guard<'_> {
     fn drop(&mut self) {
         HELD.store(0, Ordering::SeqCst);
+        // SAFETY: self.owner and self.prompt are the modal session handles; prompt is destroyed once on Drop.
         unsafe {
             let _ = EnableWindow(self.owner, true);
             if let Some(prompt) = self.prompt {
@@ -681,6 +714,7 @@ impl Drop for Guard<'_> {
             }
         }
         let main = self.owner.0 as isize;
+        // SAFETY: Runs on main's UI thread via on_main; RemoveWindowSubclass matches the earlier SetWindowSubclass id.
         let _ = (self.on_main)(Box::new(move || unsafe {
             let main = HWND(main as *mut c_void);
             let _ = RemoveWindowSubclass(main, Some(main_proc), MAIN_SUBCLASS);
@@ -707,21 +741,26 @@ impl Drop for Guard<'_> {
 unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
     let prompt = HELD.load(Ordering::SeqCst);
     if prompt == 0 || prompt == RESERVED {
+        // SAFETY: Forwards the unhandled message from main_proc with the exact parameters supplied by ComCtl32.
         return unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
     }
     let take_back = || {
+        // SAFETY: prompt is a non-zero active prompt HWND stored in HELD; PostMessageW fails harmlessly if already closed.
         let _ = unsafe { PostMessageW(Some(HWND(prompt as *mut c_void)), WM_TAKE_BACK, WPARAM(0), LPARAM(0)) };
     };
     match msg {
         WM_STYLECHANGING if wparam.0 as isize == GWL_STYLE.0 as isize && lparam.0 != 0 => {
+            // SAFETY: For WM_STYLECHANGING with GWL_STYLE, Windows guarantees non-zero lparam points to a mutable STYLESTRUCT.
             let style = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
             style.styleNew |= WS_DISABLED.0;
         }
         WM_WINDOWPOSCHANGING if lparam.0 != 0 => {
+            // SAFETY: For WM_WINDOWPOSCHANGING, Windows guarantees non-zero lparam points to a mutable WINDOWPOS.
             let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
             pos.flags |= SWP_NOACTIVATE;
         }
         WM_ENABLE if wparam.0 != 0 => {
+            // SAFETY: hwnd is the live subclassed main window handle passed into main_proc.
             let _ = unsafe { EnableWindow(hwnd, false) };
             take_back();
             return LRESULT(0);
@@ -737,6 +776,7 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
         }
         _ => {}
     }
+    // SAFETY: Forwards the message to the next subclass handler with the exact parameters passed to main_proc.
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
@@ -748,6 +788,7 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
 /// a message (a drag of the header, the field's menu); `main_proc` posts
 /// `WM_TAKE_BACK` the moment main is activated.
 fn hold(hwnd: HWND, owner: HWND, target: HWND) {
+    // SAFETY: hwnd, owner, and target are live window handles for the active modal prompt.
     unsafe {
         if IsWindowEnabled(owner).as_bool() {
             let _ = EnableWindow(owner, false);
@@ -768,6 +809,7 @@ fn hold(hwnd: HWND, owner: HWND, target: HWND) {
 fn measure_width(hwnd: HWND, words: &str, font: HFONT) -> i32 {
     let mut units: Vec<u16> = words.encode_utf16().collect();
     let mut r = RECT::default();
+    // SAFETY: hwnd and font are valid GDI handles; the DC is released and prior font restored before returning.
     unsafe {
         let dc = GetDC(Some(hwnd));
         let old = SelectObject(dc, HGDIOBJ(font.0));
@@ -780,14 +822,17 @@ fn measure_width(hwnd: HWND, words: &str, font: HFONT) -> i32 {
 
 /// The field's text, read once and wiped from the buffer it was read into.
 fn take_secret(field: HWND) -> Option<String> {
+    // SAFETY: field is the live password EDIT HWND owned by this thread.
     let len = unsafe { GetWindowTextLengthW(field) };
     if len <= 0 {
         return None;
     }
     let mut buf = vec![0u16; len as usize + 1];
+    // SAFETY: buf has len + 1 u16 slots matching GetWindowTextLengthW above.
     let n = unsafe { GetWindowTextW(field, &mut buf) }.max(0) as usize;
     let secret = String::from_utf16(&buf[..n]).ok();
     for slot in buf.iter_mut() {
+        // SAFETY: slot is a valid aligned mutable reference inside buf, zeroed volatilely to wipe the secret.
         unsafe { std::ptr::write_volatile(slot, 0) };
     }
     secret
@@ -810,19 +855,23 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
+            // SAFETY: hwnd is live inside WM_PAINT, ps is a stack PAINTSTRUCT, and EndPaint is called below.
             let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
             with(|s| paint(hdc, s));
+            // SAFETY: ps was initialized by BeginPaint(hwnd, &mut ps) above.
             let _ = unsafe { EndPaint(hwnd, &ps) };
             LRESULT(0)
         }
         WM_NCHITTEST => {
             // The header row moves the window, as a title bar would; the X does not.
             let mut p = POINT { x: (lparam.0 & 0xFFFF) as i16 as i32, y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32 };
+            // SAFETY: hwnd is live and p is a valid stack POINT.
             let _ = unsafe { ScreenToClient(hwnd, &mut p) };
             let on_header = with(|s| inside(&s.layout.header, p.x, p.y) && !inside(&s.layout.close, p.x, p.y)).unwrap_or(false);
             if on_header {
                 LRESULT(HTCAPTION as isize)
             } else {
+                // SAFETY: Forwards unhandled WM_NCHITTEST to DefWindowProcW with Win32-supplied message arguments.
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
             }
         }
@@ -840,13 +889,16 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         WM_ACTIVATE => {
             // Losing the activation wakes the loop at once, which takes it back if main took it (`hold`).
             if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE {
+                // SAFETY: hwnd is the live prompt window handle passed into proc_.
                 let _ = unsafe { PostMessageW(Some(hwnd), WM_TAKE_BACK, WPARAM(0), LPARAM(0)) };
             }
+            // SAFETY: Forwards WM_ACTIVATE to DefWindowProcW with Win32-supplied message arguments.
             unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
         }
         WM_TAKE_BACK | WM_TIMER => {
             // Here too, for a loop that runs inside a message and never returns to `ask`'s own.
             let target = with(|s| if s.kind == Kind::Secret { s.field_hwnd } else { s.ok_hwnd });
+            // SAFETY: hwnd is the live prompt window handle passed into proc_.
             if let (Some(target), Ok(owner)) = (target, unsafe { GetWindow(hwnd, GW_OWNER) }) {
                 hold(hwnd, owner, target);
             }
@@ -870,7 +922,9 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
                 (ID_CANCEL, c) if c == BN_CLICKED => finish(Reply::Cancel),
                 (ID_FIELD, c) if c == EN_CHANGE => {
                     let (field, ok) = with(|s| (s.field_hwnd, s.ok_hwnd)).unwrap_or_default();
+                    // SAFETY: field is the live child EDIT HWND from thread-local State.
                     let filled = unsafe { GetWindowTextLengthW(field) } > 0;
+                    // SAFETY: ok is the live child BUTTON HWND from thread-local State.
                     let _ = unsafe { EnableWindow(ok, filled) };
                 }
                 (ID_FIELD, c) if c == EN_SETFOCUS || c == EN_KILLFOCUS => {
@@ -879,6 +933,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
                         s.layout.field
                     });
                     if let Some(r) = r {
+                        // SAFETY: hwnd is live and &r points to a valid stack RECT.
                         let _ = unsafe { InvalidateRect(Some(hwnd), Some(&r), false) };
                     }
                 }
@@ -888,6 +943,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         }
         WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
             let hdc = HDC(wparam.0 as *mut c_void);
+            // SAFETY: For WM_CTLCOLOR*, Windows passes the child control HWND in lparam.
             let id = unsafe { GetDlgCtrlID(HWND(lparam.0 as *mut c_void)) } as usize;
             with(|s| {
                 let p = s.palette;
@@ -899,6 +955,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
                     v if v >= ID_VALUE => (p.text, p.card, s.brush_card),
                     _ => (p.text, p.bg, s.brush_bg),
                 };
+                // SAFETY: For WM_CTLCOLOR*, Windows passes a valid control HDC in wparam.
                 unsafe {
                     SetTextColor(hdc, gdi(fg));
                     SetBkColor(hdc, gdi(bg));
@@ -908,10 +965,12 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             .unwrap_or(LRESULT(0))
         }
         WM_DRAWITEM => {
+            // SAFETY: For WM_DRAWITEM, Windows guarantees lparam points to a valid DRAWITEMSTRUCT for the duration of the message.
             let item = unsafe { &*(lparam.0 as *const DRAWITEMSTRUCT) };
             with(|s| draw_button(item, s));
             LRESULT(1)
         }
+        // SAFETY: Forwards unhandled messages to DefWindowProcW with Win32-supplied arguments.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }
@@ -921,6 +980,7 @@ fn paint(hdc: HDC, s: &State) {
     let l = &s.layout;
     let px = |v: f32| (v * s.scale).round() as i32;
     let all = RECT { left: 0, top: 0, right: l.width, bottom: l.height };
+    // SAFETY: hdc is the active BeginPaint DC, &all is a valid stack RECT, and s.brush_bg is a live HBRUSH.
     unsafe { FillRect(hdc, &all, s.brush_bg) };
     // A thin outline, as the app's own windows have.
     rounded(hdc, all, px(10.0) as f32, None, Some((p.line, 1.0)));
@@ -936,7 +996,9 @@ fn paint(hdc: HDC, s: &State) {
     rounded(hdc, l.card, px(8.0) as f32, Some(p.card), Some((p.card_line, 1.0)));
     for &y in &l.dividers {
         let line = RECT { left: l.card.left + px(12.0), top: y, right: l.card.right - px(12.0), bottom: y + 1 };
+        // SAFETY: CreateSolidBrush takes a COLORREF value and the returned brush is deleted immediately below.
         let brush = unsafe { CreateSolidBrush(gdi(p.card_line)) };
+        // SAFETY: hdc is the active paint DC, &line is a valid stack RECT, and brush is owned and deleted once here.
         unsafe {
             FillRect(hdc, &line, brush);
             let _ = DeleteObject(HGDIOBJ(brush.0));
@@ -955,6 +1017,7 @@ fn draw_button(item: &DRAWITEMSTRUCT, s: &State) {
     let pressed = item.itemState.0 & ODS_SELECTED.0 != 0;
     let focus = item.itemState.0 & ODS_FOCUS.0 != 0;
     let r = item.rcItem;
+    // SAFETY: item.hDC is a valid owner-draw DC supplied by WM_DRAWITEM, &r is a stack RECT, and s.brush_bg is live.
     unsafe { FillRect(item.hDC, &r, s.brush_bg) };
     let radius = 8.0 * s.scale;
     let (fill, line, label) = if primary {

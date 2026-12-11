@@ -1,28 +1,8 @@
 /**
- * Reads the Microsoft Cabinet file that OneNote writes as a notebook package
- * (File > Export > Notebook > OneNote Package, `.onepkg`).
- *
- * Format facts are from [MS-CAB] (Microsoft Cabinet File Format): a CFHEADER,
- * then one CFFOLDER per compressed stream, one CFFILE per file, and the
- * CFDATA blocks of each folder. A folder is one compressed stream; each file
- * is a slice of its folder's uncompressed bytes. OneNote compresses with
- * MSZIP: every CFDATA block starts with "CK" and holds a complete deflate
- * stream (RFC 1951) of at most 32 KiB of output, and a back reference may
- * reach into the output of the blocks before it. So the folder is inflated
- * into one buffer, block after block, and the earlier blocks are the window.
- * The OneNote export seen in the lab (2026-11-19) compresses with LZX
- * instead, read in `oneNoteLzx.ts`; the window size is in bits 8 to 12 of
- * the folder's typeCompress. Store (no compression) is read too. Quantum is
- * refused with a typed error: no OneNote export seen uses it.
- *
- * The inflater below is written here, not taken from a package: the app has
- * no direct deflate dependency, and the platform's DecompressionStream cannot
- * be given the previous block as a preset window.
- *
- * The file is a stranger's bytes. Every offset is checked against the buffer,
- * the cumulative folder output is checked against `ONEPKG_OUTPUT_LIMIT`
- * before anything is allocated, and every block is refused the moment it
- * writes past what it declared.
+ * Reads the Microsoft Cabinet file OneNote writes as a notebook package (`.onepkg`, [MS-CAB]): MSZIP
+ * (a deflate stream per CFDATA block whose back references reach into earlier blocks, so a folder is
+ * inflated into one buffer; DecompressionStream cannot take a preset window), LZX (`oneNoteLzx.ts`) or Store.
+ * The input is a stranger's bytes: offsets and `ONEPKG_OUTPUT_LIMIT` are checked before allocating.
  */
 
 import { IMPORT_ENTRY_LIMIT } from './zipEntry';

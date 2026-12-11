@@ -1132,7 +1132,229 @@ function DraculaMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
+/**
+ * Feel Good Inc. (`feelgoodinc0`, sidebar `#BCCEF2`):
+ * Floating grassy island drifting across a sunlit periwinkle sky with a
+ * terracotta windmill tower and bold spinning wooden sails.
+ */
+function FeelGoodIncMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const rock = `pn-fg-r-${uid}`;
+  const tower = `pn-fg-t-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#DCE8FA" mid="#BCCEF2" bottom="#94B0E3" dir="v" glow="#FFF8E8" glowOpacity={0.62} glowY="34%" rim="#A22C16" rimOpacity={0.48} bevel={0.56} shade={0.14} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={rock} x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#8C6E58" />
+            <stop offset="100%" stopColor="#423329" />
+          </linearGradient>
+          <linearGradient id={tower} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#D4462A" />
+            <stop offset="100%" stopColor="#7E1E0E" />
+          </linearGradient>
+        </>
+      }
+    >
+      {/* Sunlit clouds floating behind the island */}
+      <ellipse cx="26" cy="24" rx="16" ry="7" fill="#FAF6EE" opacity="0.88" />
+      <ellipse cx="76" cy="29" rx="14" ry="6" fill="#FAF6EE" opacity="0.8" />
+      {/* Floating earth-and-rock island underside */}
+      <path
+        d="M17 65 Q50 56 83 65 L71 80 L55 89 L42 82 L27 84 Z"
+        fill={`url(#${rock})`}
+        stroke="#182033"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* Lush green hilltop meadow cap */}
+      <path
+        d="M16 65 C22 54 36 51 50 51 C64 51 78 54 84 65 C70 69 30 69 16 65 Z"
+        fill="#2A7A42"
+        stroke="#182033"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* Terracotta windmill body perched on the hill */}
+      <path
+        d="M42 57 L45 30 H55 L58 57 Z"
+        fill={`url(#${tower})`}
+        stroke="#182033"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M44 30 C44 23 56 23 56 30 Z" fill="#182033" />
+      <rect x="48" y="45" width="4" height="6" rx="1.5" fill="#FAF6EE" />
+      {/* Iconic tilted four-blade windmill sails */}
+      <g transform="rotate(-18 50 32)" stroke="#182033" strokeWidth="2.2" strokeLinecap="round">
+        <line x1="50" y1="9" x2="50" y2="55" />
+        <line x1="27" y1="32" x2="73" y2="32" />
+        <rect x="50" y="10" width="7" height="15" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
+        <rect x="43" y="39" width="7" height="15" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
+        <rect x="28" y="25" width="15" height="7" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
+        <rect x="57" y="32" width="15" height="7" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
+      </g>
+      <circle cx="50" cy="32" r="3.4" fill="#FAF6EE" stroke="#182033" strokeWidth="1.8" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Hallownest (`hallownest00`, sidebar `#162138`):
+ * Iconic twin-horned pale vessel shell mask floating in City of Tears rain,
+ * with pitch Void eye sockets and a silver Pale Nail silhouette behind.
+ */
+function HallownestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const shell = `pn-hn-s-${uid}`;
+  const aura = `pn-hn-a-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#1F3154" mid="#131E36" bottom="#090E1A" dir="v" glow="#D6E4FF" glowOpacity={0.3} glowY="50%" rim="#D6E4FF" rimOpacity={0.52} bevel={0.22} shade={0.36} scale={0.96}
+      defs={
+        <>
+          <radialGradient id={aura} cx="50%" cy="54%" r="46%">
+            <stop offset="0%" stopColor="#D6E4FF" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#0D111C" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={shell} x1="20%" y1="10%" x2="80%" y2="90%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="62%" stopColor="#E2ECFF" />
+            <stop offset="100%" stopColor="#9EB4DB" />
+          </linearGradient>
+        </>
+      }
+    >
+      <circle cx="50" cy="54" r="44" fill={`url(#${aura})`} />
+      {/* Subtle City of Tears rain streaks */}
+      <g stroke="#8FB0E8" strokeOpacity="0.28" strokeWidth="1.5" strokeLinecap="round">
+        <line x1="18" y1="16" x2="15" y2="30" />
+        <line x1="84" y1="20" x2="81" y2="36" />
+        <line x1="14" y1="62" x2="11" y2="76" />
+        <line x1="88" y1="60" x2="85" y2="74" />
+      </g>
+      {/* Draped dark vessel cloak at base */}
+      <path d="M29 78 Q50 72 71 78 L77 92 H23 Z" fill="#1E2C4A" stroke="#080B12" strokeWidth="2.2" strokeLinejoin="round" />
+      {/* Twin-horned pale shell mask */}
+      <path
+        d="M27 12 C23 22 23 34 26 44 C22 50 22 61 27 71 C33 79 41 82 50 82 C59 82 67 79 73 71 C78 61 78 50 74 44 C77 34 77 22 73 12 C67 21 63 29 59 35 C53 33 47 33 41 35 C37 29 33 21 27 12 Z"
+        fill={`url(#${shell})`}
+        stroke="#0A0E18"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      {/* Deep abyssal Void eye sockets */}
+      <ellipse cx="38.5" cy="58" rx="6.2" ry="8.8" fill="#080B12" />
+      <ellipse cx="61.5" cy="58" rx="6.2" ry="8.8" fill="#080B12" />
+      {/* Subtle soul sheen along brow */}
+      <path d="M36 41 Q50 38 64 41" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.82" />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Gotham (`gotham000000`, sidebar `#292238`):
+ * Glowing Bat-Signal searchlight beam cutting through gothic purple-slate sky
+ * with a crisp dark winged silhouette inside the yellow oval.
+ */
+function GothamMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const beam = `pn-gt-b-${uid}`;
+  const signal = `pn-gt-s-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#352B4D" mid="#231C33" bottom="#120E1C" dir="v" glow="#FFD426" glowOpacity={0.34} glowY="46%" rim="#FFD426" rimOpacity={0.56} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={beam} x1="50%" y1="100%" x2="50%" y2="0%">
+            <stop offset="0%" stopColor="#FFD426" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#FFD426" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id={signal} cx="50%" cy="46%" r="54%">
+            <stop offset="0%" stopColor="#FFF5AD" />
+            <stop offset="58%" stopColor="#FFD426" />
+            <stop offset="100%" stopColor="#C99408" />
+          </radialGradient>
+        </>
+      }
+    >
+      {/* Searchlight cone rising from gothic skyline */}
+      <polygon points="34,94 66,94 84,38 16,38" fill={`url(#${beam})`} />
+      {/* Art Deco Gotham rooftops silhouette */}
+      <path d="M4 94 V76 H16 V68 H24 V80 H76 V66 H85 V76 H96 V94 Z" fill="#0F0C17" />
+      {/* Iconic glowing yellow Bat-Signal oval */}
+      <ellipse cx="50" cy="46" rx="39" ry="25" fill={`url(#${signal})`} stroke="#120E1C" strokeWidth="3.2" />
+      {/* Bold gothic winged silhouette centered inside the signal */}
+      <path
+        d="M50 32 L53 38 C56 38 60 36 63 32 C68 34 76 38 82 44 C75 45 70 48 68 54 C64 51 59 51 56 56 L50 63 L44 56 C41 51 36 51 32 54 C30 48 25 45 18 44 C24 38 32 34 37 32 C40 36 44 38 47 38 Z"
+        fill="#120E1C"
+      />
+    </ThemeTile>
+  );
+}
+
+/**
+ * Dune (`dune00000000`, sidebar `#E8C5A0`):
+ * Sweeping golden Arrakis desert dunes beneath twin moons with a piercing
+ * glowing Fremen Eyes of Ibad spice-blue orb rising at the horizon.
+ */
+function DuneMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const sky = `pn-dn-k-${uid}`;
+  const dune1 = `pn-dn-d1-${uid}`;
+  const dune2 = `pn-dn-d2-${uid}`;
+  const spice = `pn-dn-s-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#FBF2E6" mid="#EBCAA5" bottom="#CC9764" dir="v" glow="#FFF6E8" glowOpacity={0.5} glowY="30%" rim="#085896" rimOpacity={0.5} bevel={0.52} shade={0.14} scale={0.96}
+      defs={
+        <>
+          <linearGradient id={sky} x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#FAF0E2" />
+            <stop offset="100%" stopColor="#E6BC91" />
+          </linearGradient>
+          <linearGradient id={dune1} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#D6945A" />
+            <stop offset="100%" stopColor="#944A18" />
+          </linearGradient>
+          <linearGradient id={dune2} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#B86B32" />
+            <stop offset="100%" stopColor="#5C2B0C" />
+          </linearGradient>
+          <radialGradient id={spice} cx="45%" cy="42%" r="55%">
+            <stop offset="0%" stopColor="#9EEBFF" />
+            <stop offset="45%" stopColor="#1A94E0" />
+            <stop offset="100%" stopColor="#073F73" />
+          </radialGradient>
+        </>
+      }
+    >
+      <rect x="0" y="0" width="100" height="100" fill={`url(#${sky})`} />
+      {/* Twin moons of Arrakis */}
+      <circle cx="74" cy="23" r="6.5" fill="#F2D7B6" stroke="#B57B48" strokeWidth="1.4" />
+      <circle cx="24" cy="27" r="3.5" fill="#FAF4EA" opacity="0.9" />
+      {/* Piercing Fremen spice-blue sun/eye rising above the desert crest */}
+      <circle cx="50" cy="43" r="19" fill={`url(#${spice})`} stroke="#073866" strokeWidth="2.2" />
+      <circle cx="50" cy="43" r="9.5" fill="#06294D" />
+      <circle cx="46" cy="39" r="3.2" fill="#CCF5FF" opacity="0.9" />
+      {/* Sweeping S-curve Arrakis sand dunes */}
+      <path d="M0 64 Q26 48 56 62 T100 58 V100 H0 Z" fill={`url(#${dune1})`} />
+      <path d="M0 76 Q36 62 66 76 T100 72 V100 H0 Z" fill={`url(#${dune2})`} />
+      <path d="M0 64 Q26 48 56 62 T100 58" fill="none" stroke="#FFE6C4" strokeWidth="1.8" opacity="0.65" />
+    </ThemeTile>
+  );
+}
+
 export const POP_THEME_LOGOS: Record<PopThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  feelgoodinc0: FeelGoodIncMark,
+  hallownest00: HallownestMark,
+  gotham000000: GothamMark,
+  dune00000000: DuneMark,
   dracula00000: DraculaMark,
   deloreandmc1: DeLoreanDmc12Mark,
   hoth00000000: HothMark,

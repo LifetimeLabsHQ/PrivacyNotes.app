@@ -1,15 +1,9 @@
-//! The storage secret on this device (own-storage.md, PR 4, rule 14).
-//!
-//! The secret is sealed with AES-256-GCM under a key derived from a device key
-//! of its own purpose (on Linux the Secret Service item `own-storage-secret-v1`,
-//! handle `so1.`), which `device_key_open` cannot open: its parsers read only the
-//! device wrap's handles. The derivation and the additional data both name the
-//! exact pin, so a secret saved for one storage never opens for another. The
-//! handle and the sealed secret are kept by the command in a file of the app's
-//! local data folder, which no command reads back to the web view.
-//!
-//! Where the device has no such store (a locked or missing keyring), `seal`
-//! answers `unsupported` and the command keeps the secret in memory only.
+//! The storage secret on this device (own-storage.md, rule 14): sealed with
+//! AES-256-GCM under a key derived from a device key of its own purpose, which
+//! `device_key_open` cannot open. Derivation and additional data name the exact
+//! pin, so a secret saved for one storage never opens for another. The handle
+//! and sealed secret sit in a file no command reads back to the web view. With
+//! no such store, `seal` answers `unsupported` and the secret stays in memory.
 
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
 use ring::hmac;
@@ -133,7 +127,7 @@ fn device_open(handle: &str) -> Result<String, &'static str> {
 
 /// Apple (macOS and iOS): a Secure Enclave key bound to its own purpose
 /// (`so1.` with an authenticated payload tag, so `device_key_open` refuses it
-/// even if the handle prefix is rewritten).
+/// even if the handle prefix is rewritten); a Mac with no enclave, the login keychain (`kc1.`).
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 fn device_create() -> Result<(String, String), &'static str> {
     crate::biometric::own_storage_create().map_err(|e| e.code())

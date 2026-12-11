@@ -20,10 +20,8 @@ function IconWord({ icon: Glyph, children }: { icon: Icon; children?: ReactNode 
 /**
  * Settings > Lists > Sidebar and All: the table of sidebar rows and of the
  * item types the All list holds.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function listsSidebarRows({ t, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange }: {
   t: SheetT;
@@ -42,8 +40,7 @@ export function listsSidebarRows({ t, hiddenViews, hiddenInAll, archivedInAll, o
           and two stacked lists would hide it. Both are also one click away
           in the rail itself (the eye on the Content caption, the funnel in
           the All row) - the same field shown twice, exactly as the
-          List/Grid choice already is.
-          Spec: docs/internal/specs/sidebar-views.md */}
+          List/Grid choice already is. */}
       <div data-setting="appearance.sidebar" className="py-3">
         {/* The heading names the two columns using the two glyphs the column
             headers carry, so the words below are already recognisable. Each

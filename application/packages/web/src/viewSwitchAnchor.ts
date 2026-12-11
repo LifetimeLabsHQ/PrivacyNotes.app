@@ -1,15 +1,7 @@
 /**
- * Keeps the reading position when a note switches between the formatted view
- * and the Markdown view. Both views scroll in the same pane but have very
- * different heights (a picture is tall in one and one line in the other), so
- * a scroll percent lands lines off. Instead the first block at the top of the
- * pane is the anchor: its first words are found in the other view, line by
- * line with the Markdown marks stripped, and the pane scrolls that place to
- * where the block was. The percent stays as the estimate that picks between
- * two places with the same words, and as the fallback when nothing matches.
- * The same line reading keeps the preview beside the Markdown text on the
- * place the text shows (createPreviewFollow, at the end).
- * Spec: docs/internal/issues/0493.md (Reading position)
+ * Keeps the reading position across the formatted and Markdown views, whose
+ * heights differ too much for a percent: the block at the pane top is found in
+ * the other view by its first words. The percent breaks ties, and is the fallback.
  */
 
 import { stripToPlainText } from './notesViewUtils';
@@ -220,11 +212,10 @@ export function followAnchor(pane: HTMLElement, anchor: ViewAnchor): () => void 
 const LOOK_AHEAD = 12;
 
 /**
- * Pairs Markdown lines with the formatted blocks that show them, in order:
- * a line that shows text takes the first block after the last pair whose
- * text is its first words. A line with no block of its own (a code line, the
- * second half of a hard break) pairs with nothing, and its place is read
- * between the pairs around it. `blocks` are the blocks' texts, normalized.
+ * Pairs Markdown lines with the formatted blocks that show them, in order: a
+ * line that shows text takes the first block after the last pair whose text is
+ * its first words. A line with no block of its own (a code line) pairs with
+ * nothing; its place is read between the pairs around it. `blocks` are normalized.
  */
 export function pairLinesToBlocks(lines: readonly string[], blocks: readonly string[]): Array<[number, number]> {
   const pairs: Array<[number, number]> = [];
@@ -300,16 +291,9 @@ export type PreviewFollow = {
 };
 
 /**
- * Keeps the preview beside the Markdown text on the place the text shows at
- * the top of the pane: `pane` scrolls the text, `preview` scrolls itself and
- * sits under the same bars, so its top edge is the reading line. Lines and
- * blocks are paired once per preview refresh and width, and each `align`
- * reads the reading line between the two pairs around it, so the preview
- * glides past a picture or a code block instead of jumping at its ends. Over
- * the last screen of the pane the preview closes on its own end, so the two
- * ends meet. One way: a scroll in the preview moves nothing. With no pair,
- * the scroll percent.
- * Spec: docs/internal/specs/heading-folds-and-source-preview.md (Part 2, decision 5)
+ * Keeps the preview on the place the Markdown text shows at the pane top: `align`
+ * reads that line between the pairs around it, so the preview glides past a picture,
+ * and over the last screen closes on its own end. With no pair, the scroll percent.
  */
 export function createPreviewFollow(pane: HTMLElement, preview: HTMLElement): PreviewFollow {
   let version = 0;

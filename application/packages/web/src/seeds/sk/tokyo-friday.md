@@ -9,9 +9,9 @@ journalDay: friday
 trackers: {"location":{"lat":35.6812,"lng":139.7671,"label":"Tokio"},"mood":6,"emotions":["tired","energetic","overwhelmed"],"sleep":{"quality":"poor","hours":3},"sleepScore":41,"activity":"moderate","energy":5,"focus":4,"steps":7200,"caffeine":3,"water":4,"screenTime":5.5,"heartRate":72,"social":2}
 ---
 
-Pristátie na poludnie, po troch hodinách spánku.
+![Úzka tokijská ulička v noci, ovešaná červenými papierovými lampiónmi.](/onboarding/tokyo-night.webp){width=100 cover=50}
 
-![Úzka tokijská ulička v noci, ovešaná červenými papierovými lampiónmi.](/onboarding/tokyo-night.webp)
+Pristátie na poludnie, po troch hodinách spánku.
 
 Prvá vec, ktorá ma prekvapila, bol vlak do mesta. Nikto v ňom nehovoril. Prišiel na sekundu presne. Na nástupišti stál automat, ktorý predával horúcu kávu v plechovke.
 

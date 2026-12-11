@@ -14,12 +14,8 @@ export function usePhoneAutofill(args: {
   firstSyncDone: boolean;
 }) {
   const { allNotes, auth, refresh, runSync, firstSyncDone } = args;
-  // Drain the local Phone autofill outbox (new logins/passkeys saved from OS
-  // autofill) and keep the offline Phone autofill copy fresh after clean sync
-  // (or immediately in local-only / sync-paused vaults), on foreground resume,
-  // and whenever Vault logins or Pro status change.
-  // Debounces rapid login changes (1.5 s) while running immediately on
-  // unlock, foreground resume, Pro change, or firstSyncDone.
+  // Drains the outbox of logins saved from OS autofill and refreshes the offline copy after clean sync
+  // (at once in local-only / sync-paused vaults). Rapid login changes debounce (1.5 s).
   // `phoneFillSessionGenRef` is session/mount-scoped so adopting an outbox row
   // (which updates `allNotes`) never cancels an in-progress multi-row drain.
   const phoneFillImmediateSigRef = useRef<string>('');

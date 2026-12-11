@@ -633,6 +633,10 @@
     // picture, so a narrower picture can make it taller: two passes settle it.
     function fit() {
       if (lb.hidden) return;
+      if (lbImg.naturalWidth > 0) {
+        lb.style.setProperty('--lb-ar', String(lbImg.naturalWidth / lbImg.naturalHeight));
+        lb.style.setProperty('--lb-nw', lbImg.naturalWidth + 'px');
+      }
       lb.style.setProperty('--lb-dock', lbDock.offsetHeight + 'px');
       lb.style.setProperty('--lb-dock', lbDock.offsetHeight + 'px');
     }
@@ -1773,7 +1777,6 @@
   // The page ships with the code block hidden and a plain sentence visible
   // that points at the address bar, so a browser with scripting off still
   // tells the truth instead of showing an empty box.
-  // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.3)
   function initAuthDesktop() {
     function role(name) {
       return document.querySelector('[data-role="' + name + '"]');

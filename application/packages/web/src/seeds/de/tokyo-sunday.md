@@ -3,7 +3,7 @@ id: 7f23
 title: "Sonntag: nichts geplant"
 ---
 
-![Die Shibuya-Kreuzung bei Nacht, unter den Bildschirmen.](/onboarding/shibuya.webp)
+![Die Shibuya-Kreuzung bei Nacht, unter den Bildschirmen.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Heute nichts geplant. Der beste der drei Tage.*</span>
 

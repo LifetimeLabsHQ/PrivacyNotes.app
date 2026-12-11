@@ -26,6 +26,16 @@
     "captionClearAria": "Limpar legenda",
     "captionHint": "Enter para salvar · Esc para cancelar"
   },
+  "cover": {
+    "use": "Usar como capa",
+    "first": "Usar a primeira imagem",
+    "plain": "Mostrar como imagem normal",
+    "change": "Trocar capa",
+    "remove": "Remover capa",
+    "dragHint": "Arraste a imagem para posicioná-la",
+    "reposition": "Reposicionar",
+    "savePosition": "Salvar posição"
+  },
   "attachment": {
     "fallbackName": "Anexo",
     "renamePlaceholder": "Nome do arquivo",

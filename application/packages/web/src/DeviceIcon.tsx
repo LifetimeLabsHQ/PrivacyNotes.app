@@ -19,7 +19,6 @@ import { deviceLook, type DeviceKind, type DeviceOs } from './deviceLook';
  * The OS logo in its brand color, with a badge for the kind of device. The
  * brand greens and yellows are darker on a light theme, where the official
  * marks fall under 3:1 against a light surface.
- * Spec: docs/internal/design/ui-patterns.md (section 142, Registered devices row)
  */
 const OS_LOGO: Record<DeviceOs, { Icon: ComponentType<IconProps>; color: string }> = {
   apple: { Icon: AppleLogo, color: 'text-pn' },

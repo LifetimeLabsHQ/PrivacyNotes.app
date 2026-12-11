@@ -2,10 +2,8 @@ import { Badge, EmptyState, KindChips, SETTINGS_EYEBROW, Switch, TaskCheckbox, t
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { itemGridClass, useContextTarget, useItemList } from './itemList';
+import { itemGridClass, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
-import { setPillarPrefs, type ListPrefs, type ListPrefsStore } from './listPrefs';
-import type { UserSettings } from './userSettings';
 import { selectTaskNotes, type TaskItem } from './tasks';
 import { noteLinkDisplayText } from './noteLinks';
 import { ItemCounts } from './listItem';
@@ -35,58 +33,33 @@ import { ListSearchInput } from './ListSearchInput';
 import { JournalCalendarCard, useJournalCalendarShown, type CalendarCardExtras } from './JournalCalendar';
 import { TodayRow, useTodayOpen } from './TodayRow';
 import { toLocalIso } from './intlFormat';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip } from './ListFilterChips';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { BellSimple, CalendarBlank, CalendarDot, CalendarDots, CalendarX, CheckCircle, CheckSquare, CheckFat, Flag, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
+import { BellSimple, CalendarBlank, CalendarDot, CalendarDots, CalendarX, CheckCircle, Flag, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
 import { NewDropdown, type NewMenuOption } from './NewButton';
 import { keyText } from './shortcutMatch';
-import type { View } from './views';
 import { ListNav } from './notesView/ListNav';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { queryMatchesFields } from './textMatch';
 import { isImeComposing } from './imeComposing';
-import { useListGroups, useToday } from './ListGroupHeader';
+import { useListGroups, useSectionFold, useToday } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import { useDeferredTaskToggle } from './useDeferredTaskToggle';
 
-export interface TasksListProps {
-  /** The view and space this list draws, so a return lands where it was;
-   *  null under a search. Spec: docs/internal/specs/keep-my-place.md */
-  place?: string | null;
-  /** The calendar card, while a task list in the open space has a day.
-   *  Spec: docs/internal/specs/note-date.md (section 4) */
+export interface TasksListProps extends PillarListProps {
+  /** The calendar card, while a task list in the open space has a day. */
   calendar?: ({ entries: DayIndex; onOpen: (id: string, occurrence?: string) => void; onCreate: (isoDate: string) => void; onEvent: (isoDate: string) => void } & CalendarCardExtras) | null;
   allTasks: TaskItem[];
   activeNotes: LocalNote[];
   selectedId: string | null;
-  /** Pro folders: active folder filter, rendered as a dismissable chip
-   *  under the title row. Null when no folder is selected. */
-  activeFolderName: string | null;
   /** Active tag filter - the chip beside the folder one. */
   activeTag: string | null;
-  /** Pillar switcher + drawer button, folded into this pane's title row. */
-  onSelectView: (next: View) => void;
-  /** Passed straight to ListNav; see userSettings.hiddenViews. */
-  hiddenViews?: import('./views').View[] | undefined;
   /** The synced import-offer dismissal; see ImportPrompt.tsx. */
   importOffer: ImportOffer;
-  onOpenDrawer: () => void;
-  onClearFolder: () => void;
-  onClearTag: () => void;
-  listPrefs: ListPrefs;
-  /** Full prefs store + writer, for the sort/view popover. */
-  listPrefsStore: ListPrefsStore;
-  onListPrefsChange: (next: ListPrefsStore) => void;
-  /** Global layout: narrow rows ('list') or full-width tiles ('grid'). */
-  viewMode: 'list' | 'grid';
   showDoneTasks: boolean;
-  search: string;
-  setSearch: (v: string) => void;
   taskDraft: string;
   taskInputRef: React.RefObject<HTMLInputElement | null>;
-  searchInputRef?: React.RefObject<HTMLInputElement | null>;
-  mobileTabIndex: number | undefined;
   isNoteLocked: (n: LocalNote) => boolean;
   onSetShowDoneTasks: (updater: boolean | ((v: boolean) => boolean)) => void;
   onSetTaskDraft: (v: string) => void;
@@ -110,26 +83,6 @@ export interface TasksListProps {
   onSelectNote: (id: string) => void;
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   buildNoteMenu: (n: LocalNote) => ContextMenuItem[];
-
-  // Multi-select
-  selectionMode: boolean;
-  selectedIds: Set<string>;
-  selectionAllStarred: boolean;
-  selectionAllArchived: boolean;
-  onRowClick: (e: React.MouseEvent, id: string) => void;
-  onToggleSelected: (id: string) => void;
-  onRangeSelect: (id: string) => void;
-  onLongPressStart: (id: string) => void;
-  onLongPressEnd: () => void;
-  onClearSelection: () => void;
-  onSelectAllVisible: () => void;
-  onBulkFavorite: () => void;
-  onBulkArchive: () => void;
-  onBulkTag: () => void;
-  onBulkMoveToFolder: () => void;
-  foldersUnlocked: boolean;
-  onBulkExport: () => void;
-  onBulkTrash: () => void;
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
 }
@@ -175,7 +128,6 @@ export default function TasksList({
   onNewKanban,
   templateOptions,
   onOpenImport,
-  onSelectNote,
   onContextMenu,
   buildNoteMenu,
   selectionMode,
@@ -188,7 +140,6 @@ export default function TasksList({
   onLongPressStart,
   onLongPressEnd,
   onClearSelection,
-  onSelectAllVisible,
   onBulkFavorite,
   onBulkArchive,
   onBulkTag,
@@ -279,7 +230,7 @@ export default function TasksList({
     />
   ) : null;
   // The week calendar waits behind the Today row, as in All and Notes, and
-  // opens with theirs. Spec: docs/internal/design/ui-patterns.md section 216
+  // opens with theirs.
   const todayOpen = useTodayOpen();
   const todayRow = (
     <TodayRow
@@ -433,8 +384,8 @@ export default function TasksList({
   // Notes that belong in the Tasks pillar. Shared with NotesView, which
   // needs the identical list for multi-select - see selectTaskNotes.
   const taskContainingNotes = useMemo(
-    () => selectTaskNotes(activeNotes, allTasks, search, listPrefs, isNoteLocked),
-    [activeNotes, allTasks, search, listPrefs, isNoteLocked]
+    () => selectTaskNotes(activeNotes, allTasks, search, listPrefs, isNoteLocked, showDoneTasks),
+    [activeNotes, allTasks, search, listPrefs, isNoteLocked, showDoneTasks]
   );
 
   /* The pillar's two kinds of content. A note typed 'task' is a list made in
@@ -589,9 +540,8 @@ export default function TasksList({
     />
   );
 
-  /* Group headers (#448) over the notes that hold tasks, in the grid and in
-     the list's first band. The "All tasks" section stays grouped by note.
-     Spec: docs/internal/specs/list-groups.md */
+  /* Group headers over the notes that hold tasks, in the grid and in
+     the list's first band. The "All tasks" section stays grouped by note. */
   const grouping = useListGroups({
     notes: taskContainingNotes,
     listPrefs,
@@ -605,24 +555,26 @@ export default function TasksList({
   });
   // Both bands arrive in slices, like every other list (useProgressiveReveal):
   // one budget counts the item rows first, then the task lines, so a vault
-  // with thousands of checklist lines no longer builds all of them on open.
-  // The scroll position across a hide and show of the pane (#186) rides
-  // along; a new search or filter starts at the top.
+  // with thousands of checklist lines does not build all of them on open.
+  // A folded section (list view) draws no rows and takes none of it.
+  // The scroll position across a hide and show of the pane rides along; a
+  // new search or filter starts at the top.
   const showNoteBand = activeDateFilter === 'all' && activePriorityFilter === 'all';
-  const noteItemCount = showNoteBand ? (grouping.entries ? grouping.entries.length : taskContainingNotes.length) : 0;
+  const sections = useSectionFold('tasks:sections', selectionMode);
+  const itemsFolded = viewMode !== 'grid' && sections.isFolded('items');
+  const allFolded = viewMode !== 'grid' && showNoteBand && sections.isFolded('all');
+  const noteItemCount = showNoteBand && !itemsFolded ? (grouping.entries ? grouping.entries.length : taskContainingNotes.length) : 0;
   const taskLineCount = viewMode === 'grid' ? 0 : taskGroups.reduce((sum, g) => sum + g.tasks.length, 0);
-  const revealTotal = noteItemCount + taskLineCount;
+  const groupedNoteIds = search.trim() && viewMode !== 'grid' && showNoteBand ? new Set(taskGroups.map((g) => g.noteId)) : null;
+  const searchResultCount = !search.trim() ? 0 : viewMode === 'grid' ? taskContainingNotes.length : !showNoteBand ? taskLineCount : taskLineCount + taskContainingNotes.reduce((n, note) => n + (groupedNoteIds!.has(note.id) ? 0 : 1), 0);
+  const revealTotal = noteItemCount + (allFolded ? 0 : taskLineCount);
   const list = useItemList([search, activeFolderName, activeTag, viewMode, activeDateFilter, activePriorityFilter], revealTotal, place);
   const pull = usePullToSync(list.ref, true);
   const reveal = list.reveal;
   const revealedAll = reveal.visible >= revealTotal;
   useEffect(() => {
     if (!selectedId) return;
-    reveal.ensure(
-      grouping.entries
-        ? grouping.entries.findIndex((e) => e.kind === 'note' && e.note.id === selectedId)
-        : taskContainingNotes.findIndex((n) => n.id === selectedId),
-    );
+    reveal.ensure(grouping.entries ? grouping.entries.findIndex((e) => e.kind === 'note' && e.note.id === selectedId) : taskContainingNotes.findIndex((n) => n.id === selectedId));
   }, [grouping.entries, taskContainingNotes, selectedId, reveal]);
 
   const taskNoteItems = (grid: boolean) =>
@@ -644,7 +596,7 @@ export default function TasksList({
         return (
         <div
           key={g.noteId}
-          className={`border-b border-divider/50 ${
+          className={`pn-task-group border-b border-divider/50 ${
             groupActive ? 'bg-accent/10 border-s-2 border-s-accent dark:bg-accent/15' : ''
           }`}
         >
@@ -832,7 +784,7 @@ export default function TasksList({
           />
         )}
       </div>
-
+      <SearchCountStrip search={search} count={searchResultCount} />
       {/* Row 4 -- Quick-add */}
       <div className="shrink-0 px-3 py-2 border-b border-divider">
         {/* Form submit catches Android IME keyboards whose Done/Enter key fires
@@ -1004,23 +956,21 @@ export default function TasksList({
         ) : (
           <>
             {showNoteBand && taskContainingNotes.length > 0 && (
-              <div className="border-b border-divider">
-                <div className={`${SETTINGS_EYEBROW} px-4 pt-3 pb-1 !text-pn-muted`}>
-                  {/* With the tasks of other items switched off, only task
-                      lists are left, and the heading says so. */}
-                  {tr(listPrefs.showNoteTasks ? 'tasksList.itemsWithTasks' : 'calendar.kinds.task')}
-                </div>
-                <ul>{taskNoteItems(false)}</ul>
+              <div>
+                {/* With the tasks of other items switched off, only task
+                    lists are left, and the heading says so. */}
+                {sections.header('items', tr(listPrefs.showNoteTasks ? 'tasksList.itemsWithTasks' : 'calendar.kinds.task'), taskContainingNotes.length, true)}
+                {!itemsFolded && <ul>{taskNoteItems(false)}</ul>}
               </div>
             )}
             {/* The heading names the groups under it, so it stays away when
                 there are none and the pane's own empty line stands alone. */}
-            {showNoteBand && taskGroups.length > 0 && (
-              <div className={`${SETTINGS_EYEBROW} px-4 pt-3 pb-1 !text-pn-muted`}>
-                {tr('tasksList.allTasks')}
+            {showNoteBand && taskGroups.length > 0 ? (
+              <div>
+                {sections.header('all', tr('tasksList.allTasks'), taskLineCount, taskContainingNotes.length === 0)}
+                {!allFolded && aggregatedTasksSection}
               </div>
-            )}
-            {aggregatedTasksSection}
+            ) : aggregatedTasksSection}
 
         {/* One entry for both list shapes, at the end of whatever the
             pane just drew. The grid puts its own tile inside the grid. */}

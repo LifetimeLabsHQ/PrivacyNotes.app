@@ -10,7 +10,7 @@ import {
 } from './engine';
 
 export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, opts, rowWidth, maxSpan, light, vibrant } = ctx;
+  const { x, y, opts, rowWidth, maxSpan, light } = ctx;
 
   if (id === 'music') {
     const span = Math.max(28, Math.min(rowWidth - 8, 220));

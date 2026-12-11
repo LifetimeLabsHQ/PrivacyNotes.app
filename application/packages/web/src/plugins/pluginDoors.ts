@@ -6,20 +6,16 @@ import { clearDuplicatesSession } from './duplicatesSession';
 import { speechIsTooOld } from './pluginState';
 
 /**
- * The doors from a note into a plugin's sheet, on the boot path: a picture,
- * a PDF chip, an audio chip or a note's menu sends a request, and the sheet host in
- * NotesView (`PluginSheetHost.tsx`) decides what opens: the upgrade window on
- * a free account, the plugin's card when it is not on this device, else the
- * sheet. A node view can unmount while its sheet is open, so the sheet never
- * lives in the node view.
- * Spec: docs/internal/plans/plugins.md (sections 6.4 to 6.6)
+ * The doors from a note into a plugin's sheet, on the boot path. The sheet host
+ * in NotesView (`PluginSheetHost.tsx`) decides what opens. A node view can
+ * unmount while its sheet is open, so the sheet never lives in the node view.
  */
 
 /**
  * The note an editor shows, for the doors inside it: a job takes the note its
- * door sits in, not the one open in the pane (a Home widget, beta #240 item
- * 4). `Editor.tsx` records it; an editor with no note (a vault item's Files)
- * gives '', and a job with no note is not checked against the live notes.
+ * door sits in, not the one open in the pane (a Home widget). `Editor.tsx`
+ * records it; an editor with no note (a vault item's Files) gives '', and a job
+ * with no note is not checked against the live notes.
  */
 const editorNotes = new WeakMap<object, string>();
 
@@ -88,11 +84,9 @@ export type CleanupRequest = {
 export type PluginRequest = OcrRequest | TranslateRequest | VoiceRequest | CleanupRequest;
 
 /**
- * Remove noise: each job's recording, by job id, so the chip of that
- * recording shows the progress and takes the result, also when it mounts
- * again after the note was closed. Light, on the boot path; the job itself
- * lives in `cleanup.ts`.
- * Spec: docs/internal/specs/plugins-speech-enhancement.md (section 8)
+ * Remove noise: each job's recording, by job id, so the chip of that recording
+ * shows the progress and takes the result, also when it mounts again after the
+ * note was closed. The job itself lives in `cleanup.ts`.
  */
 export const cleanupSubjects = new Map<string, string>();
 
@@ -105,11 +99,10 @@ export function cleanupShown(): boolean {
 }
 
 /**
- * Whether a recording offers "Transcribe": not in a browser on iPhone or
- * iPad, where Whisper small adds 1.2 to 1.5 GB to the tab and iOS ends it
- * (D24), and not in the iOS app below iOS 26, which has no SpeechAnalyzer
- * and never runs Whisper (beta #242 item 1). The OS says so once asked
- * (`checkAppleSpeech`); until then the door shows, and its sheet says it.
+ * Whether a recording offers "Transcribe": not in a browser on iPhone or iPad,
+ * where Whisper small adds 1.2 to 1.5 GB to the tab and iOS ends it (D24), and
+ * not in the iOS app below iOS 26, which has no SpeechAnalyzer. The OS says so
+ * once asked (`checkAppleSpeech`); until then the door shows.
  */
 export function voiceShown(): boolean {
   if (!pluginsShown()) return false;
@@ -123,7 +116,7 @@ export function voiceShown(): boolean {
  * Whether an editor has a place for a plugin's text: one that can be edited
  * (the debounced write refuses a read-only note, so the text would show and
  * never be saved) with paragraphs in its schema (a vault item's Files holds
- * file chips alone). Beta #240 items 2 and 3.
+ * file chips alone).
  */
 export function canAddText(editor: { isEditable: boolean; schema: { nodes: Record<string, unknown> } }): boolean {
   return editor.isEditable && !!editor.schema.nodes.paragraph;

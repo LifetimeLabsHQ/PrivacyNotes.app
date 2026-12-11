@@ -1,36 +1,8 @@
 /**
- * Notion "HTML" and "Markdown & CSV" importer.
- *
- * Reads the `.zip` from Notion > Settings > General > Export > Workspace
- * content (or a single page's ... > More > Export) in either "HTML" (keeps
- * side-by-side columns, column widths, text colors, and highlights) or
- * "Markdown & CSV" format. Format facts verified against real Notion Web
- * exports (2026-11-24 and 2026-11-25, importer-lab app file `notion.md`):
- *
- * - Workspace exports may wrap one or more `ExportBlock-<uuid>-Part-N.zip`
- *   archives inside an outer `.zip`; inner zips are expanded one level.
- * - Exports typically wrap content under `Private & Shared/` (stripped when
- *   it is the single common root directory).
- * - Every exported `.html` / `.md` file (and in older exports, folders too)
- *   carries a trailing 32-character hex ID (`Trip plan 1a2b3c4d...`), which is
- *   stripped from note titles and folder names.
- * - Sub-pages live in a folder named after their parent page; that tree
- *   rebuilds into PrivacyNotes folders.
- * - Internal links are relative URL-encoded `.html` / `.md` paths (Notion
- *   encodes spaces as `%20` while leaving `(1)`, `&` and `#` unencoded),
- *   `data-notion-page-id` attributes, or Notion web URLs carrying the 32-char
- *   hex ID. All become `[[Title]]` note-links.
- * - In HTML exports, `<div class="column-list">` / `<div class="column">`
- *   blocks convert to PrivacyNotes `> [!columns]+` / `> > [!col|W]+` blocks
- *   (2 to 5 columns; overflow columns merge into column 5 and nested columns
- *   flatten so zero text is lost), and `<mark data-notion-highlight>` maps to
- *   editor palette text colors and highlights.
- * - Callouts (`<aside>`) map to PrivacyNotes `> [!type]+` callouts;
- *   `<details><summary>` toggles convert to `> [!fold]` callouts.
- * - Databases export as `<Name> <id>.csv` (and in HTML exports a matching
- *   `<Name> <id>.html` table) next to a folder of row pages. Row pages import
- *   into the database's folder (with `Tags` properties added to `note.tags`),
- *   while CSV files are skipped with a warning.
+ * Notion "HTML" and "Markdown & CSV" zip importer (Settings > General > Export). Workspace exports
+ * wrap `ExportBlock-<uuid>-Part-N.zip` archives (expanded one level) under `Private & Shared/`; page
+ * and folder names end in a 32-char hex ID, stripped from titles. HTML exports keep columns, text
+ * colors and highlights; databases export as `.csv` next to row pages, and the CSV is skipped.
  */
 
 import type JSZip from 'jszip';
@@ -62,7 +34,7 @@ const MD_LINK = /(?<!!)\[([^\]\n]{0,1000})\]\((?:<([^>\n]{1,2048})>|((?:[^()\n]|
 
 const ASIDE_BLOCK = /^[ \t]*<aside>[ \t]*\n([\s\S]*?)^[ \t]*<\/aside>[ \t]*$/gm;
 
-/** Leading callout emoji -> PrivacyNotes callout keyword (`docs/contrib/callouts.md`). */
+/** Leading callout emoji -> PrivacyNotes callout keyword. */
 const CALLOUT_EMOJI: readonly [string, string][] = [
   ['💡', 'tip'],
   ['⚠️', 'warning'],
@@ -536,7 +508,7 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
   const notes = kept.map((k) => k.note);
 
   const { blobs, tooLarge } = await readKeyedFiles(keys, entries, notes);
-  for (const key of [...blobs.keys()]) {
+  for (const key of blobs.keys()) {
     if (!notes.some((n) => isBlobReferenced(key, n.body))) blobs.delete(key);
   }
 

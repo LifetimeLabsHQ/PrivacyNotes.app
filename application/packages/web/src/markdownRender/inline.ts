@@ -67,7 +67,12 @@ function extractInlineMath(raw: string, keep: (html: string, source: string) => 
     }
 
     out += raw.slice(i, open);
-    if (raw[open + 1] === '$' || /\s/.test(raw[open + 1] ?? '') || open + 1 >= raw.length) {
+    // An escaped `\$` is text: markdown-it's escape rule takes it before the
+    // editor's math rule runs, and the editor saves a typed `$` that would
+    // open a pair that way (#1274). `\\$` is an escaped backslash, then a `$`.
+    let slashes = 0;
+    while (raw[open - 1 - slashes] === '\\') slashes++;
+    if (slashes % 2 === 1 || raw[open + 1] === '$' || /\s/.test(raw[open + 1] ?? '') || open + 1 >= raw.length) {
       out += '$';
       i = open + 1;
       continue;
@@ -122,6 +127,7 @@ function replaceEscapedStyledTag(
 ): string {
   if (!text.includes('&lt;')) return text;
   const lower = /[A-Z]/.test(text)
+    // eslint-disable-next-line no-control-regex -- ASCII range check for case folding
     ? (/[^\x00-\x7f]/.test(text)
         ? text.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) | 32))
         : text.toLowerCase())
@@ -204,7 +210,9 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // source there, because the MathML or <code> restored at the end would
   // close the attribute early (GitHub #659).
   const attrText = (s: string): string => s
+    // eslint-disable-next-line no-control-regex -- restore math placeholder sentinel
     .replace(/\x01M(\d+)\x01/g, (_m: string, i: string) => escapeHtml(mathSource[Number(i)] ?? ''))
+    // eslint-disable-next-line no-control-regex -- restore code-span placeholder sentinel
     .replace(/\x01C(\d+)\x01/g, (_m: string, i: string) => `\`${codeSpans[Number(i)] ?? ''}\``);
 
   // The editor saves a typed `&`, `<` or `>` as an entity reference, which a
@@ -284,6 +292,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // tiptap-markdown is captured and applied as an inline style.
   t = replaceMatches(t, markdownLinks(t, RENDER_PICTURE),
     ({ text: rawAlt, target: rawTarget, suffix: attrs }) => {
+      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
       const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
       const src = titled ? rawTarget.slice(0, titled.index) : rawTarget;
       const caption = titled ? attrText(linkTitles[Number(titled[1])] ?? '').trim() : '';
@@ -293,6 +302,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
       // The escapes come back after this pass, so `\\\\asset.localhost\\x.png`
       // reaches the page as `\\asset.localhost\x.png`, which the web view reads
       // as `//asset.localhost/x.png`. Ask again of what the page will get.
+      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
       if (!allowedImageSource(clean.replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => bsEscapes[Number(i)] ?? ''))) return null;
       // Parse width from {width=N} attribute block if present. The editor
       // stores image width as a percentage of the container (any whole
@@ -389,12 +399,15 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // handled before general links so `{width=N align=X}` attaches to the photo/figure
   // and no inline 14px favicon is prepended beside a full-size picture.
   if (pictureTags.size > 0) {
+    // eslint-disable-next-line no-control-regex -- match stashed picture-tag sentinel
     t = t.replace(/\[\x01T(\d+)\x01\]\(([^\s)]+)\)(?:\{([^}]*)\})?/g, (whole: string, picId: string, rawTarget: string, attrs?: string) => {
       const pic = pictureTags.get(Number(picId));
       if (!pic) return whole;
+      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
       const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
       const rawHref = titled ? rawTarget.slice(0, titled.index) : rawTarget;
       const titleAttr = titled ? ` title="${attrText(linkTitles[Number(titled[1])] ?? '')}"` : '';
+      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
       const href = attrText(rawHref).replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''));
       const safe = sanitizeLinkHref(href);
       const widthMatch = attrs?.match(/width=["']?(\d+%?)["']?/);
@@ -410,12 +423,14 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // Links [text](url) with optional title already extracted into `linkTitles` above.
   t = replaceMatches(t, markdownLinks(t, RENDER_LINK),
     ({ text: label, target: rawTarget }) => {
+      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
       const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
       const rawHref = titled ? rawTarget.slice(0, titled.index) : rawTarget;
       const titleAttr = titled ? ` title="${attrText(linkTitles[Number(titled[1])] ?? '')}"` : '';
       // The escapes go back into the address first: `sanitizeLinkHref` drops
       // control characters, which would leave a marker's letters in it
       // (`Mercury_\(planet\)` became `Mercury_E0planetE1`, beta #216 item 3).
+      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
       const href = attrText(rawHref).replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''));
       const domain = domainFromHref(href);
       const fav = domain && getFavicons() ? faviconUrl(domain) : '';
@@ -432,6 +447,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     }
   );
   // A titled target the link pass did not take (no link text) drops its title.
+  // eslint-disable-next-line no-control-regex -- strip unused link-title sentinel
   if (linkTitles.length) t = t.replace(/\x01L\d+\x01/g, '');
 
   // Autolinks <http://…>. They come in HTML-escaped as &lt;http…&gt;, which
@@ -574,6 +590,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
       let depth = 0;
       let masked = '';
       let pos = 0;
+      // eslint-disable-next-line no-control-regex -- scan stashed tag placeholder sentinels
       const tokRe = /\x01T(\d+)\x01/g;
       let tok: RegExpExecArray | null;
       while ((tok = tokRe.exec(t)) !== null) {
@@ -617,7 +634,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
         }
         break;
       }
-      if (p < hashIdx && (p === 0 || /[\s(\[]/.test(t[p - 1]!))) {
+      if (p < hashIdx && (p === 0 || /[\s([]/.test(t[p - 1]!))) {
         if (!scanChars) scanChars = tagScan.split('');
         for (let k = p; k < hashIdx; k++) scanChars[k] = ' ';
       }
@@ -637,9 +654,11 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   }
 
   // Restore stashed tags.
+  // eslint-disable-next-line no-control-regex -- restore stashed tag placeholder sentinel
   t = t.replace(/\x01T(\d+)\x01/g, (_m: string, i: string) => tagBuf[Number(i)] ?? '');
 
   // Restore inline code last so its contents stay literal.
+  // eslint-disable-next-line no-control-regex -- restore inline-code placeholder sentinel
   t = t.replace(/\x01C(\d+)\x01/g, (_m: string, i: string) => {
     const span = codeSpans[Number(i)] ?? '';
     // Content was escaped when the span was taken from the source.
@@ -648,11 +667,13 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
 
   // Restore backslash-escaped characters very last - they're literal
   // text that should not be interpreted by any pass above.
+  // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
   t = t.replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''));
 
   // Math last of all: the MathML carries the original LaTeX in its
   // <annotation> element, so restoring it any earlier would hand the
   // emphasis passes a string full of underscores and asterisks.
+  // eslint-disable-next-line no-control-regex -- restore math placeholder sentinel
   t = t.replace(/\x01M(\d+)\x01/g, (_m: string, i: string) => mathHtml[Number(i)] ?? '');
 
   return t;

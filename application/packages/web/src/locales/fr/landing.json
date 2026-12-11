@@ -531,7 +531,7 @@
     "usKicker": "Tout cela dans une seule app, chiffré sur ton appareil.",
     "usFreeBig": "gratuit pour toujours",
     "usProOnce": "une fois, à toi pour la vie",
-    "usProLine": "Tous tes appareils, jusqu'à 6 espaces personnalisables, 50 versions de chaque note, des notes verrouillées par PIN, des analyses de bien-être et 1 Go de stockage (20 fois le gratuit). Du stockage en plus à partir de {{price}} $ par an, la seule chose que nous facturons à l'année."
+    "usProLine": "Tous tes appareils, jusqu'à 6 espaces personnalisables, 50 versions de chaque note, des notes verrouillées par PIN, des analyses de bien-être, 1 Go de stockage (20 fois le gratuit) et des fichiers jusqu'à 5 Go dans les apps (2 Go sur le web). Du stockage en plus à partir de {{price}} $ par an, la seule chose que nous facturons à l'année."
   },
   "extras": {
     "kicker": "Et aussi",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "À propos",
       "hotkeys": "Raccourcis",
-      "rating": "Avis"
+      "rating": "Noter ou partager"
     },
     "intro": "<brand/> réunit tes notes, tâches, mots de passe, journal, fichiers, calendrier, contacts et signets au même endroit, avec le suivi de l'humeur et des médicaments. Tout est chiffré sur ton appareil avec une clé issue de ta phrase de récupération, et reste chiffré sur nos serveurs en <nowrap>Suisse</nowrap> et dans l'UE. Ça marche hors ligne, et l'app est open source.",
     "versionHeading": "Version",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Rendre la pareille",
-    "intro": "La plupart des gens ne nous paient jamais rien, et c’est voulu. Un avis est une belle façon de dire merci.",
+    "intro": "La plupart des gens ne nous paient jamais rien, et c’est voulu. Un avis ou un mot à un ami est une belle façon de dire merci.",
     "outro": "Nous lisons chaque avis, et quelques mots de quelqu’un qui utilise l’app tous les jours, c’est ce qui nous fait avancer.",
+    "shareHeading": "Parles-en à un ami",
+    "copyMessage": "Copier le message",
+    "ratingsHeading": "Ou laisse un avis",
     "descGithub": "Mets une étoile sur GitHub",
     "descAppStore": "Note PrivacyNotes sur l'App Store",
     "descPlay": "Note PrivacyNotes sur Google Play",

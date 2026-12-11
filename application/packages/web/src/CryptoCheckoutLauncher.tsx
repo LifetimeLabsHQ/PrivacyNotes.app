@@ -1,28 +1,7 @@
 /**
- * Standalone /crypto-checkout page: Pro paid in crypto through BlockBee's
- * hosted checkout. The app opens it in a new tab (web) or the system browser
- * (desktop), with `?order=<id>&pubkey=<hex>&secret=<order secret>`; BlockBee
- * sends the buyer back with `?order=<id>` and its own parameters, which the
- * page ignores. The secret never goes to BlockBee: the page keeps it with the
- * Account ID across the visit, and sends it with every call that names the
- * Account ID, so an order id alone cannot test a guessed one (beta #172). A
- * link from an older app has no secret.
- *
- *   1. confirm  - product, the server's price, the full Account ID, and a
- *                 required consent: Pro starts at once, crypto payments are
- *                 final, an EU or UK buyer gives up the withdrawal right.
- *   2. BlockBee - the page leaves for pay.blockbee.io as a navigation. No
- *                 BlockBee script runs here, and this page loads none of
- *                 Paddle's: its own route, its own CSP (worker.ts).
- *   3. back     - the order's state, polled until it is paid; then the
- *                 purchase confirmation, which the buyer saves as a PDF.
- *
- * Rendered outside AuthProvider (main.tsx pathname routing): it needs no
- * session, only the order (which the signed-in app registered), the pubkey
- * and the secret. The server never answers the pubkey, and refuses an order
- * that pays for another one, so every view that names an account or offers a
- * payment link names the one in the address. In the demo it calls nothing.
- * Spec: docs/internal/plans/crypto-payments.md (section 11b)
+ * Standalone /crypto-checkout page (BlockBee checkout), outside AuthProvider,
+ * with its own CSP (worker.ts). The order secret never goes to BlockBee; calls
+ * naming the Account ID carry it, so an order id alone cannot test a guessed one.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -43,9 +22,9 @@ import { dateLocale, formatInstant } from './intlFormat';
 import { Printer } from './icons';
 import { Button, Checkbox } from './ui';
 
-// The seller and the processor as the confirmation names them (owner,
-// 2026-11-12). Names and an address, so they stay as they are in every
-// language. Spec: docs/internal/plans/crypto-payments.md (section 11b)
+// The seller and the processor as the confirmation names them: names and an
+// address, so they stay as they are in every
+// language.
 const SELLER = 'Lifetime Labs LLC, 30 N Gould St, Ste N, Sheridan, WY 82801, United States';
 const PROCESSOR = 'Blockbee Inc, Panama';
 const TERMS_URL = 'https://lifetimelabs.dev/terms/';
@@ -79,12 +58,10 @@ export default function CryptoCheckoutLauncher() {
   };
 
   // One status read, and the view it leads to. `account` is the Account ID
-  // and secret the page was opened with (or kept across the visit to
-  // BlockBee): the server answers no pubkey, and answers an order that pays
-  // for another account, or a wrong secret, as `none`, like an unknown one
-  // (beta #172), so the page never follows one; its create step then fails
-  // as for an unknown order. `order_taken` is what a server before that
-  // answered.
+  // and secret the page was opened with: the server answers no pubkey, and
+  // answers an order for another account, or a wrong secret, as `none`, like
+  // an unknown one, so the page never follows one; its create step then fails
+  // as for an unknown order. `order_taken` comes from an older server.
   const follow = useCallback(async (order: string, account: Account | null) => {
     stopPolling();
     const res = await cryptoCheckoutStatus(order, account?.pubkey, account?.secret);
@@ -144,7 +121,7 @@ export default function CryptoCheckoutLauncher() {
     if (res.code === 'already_pro') return setView({ kind: 'alreadyPro' });
     if (res.code === 'expired') return setView({ kind: 'expired' });
     // `unknown_order`: an order this account did not register, often another
-    // account's, which the status read answered as `none` (beta #172). A
+    // account's, which the status read answered as `none`. A
     // retry would read `none` and offer the same confirm step again, forever.
     if (res.code === 'order_taken' || res.code === 'unknown_order') return setView({ kind: 'invalid' });
     if (res.code === 'demo') return setView({ kind: 'demo' });
@@ -216,8 +193,7 @@ function ConfirmStep({ view, onPay }: { view: Extract<View, { kind: 'confirm' }>
             which just showed it. "Final" is said once, in the consent below. */}
         <p className="mt-3 text-start text-small leading-relaxed text-[#3F3A33]">{t('cryptoCheckout.coins')}</p>
         <AccountBlock pubkey={view.account.pubkey} />
-        {/* The consent EU law asks for before a digital good starts at once.
-            Spec: docs/internal/plans/crypto-payments.md (section 8, refunds) */}
+        {/* The consent EU law asks for before a digital good starts at once. */}
         <div className="mt-4 border-t border-[#E0D7BD] pt-3 text-start">
           <Checkbox
             checked={agreed}
@@ -307,7 +283,6 @@ function Waiting({ status, pubkey }: { status: CryptoStatus; pubkey: string | nu
  * The record the buyer keeps. We store no email address, so this page, saved
  * as a PDF, is the only copy they get. No transaction hash and no paying
  * address: a lost file then ties no wallet to the account.
- * Spec: docs/internal/plans/crypto-payments.md (section 11b, the return step)
  */
 function Confirmation({ status, pubkey }: { status: CryptoStatus; pubkey: string | null }) {
   const { t } = useTranslation('billing');

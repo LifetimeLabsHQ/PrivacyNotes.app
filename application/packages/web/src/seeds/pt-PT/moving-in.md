@@ -3,7 +3,7 @@ id: 9110
 title: A mudança
 ---
 
-![Uma rua calma à noite. Uma montra acesa, com um lampião de papel junto à porta.](/onboarding/moving-in.webp)
+![Uma rua calma à noite. Uma montra acesa, com um lampião de papel junto à porta.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Podes trazer quatro tipos de coisas: notas, entradas de diário, marcadores e palavras-passe.
 

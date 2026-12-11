@@ -654,6 +654,8 @@
     "appLockOff": "„App sperren“ ist aus - schalte es im <tab>Tab Sperre</tab> ein, damit beim Öffnen der Sperrbildschirm erscheint.",
     "biometricWarningTitle": "Biometrische Entsperrung für echten Notfallschutz deaktivieren",
     "biometricWarningTitlePasscode": "Biometrische Entsperrung für echten Notfall-Passcode-Schutz deaktivieren",
+    "biometricEnableTitle": "Biometrische Entsperrung umgeht deine Notfall-PIN",
+    "biometricEnableTitlePasscode": "Biometrische Entsperrung umgeht deinen Notfall-Passcode",
     "biometricWarning": "Bei aktiver biometrischer Entsperrung kann jemand dein Gerät vor dein Gesicht halten oder deinen Finger auflegen, um PrivacyNotes zu entsperren, ohne je zu deiner Notfall-PIN zu gelangen.",
     "biometricWarningPasscode": "Bei aktiver biometrischer Entsperrung kann jemand dein Gerät vor dein Gesicht halten oder deinen Finger auflegen, um PrivacyNotes zu entsperren, ohne je zu deinem Notfall-Passcode zu gelangen.",
     "disableBiometrics": "Biometrie deaktivieren",

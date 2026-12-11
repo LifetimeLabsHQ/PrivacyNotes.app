@@ -1,11 +1,8 @@
 /**
- * What an edit is, for the "last edited" date (`LocalNote.editedAt`): a
- * change to the title, the body, or a tracker value. The day a journal entry
- * is for and the backfill mark are the app's bookkeeping, and a flag, a tag,
- * a folder or the type is metadata, so none of them moves the date. The one
- * comparison behind it, for the writers (notesRepo.ts, useNoteEditing.ts),
- * the pull (sync.ts) and the merge (noteMerge.ts mergedEditedAt) alike.
- * Tested in tests/editStamp.test.ts.
+ * What an edit is, for the "last edited" date (`LocalNote.editedAt`): a change to
+ * the title, the body, or a tracker value. The journal day, the backfill mark and
+ * metadata (flag, tag, folder, type) do not move it. The writers, the pull and the
+ * merge (noteMerge.ts mergedEditedAt) share it.
  */
 import { BOOKKEEPING_KEYS, trackersEqual } from './trackerTypes';
 import { SCHEDULE_KEYS } from './schedule';
@@ -28,13 +25,11 @@ export function trackerContent(trackers: Record<string, unknown> | undefined): R
   return out;
 }
 
-/** `trackers` with its tracker values replaced by `values`: the entry's
- *  date, the backfill mark and its schedule (time, alerts) stay, as a
- *  restore from history needs. A restore brings back what was written, and
- *  the reminder the entry rings now is not part of that. The place on the
- *  note stays too: only journal entries keep tracker values in a version, so
- *  a restore that moved the place would do it for one type and not another.
- *  Spec: docs/internal/specs/note-location.md (section 2, rule 4a) */
+/** `trackers` with its tracker values replaced by `values`: the entry's date,
+ *  the backfill mark and its schedule (time, alerts) stay, since a restore
+ *  brings back what was written, not the reminder the entry rings now. The
+ *  place stays too: only journal entries keep tracker values in a version, so
+ *  moving it would differ by type. */
 export function withTrackerContent(
   trackers: Record<string, unknown> | undefined,
   values: Record<string, unknown>,

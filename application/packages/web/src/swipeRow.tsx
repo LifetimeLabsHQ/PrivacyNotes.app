@@ -155,7 +155,6 @@ export interface SwipeRowProps {
 }
 
 /**
- * Touch swipe-left action container for list rows.
  * - Swiping left on a closed row reveals the trailing action tray (in RTL, swiping right reveals end-0).
  * - Swiping right on a closed row yields immediately so the sidebar drawer swipe still works.
  * - Swiping right on an open row closes it (and `hasOpenSwipeRow()` keeps the drawer closed).

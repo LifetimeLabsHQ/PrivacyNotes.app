@@ -2,7 +2,7 @@ import type JSZip from 'jszip';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
-import { importBlobs, mimeFromExt } from './blobImport';
+import { mimeFromExt } from './blobImport';
 import type { Importer, ImportedNote, ParsedImport } from './types';
 import i18n from '../i18n';
 import { escapeTypedTags, normalizeTagList, str } from './importHelpers';
@@ -10,47 +10,10 @@ import { escapeTypedTags, normalizeTagList, str } from './importHelpers';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:googleKeep.${key}`, options);
 
 /**
- * Google Keep import adapter.
- *
- * Reads a Google Takeout export. Two accepted shapes:
- *   (a) The raw Takeout .zip - contains a `Takeout/Keep/` folder with
- *       one .json per note plus a pile of .html mirrors we ignore.
- *   (b) A single .json file the user unzipped and dropped on us.
- *
- * Keep stores each note as its own JSON blob. The shape we care about:
- *
- *   {
- *     "title":        "…",
- *     "textContent":  "…",          // plain text body (absent for lists)
- *     "textContentHtml": "<p>…</p>", // styled HTML - used when it has formatting
- *     "listContent":  [ { text, isChecked }, … ],  // checklist items (tasks)
- *     "isPinned":     true | false,  // Keep's "pinned to top" flag
- *     "isArchived":   true | false,  // Keep's "archive" flag (hidden view)
- *     "isTrashed":    true | false,  // Keep's trash
- *     "color":        "DEFAULT" | "RED" | …,  // note color, see KEEP_COLORS
- *     "labels":       [ { "name": "work" }, … ],   // flat tag list
- *     "createdTimestampUsec":     1775902197012000, // microseconds
- *     "userEditedTimestampUsec":  1775902572714000
- *   }
- *
- * Flag mapping → PrivacyNotes:
- *   - isPinned   → starred (Keep has no separate "favorite"; pinned is
- *                  the only "this matters" bit - same call we made for SN)
- *   - isTrashed  → trashed
- *   - isArchived → archived
- *   - labels[].name → tags (through shared normalizeTagList)
- *
- * Lists (`listContent`) are handled via a heuristic because Keep uses
- * the same shape for real checklists and for plain text notes that
- * happen to have bullets:
- *   - Any unchecked item present → treat as real task list. Each item
- *     becomes `- [ ]` / `- [x]`. TipTap renders native checkboxes.
- *   - All items checked (a "completed memory log" - trip notes,
- *     journals, historical lists) → import as plain prose, one line
- *     per item, no checkboxes. These were the old "notes" the user
- *     expects as text, not todos.
- * If a note has BOTH textContent and listContent, we concatenate text
- * first, blank line, then list - no data loss.
+ * Google Keep adapter for a Takeout .zip (one .json per note under
+ * `Takeout/Keep/`, .html mirrors ignored) or a single unzipped .json. Pinned
+ * maps to starred, as Keep has no favorite. A checklist with an unchecked item
+ * becomes tasks; all-checked is prose (a finished log is text, not todos).
  */
 
 interface KeepLabel {
@@ -85,7 +48,6 @@ interface KeepNote {
 /**
  * Keep's note colors, as the colors of a folder or tag look. Keep has a few
  * more: cerulean reads as blue, brown as orange. DEFAULT maps to none.
- * Spec: docs/internal/specs/folder-tag-icons.md (section 4.7)
  */
 const KEEP_COLORS: Readonly<Record<string, string>> = {
   RED: 'red',
@@ -173,8 +135,7 @@ const googleKeepImporterBase: Importer = {
           rawTextBody = escapeTypedTags(str(raw.textContent));
         }
       } else {
-        // Keep's text stays Markdown, but a typed `<word>` is text, not a
-        // tag (beta #149).
+        // Keep's text stays Markdown, but a typed `<word>` is text, not a tag.
         rawTextBody = escapeTypedTags(str(raw.textContent));
       }
 
@@ -366,17 +327,9 @@ interface ExtractResult {
 }
 
 /**
- * Pull the individual Keep note JSON blobs out of whatever the user
- * handed us, plus any image attachments referenced by those notes.
- *
- * Three paths for notes:
- *   1. .zip  → walk entries, grab any .json that looks like a Keep note.
- *              Google Takeout puts them under "Takeout/Keep/" but users
- *              sometimes re-zip a subset, so we match by content shape
- *              (has `color` + one of textContent/listContent + *Usec
- *              timestamps) rather than by path.
- *   2. .json → treat as a single note (no images possible).
- *   3. fallback → try to parse as JSON; fail loudly if it isn't.
+ * Pull the Keep note JSON blobs and their image attachments out of what the
+ * user handed us. A .zip is matched by content shape, not path, because users
+ * re-zip subsets of Takeout/Keep/; a lone .json is one note (no images).
  */
 async function extractKeepNotes(
   file: File,
@@ -441,11 +394,8 @@ async function extractKeepNotes(
 }
 
 /**
- * Cheap structural check: does this JSON blob plausibly describe a
- * single Google Keep note? We don't fully parse here - just a regex
- * sniff for the two or three fields that are present on every Keep
- * export we've seen. This lets us tolerate unknown extra files in the
- * zip (Labels.json, etc.) without blowing up.
+ * Cheap regex sniff for the fields every Keep export has, so unknown extra
+ * files in the zip (Labels.json, etc.) are skipped instead of failing.
  */
 function looksLikeKeepNote(text: string): boolean {
   if (!text || text.length < 20) return false;
@@ -459,19 +409,9 @@ function looksLikeKeepNote(text: string): boolean {
 }
 
 /**
- * Convert Keep's `textContentHtml` field into markdown with inline
- * formatting that TipTap understands:
- *   <b> / <strong>  → **bold**
- *   <i> / <em>      → *italic*
- *   <u>             → <u>underline</u>  (HTML passthrough for TipTap)
- *   <s> / <strike> / <del> / line-through span → ~~strikethrough~~
- *   <br>            → newline
- *   <p>             → double newline between paragraphs
- *   <li>            → newline per item (no bullets - plain prose)
- *
- * Returns `{ text, hadFormatting }`. When `hadFormatting` is false the
- * caller should fall back to `textContent` (the HTML was just a plain
- * wrapper with no real formatting).
+ * Convert Keep's `textContentHtml` into markdown (bold, italic, underline,
+ * strike, br, p; `<li>` is a newline, no bullets). When `hadFormatting` is
+ * false the caller falls back to `textContent`; the HTML was a plain wrapper.
  */
 function keepHtmlToMarkdown(html: string): { text: string; hadFormatting: boolean } {
   const doc = new DOMParser().parseFromString(html, 'text/html');

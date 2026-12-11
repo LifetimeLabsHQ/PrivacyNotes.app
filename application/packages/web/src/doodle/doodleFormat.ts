@@ -1,22 +1,11 @@
 /**
- * A doodle block's text in the note (issue #736), a fenced block like the
- * map's (PlaceMapNode.tsx):
- *
- *     ```doodle height=400
- *     {"v":1,"id":"k2f9","paper":"#ffffff","style":{...},"strokes":[{"f":"#000000","s":"#000000","p":0,"d":[...]}]}
- *     ```
- *
- * The board is BOARD_WIDTH units wide and `height` units tall, whatever the
- * width of the screen; the block scales it to the column. A stroke's points
- * are whole board units, the first point as it is and every next one as the
- * step from the one before. A pen stroke (`p: 1`) adds its pressure, 0 to
- * 100, after each point. The text comes from any note, a shared or imported
- * one too, so the parse checks every field and drops what it cannot read; a
- * fence it cannot read at all stays a code block.
+ * A doodle block's text: a ```doodle height=400 fence of JSON (DoodleData) on a
+ * BOARD_WIDTH by `height` board; points are whole units, each after the first a
+ * step from the one before; a pen stroke (`p: 1`) adds pressure 0 to 100. Any
+ * note can hold it, so the parse checks every field; an unreadable fence stays code.
  */
 import { DEFAULT_STYLE, EASING_NAMES, RANGES, type DoodleStroke, type DoodleStyle } from './doodleStyle';
 
-import { BOARD_HEIGHT_DEFAULT } from './doodleFence';
 
 export { BOARD_HEIGHT_DEFAULT } from './doodleFence';
 /** The board's width in board units. */

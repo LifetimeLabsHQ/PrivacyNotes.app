@@ -16,7 +16,7 @@ import {
 import { findBookmarkDuplicates } from '../plugins/smartSuggest';
 
 /**
- * Shown after tapping "Open both" in Find duplicate notes and bookmarks (#1181):
+ * Shown after tapping "Open both" in Find duplicate notes and bookmarks:
  * gives a one-tap way back to the cached duplicates list, and automatically
  * reopens the list the instant either compared note is trashed or deleted.
  */

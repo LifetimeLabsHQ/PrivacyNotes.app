@@ -2,7 +2,6 @@
  * After an unlock removed a browser presence gate (its key sat next to the
  * phrase it wrapped, and a PIN or passcode wrap is the lock), a banner says
  * that fingerprint or face unlock is off, until it is dismissed.
- * Spec: docs/internal/plans/phrase-lock-hardening.md (section 2.2 B)
  */
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -29,14 +29,12 @@ fn main() {
         // plugins/apple-ml links Swift on macOS, and a plugin's build script
         // cannot add an rpath to the app: without it the app dies at launch
         // (`Library not loaded: @rpath/libswift_Concurrency.dylib`).
-        // Spec: docs/internal/specs/plugins-apple.md (section 3, item 1)
         println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
     }
 
     // Phone Health Sync (Android + iOS): enabled by default; set
     // PN_ENABLE_HEALTH_SYNC=0 (and --no-default-features on iOS) to build
     // without HealthKit / Health Connect.
-    // Spec: docs/internal/plans/health-sync.md (section 5.1)
     println!("cargo:rerun-if-env-changed=PN_ENABLE_HEALTH_SYNC");
     println!("cargo:rustc-check-cfg=cfg(health_sync_enabled)");
     let health_sync_enabled = std::env::var("PN_ENABLE_HEALTH_SYNC").as_deref() != Ok("0");
@@ -44,18 +42,11 @@ fn main() {
         println!("cargo:rustc-cfg=health_sync_enabled");
     }
 
-    // The iOS sign-in sheet completes on an https return address only when
-    // the app claims that host as an associated web-credentials domain. The
-    // deep-link plugin's build script writes the associated-domains array
-    // with `applinks:` for every app-link host in tauri.conf.json and knows
-    // no other service, and cargo re-runs each script on its own schedule, so
-    // the array is written here in full, from the same config, on every iOS
-    // build: a package's build script runs after every dependency's, and the
-    // Tauri CLI sets the two variables the helper reads only during `ios dev`
-    // and `ios build`, which is also when the plugin writes. The host is the
-    // one in OAUTH_APP_LINK_REDIRECT (packages/web/src/authStorage.ts), and
-    // tests/desktopCapabilities.test.ts holds the two together.
-    // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
+    // The iOS sign-in sheet returns on an https address only if the app claims
+    // that host as an associated web-credentials domain. The deep-link plugin
+    // writes only `applinks:` entries and this script runs after it, so the
+    // full array is written here on every iOS build. The host is
+    // OAUTH_APP_LINK_REDIRECT.
     if target_os == "ios" {
         let ios_health_feature = cfg!(feature = "health-sync");
         if health_sync_enabled != ios_health_feature {
@@ -69,17 +60,11 @@ fn main() {
         claim_associated_domains(health_sync_enabled);
     }
 
-    // The app's own commands get an access list like the plugin commands
-    // (beta issue 167). Without an app manifest Tauri asks the ACL only for
-    // plugin commands, so the Ninja and About windows could call every
-    // command in lib.rs. With it, each command needs an `allow-<command>`
-    // grant for the calling window: capabilities/app-commands.json gives the
-    // main window every one, ninja.json gives the Ninja box `ninja_dismiss`,
-    // and the About window gets none. One list for every target, the union of
-    // the two `generate_handler!` lists in lib.rs; a grant for a command a
-    // target does not register reaches nothing there.
-    // tests/desktopCapabilities.test.ts holds this list to lib.rs and every
-    // command the web code invokes to a grant for the window that runs it.
+    // The app's own commands get an access list like the plugin commands.
+    // Without an app manifest Tauri checks the ACL only for plugin commands, so
+    // the Ninja and About windows could call every command in lib.rs. Each
+    // command needs an `allow-<command>` grant for its window.
+    // A test holds this list to lib.rs and the grants.
     let attributes =
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
     if let Err(error) = tauri_build::try_build(attributes) {
@@ -171,6 +156,12 @@ const APP_COMMANDS: &[&str] = &[
     "fill_outbox_read",
     "fill_outbox_remove",
     "fill_open_os_settings",
+    "fill_cxp_status",
+    "fill_cxp_pending_import",
+    "fill_cxp_consume_import",
+    "fill_cxp_clear_pending",
+    "fill_cxp_export",
+    "fill_cxp_import",
     "health_sync_status",
     "health_sync_request_permissions",
     "health_sync_read_days",
@@ -212,13 +203,11 @@ fn claim_associated_domains(health_sync_enabled: bool) {
         println!("cargo:rerun-if-changed={project}/{app}_iOS/{app}_iOS.entitlements");
         println!("cargo:rerun-if-changed={project}/{app}_iOS/Info.plist");
     }
-    // Phone Autofill & Passkeys (iOS AutoFill Credential Provider): enabled by
-    // default; set `PN_ENABLE_PHONE_AUTOFILL=0` (and run
-    // `PN_ENABLE_PHONE_AUTOFILL=0 bash packages/desktop/scripts/apply-ios-appearance-icons.sh`)
-    // to strip the extension target and entitlements. Xcode strips custom env
-    // vars before running its `Build Rust Code` phase, so when unset we follow
-    // `privacynotes_AutoFill:` in `gen/apple/project.yml` and fail closed
-    // whenever an explicit env value disagrees with `project.yml`.
+    // Phone Autofill & Passkeys: enabled by default; `PN_ENABLE_PHONE_AUTOFILL=0`
+    // (after running apply-ios-appearance-icons.sh with it) strips the extension
+    // target and entitlements. Xcode strips custom env vars before its Rust
+    // phase, so when unset we follow `privacynotes_AutoFill:` in
+    // `gen/apple/project.yml` and fail closed when an explicit value disagrees.
     let project_yml_path = std::env::var("TAURI_IOS_PROJECT_PATH")
         .ok()
         .map(|p| format!("{p}/project.yml"));
@@ -273,7 +262,6 @@ fn claim_associated_domains(health_sync_enabled: bool) {
         // The share extension writes into this group's folder and the app
         // reads it (src/share_inbox.rs). Written here for the same reason as
         // the domains: xcodegen blanks the file.
-        // Spec: docs/internal/specs/share-into-app.md
         entitlements.insert(
             "com.apple.security.application-groups".into(),
             plist::Value::Array(vec![plist::Value::String("group.app.privacynotes".into())]),
@@ -282,7 +270,6 @@ fn claim_associated_domains(health_sync_enabled: bool) {
         // builds until Apple Developer Portal setup and launch (D12).
         // Keep the app's own default keychain group FIRST so biometric.rs items
         // remain in the default group.
-        // Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
         if phone_autofill_enabled {
             entitlements.insert(
                 "com.apple.developer.authentication-services.autofill-credential-provider".into(),
@@ -302,7 +289,6 @@ fn claim_associated_domains(health_sync_enabled: bool) {
         // Phone Health Sync (Apple Health / HealthKit) entitlement stays gated
         // off until App Store Connect HealthKit capability + App Privacy review
         // are configured (PN_ENABLE_HEALTH_SYNC=1 + --features health-sync).
-        // Spec: docs/internal/plans/health-sync.md (section 5.1)
         if health_sync_enabled {
             entitlements.insert(
                 "com.apple.developer.healthkit".into(),
@@ -320,8 +306,18 @@ fn claim_associated_domains(health_sync_enabled: bool) {
                 "PNKeychainFillGroup".into(),
                 plist::Value::String("$(AppIdentifierPrefix)app.privacynotes.fill".into()),
             );
+            // iOS 26 hands a Credential Exchange import to the app as a user
+            // activity; both spellings Apple has used are declared.
+            info.insert(
+                "NSUserActivityTypes".into(),
+                plist::Value::Array(vec![
+                    plist::Value::String("ASCredentialExchangeActivity".into()),
+                    plist::Value::String("ASCredentialExchangeActivityType".into()),
+                ]),
+            );
         } else {
             info.remove("PNKeychainFillGroup");
+            info.remove("NSUserActivityTypes");
         }
         if health_sync_enabled {
             info.insert(

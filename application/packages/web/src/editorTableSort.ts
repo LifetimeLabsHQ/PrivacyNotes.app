@@ -18,7 +18,6 @@ import { stripToPlainText } from './notesViewUtils';
  * nothing: a header row, at least two rows under it, no merged cells, and
  * no formula, because a formula points at cells by row and a sort would
  * move what it points at.
- * Spec: docs/internal/specs/table-cell-colors.md (section Sort)
  */
 
 type SortPluginState = { decorations: DecorationSet; ready: boolean; locale: string };

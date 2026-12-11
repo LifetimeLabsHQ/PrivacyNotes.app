@@ -1,6 +1,6 @@
 /**
  * The test round trip of the setting for a WebDAV folder
- * (docs/contrib/own-storage.md, PR 5; fig 5b of own-storage-screens.html):
+ * :
  * six steps, in this order, before the setting can save: the account's own
  * folder made (MKCOL: 201 made it, 405 it was there), upload, read it back,
  * the folder's listing (one PROPFIND, `Depth: 1`) holds the test file, the

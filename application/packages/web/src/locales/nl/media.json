@@ -26,6 +26,16 @@
     "captionClearAria": "Bijschrift wissen",
     "captionHint": "Enter om op te slaan · Esc om te annuleren"
   },
+  "cover": {
+    "use": "Als omslag gebruiken",
+    "first": "Eerste afbeelding gebruiken",
+    "plain": "Als gewone afbeelding tonen",
+    "change": "Omslag wijzigen",
+    "remove": "Omslag verwijderen",
+    "dragHint": "Sleep de afbeelding om haar te plaatsen",
+    "reposition": "Verplaatsen",
+    "savePosition": "Positie opslaan"
+  },
   "attachment": {
     "fallbackName": "Bijlage",
     "renamePlaceholder": "Bestandsnaam",

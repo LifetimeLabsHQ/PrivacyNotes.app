@@ -95,7 +95,7 @@
     "event": "Událost"
   },
   "vaultFilter": {
-    "label": "Filtrovat trezor podle typu",
+    "label": "Filtrovat Trezor podle typu",
     "all": "Vše",
     "logins": "Přihlašovací údaje",
     "passkeys": "Přístupové klíče",
@@ -103,7 +103,10 @@
     "personas": "Persony",
     "identities": "Identity",
     "keys": "Klíče",
-    "wifi": "Sítě Wi-Fi"
+    "wifi": "Sítě Wi-Fi",
+    "weak": "Slabá hesla",
+    "leaked": "Uniklá hesla",
+    "reused": "Opakovaná hesla"
   },
   "journal": {
     "newEntry": "Nový záznam v deníku"
@@ -127,7 +130,10 @@
     "placeholderVault": "Hledat v trezoru…",
     "placeholderNotes": "Hledat v poznámkách…",
     "placeholderEvents": "Hledat v událostech…",
-    "placeholderDrawings": "Hledat v plátnech…"
+    "placeholderDrawings": "Hledat v plátnech…",
+    "resultCount_other": "{{formatted}} výsledků",
+    "resultCount_one": "{{formatted}} výsledek",
+    "resultCount_few": "{{formatted}} výsledky"
   },
   "selection": {
     "countOf": "Vybráno {{selected}} z {{total}}",
@@ -591,6 +597,7 @@
     "statAvgSpeed": "Průměrná rychlost",
     "statMax": "Max. {{value}}",
     "statAscentDescent": "Stoupání / klesání",
+    "statHeartRate": "Srdeční tep",
     "statPower": "Výkon",
     "statPowerCadence": "Výkon · kadence",
     "statCadence": "Kadence",

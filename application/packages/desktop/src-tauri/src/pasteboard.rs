@@ -1,18 +1,8 @@
-//! The pictures of the web archive that Safari puts on the pasteboard.
-//!
-//! A copy of a page selection in Safari writes a web archive
-//! (`com.apple.webarchive`) that holds the bytes of every picture in it. The
-//! web view hands the page the pasted HTML with each picture as its `https:`
-//! address, and the page policy keeps the page off other hosts, so those
-//! bytes are reachable only from here. The command takes no argument: it
-//! answers from the pasteboard alone and fetches nothing, so a caller cannot
-//! point it anywhere.
-//!
-//! Bound with `msg_send!` rather than the `objc2-app-kit` / `objc2-ui-kit`
-//! bindings, so no new package enters Cargo.lock - the same trade
-//! `file_assoc.rs` and `biometric.rs` make.
-//!
-//! Spec: docs/internal/specs/paste-pictures.md (section 3.4)
+//! The pictures of the Safari web archive (`com.apple.webarchive`) on the
+//! pasteboard, reachable only from here because the page policy keeps the page
+//! off other hosts. The command takes no argument and fetches nothing, so a
+//! caller cannot point it anywhere. Bound with `msg_send!`, so no new package
+//! enters Cargo.lock.
 
 use std::sync::atomic::AtomicU64;
 use serde::Serialize;
@@ -118,13 +108,10 @@ const MAX_STRING_BYTES: usize = 16 * 1024;
 
 /// Write a vault secret to the OS clipboard with concealed/sensitive flags (on
 /// Linux the `x-kde-passwordManagerHint` target) so clipboard managers and OS
-/// clipboard history ignore it, and auto-clear after `clear_after_secs` seconds
-/// (if > 0) only if nothing else replaced it. On macOS and Windows a quit
-/// before that runs the same clear (`clear_pending_secret_at_quit`).
-///
-/// Android handles this directly through `MainActivity.ClipboardBridge` so it
-/// can attach `EXTRA_IS_SENSITIVE` and retry an overdue clear when the window
-/// regains focus, without extra JNI.
+/// history ignore it; auto-clear after `clear_after_secs` seconds (if > 0) only
+/// if nothing else replaced it. On macOS and Windows a quit before that runs the
+/// same clear (`clear_pending_secret_at_quit`). Android does this in
+/// `MainActivity.ClipboardBridge`, which also retries an overdue clear on focus.
 #[tauri::command]
 pub async fn pasteboard_copy_secret(
     #[allow(unused_variables)] app: tauri::AppHandle,
@@ -218,6 +205,7 @@ mod apple {
 
     fn one_item_array(item: &AnyObject) -> Option<Retained<AnyObject>> {
         let class = AnyClass::get(c"NSArray")?;
+        // SAFETY: NSArray is a valid Foundation class and arrayWithObject: takes a non-null AnyObject.
         unsafe { msg_send![class, arrayWithObject: item] }
     }
 
@@ -226,16 +214,19 @@ mod apple {
     #[cfg(target_os = "macos")]
     fn archive_data() -> Option<Retained<AnyObject>> {
         let class = AnyClass::get(c"NSPasteboard")?;
+        // SAFETY: NSPasteboard.generalPasteboard is a public AppKit class method returning a nullable pasteboard.
         let board: Option<Retained<AnyObject>> = unsafe { msg_send![class, generalPasteboard] };
         let board = board?;
         for name in TYPES {
             let ty = NSString::from_str(name);
             let list = one_item_array(&ty)?;
+            // SAFETY: board is a live NSPasteboard and list is a valid NSArray of NSString type identifiers.
             let found: Option<Retained<AnyObject>> =
                 unsafe { msg_send![&*board, availableTypeFromArray: &*list] };
             if found.is_none() {
                 continue;
             }
+            // SAFETY: board is a live NSPasteboard and ty is a valid NSString type identifier.
             let data: Option<Retained<AnyObject>> = unsafe { msg_send![&*board, dataForType: &*ty] };
             if data.is_some() {
                 return data;
@@ -247,15 +238,18 @@ mod apple {
     #[cfg(target_os = "ios")]
     fn archive_data() -> Option<Retained<AnyObject>> {
         let class = AnyClass::get(c"UIPasteboard")?;
+        // SAFETY: UIPasteboard.generalPasteboard is a public UIKit class method returning a nullable pasteboard.
         let board: Option<Retained<AnyObject>> = unsafe { msg_send![class, generalPasteboard] };
         let board = board?;
         for name in TYPES {
             let ty = NSString::from_str(name);
             let list = one_item_array(&ty)?;
+            // SAFETY: board is a live UIPasteboard and list is a valid NSArray of NSString type identifiers.
             let has: bool = unsafe { msg_send![&*board, containsPasteboardTypes: &*list] };
             if !has {
                 continue;
             }
+            // SAFETY: board is a live UIPasteboard and ty is a valid NSString type identifier.
             let data: Option<Retained<AnyObject>> =
                 unsafe { msg_send![&*board, dataForPasteboardType: &*ty] };
             if data.is_some() {
@@ -267,11 +261,13 @@ mod apple {
 
     fn is_kind(obj: &AnyObject, class_name: &CStr) -> bool {
         let Some(class) = AnyClass::get(class_name) else { return false };
+        // SAFETY: obj is a live Objective-C object and class is a valid AnyClass.
         unsafe { msg_send![obj, isKindOfClass: class] }
     }
 
     fn value(dict: &AnyObject, key: &str) -> Option<Retained<AnyObject>> {
         let key = NSString::from_str(key);
+        // SAFETY: dict was checked with isKindOfClass:NSDictionary and key is a live NSString.
         unsafe { msg_send![dict, objectForKey: &*key] }
     }
 
@@ -279,14 +275,17 @@ mod apple {
         if !is_kind(obj, c"NSString") {
             return None;
         }
+        // SAFETY: obj was checked with isKindOfClass:NSString; length returns UTF-16 code unit count.
         let len: usize = unsafe { msg_send![obj, length] };
         if len > MAX_STRING_BYTES {
             return None;
         }
+        // SAFETY: obj is an NSString inside an autoreleasepool; UTF8String returns a NUL-terminated pointer or null.
         let raw: *const c_char = unsafe { msg_send![obj, UTF8String] };
         if raw.is_null() {
             return None;
         }
+        // SAFETY: raw was checked non-null and points to a NUL-terminated UTF-8 string alive for this autoreleasepool.
         Some(unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned())
     }
 
@@ -294,14 +293,17 @@ mod apple {
         if !is_kind(obj, c"NSData") {
             return None;
         }
+        // SAFETY: obj was checked with isKindOfClass:NSData; length returns its byte count.
         let len: usize = unsafe { msg_send![obj, length] };
         if len == 0 || len > MAX_PICTURE_BYTES {
             return None;
         }
+        // SAFETY: obj is a live NSData; bytes returns a pointer to len bytes or null.
         let ptr: *const c_void = unsafe { msg_send![obj, bytes] };
         if ptr.is_null() {
             return None;
         }
+        // SAFETY: ptr is non-null and valid for len bytes owned by obj for the duration of to_vec().
         Some(unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), len) }.to_vec())
     }
 
@@ -310,11 +312,13 @@ mod apple {
         if !is_kind(data, c"NSData") {
             return out;
         }
+        // SAFETY: data was checked with isKindOfClass:NSData; length returns its byte count.
         let archive_len: usize = unsafe { msg_send![data, length] };
         if archive_len == 0 || archive_len > MAX_ARCHIVE_BYTES {
             return out;
         }
         let Some(class) = AnyClass::get(c"NSPropertyListSerialization") else { return out };
+        // SAFETY: data is a live NSData and null format/error out-pointers are documented by NSPropertyListSerialization.
         let plist: Option<Retained<AnyObject>> = unsafe {
             msg_send![
                 class,
@@ -332,12 +336,14 @@ mod apple {
         if !is_kind(&resources, c"NSArray") {
             return out;
         }
+        // SAFETY: resources was checked with isKindOfClass:NSArray; count returns its element count.
         let count: usize = unsafe { msg_send![&*resources, count] };
         let mut total = 0usize;
         for i in 0..count.min(MAX_ENTRIES) {
             if out.len() >= MAX_PICTURES {
                 break;
             }
+            // SAFETY: resources is an NSArray and i < count is strictly within bounds.
             let item: Option<Retained<AnyObject>> = unsafe { msg_send![&*resources, objectAtIndex: i] };
             let Some(item) = item else { continue };
             if !is_kind(&item, c"NSDictionary") {
@@ -382,26 +388,32 @@ mod apple {
     pub(super) fn write_macos_concealed(text: &str) -> Result<isize, String> {
         autoreleasepool(|_| {
             let pb_class = AnyClass::get(c"NSPasteboard").ok_or("NSPasteboard unavailable")?;
+            // SAFETY: NSPasteboard.generalPasteboard is a public AppKit class method.
             let board: Option<Retained<AnyObject>> = unsafe { msg_send![pb_class, generalPasteboard] };
             let board = board.ok_or("generalPasteboard unavailable")?;
+            // SAFETY: board is a live NSPasteboard and clearContents returns the new changeCount.
             let _: isize = unsafe { msg_send![&*board, clearContents] };
 
             let ns_text = NSString::from_str(text);
             let ty_text = NSString::from_str("public.utf8-plain-text");
+            // SAFETY: board is a live NSPasteboard and both ns_text and ty_text are live NSStrings.
             let ok: bool = unsafe { msg_send![&*board, setString: &*ns_text, forType: &*ty_text] };
             if !ok {
                 return Err("pasteboard write failed".into());
             }
 
             if let Some(data_class) = AnyClass::get(c"NSData") {
+                // SAFETY: NSData.data returns an empty autoreleased NSData inside this autoreleasepool.
                 let empty: Option<Retained<AnyObject>> = unsafe { msg_send![data_class, data] };
                 if let Some(empty) = empty {
                     for marker in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
                         let ty = NSString::from_str(marker);
+                        // SAFETY: board is a live NSPasteboard, empty is a live NSData, and ty is a live NSString.
                         let _: bool = unsafe { msg_send![&*board, setData: &*empty, forType: &*ty] };
                     }
                 }
             }
+            // SAFETY: board is a live NSPasteboard and changeCount returns an isize.
             let count: isize = unsafe { msg_send![&*board, changeCount] };
             Ok(count)
         })
@@ -411,10 +423,13 @@ mod apple {
     pub(super) fn clear_macos_if_unchanged(saved_count: isize) -> bool {
         autoreleasepool(|_| {
             let Some(pb_class) = AnyClass::get(c"NSPasteboard") else { return false };
+            // SAFETY: NSPasteboard.generalPasteboard is a public AppKit class method.
             let board: Option<Retained<AnyObject>> = unsafe { msg_send![pb_class, generalPasteboard] };
             let Some(board) = board else { return false };
+            // SAFETY: board is a live NSPasteboard and changeCount returns an isize.
             let current: isize = unsafe { msg_send![&*board, changeCount] };
             if current == saved_count {
+                // SAFETY: board is a live NSPasteboard and clearContents returns an isize.
                 let _: isize = unsafe { msg_send![&*board, clearContents] };
                 return true;
             }
@@ -435,12 +450,14 @@ mod apple {
         }
         autoreleasepool(|_| {
             let pb_class = AnyClass::get(c"UIPasteboard").ok_or("UIPasteboard unavailable")?;
+            // SAFETY: UIPasteboard.generalPasteboard is a public UIKit class method.
             let board: Option<Retained<AnyObject>> = unsafe { msg_send![pb_class, generalPasteboard] };
             let board = board.ok_or("generalPasteboard unavailable")?;
 
             let ns_text = NSString::from_str(text);
             let uti_text = NSString::from_str("public.utf8-plain-text");
             let dict_class = AnyClass::get(c"NSDictionary").ok_or("NSDictionary unavailable")?;
+            // SAFETY: NSDictionary is a valid class and ns_text/uti_text are live NSStrings.
             let item: Option<Retained<AnyObject>> = unsafe {
                 msg_send![dict_class, dictionaryWithObject: &*ns_text, forKey: &*uti_text]
             };
@@ -448,33 +465,41 @@ mod apple {
             let items = one_item_array(&item).ok_or("failed to build pasteboard items array")?;
 
             let mut_dict_class = AnyClass::get(c"NSMutableDictionary").ok_or("NSMutableDictionary unavailable")?;
+            // SAFETY: NSMutableDictionary.dictionary returns a new autoreleased mutable dictionary.
             let options: Option<Retained<AnyObject>> = unsafe { msg_send![mut_dict_class, dictionary] };
             let options = options.ok_or("failed to build pasteboard options")?;
 
+            // SAFETY: UIPasteboardOptionLocalOnly is an immutable UIKit framework constant pointer.
             let local_key = unsafe { UIPasteboardOptionLocalOnly };
             if !local_key.is_null() {
                 if let Some(num_class) = AnyClass::get(c"NSNumber") {
+                    // SAFETY: NSNumber.numberWithBool: takes a bool and returns a valid NSNumber.
                     let yes: Option<Retained<AnyObject>> = unsafe { msg_send![num_class, numberWithBool: true] };
                     if let Some(yes) = yes {
+                        // SAFETY: options is a live NSMutableDictionary, yes is a live NSNumber, and local_key was checked non-null.
                         let _: () = unsafe { msg_send![&*options, setObject: &*yes, forKey: local_key] };
                     }
                 }
             }
 
             if clear_after_secs > 0 {
+                // SAFETY: UIPasteboardOptionExpirationDate is an immutable UIKit framework constant pointer.
                 let exp_key = unsafe { UIPasteboardOptionExpirationDate };
                 if !exp_key.is_null() {
                     if let Some(date_class) = AnyClass::get(c"NSDate") {
+                        // SAFETY: NSDate.dateWithTimeIntervalSinceNow: takes an f64 and returns a valid NSDate.
                         let date: Option<Retained<AnyObject>> = unsafe {
                             msg_send![date_class, dateWithTimeIntervalSinceNow: clear_after_secs as f64]
                         };
                         if let Some(date) = date {
+                            // SAFETY: options is a live NSMutableDictionary, date is a live NSDate, and exp_key was checked non-null.
                             let _: () = unsafe { msg_send![&*options, setObject: &*date, forKey: exp_key] };
                         }
                     }
                 }
             }
 
+            // SAFETY: board is a live UIPasteboard, items is a valid NSArray of item dicts, and options is a valid NSDictionary.
             let _: () = unsafe { msg_send![&*board, setItems: &*items, options: &*options] };
             Ok(())
         })
@@ -516,9 +541,11 @@ mod win {
     pub fn copy_secret(text: &str, clear_after_secs: u64) -> Result<(), String> {
         let gen = super::COPY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         let utf16: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        // SAFETY: utf16 is a contiguous initialized Vec of u16, safely viewable as utf16.len() * 2 bytes.
         let utf16_bytes = unsafe {
             std::slice::from_raw_parts(utf16.as_ptr().cast::<u8>(), utf16.len() * 2)
         };
+        // SAFETY: OpenClipboard(None) opens the process clipboard and CloseClipboard always runs before returning.
         let saved_seq = unsafe {
             OpenClipboard(None).map_err(|e| format!("OpenClipboard failed: {e}"))?;
             let res = (|| -> Result<(), String> {
@@ -558,6 +585,7 @@ mod win {
     /// Empty the clipboard only if its sequence number is still the one the
     /// secret was written under. Returns whether it emptied it.
     pub(super) fn clear_if_unchanged(saved_seq: u32) -> bool {
+        // SAFETY: GetClipboardSequenceNumber is safe anytime; CloseClipboard runs whenever OpenClipboard succeeds.
         unsafe {
             if GetClipboardSequenceNumber() != saved_seq || OpenClipboard(None).is_err() {
                 return false;

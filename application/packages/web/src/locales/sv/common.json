@@ -165,7 +165,7 @@
   "quickSwitcher": {
     "label": "Ninja: hitta ett objekt eller en inställning, lägg till vad som helst, kör ett kommando",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja till din tjänst: en titel, + för att lägga till, > för kommandon",
+    "placeholder": "Fråga Ninja: sök, + lägg till, > kör",
     "placeholderCompact": "Sök, + lägg till, > kommandon",
     "recent": "Senaste",
     "empty": "Inget objekt eller ingen inställning med det namnet",
@@ -197,6 +197,7 @@
     "goToFolder": "Gå till en mapp",
     "searchHelp": "Sök i Hjälp",
     "searchHelpFor": "Sök i Hjälp: ”{{query}}”",
+    "searchWebFor": "Sök på webben: ”{{query}}”",
     "openHelpCenter": "Öppna hjälpcentret",
     "createTag": "Skapa taggen #{{name}}",
     "createFolder": "Skapa mappen ”{{name}}”",

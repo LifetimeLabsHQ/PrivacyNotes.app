@@ -1,18 +1,7 @@
 /**
- * Host detection for the marketing/app domain split.
- *
- * The app lives on use.privacynotes.app. The apex is the marketing
- * site, and it sends a signed-in visitor on to the app host, where they
- * sign in. One bundle, one deploy - behavior switches on the runtime
- * hostname, exactly like demo.ts does for try.privacynotes.app.
- *
- * This module intentionally imports NO app modules so early boot code
- * (main.tsx) can read it without dragging anything else in.
- *
- * worker.ts mirrors these hostnames by hand (separate bundle, cannot
- * import app code) - keep them in sync.
- *
- * Spec: docs/internal/domain-split.md (retirement phase, apex sunset model)
+ * Host detection for the marketing/app domain split, switched on the runtime
+ * hostname like demo.ts. Imports NO app modules, so early boot code can read it.
+ * worker.ts mirrors these hostnames by hand (separate bundle): keep them in sync.
  */
 
 /** The dedicated app host. */
@@ -27,12 +16,9 @@ export const APP_ORIGIN = 'https://use.privacynotes.app';
 export const APEX_ORIGIN = 'https://privacynotes.app';
 
 /**
- * The card checkout's own host: the /checkout page that loads Paddle's
- * script, and nothing else. No version of the app ever ran on it, so it
- * stores no phrase, unlike the apex, where the app ran until 2026-08-25
- * (beta #224). worker.ts keeps a copy (PAY_ORIGIN) for its 301s;
- * tests/payHost.test.ts holds the two equal.
- * Spec: docs/internal/billing-integration.md (checkout host)
+ * The card checkout's own host: only the /checkout page that loads Paddle's
+ * script. The app never ran on it, so it stores no phrase. worker.ts keeps a
+ * copy (PAY_ORIGIN); A test holds the two equal.
  */
 export const PAY_ORIGIN = 'https://pay.privacynotes.app';
 
@@ -40,18 +26,16 @@ export const PAY_ORIGIN = 'https://pay.privacynotes.app';
 export const RELEASES_ORIGIN = 'https://releases.privacynotes.app';
 
 /** The world map and the town lists for a note's place: the privacynotes-maps R2 bucket.
- *  Read only after that click. Spec: docs/internal/specs/note-location.md (section 5) */
+ *  Read only after that click. */
 export const MAP_ORIGIN = 'https://maps.privacynotes.app';
 
 /** The plugin files, such as the Smart connections model in `models/`: the
  *  privacynotes-plugins R2 bucket, with its own upload token, so a leaked map
- *  token cannot change them. Read only after a person turns a plugin on.
- *  Spec: docs/internal/specs/related-notes.md (section 4d) */
+ *  token cannot change them. Read only after a person turns a plugin on. */
 export const PLUGINS_ORIGIN = 'https://plugins.privacynotes.app';
 
 /** The files Worker: every encrypted picture and file of an official build
- *  goes through it (blobStore.ts, workerBackend), with the person's own token.
- *  Spec: docs/internal/plans/r2-migration-spec.md (section 6) */
+ *  goes through it (blobStore.ts, workerBackend), with the person's own token. */
 export const FILES_ORIGIN = 'https://files.privacynotes.app';
 
 /**
@@ -83,12 +67,9 @@ export function isOfficialSyncUrl(url: string | undefined): boolean {
 }
 
 /**
- * The App Store listing of the iPhone and iPad app, in the country-less form
- * Apple forwards to the reader's own storefront. The landing page's download
- * tile and the store build's update toast link it from here. worker.ts keeps
- * a copy for /dl/appstore, because this module reads `window` and the Worker
- * is type-checked without it; tests/appStoreId.test.ts holds the two equal.
- * Spec: docs/internal/mobile-release-status.md (app records)
+ * The App Store listing, country-less so Apple forwards to the reader's
+ * storefront. worker.ts keeps a copy for /dl/appstore (this module reads
+ * `window`); A test holds the two equal.
  */
 export const APP_STORE_ID = '6785958812';
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
@@ -96,7 +77,6 @@ export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 /**
  * The Google Play listing of the Android app. Same two readers as
  * APP_STORE_URL, and worker.ts keeps the same copy for /dl/play.
- * Spec: docs/internal/mobile-release-status.md (app records)
  */
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.privacynotes';
 
@@ -104,26 +84,20 @@ let cachedApp: boolean | null = null;
 let cachedApex: boolean | null = null;
 let cachedBeta: boolean | null = null;
 
-/** The contributor beta site, open to the public since 2026-11-16. Its own
- *  demo lives at `/demo` on the same origin (demo.ts; legacy `/?demo=1`
- *  redirects there), because try.privacynotes.app runs the regular app, not
- *  the beta (GitHub #848).
- *  Spec: docs/internal/repos-runbook.md (section 2) */
+/** The contributor beta site. Its demo lives at `/demo` on the same origin
+ *  (demo.ts; legacy `/?demo=1` redirects there): try.privacynotes.app runs the
+ *  regular app, not the beta. */
 export const BETA_ORIGIN = 'https://beta.privacynotes.app';
 export const BETA_DEMO_URL = `${BETA_ORIGIN}/demo`;
 
 /** The beta site's changelog page. The beta GitHub repository is private, so
- *  the BETA stamp and About link point here instead of GitHub commits (GitHub #890). */
+ *  the BETA stamp and About link point here instead of GitHub commits. */
 export const BETA_CHANGELOG_URL = `${BETA_ORIGIN}/changelog`;
 
 /**
- * True on the contributor beta site (beta.privacynotes.app, or its Pages
- * address privacynotes-beta.pages.dev and the per-deploy previews under it).
- * Swaps the header version stamp for the BETA stamp, so nobody mistakes the
- * beta site for the app; the stamp shows the version on hover and links
- * BETA_CHANGELOG_URL. `?betahost=1` forces it on localhost only, like
- * `?apphost=1` above.
- * Spec: docs/internal/repos-runbook.md (section 2)
+ * True on the contributor beta site (beta.privacynotes.app, its Pages address
+ * and the per-deploy previews under it). Swaps the header version stamp for
+ * the BETA stamp. `?betahost=1` forces it on localhost only, like `?apphost=1`.
  */
 export function isBetaHost(): boolean {
   if (cachedBeta !== null) return cachedBeta;
@@ -141,13 +115,9 @@ export function isBetaHost(): boolean {
 }
 
 /**
- * True when running on the dedicated app host (use.privacynotes.app).
- *
- * `?apphost=1` forces it on localhost only, mirroring demo.ts's `?demo=1`,
- * because the branches this gates (the auth card as the entry point, absolute
- * marketing links, the noindex meta) are otherwise unreachable in dev. The
- * localhost guard is the difference from demo: this flag decides where links
- * point, so it must not be flippable by a query string in production.
+ * True on the dedicated app host (use.privacynotes.app). `?apphost=1` forces
+ * it on localhost only: the branches it gates are unreachable in dev
+ * otherwise, and it decides where links point, so production must ignore it.
  */
 export function isAppHost(): boolean {
   if (cachedApp !== null) return cachedApp;
@@ -164,18 +134,10 @@ export function isAppHost(): boolean {
 }
 
 /**
- * True on the apex itself, the marketing host, which sends a signed-in
- * visitor to the app host rather than booting the notes app. Gates the
- * retirement routing in App.tsx (the MoveScreen), the landing CTA
- * redirect, the OAuth redirect pin and the phrase-fragment drop in
- * qrSignIn.ts.
- *
- * `?apexhost=1` forces it on localhost only, mirroring `?apphost=1`
- * above and for the same reason: those branches are otherwise
- * unreachable in dev. Same production guard - a query string must not
- * flip host identity outside localhost. Each of them sends the visitor
- * to the real APP_ORIGIN, so from dev they land on production
- * use.privacynotes.app.
+ * True on the apex, the marketing host. Gates the retirement routing in
+ * App.tsx (the MoveScreen), the landing CTA redirect, the OAuth redirect pin
+ * and the phrase-fragment drop in qrSignIn.ts. `?apexhost=1` forces it on
+ * localhost only, like `?apphost=1`.
  */
 export function isApexHost(): boolean {
   if (cachedApex !== null) return cachedApex;

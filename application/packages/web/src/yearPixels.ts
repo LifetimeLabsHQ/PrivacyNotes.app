@@ -2,10 +2,8 @@ import type { DaySeries, RangeBounds } from './wellnessTypes';
 
 /**
  * The year in pixels: twelve columns of thirty-one cells, one per calendar
- * day of one year, read from the mood series of that year. A cell past the
- * end of its month is null and stays blank; a day with no mood carries
- * `mood: undefined` and draws as an empty square.
- * Spec: docs/internal/specs/wellness-statistics.md (section 8)
+ * day, read from that year's mood series. A cell past the end of its month is
+ * null (blank); a day with no mood has `mood: undefined` (empty square).
  */
 
 export interface PixelDay {

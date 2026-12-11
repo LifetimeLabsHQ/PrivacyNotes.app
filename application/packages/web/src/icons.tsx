@@ -1,11 +1,8 @@
-// Central icon module - the ONLY file that imports @phosphor-icons/react.
-// Components import icons from here so the sitewide style stays in one place.
-// Style guide: docs/internal/design/ui-patterns.md (icon weights and sizes).
-//
-// - Default UI icons: ICON_WEIGHT (regular), configurable via Settings > Design
-//   (IconDefaults; docs/contrib/design/type-scale.md).
-// - Active/toggled states (starred, pinned, selected): weight "fill".
-// - Large decorative icons (empty states, heroes): weight "duotone".
+// Central icon module - the ONLY file that imports @phosphor-icons/react, so the
+// sitewide style stays in one place.
+// Default weight is ICON_WEIGHT (regular), set in Settings > Design
+// ; active states use "fill", large
+// decorative icons "duotone".
 
 import { forwardRef, useMemo, type ReactNode } from 'react';
 import type { Icon, IconProps, IconWeight } from '@phosphor-icons/react';
@@ -22,7 +19,6 @@ import {
   UserPlus,
   Bookmark as PhBookmark,
   Bookmarks as PhBookmarks,
-  BookmarkSimple,
   CheckFat,
   Kanban,
   FileMd,
@@ -44,7 +40,6 @@ import {
   Scribble,
   ScribbleLoop,
   Shapes,
-  ShieldPlus,
   Signpost,
   Browsers,
   Columns,
@@ -57,7 +52,6 @@ import {
   ArrowLeft as PhArrowLeft,
   ArrowRight as PhArrowRight,
   ArrowsOutSimple,
-  Book,
   CaretLeft as PhCaretLeft,
   CaretRight as PhCaretRight,
   CheckSquare,
@@ -74,7 +68,6 @@ import {
   Folder,
   Gear,
   Key,
-  Note,
   PencilSimpleSlash,
   PushPin,
   Shield,
@@ -86,12 +79,11 @@ import {
   Vault,
 } from '@phosphor-icons/react';
 
-// Spec: docs/internal/design/ui-patterns.md (sitewide icon style)
 const ICON_WEIGHT: IconWeight = 'regular';
 const ICON_WEIGHT_ACTIVE = 'fill' as const;
 /** No size: an icon without one draws no width attribute, so the svg rule in
  *  index.css sizes it from the type role around it (--icon-size). The data
- *  attribute is what that rule matches. Spec: docs/contrib/design/type-scale.md */
+ *  attribute is what that rule matches. */
 const ICON_DEFAULTS = { weight: ICON_WEIGHT, color: 'currentColor', 'data-pn-icon': '' } as IconProps;
 
 /** Wraps the app root; sets sitewide icon defaults for every Phosphor icon. */
@@ -112,18 +104,11 @@ export function IconDefaults({ weight = ICON_WEIGHT, children }: { weight?: Icon
 // the icons that are actually imported in the bundle.
 export * from '@phosphor-icons/react';
 
-// Spatial-navigation icons mirror under RTL: they point somewhere on screen,
-// so their meaning flips with reading direction. The named exports below
-// shadow the star re-export above (explicit named exports win over a star
-// export for the same name), so every existing call site gets the mirror
-// for free. ArrowUUpLeft/ArrowUUpRight (undo/redo) are deliberately NOT
-// wrapped here: undo/redo follow the time metaphor, not reading direction,
-// matching macOS and Windows Arabic conventions.
-// App-wide glyph swap (2026-08-22): every "add" affordance renders
-// PlusSquare - the bare Plus read too naked beside the boxed row icons.
-// The explicit re-export shadows the star re-export above, so every
-// `import { Plus } from './icons'` call site gets the boxed glyph for
-// free, the same mechanism the RTL mirrors below use.
+// Spatial-navigation icons mirror under RTL: their meaning flips with reading
+// direction. Named exports below shadow the star re-export above, so every call
+// site gets the mirror. ArrowUUpLeft/ArrowUUpRight (undo/redo) are NOT wrapped:
+// they follow the time metaphor. Every "add" affordance renders PlusSquare
+// through the same shadowing.
 export { PlusSquare as Plus } from '@phosphor-icons/react';
 
 function mirrorClassName(className?: string) {
@@ -144,21 +129,16 @@ export function CaretRight(props: IconProps) {
 export function ArrowElbowDownRight(props: IconProps) {
   return <PhArrowElbowDownRight {...props} className={mirrorClassName(props.className)} />;
 }
-// Phosphor's Paperclip `fill` weight wraps the clip in a heavy solid circle
-// badge instead of keeping the clip silhouette like every other active sidebar
-// and chip icon. Render `bold` whenever `fill` is requested so active Files
-// stays a bold accent paperclip.
+// Phosphor's Paperclip `fill` weight wraps the clip in a solid circle badge,
+// unlike other active icons. Render `bold` when `fill` is requested.
 export const Paperclip: Icon = forwardRef<SVGSVGElement, IconProps>(function Paperclip(props, ref) {
   return <PhPaperclip ref={ref} {...props} weight={props.weight === 'fill' ? 'bold' : props.weight} />;
 });
 
 
-// Legacy helpers kept so existing call sites don't change.
 /**
- * SINGLE SOURCE OF TRUTH for pillar identity glyphs. Every surface that
- * draws a pillar - the sidebar rails (TagsRail, CollapsedSidebar), the
- * view headers, the mobile pillar switcher (ListNav) - renders from THIS
- * map, so the three can never drift again (they did, 2026-08-22).
+ * SINGLE SOURCE OF TRUTH for pillar identity glyphs: the sidebar rails, the
+ * view headers and the mobile pillar switcher (ListNav) render from THIS map.
  * Row/type glyphs (RowIcon, CardGlyph) are deliberately separate.
  */
 export const PILLAR_GLYPHS = {
@@ -171,10 +151,9 @@ export const PILLAR_GLYPHS = {
   vault: Vault,
   // The paper clip: the same mark a file wears in a mixed list (section 78).
   files: Paperclip,
-  // A nib, not a notebook. Files and Journals both used a rounded rectangle
-  // with interior detail, so at rail size the two rows read as the same
-  // silhouette and the pair was reported as indistinguishable. A nib shares
-  // its outline with nothing else in the set.
+  // A nib, not a notebook: at rail size a rounded rectangle with interior
+  // detail is indistinguishable from the Files glyph. A nib shares its outline
+  // with nothing else in the set.
   journals: PenNib,
   markdown: FileMd,
   bookmarks: PhBookmarks,
@@ -219,11 +198,9 @@ export const NEW_GLYPHS = {
 } as const;
 
 /**
- * Glyphs for "get this note out of the app": the share menu and the note
- * context menu both list the same three destinations, and they drew different
- * pictures for them - the share menu named each format, the context menu used
- * one download arrow three times. One map, so a person learns each format once.
- * Sizes stay with the caller; the two menus draw at different scales.
+ * Glyphs for "get this note out of the app", shared by the share menu and the
+ * note context menu so a person learns each format once. Sizes stay with the
+ * caller; the two menus draw at different scales.
  */
 export const EXPORT_GLYPHS = {
   markdown: FileMd,
@@ -309,9 +286,6 @@ export function iconRestore() {
       <ArrowCounterClockwise size={14} />
     </span>
   );
-}
-export function iconFlame() {
-  return <Fire size={14} />;
 }
 export function iconZen() {
   return <ArrowsOutSimple size={14} />;

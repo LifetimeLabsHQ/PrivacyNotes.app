@@ -5,13 +5,9 @@ import { CompareTiles } from '../ui';
 import { usePhraseLengthTiles } from './phraseLengthTiles';
 
 /**
- * The length choice of a new account, in onboarding and the OAuth
- * self-custody sign-up: the same 12 and 24 word tiles as the Phrase tab
- * (`usePhraseLengthTiles`, one source for their words), without the "Your
- * phrase" row. A tile acts at once: nothing is saved yet, so the phrase on
- * screen is simply replaced by one of the picked length. Onboarding loads it
- * lazily, so it stays off the boot path.
- * Spec: docs/internal/plans/phrase-change.md (section 2.2)
+ * The length choice of a new account (onboarding, OAuth self-custody sign-up):
+ * the Phrase tab's tiles without the "Your phrase" row. A tile acts at once,
+ * since nothing is saved yet. Loaded lazily, so it stays off the boot path.
  */
 export function PhraseLengthChoice({ words, onChange }: { words: number; onChange: (words: 12 | 24) => void }) {
   const { t } = useTranslation('security');

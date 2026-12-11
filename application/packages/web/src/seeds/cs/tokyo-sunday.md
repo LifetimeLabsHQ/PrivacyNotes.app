@@ -3,7 +3,7 @@ id: 7f23
 title: "Neděle: bez plánu"
 ---
 
-![Křižovatka Šibuja v noci, pod obrazovkami.](/onboarding/shibuya.webp)
+![Křižovatka Šibuja v noci, pod obrazovkami.](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*Dneska nic v plánu. Nejlepší ze tří dnů.*</span>
 

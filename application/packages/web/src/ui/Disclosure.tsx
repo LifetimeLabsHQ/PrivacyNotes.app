@@ -13,6 +13,7 @@ export function Disclosure({
   open,
   defaultOpen = false,
   onOpenChange,
+  controlsId,
   className,
   panelClassName,
   children,
@@ -22,13 +23,16 @@ export function Disclosure({
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** External panel id when the expanded body renders full-width outside the trigger row. */
+  controlsId?: string;
   className?: string;
   panelClassName?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isOpen = open !== undefined ? open : uncontrolledOpen;
-  const panelId = useId();
+  const generatedId = useId();
+  const panelId = controlsId ?? generatedId;
 
   const toggle = () => {
     const next = !isOpen;
@@ -52,7 +56,7 @@ export function Disclosure({
         <span>{label}</span>
         {meta && <span className="text-small text-pn-muted">{meta}</span>}
       </button>
-      {isOpen && (
+      {isOpen && children !== undefined && (
         <div id={panelId} className={panelClassName ?? 'mt-2'}>
           {children}
         </div>

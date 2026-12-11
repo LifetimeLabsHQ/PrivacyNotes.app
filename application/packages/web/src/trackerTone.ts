@@ -1,11 +1,7 @@
 /**
- * The tone of one logged value against the person's own days: green when
- * better than usual, amber when a little worse, red when clearly worse,
- * neutral where the tracker has no direction. `dayTone` in
- * `stats/statsParts.tsx` decides the tone; this file only names the looks, so
- * the list row (on the boot path) and Statistics (loaded on demand) paint a
- * tone the same way.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22), docs/internal/specs/tracker-focus-771.md (D6)
+ * Tone of one logged value against the person's own days. `dayTone` in
+ * `stats/statsParts.tsx` decides; this file only names the looks, so the
+ * boot-path list row and the lazy Statistics paint a tone the same way.
  */
 export const PILL_TONE = {
   good: 'bg-success/10 text-success',

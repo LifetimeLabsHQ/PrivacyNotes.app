@@ -1,14 +1,7 @@
 /**
- * The divider between the Content list and the tags or folders in the
- * sidebar. Dragging it sets the height of the Content part; dragging it to
- * the bottom folds the tags or folders away, so only their switch stays, and
- * a click on either tab opens them again. A click on the divider folds or
- * opens them, like a click on a pane strip; a double-click puts the layout
- * back. Both values are this device's only, like the pane widths.
- *
- * During a drag the height is written to the element and React state commits
- * once, on release, the contract of `usePaneResize.ts`.
- * Spec: docs/internal/design/ui-patterns.md (sidebar split)
+ * The divider between the Content list and the tags or folders. Values are
+ * this device's only, like the pane widths. During a drag the height goes to
+ * the element and React state commits once, on release, as `usePaneResize.ts`.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 

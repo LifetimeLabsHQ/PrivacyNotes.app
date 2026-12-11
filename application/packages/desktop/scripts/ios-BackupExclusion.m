@@ -10,7 +10,6 @@
 // first opens, so on a first launch the folder appears after the first pass.
 // Neither folder is created here. The share extension creates ShareInbox
 // with complete data protection and marks it too (ios-share/ShareViewController.swift).
-// Spec: docs/internal/specs/share-into-app.md (section 3, Out of iPhone backups)
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 

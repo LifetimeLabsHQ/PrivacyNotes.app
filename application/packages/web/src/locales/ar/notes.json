@@ -104,7 +104,7 @@
     "event": "حدث"
   },
   "vaultFilter": {
-    "label": "تصفية الخزنة حسب النوع",
+    "label": "تصفية عناصر الخزنة حسب النوع",
     "all": "الكل",
     "logins": "بيانات تسجيل الدخول",
     "passkeys": "مفاتيح المرور",
@@ -112,7 +112,10 @@
     "personas": "الشخصيات المستعارة",
     "identities": "الهويات",
     "keys": "مفاتيح",
-    "wifi": "شبكات Wi-Fi"
+    "wifi": "شبكات Wi-Fi",
+    "weak": "كلمات المرور الضعيفة",
+    "leaked": "كلمات المرور المسرّبة",
+    "reused": "كلمات المرور المعاد استخدامها"
   },
   "journal": {
     "newEntry": "تدوينة يومية جديدة"
@@ -136,7 +139,13 @@
     "placeholderVault": "ابحث في الخزنة…",
     "placeholderNotes": "ابحث في الملاحظات…",
     "placeholderEvents": "ابحث في الأحداث…",
-    "placeholderDrawings": "ابحث في لوحات الرسم…"
+    "placeholderDrawings": "ابحث في لوحات الرسم…",
+    "resultCount_zero": "{{formatted}} نتائج",
+    "resultCount_one": "{{formatted}} نتيجة",
+    "resultCount_two": "{{formatted}} نتيجتان",
+    "resultCount_few": "{{formatted}} نتائج",
+    "resultCount_many": "{{formatted}} نتيجةً",
+    "resultCount_other": "{{formatted}} نتيجة"
   },
   "selection": {
     "countOf": "{{selected}} من {{total}} محددة",
@@ -672,6 +681,7 @@
     "statAvgSpeed": "متوسط السرعة",
     "statMax": "الأقصى {{value}}",
     "statAscentDescent": "الصعود / الهبوط",
+    "statHeartRate": "معدل ضربات القلب",
     "statPower": "القدرة",
     "statPowerCadence": "القدرة · الإيقاع",
     "statCadence": "الإيقاع",

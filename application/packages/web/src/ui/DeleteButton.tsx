@@ -7,7 +7,7 @@ import { IconButton } from './Button';
 
 /** How long an armed confirm waits for the second click: "Delete?" here,
  *  the bookmark row's pill and "Reset to defaults". Six seconds, because a
- *  person with a tremor or on a phone needs time to find it (GitHub #708). */
+ *  person with a tremor or on a phone needs time to find it. */
 export const ARMED_MS = 6000;
 
 /**

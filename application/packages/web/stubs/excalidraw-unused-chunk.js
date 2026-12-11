@@ -11,7 +11,6 @@
 // Excalidraw's own fallback. Swapped in by `pn-excalidraw-no-unused-chunks`
 // in vite.config.ts (build only).
 //
-// Spec: docs/internal/specs/drawing.md (section 7, Bundle)
 
 throw new Error(
   'This part of Excalidraw is stubbed out of this build (packages/web/stubs/excalidraw-unused-chunk.js). ' +

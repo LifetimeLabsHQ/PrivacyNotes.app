@@ -168,7 +168,7 @@
   "quickSwitcher": {
     "label": "Ninja: najdi položku nebo nastavení, přidej cokoli, spusť příkaz",
     "jumpTo": "Ninja",
-    "placeholder": "Ninja k službám: název, + pro přidání, > pro příkazy",
+    "placeholder": "Ninja k službám: hledej, + přidej, > spusť",
     "placeholderCompact": "Hledej, + přidej, > příkazy",
     "recent": "Nedávné",
     "empty": "Žádná položka ani nastavení s tímto názvem",
@@ -201,6 +201,7 @@
     "goToFolder": "Přejít do složky",
     "searchHelp": "Hledat v nápovědě",
     "searchHelpFor": "Hledat v nápovědě „{{query}}“",
+    "searchWebFor": "Hledat na webu „{{query}}“",
     "openHelpCenter": "Otevřít centrum nápovědy",
     "createTag": "Vytvořit značku #{{name}}",
     "createFolder": "Vytvořit složku „{{name}}“",

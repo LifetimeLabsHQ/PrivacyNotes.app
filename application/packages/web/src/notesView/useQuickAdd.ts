@@ -1,7 +1,7 @@
 import type { QuickAdd, QuickAddType } from '../quickAdd';
 import { toLocalIso, deriveDisplayTitle } from '../notesViewUtils';
 import { firstRootIn, type SpaceId } from '../spaces';
-import { newItemTags, newEventAlerts, newItemBody, newJournalTitle, makeNewItem } from '../newItem';
+import { newItemTags, newEventAlerts, newItemBody, newDateTitle, newJournalTitle, makeNewItem } from '../newItem';
 import { defaultEventTimes, withSchedule, type Alert } from '../schedule';
 import { dayAtNoon } from '../MonthGrid';
 import { withPriority } from '../taskPrioritySyntax';
@@ -56,12 +56,9 @@ export function useQuickAdd(args: {
   const { view, setDrawerOpen, flashToast } = shell;
   const { spaceOfFolder, spaceName } = spacesBag;
   /**
-   * Create what the quick add read: an event by default, or a note, a task
-   * list or a journal entry, with its schedule, tags, folder and space. It
-   * takes the open folder and tag where the words name none, and a new event
-   * takes the default alert of Settings › Date & Time › Calendar where alerts are open. It
-   * opens in place of the calendar there, and in its own pillar elsewhere.
-   * Spec: docs/internal/specs/calendar-pillar-spec.md (step 8, decision 7)
+   * Create what the quick add read (an event by default, or a note, task list or journal
+   * entry). It takes the open folder and tag where the words name none, and a new event the
+   * default alert where alerts are open. It opens in place of the calendar there, and in its own pillar elsewhere.
    */
   async function createFromQuickAdd(q: QuickAdd, type: QuickAddType, skipDefaultTemplate = false) {
     // An event and a journal entry live on a day; a note or a task list gets
@@ -83,7 +80,8 @@ export function useQuickAdd(args: {
       ? q.alerts
       : type === 'event' ? newEventAlerts(auth.isPro, getCalendarDefaults(), !!startTime) : [];
     const body = newItemBody(type, userSettings.editorMode);
-    const title = type === 'journal' && !q.title ? newJournalTitle(dayAtNoon(day), userSettings) : q.title;
+    const title = q.title
+      || (type === 'journal' ? newJournalTitle(dayAtNoon(day), userSettings) : newDateTitle(type, new Date(), userSettings));
     const scheduledTrackers = !dated ? undefined : withSchedule({ journalDate: day }, type, {
       ...(q.end ? { end: q.end } : {}),
       ...(startTime ? { time: startTime } : {}),
@@ -120,7 +118,7 @@ export function useQuickAdd(args: {
   }
 
   /** The quick add: the switcher with "+" typed, and a cell's day and time
-   *  for as long as the "+" stays. Spec: docs/internal/specs/quick-add-prefix.md */
+   *  for as long as the "+" stays. */
   function openQuickAdd(at: { defaultDay?: string; time?: string; timeEnd?: string } = {}) {
     setQuickAddAt(at);
     setQuickSwitcherQuery(CREATE_PREFIX);

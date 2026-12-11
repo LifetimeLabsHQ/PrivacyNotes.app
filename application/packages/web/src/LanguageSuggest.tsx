@@ -8,10 +8,9 @@ const DISMISS_KEY = 'privacynotes.langSuggestDismissed';
 
 /**
  * One-time dismissible banner offering the visitor's own browser language when
- * the page is showing a different one (e.g. landing on /es with an English
- * browser). Hidden once the page already matches their language, once they pick
- * a language explicitly, or once dismissed. The offer is labelled in the
- * suggested language and navigates to its marketing slug.
+ * the page shows a different one (e.g. /es with an English browser). Hidden once
+ * the page matches, once they pick a language, or once dismissed. The offer is
+ * labelled in the suggested language and navigates to its marketing slug.
  */
 export function LanguageSuggest({ className }: { className?: string }) {
   const { t } = useTranslation('settings');

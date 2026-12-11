@@ -1,9 +1,7 @@
 /**
  * The fill script's two doors. `probe` says what this frame could fill, with
  * no secret in the question or the answer. `fill` gets one login and writes
- * it. After a username-only fill it can wait in this page for the password
- * field of the same sign-in and write that once.
- * Spec: docs/internal/plans/click-to-fill.md (sections 3.2, 3.6 and 3.7)
+ * it, and after a username-only fill can wait for the password field.
  */
 import { activeElement, readIdentityControls, readPage, type FormControl } from './read';
 import { analyzeIdentity, resolveIdentityValue, type IdentitySlot } from './identityRules';
@@ -21,15 +19,12 @@ import type {
 } from './types';
 import { focusField, writeBoxes, writeDate, writeField, writeSelect, writeTextarea, type WriteResult } from './write';
 
-// Spec: docs/internal/plans/click-to-fill.md (section 3.7)
 const FILL_WAIT_MS = 120_000;
 const WATCH_EVERY_MS = 150;
 const WATCH_POLL_MS = 1000;
-// Spec: docs/internal/plans/click-to-fill.md (section 3.6)
 const MIN_FRAME_WIDTH = 40;
 const MIN_FRAME_HEIGHT = 15;
 
-// Spec: docs/internal/plans/click-to-fill.md (section 4.6)
 const FIELD_GAP_MS = 20;
 
 const WATCHED = ['type', 'class', 'style', 'hidden', 'disabled', 'readonly', 'aria-hidden', 'aria-disabled', 'aria-readonly', 'inert'];
@@ -46,7 +41,7 @@ function refusedFrame(view: Window): boolean {
   } catch {
     // A frame of another origin cannot see its own frame element (it reads
     // null there): the background drops a sub-frame whose own scripts do not
-    // run (`scriptedFrames` in fillRun.ts, beta #217).
+    // run (`scriptedFrames` in fillRun.ts).
   }
   return view !== view.top && (view.innerWidth < MIN_FRAME_WIDTH || view.innerHeight < MIN_FRAME_HEIGHT);
 }

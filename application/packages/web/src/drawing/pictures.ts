@@ -1,16 +1,7 @@
 /**
- * A drawing's pictures, between the encrypted image store and the canvas.
- *
- * Excalidraw draws a picture from a data URL it holds in memory. The body
- * never holds one (`scene.ts`), so a picture is decrypted when its drawing
- * opens and handed to the canvas, and a new one goes through the pipeline
- * every note picture takes (`storePicture`: the switches, the quota gates,
- * the per-file cap, the storage upsell) before the canvas sees it.
- *
- * These live outside `DrawingCanvas.tsx` on purpose: that chunk is lazy and
- * must not import a module of the NotesView chunk (docs/contrib/bundle-size.md
- * section 8), so `DrawingItem` hands these down.
- * Spec: docs/internal/specs/drawing.md (section 7, Pictures)
+ * Pictures between the encrypted image store and the canvas: decrypted on open,
+ * new ones stored via `storePicture`. Kept out of the lazy `DrawingCanvas.tsx`,
+ * which must not import NotesView modules.
  */
 
 import { currentImageOptions } from '../imageProcessing';

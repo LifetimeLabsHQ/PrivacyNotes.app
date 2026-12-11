@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Eine Bifana ist ein portugiesisches Schweinefleisch-Sandwich. Dünnes Schweinefleisch, in Knoblauch, Wein und Bier geschmort, dann in Brot gepackt, das die Soße aufsaugt. Das ist das eigene Rezept des PrivacyNotes-Gründers und sein Lieblingsessen, endlich aufgeschrieben, damit es nicht verloren geht.
+![Eine Bifana in einem knusprigen Brötchen, die Soße läuft auf den Teller.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Eine Bifana in einem knusprigen Brötchen, die Soße läuft auf den Teller.](/onboarding/bifana.webp)
+Eine Bifana ist ein portugiesisches Schweinefleisch-Sandwich. Dünnes Schweinefleisch, in Knoblauch, Wein und Bier geschmort, dann in Brot gepackt, das die Soße aufsaugt. Das ist das eigene Rezept des PrivacyNotes-Gründers und sein Lieblingsessen, endlich aufgeschrieben, damit es nicht verloren geht.
 
 <p style="text-align: center"><strong>Ein Topf. Etwa eine halbe Stunde. Reicht für vier hungrige Leute.</strong></p>
 

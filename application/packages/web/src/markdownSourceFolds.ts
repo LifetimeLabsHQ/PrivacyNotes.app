@@ -1,14 +1,7 @@
 /**
- * Collapse all and Expand all in the Markdown view (GitHub #779 there): the
- * same change the formatted view saves, written into the text. A callout's
- * fold is the marker after its type (`> [!note]-` folded, `+` open) and a
- * code block's is the word `fold` in its fence line, so the toolbar button
- * sets every marker one way in one typed change. A Kanban board and its
- * columns never fold, and neither do a copy box, a map or a doodle fence,
- * as in foldAll.ts. Heading and list folds are the formatted view's own
- * state on this device (editorFolds.ts) and are not in the text, so this
- * view leaves them as they are.
- * Spec: docs/contrib/callouts.md (Fold control)
+ * Collapse all and Expand all in the Markdown view: sets every fold marker one
+ * way in one typed change: a callout's `-`/`+` after its type, a code block's
+ * `fold` in its fence line. Heading and list folds are device state, not text.
  */
 import { nextFence, type Fence } from './markdownFence';
 import { formatFenceInfo, parseFenceInfo } from './codeFenceInfo';

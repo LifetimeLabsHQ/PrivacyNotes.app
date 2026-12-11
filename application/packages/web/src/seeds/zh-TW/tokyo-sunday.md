@@ -3,7 +3,7 @@ id: 7f23
 title: 星期日：沒有安排
 ---
 
-![夜裡的澀谷十字路口，就在那些螢幕底下。](/onboarding/shibuya.webp)
+![夜裡的澀谷十字路口，就在那些螢幕底下。](/onboarding/shibuya.webp){width=100 cover=50}
 
 > # <span style="font-family: ui-serif, Georgia, Cambria, serif">*今天沒有安排。三天裡最好的一天。*</span>
 

@@ -1,11 +1,7 @@
 /**
  * WebAuthn helpers shared by biometric unlock (biometric.ts) and passkey
- * sign-in (passkeySignIn.ts): the bytes of a buffer from any realm, the PRF
- * extension's results, a PRF output checked to be 32 bytes, the AES-GCM key
- * HKDF gives over that output, and the provider hint that a credential is
- * gone. Unpadded base64url is `bytesToBase64url` / `base64urlToBytes` in
- * `@notes/shared`.
- * Spec: docs/contrib/passkeys.md (4.3)
+ * sign-in (passkeySignIn.ts). Unpadded base64url lives in `@notes/shared`
+ * (`bytesToBase64url` / `base64urlToBytes`).
  */
 
 /** Cast Uint8Array to ArrayBuffer for Web Crypto strict typing. */
@@ -14,6 +10,10 @@ export function buf(u: Uint8Array): ArrayBuffer {
     ? u.buffer
     : u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
 }
+
+type WebAuthnHint = 'security-key' | 'client-device' | 'hybrid';
+export type PublicKeyCredentialRequestOptionsWithHints = PublicKeyCredentialRequestOptions & { hints?: WebAuthnHint[] };
+export type PublicKeyCredentialCreationOptionsWithHints = PublicKeyCredentialCreationOptions & { hints?: WebAuthnHint[] };
 
 type PrfExtensionResults = {
   prf?: { enabled?: boolean; results?: { first?: BufferSource } };

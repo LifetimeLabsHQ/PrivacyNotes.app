@@ -4,21 +4,9 @@ import { isImeComposing } from './imeComposing';
 const plain = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !isImeComposing(e);
 
 /**
- * The keyboard way from the list search into the list and back (GitHub #395
- * thread). Down in the search field moves the focus to the first row and
- * opens it. On a row, Up and Down open the row above or below, Enter moves
- * into the open item, and Escape goes back to the search field with the
- * query kept.
- *
- * A row is any direct child of the list with `data-item-id`. A row takes
- * the focus only while it is the keyboard's place, so a click never leaves
- * a focus ring behind. `canOpen` is false in multi-select, where a click on
- * a row picks it instead of opening it.
- *
- * A row that has the keyboard and then leaves the list (moved to the trash)
- * hands the focus to the row now in its place, so the arrows keep working.
- *
- * Spec: docs/internal/specs/keyboard-shortcuts.md (section 6)
+ * The keyboard way between the list search and the list. A row takes focus
+ * only while it is the keyboard's place, so a click leaves no ring; a row that
+ * leaves the list hands focus to the row in its place.
  */
 export function useListKeys(
   inputRef: RefObject<HTMLInputElement | null>,

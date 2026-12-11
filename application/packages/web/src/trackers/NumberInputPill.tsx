@@ -3,13 +3,10 @@ import { TRACKER_ICONS } from './icons';
 import { NumberStepper, PanelQuestion, Segmented } from './panelUI';
 
 /**
- * Generic number pill: a stepper with quick picks and a unit. Used for
- * Weight, Steps, Screen Time.
- *
- * Pass `unitOptions` to turn the static unit into a segmented picker. The
- * pill does no converting of its own: it hands the new unit to the caller
- * and shows the `value` that comes back, so there is one owner for the
- * conversion, the caller that knows what the number means.
+ * Generic number pill: a stepper with quick picks and a unit. With
+ * `unitOptions` the unit becomes a segmented picker. The pill does no
+ * converting: it hands the new unit to the caller and shows the `value`
+ * that comes back, so the caller that knows the number owns the conversion.
  */
 export function NumberInputPill({
   id,

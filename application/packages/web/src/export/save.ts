@@ -9,7 +9,7 @@ import type { MissingBlob } from './blobs';
 /** Cross-platform save: web anchor-download trick, native Save As dialog.
  *  Throws when the save failed, which saveBlob reports rather than throws:
  *  every export caller shows a thrown error, and a failed save that resolved
- *  would read as a finished export (issue #193). A dismissed dialog is the
+ *  would read as a finished export. A dismissed dialog is the
  *  reader's choice, not a failure. Resolves to the path a native save wrote,
  *  which the export window offers to show in the file manager. */
 export async function downloadBlob(blob: Blob, filename: string): Promise<string | undefined> {

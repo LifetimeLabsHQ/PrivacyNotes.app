@@ -531,7 +531,7 @@
     "usKicker": "Alles in één app, versleuteld op je apparaat.",
     "usFreeBig": "voor altijd gratis",
     "usProOnce": "eenmalig, voor altijd van jou",
-    "usProLine": "Elk apparaat, tot 6 aanpasbare ruimtes, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten en 1 GB opslag (20x gratis). Meer opslag vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
+    "usProLine": "Elk apparaat, tot 6 aanpasbare ruimtes, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten, 1 GB opslag (20x gratis) en bestanden tot 5 GB in de apps (2 GB op het web). Meer opslag vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
   },
   "extras": {
     "kicker": "En verder",
@@ -619,7 +619,7 @@
     "tabs": {
       "about": "Over",
       "hotkeys": "Sneltoetsen",
-      "rating": "Beoordeling"
+      "rating": "Beoordelen of delen"
     },
     "intro": "<brand/> bewaart je notities, taken, wachtwoorden, dagboek, bestanden, agenda, contacten en bladwijzers op één plek, en houdt ook je stemming en medicatie bij. Alles wordt op je apparaat versleuteld met een sleutel uit je herstelzin, en blijft versleuteld op onze servers in <nowrap>Zwitserland</nowrap> en de EU. Het werkt offline, en de app is open source.",
     "versionHeading": "Versie",
@@ -668,8 +668,11 @@
   },
   "rate": {
     "title": "Iets teruggeven",
-    "intro": "De meeste mensen betalen ons nooit iets, en dat is met opzet. Een beoordeling is een mooie manier om bedankt te zeggen.",
+    "intro": "De meeste mensen betalen ons nooit iets, en dat is met opzet. Een beoordeling of een goed woordje bij een vriend is een mooie manier om bedankt te zeggen.",
     "outro": "We lezen elke beoordeling, en een paar woorden van iemand die de app dagelijks gebruikt houden ons op de been.",
+    "shareHeading": "Vertel het een vriend",
+    "copyMessage": "Bericht kopiëren",
+    "ratingsHeading": "Of geef een beoordeling",
     "descGithub": "Geef ons een ster op GitHub",
     "descAppStore": "Beoordeel PrivacyNotes in de App Store",
     "descPlay": "Beoordeel PrivacyNotes op Google Play",

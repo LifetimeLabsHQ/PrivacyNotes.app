@@ -1,10 +1,8 @@
 /**
- * The checks of the own storage setting's connect step, the devices its first
- * step names, and the plain line for each answer of the native prompt
- * (docs/contrib/own-storage.md, O4, O9, and rule 3 of PR 4). Pure, so the tab
- * (OwnStorageTab.tsx) and its tests share them. The field checks follow the
- * command's own (src-tauri/src/own_storage/pin.rs), so a field the command
- * would refuse is named at the field before its window opens.
+ * Connect-step checks of the own storage setting, the devices its first step names, and
+ * the plain line for each answer of the native prompt.
+ * Pure, shared by the tab and its tests. Field checks follow the command's
+ * (src-tauri/src/own_storage/pin.rs), so a field it would refuse is named before its window opens.
  */
 import type { DeviceRow } from './devices';
 import type { StorageView } from './ownStorageNative';
@@ -67,9 +65,7 @@ const isOtherPartition = (region: string): boolean => region.startsWith('cn-') |
  * The endpoint once the Region field changed: an AWS regional endpoint
  * (`https://s3.<region>.amazonaws.com`, or its dualstack twin) follows a whole
  * Region, so "Your bucket is in <region>. Set that region" is all a person has
- * to act on. AWS answers a bucket of another Region at a regional endpoint
- * with a bare 301, and the Amazon S3 button fills Frankfurt. Any other
- * endpoint, and a Region still being typed, leave it as it is.
+ * to act on. Any other endpoint, and a Region still being typed, stay as they are.
  */
 export function endpointForRegion(endpoint: string, region: string): string {
   const m = AWS_ENDPOINT_RE.exec(endpoint.trim());
@@ -84,10 +80,8 @@ const AWS_S3_HOST = /^https:\/\/s3(?:\.dualstack\.|[.-])[a-z]{2}(?:-[a-z]+)+-\d+
 /**
  * The regional endpoint that serves a bucket of `region`, for a regional AWS
  * endpoint that is not it: AWS answers a bucket of another Region there with a
- * bare 301 that names the bucket's Region. Null for any other endpoint (the
- * global host, whose host-name style reaches every Region, FIPS and Transfer
- * Acceleration among them), for one already right, and for the partitions
- * whose hosts are not amazonaws.com.
+ * bare 301. Null for any other endpoint (the global host reaches every Region),
+ * for one already right, and for partitions whose hosts are not amazonaws.com.
  */
 export function awsEndpointFor(endpoint: string, region: string): string | null {
   const e = endpoint.trim().replace(/\/$/, '');

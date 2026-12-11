@@ -654,6 +654,8 @@
     "appLockOff": "Uygulamayı kilitle kapalı - açılışta kilit ekranının görünmesi için <tab>Kilit sekmesinde</tab> açın.",
     "biometricWarningTitle": "Gerçek acil durum koruması için biyometrik kilit açmayı devre dışı bırakın",
     "biometricWarningTitlePasscode": "Gerçek acil durum geçiş kodu koruması için biyometrik kilit açmayı devre dışı bırakın",
+    "biometricEnableTitle": "Biyometrik kilit açma, acil durum PIN'inizi atlar",
+    "biometricEnableTitlePasscode": "Biyometrik kilit açma, acil durum geçiş kodunuzu atlar",
     "biometricWarning": "Biyometrik kilit açma açıkken biri cihazınızı yüzünüze tutabilir veya parmağınızı bastırarak acil durum PIN'inize hiç ulaşmadan PrivacyNotes kilidini açabilir.",
     "biometricWarningPasscode": "Biyometrik kilit açma açıkken biri cihazınızı yüzünüze tutabilir veya parmağınızı bastırarak acil durum geçiş kodunuza hiç ulaşmadan PrivacyNotes kilidini açabilir.",
     "disableBiometrics": "Biyometrik kilidi devre dışı bırak",

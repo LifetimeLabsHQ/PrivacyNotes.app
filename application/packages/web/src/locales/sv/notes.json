@@ -92,7 +92,7 @@
     "event": "Händelse"
   },
   "vaultFilter": {
-    "label": "Filtrera valvet efter typ",
+    "label": "Filtrera Valv efter typ",
     "all": "Alla",
     "logins": "Inloggningar",
     "passkeys": "Passkeys",
@@ -100,7 +100,10 @@
     "personas": "Personor",
     "identities": "Identiteter",
     "keys": "Nycklar",
-    "wifi": "Wi-Fi-nätverk"
+    "wifi": "Wi-Fi-nätverk",
+    "weak": "Svaga lösenord",
+    "leaked": "Läckta lösenord",
+    "reused": "Återanvända lösenord"
   },
   "journal": {
     "newEntry": "Nytt dagboksinlägg"
@@ -124,7 +127,9 @@
     "placeholderVault": "Sök i valvet…",
     "placeholderNotes": "Sök bland anteckningar…",
     "placeholderEvents": "Sök bland händelser…",
-    "placeholderDrawings": "Sök bland ritytor…"
+    "placeholderDrawings": "Sök bland ritytor…",
+    "resultCount_other": "{{formatted}} resultat",
+    "resultCount_one": "{{formatted}} resultat"
   },
   "selection": {
     "countOf": "{{selected}} av {{total}} markerade",
@@ -552,6 +557,7 @@
     "statAvgSpeed": "Snitthastighet",
     "statMax": "Max {{value}}",
     "statAscentDescent": "Stigning / Fall",
+    "statHeartRate": "Puls",
     "statPower": "Effekt",
     "statPowerCadence": "Effekt · Kadens",
     "statCadence": "Kadens",

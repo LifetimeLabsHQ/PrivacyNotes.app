@@ -29,7 +29,7 @@ const TILE_TONE: Record<Tone, string> = {
  * .deb): the caller passes it when the running build is below the release
  * floor, which swaps the title and tints the toast warning. It only changes
  * how the toast LOOKS - whether a dismiss button exists is decided by the
- * caller passing onDismiss or not. Spec: docs/internal/android-update-check.md (a missing or unreachable policy must fail open to optional).
+ * caller passing onDismiss or not. A missing or unreachable policy must fail open to optional.
  */
 export function UpdateToast({
   version,
@@ -61,7 +61,7 @@ export function UpdateToast({
   progress?: number | null;
   sizeBytes?: number;
   /** The calendar reminder / upload variant: its own title, glyph and meta line,
-   *  and an optional secondary action beside the primary button. Spec: docs/internal/specs/calendar-pillar-spec.md (step 7) */
+   *  and an optional secondary action beside the primary button. */
   title?: string;
   icon?: ReactNode;
   meta?: string;

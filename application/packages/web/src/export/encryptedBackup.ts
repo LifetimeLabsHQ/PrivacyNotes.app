@@ -23,11 +23,10 @@ import { buildFullBackupZip } from './backupZip';
  */
 
 /**
- * The full backup, sealed: the exact zip exportAllMarkdownZip writes,
- * encrypted as one blob under the sync encryption key (.pnbackupz,
- * format in packages/shared/src/backup.ts). It opens with the phrase on
- * any device, like the .pnbackup - and unlike it, carries the blobs.
- * Returns what the zip could not include, like exportAllMarkdownZip.
+ * The full backup, sealed: the zip exportAllMarkdownZip writes, encrypted as
+ * one blob under the sync key (.pnbackupz). It opens with the phrase on any
+ * device and, unlike the .pnbackup, carries the blobs. Returns what the zip
+ * could not include.
  */
 export async function exportEncryptedFullBackup(
   notes: LocalNote[],
@@ -71,8 +70,7 @@ export async function buildEncryptedFullBackup(
   signal?: AbortSignal,
 ): Promise<{ sealed: Uint8Array; zip: Uint8Array; missing: MissingBlob[] }> {
   // The key the app hands out is the account's live array, which a sign-out
-  // clears in place while this awaits the zip. Seal with a copy taken now
-  // (beta #195).
+  // clears in place while this awaits the zip. Seal with a copy taken now.
   const key = sealingKeyCopy(encryptionKey);
   try {
     const { blob, missing } = await buildFullBackupZip(notes, imageStore, attachmentStore, onProgress, folders, settings, signal);
@@ -88,21 +86,17 @@ export async function buildEncryptedFullBackup(
  * all zero: a file sealed with a cleared key opens for anyone.
  */
 function sealingKeyCopy(encryptionKey: Uint8Array): Uint8Array {
-  if (encryptionKey.length === 0 || encryptionKey.every((byte) => byte === 0)) throw new Error('backup key unavailable');
+  // Empty keys are vacuously all-zero under .every().
+  if (encryptionKey.every((byte) => byte === 0)) throw new Error('backup key unavailable');
   return Uint8Array.from(encryptionKey);
 }
 
 // ─── Encrypted backup export/import ───────────────────────────────────
-//
-// Binary format: [24-byte nonce][xchacha20poly1305 ciphertext]
-// The plaintext is the same JSON structure as exportAllJson.
-// Extension: .pnbackup (PrivacyNotes backup - distinct from .json
-// so users don't confuse encrypted and plaintext exports).
-//
-// The format itself (payload assembly, encode, decode) lives in
-// packages/shared/src/backup.ts so tools/backup-kat.mjs can test the real
-// code headlessly; this file only adds the browser glue: file download and
-// translated error messages.
+// Format: [24-byte nonce][xchacha20poly1305 ciphertext] of the exportAllJson
+// structure. The .pnbackup extension keeps it apart from plaintext .json.
+// The format lives in packages/shared/src/backup.ts so tools/backup-kat.mjs
+// can test the real code headlessly; this file is the browser glue: file
+// download and translated error messages.
 
 /**
  * Encrypted text backup. All note metadata, no image/attachment blobs.
@@ -159,24 +153,15 @@ export function buildEncryptedTextBackup(
   }
 }
 
-/** Decoded .pnbackup contents. Alias of the shared format type; kept under
- *  the old name for existing importers. */
+/** Decoded .pnbackup contents. Alias of the shared format type. */
 export type DecryptedBackup = BackupPayload;
 
-/**
- * Decrypt a .pnbackup file with the user's encryption key.
- *
- * Every failure here is translated before it leaves. The raw ones are library
- * strings written for cryptographers - noble-ciphers says "invalid tag" for
- * both a wrong key and a damaged file - and that text was reaching users
- * verbatim in the import dialog (issue #193). Which of the two happened is not
- * knowable from the failure itself, by design: an authentication tag that does
- * not verify tells you nothing about why. So the message names both causes and
- * leads with the one that is far more common, restoring into the wrong account.
- */
+/** Decrypt errors are translated: a tag that does not verify cannot say wrong
+ *  key or damaged file, so the message names both and leads with the likelier
+ *  one, restoring into the wrong account. */
 /** Typed decryption error for encrypted backups whose authentication tag did
  *  not verify under the active vault key (most commonly a backup exported
- *  from another account or local-only device). Spec: docs/internal/specs/local-only-862.md (D1) */
+ *  from another account or local-only device). */
 export class BackupWrongKeyError extends Error {
   constructor(message: string) {
     super(message);

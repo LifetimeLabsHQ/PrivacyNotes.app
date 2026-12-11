@@ -245,6 +245,7 @@ export function IdentityForm({
           <PasswordGeneratorModal
             isPro={isPro}
             initialMode={generatorTarget.kind === 'username' ? 'username' : 'password'}
+            tabs={generatorTarget.kind === 'username' ? 'name' : 'all'}
             onOpenUpgrade={() => onOpenUpgrade?.('passphrase')}
             onGenerate={(value) => {
               if (generatorTarget.kind === 'username') {
@@ -349,7 +350,7 @@ export function IdentityViewBody({
     <div className={`flex-1 overflow-y-auto p-6 ${DETAIL_COLUMN}`}>
       <DetailHero
         tile={<DetailTile><IdentificationCard size={24} /></DetailTile>}
-        title={note.title || fullName || t('vaultItem.untitledIdentity')}
+        title={fullName || note.title || t('vaultItem.untitledIdentity')}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {badge}

@@ -1,16 +1,8 @@
 /**
- * Native soft-keyboard trigger for the mobile app lock screen (#1103).
- *
- * Mobile webviews ignore programmatic `.focus()` on launch without a tap:
- * - Android (`MainActivity.kt` `KeyboardBridge`, `window.__pnKeyboard`): asks
- *   `InputMethodManager` / `WindowInsetsControllerCompat` to show the IME for
- *   the focused `<input>` inside the WebView.
- * - iOS (`src-tauri/src/lock_keyboard.rs`, `lock_keyboard_show`/`_hide`):
- *   makes an invisible public-API `UITextField` first responder so the numpad
- *   or keyboard opens immediately on launch, forwarding keystrokes through
- *   `pn-lock-key` events without storing the secret in UIKit.
- *
- * No-ops on desktop and web browsers.
+ * Native soft keyboard for the mobile lock screen: webviews ignore `.focus()`
+ * on launch without a tap. Android: `window.__pnKeyboard`. iOS: a hidden
+ * `UITextField` (lock_keyboard.rs) forwarding keys as `pn-lock-key` events,
+ * never storing the secret in UIKit. No-op on desktop and the web.
  */
 
 import type { SecretKind } from './secretKind';
@@ -18,7 +10,7 @@ import type { SecretKind } from './secretKind';
 declare global {
   interface Window {
     /** Installed by MainActivity.kt in the Android app; absent everywhere else. */
-    __pnKeyboard?: { show: () => void; hide?: () => void };
+    __pnKeyboard?: { show: () => void; hide?: () => void; isVisible?: () => boolean };
   }
 }
 
@@ -41,7 +33,7 @@ function enqueueIos(command: 'lock_keyboard_show' | 'lock_keyboard_hide', args?:
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke(command, args);
     } catch {
-      /* Older build without this command; fall back to tap-to-open. */
+      /* A build without this command; fall back to tap-to-open. */
     }
   });
 }

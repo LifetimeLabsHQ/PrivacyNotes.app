@@ -1,12 +1,7 @@
 /**
- * The homepage section for the command line `privacynotes` (owner, 2026-11-09): three
- * tabs (a script, an AI coding agent, an AI app over MCP), a dark terminal
- * that types the command and shows the command's card, and a phone whose Agent folder
- * takes the new note once the card is shown. With reduced motion the command
- * and the note show at once. privacynotes prints English cards in every language, so
- * the terminal's command and card lines are constants (rule AB's reason);
- * the person's words, the agent's and the chat's are catalog copy.
- * Spec: docs/internal/plans/agent-cli.md (section 3.10)
+ * The homepage `privacynotes` command-line section: three tabs, a dark terminal
+ * and a phone whose Agent folder takes the note. The CLI prints English cards in
+ * every language, so the terminal lines are constants; the rest is catalog copy.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

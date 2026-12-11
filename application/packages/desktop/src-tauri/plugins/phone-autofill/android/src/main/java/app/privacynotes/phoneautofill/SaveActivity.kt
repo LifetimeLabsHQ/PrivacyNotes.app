@@ -22,7 +22,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
@@ -30,7 +29,6 @@ import java.util.UUID
  * Translucent, FLAG_SECURE confirmation sheet launched by PnAutofillService.onSaveRequest
  * to seal a newly submitted login into `files/fill/outbox/<uuid>.json` using the account's
  * `inboxPublic` key. Zero network calls.
- * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3)
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class SaveActivity : AppCompatActivity() {
@@ -245,7 +243,7 @@ class SaveActivity : AppCompatActivity() {
             if (enteredPassword.isEmpty() || enteredPassword.length > 1000) {
                 return@buildPrimaryButton
             }
-            val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+            val store = FillStore.forApp(this)
             val rowId = try {
                 sealLoginToOutbox(
                     store = store,

@@ -1,49 +1,24 @@
 /**
- * Partner and campaign attribution: the two words an account is born with.
- *
- * `source` is WHERE the account came from - a partner placement we paid for,
- * or a site we recognise as a source of arrivals. `channel` is HOW the app
- * was installed. Both are written once at account creation and never updated.
- *
- * This module's job is narrow on purpose: carry a well-formed word across an
- * origin hop without keeping anything durable. It decides nothing about
- * membership. Two rules it does enforce:
- *
- *   1. Nothing durable, anywhere. The word rides in sessionStorage, which
- *      dies with the tab, and is cleared the moment it reaches the server. A
- *      localStorage tag on use.privacynotes.app is the artifact a hostile
- *      reader would screenshot.
- *   2. First touch wins. A tab keeps the word it arrived with, so a visitor
- *      who lands via a partner and then wanders through a search engine is
- *      still credited to the partner.
- *
- * Two things live elsewhere, and both are deliberate. The allowlist is
- * managed from the admin panel and checked by `link-pubkey` at the one moment
- * the word is written, so nothing here needs to know it. The referring-site
- * map lives in the Worker, which resolves the Referer header server-side and
- * injects the result, so the raw referrer never reaches the browser's own
- * code and never leaves it - a referrer origin can name a person's employer.
- *
- * Spec: docs/internal/plans/partner-attribution.md (sections 3b and 3c)
+ * Partner and campaign attribution: `source` is where an account came from,
+ * `channel` how the app was installed; both are written once at account
+ * creation. This module only carries a well-formed word across an origin hop.
  */
 
 import { detectPlatform } from './devices';
 import { detectDeviceOs } from './deviceFingerprint';
 
-/** sessionStorage key - never localStorage, so the word dies with the tab. */
+/** sessionStorage key, never localStorage: the word dies with the tab, and a durable
+ *  tag on the app host is the artifact a hostile reader would screenshot. */
 const KEY = 'privacynotes.src';
 
 /** Max stored length. Mirrors the check constraint on account_origin. */
 const MAX_LEN = 32;
 
 /**
- * Shape check for a word arriving in a URL, or null.
- *
- * Membership is not decided here: an unknown word travels and is dropped at
- * the write, which is what lets a slug added in the admin panel work without
- * a deploy. What this rejects is anything that is not a short plain word, so
- * a crafted URL cannot put arbitrary text into a request body or into a
- * redirect this code builds.
+ * Shape check for a word arriving in a URL, or null. Membership is not decided
+ * here: an unknown word travels and is dropped at the write, so a slug added in
+ * the admin panel works without a deploy. Anything but a short plain word is
+ * rejected, so a crafted URL cannot put arbitrary text into a request body or redirect.
  */
 export function normalizeSource(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -53,16 +28,10 @@ export function normalizeSource(raw: string | null | undefined): string | null {
 }
 
 /**
- * How this build was installed. Baked in, never observed about the user.
- *
- * Coarse ON PURPOSE. Unlike `source`, the channel can be sharpened later
- * with nothing lost, as long as today's value stays a correct prefix: a
- * row written `mac` is still true when `mac-appstore` arrives. What is
- * NOT recoverable is an account created before any of this shipped, so
- * shipping a coarse value now beats shipping a precise one later.
- *
- * VITE_ANDROID_DIST is the existing build-time stamp that already drives
- * the billing path, the update toasts and the Gradle signing config.
+ * How this build was installed. Baked in, never observed about the user. Coarse
+ * on purpose: it can be sharpened later while today's value stays a correct
+ * prefix (a row written `mac` stays true when `mac-appstore` arrives), but an
+ * account created before it shipped cannot be recovered.
  */
 export function detectChannel(): string {
   const platform = detectPlatform();
@@ -116,20 +85,9 @@ export function clearStoredSource(): void {
 }
 
 /**
- * Read `?ref=` (falling back to the referring site), store it, and strip
- * the parameter from the address bar.
- *
- * Runs on all three hosts. The apex captures the arrival, the demo captures
- * it too, and the app host captures what the other two forward across the
- * origin hop. Idempotent and first-touch-wins, so the mount effect can re-run
- * and a later page view cannot overwrite the arrival.
- *
- * Runs in demo as well. The sandbox creates no account itself, but its
- * "Sign up to unlock" button hands the visitor to the app host, so a partner
- * who routes a reader through the demo is still credited when that reader
- * signs up. The word lives in demo sessionStorage, which dies with the tab
- * like everything else there, and the demo makes no server call for it.
- * Spec: docs/internal/plans/partner-attribution.md (section 3c)
+ * Read `?ref=` (or the referring site), store it, strip it from the address
+ * bar. Runs on all three hosts, demo included: its "Sign up to unlock" hands
+ * the visitor to the app host. First touch wins, so a later view cannot overwrite it.
  */
 export function captureSource(): void {
   const s = session();
@@ -164,7 +122,8 @@ export function captureSource(): void {
   if (getStoredSource()) return;
 
   // The referring site is resolved in the Worker and injected as a meta tag,
-  // so the raw referrer never reaches this code and never leaves the browser.
+  // so the raw referrer never reaches this code and never leaves the browser
+  // (a referrer origin can name a person's employer).
   const resolved = fromQuery ?? normalizeSource(injectedSource());
   if (!resolved) return;
   try {
@@ -175,11 +134,9 @@ export function captureSource(): void {
 }
 
 /**
- * Append the held source to the apex-to-app-host handoff URL.
- *
- * The two origins do not share storage, so this is the only way the
- * value crosses. Returns the URL unchanged when there is nothing to
- * carry, which is the common case.
+ * Append the held source to the apex-to-app-host handoff URL. The two origins
+ * do not share storage, so this is the only way the value crosses. Returns the
+ * URL unchanged when there is nothing to carry.
  */
 export function withSource(targetOrigin: string): string {
   const src = getStoredSource();

@@ -1,18 +1,14 @@
 /**
- * Patch one DOM tree into the shape of another, node by node. The Ninja box
- * (NinjaWindow.tsx) draws the markup the main window's hidden Ninja sends at
- * every change; replacing its copy each time would reset the list's scroll,
- * replay the mark's animation and take the field away while the person
- * types. A node that `keep` names keeps its value and its children, and only
- * its attributes follow (the box's own field).
- * Spec: docs/internal/plans/ninja-anywhere-694.md (section 3)
+ * Patch one DOM tree into the shape of another, node by node, so the Ninja
+ * box (NinjaWindow.tsx) keeps its list scroll, mark animation and typing
+ * field. A `keep` node keeps its value and children; only attributes follow.
  */
 
 function syncAttributes(from: Element, to: Element, skipValue: boolean): void {
-  for (const { name } of [...from.attributes]) {
+  for (const { name } of Array.from(from.attributes)) {
     if (!to.hasAttribute(name) && !(skipValue && name === 'value')) from.removeAttribute(name);
   }
-  for (const { name, value } of [...to.attributes]) {
+  for (const { name, value } of Array.from(to.attributes)) {
     if (skipValue && name === 'value') continue;
     if (from.getAttribute(name) !== value) from.setAttribute(name, value);
   }

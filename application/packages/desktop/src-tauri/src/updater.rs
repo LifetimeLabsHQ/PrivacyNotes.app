@@ -1,0 +1,403 @@
+//! Desktop self-updater policy, Scoop and bundle writability checks, update-restart argv marker, and AppImage relaunch.
+
+/// Whether `path` points at or inside a Linux AppImage FUSE mount, so a
+/// restarted AppImage never pins the old mount as its working directory (#987).
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+fn is_inside_appimage_mount(path: &std::path::Path, appdir: Option<&str>) -> bool {
+    if appdir
+        .map(|d| d.trim_end_matches('/'))
+        .filter(|d| !d.is_empty())
+        .is_some_and(|dir| path.starts_with(std::path::Path::new(dir)))
+    {
+        return true;
+    }
+    path.to_string_lossy().contains("/.mount_")
+}
+
+/// Working directory for a relaunched Linux AppImage: prefer the original
+/// launch directory (`OWD`), then `HOME`, then `/`, skipping anything inside
+/// the current AppImage mount (`APPDIR` / `/.mount_`).
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+fn clean_restart_dir(
+    owd: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    appdir: Option<&str>,
+    is_dir: impl Fn(&std::path::Path) -> bool,
+) -> std::path::PathBuf {
+    for candidate in [owd, home].into_iter().flatten() {
+        if candidate.is_empty() {
+            continue;
+        }
+        let path = std::path::Path::new(candidate);
+        if !is_inside_appimage_mount(path, appdir) && is_dir(path) {
+            return path.to_path_buf();
+        }
+    }
+    std::path::PathBuf::from("/")
+}
+
+/// Relaunch a Linux AppImage cleanly after an in-app update (#987).
+/// Tauri's default `process::restart` inherits `cwd` (`$APPDIR/usr`) and the
+/// old AppImage's `LD_LIBRARY_PATH` / `APPDIR` / `PN_HOST_ENV_SAVED`, so the
+/// new AppImage's FUSE runtime pins the old `/tmp/.mount_*` mount open until
+/// the user fully quits. Spawning with a clean host environment, a working
+/// directory outside the mount, null stdio, and a fresh session lets the old
+/// FUSE mount unmount immediately when this process exits.
+#[cfg(target_os = "linux")]
+pub(crate) fn restart_linux_appimage(env: &tauri::Env) -> ! {
+    use std::os::unix::process::CommandExt as _;
+    use std::process::{Command, Stdio};
+
+    if let Some(appimage) = &env.appimage {
+        let clean_env = tauri_plugin_opener::clean_host_env(std::env::vars_os());
+        let appdir = env
+            .appdir
+            .as_ref()
+            .and_then(|v| v.to_str())
+            .map(str::to_owned)
+            .or_else(|| std::env::var("APPDIR").ok());
+        let cwd = clean_restart_dir(
+            std::env::var_os("OWD").as_deref(),
+            std::env::var_os("HOME").as_deref(),
+            appdir.as_deref(),
+            |p| p.is_dir(),
+        );
+        let mut cmd = Command::new(appimage);
+        cmd.args(env.args_os.iter().skip(1))
+            .env_clear()
+            .envs(clean_env)
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // SAFETY: The pre_exec closure calls only async-signal-safe libc::setsid and performs no allocation or locking.
+        unsafe {
+            cmd.pre_exec(|| {
+                let _ = libc::setsid();
+                Ok(())
+            });
+        }
+        if let Err(e) = cmd.spawn() {
+            eprintln!("failed to restart AppImage: {e}");
+        }
+    }
+    std::process::exit(0);
+}
+
+/// Whether this executable was unpacked by Scoop rather than installed by our NSIS
+/// installer. Scoop keeps each app under `<root>\apps\<name>\<version>\` and treats that
+/// path as its record of what is installed, so a build written into it out of band makes
+/// the folder name a lie: `scoop list` keeps reporting the old version and the next
+/// `scoop update` puts it back. The root is relocatable, so honour SCOOP and SCOOP_GLOBAL
+/// before falling back to the default layout.
+#[cfg(all(desktop, target_os = "windows"))]
+fn unpacked_by_scoop() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        // Nothing to match against. Answering "not Scoop" keeps the ordinary NSIS
+        // install self-updating, which is the far more common case.
+        return false;
+    };
+    let exe = exe.to_string_lossy().to_lowercase();
+    for var in ["SCOOP", "SCOOP_GLOBAL"] {
+        let Some(root) = std::env::var_os(var) else { continue };
+        let root = root.to_string_lossy().to_lowercase();
+        let root = root.trim_end_matches('\\');
+        if !root.is_empty() && exe.starts_with(&format!("{root}\\apps\\")) {
+            return true;
+        }
+    }
+    exe.contains("\\scoop\\apps\\")
+}
+
+/// Whether this install can self-update via the Tauri updater.
+///
+/// Two formats cannot, for the same underlying reason: the updater runs an installer
+/// that writes somewhere other than where this copy lives. A Linux .deb sits in
+/// root-owned /usr, so the AppImage payload fails to apply every launch; the APPIMAGE
+/// env var the AppImage runtime sets is what tells the two apart. A Scoop install sits
+/// in Scoop's own directory while our NSIS installer targets %LOCALAPPDATA%\PrivacyNotes,
+/// so self-updating would leave a second copy the user's shortcut never points at.
+/// The frontend nudges instead of installing whenever this is false.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn can_self_update() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("APPIMAGE").is_some()
+    }
+    #[cfg(target_os = "windows")]
+    {
+        !unpacked_by_scoop()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        true
+    }
+}
+
+/// Whether the nudge shown in place of a self-update should name Scoop. Both blocked
+/// formats answer false to can_self_update, and their advice is opposite: a .deb user
+/// fetches a newer package from the website, while a Scoop user must NOT, because the
+/// download there is the NSIS installer that creates the second copy. Scoop is off the
+/// homepage, so that user is handed the command that moves the install to winget.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn is_scoop_install() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        unpacked_by_scoop()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[cfg(desktop)]
+pub(crate) static RELAUNCH_SUPPRESSED_ARGS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Compiled target slug and whether background updates should only download and
+/// defer `install()` until the user clicks Restart (always on Windows, and on
+/// macOS when the `.app` bundle or its parent directory is not writable by the
+/// current user so background checks never pop an unsolicited `osascript`
+/// administrator password prompt).
+#[cfg(desktop)]
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdaterTargetInfo {
+    target: &'static str,
+    install_on_restart: bool,
+    relaunch_suppressed_args: bool,
+}
+
+#[cfg(all(desktop, target_os = "macos"))]
+fn path_is_writable(path: &std::path::Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: c_path is a valid NUL-terminated CString living for the duration of libc::access.
+    unsafe { libc::access(c_path.as_ptr(), libc::W_OK) == 0 }
+}
+
+#[cfg(all(desktop, target_os = "macos"))]
+fn macos_bundle_writable() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return true;
+    };
+    let Some(bundle) = exe
+        .ancestors()
+        .find(|p| p.extension().is_some_and(|ext| ext == "app"))
+    else {
+        return true;
+    };
+    let Some(parent) = bundle.parent() else {
+        return false;
+    };
+    path_is_writable(bundle) && path_is_writable(parent)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub fn updater_target_info() -> UpdaterTargetInfo {
+    let target = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "aarch64") => "windows-aarch64",
+        ("windows", _) => "windows-x86_64",
+        ("macos", "x86_64") => "darwin-x86_64",
+        ("macos", _) => "darwin-aarch64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("linux", _) => "linux-x86_64",
+        _ => "linux-x86_64",
+    };
+    let install_on_restart = {
+        #[cfg(target_os = "windows")]
+        {
+            true
+        }
+        #[cfg(target_os = "macos")]
+        {
+            !macos_bundle_writable()
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        {
+            false
+        }
+    };
+    UpdaterTargetInfo {
+        target,
+        install_on_restart,
+        relaunch_suppressed_args: RELAUNCH_SUPPRESSED_ARGS
+            .load(std::sync::atomic::Ordering::SeqCst),
+    }
+}
+
+#[cfg(desktop)]
+const UPDATE_RESTART_MARKER: &str = "update-relaunch";
+#[cfg(desktop)]
+const UPDATE_RESTART_MARKER_TTL_SECS: u64 = 30 * 60;
+
+#[cfg(desktop)]
+#[derive(serde::Serialize, serde::Deserialize)]
+struct UpdateRestartMarker {
+    ts: u64,
+    args: Vec<String>,
+}
+
+#[cfg(desktop)]
+fn current_cli_args() -> Vec<String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[cfg(desktop)]
+fn update_restart_marker_path<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|dir| dir.join(UPDATE_RESTART_MARKER))
+}
+
+/// Suppress replayed CLI arguments only when a fresh marker exists AND the
+/// incoming argv matches the previous launch's argv. A user double-clicking a
+/// new `.md` file after a failed installer still opens that file normally.
+#[cfg(desktop)]
+pub(crate) fn consume_update_restart_marker<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> bool {
+    let Some(path) = update_restart_marker_path(app) else {
+        return false;
+    };
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let _ = std::fs::remove_file(&path);
+    let Ok(marker) = serde_json::from_str::<UpdateRestartMarker>(&raw) else {
+        return false;
+    };
+    let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+        return false;
+    };
+    let now = now.as_secs();
+    let fresh = marker.ts <= now.saturating_add(60)
+        && now.saturating_sub(marker.ts) <= UPDATE_RESTART_MARKER_TTL_SECS;
+    fresh && !marker.args.is_empty() && marker.args == current_cli_args()
+}
+
+/// Persist desktop window geometry and clear a copied secret still waiting for
+/// its timed clear before an updater exit (Windows `install()` calls
+/// `std::process::exit(0)` and skips `RunEvent::Exit`), and arm/clear a
+/// short-lived marker carrying the current argv so replayed CLI file/deep-link
+/// arguments are ignored on restart.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, active: bool) {
+    if active {
+        crate::bridge::stop_now();
+        crate::pasteboard::clear_pending_secret_at_quit();
+        use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+        let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE);
+    }
+    let Some(path) = update_restart_marker_path(&app) else {
+        return;
+    };
+    if !active {
+        let _ = std::fs::remove_file(&path);
+        return;
+    }
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        let marker = UpdateRestartMarker {
+            ts: now.as_secs(),
+            args: current_cli_args(),
+        };
+        if let Ok(json) = serde_json::to_string(&marker) {
+            let _ = std::fs::write(&path, json);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Issue #987: a relaunched Linux AppImage must pick a working directory
+    /// outside the old `/tmp/.mount_*` / `$APPDIR` mount so FUSE unmounts it.
+    #[test]
+    fn clean_restart_dir_avoids_appimage_mounts() {
+        use std::ffi::OsStr;
+        use std::path::{Path, PathBuf};
+
+        let exists = |p: &Path| {
+            matches!(
+                p.to_str(),
+                Some("/home/user" | "/home/user/docs" | "/tmp/.mount_PrivacOLD/usr" | "/opt/app2")
+            )
+        };
+
+        // Prefers OWD when it is an existing directory outside the mount.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/home/user/docs")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/home/user/docs"),
+        );
+
+        // Skips OWD when it points inside APPDIR or any /.mount_ path.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD/"),
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/home/user")),
+                None,
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+
+        // Skips missing OWD and falls back to HOME, then /.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/deleted/dir")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/missing/home")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/"),
+        );
+
+        // Component-wise APPDIR match: /opt/app2 is not inside /opt/app.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/opt/app2")),
+                Some(OsStr::new("/home/user")),
+                Some("/opt/app"),
+                exists,
+            ),
+            PathBuf::from("/opt/app2"),
+        );
+    }
+}

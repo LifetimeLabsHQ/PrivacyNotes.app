@@ -5,22 +5,20 @@ import { dayAtNoon, type DayCounter } from './MonthGrid';
 import { timedBlocks, type TimedBlock } from './calendarLayout';
 import type { DayEntry, DayIndex } from './notesViewUtils';
 import { minutesOf, shiftDay, timeFromMinutes, weekdayOf } from './schedule';
+import { useSwipeStep } from './calendarStep';
 
 /**
- * The hour layout of the Day and Week views: a day header row, the all-day
- * band (the host's chips and bars, the month cell's content), then the hours
- * from 00:00 to 24:00, opened at the first shown hour. A timed item is a card
- * at its hour with its length; overlapping cards sit side by side; an
- * overnight item draws in two parts; the red line is now. A drag on empty
- * hours, or a click, asks the host to create at that time. Layout only: the
- * data, the chips and the cards come from the host.
- * Spec: docs/internal/specs/calendar-pillar-spec.md (step 5)
+ * The hour layout of the Day and Week views. Overlapping cards sit side by
+ * side; an overnight item draws in two parts. Layout only: the data, the
+ * chips and the cards come from the host.
  */
 
 /** One hour, in pixels. */
 const HOUR_PX = 48;
 /** A drag snaps to this many minutes. */
 const SNAP = 15;
+/** A finger that travels further than this made no tap. */
+const TAP_SLOP_PX = 10;
 
 type Props = {
   days: readonly string[];
@@ -32,7 +30,7 @@ type Props = {
   scrollRef: { current: number | null };
   renderAllDay: (day: string) => ReactNode;
   /** Under a day's number in its header: the values and strip of the trackers
-   *  the Calendar shows. Spec: docs/internal/specs/tracker-focus-771.md (section 6) */
+   *  the Calendar shows. */
   renderDayHead?: (day: string) => ReactNode;
   renderBars: (days: readonly string[]) => ReactNode;
   /** The band's height in lanes of bars, so the chips start under them. */
@@ -42,15 +40,19 @@ type Props = {
   /** A card dropped on an hour: the item's id and the drop's day and time. */
   onDropAt?: (e: React.DragEvent, day: string, time: string) => void;
   accepts?: (e: React.DragEvent) => boolean;
-  /** The day counter (#815), on the day headers: the same rules as the month's. */
+  /** The day counter, on the day headers: the same rules as the month's. */
   counter?: DayCounter;
   /** Highlighted time range kept visible while the event creation dialog is open. */
   pendingDraft?: { day: string; start: string; end: string } | null;
+  /** A finger's sideways swipe over the grid: 1 the next week or day, -1 the previous. */
+  onStep: (n: 1 | -1) => void;
 };
 
-export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, renderAllDay, renderDayHead, renderBars, renderCard, onCreate, onPickDay, onDropAt, accepts, counter, pendingDraft }: Props) {
+export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, renderAllDay, renderDayHead, renderBars, renderCard, onCreate, onPickDay, onDropAt, accepts, counter, pendingDraft, onStep }: Props) {
   const { t } = useTranslation('shell');
   const scroller = useRef<HTMLDivElement | null>(null);
+  const grid = useRef<HTMLDivElement | null>(null);
+  useSwipeStep(grid, onStep, () => !counter?.picking);
   const today = toLocalIso(new Date());
   const [now, setNow] = useState(() => new Date());
   const [draft, setDraft] = useState<{ day: string; from: number; to: number } | null>(null);
@@ -90,28 +92,43 @@ export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, render
     if (counter && (counter.active || e.shiftKey)) return;
     const col = e.currentTarget;
     const from = minutesAt(e, col);
+    // A finger creates on a tap only: a touch that travels is a scroll or a
+    // swipe to the next week or day. A scroll the browser takes
+    // (pointercancel) leaves no draft behind for the next tap to create.
+    const touch = e.pointerType === 'touch';
+    const x0 = e.clientX;
+    const y0 = e.clientY;
     setDraft({ day, from, to: from + 60 });
     let moved = false;
-    const move = (ev: PointerEvent) => {
+    function stop() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', stop);
+      setDraft(null);
+    }
+    function move(ev: PointerEvent) {
+      if (touch) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > TAP_SLOP_PX) stop();
+        return;
+      }
       const at = minutesAt(ev, col) + SNAP;
       moved = true;
       setDraft({ day, from: Math.min(from, at - SNAP), to: Math.max(from + SNAP, at) });
-    };
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+    }
+    function up(ev: PointerEvent) {
+      stop();
       const at = minutesAt(ev, col) + SNAP;
       const start = moved ? Math.min(from, at - SNAP) : from;
       const end = moved ? Math.max(from + SNAP, at) : from + 60;
-      setDraft(null);
       onCreate(day, timeFromMinutes(start), timeFromMinutes(Math.min(end, 1439)));
-    };
+    }
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', stop);
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col select-none" onPointerLeave={counter?.active ? () => counter.hover(null) : undefined}>
+    <div ref={grid} className="flex-1 min-h-0 flex flex-col select-none" onPointerLeave={counter?.active ? () => counter.hover(null) : undefined}>
       {/* The three rows reserve the same scrollbar gutter, or the hour grid's
           scrollbar narrows its columns and they drift from the day headers. */}
       <div className="shrink-0 grid border-b border-divider overflow-y-hidden [scrollbar-gutter:stable]" style={cols}>

@@ -19,6 +19,8 @@
     "tags_other": "De tags van {{count}} notities behouden.",
     "droppedAlign": "Uitlijning weggelaten bij blokken die de editor niet kan uitlijnen; de tekst blijft staan.",
     "lostPasskeys_other": "{{count}} passkeys weggelaten die bij logins waren opgeslagen. Bewaar ze in je oude app, of voeg op die sites nieuwe passkeys toe.",
+    "passkeysOverLimit_other": "{{count}} passkeys weggelaten boven de 10.000 die één import controleert. Importeer de rest uit een tweede bestand.",
+    "passkeysOverLimit_one": "{{count}} passkey weggelaten boven de 10.000 die één import controleert. Importeer de rest uit een tweede bestand.",
     "lostPasskeys_one": "{{count}} passkey weggelaten die bij een login was opgeslagen. Bewaar hem in je oude app, of voeg op die site een nieuwe passkey toe.",
     "foldersFromNotebooks_other": "{{count}} mappen opnieuw opgebouwd uit je notitieboeken ({{filed}}).",
     "parsingJson": "JSON verwerken…",
@@ -324,6 +326,22 @@
     "rebuiltNotebooks_one": "{{count}} notitieboek of bovenliggend document opnieuw opgebouwd als map.",
     "damagedDocs_one": "{{count}} document overgeslagen dat niet kon worden gelezen.",
     "encryptedDocs_one": "{{count}} versleuteld document overgeslagen. Ontgrendel het notitieboek ervan in SiYuan en exporteer het als .sy.zip."
+  },
+  "cxf": {
+    "notCxf": "Dit bestand is geen Credential Exchange-bestand. Exporteer in je wachtwoordmanager een .json-bestand in het Credential Exchange-formaat (CXF).",
+    "tooLarge": "Dit bestand is groter dan 16 MB, het maximum dat een Credential Exchange-import leest.",
+    "truncatedItems_other": "{{count}} items weggelaten boven de 10.000 die één import aanneemt.",
+    "truncatedCollections_other": "{{count}} collecties zijn meer dan 32 niveaus diep genest en zijn geen mappen geworden.",
+    "skippedDuplicatePasskeys_other": "{{count}} passkeys weggelaten die twee keer in het bestand staan. Hun eerste exemplaren zijn geïmporteerd.",
+    "skippedUncertifiedApps_other": "{{count}} Android-applinks weggelaten die geen ondertekeningscertificaat noemen, waardoor de apps niet van kopieën te onderscheiden zijn.",
+    "skippedSshKeys_other": "{{count}} SSH-sleutels weggelaten waarvan de privésleutels in een formaat staan dat deze app niet leest.",
+    "unknownTypes_other": "{{count}} items overgeslagen van een soort die deze app niet kent.",
+    "unknownTypes_one": "{{count}} item overgeslagen van een soort die deze app niet kent.",
+    "skippedSshKeys_one": "{{count}} SSH-sleutel weggelaten waarvan de privésleutel in een formaat staat dat deze app niet leest.",
+    "skippedUncertifiedApps_one": "{{count}} Android-applink weggelaten die geen ondertekeningscertificaat noemt, waardoor de app niet van een kopie te onderscheiden is.",
+    "skippedDuplicatePasskeys_one": "{{count}} passkey weggelaten die twee keer in het bestand staat. Het eerste exemplaar is geïmporteerd.",
+    "truncatedCollections_one": "{{count}} collectie is meer dan 32 niveaus diep genest en is geen map geworden.",
+    "truncatedItems_one": "{{count}} item weggelaten boven de 10.000 die één import aanneemt."
   },
   "bitwarden": {
     "convertingItems": "Items omzetten…",

@@ -1,41 +1,7 @@
 /**
- * The key ring on this device: the content keys of the account's earlier
- * phrases (sync, local at rest, inbox), by key epoch, opened in memory.
- *
- * Epoch 1 is the account's first phrase. A phrase change gives the account a
- * new phrase and the next epoch, and keeps the keys of every earlier epoch in
- * a ring encrypted under the new sync key, so older server rows, local data,
- * inbox saves and backups still open. This module holds only the opened ring
- * and the epoch of this device's current keys. The current keys stay where
- * they always were: the auth state, localKey.ts and the inbox secret cache.
- *
- * Until something installs a ring, the current epoch is 1 and the ring is
- * empty, so every reader tries the current key alone, exactly as it did
- * before the ring existed.
- *
- * Reading order: the key of the record's own epoch when the record names one
- * this device holds, then the current key, then the ring from the newest
- * epoch to the oldest. A record that names an epoch this device does not
- * hold, and that no key opens, is never treated as damaged: its keys have
- * not arrived yet, so the reader keeps it.
- *
- * Every key leaves memory with the local data key (sign-out zeroes both),
- * and a local key that registers in place of a different one starts with no
- * ring and epoch 1: a sign-out whose flush timed out keeps its key, and the
- * next sign-in must not inherit its ring. The same key again (an unlock)
- * keeps the ring. So whoever installs a ring registers the local key first,
- * and installs it before any reader runs, because until then this device
- * reads as epoch 1 with every key held.
- *
- * A ring key opens only what was written before it was replaced. A reader
- * that knows when the server last changed a record (`writtenAt`, a time the
- * server sets and a session cannot, such as a note's `changed_at`) gets no
- * ring key for a record changed after the account's last phrase change
- * (`account_key_ring.rotated_at`): only the replaced phrase's holder writes
- * such a record, and every device would take it as the owner's (beta #205
- * item 2). Every ring key was replaced at or before that time, so the rule
- * never refuses an older key's genuine record.
- * Spec: docs/internal/plans/phrase-change.md (6.1, 6.2, 6.6)
+ * The keys of the account's earlier phrases (sync, local at rest, inbox) by
+ * epoch, opened in memory, so older rows, local data and backups still open
+ * after a phrase change. Current keys live in the auth state and localKey.ts.
  */
 import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
 
@@ -76,14 +42,14 @@ export function currentKeyEpoch(): number {
 }
 
 /** The marker a writer puts on a record sealed under the current keys: none
- *  for epoch 1, so every record of an unchanged account is written as before. */
+ *  for epoch 1, so an unchanged account's records carry no marker. */
 export function epochMarker(): { e?: number } {
   return current === 1 ? {} : { e: current };
 }
 
 /** The `key_epoch` column a server write under the current keys carries:
  *  none for epoch 1, so every row of an unchanged account is written as
- *  before and the column keeps its default. Spec: docs/internal/plans/phrase-change.md (6.3) */
+ *  before and the column keeps its default. */
 export function keyEpochColumn(): { key_epoch?: number } {
   return current === 1 ? {} : { key_epoch: current };
 }
@@ -118,7 +84,7 @@ export function holdsEveryEpoch(): boolean {
 /**
  * Copies of every earlier epoch's keys this device holds, for the phrase
  * change, which seals them with the current epoch's into the next ring. The
- * caller zeroes them. Spec: docs/internal/plans/phrase-change.md (6.1)
+ * caller zeroes them.
  */
 export function ringKeyCopies(): Map<number, EpochKeys> {
   const out = new Map<number, EpochKeys>();
@@ -127,8 +93,7 @@ export function ringKeyCopies(): Map<number, EpochKeys> {
 }
 
 /** True when `key` is a key of an earlier epoch this device holds. The
- *  background pass refuses to treat such a key as the current one.
- *  Spec: docs/internal/plans/phrase-change.md (6.4) */
+ *  background pass refuses to treat such a key as the current one. */
 export function isRingKey(kind: KeyKind, key: Uint8Array): boolean {
   for (const keys of ring.values()) {
     const k = keys[kind];
@@ -194,6 +159,10 @@ export function clearKeyRing(): void {
   rotatedAt = null;
   setEpoch(1);
 }
+// A different local key starts with no ring, so the next sign-in never
+// inherits the last one's. So whoever installs a ring registers the local key
+// first, then installs the ring before any reader runs: until then this
+// device reads as epoch 1 with every key held.
 onLocalDataKeyCleared(clearKeyRing);
 onLocalDataKeyReplaced(clearKeyRing);
 
@@ -207,30 +176,19 @@ function readingOrder(declared: number | undefined): number[] {
 }
 
 /**
- * Open a record with the keys this device holds, in reading order, and
- * answer what `open` returned for the first key that worked. `currentKey` is
- * the key of the current epoch as the caller holds it; a ring key reaches
- * `open` as a copy that is zeroed afterwards, so `open` must finish its work
- * with the key before it returns. `declared` is the epoch the record names
- * (epochOf of its marker): undefined for a record that carries none (a blob,
- * an inbox row, a server row read without its epoch column), and then the
- * current key goes first.
- *
- * Throws KeyEpochUnknown when the record names an epoch this device does not
- * hold and no key opened it; otherwise the current key's own error, as
- * before the ring.
+ * Open a record with the keys this device holds, in reading order. A ring key
+ * reaches `open` as a copy zeroed afterwards, so `open` must finish with it
+ * before it returns. Throws KeyEpochUnknown when the record names an epoch not
+ * held and no key opened it (the record is kept), else the current key's error.
  */
 export function openWithRing<T>(kind: KeyKind, currentKey: Uint8Array, open: (key: Uint8Array) => T, declared?: number, writtenAt?: number): T {
   return openWithRingAt(kind, currentKey, open, declared, writtenAt).value;
 }
 
 /**
- * openWithRing, and the epoch whose key opened the record. The background
- * pass reads it for a record that names no epoch (a blob): opened by the
- * current key, it is already current; by a ring key, it is rewritten.
- * `writtenAt`: when the server last changed the record (ms, its own clock);
- * past the last phrase change, no ring key is tried (see the head).
- * Spec: docs/internal/plans/phrase-change.md (6.4)
+ * openWithRing, and the epoch that opened it. `writtenAt` (ms, server clock):
+ * a record changed after the last phrase change gets no ring key; only the
+ * replaced phrase's holder wrote it, and every device would trust it.
  */
 export function openWithRingAt<T>(kind: KeyKind, currentKey: Uint8Array, open: (key: Uint8Array) => T, declared?: number, writtenAt?: number): { value: T; epoch: number } {
   if (declared !== undefined && declared > current) noteAccountEpoch(declared);

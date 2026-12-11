@@ -148,14 +148,10 @@ export async function exportSingleDocx(
 }
 
 /**
- * Bulk HTML export: one self-contained .html per note, zipped.
- * Each file is identical in layout to the single-note export -
- * white page, serif body, embedded print CSS, no external calls.
- */
-/**
- * Bulk HTML zip. Images are embedded as data URIs in each .html file
- * so every file is self-contained and works offline. Returns each picture
- * it could not read, once however many notes show it.
+ * Bulk HTML export: one self-contained .html per note, zipped, laid out like
+ * the single-note export, with images embedded as data URIs so it works
+ * offline. Returns each picture it could not read, once however many notes
+ * show it.
  */
 export async function exportAllHtmlZip(
   notes: LocalNote[],

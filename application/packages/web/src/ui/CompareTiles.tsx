@@ -10,6 +10,7 @@ export type CompareTile<K extends string> = {
   value: K;
   title: string;
   badge?: { label: string; tone?: 'info' | 'success' | 'warning' | 'danger' | 'neutral' };
+  disabled?: boolean;
   /** One entry per row, in the same order in every tile: the subgrid keeps
    *  row N level across tiles, so a row that wraps in one tile moves the
    *  next row down in all of them. */
@@ -20,7 +21,6 @@ export type CompareTile<K extends string> = {
  * @catalog CompareTiles
  * use: one choice between two or three options that compares them row by row (PIN or passcode, 12 or 24 words): a tile per option with its title and a Badge, then the same labeled rows in every tile, each with a check, a minus or a warning. Native radios, so arrow keys move the choice: when acting on it costs something, a selection only stages it and `footer` draws the strip under the tiles with what it costs and the one button that acts. Where nothing is committed yet (a new phrase in onboarding), a selection may act at once.
  * never: choice cards of your own with a hand-drawn radio dot; a tile whose selection starts work that costs something (arrow keys fire it); rows that differ in order between tiles; an action button of its own beside the tiles.
- * Spec: docs/internal/design/patterns/171-180.md (section 180)
  */
 export function CompareTiles<K extends string>({
   label,
@@ -28,6 +28,7 @@ export function CompareTiles<K extends string>({
   tiles,
   onChange,
   disabled = false,
+  columnsAt = 'lg',
   footer,
 }: {
   /** The group's name for screen readers. */
@@ -36,6 +37,7 @@ export function CompareTiles<K extends string>({
   tiles: CompareTile<K>[];
   onChange: (value: K) => void;
   disabled?: boolean;
+  columnsAt?: 'lg' | 'xl';
   /** The strip under the tiles while a staged choice waits: what acting on
    *  it costs, and the one button that acts. */
   footer?: { note: ReactNode; button: ReactNode };
@@ -43,37 +45,39 @@ export function CompareTiles<K extends string>({
   const name = useId();
   // The header row plus the longest row list: every tile spans as many rows.
   const span = 1 + Math.max(0, ...tiles.map((tile) => tile.rows.length));
+  const cols = columnsAt === 'xl' ? '@xl:grid-cols-2' : '@lg:grid-cols-2';
   return (
     <div className="@container">
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-1 @lg:grid-cols-2 gap-2.5">
+      <div role="radiogroup" aria-label={label} className={`grid grid-cols-1 ${cols} gap-2.5`}>
         {tiles.map((tile) => {
           const on = value === tile.value;
+          const tileDisabled = disabled || Boolean(tile.disabled);
           return (
             <label
               key={tile.value}
               style={{ gridRow: `span ${span} / span ${span}` }}
               className={`relative grid grid-rows-subgrid gap-y-2.5 rounded-lg border bg-surface-1 px-3.5 py-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-                on ? 'border-accent ring-1 ring-accent' : 'border-divider hover:border-pn-soft'
-              } ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                on ? 'border-accent ring-1 ring-accent' : tileDisabled ? 'border-divider' : 'border-divider hover:border-pn-soft'
+              } ${tileDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <input
                 type="radio"
                 name={name}
                 value={tile.value}
                 checked={on}
-                disabled={disabled}
+                disabled={tileDisabled}
                 onChange={() => onChange(tile.value)}
                 className="sr-only"
               />
-              <span className="flex items-center justify-between gap-2 mb-0.5">
-                <span className="flex items-center gap-2 text-body font-medium text-pn">
+              <span className="flex items-start justify-between gap-2 mb-0.5">
+                <span className="flex items-start gap-2 text-body font-medium text-pn min-w-0">
                   <span
                     aria-hidden="true"
-                    className={`grid place-items-center size-4 rounded-full border ${on ? 'border-accent' : 'border-pn-soft'}`}
+                    className={`mt-0.5 shrink-0 grid place-items-center size-4 rounded-full border ${on ? 'border-accent' : 'border-pn-soft'}`}
                   >
                     {on && <span className="size-2 rounded-full bg-accent-fill" />}
                   </span>
-                  {tile.title}
+                  <span className="min-w-0">{tile.title}</span>
                 </span>
                 {tile.badge && <Badge tone={tile.badge.tone ?? 'info'}>{tile.badge.label}</Badge>}
               </span>

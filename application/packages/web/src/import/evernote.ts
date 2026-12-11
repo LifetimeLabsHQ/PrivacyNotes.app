@@ -3,7 +3,6 @@ import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { buildFolderTree } from './folderImport';
 import { withBareLinks } from './bareLinks';
-import { importBlobs } from './blobImport';
 import type { ImportedNote, ParsedImport } from './types';
 import { escapeTypedTags, isJunkEntry, noteLink } from './importHelpers';
 import { toLocalIso } from '../notesViewUtils';
@@ -14,53 +13,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:evernote.${key}`, options);
 
 /**
- * Evernote importer (.enex).
- *
- * Evernote offers four export formats; only one of them is worth
- * parsing, and this importer takes that one.
- *
- *   - **ENEX (.enex)** - what we read. One XML file per notebook, with
- *     every note's ENML body inline and every attachment embedded as
- *     base64 next to its real filename and MIME type. Self-contained.
- *   - *Multiple web pages (.html)* - the only format that carries
- *     Evernote **Tasks**, but it writes ~900 KB per note (476 KB of that
- *     is the same CSS and SVG sprite repeated in every file) and it
- *     drops the filename and the link for every non-image attachment.
- *     A large library would exhaust memory before it finished.
- *   - *Single web page (.html)* - as above, concatenated, with no
- *     reliable note boundary.
- *   - *PDF* - every note fused into one document. No structure at all.
- *
- * What ENEX carries, and what we do with it:
- *   - Title, created, updated, and tags map straight across.
- *   - ENML is walked into the markdown the editor stores. Evernote marks
- *     its non-HTML blocks with CSS custom properties rather than real
- *     elements, so the walker keys off `--en-codeblock`, `--en-todo`,
- *     `--en-highlight`, `--en-formulablock`, and friends.
- *   - `<resource>` blobs are decoded and matched to their `<en-media>`
- *     by MD5, which is how ENML references them. There is no hash in the
- *     XML, so we compute it (see md5hex).
- *   - `evernote://view-note/<guid>` links become [[note links]]. The GUID
- *     is not exported anywhere, but Evernote writes the target note's
- *     title as the anchor text, so the title is what we resolve against.
- *   - Voice notes keep their auto-transcription, which rides along in the
- *     `--en-transcription` style blob on the `<en-media>` element.
- *   - Each .enex file becomes a folder named after it, since Evernote
- *     names the export after the notebook. Zip several together to
- *     rebuild a whole account's notebook list in one go.
- *
- * What ENEX does not carry, and we therefore cannot import:
- *   - **Tasks.** Evernote replaces every task block with a "Content not
- *     supported" placeholder. The titles, due dates, and completion
- *     states are simply absent from the file. We strip the placeholder
- *     and tell the user how many blocks were lost. (Checklists are a
- *     different Evernote feature and do survive - they import as native
- *     task lists.)
- *   - Encrypted text blocks (`<en-crypt>`), which stay encrypted with a
- *     passphrase Evernote never exports.
- *   - Fonts, font sizes, and text alignment: no editor node for them, so
- *     the text is kept and the styling is dropped. Text color does come
- *     across (see colorOf).
+ * Evernote importer (.enex): one XML file per notebook, ENML bodies inline, attachments as base64. Other
+ * exports are not parsed: the web-page HTML formats weigh ~900 KB per note, drop attachment names and links
+ * and lack note boundaries; PDF fuses every note. Tasks are not exported (a "Content not supported"
+ * placeholder is stripped and counted in a warning); `<en-crypt>` text stays encrypted.
  */
 
 /* ------------------------------------------------------------------ */
@@ -95,7 +51,7 @@ function parseEnexDate(raw: string | null | undefined): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
-/** Local-date label for a reminder line, e.g. "2026-08-05". */
+/** Local-date label (YYYY-MM-DD) for a reminder line. */
 function dueLabel(iso: string): string {
   return toLocalIso(new Date(iso));
 }
@@ -110,14 +66,9 @@ function blobToken(index: number): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * The color forms the app's own sanitizer accepts (`sanitizeColor` in
- * markdownRender.ts): hex, and the rgb/hsl functional notations.
- *
- * Anything outside this set is dropped rather than passed through. A
- * color the editor accepts but the sanitizer does not would render in the
- * editor and then silently flatten to plain text in the HTML export and
- * the burn-after-reading viewer, which is a worse outcome than being
- * consistently uncolored.
+ * The color forms the app's own sanitizer accepts (`sanitizeColor` in markdownRender.ts): hex and
+ * rgb/hsl. Anything else is dropped, or it would render in the editor and then flatten to plain
+ * text in the HTML export and the burn-after-reading viewer.
  */
 // Spec: packages/web/src/markdownRender.ts (sanitizeColor)
 const COLOR_OK =
@@ -133,13 +84,10 @@ const NAMED_COLORS: Record<string, string> = {
 };
 
 /**
- * Text color off a `<span style="color:…">` (current Evernote) or a
- * `<font color="…">` (notes written years ago).
- *
- * The leading `(?:^|[;\s])` is what keeps `background-color` and
- * Evernote's own `--inversion-type-color` out of the match: both carry a
- * `-` immediately before `color`, so neither can start the group. Getting
- * that wrong would paint every highlighted run in its highlight color.
+ * Text color off a `<span style="color:…">` (current Evernote) or a `<font color="…">` (older
+ * notes). The leading `(?:^|[;\s])` keeps `background-color` and `--inversion-type-color` out of
+ * the match (both have a `-` before `color`); without it every highlighted run would be painted in
+ * its highlight color.
  */
 function colorOf(el: Element, style: string): string | null {
   const raw =
@@ -186,18 +134,10 @@ function decodeBase64(raw: string): Uint8Array {
 /* ------------------------------------------------------------------ */
 
 /**
- * MD5 of a byte array, lowercase hex.
- *
- * ENML references each attachment by `<en-media hash="...">`, where the
- * hash is the MD5 of the resource bytes. ENEX does not store that hash
- * anywhere in the XML, so the only way to connect a `<resource>` to its
- * placement in the note is to compute it. WebCrypto does not implement
- * MD5 (rightly - it is broken for security), and this is not a security
- * use: it is a content address defined by someone else's file format.
- *
- * Positional matching was the alternative and it is wrong: Evernote
- * stores one `<resource>` for an image used twice in a note, so the
- * counts do not line up as soon as anyone duplicates an image.
+ * MD5 of a byte array, lowercase hex. ENML references each attachment by `<en-media hash="...">`,
+ * the MD5 of the resource bytes, and ENEX stores no such hash, so it is computed. WebCrypto has no
+ * MD5, and this is a content address defined by Evernote's format, not a security use. Matching by
+ * position fails: one `<resource>` serves an image used twice.
  */
 function md5hex(bytes: Uint8Array): string {
   const S = [
@@ -272,27 +212,10 @@ function md5hex(bytes: Uint8Array): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * ENML claims to be XHTML, so its void elements are self-closed:
- * `<en-media … />`, `<en-todo checked="true"/>`. An HTML parser has
- * never heard of those tags, does not treat them as void, and therefore
- * makes every following sibling a child of them - one stray `<en-media/>`
- * near the top of a note would nest the entire rest of the body inside
- * it.
- *
- * Parsing as XML instead would respect the self-closing syntax, but ENML
- * bodies routinely contain named HTML entities (`&nbsp;` above all) that
- * an XML parser rejects outright, because the DTD that declares them is
- * external and never fetched. One `&nbsp;` and the whole note fails.
- *
- * So: rewrite Evernote's void tags into HTML ones the parser already
- * knows are void, and keep the forgiving HTML path. `<img>` and `<input>`
- * are chosen because they are void, and because they carry arbitrary
- * data attributes through untouched.
- *
- * The attribute run is matched quote-aware rather than as `[^>]*`,
- * because an `<en-media>` on a voice note carries the whole transcript
- * inside its style attribute, and a transcript is free text that can
- * perfectly well contain a `>`.
+ * ENML claims to be XHTML, so its void elements are self-closed (`<en-media … />`). An HTML parser nests
+ * every following sibling inside them; an XML parser rejects ENML's named entities (`&nbsp;`) and fails the
+ * note. So the void tags become `<img>` and `<input>`, which are void and keep data attributes. The
+ * attribute run is matched quote-aware, not `[^>]*`: a voice note's transcript can contain `>`.
  */
 const ATTR_RUN = `(?:"[^"]*"|'[^']*'|[^>"'])*?`;
 
@@ -311,12 +234,9 @@ function normalizeEnml(enml: string): string {
 }
 
 /**
- * Pull the transcript out of a voice note's `--en-transcription` blob.
- *
- * The attribute holds a JSON document that has been string-escaped and
- * then HTML-escaped, so by the time getAttribute hands it back it looks
- * like `--en-transcription:"{\"segments\":[{\"text\":\"…\"}]}"`. Feeding
- * the inner run back through JSON.parse twice unwraps both layers.
+ * Pull the transcript out of a voice note's `--en-transcription` blob. The attribute holds a JSON
+ * document that was string-escaped and then HTML-escaped, so the inner run goes through JSON.parse
+ * twice to unwrap both layers.
  */
 function transcriptOf(style: string): string {
   const m = style.match(/--en-transcription:\s*"((?:[^"\\]|\\.)*)"/);
@@ -380,38 +300,10 @@ interface ConvCtx {
 /* ------------------------------------------------------------------ */
 
 /**
- * Convert one note's ENML body to the markdown our editor stores.
- *
- * Evernote's newer editor expresses most of its block types as a plain
- * `<div>` carrying a CSS custom property, not as a distinct element, so
- * a tag-name switch alone would flatten code blocks, formulas, and
- * checklists into paragraphs. The style checks run before the switch for
- * that reason.
- *
- * Mapping:
- *   <h1>..<h6>                      -> # .. ######
- *   <b>/<strong>                    -> **bold**
- *   <i>/<em>                        -> *italic*
- *   <u>                             -> <u> (HTML passthrough, TipTap Underline)
- *   <s>/<del>/<strike>              -> ~~strike~~
- *   <sup>/<sub>                     -> <sup>/<sub> (HTML passthrough)
- *   span[--en-highlight] / <mark>   -> ==highlight==
- *   div[--en-codeblock]             -> fenced code block
- *   div[--en-formulablock]          -> $$latex$$
- *   div[--en-task-group]            -> dropped (see the file header)
- *   ul[--en-todo] + li[--en-checked]-> - [ ] / - [x]
- *   <en-todo checked>               -> - [ ] / - [x] (legacy inline form)
- *   <ul>/<ol>/<li>                  -> - / 1. (nesting preserved)
- *   <blockquote>                    -> >
- *   <hr>                            -> ---
- *   <table>                         -> GFM pipe table
- *   en-media image/*                -> ![](evatt:NNNNNN)
- *   en-media anything else          -> [name](evatt:NNNNNN), plus the
- *                                      transcript as a quote for audio
- *   a[evernote://view-note/…]       -> [[Target note title]]
- *   a[http…]                        -> [text](url)
- *   <en-crypt>                      -> a marker line; we cannot decrypt it
- *   color / font / alignment        -> dropped, inner text kept
+ * Convert one note's ENML body to the markdown our editor stores. Evernote's newer editor marks most block
+ * types with a CSS custom property (`--en-codeblock`, `--en-todo`) on a plain `<div>`, so the style checks
+ * run before the tag switch or code blocks and checklists flatten into paragraphs. `--en-task-group` is
+ * dropped (see the file header); `<en-crypt>` becomes a marker line.
  */
 
 /** Past this element depth a block keeps its text and loses its structure,
@@ -440,11 +332,9 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   }
 
   /**
-   * Evernote writes one `<div>` per visual line inside a code block, so
-   * the text content of the container would run every line together.
-   * Reading the child divs individually keeps the line breaks. Blocks
-   * that hold a single text run have no child divs and fall back to
-   * textContent.
+   * Evernote writes one `<div>` per visual line inside a code block, so the container's text
+   * content would run every line together; the child divs are read individually, and a block with
+   * none falls back to textContent.
    */
   function blockText(el: Element): string {
     const lines = Array.from(el.children)
@@ -508,13 +398,10 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   }
 
   /**
-   * Evernote tables have no header semantics in ENML - every cell is a
-   * `<td>`, even the row the user styled as a header. GFM has no way to
-   * express a headerless table, so one row has to become the header
-   * whatever we do. We promote the first row rather than synthesizing a
-   * blank one: an Evernote table's first row is nearly always its
-   * header, and an empty header bar on every imported table is a worse
-   * default than occasionally promoting a data row.
+   * ENML tables have no header semantics (every cell is a `<td>`), and GFM cannot express a
+   * headerless table, so one row must become the header. The first row is promoted, not a
+   * synthesized blank one: it is nearly always the header, and an empty header bar on every table
+   * is a worse default than occasionally promoting a data row.
    */
   function renderTable(el: Element): string {
     const rows = Array.from(el.querySelectorAll('tr'));
@@ -542,7 +429,7 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
 
     const lines = [
       `| ${header.join(' | ')} |`,
-      `| ${new Array(width).fill('---').join(' | ')} |`,
+      `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
       ...bodyRows.map((r) => `| ${r.join(' | ')} |`),
     ];
     return `\n${lines.join('\n')}\n\n`;
@@ -612,7 +499,7 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   }
 
   function walkNode(node: Node, indent: string): string {
-    // Typed text: a `<word>` in it is text, not a tag (beta #149).
+    // Typed text: a `<word>` in it is text, not a tag.
     if (node.nodeType === 3) return escapeTypedTags(node.textContent ?? '');
     if (node.nodeType !== 1) return '';
 
@@ -860,16 +747,10 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * Split an ENEX document into its `<note>` … `</note>` chunks.
- *
- * A whole-file XML parse would hold the entire export - including every
- * base64 attachment, decoded into DOM text nodes - in memory at once. A
- * real Evernote account runs to gigabytes. Scanning for the boundaries
- * and parsing one note at a time keeps the peak at a single note.
- *
- * The delimiters are unambiguous: ENML's own root is `<en-note>`, whose
- * open and close tags contain neither `<note>` nor `</note>` as
- * substrings, so a CDATA body can never produce a false boundary.
+ * Split an ENEX document into its `<note>` … `</note>` chunks. A whole-file XML parse would hold
+ * every base64 attachment, decoded into DOM text nodes, in memory at once, and an account runs to
+ * gigabytes; scanning for the boundaries keeps the peak at one note. ENML's root `<en-note>`
+ * contains neither `<note>` nor `</note>`, so a CDATA body cannot produce a false boundary.
  */
 function splitNotes(xml: string): string[] {
   const chunks: string[] = [];
@@ -907,12 +788,9 @@ interface EnexNote {
 }
 
 /**
- * Parse one `<note>` chunk.
- *
- * XML mode, not HTML mode: the ENML body arrives inside a CDATA section,
- * and the HTML parser turns CDATA into a bogus comment, which would
- * discard every note's content. The chunk is small (one note) and
- * self-contained, so a parse failure costs one note rather than the file.
+ * Parse one `<note>` chunk in XML mode, not HTML mode: the ENML body arrives inside a CDATA
+ * section, which the HTML parser turns into a bogus comment, discarding the note's content. A parse
+ * failure costs one note, not the file.
  */
 function parseNoteChunk(chunk: string): EnexNote | null {
   const doc = new DOMParser().parseFromString(chunk, 'application/xml');
@@ -961,7 +839,7 @@ function parseNoteChunk(chunk: string): EnexNote | null {
     updatedAt: parseEnexDate(text('updated')),
     sourceUrl: attr('source-url'),
     // The place Evernote recorded when the note was made, with its name when
-    // it has one. Spec: docs/internal/specs/note-location.md (section 6)
+    // it has one.
     place: importedLocation(attr('latitude'), attr('longitude'), attr('place-name')),
     reminderTime: parseEnexDate(attr('reminder-time')),
     reminderDone: parseEnexDate(attr('reminder-done-time')),

@@ -1,14 +1,8 @@
 /**
- * A WebDAV folder's listing (docs/contrib/own-storage.md, PR 5): one
- * PROPFIND (`Depth: 1`) multistatus read into its entries, and the account's
- * files among them. Pure, so the WebDAV module (webdavBackend.ts) and the
- * setting's test round trip (ownStorageDavTest.ts) read a listing alike.
- *
- * Only files directly in the account's folder whose name is a lowercase uuid
- * count, never the folder itself or a folder in it. An answer that is not a
- * whole multistatus (cut on the way, an element left open, a response
- * without exactly one `href`) is no listing at all, and neither is one with
- * no entry for the folder itself.
+ * A WebDAV folder's listing: one PROPFIND (`Depth: 1`) multistatus read into its
+ * entries, and the account's files among them. Pure, so webdavBackend.ts and
+ * ownStorageDavTest.ts read a listing alike. Only files directly in the folder
+ * named by a lowercase uuid count, and a multistatus that is not whole is no listing.
  */
 import { UUID_SHAPE } from '@notes/shared';
 import type { BlobEntry } from './blobStore';

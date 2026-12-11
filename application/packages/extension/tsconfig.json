@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "paths": { "@web/*": ["../web/src/*"] }
   },
-  "include": [".wxt/wxt.d.ts", "entrypoints/**/*", "src/**/*", "wxt.config.ts", "catalog-keys.ts"]
+  "include": [".wxt/wxt.d.ts", "entrypoints/**/*", "src/**/*", "wxt.config.ts", "catalog-keys.ts", "../clipper/src/gfm.d.ts"]
 }

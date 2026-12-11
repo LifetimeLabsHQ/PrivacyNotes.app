@@ -33,10 +33,9 @@ export interface NoteConflict {
 }
 
 /**
- * The guard a push uses for a row that records no server generation (never
- * pushed, or last synced before generations were recorded). It matches no
- * nonce, so the conditional update always misses and the conflict read
- * decides: an insert when the server lacks the row, a merge with no base
+ * The guard a push uses for a row that records no server generation. It
+ * matches no nonce, so the conditional update always misses and the conflict
+ * read decides: an insert when the server lacks the row, a merge with no base
  * when it holds one. Such a row never writes over a version it has not seen.
  */
 export const UNRECORDED_GENERATION = 'unrecorded';
@@ -46,9 +45,8 @@ export const EPOCH_CURSOR = '1970-01-01T00:00:00Z';
 
 /**
  * The cursor is stored as `<changed_at>|<id>` so the sweep can resume
- * mid-tie. Values written before migration 0065 are a bare timestamp:
- * read those as "start of that instant, no id", which re-reads that one
- * instant and is harmless (re-applying a row is idempotent), where
+ * mid-tie. A bare timestamp reads as "start of that instant, no id", which
+ * re-reads that instant harmlessly (re-applying a row is idempotent), where
  * guessing an id could skip one.
  */
 export function parseCursor(raw: string): [string, string | null] {
@@ -62,11 +60,9 @@ export function formatCursor(at: string, id: string | null): string {
 }
 
 /**
- * The row on disk is still the copy a pass read: the same stamp and the same
- * fields. The stamp alone is not enough, because some writes keep it on
- * purpose (a date stamped on a new item at its birth stamp, a derived title),
- * and a pass that read the row before such a write would mark it clean unsent.
- * Spec: docs/contrib/sync-protocol.md (section 2, every accepted push)
+ * The row on disk is still the copy a pass read: the same stamp and fields.
+ * The stamp alone is not enough, since some writes keep it on purpose (a
+ * derived title), and the pass would mark such a row clean unsent.
  */
 export function unchangedSince(current: LocalNote, read: LocalNote): boolean {
   return current.updatedAt === read.updatedAt && fieldsEqual(fieldsOfLocal(current), fieldsOfLocal(read));
@@ -111,8 +107,7 @@ export function rowPayloadOf(note: LocalNote) {
 }
 
 /** The `updated_at` a push sends for the note, in the one form its binding
- *  seals, so the two always match.
- *  Spec: docs/internal/plans/payload-row-binding.md (section 2, one form) */
+ *  seals, so the two always match. */
 export function sentStampOf(note: Pick<LocalNote, 'updatedAt'>): string {
   return bindStamp(serverStamp(note.updatedAt));
 }
@@ -125,8 +120,7 @@ export function rowBindOf(note: Pick<LocalNote, 'id' | 'updatedAt'>): NoteBind {
 /** Sent with every write of a note's content: this app seals the row
  *  binding. The server's gate (0173, `notes_client_bind`) refuses a content
  *  write without it once the switch is on, so an old app that writes no
- *  binding cannot sync a note then. The server never stores it.
- *  Spec: docs/internal/plans/payload-row-binding.md (section 5) */
+ *  binding cannot sync a note then. The server never stores it. */
 export const CLIENT_BIND = { client_bind: 1 } as const;
 
 /** The exact length of the base64 ciphertext a push sends for the note, the
@@ -165,12 +159,9 @@ export type RemoteRow = {
    */
   ingested_at: string;
   /**
-   * Server-assigned change clock: set to now() by trigger on every
-   * INSERT and UPDATE, never influenced by the client. The single key
-   * the pull filters, sorts and keyset-pages on. Being pure server time
-   * is what makes the ascending sweep safe: no client clock (skewed, or
-   * an edit-time updated_at pushed hours later) can land a change
-   * behind a cursor that already passed it.
+   * Server-assigned change clock, set by trigger on every INSERT and UPDATE.
+   * The key the pull sorts and pages on. Pure server time keeps the sweep
+   * safe: no client clock can land a change behind a cursor that passed it.
    * Spec: packages/supabase/migrations/history/0066_notes_changed_at_server_assigned.sql
    */
   changed_at: string;
@@ -183,12 +174,10 @@ export type RemoteRow = {
 };
 
 /**
- * What a `sync()` call actually did. Callers that make decisions based
- * on post-sync local state (e.g. the welcome-note seed gate) MUST check
- * `ran` and `pullOk`: a mutex-skipped or failed-pull pass leaves
- * IndexedDB unrepresentative of the server, and acting on it produced
- * a false "fresh vault" verdict while a concurrent first pull was still
- * in flight.
+ * What a `sync()` call actually did. A caller that decides from post-sync
+ * local state (e.g. the welcome-note seed gate) must check `ran` and
+ * `pullOk`: a skipped or failed-pull pass leaves IndexedDB unrepresentative
+ * of the server, and acting on it gives a false "fresh vault" verdict.
  */
 export type SyncResult = {
   /** False when the call was a no-op (demo mode, below the release floor,
@@ -207,19 +196,16 @@ export type SyncResult = {
   /** True when the pass wrote this device's notes: rows pulled or applied,
    *  or a push that marked a row clean, deleted one or merged one. A poll
    *  tick that wrote nothing reports false, a dirty note that cannot push
-   *  included, so callers can skip vault-sized post-pass work (#643). */
+   *  included, so callers can skip vault-sized post-pass work. */
   changed: boolean;
   /** Set when the push stopped before it reached every dirty row. The stop
    *  raises no per-note error, so this is the only record the pass keeps
    *  of the rows it left behind. */
   halted?: PushHalt;
   /** True when the server refused one or more note writes on the account's
-   *  storage limit. The pass still ran to its end: every other row was sent,
-   *  and the pull is as complete as `pullOk` says, so the caller shows the
-   *  "Storage full" banner and goes on with the rest of its pass (the
-   *  settings, the blob sweep that frees the space, the quota read). The
-   *  refused rows stay dirty for the next pass (beta #204 items 1 and 2).
-   *  Spec: docs/contrib/over-quota-lifecycle.md */
+   *  storage limit. The pass still ran to its end, so the caller shows the
+   *  "Storage full" banner and goes on with the rest of its pass. The
+   *  refused rows stay dirty for the next pass. */
   quotaRefused?: true;
   /** Which quota refused the write when `quotaRefused` is true. */
   quotaRefusedReason?: 'storage' | 'noteCount';

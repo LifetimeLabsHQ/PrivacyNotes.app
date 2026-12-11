@@ -7,6 +7,7 @@ import { signedOutSince } from '../liveSignIn';
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
 import { epochOf, KeyEpochUnknown, openWithRing } from '../keyRing';
 import { PhraseReplacedError, reportPhraseReplaced } from '../phraseReplaced';
+import { SessionUnboundError } from '../sessionUnbound';
 import { buildSyncBase, compareStamps, fieldsOfLocal, fieldsOfPayload } from '../noteMerge';
 import { markCopiesPinProtected } from '../notesRepo';
 import { sameContent } from '../editStamp';
@@ -130,28 +131,23 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
     if (local?.syncedNonce === row.nonce) echoIds.add(row.id);
     // Both dirty values win over a pull: 1 is a plaintext-era unsynced
     // edit, 2 is a sealed unsynced edit (the value old bundles cannot
-    // see). Spec: docs/internal/specs/local-at-rest.md (5.2, the dirty fence)
+    // see).
     if (local && (local.dirty === 1 || local.dirty === 2)) continue;
     const heal = healBases && local !== undefined && noteBaseOf(local) === undefined;
     // A row older than the clean copy here is skipped, as before, unless it
     // may be a rollback: then it is opened first, so its binding decides.
     // This device's own generation is never one.
-    // Spec: docs/internal/plans/payload-row-binding.md (section 4.1)
     // In the form the server holds, so a stamp with no zone is not read as
     // this device's local time.
     const older = local !== undefined && compareStamps(sentStampOf(local), row.updated_at) > 0;
     if (heal) healIds.add(row.id);
     else if (older && local.syncedNonce === row.nonce) continue;
-    // Equal stamps: our own pushed generation echoing back carries the
-    // nonce we recorded at push time - skip it, it is our own echo. A
-    // DIFFERENT nonce under an equal stamp is another device's write
-    // carrying the same stamp (#156), a write that kept its stamp (the
-    // derived-title commit): apply it, or this device keeps its older
-    // copy with dirty=0 and the two sides diverge silently until the
-    // next edit. Rows with no recorded nonce (never synced from
-    // this device, pre-upgrade rows) are still skipped outside the base
-    // heal - their equal-stamp case is the harmless echo, and applying
-    // would re-write the whole vault on every cursor heal.
+    // Equal stamps: our own pushed generation echoing back carries the nonce
+    // recorded at push time, so it is skipped. A different nonce under an
+    // equal stamp is another device's write that kept its stamp (the derived-
+    // title commit): apply it, or the sides diverge silently. Rows with no
+    // recorded nonce stay skipped outside the base heal; applying them would
+    // re-write the whole vault on every cursor heal.
     if (
       !heal &&
       local &&
@@ -273,48 +269,11 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
 // Result: two total re-renders regardless of vault size.
 export async function pullPass(ctx: PassCtx): Promise<void> {
   const { supabase, pubkey, deviceId, onBatch, opts, generation, signedInAt, cursorEpochMoved, notesAt } = ctx.inputs;
-  // Ascending keyset sweep over `changed_at` (migrations 0065 + 0066).
-  //
-  // `changed_at` is a server-assigned change clock - a trigger stamps
-  // now() on every INSERT and UPDATE, and no client value can touch
-  // it. One column replaces the three ORed clauses this filter used
-  // to carry (edits, tombstones, and backdated imports per 0063).
-  //
-  // ASCENDING and keyset, not DESC and offset, and that is the whole
-  // point. Offset paging assumes the result set holds still; a device
-  // pushing concurrently rewrites updated_at to now(), which moves
-  // that row to the front of a DESC ordering and pushes unread rows
-  // past the window the reader has already gone by. Those rows are
-  // never returned, and the cursor then advances beyond them, so no
-  // later filter can match them - silent permanent divergence, with
-  // the client still reporting "Synced" (measured 2026-08-03: a
-  // second client at 503 of 525 rows stale). Sorting ascending
-  // inverts the failure: a write can only move a row FORWARD, toward
-  // rows the sweep has not reached yet, so it can never hide one.
-  //
-  // The keyset is compound because ties are guaranteed, not rare: a
-  // bulk import or bulk trash commits in one transaction, so hundreds
-  // of rows share a changed_at to the microsecond. Paging on
-  // changed_at alone would skip a whole tie group at a page boundary
-  // or spin on it forever.
+  // Ascending keyset sweep over `changed_at` (migrations 0065 + 0066): a
+  // concurrent push cannot hide a row, and the id tiebreak covers bulk writes.
   /**
-   * One page of the sweep, oldest first.
-   *
-   * The owner equality is named here as well as enforced by row level
-   * security, and it is not redundant. A policy expression is a constant
-   * the planner cannot see until the statement runs, so even in its
-   * uncorrelated form it gives an index condition with no row estimate
-   * behind it. A literal gives the planner this account's real statistics,
-   * and that is what lets `notes(user_pubkey, changed_at, id)` serve both
-   * branches of the tie-group OR as index conditions instead of one broad
-   * owner seek plus a filter and a sort. With it, the planner cost of a
-   * page at a recent cursor drops by about two orders of magnitude.
-   *
-   * It never widens anything. The policy still decides what is visible, so
-   * a pubkey that is not the session's returns nothing whatever this says;
-   * the client already holds the vault pubkey and already validated its
-   * session claim before the pass started. The equality is grouped ahead of
-   * the cursor predicate so the OR pair stays one unit.
+   * One page, oldest first. The owner equality is not redundant with RLS: a
+   * literal gives the planner real statistics for the index. It widens nothing.
    */
   const pullPage = (afterAt: string, afterId: string | null, limit: number) => {
     const base = supabase.from('notes').select('*').eq('user_pubkey', pubkey);
@@ -329,18 +288,19 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
       .limit(limit);
   };
 
-  const handleHeartbeatVerdict = (verdict: boolean | 'phrase_replaced' | 'mfa_required') => {
+  const handleHeartbeatVerdict = (verdict: boolean | 'phrase_replaced' | 'mfa_required' | 'session_unbound') => {
     if (!verdict) throw new DeviceRevokedError();
     // The account changed its phrase and this device holds an earlier one
     // (heartbeat() reported it): no pulled row is processed and nothing is
     // written. Every unsynced edit stays for the pass after the new phrase.
-    // Spec: docs/internal/plans/phrase-change.md (section 7)
     if (verdict === 'phrase_replaced') throw new PhraseReplacedError('retired');
     // The 2FA gate refused the heartbeat. A quiet pull touches no row and is
     // never refused, so the pass stops here, as on a refused read: the sync
     // catch asks whether the account replaced its phrase, then for a code.
-    // Spec: docs/internal/plans/phrase-change.md (section 7)
     if (verdict === 'mfa_required') throw new MfaRequiredError();
+    // A session with no device binding past its grace: the sync catch
+    // registers this device again (sessionUnbound.ts).
+    if (verdict === 'session_unbound') throw new SessionUnboundError();
   };
 
   const handleTickOutcome = (outcome: SyncTickOutcome): boolean => {
@@ -352,18 +312,17 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
       throw new PhraseReplacedError('retired');
     }
     if (outcome.kind === 'mfa_required') throw new MfaRequiredError();
+    if (outcome.kind === 'session_unbound') throw new SessionUnboundError();
     if (outcome.kind === 'session_expired') throw new SessionExpiredError();
     return outcome.kind === 'ok';
   };
 
-  // Unified sync_tick (migration 0192): replaces device_heartbeat inside
-  // syncInner. When this device holds a valid compound cursor and no pending
-  // heals, decrypt retries, held tombstones, or step-3 storage holds, a clean
-  // tick (`notes_changed === false`) skips the notes SELECT completely while
-  // Phase 2 PUSH still runs unconditionally for any local dirty rows. On cold
-  // boot or any pending work, sync_tick runs in parallel with phase 1 pull
-  // (zero added latency). Any unexpected tick error fails open to legacy
-  // heartbeat() + pullPage() for this pass.
+  // Unified sync_tick (migration 0192) replaces device_heartbeat in syncInner.
+  // With a valid compound cursor and no pending heals, retries, held
+  // tombstones or step-3 holds, a clean tick (`notes_changed === false`) skips
+  // the notes SELECT; Phase 2 PUSH still runs for dirty rows. Otherwise it runs
+  // in parallel with the phase 1 pull. A tick error fails open to heartbeat()
+  // + pullPage() for this pass.
   const retryIds = readRetryIds((await db.kv.get(PULL_RETRY_KEY))?.value);
   const step3Hold = notesAt.where !== 'server' || ctx.state.waitingAtStart.size > 0 || (await readLastNotesSyncMode()) === 'storage';
   const tickCanSkipPull =
@@ -439,27 +398,17 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
     ctx.state.batchHadError = true;
   } else {
     /**
-     * Apply one page and step the keyset to its last row.
-     *
-     * The cursor only ever moves to a row this sweep has actually
-     * written, which is what makes an interrupted pull safe. Note the
-     * durability boundary: the in-memory advance is only persisted
-     * after a CLEAN sweep (see the persist block after the pull), so
-     * a failed page discards this pass's progress and the next pass
-     * re-reads from the last persisted cursor - idempotent, and the
-     * safe direction. Rows the sweep skips on purpose (a local dirty
-     * edit, a local copy already newer) still count as applied - the
-     * client has deliberately decided their fate and re-reading them
-     * forever would strand the cursor.
+     * Apply one page and step the keyset to its last row. The cursor persists
+     * only after a clean sweep, so a failed page re-reads from the last saved
+     * cursor. Rows skipped on purpose (local dirty edit, newer local copy)
+     * still count as applied, or the cursor would strand on them.
      */
     const applyPage = async (rows: RemoteRow[], moveCursor = true) => {
-      // Sign-out began mid-pass: stop writing. The wipe has run (or
-      // is running), and repopulating the freshly cleared IndexedDB
-      // with decrypted rows would leave this account's plaintext
-      // sitting on a signed-out machine until the next sign-in. The
-      // owner marker covers the cross-tab account switch the same
-      // way: local storage that another account now owns must not
-      // receive this account's decrypted rows.
+      // Sign-out began mid-pass: stop writing, or the cleared IndexedDB gets
+      // repopulated with decrypted rows and this account's plaintext sits on a
+      // signed-out machine. The owner marker covers the cross-tab account
+      // switch the same way: another account's local storage must not receive
+      // this account's decrypted rows.
       if (generation !== syncState.syncGeneration || !ownsLocalData(pubkey)) return;
       if (moveCursor) for (const r of rows) ctx.state.sweptIds.add(r.id);
       const { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks, waitingRows, pausedIds } = await processBatch(ctx, rows);
@@ -474,7 +423,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
       // A row that does not open leaves this device's copy as it is, and
       // goes on the list a later screen reads (unopenedRows.ts); one that
       // opens, carries this device's own generation again or is a
-      // tombstone leaves it (beta #203, option A).
+      // tombstone leaves it.
       const failedSet = new Set(failedIds);
       await recordUnopenedRows({
         failed: rows.filter((r) => failedSet.has(r.id)).map((r) => ({ id: r.id, nonce: r.nonce })),
@@ -484,14 +433,11 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
       // sweep stops the cursor below.
       if (!moveCursor) for (const id of heldIds) ctx.state.decryptFailed.add(id);
       if (toPut.length > 0 || tombstoneIds.length > 0) {
-        // Re-check inside one transaction before writing: an autosave
-        // can land between processBatch's bulkGet snapshot and this
-        // write, and blind-putting the server copy would erase the
-        // fresh keystrokes AND mark the row clean, so the edit would
-        // never push. The push side carries the equivalent guard
-        // (recordPushed's timestamp check); this is the pull side of
-        // the same hazard. Tombstones wait for the end of the sweep
-        // (settleTombstones below).
+        // Re-check inside one transaction: an autosave can land between
+        // processBatch's bulkGet snapshot and this write, and a blind put would
+        // erase fresh keystrokes and mark the row clean, so the edit never
+        // pushes. The push side has the same guard (recordPushed's timestamp
+        // check). Tombstones wait for the sweep's end (settleTombstones below).
         await db.transaction('rw', db.notes, db.replacedCopies, async () => {
           const current = await db.notes.bulkGet(toPut.map((n) => n.id));
           const safe = toPut.filter((n, i) => {
@@ -502,7 +448,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
             if (healIds.has(n.id)) return true;
             // Same predicate processBatch applied, re-evaluated against
             // the live row: strictly newer, or the equal-stamp
-            // foreign-nonce case (#156).
+            // foreign-nonce case.
             // In the form the server holds (sentStampOf): a stamp with no
             // zone is not read as this device's local time.
             return (
@@ -563,16 +509,12 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
     }
 
     // ── Phase 2: sweep to the end, no intermediate renders ──────
-    // A short page means the server had nothing left AT THAT MOMENT.
-    // Anything written afterwards carries a larger changed_at, so it
-    // sits ahead of the cursor and the next pass picks it up. The one
-    // residual window is commit visibility: a transaction that was
-    // assigned now() before our read but commits after it can land
-    // just behind the cursor. Documented as accepted in
-    // sync-protocol.md section 7 - do not treat this comment as a
-    // no-window guarantee.
+    // A short page means the server had nothing left at that moment; later
+    // writes carry a larger changed_at and the next pass gets them. Residual
+    // window: a transaction given now() before our read that commits after it
+    // can land just behind the cursor. Accepted in sync-protocol.md section 7;
+    // not a no-window guarantee.
     if (rows.length === PHASE1_SIZE && !ctx.state.sweepHeld) {
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         // Sign-out began mid-sweep: applyPage above has stopped
         // writing AND stopped advancing the in-memory cursor, so

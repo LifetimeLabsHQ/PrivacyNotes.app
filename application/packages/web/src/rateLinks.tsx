@@ -1,14 +1,19 @@
 import { useTranslation } from 'react-i18next';
 import type { ModalLink } from './LinksList';
-import { APP_STORE_URL, PLAY_STORE_URL } from './hosts';
-import { AppleLogo, ArrowsLeftRight, GithubLogo, GooglePlayLogo, Heart, ShieldCheck, SquaresFour, Star } from './icons';
+import { useCopyToClipboard } from './clipboard';
+import { APEX_ORIGIN, APP_STORE_URL, PLAY_STORE_URL } from './hosts';
+import { activeLocale } from './i18n';
+import { META } from './marketingMeta';
+import { AppleLogo, ArrowsLeftRight, ChatsCircle, Export, GithubLogo, GooglePlayLogo, Heart, ShieldCheck, SquaresFour, Star } from './icons';
+import { Button, ButtonRow, SectionEyebrow } from './ui';
+import { useIsMobile } from './useIsMobile';
 
 /**
  * The review platforms where a public rating helps discovery.
  *
  * Two surfaces render this list: the Rate modal off the sidebar footer, and
- * the About modal's Rating tab. It lives here so adding a platform is one
- * edit rather than two that drift.
+ * the About modal's Rate or share tab. It lives here so adding a platform is
+ * one edit rather than two that drift.
  */
 export function useRateLinks(): ModalLink[] {
   const { t } = useTranslation('landing');
@@ -88,6 +93,65 @@ export function RateOutro() {
         className="ms-1.5 inline-block align-[-0.1em] text-red-500"
         aria-hidden="true"
       />
+    </>
+  );
+}
+
+/**
+ * "Tell a friend", above the rating cards on both surfaces: the homepage's
+ * browser title in the app language and the site link, to copy or to hand to
+ * the phone's share sheet. The title comes from `marketingMeta.ts`, so the
+ * message is already in every language and never drifts from the homepage.
+ * A phone with a share sheet gets Share and Copy (a canceled sheet stays
+ * silent, any other failure copies instead); everywhere else one Copy
+ * message. It ends with the heading of the rating cards that follow, so the
+ * two surfaces stack the sections the same way. A share or a copy counts as
+ * giving back, like opening a rating link (`onShared`).
+ */
+export function TellAFriend({ onShared }: { onShared?: () => void } = {}) {
+  const { t } = useTranslation('landing');
+  // The phone test of the Burn after reading share (BurnShareModal).
+  const canShare = useIsMobile() && typeof navigator.share === 'function';
+  const { copy, copied } = useCopyToClipboard();
+  const line = (META[activeLocale()] ?? META.en!).title;
+  const copyMessage = () => {
+    copy(`${line} ${APEX_ORIGIN}`, 'message');
+    onShared?.();
+  };
+
+  async function share() {
+    try {
+      await navigator.share({ text: line, url: APEX_ORIGIN });
+      onShared?.();
+    } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      copyMessage();
+    }
+  }
+
+  const copiedLabel = copied ? t('auth:createPhrase.copied') : undefined;
+  return (
+    <>
+      <SectionEyebrow icon={ChatsCircle} className="mb-2">{t('rate.shareHeading')}</SectionEyebrow>
+      <p className="rounded-lg border border-divider px-3 py-3 text-body">
+        {line}{' '}
+        <span dir="ltr" className="text-accent">{APEX_ORIGIN}</span>
+      </p>
+      <ButtonRow className="mt-2">
+        {canShare ? (
+          <>
+            <Button variant="primary" icon={<Export aria-hidden="true" />} onClick={() => void share()}>
+              {t('shell:noteOptionsMenu.share')}
+            </Button>
+            <Button action="copy" onClick={copyMessage}>{copiedLabel}</Button>
+          </>
+        ) : (
+          <Button action="copy" variant="primary" onClick={copyMessage}>
+            {copiedLabel ?? t('rate.copyMessage')}
+          </Button>
+        )}
+      </ButtonRow>
+      <SectionEyebrow icon={Star} className="mt-5 mb-2">{t('rate.ratingsHeading')}</SectionEyebrow>
     </>
   );
 }

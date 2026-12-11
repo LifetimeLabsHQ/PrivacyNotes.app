@@ -9,7 +9,6 @@
  * plaintext chunk) during upload and re-encryption, and ~16 MiB (one 8 MiB
  * sealed chunk + one 8 MiB plaintext chunk) during streaming download.
  *
- * Spec: docs/internal/plans/r2-migration-spec.md (section 8)
  */
 
 import {
@@ -23,7 +22,6 @@ import {
   createChunkedTrailer,
   createSha256HexHasher,
   deriveChunkedFileKey,
-  encodeChunkedTrailer,
   openChunkWithFileKey,
   partCountFor,
   partSealedRange,
@@ -176,7 +174,6 @@ async function hashPartPlaintext(
  * device's files confirm a known file or its name. The resume check
  * needs equality only, on this device, while it is unlocked. Throws with no
  * key, as the account key's absence does.
- * Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
  */
 async function resumeMac(label: string, value: string): Promise<string> {
   const key = localDataKeyCopy();

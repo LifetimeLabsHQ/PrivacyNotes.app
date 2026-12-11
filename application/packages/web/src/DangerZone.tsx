@@ -58,9 +58,8 @@ export async function wipeThisDevice(
   // sweep takes the mark with every other app key.
   beginSignOutMark('wipe');
   markPhoneShareInboxPending();
-  // The phrase and the wrapped doors go before the first await, as a
-  // sign-out's do: a wipe that does not end must not leave the phrase at
-  // rest for the next start to sign in with (beta.privacynotes.app #211).
+  // The phrase and the wrapped doors go before the first await: a wipe that does not end must not leave the phrase
+  // at rest for the next start to sign in with.
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
   removeBiometricCredential('wipe');
   removePinWrappedPhrase();
@@ -73,14 +72,12 @@ export async function wipeThisDevice(
   authed.encryptionKey.fill(0);
   authed.signingPrivateKey.fill(0);
   clearLocalDataKey();
-  // Kill the Supabase session before wiping storage, locally only:
-  // after an account deletion the server user is gone, and a device
-  // wipe keeps the account. Without this the sb-* session key survives
-  // and hydrateFromOAuthSession treats a re-signup as a returning user.
-  // With a deadline: a request that never answers must not hold the wipe
-  // below, which removes the session whatever the library did.
-  //
-  // Not in demo or local-only mode: neither holds a Supabase session.
+  // Kill the Supabase session before wiping storage, locally only: after an
+  // account deletion the server user is gone, and a device wipe keeps the
+  // account. Without this the sb-* key survives and hydrateFromOAuthSession
+  // treats a re-signup as a returning user. The deadline keeps a hung request
+  // from holding the wipe, which removes the session anyway. Not in demo or
+  // local-only mode: neither holds a Supabase session.
   if (!isDemoMode()) {
     if (!localOnlyVault) {
       let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -93,8 +90,8 @@ export async function wipeThisDevice(
   }
   // What outlives the database: the Markdown folder the restore would
   // reopen for whoever signs in next, the backup destination, the model
-  // and plugin files in Cache Storage (beta.privacynotes.app #214 items 2
-  // and 3). Each one fails alone; none stops the wipe.
+  // and plugin files in Cache Storage. Each one fails alone; none stops the
+  // wipe.
   const shareInboxCleared = await forgetDeviceLeftovers({
     forgetFolder,
     clearDestination,
@@ -117,11 +114,10 @@ export async function wipeThisDevice(
 }
 
 /**
- * `ownFiles`: the account's files are in its own storage (a developer build
- * only; docs/contrib/own-storage.md, O3). A key record in any other state (a
+ * `ownFiles`: the account's files are in its own storage.
+ * A key record in any other state (a
  * move not done, one moved back) leaves copies there too, so the dialog reads
- * the record itself and says the storage is not touched for those as well; it
- * offers the emptying only where this device can reach the storage.
+ * the record itself; it offers the emptying only where this device reaches it.
  */
 export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStarted: () => void; ownFiles?: boolean }) {
   const { t } = useTranslation('settings');
@@ -139,7 +135,7 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
   const [error, setError] = useState<string | null>(null);
   // null = unchecked, true/false = result of has_active_storage_sub RPC.
   // We block server-side deletion until the user cancels their storage
-  // sub in Paddle (surface-and-defer per gap #8).
+  // sub in Paddle.
   const [hasActiveSub, setHasActiveSub] = useState<boolean | null>(null);
   // O3 (fig 14): how many files the person's storage holds, and whether this device empties it after the deletion.
   const [hasRecord, setHasRecord] = useState(false);
@@ -267,14 +263,14 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
       if (deleteServer) {
         // A person may take longer than the network timeout to find a code.
         // Keep this prompt before the timed deletion and bind its result to
-        // the same vault/session before touching data. tests/dangerZoneMfa.test.ts.
+        // the same vault/session before touching data.
         const before = (await supabase.auth.getSession()).data.session;
         const identity = mfaSessionIdentity(before);
         if (!identity || !before || jwtPayloadPubkey(before.access_token) !== authed.pubkey) throw new MfaCancelledError();
         await ensureLevel2(supabase, { force: true, allowLocalUse: true });
         // Re-poll storage sub status right before deleting - the user may
-        // have cancelled their sub in another tab since the DangerZone
-        // expanded. Catches multi-tab races before the 409. See gap #44.
+        // have canceled their sub in another tab since the DangerZone
+        // expanded. Catches multi-tab races before the 409.
         const { data: subNow } = await supabase.rpc('has_active_storage_sub');
         if (subNow === true) {
           setHasActiveSub(true);
@@ -300,7 +296,7 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
         // in-flight `sync()` started before this click can still land
         // upserts after the server delete - we can't abort it from out
         // here, but we can prevent NEW syncs; the server settles the old
-        // one (see below). See gap #3.
+        // one (see below).
         setDeletingAccount(true);
 
         const deleteArgs = {
@@ -312,7 +308,6 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
         };
         // Timeout guard: if the edge function hangs, don't leave sync
         // paused indefinitely. 60s is generous for a cold-start + DB ops.
-        // See gap #43.
         const DELETE_TIMEOUT_MS = 60_000;
         const deleting = () => Promise.race([
           deleteAccountServer(deleteArgs),

@@ -7,7 +7,6 @@
 //! context) on the mock runtime, with stand-in commands of the same names,
 //! so it decides exactly what the app decides for a call from each window.
 //! Which commands each window's web code calls is
-//! tests/desktopCapabilities.test.ts (vitest).
 #![cfg(not(any(target_os = "android", target_os = "ios")))]
 
 use tauri::test::{get_ipc_response, mock_builder, INVOKE_KEY};

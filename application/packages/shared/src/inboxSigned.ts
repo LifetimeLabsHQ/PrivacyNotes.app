@@ -1,17 +1,8 @@
-/**
- * The signed inbox row (wire byte 3): a seal that holds while either X25519
- * or ML-KEM-768 holds, with the sender's Ed25519 signature inside it.
- *
- * A legacy row (bytes 1 and 2, extension.ts) names no sender and is sealed
- * with X25519 alone. A connection that paired with a version 2 code holds a
- * seed of its own and the account's ML-KEM public key, and seals every row
- * here instead. Only the app's reader, the extension and the command line
- * import this module, the app with a dynamic import: ML-KEM stays off the
- * boot path.
- *
- * Every construction here is pinned by tools/crypto-kat.mjs.
- * Spec: docs/internal/plans/inbox-signed-hybrid.md (section 4)
- */
+/** The signed inbox row (wire byte 3): a seal that holds while either X25519
+ *  or ML-KEM-768 holds, with the sender's Ed25519 signature inside it. A legacy
+ *  row (bytes 1 and 2, extension.ts) names no sender. Only the app's reader (a
+ *  dynamic import: ML-KEM stays off the boot path), the extension and the
+ *  command line import this module. Pinned by tools/crypto-kat.mjs. */
 
 import { ed25519, x25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
@@ -69,10 +60,9 @@ const KEM_CT_BYTES = 1088;
 
 /**
  * The account's ML-KEM-768 pair, the same on every app of one key epoch. From
- * the content key, never from the X25519 inbox secret: a quantum computer that
- * breaks X25519 learns that secret, and nothing about the content key. The key
- * ring holds the content key of each earlier epoch, so an earlier pair is
- * derived the same way.
+ * the content key, never the X25519 inbox secret: a quantum computer that
+ * breaks X25519 learns that secret, and nothing about the content key. An
+ * earlier epoch's pair comes from that epoch's content key in the key ring.
  */
 export function deriveInboxKemKeyPair(contentKey: Uint8Array): InboxKemKeyPair {
   if (contentKey.length !== 32) throw new Error('a content key is 32 bytes');

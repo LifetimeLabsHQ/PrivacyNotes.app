@@ -3,9 +3,9 @@ id: 7f22
 title: "Samedi : mont Fuji"
 ---
 
-Sorti de l'hôtel à cinq heures. Deux heures de train, et la ville avait tout simplement disparu.
+![Le mont Fuji, neige au sommet, encadré par des fleurs de cerisier.](/onboarding/fuji.webp){width=100 cover=50}
 
-![Le mont Fuji, neige au sommet, encadré par des fleurs de cerisier.](/onboarding/fuji.webp)
+Sorti de l'hôtel à cinq heures. Deux heures de train, et la ville avait tout simplement disparu.
 
 ```map
 35.3606, 138.7274

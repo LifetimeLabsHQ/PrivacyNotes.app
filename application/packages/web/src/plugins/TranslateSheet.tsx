@@ -17,15 +17,9 @@ import { detectLanguage, languagesOnDevice, modelOfDetected, modelOfLocale, TRAN
 import type { TranslateRequest } from './pluginDoors';
 
 /**
- * The Translate sheet: "From" (found by eld, editable), "To" (the app
- * language, or the last one used when the note is already in it), then the
- * translation, read-only, rendered as Markdown, with Copy and "Save as new
- * note". A language that is not on this device shows its download in the
- * sheet, and one whose switch is off its "Turn on". A job stopped from
- * outside (the note went, or was locked) closes the sheet. The note is never
- * changed (D15), and the translation exists only in memory until it is
- * saved (D16).
- * Spec: docs/internal/plans/plugins.md (section 6.5)
+ * The Translate sheet: a language not on this device shows its download, one switched
+ * off its "Turn on". A job stopped from outside (the note went, or was locked) closes
+ * the sheet. The note is never changed, and the translation lives only in memory until saved.
  */
 
 /** The last "To" language, for a note already in the app language. A language code, never note text. */
@@ -41,7 +35,7 @@ function lastTo(): string | null {
 
 const keyOf = (m: string): PluginKey => `translate.${m}`;
 
-/** Ready on this device: downloaded and switched on. A language switched off in Settings is not used (beta #239 item 13). */
+/** Ready on this device: downloaded and switched on. A language switched off in Settings is not used. */
 const isHere = (status: string) => status === 'on';
 
 export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
@@ -155,7 +149,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
   };
 
   // A job stopped from outside (its note deleted, trashed or gated) leaves
-  // the store: the sheet goes with it rather than wait for ever (beta #239 item 11).
+  // the store: the sheet goes with it rather than wait for ever.
   useEffect(() => {
     if (jobId && !job && !ended.current.has(jobId)) onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,7 +157,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
 
   const save = async () => {
     if (result === null || !to || saving) return;
-    // One save per click: a second click while the first runs would make a second note (beta #239 item 10).
+    // One save per click: a second click while the first runs would make a second note.
     setSaving(true);
     try {
       // A note with no title of its own keeps none, so the copy's title follows its first line.

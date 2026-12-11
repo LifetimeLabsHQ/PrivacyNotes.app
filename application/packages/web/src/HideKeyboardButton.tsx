@@ -35,11 +35,10 @@ function HideKeyboardButtonView({ onHide, className = '' }: { onHide?: () => voi
 }
 
 /**
- * Header hide-keyboard button shared across overlays (`QuickSwitcher`, `Modal`,
- * `SettingsWindow`). Renders ONLY when `needsInAppKeyboardDismiss()` is true
- * (native iOS app, where `keyboard_accessory.rs` strips the system Done bar)
- * and the soft keyboard is open - never duplicating iOS Safari's `^ v Done` bar
- * or Android's system keyboard-dismiss chevron.
+ * Renders only when `needsInAppKeyboardDismiss()` is true (native iOS app,
+ * where `keyboard_accessory.rs` strips the system Done bar) and the soft
+ * keyboard is open - never duplicating iOS Safari's `^ v Done` bar or
+ * Android's system keyboard-dismiss chevron.
  */
 export function HideKeyboardButton({ open, onHide, className }: Props) {
   if (!needsInAppKeyboardDismiss()) return null;

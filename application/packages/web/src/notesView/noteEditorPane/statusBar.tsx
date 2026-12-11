@@ -3,6 +3,7 @@ import { setFooterPinnedPref } from '../../editorPrefs';
 import { StatusLineMenu } from '../StatusLineMenu';
 import type { useEditorSession } from '../../useNoteEditing';
 import { WordCount } from '../../WordCount';
+import type { SelectionCounts } from '../../wordCountUtils';
 import { storedNoteBytes } from '../../sync';
 import { readPageNumbers, toggleEditorPageNumbersSetting } from '../../pageNumbers';
 import type { NoteEditorPaneProps } from './types';
@@ -27,11 +28,12 @@ export function renderStatusBar(args: Pick<ReturnType<typeof useTextViews>,
     footerPinned: boolean;
     readOnlyText: boolean;
     t: TFunction<'notes', undefined>;
+    selectionCounts: SelectionCounts | null;
   }) {
   const {
     showStatusBar, footerDivider, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
     onOverSyncLimit, selectedEditorMode, invisibles, setInvisibles, showEditorPageNumbers, mutateSettings, footerScreen,
-    footerPinned, readOnlyText, toggleEditorMode, t,
+    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts,
   } = args;
   return showStatusBar && (
     <div
@@ -44,8 +46,13 @@ export function renderStatusBar(args: Pick<ReturnType<typeof useTextViews>,
             {editorPageBadge}
           </span>
         )}
+        {/* Keyed on the note so a switch counts the new note at once
+            instead of showing the last one through the debounce
+            (beta.privacynotes.app #286). */}
         <WordCount
+          key={selected.id}
           body={session.liveBody}
+          selection={selectionCounts}
           sizeOf={(body) => storedNoteBytes({ ...selected, body })}
           onSplit={splitNote && view !== 'trash' && !isTemplate ? () => splitNote(selected) : undefined}
           onOverLimit={() => onOverSyncLimit(selected.id)}

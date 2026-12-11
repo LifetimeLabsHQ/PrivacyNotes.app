@@ -3,7 +3,7 @@ id: 9110
 title: Flytten
 ---
 
-![En tyst gata på natten. En upplyst butiksfönster, med en papperslykta vid dörren.](/onboarding/moving-in.webp)
+![En tyst gata på natten. En upplyst butiksfönster, med en papperslykta vid dörren.](/onboarding/moving-in.webp){width=100 cover=50}
 
 Du kan ta med dig fyra sorters saker: anteckningar, dagboksinlägg, bokmärken och lösenord.
 

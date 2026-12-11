@@ -1,11 +1,7 @@
 /**
- * Automatic backups, what the person sees: the Automatic tab of Settings >
- * Import & Export, the callout that points at it from the Export tab, and
- * the message that shows outside Settings when a backup failed, is overdue
- * or needs a click. All three read the device's store and the runner's live
- * state, so they take no vault props.
- * Spec: docs/internal/plans/auto-backup.md (sections 10 and 11);
- * mockups/auto-backup-11nov2026.html
+ * Automatic backups, what the person sees: the Automatic tab, the Export-tab
+ * callout pointing at it, and the message shown outside Settings.
+ * Spec: mockups/auto-backup-11nov2026.html
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

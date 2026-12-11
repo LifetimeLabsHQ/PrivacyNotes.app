@@ -192,7 +192,6 @@
     "feedback": "ご意見",
     "import": "読み込み",
     "downloads": "ダウンロード",
-    "rate": "評価",
     "markdown": "Markdown",
     "markdownTip": "暗号化なし",
     "bookmarks": "ブックマーク",
@@ -322,6 +321,8 @@
     "aboveList": "リストの上",
     "chipIcon": "アイコン",
     "chipLongPreview": "長いプレビュー",
+    "chipCover": "カバー",
+    "chipLargeCover": "大きなカバー",
     "chipSize": "ファイルサイズ",
     "chipTags": "フォルダとタグ",
     "chipStatus": "状態アイコン",
@@ -1191,7 +1192,8 @@
     "chipJson": "JSON で出力",
     "chipMcp": "AIアプリ向けの MCP",
     "factAddTitle": "追加のみ",
-    "factAddSub": "このコマンドはノートを開くことも、変更や削除をすることもできません",
+    "factCloudAddTitle": "クラウドの受信箱は追加のみ",
+    "factAddSub": "読み取りや編集には、下の「ローカルアクセス」をオンにする必要があります",
     "factEncTitle": "お使いのコンピューター上で暗号化",
     "factEncSub": "保管庫のすべてのノートと同じです",
     "tagline": "ターミナルから、すべてのデバイスへ",
@@ -1201,7 +1203,12 @@
     "stepSave": "最初のノートを保存",
     "mcpTitle": "AIアプリから使う",
     "mcpGuide": "MCP セットアップガイド",
-    "mcpHint": "これを AIアプリの MCP サーバーに追加してください。同じ接続を通じて、どのチャットからでもノートを保存できるようになります。",
+    "mcpHint": "これを AIアプリの MCP サーバーに追加すると、ノートを保存できるようになります。ローカルアクセスがオンのときは、ノートの読み取りや管理もできます。",
+    "aiSetupTitle": "どこから始めればいいかわからない場合は、AIに設定を任せましょう。",
+    "aiSetupSub": "このプロンプトをコピーして、AIアプリやコーディングエージェントに貼り付けてください。AIがドキュメントを読み、すべての手順を案内するか、代わりに設定まで行います。",
+    "aiSetupCopy": "セットアップ用プロンプトをコピー",
+    "aiSetupPreview": "プロンプトをプレビュー",
+    "aiSetupPrivacy": "アカウントID、フォルダ名、個人のパスは含まれません",
     "statusConnected_other": "{{count}}台のコンピューターが接続済み",
     "statusNone": "まだ接続されていません",
     "whereHeading": "ノートの保存先",
@@ -1453,6 +1460,10 @@
       },
       "storage": {
         "help": "暗号化ストレージの使用量リング、再集計付き"
+      },
+      "vaultScore": {
+        "name": "保管庫スコア",
+        "help": "保存したパスワードの強さを100点満点で表示"
       }
     },
     "empty": {
@@ -1474,6 +1485,12 @@
       "birthdays": "30日以内の誕生日はありません",
       "tracker": "まだ何も記録されていません",
       "milestone": "すべてのマイルストーンを達成しました"
+    },
+    "vaultScore": {
+      "empty": "保存されたパスワードはまだありません",
+      "leaked": "漏洩",
+      "reused": "使い回し",
+      "aria": "保管庫スコア 100点中{{score}}点。保管庫を開く"
     }
   }
 }

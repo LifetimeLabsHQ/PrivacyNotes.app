@@ -68,11 +68,10 @@ export function useReminderPlan(args: {
   const calendarDefaults = alertDefaults(userSettings);
   // The daily check-in reminder of this device rings in the same plan while
   // today's check-in is not done.
-  // Spec: docs/internal/issues/0439.md (Reminder plan)
   const checkInReminderTime = useCheckInReminder();
   const checkInToday = useToday();
   const checkInSkipped = useCheckInSkipped(checkInToday);
-  // Read from the whole store: a shut Journals entry with a mood is logged (beta #139).
+  // Read from the whole store: a shut Journals entry with a mood is logged.
   const checkInGate = checkInOwnGate(isNoteLocked);
   const checkInIsDone = checkInSkipped || checkInLogged(checkInStore, checkInToday, checkInGate);
   const checkInCardList = useMemo(
@@ -80,10 +79,10 @@ export function useReminderPlan(args: {
     [listedNotes, checkInStore, checkInToday],
   );
   // The card's entry of any day it shows comes from where saveCheckIn looks
-  // it up, so a shut Journals entry of another day draws as its lock (beta #198).
+  // it up, so a shut Journals entry of another day draws as its lock.
   const checkInEntryOn = useCallback((day: string) => checkInEntry(checkInStore, day), [checkInStore]);
   // The medication reminders of this device; a dose logged today takes today
-  // out. Spec: docs/internal/mood-wellness-tracker.md section 6.7
+  // out.
   const medicationRinging = useMedicationReminders();
   const medLogsOn = (day: string) => {
     const entry = checkInEntry(checkInStore, day);
@@ -104,7 +103,6 @@ export function useReminderPlan(args: {
     [userSettings.medications, medicationRinging, checkInToday, checkInYesterday, todayMedLogs, yesterdayMedLogs, medHistoryDays, showMedicationNames],
   );
   // Reminders: this device plans and fires the alerts of the items it holds.
-  // Spec: docs/internal/specs/calendar-pillar-spec.md (step 7)
   const autoBackup = useAutoBackupState();
   const trayModeOn = useTrayMode();
   const openAutomaticBackups = useCallback(() => {
@@ -131,7 +129,7 @@ export function useReminderPlan(args: {
     // window sits in the tray; an open window shows the app's own message.
     backup: isPhoneApp() || trayModeOn ? backupReminderItem(autoBackup.config) : null,
     onOpen: (id, occurrence) => {
-      // A notification tap always wins over cold-start "reopen last note" (#949).
+      // A notification tap always wins over cold-start "reopen last note".
       lastOpenRef.current = null;
       setDrawerOpen(false);
       if (id === BACKUP_REMINDER_ID) { openAutomaticBackups(); return; }

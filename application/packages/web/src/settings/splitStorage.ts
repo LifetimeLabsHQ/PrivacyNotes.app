@@ -22,13 +22,10 @@ export type RemoteRow = {
   key_epoch?: number;
 };
 
-/**
- * A conditional update of the settings row, also conditional on the key epoch
- * of the row it was built from: a phrase change that lands between the read
- * and this write replaces the row under a new epoch, and the update must miss
- * it. Only once the column exists (the row read carried it), so an app that
- * ships before migration 0118 sends the update it always sent.
- * Spec: docs/internal/plans/phrase-change.md (6.2, the settings row)
+/** A conditional update of the settings row, also on the key epoch of the row
+ * it was built from: a phrase change between the read and this write replaces
+ * the row under a new epoch, and the update must miss it. Only once the row
+ * read carried the column (before migration 0118 the old update is sent).
  */
 export function onSameEpoch<Q extends { eq(column: string, value: number): Q }>(update: Q, built: { key_epoch?: number } | null | undefined): Q {
   return typeof built?.key_epoch === 'number' ? update.eq('key_epoch', built.key_epoch) : update;
@@ -44,14 +41,11 @@ export function onRowRead<Q extends { eq(column: string, value: string): Q }>(up
   return typeof read?.nonce === 'string' ? update.eq('nonce', read.nonce) : update;
 }
 
-/**
- * Open a settings row with the key of its epoch (the current one, or an
- * earlier one from the key ring). The epoch is the key's that opened it, never
- * the row's label alone: a row whose `key_epoch` names another epoch than the
- * key that opens it does not open. A row of a replaced phrase written back
- * with the current label would otherwise pass as current, and its PIN wrap
- * would give the lock screen the replaced phrase (beta #205 item 3).
- * `ring`: a key of an earlier epoch opened it.
+/** Open a settings row with the key of its epoch. The epoch is the opening
+ * key's, never the row's label alone: a row whose `key_epoch` names another
+ * epoch than that key does not open, or a replaced phrase's row written back
+ * with the current label would pass as current and give the lock screen its
+ * PIN wrap. `ring`: a key of an earlier epoch opened it.
  */
 export type SettingsObjectRef = { nonce: string; epoch: number };
 
@@ -275,8 +269,7 @@ export function openSettingsRowAt(row: { ciphertext: string; nonce: string; key_
   const opened = openWithRingAt('sync', key, (k) => decryptJson(ct, nonce, k), declared);
   if (opened.epoch !== declared) throw new Error('settings row: its key_epoch is not the epoch of its key');
   // A note payload copied over the settings row carries a row binding, which
-  // no settings blob has: it does not open as settings (RFS #226).
-  // Spec: docs/internal/plans/payload-row-binding.md (decision D4)
+  // no settings blob has: it does not open as settings.
   const v = opened.value;
   if (v !== null && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, 'bind')) throw new Error('settings row: a note payload');
   return { value: opened.value, ring: opened.epoch !== currentKeyEpoch() };

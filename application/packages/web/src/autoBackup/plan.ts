@@ -1,31 +1,22 @@
 /**
  * Automatic backups, the rules with no I/O: when a backup is due, what its
- * file is called, which old copies go, and when nothing may go. Everything
- * here is a pure function of its arguments, so tests/autoBackupPlan.test.ts
- * can state each rule as a table.
- * Spec: docs/internal/plans/auto-backup.md (sections 5, 6 and 8)
+ * file is called, which old copies go, and when nothing may go. Pure
+ * functions, so a test can state each rule as a table.
  */
 export type BackupType = 'full' | 'text';
 export type BackupPeriod = 'day' | 'week' | 'month';
 /** How many copies stay; 0 keeps every one. */
 export type BackupKeep = 0 | 3 | 7 | 14 | 30;
 
-// Spec: docs/internal/plans/auto-backup.md (section 8, Keep)
 export const KEEP_CHOICES: readonly BackupKeep[] = [3, 7, 14, 30, 0];
 export const PERIOD_CHOICES: readonly BackupPeriod[] = ['day', 'week', 'month'];
 
 const HOUR = 3_600_000;
-// Spec: docs/internal/plans/auto-backup.md (section 6, condition 4: a month is a fixed 30 days)
 const PERIOD_MS: Record<BackupPeriod, number> = { day: 24 * HOUR, week: 7 * 24 * HOUR, month: 30 * 24 * HOUR };
-// Spec: docs/internal/plans/auto-backup.md (section 6, condition 4)
 const DUE_SLACK_MS = HOUR;
-// Spec: docs/internal/plans/auto-backup.md (section 6, After a failure)
 const RETRY_AFTER_MS = 6 * HOUR;
-// Spec: docs/internal/plans/auto-backup.md (section 10, Tier 3 "Not today")
 export const SNOOZE_MS = 20 * HOUR;
-// Spec: docs/internal/plans/auto-backup.md (section 8, Shrink guard)
 const SHRINK_FLOOR = 20;
-// Spec: docs/internal/plans/auto-backup.md (section 5, the device part of the name)
 const DEVICE_ID_PART = 4;
 
 const EXTENSION: Record<BackupType, string> = { full: 'pnbackupz', text: 'pnbackup' };
@@ -73,7 +64,7 @@ const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
 /** The device part of a file name: lower-case letters, digits and hyphens,
  *  at most 40, never empty. The native side checks the same shape. A device
  *  with no name gets the platform and the start of its device id, so two
- *  unnamed computers that share a folder never write one name (beta #171). */
+ *  unnamed computers that share a folder never write one name. */
 export function deviceSlug(deviceName: string, fallback: string, deviceId = ''): string {
   // Not `slugify` (exportNames.ts): that one answers 'untitled' for a name
   // with no letter in it, and here the platform name is the better fallback.
@@ -83,7 +74,7 @@ export function deviceSlug(deviceName: string, fallback: string, deviceId = ''):
   return clean(deviceName) || (id ? `${base}-${id}` : base);
 }
 
-/** `privacynotes-backup-2026-11-11-0902-macbook.pnbackupz`, in local time. */
+/** `privacynotes-backup-YYYY-MM-DD-HHMM-macbook.pnbackupz`, in local time. */
 export function backupName(at: Date, device: string, type: BackupType): string {
   const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
   return `privacynotes-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}-${device}.${EXTENSION[type]}`;
@@ -98,7 +89,7 @@ export function fingerprint(v: {
   trashed: number;
   /** A hash over every live row's id, edit time and trash state
    *  (`editsText`): an older edit pulled in from another device changes it
-   *  as surely as a new one (beta #171). */
+   *  as surely as a new one. */
   edits: string;
   /** A hash of what the backup carries of the settings (backupSettingsKey). */
   settings: string;

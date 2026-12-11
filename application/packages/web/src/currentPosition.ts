@@ -1,17 +1,7 @@
 /**
- * One reading of the phone's position, for "Use my current location".
- *
- * The permission question comes from here and only from here: the first tap
- * asks, nothing at launch or install does. On iOS the plugin would ask inside
- * `get_current_position` anyway; on Android it never asks, so the state is
- * checked and requested first on both. A watch is never started, and the
- * reading is taken only while the app is in front.
- *
- * Phone builds only. Desktop and web have no button: the Tauri plugin has no
- * desktop build, and a browser hands the nearby Wi-Fi networks to its
- * vendor's location service (our `Permissions-Policy: geolocation=()` blocks
- * it anyway).
- * Spec: docs/internal/specs/note-location.md (section 3)
+ * One reading of the phone's position, for "Use my current location". Permission is
+ * requested here only, on the first tap (Android's plugin never asks); no watch is started.
+ * Phone builds only: the Tauri plugin has no desktop build, and a browser sends Wi-Fi data to its vendor.
  */
 import { detectPlatform } from './devices';
 

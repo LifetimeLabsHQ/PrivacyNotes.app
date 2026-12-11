@@ -5,7 +5,6 @@
  * title/body/tags - zero new Supabase tables, zero new sync logic.
  * Medication templates and tracker configuration live in UserSettings.
  *
- * See docs/internal/mood-wellness-tracker.md for the full feature spec.
  */
 
 import { isHexColor, PALETTE, TEXT_COLORS } from './editorColors';
@@ -81,14 +80,6 @@ export const ACTIVITY_LEVELS = [
 
 export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number];
 
-export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
-  sedentary: 'Sedentary',
-  light: 'Light',
-  moderate: 'Moderate',
-  active: 'Active',
-  intense: 'Intense',
-};
-
 // ------------------------------------------------------------------
 // Sleep
 // ------------------------------------------------------------------
@@ -102,14 +93,6 @@ export const SLEEP_QUALITIES = [
 ] as const;
 
 export type SleepQuality = (typeof SLEEP_QUALITIES)[number];
-
-export const SLEEP_LABELS: Record<SleepQuality, string> = {
-  terrible: 'Terrible',
-  poor: 'Poor',
-  okay: 'Okay',
-  good: 'Good',
-  great: 'Great',
-};
 
 // ------------------------------------------------------------------
 // Medication
@@ -162,7 +145,7 @@ interface MedicationRefill {
 /** Persistent medication template - lives in UserSettings.
  *  Every field after `dosageHistory` is optional: absent means the behavior
  *  before it existed (every day, one dose, no time), which is also what an
- *  older client's template reads as. Spec: docs/internal/mood-wellness-tracker.md section 6.7 */
+ *  older client's template reads as. */
 export interface MedicationTemplate {
   id: string;
   name: string;
@@ -343,12 +326,11 @@ export interface MedicationLogEntry {
 // Custom trackers
 // ------------------------------------------------------------------
 
-/** The custom tracker types, in the order of the setup's type chips. A
- *  `pair` is one reading of two numbers, such as a blood pressure of 120/80
- *  (GitHub #746). A `counter` adds up uses across days up to a limit, such
- *  as the shaves of one razor blade (GitHub #812, `customCounter.ts`).
- *  Spec: docs/internal/mood-wellness-tracker.md section 16 */
-export const CUSTOM_TRACKER_TYPES = ['scale10', 'scale5', 'slider100', 'number', 'pair', 'counter', 'yesno'] as const;
+/** The custom tracker types, in the order of the setup's type chips. A `pair` is one reading of two numbers,
+ *  such as a blood pressure of 120/80 (GitHub #746). A `counter` adds up uses across days up to a limit, such as
+ *  the shaves of one razor blade (GitHub #812, `customCounter.ts`). A `duration` is one length of time a day,
+ *  hours and minutes, stored as decimal hours like the Sleep pill's night (GitHub #1195). */
+export const CUSTOM_TRACKER_TYPES = ['scale10', 'scale5', 'slider100', 'number', 'pair', 'counter', 'duration', 'yesno'] as const;
 export type CustomTrackerType = (typeof CUSTOM_TRACKER_TYPES)[number];
 
 /** A pair's reading as "120/80 mmHg", a dash for a second number not
@@ -361,8 +343,7 @@ export function pairText(value: number, value2: number | undefined, unit?: strin
 export const PAIR_LABEL_MAX = 16;
 export const PAIR_UNIT_MAX = 10;
 
-/** The highest limit a counter takes, and the most uses one day holds.
- *  Spec: docs/internal/mood-wellness-tracker.md section 16.1 (Counter) */
+/** The highest limit a counter takes, and the most uses one day holds. */
 export const COUNTER_LIMIT_MAX = 9999;
 export const COUNTER_DAY_MAX = 9999;
 
@@ -375,7 +356,6 @@ export function counterLimit(v: unknown): number | undefined {
  * The colors a custom tracker can take: the editor's text colors, the one
  * palette of the app (`TEXT_COLORS` in editorColors.ts), in the same order. They are made to read as text in every theme, so
  * no surface puts white text on them.
- * Spec: docs/internal/design/ui-patterns.md section 141
  */
 export const TRACKER_COLORS: readonly string[] = TEXT_COLORS.map((c) => c.value);
 
@@ -440,7 +420,6 @@ export interface CustomTrackerTemplate {
  * Lives in the settings blob as a top-level list, never inside
  * `trackerSettings`, whose fields an older app rebuilds from a fixed list.
  * Merged by id with stamps and tombstones, like the custom trackers.
- * Spec: docs/internal/issues/0439.md (Spec)
  */
 export interface FactorDef {
   id: string;
@@ -532,7 +511,6 @@ export interface CustomTrackerEntry {
  * (exercise is Activity, friends is Social). The habits to build come first,
  * the habits to watch (`WATCH_HABITS`) last. A question the set lacks is a
  * custom yes or no tracker.
- * Spec: docs/internal/plans/mood-tracking-landscape.md (proposal 1)
  */
 export const HABIT_IDS = [
   'meditate',
@@ -846,8 +824,7 @@ export interface BloodPressure {
   diastolic?: number;
 }
 
-/** The ranges the blood pressure pill accepts, in mmHg.
- *  Spec: docs/internal/mood-wellness-tracker.md (section 2.2) */
+/** The ranges the blood pressure pill accepts, in mmHg. */
 export const SYSTOLIC_RANGE = { min: 60, max: 260 } as const;
 export const DIASTOLIC_RANGE = { min: 30, max: 160 } as const;
 
@@ -907,16 +884,14 @@ export interface JournalTrackerData {
    *  (`YYYY-MM-DD`) - not the day it was typed, which is `createdAt`.
    *  The two differ whenever a past day is backfilled. Stamped on every
    *  entry the app creates; absent only on entries that predate the
-   *  field. Read it through `journalDateOf()` in notesViewUtils.
-   *  Spec: docs/internal/design-decisions.md (journal entry titles) */
+   *  field. Read it through `journalDateOf()` in notesViewUtils. */
   journalDate?: string;
   backfilled?: boolean;
   /** Weekly reflection text (stored on the Monday entry). */
   weekReflection?: string;
   /** Per-metric provenance written by Phone Health Sync (Apple Health / Health Connect).
    *  Bookkeeping only: never counted as logged content, preserved by CheckInCard "Start over"
-   *  and Note History restores, and stripped from readable exports.
-   *  Spec: docs/internal/plans/health-sync.md (section 4.1) */
+   *  and Note History restores, and stripped from readable exports. */
   healthSync?: HealthSyncProvenance;
 }
 
@@ -955,8 +930,7 @@ export function hasLoggedTrackers(trackers: Record<string, unknown> | undefined,
  *  tracker value rather than only unmodified Health Sync values. Used by
  *  CheckInCard (keeps "How are you today?" unfolded until the user logs
  *  something) and checkInStreak (streaks count intentional check-ins, not
- *  passive phone carrying).
- *  Spec: docs/internal/plans/health-sync.md (section 4.4) */
+ *  passive phone carrying). */
 export function hasManualTrackers(trackers: Record<string, unknown> | undefined, withReflection = true): boolean {
   if (!trackers) return false;
   const hs = isRecord(trackers.healthSync) ? (trackers.healthSync as HealthSyncProvenance) : undefined;
@@ -1338,7 +1312,6 @@ export function defaultTrackerSettings(): TrackerSettings {
     // phone (GitHub #708). Settings > Trackers turns on the rest; the demo
     // turns on every built-in (`seedFolderTree` in welcomeNote.ts). An
     // account that has a list keeps it: this is only the fallback.
-    // Spec: docs/internal/mood-wellness-tracker.md section 22b (Default set)
     activeBuiltins: ['mood', 'sleep', 'energy', 'activity', 'medication'],
     customTrackers: [],
     archivedMedications: [],

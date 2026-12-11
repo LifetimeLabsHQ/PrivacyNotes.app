@@ -6,10 +6,8 @@ import { DeviceOnlyTip, RowTitle, SETTINGS_HELP, SETTINGS_TRACK, settingsSegClas
 
 /**
  * App size: the whole app, which the Editor's text size is not. Settings >
- * Design draws it in the desktop and phone apps (#834), each with that
- * build's ladder. The level itself is the label, formatted per
- * locale, at one fixed width per option in a wide pane.
- * Spec: docs/internal/design-decisions.md (app zoom)
+ * Design draws it in the desktop and phone apps, each with that build's
+ * ladder. The level itself is the label, formatted per locale.
  */
 export function AppSizeRow() {
   const { t } = useTranslation('settings');

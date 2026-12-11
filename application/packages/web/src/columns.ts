@@ -1,19 +1,8 @@
 /**
- * Side-by-side borderless columns inside a note (GitHub #647).
- *
- * Stored as nested Obsidian callouts so copy, paste, export, importers,
- * Markdown folder and older clients keep every word in reading order:
- *
- *   > [!columns]+
- *   > > [!col|33]+
- *   > > First column
- *   >
- *   > > [!col|67]+
- *   > > Second column
- *
- * Equal columns omit the width suffix (`[!col]+`). Every edit here is one
- * ProseMirror transaction (one undo step) and never drops content: shrinking
- * or deleting a column appends its non-blank blocks into its neighbor.
+ * Side-by-side columns inside a note, stored as nested Obsidian callouts (`> [!columns]+`
+ * holding `> > [!col|33]+`) so copy, export, importers and older clients keep every word.
+ * Every edit is one ProseMirror transaction (one undo step) and never drops content:
+ * shrinking or deleting a column appends its non-blank blocks into its neighbor.
  */
 
 import type { Editor as TipTapEditor } from '@tiptap/core';

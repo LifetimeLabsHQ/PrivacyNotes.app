@@ -1,0 +1,506 @@
+@layer editor {
+  .prose {
+    /* Typographic rhythm. Prose defaults are tuned for published articles
+       and read roomy in an editor; this is a consistent scale for writing.
+       Margins are em-of-element (an h1 em is ~2.25x body), so gaps grow
+       with heading level automatically. Order matters: the `h* + *` attach
+       rules must come after the element rules - same specificity, later
+       wins - so content directly under a heading hugs it. */
+    /* The paragraph gap is the reader's to set, and it starts at nothing:
+       Enter and Shift+Enter then both cost exactly one line step, which is
+       what Apple Notes and Google Keep do. That default is the only rhythm a
+       phone can actually choose, because a phone keyboard has no Shift+Enter,
+       so the tight break is out of reach there and any gap becomes a spacing
+       its writer cannot opt out of (GitHub #255). Every other block keeps a
+       margin, so a heading, a list, an image, a table and a code block still
+       stand clear of the text around them; only paragraph against paragraph
+       closes up. The variable is declared near the top of this file. */
+    & :where(p, pn-p):not(:where([class~='not-prose'] *)) {
+      margin-top: var(--pn-para-gap);
+      margin-bottom: var(--pn-para-gap);
+    }
+    & :where(h1):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.65em;
+      margin-bottom: 0.45em;
+    }
+    & :where(h2):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.5em;
+      margin-bottom: 0.38em;
+    }
+    & :where(h3):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.3em;
+      margin-bottom: 0.3em;
+    }
+    & :where(h4):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.15em;
+      margin-bottom: 0.25em;
+    }
+    & :where(h5):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.05em;
+      margin-bottom: 0.22em;
+    }
+    & :where(h6):not(:where([class~='not-prose'] *)) {
+      margin-top: 1em;
+      margin-bottom: 0.2em;
+    }
+    /* The heading ladder, all six levels in one place. Every step is a
+       fixed MULTIPLE OF BODY COPY (--pn-editor-body), calibrated so H1 sits
+       below the top-bar note title on desktop and every level stays cleanly
+       distinct across all five Text sizes (xs..xl) without shouting.
+
+       Weights use 650 on H1/strong and 620 on H2-H6: our bundled Inter and
+       Literata variable fonts render exact intermediate weights on every OS
+       (closing Android #300), and under a static custom device font CSS Fonts
+       4 resolves >500 weights upward to 700 instead of collapsing to 400.
+
+       All six keep the normal text color; tracking tightens gently on larger
+       headings and line height opens up as the size comes down. */
+    & :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
+      font-weight: 620;
+      text-wrap: balance;
+    }
+    & :where(strong):not(:where([class~='not-prose'] *)) {
+      font-weight: 650;
+    }
+    & :where(h1):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.452);
+      font-weight: 650;
+      line-height: 1.24;
+      letter-spacing: -0.024em;
+    }
+    & :where(h2):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.258);
+      line-height: 1.28;
+      letter-spacing: -0.018em;
+    }
+    & :where(h3):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.129);
+      line-height: 1.34;
+      letter-spacing: -0.012em;
+    }
+    & :where(h4):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.065);
+      line-height: 1.38;
+      letter-spacing: -0.008em;
+    }
+    & :where(h5):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.032);
+      line-height: 1.42;
+      letter-spacing: -0.004em;
+    }
+    & :where(h6):not(:where([class~='not-prose'] *)) {
+      font-size: var(--pn-editor-body);
+      line-height: 1.44;
+      letter-spacing: 0.02em;
+    }
+    /* The section gap lives above the heading, not below it - whatever
+       follows a heading attaches to it, EXCEPT another stacked heading
+       (h2 right under h1 keeps breathing room instead of colliding). */
+    & :where(h1, h2, h3, h4, h5, h6) + :where(:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6)):not(:where([class~='not-prose'] *)) {
+      margin-top: 0;
+    }
+    & :where(h1, h2, h3, h4, h5, h6) + :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.65em;
+    }
+    /* A note that opens with a heading (or any block) starts flush at the
+       top. The section gap above a heading only earns its keep when there
+       is content above it to separate from. Important, because a block
+       with its own margin rule (a callout's node view) is more specific
+       than any selector this one could use. */
+    & > :first-child:not(:where([class~='not-prose'] *)) {
+      margin-top: 0 !important;
+    }
+    /* Per-block direction resolution for mixed-language notes: render-time
+       only, nothing stored. Each block reads its own text and resolves LTR
+       or RTL from it independent of the UI direction - an English note under
+       Arabic UI stays left-aligned LTR, an Arabic note under English UI
+       stays right-aligned RTL, and a mixed note resolves block by block.
+       Explicit user alignment (the [style*='text-align'] rules elsewhere in
+       this layer) is a visual override on top and keeps winning unchanged. */
+    & :where(p, pn-p, h1, h2, h3, h4, h5, h6, li):not(:where([class~='not-prose'] *)) {
+      unicode-bidi: plaintext;
+    }
+    & :where(ul, ol):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.5em;
+      margin-bottom: 0.5em;
+    }
+    & :where(li):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.2em;
+      margin-bottom: 0.2em;
+    }
+    /* TipTap wraps every list item's text in a <p>, so a list item inherits
+       the gapless paragraph rule above. That is right between items, where
+       the li margins and the bullet do the separating, and wrong INSIDE a
+       multi-paragraph item, where a second paragraph would read as a wrapped
+       line. So an interior paragraph gets a gap back, and the item's first
+       and last paragraph give it up again at the item's own edges. */
+    & :where(li > :is(p, pn-p)):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.375em;
+      margin-bottom: 0.375em;
+    }
+    & :where(li > :is(p, pn-p):first-child):not(:where([class~='not-prose'] *)) {
+      margin-top: 0;
+    }
+    & :where(li > :is(p, pn-p):last-child):not(:where([class~='not-prose'] *)) {
+      margin-bottom: 0;
+    }
+    /* Prose gives hr 3em on both sides - a 100px hole in a note. */
+    & :where(hr):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.5em;
+      margin-bottom: 1.5em;
+      /* Prose's own hr color is a fixed neutral picked for a white page, so it
+         all but vanished on the cream and slate surfaces and was weak even on
+         default light. Deriving it from the theme's muted TEXT color instead of
+         --pn-divider keeps the perceived contrast constant across every theme:
+         divider is tuned to separate two panels, which is a quieter job than a
+         rule that has to read as a deliberate break inside prose. */
+      border-color: rgb(var(--pn-text-muted) / 0.45);
+    }
+    /* Code stays LTR always, even inside an RTL/Arabic note: a code block or
+       inline code span is a distinct script (identifiers, punctuation,
+       syntax) that the bidi algorithm was never meant to reorder. isolate
+       keeps it from perturbing the bidi runs of surrounding RTL text too. */
+    & :where(pre, code):not(:where([class~='not-prose'] *)) {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    /* Blockquotes show the start bar only, no generated quotation marks
+       (GitHub #950), with calm regular weight and a quiet accent-tinted bar
+       instead of Tailwind Typography's loud 500-weight italic block. */
+    & :where(blockquote):not(:where([class~='not-prose'] *)) {
+      quotes: none;
+      font-weight: 400;
+      font-style: normal;
+      color: rgb(var(--pn-text-soft));
+      border-inline-start-width: 2.5px;
+      border-inline-start-color: rgb(var(--pn-accent) / 0.45);
+      background: rgb(var(--pn-text) / 0.025);
+      padding-block: 0.35em;
+      padding-inline: 1em;
+      border-start-end-radius: 6px;
+      border-end-end-radius: 6px;
+    }
+    & :where(blockquote blockquote):not(:where([class~='not-prose'] *)) {
+      padding-block: 0.2em;
+      padding-inline: 0.65em;
+      margin-block: 0.35em;
+    }
+    @media (max-width: 639px) {
+      & :where(ul ul, ol ol, ul ol, ol ul):not([data-type='taskList']):not(:where([class~='not-prose'] *)) {
+        padding-inline-start: 1rem;
+      }
+      & :where(ul ul ul ul, ol ol ol ol):not([data-type='taskList']):not(:where([class~='not-prose'] *)) {
+        padding-inline-start: 0.65rem;
+      }
+    }
+    & :where(blockquote :is(p, pn-p):first-of-type):not(:where([class~='not-prose'] *))::before,
+    & :where(blockquote :is(p, pn-p):last-of-type):not(:where([class~='not-prose'] *))::after {
+      content: none;
+    }
+    /* Inline code as a quiet chip, the HTML export's look: Typography's
+       default dresses it with literal backtick pseudo-elements and bold
+       weight, which read as raw syntax next to prose (removed 2026-08-19 -
+       the export never had them and looks better without). The wash is a
+       neutral overlay so it sits on every theme surface; fenced code is
+       excluded - the chip must never restyle a pre's contents. */
+    & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *))::before,
+    & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *))::after {
+      content: none;
+    }
+    & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *)) {
+      background: rgb(var(--pn-text) / 0.07);
+      padding: 0.1em 0.36em;
+      border-radius: 4px;
+      font-size: 0.875em;
+      font-weight: 400;
+    }
+    /* Code block (CodeBlockWithCopy in editorExtensions.ts). The pre keeps
+       typography's box - margins, colours, radius - and the span inside it
+       scrolls, carrying the padding the pre had, so the text sits where it
+       always did. The tools are absolute in the pre, outside the scroller,
+       which is what keeps them in the corner while a long line scrolls
+       (GitHub #340). The pre's own overflow and white-space are set by the
+       unlayered `.tiptap.ProseMirror pre` rule further down. */
+    & .pn-codeblock {
+      position: relative;
+      padding: 0;
+      /* 87.5% of a paragraph, scaling off the Text size knob so JetBrains
+         Mono's taller x-height stays balanced next to prose. */
+      font-size: calc(var(--pn-editor-body) * 0.875);
+      line-height: 1.6;
+      /* The band above the first line that holds the language label and
+         the tools, so neither ever sits on code. Taller on touch, where the
+         buttons are. */
+      --pn-code-band: 2.25rem;
+    }
+    & .pn-codeblock-scroll {
+      display: block;
+      overflow-x: auto;
+      white-space: pre;
+      /* Typography's pre padding in its own units, so both sides of the
+         move measure the same at every text size. */
+      padding: var(--pn-code-band) 1.1428571em 0.8571429em;
+    }
+    /* Wrap is a device setting (codeWrap.ts), painted on <html>. */
+    :root.pn-wrap-code & .pn-codeblock-scroll {
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+    /* The head holds the tools on the right. The language label sits on the
+       left, its text in line with the code; on a block with a title the node
+       view moves it into the head, after the tools (GitHub #679: under a
+       title it read as a second title). The pre is an LTR island, so
+       physical sides are the right ones. */
+    & .pn-codeblock-head,
+    & .pn-codeblock > .pn-codeblock-lang,
+    & .pn-codeblock-title {
+      position: absolute;
+      top: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      /* App chrome, not code: without these the buttons and the wrap tip
+         inherit the pre's monospace and the editor's tall line height. */
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    & .pn-codeblock-head,
+    & .pn-codeblock > .pn-codeblock-lang,
+    & .pn-codeblock-fold {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    & .pn-codeblock-head {
+      right: 0.5rem; /* rtl-ok: the pre is an LTR island */
+      z-index: 1;
+    }
+    & .pn-codeblock > .pn-codeblock-lang {
+      left: calc(1.1428571em - 0.5rem); /* rtl-ok: the pre is an LTR island */
+    }
+    & .pn-codeblock-tools {
+      display: flex;
+      gap: 0.25rem;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    /* The title band (#679): the chevron lines up with the code's left
+       edge, the title field runs up to the head, and a rule closes the band
+       off from the code. The band grows by the field's own height. */
+    & .pn-codeblock-titled {
+      --pn-code-band: 3rem;
+    }
+    & .pn-codeblock-title {
+      top: 0;
+      left: 0; /* rtl-ok: the pre is an LTR island */
+      right: 0; /* rtl-ok: the pre is an LTR island */
+      height: calc(var(--pn-code-band) - 0.5rem);
+      padding: 0 11rem 0 calc(1.1428571em - 0.5rem);
+      border-bottom: 1px solid #3a3a3a; /* theme-ok: the code panel is dark in every theme */
+    }
+    & .pn-codeblock-title[hidden] {
+      display: none;
+    }
+    & .pn-codeblock-title input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 0;
+      outline: none;
+      padding: 0 0.25rem;
+      color: #e6e6e6; /* theme-ok: the code panel is dark in every theme */
+      font-family: var(--font-mono);
+      font-size: 1em;
+      font-weight: 500;
+    }
+    & .pn-codeblock-title input::placeholder {
+      color: #8b949e; /* theme-ok: the code panel is dark in every theme */
+      font-family: var(--font-sans);
+      font-weight: 400;
+    }
+    & .pn-codeblock-titled .pn-codeblock-head {
+      top: calc((var(--pn-code-band) - 0.5rem - 1.25rem) / 2);
+    }
+    & .pn-codeblock-chevron svg {
+      transition: transform 0.12s ease;
+    }
+    /* Closed: only the band shows, the chevron points right. A block with
+       no title (#780) keeps its label line, the label's top inset below
+       it as above it. */
+    & .pn-codeblock-closed .pn-codeblock-title {
+      border-bottom-color: transparent;
+    }
+    & .pn-codeblock-closed .pn-codeblock-chevron svg {
+      transform: rotate(-90deg);
+    }
+    & .pn-codeblock-closed .pn-codeblock-scroll {
+      height: var(--pn-code-band);
+      padding: 0;
+      overflow: hidden;
+    }
+    & .pn-codeblock-closed.pn-codeblock-titled .pn-codeblock-scroll {
+      height: calc(var(--pn-code-band) - 0.5rem);
+    }
+    & .pn-codeblock-closed .pn-codeblock-scroll code,
+    & .pn-codeblock-closed .pn-codeblock-fold {
+      visibility: hidden;
+    }
+    & .pn-codeblock-closed .pn-codeblock-fold {
+      display: none;
+    }
+    & .pn-codeblock:hover .pn-codeblock-tools,
+    & .pn-codeblock-tools:focus-within {
+      opacity: 1;
+    }
+    /* No hover on touch: the tools stay visible. */
+    @media (hover: none) {
+      & .pn-codeblock {
+        --pn-code-band: 2.75rem;
+      }
+      & .pn-codeblock-tools {
+        opacity: 1;
+      }
+    }
+    /* Copy box: a code block with the `copy` language (COPY_BOX_LANGUAGE).
+       A light box in the note's own font and colours, with the code block's
+       own wrap and copy buttons in the same corner. It follows the
+       same wrap setting as every code block. */
+    & .pn-copybox {
+      --pn-code-band: 0.6rem;
+      background: rgb(var(--pn-text) / 0.04);
+      color: rgb(var(--pn-text));
+      border: 1px solid rgb(var(--pn-text) / 0.14);
+      border-radius: 10px;
+      font-family: inherit;
+      /* The size and leading of a paragraph, not of the prose pre. */
+      font-size: var(--pn-editor-body);
+      line-height: var(--pn-line-height);
+
+      & .pn-codeblock-scroll {
+        padding: 0.6rem 4.5rem 0.6rem 0.9rem;
+        line-height: inherit;
+      }
+      & code {
+        font-family: inherit;
+        color: inherit;
+      }
+      & .pn-codeblock-lang,
+      & .pn-codeblock-title {
+        display: none;
+      }
+      /* The code block's tools in the code block's corner, less the 1px
+         border. They stay shown: the copy button is what the box is for. */
+      & .pn-codeblock-head {
+        top: calc(0.5rem - 1px);
+        right: calc(0.5rem - 1px); /* rtl-ok: the pre is an LTR island */
+      }
+      & .pn-codeblock-tools {
+        opacity: 1;
+      }
+      &.is-empty::after {
+        top: 0.6rem;
+        left: 0.9rem; /* rtl-ok: the pre is an LTR island */
+        color: rgb(var(--pn-text) / 0.4);
+      }
+    }
+    /* An empty block with the cursor in it says how to get colours. The
+       class and the text come from TipTap's Placeholder, on the pre. */
+    & .pn-codeblock.is-empty::after {
+      content: attr(data-placeholder);
+      position: absolute;
+      top: var(--pn-code-band);
+      left: 1.1428571em; /* rtl-ok: the pre is an LTR island */
+      right: 1.1428571em; /* rtl-ok: the pre is an LTR island */
+      color: #8b949e; /* theme-ok: the code panel is dark in every theme */
+      font-family: var(--font-sans);
+      pointer-events: none;
+    }
+    /* A long block opens folded (FOLD_MIN_LINES in editorExtensions.ts):
+       the scroller stops after --pn-fold-lines lines plus its top padding
+       and fades out, and the button row under it opens the rest. The fade
+       is a mask, so it needs no colour that matches the panel. */
+    & .pn-codeblock-folded .pn-codeblock-scroll {
+      max-height: calc(var(--pn-fold-lines) * 1lh + var(--pn-code-band));
+      overflow-y: hidden;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3lh), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 3lh), transparent);
+    }
+    & .pn-codeblock-fold {
+      display: flex;
+      justify-content: center;
+      padding-bottom: 0.75rem;
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    & .pn-codeblock-fold[hidden] {
+      display: none;
+    }
+    /* Syntax highlighting token colors (CodeBlockLowlight emits hljs
+       classes). One hand-picked palette instead of a highlight.js theme
+       import: the code panel is dark in BOTH app themes, so a single
+       bright-on-dark set covers everything. Hues sit near the editor
+       color palette (editorColors.ts) rather than any IDE default.
+       Inert until the lowlight extension is registered. */
+    & pre .hljs-comment,
+    & pre .hljs-quote {
+      color: #8b949e;
+      font-style: italic;
+    }
+    & pre .hljs-keyword,
+    & pre .hljs-selector-tag,
+    & pre .hljs-meta {
+      color: #c297ff;
+    }
+    & pre .hljs-string,
+    & pre .hljs-regexp,
+    & pre .hljs-addition {
+      color: #7ee787;
+    }
+    & pre .hljs-number,
+    & pre .hljs-literal,
+    & pre .hljs-deletion {
+      color: #ffa657;
+    }
+    & pre .hljs-title,
+    & pre .hljs-section,
+    & pre .hljs-name {
+      color: #79c0ff;
+    }
+    & pre .hljs-title.class_,
+    & pre .hljs-type,
+    & pre .hljs-built_in {
+      color: #f2cc60;
+    }
+    & pre .hljs-attr,
+    & pre .hljs-attribute,
+    & pre .hljs-variable,
+    & pre .hljs-template-variable,
+    & pre .hljs-selector-class,
+    & pre .hljs-selector-id {
+      color: #6fd7e4;
+    }
+    & pre .hljs-symbol,
+    & pre .hljs-bullet {
+      color: #f1a5c0;
+    }
+    & pre .hljs-emphasis {
+      font-style: italic;
+    }
+    & pre .hljs-strong {
+      font-weight: 700;
+    }
+    /* ==Highlight== mark. Warm wash instead of browser default yellow;
+       text color stays inherited so it reads in both themes. clone keeps
+       the wash contiguous across line wraps. */
+    & :where(mark):not(:where([class~='not-prose'] *)) {
+      background: rgb(250 224 108 / 0.55);
+      color: inherit;
+      border-radius: 2px;
+      padding: 0 0.1em;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    :root.dark & :where(mark):not(:where([class~='not-prose'] *)) {
+      background: rgb(250 204 21 / 0.24);
+    }
+  }
+}

@@ -48,13 +48,12 @@ const MAX_BACKGROUND_DOWNLOAD_RETRIES = 3;
 
 // Public changelog, opened in the system browser (a /changelog tab cannot
 // open inside the Tauri webview). Canonical no-www domain. Spec:
-// docs/contrib/gotchas.md (canonical domain).
 const CHANGELOG_URL = `${APEX_ORIGIN}/changelog`;
 
 // The release floor for the .deb, the one desktop format that cannot self-update.
 // Published per platform, from the tracked packages/desktop/update-policy.json:
 // a global floor would let a Linux release force Android clients toward an APK
-// that does not satisfy it yet. Spec: docs/internal/android-update-check.md (floors are published per platform, never globally).
+// that does not satisfy it yet.
 const LINUX_POLICY_URL = `${RELEASES_ORIGIN}/linux/update-policy.json`;
 
 // The command that moves a Scoop install to winget. The bucket still gets each
@@ -62,7 +61,6 @@ const LINUX_POLICY_URL = `${RELEASES_ORIGIN}/linux/update-policy.json`;
 // winget runs our installer, which lands the app where the self-updater
 // installs, and the Scoop copy is then removed. Notes and settings live outside
 // the Scoop folder, so they stay. `;`, not `&&`: Windows PowerShell 5.1 has no `&&`.
-// Spec: docs/internal/windows-release.md (Scoop is off the homepage; a Scoop install is offered winget)
 export const SCOOP_SWITCH_CMD = 'winget install LifetimeLabs.PrivacyNotes; scoop uninstall privacynotes';
 
 // Survives an App Lock page reload (`window.location.reload()`) on writable
@@ -134,10 +132,9 @@ function writePersistedStagedVersion(version: string | null): void {
 
 /** A Windows (or non-writable macOS) update downloaded and waiting for Restart.
  *  On Windows the install launches the installer and quits the app at once, so
- *  installing in the background closed the window mid-sentence and lost the
- *  typing still in its save delay (external report, 2026-10-24, bug report
- *  11.4). On non-writable macOS installs, running install() in the background
- *  would trigger an unsolicited osascript administrator password prompt. */
+ *  a background install would close the window and lose typing still in its
+ *  save delay. On non-writable macOS, a background install() would trigger an
+ *  unsolicited osascript administrator password prompt. */
 let downloadedForRestart: DownloadedHandle | null = null;
 /** The version already downloaded (Windows / deferred macOS) or installed to
  *  disk (writable macOS / Linux) and awaiting Restart. Tracking the version
@@ -303,11 +300,9 @@ async function fetchManifestVersion(url: string): Promise<{ status: number; vers
 
 /**
  * Read-only manifest probe through the WebView's own network stack when Rust's
- * updater `check()` fails. On corporate Windows laptops with PAC/WPAD scripts,
- * per-protocol proxy strings, or NTLM/Kerberos proxy auth, `reqwest`'s
- * `system-proxy` cannot traverse the proxy while WebView2 (Edge) can. Never
- * installs anything - only discovers the latest version so we can surface the
- * Downloads badge and one-click Download fallback.
+ * `check()` fails: behind PAC/WPAD scripts, per-protocol proxy strings or
+ * NTLM/Kerberos proxy auth, `reqwest` cannot traverse the proxy while WebView2
+ * can. Installs nothing; it feeds the Downloads badge and Download fallback.
  */
 async function probeManifestViaWebview(): Promise<string | null> {
   const target = updaterTarget ?? (
@@ -330,21 +325,10 @@ async function probeManifestViaWebview(): Promise<string | null> {
 }
 
 /**
- * Desktop self-updater (macOS/Windows/Linux only).
- *
- * On launch, on a 4h cadence, on focus/visibility resume, on reconnect, and on
- * manual request from Settings > About, it checks the updater endpoint; if a
- * newer build exists it downloads + installs it in the background (or downloads
- * only on Windows, installing on Restart), then surfaces the shared "Update
- * available" toast with a Restart action. A failed check or download never
- * burns the 4h cooldown: it retries with exponential backoff and on `online`.
- * If Rust cannot reach the endpoint (e.g. corporate PAC/WPAD proxy) or the
- * download fails repeatedly, a read-only WebView manifest check and Download
- * fallback toast ensure the user still learns about new releases.
- * A Linux `.deb` can't self-update (it lives in root-owned `/usr`), so its
- * toast nudges to the downloads page - non-dismissible only when below the
- * release floor. iOS/Android update through their app stores, so this is gated
- * on detectPlatform() === 'desktop'. Spec: docs/internal/macos-ios-setup.md (iOS updates through App Store review, not this updater).
+ * Desktop self-updater. A Linux `.deb` can't self-update (it lives in root-owned
+ * `/usr`), so its toast nudges to the downloads page. iOS/Android update through
+ * their app stores, so this is gated
+ * on detectPlatform() === 'desktop'. iOS updates through App Store review, not this updater.
  */
 async function fetchLinuxMinVersion(): Promise<{ minVersion: string; issued: number } | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -545,7 +529,7 @@ async function performCheck(): Promise<void> {
 
     // A Linux .deb can't self-update (it lives in root-owned /usr). Don't
     // install; the toast points the user at the downloads page to fetch the
-    // newer .deb by hand. Spec: docs/internal/linux-release.md (.deb lives in root-owned /usr, excluded from the updater manifest).
+    // newer .deb by hand. .deb lives in root-owned /usr, excluded from the updater manifest.
     if (!canSelfUpdate) {
       update.close?.().catch(() => {});
       finishManualChannelUpdate(update.version, scoop, floorSynced, false);
@@ -943,7 +927,7 @@ export async function openDesktopDownloads(): Promise<void> {
   try {
     // Locale-aware, matching the in-app Downloads button: on desktop
     // marketingHomeHref() is the absolute /<lang> homepage, and #downloads
-    // reveals both Linux formats. Spec: docs/internal/linux-release.md (homepage carries both AppImage and .deb buttons).
+    // reveals both Linux formats.
     await openExternalAsync(`${marketingHomeHref()}#downloads`, { browser: true });
   } catch (e) {
     console.warn('[updater] open downloads failed', e);

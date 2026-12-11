@@ -58,6 +58,14 @@ export function isoOrNow(s: string | undefined): string {
   return d.toISOString();
 }
 
+/** An epoch count in seconds, milliseconds or microseconds, as milliseconds.
+ *  Exports disagree on the unit, so the size decides: each step up reads as
+ *  a date after 1973 in the next unit, never past 5138 in this one */
+export function epochMs(n: number): number {
+  if (n >= 1e14) return Math.floor(n / 1e3);
+  return n >= 1e11 ? n : n * 1000;
+}
+
 /** A finite number from loose JSON, else null. */
 export const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 /** A string from loose JSON, else empty. */
@@ -112,6 +120,7 @@ export function escapeScriptTags(prose: string): string {
 
 /** Reject executable link or media schemes (`javascript:`, `vbscript:`, `data:`). */
 export function isUnsafeUrl(url: string): boolean {
+  // eslint-disable-next-line no-control-regex -- strip C0 controls and spaces before scheme check
   const cleaned = url.replace(/[\u0000-\u0020]+/g, '');
   return /^(?:javascript|vbscript|data):/i.test(cleaned);
 }
@@ -161,6 +170,7 @@ function escapeUnescapedPipes(s: string): string {
  * unbalanced parentheses never terminate the Markdown destination early.
  */
 export function formatMarkdownLinkTarget(raw: string): string {
+  // eslint-disable-next-line no-control-regex -- strip control characters from markdown link target
   const clean = raw.replace(/[\r\n\x00-\x1f\x7f]+/g, '').trim();
   if (!clean) return '';
   let depth = 0;

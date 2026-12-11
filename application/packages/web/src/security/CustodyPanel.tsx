@@ -9,7 +9,7 @@ import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { isDemoMode } from '../demo';
 import { MfaCancelledError } from '../mfaStep';
 import { useAccountLogins } from '../accountLogins';
-import { Button, ButtonRow, Callout, FeedbackButton, StatusLine } from '../ui';
+import { Button, ButtonRow, Callout, CompareTiles, FeedbackButton, StatusLine } from '../ui';
 
 type Mode = 'custodial' | 'self-custody';
 
@@ -48,30 +48,10 @@ const PROVIDER_LABEL: Record<OAuthProviderName, string> = {
 };
 
 /**
- * Key custody, both directions, in Settings > Account > Key custody.
- *
- * The section stays visible when a provider session is unavailable.
- * Phrase reveal lives on a separate page from the saved-copy challenge.
- *
- * Presentation is a symmetric comparison, deliberately. An earlier
- * draft put an amber hazard panel in front of the custodial option
- * only, which meant the UI argued a position instead of describing
- * one. Both cards now carry the same three rows - new device, losing
- * the words, who can read your notes - so the trade is legible at a
- * glance and neither side is decorated as the wrong answer. The titles
- * are the same two the user already picked between at signup (auth
- * namespace), so the choice is recognizably the same choice.
- *
- * Amber survives in exactly one place: moving to self-custody, where
- * losing the words afterwards means permanent, unrecoverable loss.
- * That is a fact about the user's data, not a verdict on their
- * decision, and it is paired with a three-word possession challenge.
- * Going the other way has no such precondition and gets no alarm.
- *
- * Provider linking is a separate action. Storing a phrase still needs
- * explicit consent and an eligible session for this exact vault.
- *
- * Spec: docs/contrib/custodial-key-spec.md. Backlog #112.
+ * Both custody cards carry the same rows so neither reads as the wrong answer;
+ * amber only on the move to self-custody, where lost words mean permanent loss.
+ * Storing a phrase needs explicit consent and a session for this exact vault.
+ * Backlog #112.
  */
 export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAccounts }: {
   phrase: string;
@@ -250,85 +230,12 @@ export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAcco
     },
   ];
 
-  function card(mode: Mode) {
-    const active = pick === mode;
-    const disabled = busy || (mode === 'custodial' && adoptionBlocked);
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setSelected(mode);
-          setDone(null);
-          resetRelease();
-          setError(null);
-        }}
-        disabled={disabled}
-        aria-pressed={active}
-        className={`text-start rounded-lg border p-3 transition disabled:opacity-50 disabled:cursor-not-allowed ${
-          active
-            ? 'border-accent ring-1 ring-accent/30 bg-surface-2'
-            : 'border-divider bg-surface-2 enabled:hover:bg-surface-1'
-        }`}
-      >
-        {/* items-start, not items-center: at narrow widths the titles
-            wrap to two lines and a vertically centred dot floats
-            between them. mt-0.5 lines it up with the first line. */}
-        <div className="flex items-start gap-2 mb-2">
-          <span
-            aria-hidden="true"
-            className={`w-3.5 h-3.5 mt-0.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
-              active ? 'border-accent' : 'border-pn-muted'
-            }`}
-          >
-            {active && <span className="w-1.5 h-1.5 rounded-full bg-accent-fill" />}
-          </span>
-          <span className="text-body font-medium text-pn min-w-0">
-            {mode === 'custodial'
-              ? tAuth('custody.simpleTitle')
-              : tAuth('custody.maxSecurityTitle')}
-          </span>
-          {current === mode && (
-            <span className="ms-auto mt-0.5 text-meta text-pn-muted shrink-0">
-              {t('custody.current')}
-            </span>
-          )}
-        </div>
-        {/* Plain divs rather than dl/dt/dd: a definition list is flow
-            content and this sits inside a <button>. Matches the option
-            cards in Onboarding.tsx. */}
-        <div className="space-y-1.5">
-          {ROWS.map((row) => (
-            <div key={row.label}>
-              <span className="block text-meta text-pn-muted">{row.label}</span>
-              <span className="block text-small text-pn-soft leading-snug">
-                {mode === 'custodial' ? row.custodial : row.self}
-              </span>
-            </div>
-          ))}
-        </div>
-      </button>
-    );
-  }
-
   return (
-    // @container, not a viewport breakpoint. What constrains these
-    // cards is the settings pane (622px inside a 1470px window), so
-    // `sm:` fired on viewport width while the pane was still far too
-    // tight and every title wrapped.
-    //
-    // Measured in Chrome: each card needs 281px to hold its longest
-    // ROW VALUE on one line, so two columns need ~570px. @xl is 36rem
-    // = 576px, which at the real 622px pane yields 307px cards.
-    //
-    // Longer locales were checked rather than guessed at. German row
-    // values top out at 227px against 283px of usable card width, so
-    // they never wrap. Only the card TITLE overflows (340px needed for
-    // "Maximale Sicherheit und Privatsphare" plus the radio and the
-    // Current label), which costs one extra line and nothing else -
-    // the radio is top-aligned precisely so a two-line title still
-    // looks deliberate. Do not raise this to @2xl to prevent that: it
-    // forces the common desktop case to stack in order to tidy a
-    // cosmetic wrap in some languages.
+    // @container, not a viewport breakpoint: the settings pane constrains
+    // these cards. Each needs 281px for its longest row value, so @xl (576px)
+    // fits two in the 622px pane. Long titles in some locales wrap to two
+    // lines (the radio is top-aligned for that); do not raise to @2xl, which
+    // stacks the common desktop case.
     <div className="@container space-y-2.5">
       <SectionEyebrow setting="security.custody" icon={Vault}>{t('security:accountTabs.keyCustody')}</SectionEyebrow>
 
@@ -377,10 +284,28 @@ export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAcco
           {/* Always open. This setting existed but was unreachable,
               which is the whole reason for #112; putting it behind a
               disclosure click would reproduce that in miniature. */}
-          <div className="grid grid-cols-1 @xl:grid-cols-2 gap-2">
-            {card('custodial')}
-            {card('self-custody')}
-          </div>
+          <CompareTiles
+            label={t('security:accountTabs.keyCustody')}
+            value={pick}
+            disabled={busy}
+            columnsAt="xl"
+            onChange={(mode) => {
+              setSelected(mode);
+              setDone(null);
+              resetRelease();
+              setError(null);
+            }}
+            tiles={(['custodial', 'self-custody'] as const).map((mode) => ({
+              value: mode,
+              title: mode === 'custodial' ? tAuth('custody.simpleTitle') : tAuth('custody.maxSecurityTitle'),
+              badge: current === mode ? { label: t('custody.current'), tone: 'neutral' } : undefined,
+              disabled: mode === 'custodial' && adoptionBlocked,
+              rows: ROWS.map((row) => ({
+                label: row.label,
+                text: mode === 'custodial' ? row.custodial : row.self,
+              })),
+            }))}
+          />
 
           {changing && pick === 'self-custody' && (
             <>

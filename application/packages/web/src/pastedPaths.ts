@@ -1,29 +1,7 @@
 /**
- * A Windows path pasted as text keeps every backslash (GitHub #755).
- *
- * A text paste is read as Markdown, and in Markdown a backslash before a
- * punctuation mark is an escape: `C:\Docs\_Test` would paste as
- * `C:\Docs_Test`, and a path ending in `\` would end in a line break. So
- * before the parse, each backslash of a raw path is written as `\\`, which
- * Markdown reads as one literal backslash. The rest of the paste is read as
- * Markdown as before.
- *
- * A raw path is told from Markdown by its backslashes. Explorer, a terminal
- * or a text file give single ones; a Markdown copy of the same path (a note
- * copied on another device, a .md file) has at least one `\\`, because that
- * is how Markdown writes a backslash before punctuation. A path with a `\\`
- * in it is left to the parser, which reads it right.
- *
- * Where a path stops: a Windows path can hold spaces (`C:\Program Files`),
- * so it runs to the end of the line or to a character no path can hold
- * (`<>"|?*`, a tab) or a backtick. The accepted cost: a Markdown escape later
- * on the same line as a raw path, such as `snake\_case`, keeps its backslash.
- *
- * Left alone: code, where Markdown keeps every backslash already (a fenced
- * or indented block, and a backtick before the path), and a drive letter that
- * follows anything but a line start, a space, a quote or a bracket `(`, so a
- * word like `Note:\_` and math like `$f:\{x\}$` are not paths.
- * Spec: docs/internal/design-decisions.md (A pasted Windows path keeps its backslashes)
+ * A Windows path pasted as text keeps every backslash. Markdown reads `\_`
+ * as an escape (`C:\Docs\_Test` would paste as `C:\Docs_Test`), so a raw
+ * path's backslashes are doubled first. A path holding `\\`, or code, stays.
  */
 export function keepWindowsPathBackslashes(text: string): string {
   if (!text.includes('\\')) return text;

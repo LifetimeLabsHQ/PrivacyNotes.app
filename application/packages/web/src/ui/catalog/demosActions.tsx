@@ -21,7 +21,6 @@ import {
   HelpChip,
   HelpTip,
   HotkeyField,
-  HoverLabel,
   IconButton,
   IconUpgrade,
   InlineRenameField,

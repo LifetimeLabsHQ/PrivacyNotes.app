@@ -11,7 +11,7 @@ import { escapeMarkdownText, guardMarkdownLineStart, markdownCodeSpan } from './
 import { isUntitledStem } from '../exportNames';
 import { DEFAULT_HIGHLIGHT, FONT_SIZES } from '../editorColors';
 import { nearestHighlight, nearestTextColor } from './paletteColor';
-import { importBlobs, mimeFromExtOrBytes } from './blobImport';
+import { mimeFromExtOrBytes } from './blobImport';
 import { IMAGE_WIDTH_MAX, clampImageWidth } from '../imageWidth';
 import type { ImportedNote, ParsedImport } from './types';
 import { escapeHtml } from '../escapeHtml';
@@ -34,51 +34,10 @@ import {
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:notesnook.${key}`, options);
 
 /**
- * Notesnook importer.
- *
- * Notesnook's "Export all notes" (Settings > Backup & export) writes a
- * .zip with one file per note, nested in the notebook folders the note
- * belongs to, plus a flat `attachments/` folder. Four formats are on
- * offer; we accept the three that carry note content:
- *
- * 1. **HTML** (preferred). Full tiptap markup, so underline, checklists,
- *    tables, code blocks, and font styling all survive. Metadata rides
- *    in `<meta>` tags:
- *      <meta name="created-at" content="14-07-2026 07:11 PM" />
- *      <meta name="updated-at" content="14-07-2026 07:20 PM" />
- *      <meta name="tags" content="formatting, recipes" />
- *
- * 2. **Markdown + Frontmatter**. Same metadata as YAML frontmatter
- *    (`title`, `created_at`, `updated_at`, `tags`), but Notesnook has
- *    already flattened the note to basic markdown: underline, font
- *    family, font size, and text alignment are gone before we see it.
- *
- * 3. **Markdown**. As above, minus the frontmatter, so tags and the
- *    original timestamps are lost. Titles come from the leading `# `.
- *
- * The fourth export ("Text") has no structure worth parsing and is not
- * accepted. A full backup (.nnbackupz) is detected and rejected with a
- * pointer at the HTML export: its attachments are individually
- * encrypted (xchacha20-poly1305), which is a crypto dependency the
- * export path does not need.
- *
- * What we do with each format:
- *   - Notebook folders (the zip's directory nesting) are rebuilt as real
- *     folders via the shared buildFolderTree, at any depth. Same treatment
- *     the Obsidian vault importer gets (#178).
- *   - Internal note links (relative .html / .md hrefs) become [[note
- *     links]], resolved against the other notes in the zip so the target
- *     title is the real one, not the filename slug.
- *   - `attachments/` files are imported into encrypted storage; body
- *     references are rewritten to pn:img/ and pn:file/ URIs by the shared
- *     blob pipeline.
- *   - Callouts become callouts of the same keyword, keeping the title,
- *     the fold state and the blocks inside (lists, tables, nested callouts).
- *   - Highlights, math, and text alignment map onto the editor's own
- *     nodes (==highlight==, $..$/$$..$$, aligned HTML blocks - same
- *     contract as the UpNote importer). A text color or highlight color
- *     becomes the nearest color of the editor's palette. Font family and
- *     font size have no node and are dropped, keeping the text.
+ * Notesnook importer for "Export all notes": a zip with one file per note in its notebook folders
+ * (rebuilt as real folders) plus a flat `attachments/` folder. HTML is preferred (full tiptap markup,
+ * metadata in `<meta>`); Markdown + Frontmatter is already flattened by Notesnook, and plain Markdown
+ * also loses tags and timestamps. A full backup (.nnbackupz) is rejected with a pointer at the HTML export.
  */
 
 /* ------------------------------------------------------------------ */
@@ -171,12 +130,9 @@ function resolveRelative(baseDir: string, href: string): string | null {
 }
 
 /**
- * Language for a code block's markdown fence.
- *
- * Notesnook names it in the class ("language-Plaintext" on the <pre>),
- * capitalized, rather than in a data attribute. Fences want a lowercase
- * token, and an explicit "plaintext" is the same as no language at all,
- * so it collapses to an unlabelled fence.
+ * Language for a code block's markdown fence. Notesnook names it in the class on the <pre>
+ * ("language-Plaintext"), capitalized; fences want a lowercase token, and an explicit "plaintext"
+ * collapses to an unlabelled fence.
  */
 function codeLanguage(pre: Element): string {
   const raw =
@@ -263,7 +219,7 @@ function attachmentToken(ctx: ConvCtx, href: string): string | null {
 /**
  * The width of Notesnook's text column in pixels: the editor is capped at
  * 850px with 30px of padding on each side, and a picture is never drawn
- * wider. A stored `width` is pixels against this column (#663).
+ * wider. A stored `width` is pixels against this column.
  */
 const NOTESNOOK_COLUMN_PX = 790;
 
@@ -295,20 +251,16 @@ const ALIGN_BLOCKERS = new Set([
  */
 const SINGLE_SPACED = '\u0001';
 
-/** Blocks inside a list item that go underneath the item line (#850). */
+/** Blocks inside a list item that go underneath the item line. */
 const ITEM_BLOCKS = new Set([
   'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'pre', 'blockquote', 'hr',
 ]);
 
 /**
- * Can this aligned block be emitted as an aligned HTML block? Only simple
- * inline content qualifies: markdown inside an HTML block is not parsed,
- * so anything that must become markdown syntax (note-links, attachments,
- * math) forces the plain path and the alignment is dropped. A bare URL or
- * email anywhere in the text disqualifies too - the mandatory linkify
- * pass would wrap it in `<...>`, which inside an HTML block reads as a
- * broken tag and eats the address (BARE_LINKABLE_RE lives in linkify.ts
- * for exactly this reason). Same contract as the UpNote importer's.
+ * Can this aligned block be emitted as an aligned HTML block? Only simple inline content qualifies:
+ * markdown inside an HTML block is not parsed, so note-links, attachments or math force the plain
+ * path and drop the alignment. A bare URL or email disqualifies too: the mandatory linkify pass would
+ * wrap it in `<...>`, which inside an HTML block eats the address (BARE_LINKABLE_RE, linkify.ts).
  */
 function isSimpleAlignable(el: Element, ctx: ConvCtx): boolean {
   if (BARE_LINKABLE_RE.test(el.textContent ?? '')) return false;
@@ -345,7 +297,7 @@ const CELL_BLOCKS = new Set(['p', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5'
 /**
  * Can a pipe row hold this cell? Only one line of inline content: no span,
  * and at most one paragraph. A list or a second paragraph needs the HTML
- * table the editor itself writes for such a cell (#597).
+ * table the editor itself writes for such a cell.
  */
 function fitsPipeCell(cell: Element): boolean {
   if (Number(cell.getAttribute('colspan') ?? 1) > 1 || Number(cell.getAttribute('rowspan') ?? 1) > 1) return false;
@@ -410,12 +362,10 @@ const INLINE_WRAPPER_TAGS = new Set([
 ]);
 
 /**
- * Wrap a styled run in the palette color nearest to each of its colors and
- * the editor size nearest to its font size, in the editor's own form: one
- * span for color and size outside, the highlight inside, the whitespace
- * outside both. `html` is the aligned-block path, where markdown
- * does not parse, so the default highlight is a bare `<mark>`. A `<mark>`
- * with no color of its own is the default highlight.
+ * Wrap a styled run in the palette color nearest to each of its colors and the editor size nearest to
+ * its font size, in the editor's own form: one span for color and size outside, the highlight inside,
+ * the whitespace outside both. `html` is the aligned-block path, where markdown does not parse, so
+ * the default highlight is a bare `<mark>`; a `<mark>` with no color of its own is that highlight.
  */
 function paletteRun(inner: string, style: string, ctx: ConvCtx, html: boolean, isMark = false): string {
   if (!inner.trim()) return inner;
@@ -511,37 +461,10 @@ function renderInlineHtml(node: Node, ctx: ConvCtx): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * Convert one exported Notesnook note body (tiptap HTML) to the markdown
- * our editor stores.
- *
- * Mapping, in the order the walker checks it:
- *   <h1>..<h6>                  -> # .. ######
- *   <strong>/<b>                -> **bold**
- *   <em>/<i>                    -> *italic*
- *   <u>                         -> <u> (HTML passthrough, TipTap Underline)
- *   <s>/<del>/<strike>          -> ~~strike~~
- *   <mark>, background-color    -> ==highlight== or a palette <mark style>
- *   color                       -> palette <span style="color: ...">
- *   <code>/<kbd>                -> `code`
- *   <pre class="codeblock">     -> fenced block (data-language honored)
- *   <ul>/<ol>/<li>              -> - / 1. (nesting preserved)
- *   .checklist / .simple-checklist -> - [ ] / - [x] (li.checked)
- *   <blockquote>                -> >
- *   div.callout[data-callout-type] -> > [!type]+ title (- when .collapsed)
- *   <hr>                        -> ---
- *   <table>                     -> GFM pipe table, or an HTML table
- *                                  when a cell holds a list or blocks
- *   <img src="attachments/..">  -> ![alt](nnatt:NNNNNN)
- *   <a href="attachments/..">   -> [name](nnatt:NNNNNN)
- *   <a href="./other.html">     -> [[Other note title]]
- *   <a href="https://..">       -> [text](url)
- *   <iframe src>                -> the src as a link on its own line, or
- *                                  the saved page for a web clip
- *   .math-inline / .math-block  -> $latex$ / $$latex$$ math nodes
- *   text-align on simple blocks -> <p style="text-align: ...;"> HTML
- *   <sup>/<sub>                 -> <sup>/<sub> (HTML passthrough)
- *   font-size                   -> Small, Large or Huge <span style>
- *   <span data-font-family>     -> dropped, inner text kept
+ * Convert one exported Notesnook note body (tiptap HTML) to the markdown our editor stores.
+ * Handled: headings, marks, palette colors and sizes, code blocks, lists and checklists, quotes,
+ * callouts (`div.callout[data-callout-type]`), tables (GFM, or HTML when a cell holds blocks),
+ * attachment and note links (`nnatt:`, `[[Title]]`), iframes and math. Font-family spans keep their text.
  */
 function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   function inlineOnly(text: string): string {
@@ -591,13 +514,9 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   }
 
   /**
-   * Is this checklist item ticked?
-   *
-   * Notesnook ships two checklist flavors and marks the ticked state
-   * differently in each: a bare `checked` class on `.checklist` items, and
-   * a BEM `--checked` suffix on `.simple-checklist` ones. The word-boundary
-   * test catches both (and does not match "unchecked"). The data attribute
-   * and the input fallback cover the editor's other renderings.
+   * Is this checklist item ticked? Notesnook marks it differently per flavor: a bare `checked` class on
+   * `.checklist` items, a BEM `--checked` suffix on `.simple-checklist` ones. The word-boundary test
+   * catches both (not "unchecked"); the data attribute and input fallback cover other renderings.
    */
   function isChecked(li: Element): boolean {
     if (/\bchecked\b/i.test(li.getAttribute('class') ?? '')) return true;
@@ -640,13 +559,10 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
           ? `${n++}${mark} `
           : `${mark} `;
 
-      // The item's first paragraph (or its loose inline text) is the item
-      // line. Every block after it - a second paragraph, a code block, a
-      // quote, a table - goes underneath at the item's content column, after
-      // a blank line, so it stays inside the item with its own line breaks
-      // (#850). A nested list must start at that column too: two spaces
-      // under `- `, three under `1. `, four under `10. `. Two spaces under a
-      // number end the item, and the list goes flat.
+      // The item's first paragraph (or loose inline text) is the item line. Every later block (second
+      // paragraph, code block, quote, table) goes underneath at the item's content column after a
+      // blank line, so it stays inside the item. A nested list must start at that column too: two
+      // spaces under `- `, three under `1. `, four under `10. `; two under a number flattens the list.
       const column = indent + ' '.repeat(ordered ? marker.length : 2);
       const nested: string[] = [];
       let inline = '';
@@ -721,11 +637,9 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   }
 
   /**
-   * A Notesnook callout: `div.callout`, its keyword in `data-callout-type`,
-   * a `collapsed` class when folded, and an `<h4>` title as its first child
-   * (Notesnook fills it with the type name in capitals). The keyword is
-   * written as found: the editor maps it onto its own type and keeps it.
-   * Spec: docs/contrib/callouts.md (importers)
+   * A Notesnook callout: `div.callout`, its keyword in `data-callout-type`, a `collapsed` class when
+   * folded, and an `<h4>` title as first child (the type name in capitals). The keyword is written
+   * as found: the editor maps it onto its own type and keeps it.
    */
   function renderCallout(el: Element): string {
     const raw = (el.getAttribute('data-callout-type') ?? '').trim().toLowerCase();
@@ -782,12 +696,12 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     // GFM needs a header row. Notesnook emits <th> in the first row; when
     // it does not, synthesize a blank one so the table still parses.
     const firstIsHeader = rows[0]!.querySelector('th') !== null;
-    const header = firstIsHeader ? pad(grid[0]!) : new Array(width).fill(' ');
+    const header = firstIsHeader ? pad(grid[0]!) : Array.from({ length: width }, () => ' ');
     const bodyRows = (firstIsHeader ? grid.slice(1) : grid).map(pad);
 
     const lines = [
       `| ${header.join(' | ')} |`,
-      `| ${new Array(width).fill('---').join(' | ')} |`,
+      `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
       ...bodyRows.map((r) => `| ${r.join(' | ')} |`),
     ];
     return `\n${lines.join('\n')}\n\n`;
@@ -1075,13 +989,10 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
 
       case 'iframe':
       case 'embed': {
-        // Notesnook writes a web clip as `<iframe src="<path> "width=... />`:
-        // a space inside the src, and no end tag, so the parser reads the
-        // rest of the note as the iframe's raw text. That text is parsed
-        // again, so the note does not end at its first web clip. Every
-        // iframe in it is closed first: otherwise each later clip holds the
-        // rest again, and a note of many clips is parsed once per clip, one
-        // walk inside the other, until the stack runs out.
+        // Notesnook writes a web clip as `<iframe src="<path> "width=... />`: a space inside the src and
+        // no end tag, so the parser reads the rest of the note as the iframe's raw text, which is parsed
+        // again. Every iframe in it is closed first: otherwise each later clip holds the rest again and
+        // a note of many clips is parsed once per clip, nested, until the stack runs out.
         const src = (el.getAttribute('src') ?? '').trim();
         const token = attachmentToken(ctx, src);
         const targetSrc = formatMarkdownLinkTarget(src);
@@ -1128,6 +1039,7 @@ function htmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   return md
     // A single-spaced paragraph joins the line above it, inside a list item
     // or a quote too: the blank line (and its `>`) between them goes.
+    // eslint-disable-next-line no-control-regex -- internal single-spaced paragraph sentinel
     .replace(/\n(?:[ \t>]*\n)*([ \t>]*)\u0001/g, '\n$1')
     .replaceAll(SINGLE_SPACED, '')
     .replace(/[ \t]+\n/g, '\n')
@@ -1207,7 +1119,7 @@ function titleFromFilename(rel: string): string {
  */
 function readMarkdownNote(text: string, rel: string, fileDate: Date | null): RawNote {
   const fm = text.match(FRONT_MATTER);
-  // No prototype: a `__proto__:` line is then an ordinary key (#656).
+  // No prototype: a `__proto__:` line is then an ordinary key.
   const meta: Record<string, string> = Object.create(null);
   let body = text;
 
@@ -1251,13 +1163,9 @@ function readMarkdownNote(text: string, rel: string, fileDate: Date | null): Raw
 }
 
 /**
- * Rewrite the links in an already-markdown Notesnook note.
- *
- * The exporter writes both attachment and note links in angle-bracket
- * form with an optional title:
- *   ![name](<./attachments/<hash>-name.jpeg>)
- *   [obsidian.zip](<./attachments/<hash>-obsidian.zip> "obsidian.zip")
- *   [Sub3 Note Title](<./../Sub3-Note-Title.md> "Sub3 Note Title")
+ * Rewrite the links in an already-markdown Notesnook note. The exporter writes attachment and note
+ * links in angle-bracket form with an optional title, e.g. `[Sub3 Note](<./../Sub3-Note.md> "Sub3 Note")`
+ * and `![name](<./attachments/<hash>-name.jpeg>)`.
  */
 function rewriteMarkdownLinks(body: string, ctx: ConvCtx): string {
   // Bounded runs: with no `)` ahead, an unbounded href scanned to the end of
@@ -1301,11 +1209,9 @@ function rewriteMarkdownLinks(body: string, ctx: ConvCtx): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * A Notesnook full backup is a zip carrying a `.nnbackup` marker and
- * numbered chunk files. Its note content is reachable, but every
- * attachment inside it is separately encrypted with xchacha20-poly1305,
- * which the export path does not require. Detect it and point the user at
- * the export instead of failing on an unrecognized zip.
+ * A Notesnook full backup is a zip with a `.nnbackup` marker and numbered chunk files. Every
+ * attachment inside it is separately encrypted with xchacha20-poly1305, which the export path does
+ * not require, so detect it and point the user at the export instead of an unrecognized-zip failure.
  */
 function isBackupArchive(zip: JSZip, filename: string): boolean {
   if (/\.nnbackupz?$/i.test(filename)) return true;
@@ -1697,11 +1603,9 @@ export function htmlNoteToMarkdown(html: string): string {
 }
 
 /**
- * Every `<iframe ...>` of `text` followed by its end tag, found with one
- * forward scan: the next `<iframe`, then the next `>`. A pattern that reads
- * the attributes runs to the end of the text from every tag that never
- * closes, and a bounded one leaves a tag with longer attributes open, so
- * its rest was parsed again inside the walk (beta #199 item 7).
+ * Every `<iframe ...>` of `text` followed by its end tag, found with one forward scan: the next
+ * `<iframe`, then the next `>`. A pattern that reads the attributes runs to the end of the text
+ * from every tag that never closes, and a bounded one leaves a tag with longer attributes open.
  */
 function closeIframes(text: string): string {
   const open = /<iframe\b/gi;

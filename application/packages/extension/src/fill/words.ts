@@ -7,7 +7,6 @@
  * letters and digits, and longer words that hide inside other words).
  *
  * Our own list. `wordsChromium.ts` adds more languages for three of the roles.
- * Spec: docs/internal/plans/click-to-fill.md (section 4); docs/internal/plans/click-to-fill-words.md (sections 1 and 2)
  */
 export interface Words {
   sub: string[];

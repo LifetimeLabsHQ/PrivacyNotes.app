@@ -18,7 +18,7 @@
  * iOS is unaffected - WebKit maps an unknown extension to a dynamic UTI that
  * the file itself resolves to as well, so the two still match.
  */
-// Spec: docs/contrib/gotchas.md (Android file picker drops accept extensions it cannot map to a MIME type)
+// Android file picker drops accept extensions it cannot map to a MIME type.
 export function pickerAccept(accept: string): string {
   return /android/i.test(navigator.userAgent) ? '*/*' : accept;
 }

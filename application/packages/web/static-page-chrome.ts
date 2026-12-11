@@ -68,7 +68,6 @@ const CH_FLAG =
 // it: the apex '/' is the smart entry, so it drops a signed-in reader into
 // their account instead of the homepage. Opening the app is the App button's
 // job, and it names the app host.
-// Spec: docs/internal/domain-split.md
 const HOME_EN = '/en';
 
 // The 24-box stroke family of the rail rows below.
@@ -241,7 +240,6 @@ export function ogLocaleTag(locale = 'en'): string {
  * one that lands on the homepage in the picked language, like the homepage
  * menu. `helpLocale` is the page's locale, when it has one.
  *
- * Spec: docs/internal/design/ui-patterns.md section 50.
  */
 export function siteNav(opts: {
   active?: NavSection;
@@ -263,7 +261,6 @@ export function siteNav(opts: {
   // its nav link carries a locale. Translated pages know theirs at build time
   // (helpLocale); the English-only pages cannot, so they ship /help plus the
   // slug table and static-pages.js re-points it at the reader's own language.
-  // Spec: docs/internal/design/ui-patterns.md section 50.
   const helpSlugs = JSON.stringify(
     Object.fromEntries(Object.keys(LOCALE_TO_SLUG).map((l) => [l, helpPath(l)]))
   );
@@ -431,7 +428,6 @@ export const SITE_FOOTER = siteFooterFor('/help');
  * is the logo set in text and the mark beside it is Inter Bold 700.
  *
  * @param suffix The display domain form, `.app`. Nothing else belongs here.
- * Spec: docs/internal/design-decisions.md (PrivacyNotes brand spelling)
  */
 export function brandMark(suffix = ''): string {
   return `<span class="pn-mark"><span class="pn-mark-a">Privacy</span>Notes${suffix}</span>`;
@@ -477,7 +473,7 @@ export const BRAND_CSS = `.pn-mark{font-weight:700;color:var(--fg)}
  *
  * The header controls sit in one recessed rail (.actions): everything
  * inside loses its border, so the App button is the only filled control
- * on the page. Spec: docs/internal/design/ui-patterns.md section 50.
+ * on the page.
  */
 /** The full-screen screenshot viewer of /changelog and /themes, opened by
  *  the lightbox in static-pages.js. */
@@ -485,7 +481,7 @@ export { LIGHTBOX_CSS } from './src/lightboxCss.ts';
 
 /** The type and icon sizes of the app (src/typeScale.css), inlined so every
  *  static page reads the same numbers as the app. Comments are dropped to
- *  keep the pages small. Spec: docs/contrib/design/type-scale.md */
+ *  keep the pages small. */
 const TYPE_SCALE_URL = new URL('./src/typeScale.css', import.meta.url).href;
 export const TYPE_SCALE_CSS = fs
   // A test in jsdom sees this module at an http: URL whose path is relative to the repo root.
@@ -580,7 +576,7 @@ p{text-wrap:pretty}
    ("Portugues (Brasil)") pushed the rail past the page width - it
    overlapped the Brand link on a desktop monitor, not just a narrow one. The
    flag names the language, and the list one click away spells every one of
-   them out. Spec: docs/internal/design/ui-patterns.md section 50. */
+   them out. */
 .actions .langmenu summary .lm-name{display:none}
 /* Two columns: the rail sits under the brand and the content follows it at
    a fixed gutter. The content stops at a reading measure; any spare width
@@ -722,8 +718,7 @@ mark{background:var(--imp-bg);color:var(--mark-fg);border-radius:3px;padding:0 1
    Help page, and it must switch BEFORE the pieces meet. Re-measure it if a
    section is added - the brand-row element's scrollWidth is the number.
    NOTE: no backticks in this comment - it lives inside a template literal,
-   and a stray one closes it and breaks the whole config load.
-   Spec: docs/internal/design/ui-patterns.md section 50. */
+   and a stray one closes it and breaks the whole config load. */
 @media(max-width:1279px){
 .brand-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 12px}
 .actions{display:contents}

@@ -30,7 +30,9 @@
     "healthDetail": "Cihaz üzerinde eşitleme",
     "healthDescIos": "Geçmiş adımlarınızı, uykunuzu, dinlenme kalp atış hızınızı, kan basıncınızı, kilonuzu, su, kafein ve egzersiz verilerinizi doğrudan bu telefondan Apple Health'ten içe aktarın.",
     "healthDescAndroid": "Geçmiş adımlarınızı, uykunuzu, dinlenme kalp atış hızınızı, kan basıncınızı, kilonuzu, su, kafein ve egzersiz verilerinizi doğrudan bu telefondan Health Connect'ten içe aktarın.",
-    "healthOpenAction": "Sağlık içe aktarmayı kur"
+    "healthOpenAction": "Sağlık içe aktarmayı kur",
+    "transferFromApp": "Başka bir uygulamadan aktar",
+    "importCxfFile": ".json dosyasını içe aktar"
   },
   "folderImport": {
     "tagLabel": "Notları klasörüne göre de etiketle",
@@ -136,6 +138,8 @@
     "browserBookmarks": "Tarayıcınızdaki \"Export bookmarks\" ile oluşan yer imi dosyası (.html) ya da Safari'nin yazdığı .zip. Chrome, Firefox, Safari, Edge, Opera, Brave ve Vivaldi aynı dosyayı içerir. Klasörler ve tarihler de gelir.",
     "vcard": "Adres defterinizin dışa aktardığı .vcf dosyası: iCloud veya Kişiler üzerinden iPhone ve Mac, Android, Google Kişiler. Her kart fotoğraflarıyla birlikte aktarılır ve aynı dosyayı ikinci kez içe aktarmak zaten sahip olduğunuz kişileri atlar.",
     "bitwarden": "Bitwarden'dan şifrelenmemiş kasa dışa aktarımı (Tools > Export vault > .json ya da .zip (with attachments)). Giriş bilgileri, kartlar, kimlikler, SSH anahtarları, güvenli notlar, TOTP kodları, geçiş anahtarları ve ekler hep birlikte gelir.",
+    "cxf": "Credential Exchange dosyası (.json), kasayı parola yöneticileri arasında taşımak için FIDO Alliance'ın standardıdır. Giriş bilgileri, geçiş anahtarları, 2FA anahtarları, kartlar, kimlikler, SSH anahtarları ve Wi-Fi ağları birlikte gelir, koleksiyonlar klasöre dönüşür. Dosya şifreli değildir, bu yüzden içe aktarma bitince silin.",
+    "cxfAndroid": "Giriş bilgilerini, geçiş anahtarlarını, 2FA anahtarlarını, kartları, kimlikleri, SSH anahtarlarını ve Wi-Fi ağlarını bu telefondaki başka bir parola yöneticisinden doğrudan taşıyın ya da FIDO Alliance'ın standardı olan bir Credential Exchange dosyasını (.json) içe aktarın. Önizlemeyi kontrol edene kadar hiçbir şey kaydedilmez.",
     "browserPasswords": "Chrome, Edge, Brave, Opera, Vivaldi, Firefox ya da Safari'den gelen parola dosyası (.csv) ya da Safari'nin yazdığı .zip. Her satır bir oturum bilgisine dönüşür. İşiniz bitince dosyayı silin - parolalarınızı düz metin olarak taşır.",
     "gpx": "Garmin, Komoot, AllTrails, OsmAnd veya Apple Watch uygulamalarından yürüyüş, koşu, sürüş veya ara nokta dosyalarını (.gpx veya bir arada sıkıştırılmış .zip) içe aktarın. Her rota; etkileşimli rota haritası, mesafe, yükselti ve tarih içeren bir nota dönüşür.",
     "strava": "Strava'da Settings > My Account > Download or Delete Your Account altından arşivinizi isteyin ve .zip dosyasını buraya bırakın ya da tek bir .gpx etkinliği bırakın. Başlıkları, tarihleri, spor etiketlerini, açıklamaları ve GPX rotalarını korur.",
@@ -154,7 +158,8 @@
     "gpx": "GPX rotaları",
     "kmlGeoJson": "KML ve GeoJSON",
     "spreadsheets": "E-tablolar",
-    "documents": "Belge dosyaları"
+    "documents": "Belge dosyaları",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Daha önce dışa aktardığınız bir PrivacyNotes yedeğini geri yükleyin.",
@@ -331,7 +336,13 @@
     "textBackupTitle": "Tüm metin (.json)",
     "textBackupDesc": "Tüm metin içeriği ve üst veriler, okumak veya betikler için düz JSON olarak. Görselleri, sesleri ve dosyaları içermez. Şifreli değildir, bu yüzden güvenli bir yerde saklayın.",
     "vaultExportTitle": "Kasa öğeleri (.json)",
-    "vaultExportDesc": "Giriş bilgileri, kartlar, kimlikler, SSH anahtarları, Wi-Fi ağları ve personalar, çoğu parola yöneticisinin içe aktarabildiği Bitwarden biçiminde. Ekli dosyaları içermez. Şifreli değildir, bu yüzden güvenli bir yerde saklayın.",
+    "vaultExportDesc": "Giriş bilgileri, kartlar, kimlikler, SSH anahtarları, Wi-Fi ağları ve personalar, geçiş anahtarlarıyla birlikte. Bitwarden biçimi, çoğu parola yöneticisinin içe aktardığı biçimdir. Credential Exchange, FIDO Alliance'ın standardıdır. Ekli dosyaları içermez. Şifreli değildir, bu yüzden güvenli bir yerde saklayın.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Başka bir uygulamaya aktar",
+    "vaultAndroidTransferHint": "Giriş bilgilerinizi ve geçiş anahtarlarınızı bu telefondaki başka bir uygulamaya taşımak için burada Telefonda otomatik doldurma'yı açın, ardından içe aktarmayı o uygulamada başlatıp PrivacyNotes'u seçin. Herhangi bir şey gönderilmeden önce biyometrik kilit veya uygulama PIN'iniz ya da geçiş kodunuzla kilidi açarsınız.",
+    "cxfDemotedSshKeys_other": "{{count}} SSH anahtarı dosyada anahtar olarak değil, gizli alanlarda metin olarak yer alıyor. Bu biçim özel anahtarı yalnızca parola cümlesi olmadan, PKCS#8 veya OpenSSH Ed25519 anahtarı olarak taşır.",
+    "cxfDemotedSshKeys_one": "{{count}} SSH anahtarı dosyada anahtar olarak değil, gizli bir alanda metin olarak yer alıyor. Bu biçim özel anahtarı yalnızca parola cümlesi olmadan, PKCS#8 veya OpenSSH Ed25519 anahtarı olarak taşır.",
     "placesExportTitle": "Yerler ve rotalar (.geojson)",
     "placesExportDesc": "Konumlu her not ve GPS rotası standart GeoJSON biçiminde; QGIS, uMap veya herhangi bir harita görüntüleyiciye hazır. PIN korumalı öğeler ve çöp kutusu dahil edilmez.",
     "bookmarksOnlyHeading": "Yalnızca yer imleri",
@@ -394,10 +405,8 @@
     "summaryFailed": "{{count}} başarısız",
     "typesHint": "Görsel, belge, ses, video, zip. Dosya başına en fazla {{limit}} MB.",
     "typesHintSize": "Görseller, belgeler, ses, video, zip. Dosya başına en fazla {{limit}}.",
-    "proPitch": "Pro, sınırı dosya başına 50 MB'a çıkarır.",
     "proPitchSize": "Pro, dosya başına sınırı {{limit}} değerine yükseltir.",
     "proPitchCta": "Yükselt",
-    "storagePitch": "Bir depolama planı bunu dosya başına 100 MB'a çıkarır.",
     "storagePitchCta": "Depolama ekle",
     "pausedTitle": "Yüklemeler duraklatıldı",
     "minimize": "Yüklemeleri küçült",
@@ -527,5 +536,12 @@
     "afterExportAction": "Otomatik yedekle",
     "toastOverdue_one": "Son yedeğiniz {{count}} günlük",
     "logMissing_one": "{{count}} görsel veya dosya dahil edilmedi"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "Bu iOS sürümünde geçiş anahtarları PRF sırları olmadan aktarılır. Şifreli verilerin kilidini açmak için bunu kullanan az sayıdaki site, geçiş anahtarını yeniden kurmanızı isteyebilir. iOS 26.4 veya sonrası bunu da taşır.",
+    "signInToFinish": "Başka bir uygulama size parolalar ve geçiş anahtarları gönderdi. İçe aktarmak için giriş yapın.",
+    "noExporterAndroid": "Bu telefondaki hiçbir uygulama henüz giriş bilgilerini aktarım için sunmuyor. Bunun yerine o uygulamadan bir Credential Exchange dosyası (.json) dışa aktarın ve dosyayı içe aktarın.",
+    "failed": "Aktarım tamamlanmadı. Tekrar deneyin ya da öğeleri bunun yerine bir Credential Exchange dosyasıyla taşıyın.",
+    "tooLarge": "Bu, uygulamalar arası bir aktarımın taşıyabileceğinden fazla. Öğeleri bunun yerine bir Credential Exchange dosyasıyla (.json) taşıyın."
   }
 }

@@ -17,35 +17,11 @@ import { EARLY_PRICE, PRO_PRICE } from './src/pricing.ts';
 
 const FACTS = { earlyPrice: EARLY_PRICE, proPrice: PRO_PRICE } as const;
 
-// Pre-renders the SEO landing pages: flat feature pages (/markdown-editor),
-// comparison pages (/vs/<competitor>) and audience pages (/for/<audience>).
-// One dataset file per page under src/landingData/pages/, import-free and
-// evaluated as a data-URL module so the dev middleware re-reads it on every
-// request (edit, reload, see it - no Vite restart). Shared content (chips,
-// benefit cards, comparison rows, shared FAQs, prices) lives in
-// src/landingData/registry.ts, which this module imports statically.
-//
-// English-only by design (decided 2026-08-19): one URL per page, bare-apex
-// self-canonical, no hreflang cluster, no locale variants. Copy never enters
-// the locale catalogs. The precedent is /roadmap, /brand and /changelog.
-//
-// Datasets are validated here at load time and the build fails loudly on an
-// unknown registry id, a missing comparison cell, or a hardcoded price
-// (copy must use {price}/{earlyPrice}/{proPrice} tokens so a price change
-// in src/pricing.ts propagates on the next deploy).
-//
-// Presentation recycles the HOMEPAGE design language (src/LandingPage.tsx),
-// not the docs chrome the other static pages wear: forced light, white
-// ground, black and amber pills, blue mono "//" kickers, hard-bordered
-// rounded cards, black contrast slabs, the rotated marquee ribbon. The
-// header below is a static replica of the homepage header (no theme
-// toggle, no language menu, no hamburger); the black SITE_FOOTER is shared
-// with every other static page and stays as is.
-//
-// No inline scripts (deployed CSP is script-src 'self'); the typing hero and
-// the sticky CTA live in public/static-pages.js behind
-// data-static-page="landing", and every page renders complete without JS.
-// Spec: docs/internal/plans/marketing-pages.md
+// Pre-renders the SEO landing pages (/markdown-editor, /vs/<x>, /for/<x>): one import-free
+// dataset each under src/landingData/pages/, evaluated as a data-URL module so dev re-reads it.
+// English-only: copy never enters the locale catalogs. Load-time validation fails the
+// build on an unknown registry id, a missing comparison cell or a hardcoded price.
+// No inline scripts (deployed CSP is script-src 'self'); pages render complete without JS.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES_DIR = path.resolve(__dirname, 'src/landingData/pages');
@@ -80,12 +56,86 @@ function t(s: string): string {
 }
 
 type Faq = { q: string; a: string };
-type LandingPage = {
-  kind: 'feature' | 'vs' | 'for';
+type SectionHead = { kicker?: string; h2: string; lead?: string };
+type FaqIntro = { kicker: string; h2: string };
+type Band = { h2: string; sub: string; cta: string; micro: string };
+type Sticky = { text: string; cta: string };
+type Mesh = { compare?: string[]; features?: string[]; guides?: string[] };
+type BenefitCard = { icon: string; title: string; body: string };
+
+type LandingBase = {
   slug: string;
   seo: { title: string; description: string; breadcrumb: string };
-  [key: string]: unknown;
+  faqIntro: FaqIntro;
+  faq: (string | Faq)[];
+  band: Band;
+  sticky?: Sticky;
+  mesh?: Mesh;
 };
+
+type FeatureLandingPage = LandingBase & {
+  kind: 'feature';
+  hero: {
+    badge: string;
+    h1: string;
+    sub: string;
+    cta: string;
+    ctaSecondary?: string;
+    micro: string;
+    editorLines: { text: string; cls: string }[];
+  };
+  chips: string[];
+  benefitsIntro: SectionHead;
+  benefits: (string | BenefitCard)[];
+  disk?: SectionHead & {
+    body1: string;
+    body2: string;
+    micro: string;
+    tree: { text: string; cls: string }[];
+  };
+  generic?: SectionHead & {
+    rows: { label: string; us: string; usNote?: string; them: string; themNote?: string }[];
+  };
+  cheatsheet?: SectionHead & {
+    cols: { syn: string; res: string }[][];
+  };
+  how: SectionHead & { steps: { title: string; body: string }[] };
+};
+
+type VsLandingPage = LandingBase & {
+  kind: 'vs';
+  name: string;
+  lastChecked: string;
+  hero: { h1: string; sub: string; cta: string; ctaSecondary?: string; micro: string };
+  stats: { big: string; small: string }[];
+  pickUs: string[];
+  pickThem: string[];
+  tableIntro: SectionHead & { foot: string };
+  cells: Record<string, Cell>;
+  wins: SectionHead & { items: { title: string; body: string }[] };
+  model: SectionHead & { us: { dt: string; dd: string }[]; them: { dt: string; dd: string }[] };
+  price: SectionHead & { theirLabel: string; theirPerYear: number; note: string };
+  switching: SectionHead & {
+    guideId: string;
+    steps: string[];
+    trap: { title: string; body: string };
+    comes: { label: string; ok: boolean }[];
+  };
+};
+
+type ForLandingPage = LandingBase & {
+  kind: 'for';
+  hero: { kicker: string; h1: string; sub: string; cta: string; ctaSecondary?: string; micro: string };
+  chips: string[];
+  pains: SectionHead & { items: { q: string; a: string }[] };
+  mechanism: SectionHead & { plain: string; cap: string };
+  timeline: SectionHead & { steps: { title: string; tag: string; body: string }[] };
+  verify: SectionHead;
+  honesty: { title: string; body: string };
+  pricing: SectionHead & { big: string; body: string };
+};
+
+type LandingPage = FeatureLandingPage | VsLandingPage | ForLandingPage;
 
 function pagePath(p: LandingPage): string {
   if (p.kind === 'feature') return `/${p.slug}`;
@@ -118,28 +168,26 @@ function validate(p: LandingPage, file: string): void {
   if (!['feature', 'vs', 'for'].includes(p.kind)) fail(`unknown kind "${p.kind}"`);
   if (!p.slug || /[^a-z0-9-]/.test(p.slug)) fail(`bad slug "${p.slug}"`);
   if (!p.seo?.title || !p.seo?.description || !p.seo?.breadcrumb) fail('incomplete seo block');
-  for (const key of ['chips'] as const) {
-    const ids = p[key] as string[] | undefined;
-    if (ids) for (const id of ids) if (!(id in CHIPS)) fail(`unknown chip "${id}"`);
+  if ('chips' in p && p.chips) {
+    for (const id of p.chips) if (!(id in CHIPS)) fail(`unknown chip "${id}"`);
   }
-  const benefits = p.benefits as (string | object)[] | undefined;
-  if (benefits)
-    for (const b of benefits)
+  if (p.kind === 'feature' && p.benefits) {
+    for (const b of p.benefits)
       if (typeof b === 'string' && !(b in BENEFITS)) fail(`unknown benefit "${b}"`);
-  const faq = p.faq as (string | Faq)[] | undefined;
-  if (faq)
-    for (const f of faq)
+  }
+  if (p.faq) {
+    for (const f of p.faq)
       if (typeof f === 'string' && !(f in SHARED_FAQS)) fail(`unknown shared FAQ "${f}"`);
+  }
   if (p.kind === 'vs') {
-    const cells = p.cells as Record<string, Cell> | undefined;
+    const cells = p.cells;
     if (!cells) fail('vs page without cells');
-    for (const id of Object.keys(cells!)) if (!(id in VS_ROWS)) fail(`cell for unknown row "${id}"`);
-    for (const id of Object.keys(VS_ROWS)) if (!(id in cells!)) fail(`missing cell for row "${id}"`);
-    const guideId = (p.switching as { guideId?: string } | undefined)?.guideId;
+    for (const id of Object.keys(cells)) if (!(id in VS_ROWS)) fail(`cell for unknown row "${id}"`);
+    for (const id of Object.keys(VS_ROWS)) if (!(id in cells)) fail(`missing cell for row "${id}"`);
+    const guideId = p.switching?.guideId;
     if (guideId && !(guideId in GUIDE_META)) fail(`unknown guideId "${guideId}"`);
   }
-  const mesh = p.mesh as Record<string, string[]> | undefined;
-  if (mesh?.guides) for (const g of mesh.guides) if (!(g in GUIDE_META)) fail(`unknown mesh guide "${g}"`);
+  if (p.mesh?.guides) for (const g of p.mesh.guides) if (!(g in GUIDE_META)) fail(`unknown mesh guide "${g}"`);
   // Hardcoded prices rot silently when src/pricing.ts changes; tokens do not.
   const banned = [`$${FACTS.earlyPrice}`, `$${FACTS.proPrice}`];
   walkStrings(p, (s) => {
@@ -148,13 +196,10 @@ function validate(p: LandingPage, file: string): void {
   });
 }
 
-// worker.ts hand-maintains LANDING_SLUGS as its app-host 301 list (a flat
-// feature slug missing from it gets a duplicate-content twin on
-// use.privacynotes.app instead of a redirect to the apex). Nothing else
-// keeps that list in sync with the feature datasets, so this cross-check
-// runs on every load - build and dev request alike - and fails closed: an
-// unparsable worker.ts is treated the same as a real mismatch, never
-// silently skipped.
+// worker.ts hand-maintains LANDING_SLUGS as its app-host 301 list; a flat feature slug
+// missing from it gets a duplicate-content twin on use.privacynotes.app. Nothing else
+// keeps the two in sync, so this runs on every load and fails closed: an unparsable
+// worker.ts counts as a mismatch.
 function readLandingSlugs(): Set<string> {
   const src = fs.readFileSync(WORKER_PATH, 'utf8');
   const block = src.match(/LANDING_SLUGS\s*=\s*new Set\(\[([\s\S]*?)\]\)/);
@@ -256,18 +301,10 @@ const ARROW_UR =
   '<svg data-ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
 
 /**
- * Static replica of the homepage header (src/LandingPage.tsx "Top brand
- * row", which carries the mirror-image comment): brand on the left, three
- * text links plus the outlined Log in and the filled App pill on the right.
- * That pill says "App" and is never translated, matching the homepage - the
- * reason lives next to the homepage button. Presentation is deliberately duplicated, not shared - the
- * homepage is React+Tailwind with JS auth buttons, these pages ship raw
- * HTML+CSS under a no-inline-script CSP - so a structural change on either
- * side updates the other in the same commit (the SiteFooter.tsx /
- * static-page-chrome.ts precedent). No theme toggle (forced light), no
- * language menu (English-only by design), no hamburger - the links drop out
- * below 900px and the outlined pill below 640px, leaving the brand and the
- * one black pill, which is what the homepage shows on a phone too.
+ * Static replica of the homepage header (src/LandingPage.tsx "Top brand row"). The two
+ * are deliberately duplicated, not shared (React+Tailwind there, raw HTML+CSS under a
+ * no-inline-script CSP here), so a structural change on either side updates the other.
+ * The "App" pill is never translated, as on the homepage.
  */
 function landingHeader(): string {
   return `<header class="lp-head">
@@ -331,11 +368,11 @@ function stickyHtml(s: { text: string; cta: string } | undefined): string {
 }
 
 function meshHtml(p: LandingPage, all: LandingPage[]): string {
-  const mesh = (p.mesh ?? {}) as { compare?: string[]; features?: string[]; guides?: string[] };
+  const mesh = p.mesh ?? {};
   const links: string[] = [];
   for (const slug of mesh.compare ?? []) {
-    const q = all.find((x) => x.kind === 'vs' && x.slug === slug);
-    if (q) links.push(`<a href="${pagePath(q)}">PrivacyNotes vs ${esc(q.name as string)}</a>`);
+    const q = all.find((x): x is VsLandingPage => x.kind === 'vs' && x.slug === slug);
+    if (q) links.push(`<a href="${pagePath(q)}">PrivacyNotes vs ${esc(q.name)}</a>`);
   }
   for (const slug of mesh.features ?? []) {
     const q = all.find((x) => x.kind === 'feature' && x.slug === slug);
@@ -359,16 +396,12 @@ function heroCtas(primary: string, secondary: string | undefined, secondaryHref:
 // ---------------------------------------------------------------------------
 // Templates
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
-function renderFeature(p: any, all: LandingPage[]): string {
-  const editor = `<div class="l-editor" aria-hidden="true"><div class="l-ebar"><i></i><i></i><i></i><span class="l-fname">${esc(p.slug)}.md</span><span class="l-est"><b></b>Saved locally</span></div><div class="l-ebody" data-landing-typer>${(p.hero.editorLines as any[])
+function renderFeature(p: FeatureLandingPage, all: LandingPage[]): string {
+  const editor = `<div class="l-editor" aria-hidden="true"><div class="l-ebar"><i></i><i></i><i></i><span class="l-fname">${esc(p.slug)}.md</span><span class="l-est"><b></b>Saved locally</span></div><div class="l-ebody" data-landing-typer>${p.hero.editorLines
     .map((l) => `<span class="el ${esc(l.cls)}">${t(l.text) || '&nbsp;'}</span>`)
     .join('')}</div></div>`;
 
-  const benefits = `<section class="l-sec">${sectionHead(p.benefitsIntro)}<div class="l-grid3 l-benefits">${(
-    p.benefits as (string | { icon: string; title: string; body: string })[]
-  )
+  const benefits = `<section class="l-sec">${sectionHead(p.benefitsIntro)}<div class="l-grid3 l-benefits">${p.benefits
     .map((b) => {
       const it = typeof b === 'string' ? BENEFITS[b as keyof typeof BENEFITS] : b;
       return `<div class="l-card"><span class="l-ico">${GLYPHS[it.icon] ?? GLYPHS.check}</span><b>${t(it.title)}</b><p>${t(it.body)}</p></div>`;
@@ -376,15 +409,13 @@ function renderFeature(p: any, all: LandingPage[]): string {
     .join('')}</div></section>`;
 
   const disk = p.disk
-    ? `<section class="l-sec">${sectionHead(p.disk)}<div class="l-2col"><div><p class="l-body">${t(p.disk.body1)}</p><p class="l-body"><strong>${t(p.disk.body2)}</strong></p><p class="l-micro">${t(p.disk.micro)}</p></div><div class="l-tree" aria-hidden="true">${(p.disk.tree as any[])
+    ? `<section class="l-sec">${sectionHead(p.disk)}<div class="l-2col"><div><p class="l-body">${t(p.disk.body1)}</p><p class="l-body"><strong>${t(p.disk.body2)}</strong></p><p class="l-micro">${t(p.disk.micro)}</p></div><div class="l-tree" aria-hidden="true">${p.disk.tree
         .map((r) => `<span class="tr ${esc(r.cls)}">${t(r.text)}</span>`)
         .join('')}</div></div></section>`
     : '';
 
   const generic = p.generic
-    ? `<section class="l-sec">${sectionHead(p.generic)}<div class="l-tblwrap"><table class="l-tbl"><thead><tr><th></th><th class="us">This editor</th><th>The typical online editor</th></tr></thead><tbody>${(
-        p.generic.rows as any[]
-      )
+    ? `<section class="l-sec">${sectionHead(p.generic)}<div class="l-tblwrap"><table class="l-tbl"><thead><tr><th></th><th class="us">This editor</th><th>The typical online editor</th></tr></thead><tbody>${p.generic.rows
         .map(
           (r) =>
             `<tr><th>${t(r.label)}</th><td><span class="g-us">${t(r.us)}</span>${r.usNote ? `<span class="cell-note">${t(r.usNote)}</span>` : ''}</td><td><span class="g-them">${t(r.them)}</span>${r.themNote ? `<span class="cell-note">${t(r.themNote)}</span>` : ''}</td></tr>`,
@@ -393,19 +424,17 @@ function renderFeature(p: any, all: LandingPage[]): string {
     : '';
 
   const cheat = p.cheatsheet
-    ? `<section class="l-sec">${sectionHead(p.cheatsheet)}<div class="l-2col l-cheat">${(
-        p.cheatsheet.cols as any[]
-      )
+    ? `<section class="l-sec">${sectionHead(p.cheatsheet)}<div class="l-2col l-cheat">${p.cheatsheet.cols
         .map(
           (col) =>
             `<table class="l-cheat-t"><tbody>${col
-              .map((r: any) => `<tr><td class="syn">${t(r.syn)}</td><td>${t(r.res)}</td></tr>`)
+              .map((r) => `<tr><td class="syn">${t(r.syn)}</td><td>${t(r.res)}</td></tr>`)
               .join('')}</tbody></table>`,
         )
         .join('')}</div></section>`
     : '';
 
-  const how = `<section class="l-sec">${sectionHead(p.how)}<div class="l-grid3">${(p.how.steps as any[])
+  const how = `<section class="l-sec">${sectionHead(p.how)}<div class="l-grid3">${p.how.steps
     .map(
       (s, i) =>
         `<div class="l-card l-step"><span class="l-num">0${i + 1}</span><b>${t(s.title)}</b><p>${t(s.body)}</p></div>`,
@@ -415,24 +444,20 @@ function renderFeature(p: any, all: LandingPage[]): string {
   return `${crumbHtml(p)}<div class="l-hero l-hero-split"><div><span class="l-badge">${t(p.hero.badge)}</span><h1>${t(p.hero.h1)}</h1><p class="l-sub">${t(p.hero.sub)}</p>${heroCtas(p.hero.cta, p.hero.ctaSecondary, `${HOME}#downloads`)}<p class="l-micro">${t(p.hero.micro)}</p></div>${editor}</div>${ribbonHtml(p.chips)}${benefits}${disk}${generic}${cheat}${how}${faqHtml(p.faqIntro, resolveFaq(p.faq))}${bandHtml(p.band)}${meshHtml(p, all)}`;
 }
 
-function renderVs(p: any, all: LandingPage[]): string {
+function renderVs(p: VsLandingPage, all: LandingPage[]): string {
   const name: string = p.name;
   const guideHref = `/help/import/${p.switching.guideId}`;
 
-  const stats = `<div class="l-stats">${(p.stats as any[])
+  const stats = `<div class="l-stats">${p.stats
     .map((s) => `<div class="l-stat"><b>${t(s.big)}</b><small>${t(s.small)}</small></div>`)
     .join('')}</div>`;
 
   const li = (txt: string, kind: 'us' | 'them') =>
     `<li class="${kind}"><span class="dot" aria-hidden="true"></span><span>${t(txt)}</span></li>`;
   // One slab, two halves, no gap: the homepage "// THE MATH" element.
-  const verdict = `<div class="l-verdict"><div class="l-vcard l-vcard-us"><h3 class="l-vterm">Pick PrivacyNotes if you want</h3><ul>${(
-    p.pickUs as string[]
-  )
+  const verdict = `<div class="l-verdict"><div class="l-vcard l-vcard-us"><h3 class="l-vterm">Pick PrivacyNotes if you want</h3><ul>${p.pickUs
     .map((x) => li(x, 'us'))
-    .join('')}</ul></div><div class="l-vcard"><h3 class="l-vterm">Pick ${esc(name)} if you want</h3><ul>${(
-    p.pickThem as string[]
-  )
+    .join('')}</ul></div><div class="l-vcard"><h3 class="l-vterm">Pick ${esc(name)} if you want</h3><ul>${p.pickThem
     .map((x) => li(x, 'them'))
     .join('')}</ul></div></div>`;
 
@@ -448,11 +473,11 @@ function renderVs(p: any, all: LandingPage[]): string {
     .join('');
   const table = `<section class="l-sec" id="table">${sectionHead(p.tableIntro)}<div class="l-tblwrap"><table class="l-tbl l-cmp"><thead><tr><th></th><th class="us">PrivacyNotes</th><th>${esc(name)}</th></tr></thead><tbody>${tbody}</tbody></table></div><p class="l-foot">${t(p.tableIntro.foot)}</p></section>`;
 
-  const wins = `<section class="l-sec">${sectionHead(p.wins)}<div class="l-grid3">${(p.wins.items as any[])
+  const wins = `<section class="l-sec">${sectionHead(p.wins)}<div class="l-grid3">${p.wins.items
     .map((w) => `<div class="l-card"><b>${t(w.title)}</b><p>${t(w.body)}</p></div>`)
     .join('')}</div></section>`;
 
-  const dl = (rows: any[]) =>
+  const dl = (rows: { dt: string; dd: string }[]) =>
     `<dl>${rows.map((r) => `<dt>${t(r.dt)}</dt><dd>${t(r.dd)}</dd>`).join('')}</dl>`;
   const model = `<section class="l-sec">${sectionHead(p.model)}<div class="l-2col"><div class="l-mrow l-mrow-us"><div class="who">PrivacyNotes</div>${dl(p.model.us)}</div><div class="l-mrow"><div class="who">${esc(name)}</div>${dl(p.model.them)}</div></div></section>`;
 
@@ -470,20 +495,18 @@ function renderVs(p: any, all: LandingPage[]): string {
     (y) => (y === 1 ? `$${displayPrice}` : `still $${displayPrice}`),
   )}</div></div><p class="l-foot">${t(p.price.note)}</p></section>`;
 
-  const comes = `<div class="l-comes">${(p.switching.comes as any[])
+  const comes = `<div class="l-comes">${p.switching.comes
     .map((c) => `<span class="${c.ok ? 'ok' : 'meh'}">${t(c.label)}</span>`)
     .join('')}</div>`;
-  const switching = `<section class="l-sec">${sectionHead(p.switching)}<div class="l-2col l-switch"><div class="l-card"><b>The whole process</b><ol>${(
-    p.switching.steps as string[]
-  )
+  const switching = `<section class="l-sec">${sectionHead(p.switching)}<div class="l-2col l-switch"><div class="l-card"><b>The whole process</b><ol>${p.switching.steps
     .map((s) => `<li>${t(s)}</li>`)
     .join('')}</ol>${comes}</div><div><div class="l-warn"><b>${t(p.switching.trap.title)}</b><p>${t(p.switching.trap.body)}</p></div><a class="l-guide" href="${guideHref}"><span class="gi">${esc(name.split(' ').map((w: string) => w[0]).join('').slice(0, 2))}</span><span class="gt"><b>Import guide: ${esc(name)}</b><span>Every step with screenshots, plus what carries over.</span></span><span class="go">Read the guide</span></a></div></div></section>`;
 
   return `${crumbHtml(p)}<div class="l-hero"><span class="l-checked"><i></i> Every claim on this page fact-checked: ${esc(p.lastChecked)}</span><h1>${t(p.hero.h1)}</h1><p class="l-sub">${t(p.hero.sub)}</p>${heroCtas(p.hero.cta, p.hero.ctaSecondary, guideHref)}<p class="l-micro">${t(p.hero.micro)}</p></div>${stats}${verdict}${table}${wins}${model}${price}${switching}${faqHtml(p.faqIntro, resolveFaq(p.faq))}${bandHtml(p.band)}${meshHtml(p, all)}`;
 }
 
-function renderFor(p: any, all: LandingPage[]): string {
-  const pains = `<section class="l-sec">${sectionHead(p.pains)}<div class="l-grid3">${(p.pains.items as any[])
+function renderFor(p: ForLandingPage, all: LandingPage[]): string {
+  const pains = `<section class="l-sec">${sectionHead(p.pains)}<div class="l-grid3">${p.pains.items
     .map((x) => `<div class="l-card"><p class="l-q">${t(x.q)}</p><p>${t(x.a)}</p></div>`)
     .join('')}</div></section>`;
 
@@ -491,9 +514,7 @@ function renderFor(p: any, all: LandingPage[]): string {
     '<span class="l-arr" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 11h13m-5-5l5 5-5 5"/></svg></span>';
   const mech = `<section class="l-sec" id="mechanism">${sectionHead(p.mechanism)}<div class="l-zk"><div class="l-zbox"><b>Your device</b><p>You write. The note is sealed here, on your device, with XChaCha20-Poly1305.</p><span class="mono plain">${t(p.mechanism.plain)}</span></div>${arrow}<div class="l-zbox sealed"><b>In transit and at rest</b><p>Your note reaches our servers only in this form.</p><span class="mono">pk9X2f...vB1mJQ8na0==</span></div>${arrow}<div class="l-zbox"><b>Anyone who asks us</b><p>With self-custody, staff, attackers and legal requests all get the same answer, because no key to hand over exists on our server.</p><span class="mono">pk9X2f...vB1mJQ8na0==</span></div></div><p class="l-zkcap">${t(p.mechanism.cap)}</p></section>`;
 
-  const timeline = `<section class="l-sec">${sectionHead(p.timeline)}<ol class="l-tl">${(
-    p.timeline.steps as any[]
-  )
+  const timeline = `<section class="l-sec">${sectionHead(p.timeline)}<ol class="l-tl">${p.timeline.steps
     .map(
       (s) =>
         `<li><span class="tnode" aria-hidden="true"></span><b>${t(s.title)}</b> <span class="ttag">${t(s.tag)}</span><p>${t(s.body)}</p></li>`,
@@ -830,15 +851,9 @@ ${urls}
 }
 
 /**
- * The publish switch. While false, the WEB BUILD EMITS NOTHING from this
- * plugin: no pages in dist/, no sitemap-landing.xml, and help-page.ts skips
- * the sitemap-index line (it imports this flag) - so a deploy publishes
- * nothing even by accident. The dev middleware and the landing builder
- * (pnpm landing:builder) keep working either way, so refinement continues
- * locally. Flip to true in the commit that launches the pages.
- * (Native apps never get these pages regardless: the plugin only runs
- * inside vite.config.ts's !isAppBuild array.)
- * Spec: docs/internal/plans/marketing-pages.md
+ * The publish switch. While false the web build emits nothing from this plugin: no
+ * pages, no sitemap-landing.xml, no sitemap-index line in help-page.ts. Dev still works.
+ * Native apps never get these pages (vite.config.ts !isAppBuild).
  */
 export const LANDING_PAGES_PUBLIC = false;
 

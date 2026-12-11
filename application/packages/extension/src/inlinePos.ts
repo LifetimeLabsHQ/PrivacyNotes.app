@@ -1,10 +1,7 @@
 /**
- * Pure positioning math for the in-field PrivacyNotes icon and isolated
- * autofill dropdown: LTR/RTL support, site-owned icon avoidance (Payoneer's
- * show-password eye, clear button, browser reveal eye), split-TOTP box union,
- * smart viewport flip-above, ancestor overflow clipping, and sub-frame rect
- * accumulation without `webNavigation`.
- * Spec: docs/internal/specs/inline-autofill-menu.md (section 5)
+ * Pure positioning math for the in-field icon and the isolated autofill dropdown:
+ * LTR/RTL, avoiding site-owned icons (show-password eye, clear button), split-TOTP box
+ * union, flip-above, ancestor overflow clipping, and sub-frame rects without `webNavigation`.
  */
 import type { InlineRect, InlineViewport } from './inlineTypes';
 

@@ -44,6 +44,10 @@
     <string name="pn_af_config_title">PrivacyNotes 자동 완성</string>
     <string name="pn_af_config_body">휴대폰 자동 완성, 생체 인증, 키보드 제안은 PrivacyNotes &gt; 설정 &gt; 휴대폰 자동 완성에서 관리하세요.</string>
     <string name="pn_af_biometric_prompt_reason">자격 증명을 채우려면 PrivacyNotes 잠금을 해제하세요</string>
+    <string name="pn_af_cxp_export_account_sub">저장된 로그인 항목과 패스키</string>
+    <string name="pn_af_cxp_export_title">{{app}}(으)로 내보낼까요?</string>
+    <string name="pn_af_cxp_export_body">저장된 로그인 항목과 패스키를 {{app}}({{packageName}})(으)로 보내려면 PrivacyNotes 잠금을 해제하세요.</string>
+    <string name="pn_af_cxp_export_action">잠금 해제 후 내보내기</string>
     <string name="pn_af_wrong_pin_remaining_one">PIN이 틀렸어요 - {{count}}회 남음</string>
     <string name="pn_af_wrong_passcode_remaining_one">패스코드가 틀렸어요 - {{count}}회 남음</string>
     <string name="pn_af_title">PrivacyNotes</string>

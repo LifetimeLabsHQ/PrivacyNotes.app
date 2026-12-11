@@ -3,9 +3,9 @@ id: b1fa
 title: Bifana
 ---
 
-Une bifana est un sandwich portugais au porc. Du porc en fines tranches, mijoté dans de l'ail, du vin et de la bière, puis glissé dans du pain qui absorbe la sauce. C'est la recette du fondateur de PrivacyNotes et son plat préféré, enfin écrite pour qu'elle ne se perde pas.
+![Une bifana dans un pain croustillant, la sauce coule sur l'assiette.](/onboarding/bifana.webp){width=100 cover=65}
 
-![Une bifana dans un pain croustillant, la sauce coule sur l'assiette.](/onboarding/bifana.webp)
+Une bifana est un sandwich portugais au porc. Du porc en fines tranches, mijoté dans de l'ail, du vin et de la bière, puis glissé dans du pain qui absorbe la sauce. C'est la recette du fondateur de PrivacyNotes et son plat préféré, enfin écrite pour qu'elle ne se perde pas.
 
 <p style="text-align: center"><strong>Une casserole. Une demi-heure environ. Pour quatre personnes affamées.</strong></p>
 ## Ce qu'il te faut

@@ -1,6 +1,5 @@
 import { normalizeTag } from '../notesRepo';
 import { serializeLoginBody } from '../LoginForm';
-import { base64urlToBytesStrict, bytesToBase64url, parseSitePasskey, SITE_PASSKEY_PRF_SECRET_BYTES, type SitePasskey } from '@notes/shared';
 import { newLoginField, withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras, withWifiExtras, type LoginField } from '../loginExtras';
 import { serializeCardBody } from '../CardForm';
 import { serializeIdentityBody } from '../identityBody';
@@ -15,6 +14,7 @@ import { openZip } from './zipOpen';
 import type JSZip from 'jszip';
 import i18n from '../i18n';
 import { withBareLinks } from './bareLinks';
+import { FilePasskeys, isEmptyPasskeyShell, loadPasskeyKeys, otherSites, sitePasskeysOf } from './passkeyImport';
 
 /** A Bitwarden import log line; the KeePass importer reuses the ones it shares. */
 export const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:bitwarden.${key}`, options);
@@ -203,9 +203,8 @@ const bitwardenImporterBase: Importer = {
     let loginFieldCount = 0;
     let extraUrlCount = 0;
     let skippedOrg = 0;
-    let passkeyCount = 0;
-    let skippedPasskeys = 0;
     let unmatchedFiles = 0;
+    const filePasskeys = new FilePasskeys(await loadPasskeyKeys());
 
     for (const item of data.items) {
       // Skip organization vault items - user exported an individual vault
@@ -250,18 +249,21 @@ const bitwardenImporterBase: Importer = {
       const pushedAt = notes.length;
       switch (item.type) {
         case BW_TYPE_LOGIN: {
-          loginCount++;
           const login = item.login ?? {};
           const uris = [...new Set((login.uris ?? []).map((u) => (typeof u?.uri === 'string' ? u.uri.trim() : '')).filter(Boolean))];
           const fields = loginFields(rest, own.dateFields);
+          const passkeys = sitePasskeysOf(login.fido2Credentials, filePasskeys);
+          const offered = Array.isArray(login.fido2Credentials) ? login.fido2Credentials.length : 0;
+          const held = { username: login.username ?? '', password: login.password ?? '', totp: login.totp ?? '', notes: item.notes ?? '' };
+          // A login that only carried passkeys, none of which came in. Its
+          // attached files count as content: the row keeps them.
+          if (isEmptyPasskeyShell(held, offered, passkeys.length, fields.length + (filesByItem.get(item)?.length ?? 0))) break;
+          loginCount++;
           loginFieldCount += fields.length;
           extraUrlCount += Math.max(0, uris.length - 1);
           const trackers = withLoginExtras(undefined, { extraUrls: uris.slice(1), fields });
 
           if (login.totp) totpCount++;
-          const passkeys = sitePasskeysOf(login.fido2Credentials);
-          passkeyCount += passkeys.length;
-          skippedPasskeys += (Array.isArray(login.fido2Credentials) ? login.fido2Credentials.length : 0) - passkeys.length;
           // A passkey for a site none of the login's websites names (beta
           // #131) still comes in, since the file says it belongs here; the
           // summary names that site so the person can check it.
@@ -271,14 +273,7 @@ const bitwardenImporterBase: Importer = {
 
           notes.push({
             title: item.name ?? '',
-            body: serializeLoginBody({
-              url: uris[0] ?? '',
-              username: login.username ?? '',
-              password: login.password ?? '',
-              notes: item.notes ?? '',
-              totp: login.totp ?? '',
-              passkeys,
-            }),
+            body: serializeLoginBody({ url: uris[0] ?? '', ...held, passkeys }),
             ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
             tags,
             createdAt,
@@ -507,8 +502,8 @@ const bitwardenImporterBase: Importer = {
     if (totpCount > 0) {
       transforms.push(i18n.t('importLog:shared.keptTotp', { count: totpCount }));
     }
-    if (passkeyCount > 0) {
-      transforms.push(msg('keptPasskeys', { count: passkeyCount }));
+    if (filePasskeys.kept > 0) {
+      transforms.push(msg('keptPasskeys', { count: filePasskeys.kept }));
     }
     if (blobs.size > 0) {
       transforms.push(i18n.t('importLog:shared.foundAttachments', { count: blobs.size }));
@@ -518,8 +513,20 @@ const bitwardenImporterBase: Importer = {
     if (skippedOrg > 0) {
       warnings.push(msg('skippedOrg', { count: skippedOrg }));
     }
-    if (skippedPasskeys > 0) {
-      warnings.push(msg('skippedPasskeys', { count: skippedPasskeys }));
+    const { skipped, duplicates, overLimit } = filePasskeys;
+    // Nothing but logins whose passkeys could not come in: no import to offer.
+    if (notes.length === 0 && skipped + duplicates + overLimit > 0) {
+      throw new Error(i18n.t('importLog:shared.lostPasskeys', { count: skipped + duplicates + overLimit }));
+    }
+    if (skipped > 0) {
+      warnings.push(msg('skippedPasskeys', { count: skipped }));
+    }
+    // A second copy in the file is no passkey the Vault cannot hold: its first came in.
+    if (duplicates > 0) {
+      warnings.push(i18n.t('importLog:cxf.skippedDuplicatePasskeys', { count: duplicates }));
+    }
+    if (overLimit > 0) {
+      warnings.push(i18n.t('importLog:shared.passkeysOverLimit', { count: overLimit }));
     }
     if (unmatchedFiles > 0) {
       warnings.push(msg('unmatchedAttachments', { count: unmatchedFiles }));
@@ -662,67 +669,6 @@ function takeOwnFields(
     else rest.push(f);
   }
   return { own, rest };
-}
-
-/** Standard or url-safe base64, padded or not, as unpadded base64url. */
-const asBase64url = (v: unknown): string | null => (typeof v === 'string' && /^[A-Za-z0-9+/_-]+=*$/.test(v) ? v.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : null);
-
-/**
- * A login's `fido2Credentials` as site passkeys: ours and Bitwarden's, P-256
- * only, each checked by `parseSitePasskey`; any other entry is left out. A
- * credential id is a GUID (16 bytes) or `b64.` and base64url, as Bitwarden
- * writes it. A file without a 32-byte `prfSecret` (Bitwarden's own has none) gets a new one,
- * so a site that uses the PRF extension sees other outputs.
- * Spec: docs/contrib/passkeys.md (section 16, finding 11)
- */
-function sitePasskeysOf(list: unknown): SitePasskey[] {
-  if (!Array.isArray(list)) return [];
-  const out: SitePasskey[] = [];
-  for (const raw of list) {
-    const c = raw as Record<string, unknown> | null;
-    if (!c || typeof c !== 'object' || c.keyType !== 'public-key' || c.keyAlgorithm !== 'ECDSA' || c.keyCurve !== 'P-256') continue;
-    const id = typeof c.credentialId !== 'string' ? null
-      : c.credentialId.startsWith('b64.') ? asBase64url(c.credentialId.slice(4))
-        : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.credentialId)
-          ? bytesToBase64url(Uint8Array.from(c.credentialId.replace(/-/g, '').match(/../g)!, (h) => parseInt(h, 16)))
-          : null;
-    // A secret of another length (beta #131) is replaced too, so the passkey is kept.
-    const given = asBase64url(c.prfSecret);
-    const prf = given && base64urlToBytesStrict(given, 43)?.length === SITE_PASSKEY_PRF_SECRET_BYTES
-      ? given
-      : bytesToBase64url(crypto.getRandomValues(new Uint8Array(SITE_PASSKEY_PRF_SECRET_BYTES)));
-    const passkey = parseSitePasskey({
-      v: 1,
-      credentialId: id,
-      rpId: typeof c.rpId === 'string' ? c.rpId.toLowerCase() : null,
-      userHandle: asBase64url(c.userHandle),
-      userName: typeof c.userName === 'string' ? c.userName : '',
-      displayName: typeof c.userDisplayName === 'string' ? c.userDisplayName : '',
-      key: asBase64url(c.keyValue),
-      prfSecret: prf,
-      created: typeof c.creationDate === 'string' && Number.isFinite(Date.parse(c.creationDate)) ? new Date(c.creationDate).toISOString() : new Date().toISOString(),
-    });
-    if (passkey && !out.some((p) => p.credentialId === passkey.credentialId)) out.push(passkey);
-  }
-  return out;
-}
-
-/**
- * The RP IDs of these passkeys that are neither the host of one of the
- * login's web addresses nor a parent of it. A login with no web address
- * (none, or only an `androidapp://` one) names no site to compare with.
- */
-function otherSites(passkeys: SitePasskey[], uris: string[]): string[] {
-  const hosts = uris.flatMap((u) => {
-    try {
-      const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`);
-      return url.protocol === 'https:' || url.protocol === 'http:' ? [url.hostname] : [];
-    } catch {
-      return [];
-    }
-  });
-  if (hosts.length === 0) return [];
-  return [...new Set(passkeys.map((p) => p.rpId))].filter((rp) => !hosts.some((h) => h === rp || h.endsWith(`.${rp}`)));
 }
 
 /**

@@ -17,21 +17,9 @@ export class SessionExpiredError extends Error {
 }
 
 /**
- * The server refused the sign-in for want of a CAPTCHA token.
- *
- * Extends SessionExpiredError on purpose: every existing `instanceof
- * SessionExpiredError` caller already does the right thing with it
- * (surface the re-auth path rather than treat it as offline), and the
- * sign-in screen narrows to this subtype when it needs to know that a
- * token specifically is what is missing.
- *
- * Every sign-in path attempts a tokenless handshake first and mounts
- * the Turnstile widget only when the server says a token is required
- * (the web-only gate in the link-pubkey edge function - natives are
- * never asked). That way the server's TURNSTILE_WEB_ENFORCE secret is
- * the single source of truth - flipping enforcement on does not
- * require a release.
- * Spec: docs/internal/design-decisions.md (Turnstile is web-only, enforced at link-pubkey)
+ * The server refused the sign-in for want of a CAPTCHA token. Extends
+ * SessionExpiredError on purpose, so its `instanceof` callers surface
+ * re-auth. Sign-in tries tokenless first; Turnstile mounts only when asked.
  */
 export class CaptchaRequiredError extends SessionExpiredError {
   constructor() {
@@ -41,26 +29,9 @@ export class CaptchaRequiredError extends SessionExpiredError {
 }
 
 /**
- * The server refused a session re-mint for want of QUOTA, not for want
- * of credentials: HTTP 429 / `over_request_rate_limit`.
- *
- * Deliberately NOT a SessionExpiredError subclass, unlike
- * CaptchaRequiredError above. Every `instanceof SessionExpiredError`
- * site routes to the re-auth prompt, and re-auth is the one thing that
- * cannot help here: signing out wipes the local session and the
- * sign-in that follows burns another anonymous sign-in against the
- * same cap. This is a third category - not "offline" (no verdict, stay
- * quiet), not "needs re-auth" (only the user can fix it), but "not
- * now" (nobody needs to do anything; it comes good on its own).
- *
- * Carries the server's own wording as its message because the
- * interactive sign-in path surfaces `err.message` verbatim.
- *
- * Anonymous sign-ins are capped per IP per hour and every re-mint
- * creates a brand new anonymous user, so a machine running several
- * browser profiles, or reloading through a session that has already
- * gone bad, exhausts the cap quickly.
- * Spec: docs/internal/design-decisions.md (rate-limited re-mint)
+ * Quota refusal of a re-mint (HTTP 429), not a credential one. Deliberately
+ * not a SessionExpiredError: re-auth burns another anonymous sign-in against
+ * the same per-IP cap. Its message is the server's wording, shown verbatim.
  */
 export class RateLimitedError extends Error {
   constructor(message: string) {
@@ -70,15 +41,9 @@ export class RateLimitedError extends Error {
 }
 
 /**
- * True when a sign-in refusal is a quota refusal rather than a
- * credential problem. Kept as a pure predicate (and unit-tested) so
- * the classification cannot drift: it is the single thing standing
- * between "back off and retry" and a re-auth prompt that makes the
- * problem worse.
- *
- * Matches on three signals because GoTrue has reworded this before:
- * the HTTP status, the stable error code, and the message as a last
- * resort.
+ * True when a sign-in refusal is a quota refusal, not a credential one. It
+ * alone separates "back off" from a re-auth prompt that makes it worse, so
+ * it matches status, code and message: GoTrue has reworded this before.
  */
 export function isRateLimitError(
   err: { status?: number; code?: string; message?: string } | null | undefined,

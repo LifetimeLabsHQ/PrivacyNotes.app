@@ -2,7 +2,6 @@
  * A picture's width is a whole percent of the text column, stored in the
  * markdown suffix `![](src){width=N}`. The size bar's presets are four of
  * these values; the percent field and the corner handle set any other.
- * Spec: docs/internal/design/patterns/151-160.md section 160
  */
 export const IMAGE_WIDTH_MIN = 10;
 export const IMAGE_WIDTH_MAX = 100;

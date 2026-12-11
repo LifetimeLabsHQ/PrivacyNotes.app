@@ -1,9 +1,8 @@
 /**
- * Typed symbols (#660): a typed pair turns into its symbol, in the note body
- * and in the title field, when the "Turn typed symbols into arrows and math
- * signs" setting is on (`typedSymbols` in userSettingsShape.ts). The body uses
- * the TipTap input rules in editorTypedSymbols.ts; the title uses the two
- * helpers below. No imports, so the title field pulls in no editor code.
+ * Typed symbols: a typed pair turns into its symbol, in the note body and the
+ * title field, when the `typedSymbols` setting is on (userSettingsShape.ts).
+ * The body uses the TipTap input rules in editorTypedSymbols.ts; the title uses
+ * the two helpers below. No imports, so the title field pulls in no editor code.
  */
 export const TYPED_SYMBOLS: ReadonlyArray<readonly [pair: string, symbol: string]> = [
   ['->', '→'],

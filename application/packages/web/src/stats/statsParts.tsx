@@ -18,7 +18,6 @@ import { PILL_TONE, type PillTone } from '../trackerTone';
  * The small parts of the Statistics page, in the look of the check-in card
  * and the journal pills: the tracker glyph, the logged pill, the bar that
  * grows from the middle, the weekday chart, the mood mix and the calendar.
- * Spec: docs/internal/specs/wellness-statistics.md (section 22)
  */
 
 /** Trackers where less is the better direction; a fall in them reads as good. */
@@ -97,9 +96,7 @@ export function learnedDirection(model: WellnessModel, d: TrackerDescriptor): 1 
  * The tone of one day's value against the person's own days in the range:
  * green when better, amber when a little worse, red when clearly worse.
  * "Better" is the tracker's known direction, or for a custom tracker and a
- * yes or no the direction learned from mood (`dir`); a level counts higher
- * as better for sleep quality and activity. What has no direction stays
- * neutral; a medication reads as taken, skipped or missed.
+ * yes or no the direction learned from mood (`dir`); no direction is neutral.
  */
 export function dayTone(d: TrackerDescriptor, v: TrackerValue | undefined, series: DaySeries, dir: 1 | -1 | 0): PillTone {
   if (d.kind === 'medication') return v === 'taken' ? 'good' : v === 'missed' ? 'bad' : v === 'skipped' ? 'warn' : 'neutral';
@@ -202,15 +199,18 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** The average of a numeric series per weekday, Monday first; null for a weekday with no value. */
 export function weekdayAverages(series: DaySeries): (number | null)[] {
-  const sum = new Array(7).fill(0);
-  const n = new Array(7).fill(0);
+  const sum = Array.from({ length: 7 }, () => 0);
+  const n = Array.from({ length: 7 }, () => 0);
   for (const p of series.points) {
     if (typeof p.value !== 'number') continue;
     const wd = new Date(`${p.date}T12:00:00`).getDay();
-    sum[wd] += p.value;
-    n[wd] += 1;
+    sum[wd] = (sum[wd] ?? 0) + p.value;
+    n[wd] = (n[wd] ?? 0) + 1;
   }
-  return WEEK_ORDER.map((wd) => (n[wd] ? sum[wd] / n[wd] : null));
+  return WEEK_ORDER.map((wd) => {
+    const count = n[wd] ?? 0;
+    return count ? (sum[wd] ?? 0) / count : null;
+  });
 }
 
 /** Seven bars, the highest one marked; `color` paints them all, or each takes its mood band. */

@@ -25,10 +25,8 @@ import { SeasonalEffectPill } from './seasonalChips';
 /**
  * Settings > Design: the per-space cards, Mode, the light and dark theme
  * galleries, App size, icon weight, theme app icons and note colors.
- * A render function, not a component: `AppearanceSheet` calls it and places
- * what it returns, so React sees these rows as part of the sheet's own tree
- * and keeps them across a tab switch. It must never call a hook; the state
- * it shows lives in the sheet.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
 export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, examples, spaceEdit, gallery, segments, seasonal }: {
   t: SheetT;
@@ -305,8 +303,7 @@ export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, 
       </div>
 
       {/* App size in the desktop and phone apps (#834): device-wide, so it
-          sits below the space-scoped Mode and Themes block.
-          Spec: docs/internal/design-decisions.md (app zoom) */}
+          sits below the space-scoped Mode and Themes block. */}
       {appSizeSupported() && <AppSizeRow />}
 
       {/* Icon weight - Phosphor stroke thickness across the app on this device. */}

@@ -188,7 +188,7 @@ export function renderQuickSwitcher(args: {
           setPendingFileScroll({ noteId: f.noteId, uuid: f.uuid });
         }}
         quickAdd={{
-          ...(quickAddAt ?? {}),
+          ...quickAddAt,
           folders: userSettings.folders.map((f) => ({ id: f.id, name: f.name })),
           spaces: spacesOn,
           alertsUnlocked: proUnlocked(auth.isPro),
@@ -226,7 +226,7 @@ export function renderQuickSwitcher(args: {
         bodyOf={(n) => (isNoteLocked(n) ? null : n.body)}
         actionsOf={(n) => buildNoteMenu(n, { alone: true })}
         onGoToDay={(day) => void calendar.openAt(day, { mark: true })}
-        // The counter lives on the large calendar, which a phone does not show (#815).
+        // The counter lives on the large calendar, which a phone does not show.
         onCountDays={isMobile ? undefined : (from, to) => void calendar.openCount(from, to)}
         countBoth={calendar.countBoth}
         daySection={sidebarViewRows(tShell).find((r) => r.key === 'calendar')}
@@ -242,6 +242,11 @@ export function renderQuickSwitcher(args: {
           onCreateFolder: (name) => {
             const id = handleCreateFolder(name, null);
             if (id) void handleSelectFolder(id);
+          },
+          untagged: {
+            count: railTagCounts.untagged,
+            label: tShell('tagsRail.untagged'),
+            onPick: () => void handleSelectTag('__untagged__'),
           },
         }}
         remote={quickSwitcherRemote ? attachRemoteNinja : undefined}

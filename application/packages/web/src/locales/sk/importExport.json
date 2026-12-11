@@ -30,7 +30,9 @@
     "healthDetail": "Synchronizácia v zariadení",
     "healthDescIos": "Importuj predchádzajúce kroky, spánok, pokojovú tepovú frekvenciu, krvný tlak, hmotnosť, vodu, kofeín a tréningy z Apple Health priamo v tomto telefóne.",
     "healthDescAndroid": "Importuj predchádzajúce kroky, spánok, pokojovú tepovú frekvenciu, krvný tlak, hmotnosť, vodu, kofeín a tréningy z Health Connect priamo v tomto telefóne.",
-    "healthOpenAction": "Nastaviť import zdravia"
+    "healthOpenAction": "Nastaviť import zdravia",
+    "transferFromApp": "Preniesť z inej aplikácie",
+    "importCxfFile": "Importovať súbor .json"
   },
   "folderImport": {
     "tagLabel": "Označiť poznámky aj podľa priečinka",
@@ -143,6 +145,8 @@
     "browserBookmarks": "Súbor so záložkami (.html) z „Export bookmarks“ v tvojom prehliadači, alebo .zip, ktorý zapíše Safari. Chrome, Firefox, Safari, Edge, Opera, Brave aj Vivaldi majú rovnaký súbor. Priečinky a dátumy prídu s ním.",
     "vcard": "Súbor .vcf, ktorý exportuje tvoj adresár: iPhone a Mac cez iCloud alebo Kontakty, Android, Kontakty Google. Prenesie sa každá vizitka aj s fotkami a opakovaný import toho istého súboru preskočí ľudí, ktorých už máš.",
     "bitwarden": "Nešifrovaný export trezora z Bitwardenu (Tools > Export vault > .json alebo .zip (with attachments)). Prenesú sa prihlasovacie údaje, karty, identity, SSH kľúče, zabezpečené poznámky, kódy TOTP, prístupové kľúče aj prílohy.",
+    "cxf": "Súbor Credential Exchange (.json) je štandard aliancie FIDO na presun trezora medzi správcami hesiel. Prenesú sa prihlasovacie údaje, prístupové kľúče, kľúče 2FA, karty, identity, SSH kľúče a siete Wi-Fi a kolekcie sa zmenia na priečinky. Súbor nie je šifrovaný, preto ho po dokončení importu odstráň.",
+    "cxfAndroid": "Presuň prihlasovacie údaje, prístupové kľúče, kľúče 2FA, karty, identity, SSH kľúče a siete Wi-Fi priamo z iného správcu hesiel v tomto telefóne alebo importuj súbor Credential Exchange (.json), štandard aliancie FIDO. Nič sa neuloží, kým neskontroluješ náhľad.",
     "browserPasswords": "Súbor s heslami (.csv) z Chrome, Edge, Brave, Opery, Vivaldi, Firefoxu alebo Safari, alebo .zip, ktorý zapíše Safari. Z každého riadku budú prihlasovacie údaje. Keď skončíš, súbor odstráň - sú v ňom tvoje heslá v čitateľnej podobe.",
     "gpx": "Importuj túry, behy, jazdy alebo súbory bodov (.gpx alebo viacero zabalených v .zip) z aplikácií Garmin, Komoot, AllTrails, OsmAnd alebo Apple Watch. Z každej trasy bude poznámka s interaktívnou mapou trasy, vzdialenosťou, prevýšením a dátumom.",
     "strava": "V Strave požiadaj o archív v časti Settings > My Account > Download or Delete Your Account a pretiahni sem súbor .zip alebo jednotlivú aktivitu .gpx. Zachová názvy, dátumy, športové značky, popisy a trasy GPX.",
@@ -161,7 +165,8 @@
     "gpx": "Trasy GPX",
     "kmlGeoJson": "KML a GeoJSON",
     "spreadsheets": "Tabuľky",
-    "documents": "Dokumenty"
+    "documents": "Dokumenty",
+    "cxf": "Credential Exchange"
   },
   "restorePick": {
     "intro": "Obnov zálohu PrivacyNotes z predchádzajúceho exportu.",
@@ -363,7 +368,14 @@
     "textBackupTitle": "Všetok text (.json)",
     "textBackupDesc": "Všetok textový obsah a metadáta ako obyčajný JSON, na čítanie alebo pre skripty. Neobsahuje obrázky, zvuk ani súbory. Nie je šifrovaný, preto ho ulož na bezpečné miesto.",
     "vaultExportTitle": "Položky trezora (.json)",
-    "vaultExportDesc": "Prihlasovacie údaje, karty, identity, SSH kľúče, siete Wi-Fi a persony vo formáte Bitwardenu, ktorý importuje väčšina správcov hesiel. Neobsahuje priložené súbory. Nie je šifrovaný, preto ho ulož na bezpečné miesto.",
+    "vaultExportDesc": "Prihlasovacie údaje, karty, identity, SSH kľúče, siete Wi-Fi a persony aj s ich prístupovými kľúčmi. Formát Bitwardenu importuje väčšina správcov hesiel. Credential Exchange je štandard aliancie FIDO. Neobsahuje priložené súbory. Nie je šifrovaný, preto ho ulož na bezpečné miesto.",
+    "vaultExportBitwarden": "Bitwarden (.json)",
+    "vaultExportCxf": "Credential Exchange (.json)",
+    "vaultTransferApp": "Preniesť do inej aplikácie",
+    "vaultAndroidTransferHint": "Ak chceš presunúť prihlasovacie údaje a prístupové kľúče do inej aplikácie v tomto telefóne, zapni tu Automatické vypĺňanie v telefóne, potom v tej aplikácii spusti import a vyber PrivacyNotes. Pred odoslaním čohokoľvek odomkneš biometriou alebo PIN-om či prístupovým kódom aplikácie.",
+    "cxfDemotedSshKeys_one": "{{count}} SSH kľúč je v súbore ako text v skrytom poli, nie ako kľúč. Tento formát prenáša súkromný kľúč iba bez prístupovej frázy, ako PKCS#8 alebo ako kľúč OpenSSH Ed25519.",
+    "cxfDemotedSshKeys_few": "{{count}} SSH kľúče sú v súbore ako text v skrytých poliach, nie ako kľúče. Tento formát prenáša súkromný kľúč iba bez prístupovej frázy, ako PKCS#8 alebo ako kľúč OpenSSH Ed25519.",
+    "cxfDemotedSshKeys_other": "{{count}} SSH kľúčov je v súbore ako text v skrytých poliach, nie ako kľúče. Tento formát prenáša súkromný kľúč iba bez prístupovej frázy, ako PKCS#8 alebo ako kľúč OpenSSH Ed25519.",
     "placesExportTitle": "Miesta a trasy (.geojson)",
     "placesExportDesc": "Každá poznámka s polohou a trasa GPS v štandardnom formáte GeoJSON, pripravená pre QGIS, uMap alebo akýkoľvek prehliadač máp. Položky chránené PIN-om a kôš sú vynechané.",
     "bookmarksOnlyHeading": "Iba záložky",
@@ -440,10 +452,8 @@
     "summaryFailed": "Zlyhalo: {{count}}",
     "typesHint": "Obrázky, dokumenty, zvuk, video, zip. Max. {{limit}} MB na súbor.",
     "typesHintSize": "Obrázky, dokumenty, zvuk, video, zip. Max. {{limit}} / súbor.",
-    "proPitch": "Pro zvýši limit na 50 MB na súbor.",
     "proPitchSize": "Pro zvyšuje limit na {{limit}} na súbor.",
     "proPitchCta": "Prejsť na Pro",
-    "storagePitch": "Rozšírenie úložiska ho zvýši na 100 MB na súbor.",
     "storagePitchCta": "Pridať úložisko",
     "pausedTitle": "Nahrávanie pozastavené",
     "minimize": "Minimalizovať nahrávanie",
@@ -580,5 +590,12 @@
     "notToday": "Dnes nie",
     "afterExport": "Chceš to bez starostí?",
     "afterExportAction": "Zálohovať automaticky"
+  },
+  "cxp": {
+    "iosPrfUnavailableWarning": "V tejto verzii iOS sa prístupové kľúče prenesú bez tajomstva PRF. Tých pár stránok, ktoré ho používajú na odomknutie šifrovaných dát, ťa môžu požiadať o opätovné nastavenie prístupového kľúča. iOS 26.4 alebo novší ho prenesie.",
+    "signInToFinish": "Iná aplikácia ti poslala heslá a prístupové kľúče. Prihlás sa a importuj ich.",
+    "noExporterAndroid": "Žiadna aplikácia v tomto telefóne zatiaľ neponúka svoje prihlasovacie údaje na prenos. Exportuj z tej aplikácie súbor Credential Exchange (.json) a importuj radšej ten súbor.",
+    "failed": "Prenos sa nedokončil. Skús to znova alebo presuň položky pomocou súboru Credential Exchange.",
+    "tooLarge": "Toto je viac, ako dokáže preniesť prenos medzi aplikáciami. Presuň položky radšej pomocou súboru Credential Exchange (.json)."
   }
 }

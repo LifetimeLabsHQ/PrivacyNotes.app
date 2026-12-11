@@ -1,17 +1,8 @@
 /**
- * Note-link autocomplete dropdown.
- *
- * Renders a floating list of note titles filtered by the user's query.
- * Triggered when the user types `[[` in the editor. Arrow keys navigate,
- * Enter/click selects, Escape dismisses.
- *
- * A `#` after a note name switches the list to that note's headings, and
- * `[[#` lists the headings of the open note, so the list only grows by a
- * note's headings when the user asks for them. A note behind a closed lock
- * lists none: its headings are its content.
- *
- * Uses @tiptap/suggestion under the hood. The dropdown is a plain DOM
- * element positioned via clientRect - no portal, no React context needed.
+ * Note-link autocomplete dropdown (@tiptap/suggestion), a plain DOM element
+ * positioned via clientRect, no portal. A `#` after a note name lists its
+ * headings, `[[#` the open note's. A note behind a closed lock lists none: its
+ * headings are its content.
  */
 
 import { ReactRenderer } from '@tiptap/react';
@@ -25,7 +16,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
-import type { Editor, Range } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
 import type { LocalNote } from './db';
 import { textMatcher } from './textMatch';

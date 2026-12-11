@@ -5,28 +5,11 @@ import { currentKeyEpoch, epochMarker, epochOf, holdsEpoch, KeyEpochUnknown, ope
 import { localAad, sealedWritesOn } from './localSeal';
 import { defaultSettings, type UserSettings } from './userSettingsShape';
 
-/**
- * The sealed part of the settings cache (local at rest, release C).
- *
- * Every setting leaves the readable cache in localStorage and lives here,
- * sealed under the local data key, except the few the lock screen, the boot
- * and the raw note counter read before any key exists (READABLE_SETTINGS).
- * A key this bundle does not know is sealed too: a blob that is not settings
- * at all (a note's ciphertext copied over the settings row, RFS #226) or a
- * setting a newer bundle added never lands on the disk in the clear
- * (userSettings.ts writes both parts). Demo mode stays plaintext, as the
- * Dexie seal does: the demo phrase is a public constant.
- *
- * The envelope carries the key epoch `e` of the local key that sealed it
- * (keyRing.ts), none for epoch 1. It opens with the key of that epoch, and an
- * epoch this device holds no key for reads as `locked`, never `unreadable`:
- * locked keeps the cache as it is, while unreadable resets it and loses an
- * unpushed change.
- * Spec: docs/internal/specs/local-at-rest.md (section 3.4);
- * docs/internal/plans/phrase-change.md (6.2, sealed settings cache)
- */
+// Sealed part of the settings cache: every setting but READABLE_SETTINGS
+// (read before any key exists), sealed under the local data key, unknown
+// keys too. An epoch `e` with no key here reads `locked`, never
+// `unreadable`, which resets the cache and loses an unpushed change.
 
-// Spec: docs/internal/specs/local-at-rest.md (section 3.4, the readable list)
 const READABLE_SETTINGS = new Set<string>([
   // The freshness counter and the note counter: notesCreated.ts bumps both
   // in the raw envelope, and every save compares the counter.
@@ -46,17 +29,10 @@ const READABLE_SETTINGS = new Set<string>([
   'pinIterations',
 ] satisfies ReadonlyArray<keyof UserSettings>);
 
-/**
- * The account's PIN wrap, sealed on every device. The lock's own copy stays
- * only where this device's lock is on, or where it keeps no phrase at rest
- * (syncPinWrap in pinRecovery.ts), so on a device whose lock is off this
- * sealed copy is the only one, and a copy of its files holds no wrap. In the
- * apps the lock's copy is sealed under the device key as well
- * (pinWrapSeal.ts). No reader needs this copy before a key exists: the lock
- * screen opens the lock's own copy, and a locked read is no settings pass.
- * Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-2);
- * docs/internal/plans/derived-keys-design.md (section 5.4, stage 2)
- */
+// The account's PIN wrap, sealed on every device. The lock's own copy stays
+// only where this lock is on or keeps no phrase at rest (syncPinWrap in
+// pinRecovery.ts), so a lock-off device holds no wrap in the clear. No reader
+// needs this copy before a key exists (the lock screen opens its own copy).
 const PIN_WRAP_SETTINGS = new Set<string>(['pinWrapSalt', 'pinWrapIV', 'pinWrapCiphertext', 'pinWrapIterations']);
 
 
@@ -68,10 +44,9 @@ function isSealedSetting(key: string): boolean {
 }
 
 /**
- * The split version this device writes: 3, where the PIN wrap is sealed, so a
- * bundle that knows only 1 and 2 reads the envelope as one from before the
- * split and takes the server copy, never four missing fields as a PIN
- * removed. A browser wrote 2 before stage 2; its readable wrap stands until
+ * The split version this device writes: 3, where the PIN wrap is sealed, so
+ * a bundle knowing only 1 and 2 takes the server copy, never four missing
+ * fields as a PIN removed. A 2 written before keeps its readable wrap until
  * the next write moves it (userSettings.ts).
  */
 export function splitVersionHere(): 3 {
@@ -84,7 +59,7 @@ const SEALED_KEY = 'privacynotes.settings.sealed';
 // Pinned: a sealed part written under another tag never opens.
 const AAD = localAad('settings', 'cache');
 
-/** Whether the settings cache splits on this device. */
+/** Whether the settings cache splits on this device (never in demo: its phrase is public). */
 export function settingsSealOn(): boolean {
   return !isDemoMode() && sealedWritesOn();
 }
@@ -200,11 +175,10 @@ export function writeSealedSettings(
 }
 
 /**
- * The sealed part sealed again under the current local key after a phrase
- * change, the plaintext as it was, and written only over the text this read.
- * False when it needs nothing (absent, already current, or of an epoch this
- * device holds no key for, which reads as locked until its key arrives) or
- * did not open. Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
+ * Seal the sealed part again under the current local key after a phrase
+ * change, written only over the text this read. False when nothing is needed
+ * (absent, current, or an epoch with no key here, which reads as locked) or it
+ * did not open.
  */
 export function resealSealedSettings(): boolean {
   if (!settingsSealOn()) return false;

@@ -4,7 +4,10 @@
  * module without a window (the extension copy writer, the exports) can read
  * a card without loading the form, its icons and the app's i18n.
  */
+import creditCardType from 'credit-card-type';
 import { storedVaultKeys } from './vaultBody';
+
+type CreditCardType = ReturnType<typeof creditCardType>[number];
 
 /* ────────────────────────────────────────────────────────────────
  * CardData - the JSON blob stored in the note body for card-type
@@ -55,37 +58,67 @@ export function serializeCardBody(data: CardData, previous = ''): string {
   return JSON.stringify({ ...storedVaultKeys(previous), ...data });
 }
 
-/** Detect card network from the first digits (BIN). */
-export function detectCardNetwork(num: string): string {
+/** The short names the app used before the network table came from
+ *  credit-card-type, kept so a saved card's title ("Amex ending in 0005")
+ *  and the extension's stored network stay what they were. */
+const SHORT_NAMES: Record<string, string> = { 'american-express': 'Amex', 'diners-club': 'Diners' };
+
+/** The network a card number belongs to, whole or partly typed, from the
+ *  first digits (BIN), or null while the digits could still be more than one
+ *  ("3" is Amex, Diners or JCB; "4011" Visa or Elo). A whole number always
+ *  has one: credit-card-type picks the longest matching prefix ("4011 78" is
+ *  Elo, not Visa). */
+export function cardNetworkOf(num: string): CreditCardType | null {
   const d = num.replace(/\D/g, '');
-  if (!d) return '';
-  const n2 = Number(d.slice(0, 2));
-  const n4 = Number(d.slice(0, 4));
-  const n6 = Number(d.slice(0, 6));
-  if (d.startsWith('4')) return 'Visa';
-  if ((n2 >= 51 && n2 <= 55) || (n6 >= 222100 && n6 <= 272099)) return 'Mastercard';
-  if (n2 === 34 || n2 === 37) return 'Amex';
-  if (n2 === 36 || (n2 >= 38 && n2 <= 39) || (n4 >= 3000 && n4 <= 3059) || (n4 >= 3095 && n4 <= 3095) || (n4 >= 3600 && n4 <= 3699)) return 'Diners';
-  if (n4 === 6011 || n2 === 65 || (n6 >= 644000 && n6 <= 649999)) return 'Discover';
-  if (n4 >= 3528 && n4 <= 3589) return 'JCB';
-  return '';
+  if (!d) return null;
+  const matches = creditCardType(d);
+  return matches.length === 1 ? matches[0]! : null;
 }
 
-/** Max PAN length by network (ISO/IEC 7812): 15 for Amex, 19 for all others. */
+/** True when typed digits match no network at all (not merely several yet). */
+export function isUnknownCardNetwork(num: string): boolean {
+  const d = num.replace(/\D/g, '');
+  return !!d && creditCardType(d).length === 0;
+}
+
+/** The network's display name ("Visa", "Amex", "UnionPay"), or '' when unknown. */
+export function detectCardNetwork(num: string): string {
+  const n = cardNetworkOf(num);
+  return n ? SHORT_NAMES[n.type] ?? n.niceType : '';
+}
+
+/** The longest number the network issues (15 for Amex, 16 for Mastercard), 19 when unknown. */
 export function maxDigitsForNetwork(num: string): number {
-  const n2 = Number(num.replace(/\D/g, '').slice(0, 2));
-  return n2 === 34 || n2 === 37 ? 15 : 19;
+  const n = cardNetworkOf(num);
+  return n ? Math.max(...n.lengths) : 19;
 }
 
-/** Typical PAN length shown in the short-number hint: 15 for Amex, 16 for others. */
+/** The shortest number the network issues, for the short-number hint (16 when unknown). */
 export function expectedDigitsForNetwork(num: string): number {
-  return Math.min(16, maxDigitsForNetwork(num));
+  const n = cardNetworkOf(num);
+  return n ? Math.max(13, Math.min(...n.lengths)) : 16;
 }
 
-/** Format card number with spaces every 4 digits. */
+/** How many digits the network's security code has (4 for Amex), 4 when unknown. */
+export function cvvDigitsForNetwork(num: string): number {
+  return cardNetworkOf(num)?.code.size ?? 4;
+}
+
+/** Format a card number in the network's groups: fours for most, 4-6-5 for
+ *  Amex and 4-6-4 for Diners. A network grouped in fours keeps fours past its
+ *  last gap, so a 19-digit number reads 4-4-4-4-3. */
 export function formatCardNumber(raw: string): string {
   const d = raw.replace(/\D/g, '');
-  return d.replace(/(.{4})/g, '$1 ').trim();
+  const gaps = cardNetworkOf(d)?.gaps ?? [];
+  if (gaps.every((g) => g % 4 === 0)) return d.replace(/(.{4})/g, '$1 ').trim();
+  let out = '';
+  let from = 0;
+  for (const g of gaps) {
+    if (d.length <= g) break;
+    out += `${d.slice(from, g)} `;
+    from = g;
+  }
+  return out + d.slice(from);
 }
 
 /** Derive a display title like "Visa ending in 4242". */
@@ -97,7 +130,7 @@ export function deriveCardTitle(cardNumber: string): string {
   return network ? `${network} ending in ${last4}` : `Card ending in ${last4}`;
 }
 
-const AUTO_CARD_TITLE_RE = /^(Visa|Mastercard|Amex|Diners|Discover|JCB|Card) ending in \d{4}$/;
+const AUTO_CARD_TITLE_RE = /^(Visa|Mastercard|Amex|Diners|Discover|JCB|UnionPay|Maestro|Mir|Elo|Hiper|Hipercard|Verve|Naranja|Troy|Card) ending in \d{4}$/;
 
 /** True when a card title matches the auto-derived `"<Network> ending in 1234"` format. */
 export function isAutoCardTitle(title: string): boolean {

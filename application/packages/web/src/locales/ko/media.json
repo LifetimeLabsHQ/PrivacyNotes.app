@@ -26,6 +26,16 @@
     "captionClearAria": "캡션 지우기",
     "captionHint": "Enter로 저장 · Esc로 취소"
   },
+  "cover": {
+    "use": "커버로 사용",
+    "first": "첫 번째 이미지 사용",
+    "plain": "일반 이미지로 표시",
+    "change": "커버 변경",
+    "remove": "커버 제거",
+    "dragHint": "이미지를 끌어서 위치를 정하세요",
+    "reposition": "위치 조정",
+    "savePosition": "위치 저장"
+  },
   "attachment": {
     "fallbackName": "첨부 파일",
     "renamePlaceholder": "파일 이름",

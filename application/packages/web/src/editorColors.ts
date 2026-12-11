@@ -164,7 +164,6 @@ export function isEditorFontSize(css: string): boolean {
  * yellow lives in the text grid, and consistency there beats putting the
  * most-used swatch under the cursor.
  *
- * Spec: docs/internal/design-decisions.md (highlight colors)
  */
 /**
  * The palette's default entry, named so the toolbar can fall back to it
@@ -194,7 +193,6 @@ export const HIGHLIGHT_COLORS: { name: string; value: string | null }[] = [
  * highlighted word in it can match. The default highlight stores no color,
  * so its wash is written out here; index.css `.pn-hl-default` draws the same
  * light value and the dark one, change both together.
- * Spec: docs/internal/specs/table-cell-colors.md
  */
 const CELL_FILLS: Readonly<Record<string, string>> = Object.fromEntries(
   HIGHLIGHT_COLORS.map((c) => [c.name.toLowerCase(), c.value ?? 'rgba(250, 224, 108, 0.55)']),

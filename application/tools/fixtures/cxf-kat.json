@@ -1,0 +1,1173 @@
+{
+  "v": 1,
+  "about": "Known-answer vectors for the Credential Exchange (FIDO CXF 1.0) export. `items` are synthetic Vault items, `expected` the document they export to with the clock at `now` and the account id `accountId`. Every key is a fixed test value. An SSH private key is its seed or its DER here; a test turns it into the key file a Vault item stores.",
+  "now": 1767225600,
+  "accountId": "8PHy8_T19vf4-fr7_P3-_w",
+  "folders": [
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "name": "Work",
+      "parentId": null,
+      "order": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000502",
+      "name": "Servers",
+      "parentId": "00000000-0000-4000-8000-000000000501",
+      "order": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000503",
+      "name": "Empty",
+      "parentId": null,
+      "order": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "login",
+      "title": "Example",
+      "starred": true,
+      "tags": [
+        "work",
+        "2fa"
+      ],
+      "folderId": "00000000-0000-4000-8000-000000000501",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-12-24T18:30:15.000Z",
+      "body": {
+        "url": "https://example.com/login",
+        "username": "ana@example.com",
+        "password": "correct horse battery staple",
+        "totp": "otpauth://totp/Example:ana%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example&algorithm=SHA256&digits=8&period=60",
+        "notes": "Line one\nLine two",
+        "passkeys": [
+          {
+            "v": 1,
+            "credentialId": "EBESExQVFhcYGRobHB0eHw",
+            "rpId": "example.com",
+            "userHandle": "gYKDhIWGh4iJiouM",
+            "userName": "ana@example.com",
+            "displayName": "Ana",
+            "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyChRANCAARRXD1uueOWuQTT_sp_VP3NDMHpl783XcpRWtCmw7QDX0U2vjpQ8xj7-aVHWQKiIVAr7w1X4IxTsswKVvF9n5NU",
+            "prfSecret": "oaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8A",
+            "created": "2026-01-02T03:04:05.000Z"
+          }
+        ]
+      },
+      "trackers": {
+        "login": {
+          "extraUrls": [
+            "accounts.example.com",
+            "192.168.1.10:8443",
+            "androidapp://com.example.app#sha256:abababababababababababababababababababababababababababababababab",
+            "androidapp://com.example.other",
+            "https://example.com/a path",
+            "not a url"
+          ],
+          "fields": [
+            {
+              "id": "00000000-0000-4000-8000-000000000901",
+              "label": "Member id",
+              "value": "12345",
+              "type": "text"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000902",
+              "label": "Recovery code",
+              "value": "abcd-efgh",
+              "type": "hidden"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "login",
+      "title": "Bare key",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "url": "",
+        "username": "bob",
+        "password": "",
+        "totp": "jbsw y3dp ehpk 3pxp",
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "login",
+      "title": "Unreadable key",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "url": "https://two.example",
+        "username": "cy",
+        "password": "pw3",
+        "totp": "not-a-secret!",
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "type": "login",
+      "title": "Passkey only",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "url": "",
+        "username": "",
+        "password": "",
+        "totp": "",
+        "notes": "",
+        "passkeys": [
+          {
+            "v": 1,
+            "credentialId": "ICEiIyQlJicoKSorLC0uLw",
+            "rpId": "login.example.org",
+            "userHandle": "goOEhYaHiImKi4yN",
+            "userName": "dee@example.org",
+            "displayName": "Dee",
+            "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICGhRANCAASsRtKVPb9aAIQW_0BqrJKcMqke1i_VFdF9SCgnc6FJfi2FD039ArBtadP9NZJVnSF9c8pWcLAvu2kuPPlcB2w3",
+            "prfSecret": "oqOkpaanqKmqq6ytrq-wsbKztLW2t7i5uru8vb6_wME",
+            "created": "2026-01-02T03:04:05.000Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "card",
+      "title": "Travel card",
+      "folderId": "00000000-0000-4000-8000-000000000501",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-12-24T18:30:15.000Z",
+      "body": {
+        "cardholderName": "Ana Example",
+        "cardNumber": "4111111111111111",
+        "expMonth": "03",
+        "expYear": "30",
+        "cvv": "123",
+        "billingZip": "94110",
+        "notes": "Travel card"
+      },
+      "trackers": {
+        "card": {
+          "fields": [
+            {
+              "id": "00000000-0000-4000-8000-000000000903",
+              "label": "PIN",
+              "value": "4321",
+              "type": "hidden"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "type": "card",
+      "title": "Odd expiry",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "cardholderName": "",
+        "cardNumber": "5555555555554444",
+        "expMonth": "13",
+        "expYear": "2030",
+        "cvv": "",
+        "billingZip": "",
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "type": "identity",
+      "title": "Ana",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "title": "Dr",
+        "firstName": "Ana",
+        "middleName": "Maria",
+        "lastName": "Example",
+        "suffix": "Jr",
+        "birthDate": "1990-04-05",
+        "username": "ana90",
+        "company": "Example GmbH",
+        "jobTitle": "Engineer",
+        "ssn": "078-05-1120",
+        "passportNumber": "X1234567",
+        "licenseNumber": "D-555-0100",
+        "email": "ana@example.com",
+        "phone": "+1 555 0100",
+        "address1": "1 Test Street",
+        "address2": "Floor 2",
+        "address3": "Suite 3",
+        "city": "Testville",
+        "state": "CA",
+        "postalCode": "94110",
+        "country": "US",
+        "notes": "Identity notes"
+      },
+      "trackers": {
+        "identity": {
+          "fields": [
+            {
+              "id": "00000000-0000-4000-8000-000000000904",
+              "label": "Blood type",
+              "value": "O+",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "persona",
+      "title": "Shop persona",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "firstName": "Robin",
+        "lastName": "Vale",
+        "displayName": "robinv",
+        "gender": "Nonbinary",
+        "birthDate": "1985-11-30",
+        "username": "robin.vale",
+        "emailHandle": "robin.vale",
+        "email": "robin.vale@example.net",
+        "pin": "2468",
+        "phone": "+1 555 0111",
+        "street": "9 Sample Road",
+        "city": "Sampleton",
+        "state": "NY",
+        "postalCode": "10001",
+        "country": "US",
+        "occupation": "Baker",
+        "company": "Vale Bread",
+        "language": "English",
+        "favoriteColor": "Teal",
+        "hobby": "Chess",
+        "bio": "Made-up person.",
+        "avatar": {
+          "style": "initials",
+          "n": 0
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "type": "ssh-key",
+      "title": "Deploy key",
+      "folderId": "00000000-0000-4000-8000-000000000502",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "label": "deploy",
+        "host": "git.example.com",
+        "publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICVDuS/xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWd deploy@example",
+        "passphrase": "",
+        "notes": "Rotate yearly"
+      },
+      "privateKey": {
+        "openSshEd25519Seed": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8",
+        "comment": "deploy@example"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "type": "ssh-key",
+      "title": "ECDSA key",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "label": "ecdsa",
+        "host": "",
+        "publicKey": "",
+        "passphrase": "",
+        "notes": ""
+      },
+      "privateKey": {
+        "pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0ChRANCAAQfFAFGv7GyUfhPTdvg1M3P13r9mEqVIONXlAIfgxK7nuyZWgix-ncE3z3MC1CpZlJj-3cR-V-fikScUJbkfIkr"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "type": "ssh-key",
+      "title": "Old key file",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "label": "legacy",
+        "host": "old.example.com",
+        "publicKey": "ssh-rsa AAAAB3NzaC1yc2E legacy@example",
+        "passphrase": "open sesame",
+        "notes": ""
+      },
+      "privateKey": {
+        "text": "PuTTY-User-Key-File-3: ssh-rsa\nEncryption: aes256-cbc\nComment: legacy@example"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "type": "wifi",
+      "title": "Example Net",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "ssid": "Example Net",
+        "password": "wifi-pass-123",
+        "security": "WPA3",
+        "hidden": true,
+        "notes": "Guest network"
+      },
+      "trackers": {
+        "wifi": {
+          "fields": [
+            {
+              "id": "00000000-0000-4000-8000-000000000905",
+              "label": "Router",
+              "value": "192.168.1.1",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "type": "wifi",
+      "title": "Open cafe",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "ssid": "Cafe",
+        "password": "",
+        "security": "none",
+        "hidden": false,
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "type": "login",
+      "title": "In the trash",
+      "trashed": true,
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": {
+        "url": "https://gone.example",
+        "username": "x",
+        "password": "y",
+        "totp": "",
+        "notes": ""
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "type": "note",
+      "title": "A personal note",
+      "createdAt": "2025-06-01T10:00:00.000Z",
+      "editedAt": "2025-06-01T10:00:00.000Z",
+      "body": "Never part of a vault export."
+    }
+  ],
+  "demotedSshKeys": 1,
+  "expected": {
+    "version": {
+      "major": 1,
+      "minor": 0
+    },
+    "exporterRpId": "privacynotes.app",
+    "exporterDisplayName": "PrivacyNotes",
+    "timestamp": 1767225600,
+    "accounts": [
+      {
+        "id": "8PHy8_T19vf4-fr7_P3-_w",
+        "username": "",
+        "email": "",
+        "collections": [
+          {
+            "id": "AAAAAAAAQACAAAAAAAAFAQ",
+            "title": "Work",
+            "items": [
+              {
+                "item": "AAAAAAAAQACAAAAAAAAAAQ"
+              },
+              {
+                "item": "AAAAAAAAQACAAAAAAAAABQ"
+              }
+            ],
+            "subcollections": [
+              {
+                "id": "AAAAAAAAQACAAAAAAAAFAg",
+                "title": "Servers",
+                "items": [
+                  {
+                    "item": "AAAAAAAAQACAAAAAAAAACQ"
+                  }
+                ],
+                "subcollections": []
+              }
+            ]
+          }
+        ],
+        "items": [
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAAQ",
+            "creationAt": 1748772000,
+            "modifiedAt": 1766601015,
+            "title": "Example",
+            "favorite": true,
+            "tags": [
+              "work",
+              "2fa"
+            ],
+            "scope": {
+              "urls": [
+                "https://example.com/login",
+                "https://accounts.example.com",
+                "http://192.168.1.10:8443",
+                "https://example.com/a%20path"
+              ],
+              "androidApps": [
+                {
+                  "bundleId": "com.example.app",
+                  "certificate": {
+                    "fingerprint": "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s",
+                    "hashAlg": "sha256"
+                  }
+                },
+                {
+                  "bundleId": "com.example.other"
+                }
+              ]
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "ana@example.com"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "correct horse battery staple"
+                }
+              },
+              {
+                "type": "totp",
+                "secret": "JBSWY3DPEHPK3PXP",
+                "period": 60,
+                "digits": 8,
+                "algorithm": "sha256",
+                "username": "ana@example.com",
+                "issuer": "Example"
+              },
+              {
+                "type": "passkey",
+                "credentialId": "EBESExQVFhcYGRobHB0eHw",
+                "rpId": "example.com",
+                "username": "ana@example.com",
+                "userDisplayName": "Ana",
+                "userHandle": "gYKDhIWGh4iJiouM",
+                "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyChRANCAARRXD1uueOWuQTT_sp_VP3NDMHpl783XcpRWtCmw7QDX0U2vjpQ8xj7-aVHWQKiIVAr7w1X4IxTsswKVvF9n5NU",
+                "fido2Extensions": {
+                  "hmacCredentials": {
+                    "algorithm": "hmac-sha256",
+                    "credWithUV": "oaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8A",
+                    "credWithoutUV": "oaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8A"
+                  }
+                }
+              },
+              {
+                "type": "note",
+                "content": {
+                  "fieldType": "string",
+                  "value": "Line one\nLine two"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "12345",
+                    "label": "Member id"
+                  },
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "abcd-efgh",
+                    "label": "Recovery code"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "not a url",
+                    "label": "Website"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAAg",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Bare key",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "bob"
+                }
+              },
+              {
+                "type": "totp",
+                "secret": "JBSWY3DPEHPK3PXP",
+                "period": 30,
+                "digits": 6,
+                "algorithm": "sha1",
+                "username": "bob"
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAAw",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Unreadable key",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [
+                "https://two.example"
+              ],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "basic-auth",
+                "username": {
+                  "fieldType": "string",
+                  "value": "cy"
+                },
+                "password": {
+                  "fieldType": "concealed-string",
+                  "value": "pw3"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "not-a-secret!",
+                    "label": "Authenticator key"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAABA",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Passkey only",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "passkey",
+                "credentialId": "ICEiIyQlJicoKSorLC0uLw",
+                "rpId": "login.example.org",
+                "username": "dee@example.org",
+                "userDisplayName": "Dee",
+                "userHandle": "goOEhYaHiImKi4yN",
+                "key": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICGhRANCAASsRtKVPb9aAIQW_0BqrJKcMqke1i_VFdF9SCgnc6FJfi2FD039ArBtadP9NZJVnSF9c8pWcLAvu2kuPPlcB2w3",
+                "fido2Extensions": {
+                  "hmacCredentials": {
+                    "algorithm": "hmac-sha256",
+                    "credWithUV": "oqOkpaanqKmqq6ytrq-wsbKztLW2t7i5uru8vb6_wME",
+                    "credWithoutUV": "oqOkpaanqKmqq6ytrq-wsbKztLW2t7i5uru8vb6_wME"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAABQ",
+            "creationAt": 1748772000,
+            "modifiedAt": 1766601015,
+            "title": "Travel card",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "credit-card",
+                "number": {
+                  "fieldType": "concealed-string",
+                  "value": "4111111111111111"
+                },
+                "fullName": {
+                  "fieldType": "string",
+                  "value": "Ana Example"
+                },
+                "cardType": {
+                  "fieldType": "string",
+                  "value": "Visa"
+                },
+                "verificationNumber": {
+                  "fieldType": "concealed-string",
+                  "value": "123"
+                },
+                "expiryDate": {
+                  "fieldType": "year-month",
+                  "value": "2030-03"
+                }
+              },
+              {
+                "type": "note",
+                "content": {
+                  "fieldType": "string",
+                  "value": "Travel card"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "94110",
+                    "label": "Billing ZIP"
+                  }
+                ]
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "4321",
+                    "label": "PIN"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAABg",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Odd expiry",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "credit-card",
+                "number": {
+                  "fieldType": "concealed-string",
+                  "value": "5555555555554444"
+                },
+                "cardType": {
+                  "fieldType": "string",
+                  "value": "Mastercard"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "13/2030",
+                    "label": "Expiry"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAABw",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Ana",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "person-name",
+                "title": {
+                  "fieldType": "string",
+                  "value": "Dr"
+                },
+                "given": {
+                  "fieldType": "string",
+                  "value": "Ana"
+                },
+                "given2": {
+                  "fieldType": "string",
+                  "value": "Maria"
+                },
+                "surname": {
+                  "fieldType": "string",
+                  "value": "Example"
+                },
+                "generation": {
+                  "fieldType": "string",
+                  "value": "Jr"
+                }
+              },
+              {
+                "type": "address",
+                "streetAddress": {
+                  "fieldType": "string",
+                  "value": "1 Test Street\nFloor 2\nSuite 3"
+                },
+                "postalCode": {
+                  "fieldType": "string",
+                  "value": "94110"
+                },
+                "city": {
+                  "fieldType": "string",
+                  "value": "Testville"
+                },
+                "territory": {
+                  "fieldType": "string",
+                  "value": "CA"
+                },
+                "country": {
+                  "fieldType": "string",
+                  "value": "US"
+                },
+                "tel": {
+                  "fieldType": "string",
+                  "value": "+1 555 0100"
+                }
+              },
+              {
+                "type": "passport",
+                "passportNumber": {
+                  "fieldType": "string",
+                  "value": "X1234567"
+                }
+              },
+              {
+                "type": "drivers-license",
+                "licenseNumber": {
+                  "fieldType": "string",
+                  "value": "D-555-0100"
+                }
+              },
+              {
+                "type": "identity-document",
+                "identificationNumber": {
+                  "fieldType": "concealed-string",
+                  "value": "078-05-1120"
+                }
+              },
+              {
+                "type": "note",
+                "content": {
+                  "fieldType": "string",
+                  "value": "Identity notes"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "email",
+                    "value": "ana@example.com",
+                    "label": "Email"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Example GmbH",
+                    "label": "Company"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Engineer",
+                    "label": "Job title"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "ana90",
+                    "label": "Username"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "1990-04-05",
+                    "label": "Date of birth"
+                  }
+                ]
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "O+",
+                    "label": "Blood type"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAACA",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Shop persona",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "person-name",
+                "given": {
+                  "fieldType": "string",
+                  "value": "Robin"
+                },
+                "surname": {
+                  "fieldType": "string",
+                  "value": "Vale"
+                }
+              },
+              {
+                "type": "address",
+                "streetAddress": {
+                  "fieldType": "string",
+                  "value": "9 Sample Road"
+                },
+                "postalCode": {
+                  "fieldType": "string",
+                  "value": "10001"
+                },
+                "city": {
+                  "fieldType": "string",
+                  "value": "Sampleton"
+                },
+                "territory": {
+                  "fieldType": "string",
+                  "value": "NY"
+                },
+                "country": {
+                  "fieldType": "string",
+                  "value": "US"
+                },
+                "tel": {
+                  "fieldType": "string",
+                  "value": "+1 555 0111"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "email",
+                    "value": "robin.vale@example.net",
+                    "label": "Email"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Vale Bread",
+                    "label": "Company"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Baker",
+                    "label": "Job title"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "robin.vale",
+                    "label": "Username"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "1985-11-30",
+                    "label": "Date of birth"
+                  }
+                ]
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "robinv",
+                    "label": "Display name"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Nonbinary",
+                    "label": "Gender"
+                  },
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "2468",
+                    "label": "PIN"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "English",
+                    "label": "Language"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Teal",
+                    "label": "Favorite color"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Chess",
+                    "label": "Hobby"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "Made-up person.",
+                    "label": "Bio"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAACQ",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Deploy key",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "ssh-key",
+                "keyType": "ssh-ed25519",
+                "privateKey": "MC4CAQAwBQYDK2VwBCIEIEBBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5f",
+                "keyComment": "deploy@example"
+              },
+              {
+                "type": "note",
+                "content": {
+                  "fieldType": "string",
+                  "value": "Rotate yearly"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "deploy",
+                    "label": "Key label"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "git.example.com",
+                    "label": "Host"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICVDuS/xCVURR2rcg2nbbdyTNmWhGXjdoUBO4QZsqVWd deploy@example",
+                    "label": "Public key"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAEA",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "ECDSA key",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "ssh-key",
+                "keyType": "",
+                "privateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0ChRANCAAQfFAFGv7GyUfhPTdvg1M3P13r9mEqVIONXlAIfgxK7nuyZWgix-ncE3z3MC1CpZlJj-3cR-V-fikScUJbkfIkr",
+                "keyComment": "ecdsa"
+              },
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "ecdsa",
+                    "label": "Key label"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAEQ",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Old key file",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "custom-fields",
+                "label": "PrivacyNotes",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "legacy",
+                    "label": "Key label"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "old.example.com",
+                    "label": "Host"
+                  },
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "open sesame",
+                    "label": "Passphrase"
+                  },
+                  {
+                    "fieldType": "string",
+                    "value": "ssh-rsa AAAAB3NzaC1yc2E legacy@example",
+                    "label": "Public key"
+                  },
+                  {
+                    "fieldType": "concealed-string",
+                    "value": "PuTTY-User-Key-File-3: ssh-rsa\nEncryption: aes256-cbc\nComment: legacy@example",
+                    "label": "Private key"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAEg",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Example Net",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "wifi",
+                "ssid": {
+                  "fieldType": "string",
+                  "value": "Example Net"
+                },
+                "networkSecurityType": {
+                  "fieldType": "wifi-network-security-type",
+                  "value": "wpa3-personal"
+                },
+                "passphrase": {
+                  "fieldType": "concealed-string",
+                  "value": "wifi-pass-123"
+                },
+                "hidden": {
+                  "fieldType": "boolean",
+                  "value": "true"
+                }
+              },
+              {
+                "type": "note",
+                "content": {
+                  "fieldType": "string",
+                  "value": "Guest network"
+                }
+              },
+              {
+                "type": "custom-fields",
+                "fields": [
+                  {
+                    "fieldType": "string",
+                    "value": "192.168.1.1",
+                    "label": "Router"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "AAAAAAAAQACAAAAAAAAAEw",
+            "creationAt": 1748772000,
+            "modifiedAt": 1748772000,
+            "title": "Open cafe",
+            "favorite": false,
+            "tags": [],
+            "scope": {
+              "urls": [],
+              "androidApps": []
+            },
+            "credentials": [
+              {
+                "type": "wifi",
+                "ssid": {
+                  "fieldType": "string",
+                  "value": "Cafe"
+                },
+                "networkSecurityType": {
+                  "fieldType": "wifi-network-security-type",
+                  "value": "unsecured"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

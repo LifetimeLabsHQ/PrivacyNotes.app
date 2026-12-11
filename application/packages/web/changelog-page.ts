@@ -36,8 +36,8 @@ import { LIGHTBOX_CSS, brandMark, BUG_ICON, CHROME_CSS, GITHUB_ICON, LINK_ICON, 
 // no-JS reader never sees a dead control; the month index does NOT, because
 // its rows are real anchors that work either way.
 //
-// The changelog stays English-only by policy (docs/contrib/i18n-spec.md,
-// translation tiers): it churns with every release and the audience
+// The changelog stays English-only by policy
+// : it churns with every release and the audience
 // reads English, so there are no locale variants of this page.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,7 +52,6 @@ const FEED_PATH = '/changelog/feed.xml';
 const MD_PATH = '/changelog.md';
 
 /** How many releases are visible before the reader asks for more. */
-// Spec: docs/internal/design/ui-patterns.md section 58 (changelog rail + reveal)
 const PAGE_SIZE = 25;
 
 type ChangelogItem = { type: 'new' | 'improved' | 'fixed'; text: string; shot?: string | string[]; link?: { phrase: string; href: string } };

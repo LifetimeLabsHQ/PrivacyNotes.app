@@ -1,74 +1,8 @@
 /**
- * Convert bare URLs and emails in a markdown body into `<...>` autolinks so
- * that tiptap-markdown's parser emits proper link nodes when the note loads.
- *
- * EVERY IMPORTER THAT PRODUCES A MARKDOWN NOTE BODY RUNS THIS, once, after
- * its parse: its exported parse is wrapped in `withBareLinks` (bareLinks.ts),
- * which passes every note whose body is Markdown through `linkifyMarkdown`
- * and says in one message how many notes it changed. It is not optional
- * polish - skipping it ships notes whose links are dead until the user puts a
- * caret behind each one and presses space. The failure is invisible in review
- * (the text looks right, it just is not a link), which is how the markdown
- * importer went without it from the start, and a per-branch call missed a
- * body path twice (standardNotes' converted checklists, bitwarden's
- * identities). One pass over the finished notes has no branch to miss, and
- * `tests/importerBareLinks.test.ts` fails for a registry entry whose parse
- * neither runs it nor is named there as exempt.
- *
- * The converters call this module themselves, because only they know which
- * text is literal as they write Markdown from HTML or plain text
- * (`linkifyLiteralText`), and count what they link: upnote, notesnook,
- * standardNotes (with standardNotesSuper), siyuan's .sy reader, googleJournal,
- * googleCalendar and raindrop (a bookmark's own notes, inside its JSON body).
- * Each still runs `linkifyMarkdown` on what it writes, as before.
- *
- * Never linked, and each for a reason that must be checked rather than
- * assumed:
- *   - structured bodies (a bookmark's JSON `{ url }`, a login's vault JSON, a
- *     contact card, a drawing, a file) consumed by forms, not markdown: the
- *     pass reads only the Markdown types (`MARKDOWN_BODY` in bareLinks.ts).
- *     Linkifying one would wrap a URL inside a JSON string value and corrupt
- *     the stored field.
- *   - `privacynotes.ts` - restores our OWN export, whose bodies were already
- *     serialized out of the editor with real link nodes. A restore should
- *     reproduce what was backed up, not rewrite it.
- *
- * Why this exists:
- *   TipTap's Link extension is configured with `autolink: true`, but
- *   that only fires while the user is typing - it scans the word behind
- *   the cursor on a word break. Content loaded into the editor from
- *   markdown storage is parsed by tiptap-markdown, which only creates
- *   link nodes for URLs that are already in `<...>` autolink syntax or
- *   `[text](url)` inline-link syntax. Bare URLs come in as plain text.
- *
- *   So when we import 552 Standard Notes notes, the user has to go into
- *   each note and press Enter after every URL to trigger autolink.
- *   Preprocessing the body to wrap bare URLs in `<...>` means they load
- *   as clickable links from the very first render. That's the whole
- *   "we make your URLs clickable" selling point we want to pitch.
- *
- * Safety:
- *   We skip regions that are already handled by markdown - fenced code
- *   blocks (both ``` and ~~~), inline code spans, existing markdown links,
- *   existing autolinks, and raw HTML tags. Plain text outside those regions
- *   is the only place we rewrite.
- *
- *   KNOWN GAP, deliberate: an INDENTED (4-space) code block is not skipped,
- *   so a URL inside one is linkified. Detecting it needs block-level parsing,
- *   because four spaces after a list item is list continuation rather than
- *   code, and a regex that guesses would silently stop linkifying real links
- *   inside lists. The failure it leaves is cosmetic (visible angle brackets in
- *   a code block) rather than corrupting, which is why it lost to the risk of
- *   the fix. An unclosed fence has the same shape and the same verdict. Both
- *   are locked in by tests so the behavior is visible rather than assumed.
- *
- *   Do not reason about these from what OUR serializer emits. This pass runs
- *   over markdown produced by other apps, so the input space is all of
- *   CommonMark, not the subset we happen to write.
- *
- * Protocol support: `http`, `https`, `mailto` - matches what the editor
- * recognizes. `www.` without a scheme is intentionally left alone
- * (too many false positives on things like "filename.txt").
+ * Bare URLs and emails in a markdown body become `<...>` autolinks: the parser
+ * only links those and `[text](url)`. EVERY IMPORTER THAT PRODUCES A MARKDOWN
+ * BODY RUNS THIS, once, via `withBareLinks` (bareLinks.ts); the test
+ * a test fails for an entry that neither does nor is exempt.
  */
 
 import { SUGGESTED_LINK_MARKER } from '../noteLinks';
@@ -77,55 +11,30 @@ import { SUGGESTED_LINK_MARKER } from '../noteLinks';
 // it's already an autolink), backticks (code span), double quotes, and
 // control characters, which markdown refuses inside an autolink: the text
 // after one would then be read as markdown.
-// Trailing punctuation is trimmed in the replace callback.
+// A bare `www.` is left alone: too many false positives ("filename.txt").
+// eslint-disable-next-line no-control-regex -- stop URL match at ASCII control characters
 const URL_RE = /(?:https?:\/\/|mailto:)[^\s<>`"\x00-\x1f\x7f]+/g;
 
 /**
- * Bare email addresses, no `mailto:` prefix. Group 2 is the address; group 1
- * is the run of `.`, `+` and `-` in front of it, which stays text.
- *
- * The editor's Link extension autolinks these while typing (linkifyjs detects
- * them), so leaving them alone on import made the same address behave two
- * different ways depending on how it got into the note.
- *
- * Deliberately strict to keep false positives out: the domain must carry at
- * least one dot, which rules out `@media`, `@font-face`, `@user` handles and
- * npm scopes like `@tiptap/core`. Code spans and fences are already skipped by
- * the caller, so decorators and shell redirects never reach this.
- *
- * The lookbehind lets a match start only where a run of local-part characters
- * starts. `@` is not one of them, so every start inside one run reaches the
- * same `@` and only the first can match; letting the engine try the others
- * rescanned the run once per letter, which froze an import on a long
- * `a.a.a.` token. The address itself begins at the run's first word
- * character, where a word boundary would have put it.
+ * Bare email addresses, no `mailto:`. Group 2 is the address, group 1 the run
+ * of `.+-` before it, which stays text. The domain needs a dot (rules out
+ * `@media`, `@user`, `@tiptap/core`). The lookbehind starts a match only where
+ * a run starts: trying every start froze an import on a long `a.a.a.` token.
  */
 const EMAIL_RE = /(?<![\w.+-])([.+-]*)(\w[\w.+-]*@[\w-]+(?:\.[\w-]+)+\b)/g;
 
 /**
- * Text this module's pass would rewrite: a bare URL or a bare email.
- *
- * Exported for the HTML-converting importers (upnote, notesnook), which
- * must NOT emit an aligned `<p style="text-align: ...">` HTML block around
- * text that linkify would touch: the `<...>` autolink it inserts reads as
- * a broken tag inside an HTML block and the address vanishes in the
- * editor. Those importers drop the alignment instead. Lives here so the
- * guard cannot drift from URL_RE / EMAIL_RE above.
+ * Text this module's pass would rewrite: a bare URL or email. Exported for the
+ * HTML importers (upnote, notesnook), which drop an aligned `<p style=...>`
+ * block around such text: an autolink inside an HTML block reads as a broken
+ * tag and the address vanishes. Kept beside URL_RE / EMAIL_RE so it cannot drift.
  */
 export const BARE_LINKABLE_RE = /(?:https?:\/\/|mailto:)|(?<![\w.+-])[.+-]*\w[\w.+-]*@[\w-]+(?:\.[\w-]+)+\b/;
 
-// Punctuation characters that are almost never the final character of
-// a real URL. `)` and `]` are handled separately because they can
-// legitimately appear inside a URL (Wikipedia article names, query keys
-// like `a[]`) - we balance them before stripping a trailing one.
-//
-// `*`, `_` and `~` are here because they are markdown's emphasis and
-// strikethrough delimiters, and the URL matcher does not treat them as
-// terminators. Without them `**https://example.com**` matched through the
-// closing markers and emitted `**<https://example.com**>`, which breaks the
-// link AND leaves the bold unclosed. A URL whose final character is genuinely
-// one of these exists but is vanishingly rare, and losing that last character
-// is a far smaller failure than corrupting the surrounding markdown.
+// Punctuation that almost never ends a real URL. `)` and `]` are balanced
+// apart, since they can sit inside one (Wikipedia names, `a[]`). `*`, `_` and
+// `~` are emphasis delimiters the URL matcher does not stop at: `**https://x.com**`
+// would emit `**<https://x.com**>`, breaking the link and leaving the bold open.
 const TRAILING_PUNCT_RE = /[.,;:!?"'}*_~]/;
 
 type Span = { start: number; end: number };
@@ -617,6 +526,7 @@ export function scanMarkdownLink(
   return { closeBracket: match.close, linkEnd: match.linkEnd, nested: match.nested };
 }
 
+// eslint-disable-next-line no-control-regex -- reject control chars and spaces in scheme autolink
 const SCHEME_AUTOLINK_RE = /^<([a-zA-Z][a-zA-Z0-9+.-]{1,31}):([^<>\x00-\x20]*)>$/;
 const EMAIL_AUTOLINK_RE =
   /^<[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*>$/;
@@ -788,12 +698,10 @@ function scanHtmlTagEnd(input: string, pos: number, idx: LineIndex): number {
 }
 
 /**
- * Match an autolink (`<scheme:...>`, `<me@example.com>`) or CommonMark inline
- * HTML token (`<tag...>`, `</tag>`, `<!--...-->`, `<?...?>`, `<![CDATA[...]]>`,
- * `<![A-Za-z]...>` ) starting at `input[pos] === '<'` in linear time. When
- * `escapedOpen` is true (`\<`), special HTML constructs are rejected and any
- * `$`, `` ` ``, `[`, or `]` disqualifies it so escaped prose angle brackets
- * never swallow following syntax.
+ * Match an autolink or CommonMark inline HTML token at `input[pos] === '<'`, in
+ * linear time. When `escapedOpen` is true (`\<`), special HTML is rejected and
+ * any `$`, `` ` ``, `[` or `]` disqualifies it, so escaped prose angle
+ * brackets never swallow following syntax.
  */
 export function scanAngleTokenEnd(
   input: string,
@@ -949,6 +857,7 @@ function htmlBlockClosesOnLine(kind: HtmlBlockKind, lineSlice: string): boolean 
 function nestedLinkNeedsOuterSkip(destSlice: string): boolean {
   const inner = destSlice.slice(1, -1);
   if (!inner || inner.endsWith('==')) return true;
+  // eslint-disable-next-line no-control-regex -- reject ASCII control characters in link target
   if (inner.includes('$') || /[\s"'<>\\`\x00-\x1f\x7f]/.test(inner)) return true;
   if (!/^(?:https?:\/\/|mailto:)/i.test(inner)) return true;
   return trimUrl(inner, false).trailing !== '';
@@ -1075,12 +984,10 @@ function findParagraphEnd(input: string, fromLineEnd: number, segEnd: number): n
 }
 
 /**
- * Scan `[segStart, segEnd)` left-to-right outside fenced code blocks to collect
- * CommonMark HTML blocks, inline code spans, `[label](url)` links, `[[...]]`
- * note-links, `<...>` autolinks, raw HTML tags/comments, `$$...$$` block math,
- * and `$...$` inline math in markdown-it's precedence order so `$` inside code,
- * links, note-links, autolinks, bare URLs, comments, or tag attributes never
- * pairs with a following `$...$` equation.
+ * Collect the spans to skip in `[segStart, segEnd)` outside fenced code, in
+ * markdown-it's precedence order, so `$` inside code, links or tag attributes
+ * never pairs with a later `$...$`. An INDENTED code block is not skipped
+ * (four spaces after a list item is continuation); a URL in one is linkified.
  */
 function scanSegmentSkips(input: string, segStart: number, segEnd: number, out: Span[]): void {
   let pos = segStart;
@@ -1347,14 +1254,10 @@ function linkifyPlainSegment(text: string): string {
 }
 
 /**
- * Wrap bare emails in `<...>` autolinks. Runs AFTER the URL pass so an address
- * already inside an autolink or an `https://` URL's query string is behind an
- * angle bracket and no longer matches as bare.
- *
- * Emits the BARE form `<me@example.com>`, never `<mailto:me@example.com>`.
- * CommonMark's email-autolink rule already prepends `mailto:` to the href while
- * leaving the visible text clean; writing the prefix ourselves takes the other
- * branch, which renders the link with `mailto:` showing in the note body.
+ * Wrap bare emails in `<...>` autolinks, AFTER the URL pass, so an address
+ * inside an autolink or a URL's query string is behind an angle bracket.
+ * Emits the BARE form `<me@example.com>`: CommonMark adds `mailto:` to the
+ * href itself, and writing the prefix shows it in the note body.
  */
 function linkifyEmails(text: string): string {
   return text.replace(EMAIL_RE, (whole: string, lead: string, match: string, at: number, src: string) => {
@@ -1387,11 +1290,9 @@ function linkifyUrls(text: string): string {
 }
 
 /**
- * Split a URL match into the URL and the characters after it that are not
- * part of it. We keep stripping until the last char is a plausible URL
- * character. `literal` text has no markdown, so `*`, `_` and `~` at the end
- * are the URL's own. The brackets are counted once, so a long run of them
- * stays linear.
+ * Split a URL match into the URL and the trailing characters that are not part
+ * of it. `literal` text has no markdown, so `*`, `_` and `~` at the end are the
+ * URL's own. Brackets are counted once, so a long run of them stays linear.
  */
 function trimUrl(match: string, inHighlight: boolean, literal = false): { url: string; trailing: string } {
   let parens = 0;
@@ -1426,13 +1327,10 @@ function trimUrl(match: string, inHighlight: boolean, literal = false): { url: s
 }
 
 /**
- * Text typed in an app that shows every character literally, as markdown:
- * each bare URL and email becomes an autolink, and everything between them
- * goes through `escape`. The escape must never reach a URL, because markdown
- * reads no backslash escape inside an autolink: an escaped `_`, `~` or `[`
- * there lands in the href as `%5C` and on screen as a backslash.
- * `wrap` writes a URL's autolink, for a caller that must escape inside it
- * (a table cell, where `|` splits the row). `links` counts the autolinks made.
+ * Text from an app that shows every character literally: each bare URL and
+ * email becomes an autolink and the rest goes through `escape`, which must never
+ * reach a URL (an escaped `_` there lands in the href as `%5C`). `wrap` writes
+ * the autolink for a caller that must escape inside it (a table cell: `|` splits).
  */
 export function linkifyLiteralText(
   text: string,
