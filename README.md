@@ -179,7 +179,7 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 159 people have opened an issue, and 777 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 159 people have opened an issue, and 781 reports are now fixed or built.
 
 <p align="center">
 <a href="https://github.com/tech2-user" title="tech2-user, 114 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
