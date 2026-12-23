@@ -179,12 +179,12 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 160 people have opened an issue, and 813 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 161 people have opened an issue, and 817 reports are now fixed or built.
 
 <p align="center">
-<a href="https://github.com/tech2-user" title="tech2-user, 115 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
+<a href="https://github.com/tech2-user" title="tech2-user, 116 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
 <a href="https://github.com/harishbewe" title="harishbewe, 57 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
-<a href="https://github.com/snogglefromp" title="snogglefromp, 39 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
+<a href="https://github.com/snogglefromp" title="snogglefromp, 38 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
 <a href="https://github.com/hall9989" title="hall9989, 37 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
 <a href="https://github.com/scamidge" title="scamidge, 35 shipped"><img src="https://github.com/scamidge.png?size=112" width="56" height="56" alt="scamidge"></a>
 <a href="https://github.com/MrJarvisHere" title="MrJarvisHere, 34 shipped"><img src="https://github.com/MrJarvisHere.png?size=112" width="56" height="56" alt="MrJarvisHere"></a>
@@ -193,13 +193,13 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/amirhafez69" title="amirhafez69, 26 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
 <a href="https://github.com/shriganesh" title="shriganesh, 21 shipped"><img src="https://github.com/shriganesh.png?size=112" width="56" height="56" alt="shriganesh"></a>
 <a href="https://github.com/mburr" title="mburr, 16 shipped"><img src="https://github.com/mburr.png?size=112" width="56" height="56" alt="mburr"></a>
+<a href="https://github.com/LTR26" title="LTR26, 16 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/laulaugaby" title="laulaugaby, 16 shipped"><img src="https://github.com/laulaugaby.png?size=112" width="56" height="56" alt="laulaugaby"></a>
-<a href="https://github.com/LTR26" title="LTR26, 15 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 14 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
 <a href="https://github.com/grub-basket" title="grub-basket, 13 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
 <a href="https://github.com/les-incompetent" title="les-incompetent, 12 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
+<a href="https://github.com/modeselektor22" title="modeselektor22, 12 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
 <a href="https://github.com/deftly1970" title="deftly1970, 11 shipped"><img src="https://github.com/deftly1970.png?size=112" width="56" height="56" alt="deftly1970"></a>
-<a href="https://github.com/modeselektor22" title="modeselektor22, 11 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
 <a href="https://github.com/Tobias1000" title="Tobias1000, 11 shipped"><img src="https://github.com/Tobias1000.png?size=112" width="56" height="56" alt="Tobias1000"></a>
 <a href="https://github.com/block6791" title="block6791, 10 shipped"><img src="https://github.com/block6791.png?size=112" width="56" height="56" alt="block6791"></a>
 <a href="https://github.com/javaskript" title="javaskript, 10 shipped"><img src="https://github.com/javaskript.png?size=112" width="56" height="56" alt="javaskript"></a>
@@ -210,14 +210,14 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/thecoffeebin" title="thecoffeebin, 8 shipped"><img src="https://github.com/thecoffeebin.png?size=112" width="56" height="56" alt="thecoffeebin"></a>
 <a href="https://github.com/MaudMan" title="MaudMan, 8 shipped"><img src="https://github.com/MaudMan.png?size=112" width="56" height="56" alt="MaudMan"></a>
 <a href="https://github.com/Alexander182182" title="Alexander182182, 7 shipped"><img src="https://github.com/Alexander182182.png?size=112" width="56" height="56" alt="Alexander182182"></a>
-<a href="https://github.com/gijs-epping" title="gijs-epping, 5 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
+<a href="https://github.com/gijs-epping" title="gijs-epping, 6 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
+<a href="https://github.com/iplayball" title="iplayball, 5 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
 <a href="https://github.com/minamfg" title="minamfg, 5 shipped"><img src="https://github.com/minamfg.png?size=112" width="56" height="56" alt="minamfg"></a>
 <a href="https://github.com/825i" title="825i, 5 shipped"><img src="https://github.com/825i.png?size=112" width="56" height="56" alt="825i"></a>
-<a href="https://github.com/iplayball" title="iplayball, 5 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
-<a href="https://github.com/mr-ukrist" title="mr-ukrist, 5 shipped"><img src="https://github.com/mr-ukrist.png?size=112" width="56" height="56" alt="mr-ukrist"></a>
 <a href="https://github.com/RobotCabbage674" title="RobotCabbage674, 4 shipped"><img src="https://github.com/RobotCabbage674.png?size=112" width="56" height="56" alt="RobotCabbage674"></a>
 <a href="https://github.com/BackupSFG" title="BackupSFG, 4 shipped"><img src="https://github.com/BackupSFG.png?size=112" width="56" height="56" alt="BackupSFG"></a>
 <a href="https://github.com/michaeldurland" title="michaeldurland, 4 shipped"><img src="https://github.com/michaeldurland.png?size=112" width="56" height="56" alt="michaeldurland"></a>
+<a href="https://github.com/mr-ukrist" title="mr-ukrist, 4 shipped"><img src="https://github.com/mr-ukrist.png?size=112" width="56" height="56" alt="mr-ukrist"></a>
 <a href="https://github.com/ajgraves" title="ajgraves, 4 shipped"><img src="https://github.com/ajgraves.png?size=112" width="56" height="56" alt="ajgraves"></a>
 <a href="https://github.com/FrostyLime" title="FrostyLime, 4 shipped"><img src="https://github.com/FrostyLime.png?size=112" width="56" height="56" alt="FrostyLime"></a>
 <a href="https://github.com/gitglub" title="gitglub, 4 shipped"><img src="https://github.com/gitglub.png?size=112" width="56" height="56" alt="gitglub"></a>
